@@ -529,7 +529,153 @@
 
       document.getElementById('btn-generate-timetable')?.addEventListener('click', generateTimetable);
 
+      // ---- 6. Live Dynamic PYQ Bank (Firestore + Gemini 3.8 Flash Importer) ----
+      const KEY_LIVE_PYQS = 'lockedin_live_pyq_cache';
+      let livePyqs = loadJSON(KEY_LIVE_PYQS, []);
+
+      function renderLivePyqs() {
+        const listEl = document.getElementById('live-pyq-list');
+        if (!listEl) return;
+        const chapter = document.getElementById('topic-chapter-select')?.value || '';
+        const filtered = livePyqs.filter((p) => !chapter || !p.chapter || p.chapter === chapter);
+        const items = filtered.length ? filtered : livePyqs;
+
+        if (!items.length) {
+          listEl.innerHTML = '<div class="empty-state">No live PYQs synced yet for this chapter. Click "🔄 Sync" or "+ Add / Import PYQ" to publish!</div>';
+          return;
+        }
+        listEl.innerHTML = '';
+        items.slice(0, 15).forEach((item) => {
+          const card = document.createElement('div');
+          card.className = 'syllabus-chapter-card';
+          card.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="chip-badge" style="font-size:0.68rem;">${item.exam || 'PYQ'} · ${item.chapter || 'General'}</span>
+            </div>
+            <div style="font-size:0.82rem; font-weight:600; margin-bottom:6px;">${item.q}</div>
+            <div class="test-opts-grid">
+              ${(item.opts || []).map((o, idx) => `<button type="button" class="mod-btn live-pyq-opt" data-idx="${idx}" style="text-align:left; padding:5px 8px; font-size:0.74rem;">${String.fromCharCode(65 + idx)}. ${o}</button>`).join('')}
+            </div>
+            <div class="live-pyq-feedback hidden" style="margin-top:6px; font-size:0.74rem;"></div>
+          `;
+          card.querySelectorAll('.live-pyq-opt').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const picked = parseInt(btn.getAttribute('data-idx'), 10);
+              const fb = card.querySelector('.live-pyq-feedback');
+              const ok = picked === item.ans;
+              if (fb) {
+                fb.classList.remove('hidden');
+                fb.style.color = ok ? '#30d158' : '#ff453a';
+                fb.textContent = ok
+                  ? `✓ Correct! ${item.trap || ''}`
+                  : `✗ Correct: ${String.fromCharCode(65 + item.ans)}. ${item.trap || ''}`;
+              }
+            });
+          });
+          listEl.appendChild(card);
+        });
+      }
+
+      async function syncLivePyqs() {
+        if (!window.FirebaseSync || !window.FirebaseSync.db) {
+          renderLivePyqs();
+          return;
+        }
+        try {
+          const snap = await window.FirebaseSync.db.collection('pyq_bank').orderBy('createdAt', 'desc').limit(30).get();
+          const fetched = [];
+          snap.forEach((doc) => fetched.push({ id: doc.id, ...doc.data() }));
+          if (fetched.length) {
+            livePyqs = fetched;
+            saveJSON(KEY_LIVE_PYQS, livePyqs);
+          }
+          renderLivePyqs();
+          toast(`🌐 Synced ${fetched.length} live PYQ(s)!`);
+        } catch (e) {
+          console.warn('[LivePYQ] Sync warning:', e);
+          renderLivePyqs();
+        }
+      }
+
+      document.getElementById('btn-refresh-live-pyqs')?.addEventListener('click', syncLivePyqs);
+      document.getElementById('topic-chapter-select')?.addEventListener('change', renderLivePyqs);
+      document.getElementById('btn-toggle-pyq-importer')?.addEventListener('click', () => {
+        document.getElementById('pyq-importer-box')?.classList.toggle('hidden');
+      });
+
+      document.getElementById('btn-parse-pyq-gemini')?.addEventListener('click', async () => {
+        const raw = (document.getElementById('pyq-raw-import-input')?.value || '').trim();
+        const exam = (document.getElementById('pyq-import-exam')?.value || 'PYQ 2025').trim().slice(0, 32);
+        const chapter = document.getElementById('topic-chapter-select')?.value || 'General';
+        if (!raw) { toast('⚠️ Paste a question or JSON first.'); return; }
+
+        let parsed = null;
+        try {
+          const maybeJson = JSON.parse(raw);
+          if (maybeJson && maybeJson.q && Array.isArray(maybeJson.opts)) parsed = maybeJson;
+        } catch (e) {}
+
+        if (!parsed) {
+          const apiKey = localStorage.getItem('lockedin_gemini_api_key');
+          if (!apiKey) {
+            toast('⚠️ Save a Gemini API key in AI Tutor (or paste valid JSON) to auto-parse!');
+            return;
+          }
+          try {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const prompt = `Extract this exam question into ONLY valid JSON object with keys: "q" (string), "opts" (array of 4 strings), "ans" (integer 0-3), "trap" (short 1-line solution/trap). No markdown fences.\n\n${raw}`;
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              const txt = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
+              parsed = JSON.parse(txt);
+            }
+          } catch (err) {
+            toast('❌ Could not parse question: ' + err.message);
+            return;
+          }
+        }
+
+        if (!parsed || !parsed.q || !Array.isArray(parsed.opts) || parsed.opts.length !== 4) {
+          toast('⚠️ Invalid PYQ format (needs question + 4 options).');
+          return;
+        }
+
+        const entry = {
+          exam,
+          chapter,
+          q: String(parsed.q).slice(0, 950),
+          opts: parsed.opts.slice(0, 4).map((o) => String(o).slice(0, 180)),
+          ans: Math.max(0, Math.min(3, parseInt(parsed.ans, 10) || 0)),
+          trap: String(parsed.trap || '').slice(0, 240)
+        };
+
+        livePyqs.unshift(entry);
+        saveJSON(KEY_LIVE_PYQS, livePyqs);
+        renderLivePyqs();
+
+        if (window.FirebaseSync && window.FirebaseSync.db && window.firebase) {
+          try {
+            await window.FirebaseSync.db.collection('pyq_bank').add({
+              ...entry,
+              createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
+            });
+            toast('🌐 Published to Live PYQ Bank for all users!');
+          } catch (e) {
+            toast('💾 Saved locally (sign in with Google to publish globally).');
+          }
+        } else {
+          toast('💾 Saved to PYQ Bank!');
+        }
+        document.getElementById('pyq-raw-import-input').value = '';
+      });
+
       renderTopicWeightagePanel();
+      renderLivePyqs();
       renderMistakeBook();
       renderTimetable();
     }

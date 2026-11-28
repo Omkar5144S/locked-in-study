@@ -158,6 +158,29 @@ service cloud.firestore {
     //   - updatedAt: timestamp | number (required)
     //   - entries: list (max 100 items)
     //
+    // Collection: pyq_bank/{pyqId}
+    // Document ID: Auto-generated or deterministic PYQ ID
+    // Fields:
+    //   - q: string (required, 6-1000 chars) - Question text
+    //   - opts: list (required, 4 strings, each 1-300 chars) - Answer options
+    //   - ans: number (required, 0-3) - Correct option index
+    //   - chapter: string (required, 1-100 chars) - Chapter / topic name
+    //   - exam: string (required, 1-60 chars) - Target exam name
+    //   - trap: string (optional, 0-500 chars) - Explanation / common trap
+    //   - difficulty: string (optional, 1-30 chars) - Difficulty level
+    //   - subject: string (optional, 1-60 chars) - Subject name
+    //   - year: string | number (optional) - Exam year
+    //   - source: string (optional, 0-100 chars) - Question source
+    //   - authorUid: string (optional, 1-128 chars, matches request.auth.uid)
+    //   - createdAt: timestamp | number (optional) - Creation timestamp
+    //
+    // Collection: exam_demand/{examId}
+    // Document ID: Normalized exam identifier (string)
+    // Fields:
+    //   - name: string (required, 1-40 chars) - Custom exam display name
+    //   - count: number (required, >= 0, <= 10000000) - Demand counter
+    //   - updatedAt: timestamp | number (optional) - Last increment timestamp
+    //
     // ===============================================================
 
     // ===============================================================
@@ -418,6 +441,45 @@ service cloud.firestore {
         (!('evidenceUrl' in data) || (data.evidenceUrl is string && data.evidenceUrl.size() <= 500));
     }
 
+    // Validator for pyq_bank/{pyqId} documents
+    function isValidPyq(data) {
+      let allowedFields = [
+        'q', 'opts', 'ans', 'chapter', 'exam',
+        'trap', 'difficulty', 'subject', 'year', 'source',
+        'authorUid', 'createdAt'
+      ];
+
+      return data.keys().hasOnly(allowedFields) &&
+        hasRequiredFields(['q', 'opts', 'ans', 'chapter', 'exam']) &&
+        data.q is string && data.q.size() > 5 && data.q.size() <= 1000 &&
+        data.opts is list && data.opts.size() == 4 &&
+        data.opts[0] is string && data.opts[0].size() >= 1 && data.opts[0].size() <= 300 &&
+        data.opts[1] is string && data.opts[1].size() >= 1 && data.opts[1].size() <= 300 &&
+        data.opts[2] is string && data.opts[2].size() >= 1 && data.opts[2].size() <= 300 &&
+        data.opts[3] is string && data.opts[3].size() >= 1 && data.opts[3].size() <= 300 &&
+        data.ans is number && data.ans >= 0 && data.ans <= 3 &&
+        data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 100 &&
+        data.exam is string && data.exam.size() >= 1 && data.exam.size() <= 60 &&
+        (!('trap' in data) || (data.trap is string && data.trap.size() <= 500)) &&
+        (!('difficulty' in data) || (data.difficulty is string && data.difficulty.size() >= 1 && data.difficulty.size() <= 30)) &&
+        (!('subject' in data) || (data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60)) &&
+        (!('year' in data) || (data.year is number && data.year >= 1900 && data.year <= 2100) || (data.year is string && data.year.size() <= 20)) &&
+        (!('source' in data) || (data.source is string && data.source.size() <= 100)) &&
+        (!('authorUid' in data) || (data.authorUid is string && data.authorUid == request.auth.uid)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp || data.createdAt is number);
+    }
+
+    // Validator for exam_demand/{examId} documents
+    function isValidExamDemand(data) {
+      let allowedFields = ['name', 'count', 'updatedAt'];
+
+      return data.keys().hasOnly(allowedFields) &&
+        hasRequiredFields(['name', 'count']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.count is number && data.count >= 0 && data.count <= 10000000 &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp || data.updatedAt is number);
+    }
+
     // ===============================================================
     // Rules Collections
     // ===============================================================
@@ -634,6 +696,37 @@ service cloud.firestore {
 
       // Only trusted system admin or Cloud Functions can update aggregate leaderboard records
       allow write: if isAdmin();
+    }
+
+    // 6. PYQ Bank collection: Publicly readable previous-year / practice questions
+    match /pyq_bank/{pyqId} {
+      // Anyone can read live PYQs
+      allow read: if true;
+
+      // Authenticated users can submit new validated PYQs
+      allow create: if isAuthenticated() &&
+        isValidPyq(request.resource.data);
+
+      // Submitted PYQs are immutable and cannot be updated or deleted by clients
+      allow update, delete: if false;
+    }
+
+    // 7. Exam Demand collection: Tracks custom exam interest counts
+    match /exam_demand/{examId} {
+      // Anyone can read exam demand counts
+      allow read: if true;
+
+      // Allow creating a new exam demand entry with initial count of 1
+      allow create: if isValidExamDemand(request.resource.data) &&
+        request.resource.data.count == 1;
+
+      // Allow incrementing an existing exam demand entry by +1
+      allow update: if isValidExamDemand(request.resource.data) &&
+        resource.data.count is number &&
+        request.resource.data.count == resource.data.count + 1;
+
+      // Clients cannot delete exam demand records
+      allow delete: if false;
     }
   }
 }

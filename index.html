@@ -1190,7 +1190,26 @@
             <option value="Genetics &amp; Molecular Basis">Genetics &amp; Molecular Basis</option>
           </select>
         </div>
-        <div id="topic-weightage-panel" class="syllabus-chapter-list"></div>
+        <div id="topic-weightage-panel" class="syllabus-chapter-list" style="max-height:24vh; margin-bottom:10px;"></div>
+
+        <!-- Live Dynamic PYQ Bank (Firestore + Gemini 3.8 Importer) -->
+        <div class="syllabus-chapter-card" style="margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+            <strong style="font-size:0.84rem;">🌐 Live Dynamic PYQ Bank</strong>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btn-refresh-live-pyqs" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">🔄 Sync</button>
+              <button type="button" id="btn-toggle-pyq-importer" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">+ Add / Import PYQ</button>
+            </div>
+          </div>
+          <div id="pyq-importer-box" class="hidden" style="display:flex; flex-direction:column; gap:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); margin-bottom:8px;">
+            <textarea id="pyq-raw-import-input" class="form-input" style="height:64px; font-size:0.78rem; resize:vertical;" placeholder="Paste raw exam question + 4 options (or JSON) to auto-parse with Gemini 3.8 Flash..."></textarea>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input type="text" id="pyq-import-exam" class="form-input" placeholder="Exam & Year (e.g. JEE Main 2025)" style="flex:1; padding:6px 8px; font-size:0.76rem;">
+              <button type="button" id="btn-parse-pyq-gemini" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.74rem;">✨ Parse &amp; Publish (3.8)</button>
+            </div>
+          </div>
+          <div id="live-pyq-list" class="syllabus-chapter-list" style="max-height:26vh;"></div>
+        </div>
       </div>
 
       <!-- Pane 3: Custom Test Builder ("Make Your Own Test") -->
@@ -1353,7 +1372,7 @@
   <script src="js/trigger-engine.js?v=5.9"></script>
   <script src="js/growth-features.js?v=5.9"></script>
   <script src="js/study-suite.js?v=5.9"></script>
-  <script src="js/study-hub.js?v=5.9"></script>
-  <script src="js/app.js?v=5.9"></script>
+  <script src="js/study-hub.js?v=6.0"></script>
+  <script src="js/app.js?v=6.0"></script>
 </body>
 </html>
