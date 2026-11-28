@@ -1854,9 +1854,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const chatTab = document.getElementById('room-tab-chat');
       const todoTab = document.getElementById('room-tab-todo');
       const duelTab = document.getElementById('room-tab-duel');
+      const notesTab = document.getElementById('room-tab-notes');
       if (chatTab) chatTab.classList.toggle('hidden', tab !== 'chat');
       if (todoTab) todoTab.classList.toggle('hidden', tab !== 'todo');
       if (duelTab) duelTab.classList.toggle('hidden', tab !== 'duel');
+      if (notesTab) notesTab.classList.toggle('hidden', tab !== 'notes');
     });
   });
 

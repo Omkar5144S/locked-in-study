@@ -133,6 +133,9 @@ class StudyTimerManager {
   }
 
   handleCycleCompletion() {
+    if (window.StudySuite && window.StudySuite.onTimerEnd) {
+      window.StudySuite.onTimerEnd(this.mode);
+    }
     if (this.mode === 'FOCUS') {
       this.sessionPomodorosCompleted += 1;
       // Completed Focus Block!

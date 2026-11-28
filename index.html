@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0B0C0F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
   <title>LOCKED-IN — Dual-Feed Public Study Accountability</title>
   <meta name="description" content="Hardcore public study accountability room with dual-feed WebRTC video, AI distraction detection, 25 meme sound triggers, and live leaderboards.">
   
@@ -32,7 +35,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=5.1">
+  <link rel="stylesheet" href="styles.css?v=5.2">
 
   <!-- Firebase Web SDK v10 (Compat CDN for zero-build static hosting) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -98,8 +101,11 @@
       <button id="btn-open-shop" class="btn-icon-label" title="Store: Themes &amp; Peaceful Desk Pets">
         <span>🛍️ Store</span>
       </button>
-      <button id="btn-open-doubts" class="btn-icon-label" title="Peer Doubt Board &amp; AI Tutor">
+      <button id="btn-open-doubts" class="btn-icon-label" title="Peer Doubt Board, AI Tutor &amp; Flashcards">
         <span>💡 Doubts</span>
+      </button>
+      <button id="btn-open-syllabus" class="btn-icon-label" title="JEE / NEET / Boards Syllabus &amp; PYQ Tracker">
+        <span>📚 Syllabus</span>
       </button>
       <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Wall of Shame">
         <span>🏆 Boards</span>
@@ -131,6 +137,7 @@
     <div class="mobile-menu-grid">
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shop">🛍️ Store</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-doubts">💡 Doubts</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-syllabus">📚 Syllabus</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-leaderboard">🏆 Boards</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme">🎨 Theme</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">🎧 Audio</button>
@@ -414,6 +421,7 @@
         <button type="button" class="room-drawer-tab-btn active" data-roomtab="chat">💬 Chat</button>
         <button type="button" class="room-drawer-tab-btn" data-roomtab="todo">✅ To-Do <span id="todo-progress-count" class="chip-badge" style="font-size:0.7rem; padding:1px 6px; margin-left:4px;">0/0</span></button>
         <button type="button" class="room-drawer-tab-btn" data-roomtab="duel">⚔️ Duel</button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="notes">📝 Notes</button>
       </div>
 
       <!-- Tab 1: Real-Time Room Chat -->
@@ -464,6 +472,19 @@
             <div style="font-size:0.82rem; font-weight:700; color:#30d158;">⚡ Duel Active: <span id="duel-active-wager">25 🪙 → Win 50 🪙</span></div>
             <button type="button" id="btn-forfeit-duel" class="mod-btn" style="margin-top:8px; font-size:0.74rem; padding:4px 10px;">🏳️ Forfeit Duel</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Session Scratchpad Notes -->
+      <div id="room-tab-notes" class="drawer-body hidden" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:0.85rem;">📝 Quick Study Scratchpad</strong>
+          <span id="scratchpad-char-count" style="font-size:0.72rem; color:var(--text-muted);">0 chars</span>
+        </div>
+        <textarea id="room-scratchpad-input" class="form-input" style="min-height:240px; flex:1; resize:vertical; font-size:0.84rem; line-height:1.5;" placeholder="Jot down formulas, key derivations, mistakes, or quick revision points (auto-saved)..."></textarea>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" id="btn-copy-scratchpad" class="mod-btn" style="font-size:0.76rem; padding:5px 10px;">📋 Copy</button>
+          <button type="button" id="btn-download-scratchpad" class="mod-btn" style="font-size:0.76rem; padding:5px 10px;">⬇️ Export .txt</button>
         </div>
       </div>
     </aside>
@@ -922,6 +943,7 @@
     <div class="board-tab-switcher">
       <button type="button" class="doubt-tab-btn active" data-tab="peer">👥 Community Doubts</button>
       <button type="button" class="doubt-tab-btn" data-tab="ai">🤖 Ask Gemini AI Tutor</button>
+      <button type="button" class="doubt-tab-btn" data-tab="flashcards">🗂️ Flashcards</button>
     </div>
 
     <!-- Community Doubts Tab -->
@@ -1006,9 +1028,35 @@
       <div id="ai-tutor-response-box" class="ai-response-box hidden">
         <div class="ai-response-header">
           <span style="font-size:0.85rem; font-weight:700;">🤖 Gemini 3.8 Flash Coach</span>
-          <button type="button" id="btn-copy-ai-response" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">📋 Copy</button>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="btn-save-ai-flashcard" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">🗂️ Save Card</button>
+            <button type="button" id="btn-copy-ai-response" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">📋 Copy</button>
+          </div>
         </div>
         <div id="ai-tutor-output" class="ai-response-content"></div>
+      </div>
+    </div>
+
+    <!-- Flashcards Tab -->
+    <div class="doubt-tab-view hidden" id="doubt-tab-flashcards" style="padding:14px 16px;">
+      <div id="fc-card-box" class="fc-card-box" title="Tap to flip card">
+        <span style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;">Tap card to flip</span>
+        <div id="fc-card-front" class="fc-card-text">No flashcards yet.</div>
+        <div id="fc-card-back" class="fc-card-text fc-back hidden">Answer</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 14px 0;">
+        <button type="button" id="fc-prev-btn" class="mod-btn" style="padding:5px 12px;">◀ Prev</button>
+        <span id="fc-counter" style="font-size:0.8rem; color:var(--text-secondary);">0 / 0</span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" id="fc-delete-btn" class="mod-btn" style="padding:5px 10px; color:var(--apple-red);">🗑️</button>
+          <button type="button" id="fc-next-btn" class="mod-btn" style="padding:5px 12px;">Next ▶</button>
+        </div>
+      </div>
+      <div class="doubt-post-box" style="margin-bottom:0;">
+        <strong style="font-size:0.84rem; display:block; margin-bottom:8px;">+ New Flashcard</strong>
+        <input type="text" id="fc-input-q" class="form-input" placeholder="Front (Question / Concept)" maxlength="220" style="margin-bottom:8px; padding:8px 10px; font-size:0.82rem;">
+        <textarea id="fc-input-a" class="form-input" placeholder="Back (Answer / Formula)" maxlength="800" style="height:64px; margin-bottom:8px; padding:8px 10px; font-size:0.82rem; resize:vertical;"></textarea>
+        <button type="button" id="btn-add-flashcard" class="btn-primary-action" style="width:100%; padding:8px; font-size:0.82rem;">+ Add Flashcard</button>
       </div>
     </div>
   </aside>
@@ -1090,18 +1138,44 @@
     </div>
   </div>
 
+  <!-- Syllabus & PYQ Mastery Modal -->
+  <div id="syllabus-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="document.getElementById('syllabus-modal')?.classList.add('hidden')"></div>
+    <div class="modal-card" style="max-width:680px; max-height:86vh; display:flex; flex-direction:column;">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0;">📚 Syllabus &amp; PYQ Mastery Tracker</h3>
+          <small id="syllabus-subject-summary" style="color:var(--text-muted);">Physics Mastery: 0%</small>
+        </div>
+        <button type="button" id="btn-close-syllabus" class="drawer-close-btn">&times;</button>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+        <button type="button" class="filter-chip syllabus-subj-btn active" data-subject="Physics">⚛️ Physics</button>
+        <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Chemistry">🧪 Chemistry</button>
+        <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Maths">📐 Maths</button>
+        <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Biology">🧬 Biology</button>
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <input type="text" id="input-custom-chapter" class="form-input" placeholder="Add custom chapter..." maxlength="48" style="flex:1; padding:7px 10px; font-size:0.82rem;">
+        <button type="button" id="btn-add-custom-chapter" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.8rem;">+ Add</button>
+      </div>
+      <div id="syllabus-chapter-list" class="syllabus-chapter-list"></div>
+    </div>
+  </div>
+
   <!-- Floating Toast Notification -->
   <div id="app-toast" class="app-toast hidden"></div>
 
   <!-- App Modular Scripts -->
-  <script src="js/soundboard-admin.js?v=5.7"></script>
-  <script src="js/noise-generator.js?v=5.7"></script>
-  <script src="js/firebase-config.js?v=5.7"></script>
-  <script src="js/leaderboard.js?v=5.7"></script>
-  <script src="js/timer.js?v=5.7"></script>
-  <script src="js/webrtc-room.js?v=5.7"></script>
-  <script src="js/trigger-engine.js?v=5.7"></script>
-  <script src="js/growth-features.js?v=5.7"></script>
-  <script src="js/app.js?v=5.7"></script>
+  <script src="js/soundboard-admin.js?v=5.8"></script>
+  <script src="js/noise-generator.js?v=5.8"></script>
+  <script src="js/firebase-config.js?v=5.8"></script>
+  <script src="js/leaderboard.js?v=5.8"></script>
+  <script src="js/timer.js?v=5.8"></script>
+  <script src="js/webrtc-room.js?v=5.8"></script>
+  <script src="js/trigger-engine.js?v=5.8"></script>
+  <script src="js/growth-features.js?v=5.8"></script>
+  <script src="js/study-suite.js?v=5.8"></script>
+  <script src="js/app.js?v=5.8"></script>
 </body>
 </html>
