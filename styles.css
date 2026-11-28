@@ -4124,3 +4124,81 @@ button:active,
   font-weight: 500;
   font-size: 0.88rem;
 }
+
+/* =========================================================
+   ONBOARDING WIZARD, TOPIC PYQS & CUSTOM TEST BUILDER
+   ========================================================= */
+.ob-chips-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .ob-chips-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.ob-choice-btn {
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.ob-choice-btn.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.hub-tabs-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.topic-weight-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.weight-pill {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.weight-high { background: rgba(48, 209, 88, 0.16); color: #30d158; }
+.weight-med  { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.weight-low  { background: rgba(148, 163, 184, 0.16); color: #94a3b8; }
+
+.test-opts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.test-opt-btn.selected-opt {
+  border-color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
+  color: #fff !important;
+}
