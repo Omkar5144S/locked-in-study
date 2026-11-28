@@ -576,28 +576,43 @@
         });
       }
 
-      async function syncLivePyqs() {
-        if (!window.FirebaseSync || !window.FirebaseSync.db) {
-          renderLivePyqs();
-          return;
-        }
+      async function syncLivePyqs(silent = false) {
+        const merged = [];
+        const seenQ = new Set();
+        const pushUnique = (item) => {
+          if (!item || !item.q || seenQ.has(item.q)) return;
+          seenQ.add(item.q);
+          merged.push(item);
+        };
+
+        // 1. Auto-fetch curated repo PYQ feed
         try {
-          const snap = await window.FirebaseSync.db.collection('pyq_bank').orderBy('createdAt', 'desc').limit(30).get();
-          const fetched = [];
-          snap.forEach((doc) => fetched.push({ id: doc.id, ...doc.data() }));
-          if (fetched.length) {
-            livePyqs = fetched;
-            saveJSON(KEY_LIVE_PYQS, livePyqs);
+          const res = await fetch('./data/pyq-bank.json?v=6.1');
+          if (res.ok) {
+            const arr = await res.json();
+            if (Array.isArray(arr)) arr.forEach(pushUnique);
           }
-          renderLivePyqs();
-          toast(`🌐 Synced ${fetched.length} live PYQ(s)!`);
-        } catch (e) {
-          console.warn('[LivePYQ] Sync warning:', e);
-          renderLivePyqs();
+        } catch (e) {}
+
+        // 2. Auto-fetch live Firestore PYQs
+        if (window.FirebaseSync && window.FirebaseSync.db) {
+          try {
+            const snap = await window.FirebaseSync.db.collection('pyq_bank').orderBy('createdAt', 'desc').limit(30).get();
+            snap.forEach((doc) => pushUnique({ id: doc.id, ...doc.data() }));
+          } catch (e) {
+            console.warn('[LivePYQ] Firestore sync warning:', e);
+          }
         }
+
+        if (merged.length) {
+          livePyqs = merged;
+          saveJSON(KEY_LIVE_PYQS, livePyqs);
+        }
+        renderLivePyqs();
+        if (!silent) toast(`🌐 Synced ${livePyqs.length} live PYQ(s)!`);
       }
 
-      document.getElementById('btn-refresh-live-pyqs')?.addEventListener('click', syncLivePyqs);
+      document.getElementById('btn-refresh-live-pyqs')?.addEventListener('click', () => syncLivePyqs(false));
       document.getElementById('topic-chapter-select')?.addEventListener('change', renderLivePyqs);
       document.getElementById('btn-toggle-pyq-importer')?.addEventListener('click', () => {
         document.getElementById('pyq-importer-box')?.classList.toggle('hidden');
@@ -675,9 +690,61 @@
       });
 
       renderTopicWeightagePanel();
-      renderLivePyqs();
+      syncLivePyqs(true);
       renderMistakeBook();
       renderTimetable();
+
+      // ---- 7. Command Palette (Ctrl+K / ⌘K) & Zen Focus Mode ----
+      const CMD_ITEMS = [
+        { label: '📚 Open Study Hub & Syllabus', hint: 'Hub', run: () => document.getElementById('btn-open-syllabus')?.click() },
+        { label: '📊 Browse Topic-Wise PYQ Bank', hint: 'PYQs', run: () => { document.getElementById('btn-open-syllabus')?.click(); document.querySelector('.hub-tab-btn[data-hubtab="topics"]')?.click(); } },
+        { label: '📝 Make Your Own Timed Test', hint: 'Test', run: () => { document.getElementById('btn-open-syllabus')?.click(); document.querySelector('.hub-tab-btn[data-hubtab="test"]')?.click(); } },
+        { label: '🎧 Focus Audio & Music', hint: 'Audio', run: () => document.getElementById('btn-open-noise')?.click() },
+        { label: '🛍️ Store: Themes & Desk Pets', hint: 'Store', run: () => document.getElementById('btn-open-shop')?.click() },
+        { label: '💡 AI Tutor (Gemini 3.8) & Flashcards', hint: 'AI', run: () => document.getElementById('btn-open-doubts')?.click() },
+        { label: '🧘 Toggle Zen Focus Mode (Minimal HUD)', hint: 'Zen', run: () => { const on = document.body.classList.toggle('zen-focus'); toast(on ? '🧘 Zen Focus ON' : '👁️ Standard HUD restored'); } },
+        { label: '🎓 Change Class / Stream / Exam Profile', hint: 'Profile', run: openOnboarding },
+        { label: '⚙️ Settings & Camera Background', hint: 'Settings', run: () => document.getElementById('btn-open-settings')?.click() }
+      ];
+
+      function renderCmdPalette(filterText = '') {
+        const list = document.getElementById('cmd-palette-list');
+        if (!list) return;
+        const q = filterText.trim().toLowerCase();
+        const matches = CMD_ITEMS.filter((c) => !q || c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
+        list.innerHTML = '';
+        matches.forEach((c) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cmd-palette-item';
+          btn.innerHTML = `<span>${c.label}</span><span class="cmd-palette-hint">${c.hint}</span>`;
+          btn.addEventListener('click', () => {
+            document.getElementById('cmd-palette-modal')?.classList.add('hidden');
+            c.run();
+          });
+          list.appendChild(btn);
+        });
+      }
+
+      function openCmdPalette() {
+        const modal = document.getElementById('cmd-palette-modal');
+        const inp = document.getElementById('cmd-palette-input');
+        if (!modal) return;
+        renderCmdPalette('');
+        modal.classList.remove('hidden');
+        if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 30); }
+      }
+
+      document.getElementById('btn-open-cmd-palette')?.addEventListener('click', openCmdPalette);
+      document.getElementById('cmd-palette-input')?.addEventListener('input', (e) => renderCmdPalette(e.target.value));
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          openCmdPalette();
+        } else if (e.key === 'Escape') {
+          document.getElementById('cmd-palette-modal')?.classList.add('hidden');
+        }
+      });
     }
   };
 

@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#0B0C0F">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
   <link rel="manifest" href="manifest.json">
   <title>LOCKED-IN — Dual-Feed Public Study Accountability</title>
   <meta name="description" content="Hardcore public study accountability room with dual-feed WebRTC video, AI distraction detection, 25 meme sound triggers, and live leaderboards.">
@@ -35,7 +37,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=5.4">
+  <link rel="stylesheet" href="styles.css?v=5.5">
 
   <!-- Firebase Web SDK v10 (Compat CDN for zero-build static hosting) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -115,6 +117,9 @@
       </button>
       <button id="btn-open-settings" class="btn-icon-label" title="Settings">
         <span>⚙️ Settings</span>
+      </button>
+      <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / ⌘K)">
+        <span>⌘K</span>
       </button>
       <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode">
         <span>⛶ Immersive</span>
@@ -1359,20 +1364,33 @@
     </div>
   </div>
 
+  <!-- Command Palette Modal (Ctrl+K / ⌘K) -->
+  <div id="cmd-palette-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="document.getElementById('cmd-palette-modal')?.classList.add('hidden')"></div>
+    <div class="modal-card cmd-palette-card">
+      <div style="display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
+        <span style="font-size:1rem;">⌘</span>
+        <input type="text" id="cmd-palette-input" class="form-input" placeholder="Type a command (e.g. Syllabus, Test, Audio, Zen, Store)..." style="border:none; background:transparent; padding:4px 0; font-size:0.9rem;">
+        <button type="button" onclick="document.getElementById('cmd-palette-modal')?.classList.add('hidden')" class="drawer-close-btn">&times;</button>
+      </div>
+      <div id="cmd-palette-list" class="cmd-palette-list"></div>
+    </div>
+  </div>
+
   <!-- Floating Toast Notification -->
   <div id="app-toast" class="app-toast hidden"></div>
 
   <!-- App Modular Scripts -->
-  <script src="js/soundboard-admin.js?v=5.9"></script>
-  <script src="js/noise-generator.js?v=5.9"></script>
-  <script src="js/firebase-config.js?v=5.9"></script>
-  <script src="js/leaderboard.js?v=5.9"></script>
-  <script src="js/timer.js?v=5.9"></script>
-  <script src="js/webrtc-room.js?v=5.9"></script>
-  <script src="js/trigger-engine.js?v=5.9"></script>
-  <script src="js/growth-features.js?v=5.9"></script>
-  <script src="js/study-suite.js?v=5.9"></script>
-  <script src="js/study-hub.js?v=6.0"></script>
-  <script src="js/app.js?v=6.0"></script>
+  <script src="js/soundboard-admin.js?v=6.1"></script>
+  <script src="js/noise-generator.js?v=6.1"></script>
+  <script src="js/firebase-config.js?v=6.1"></script>
+  <script src="js/leaderboard.js?v=6.1"></script>
+  <script src="js/timer.js?v=6.1"></script>
+  <script src="js/webrtc-room.js?v=6.1"></script>
+  <script src="js/trigger-engine.js?v=6.1"></script>
+  <script src="js/growth-features.js?v=6.1"></script>
+  <script src="js/study-suite.js?v=6.1"></script>
+  <script src="js/study-hub.js?v=6.1"></script>
+  <script src="js/app.js?v=6.1"></script>
 </body>
 </html>

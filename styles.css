@@ -4311,3 +4311,89 @@ input,
     max-width: 100vw !important;
   }
 }
+
+/* =========================================================
+   PREMIUM SAAS STRUCTURE, COMMAND PALETTE & ZEN FOCUS
+   ========================================================= */
+.quick-lobby-grid {
+  align-items: stretch;
+}
+
+.quick-lobby-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.quick-lobby-card .au-action-btn {
+  margin-top: auto;
+}
+
+.modal-card {
+  border-radius: 18px !important;
+}
+
+.cmd-k-trigger {
+  font-family: var(--font-mono);
+  font-size: 0.72rem !important;
+  padding: 5px 8px !important;
+  opacity: 0.85;
+}
+
+@media (max-width: 768px) {
+  .cmd-k-trigger {
+    display: none !important;
+  }
+}
+
+.cmd-palette-card {
+  max-width: 480px !important;
+  padding: 14px 16px !important;
+}
+
+.cmd-palette-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.cmd-palette-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cmd-palette-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.cmd-palette-hint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* Zen Focus Mode inside Study Room */
+body.zen-focus .hud-top,
+body.zen-focus .points-pill,
+body.zen-focus .status-locked {
+  opacity: 0.12;
+  transition: opacity 0.2s ease;
+}
+
+body.zen-focus .hud-top:hover {
+  opacity: 1;
+}
