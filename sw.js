@@ -1,5 +1,5 @@
-// Service Worker for LOCKED-IN Study PWA (cache-first app shell, skip cross-origin APIs)
-const CACHE_NAME = 'lockedin-shell-v2';
+// Service Worker for LOCKED-IN Study PWA (network-first for live updates, offline cache fallback)
+const CACHE_NAME = 'lockedin-shell-v3';
 const APP_SHELL = [
   '/locked-in-study/',
   '/locked-in-study/index.html',
@@ -45,18 +45,16 @@ self.addEventListener('fetch', (event) => {
   // Skip caching cross-origin API calls (Firestore, Firebase Auth, Google Fonts/APIs)
   if (url.origin !== self.location.origin) return;
 
-  // Cache-first for same-origin static assets, updating cache in background
+  // Network-first for same-origin assets so code updates apply immediately; fallback to cache offline
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const networkFetch = fetch(req).then((res) => {
+    fetch(req)
+      .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
         }
         return res;
-      }).catch(() => cached);
-
-      return cached || networkFetch;
-    })
+      })
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

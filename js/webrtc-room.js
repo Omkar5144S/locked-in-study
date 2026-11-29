@@ -59,14 +59,15 @@ class WebRTCRoomManager {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-        { urls: 'stun:stun3.l.google.com:19302' },
-        { urls: 'stun:stun4.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
         { urls: 'stun:global.stun.twilio.com:3478' },
         { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turn:standard.relay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turn:standard.relay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
       ],
-      iceCandidatePoolSize: 4,
+      iceCandidatePoolSize: 6,
       bundlePolicy: 'max-bundle',
       rtcpMuxPolicy: 'require'
     };
@@ -515,15 +516,27 @@ class WebRTCRoomManager {
 
     pc.oniceconnectionstatechange = () => {
       console.log(`[WebRTC Caller] ICE state (${remotePeerId}):`, pc.iceConnectionState);
-      if (pc.iceConnectionState === 'failed' && pc.restartIce) {
-        try { pc.restartIce(); } catch (e) {}
+      const statusEl = document.querySelector(`#tile-${remotePeerId} .peer-conn-status`);
+      if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+        if (statusEl) statusEl.classList.add('hidden');
+      } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
+        if (statusEl) {
+          statusEl.textContent = '🔄 Reconnecting video...';
+          statusEl.classList.remove('hidden');
+        }
+        if (pc.iceConnectionState === 'failed' && pc.restartIce) {
+          try { pc.restartIce(); } catch (e) {}
+        }
       }
     };
 
-    // Add local tracks BEFORE offer creation
+    // Add local tracks BEFORE offer creation (ensure video transceiver even if cam is still warming up)
     const outStream = this.getOutgoingStream();
-    if (outStream) {
+    if (outStream && outStream.getVideoTracks().length > 0) {
       outStream.getTracks().forEach(track => pc.addTrack(track, outStream));
+    } else {
+      if (outStream) outStream.getTracks().forEach(track => pc.addTrack(track, outStream));
+      try { pc.addTransceiver('video', { direction: 'sendrecv' }); } catch (e) {}
     }
 
     // ICE Candidate generation -> send to callerCandidates
@@ -704,9 +717,23 @@ class WebRTCRoomManager {
       video.playsInline = true;
       video.autoplay = true;
       video.muted = true; // MUST be muted for autoplay policy on mobile/Android
+      const hideConnStatus = () => {
+        if (video.videoWidth > 0) {
+          tile.querySelector('.peer-conn-status')?.classList.add('hidden');
+        }
+      };
+      video.onloadeddata = hideConnStatus;
+      video.onplaying = hideConnStatus;
       if (stream.getVideoTracks().length > 0 && participantData?.status !== 'CAM_OFF') {
         video.style.opacity = '1';
         tile.querySelector('.tile-avatar-card')?.classList.add('hidden');
+      }
+
+      if (!stream._hasAddTrackPlayHook) {
+        stream._hasAddTrackPlayHook = true;
+        stream.addEventListener('addtrack', () => {
+          video.play().catch(() => {});
+        });
       }
 
       video.play().catch(err => {
@@ -771,6 +798,7 @@ class WebRTCRoomManager {
       <div class="video-container">
         <video autoplay playsinline muted class="remote-video"></video>
         <audio autoplay playsinline class="remote-audio"></audio>
+        <span class="peer-conn-status" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(15,23,42,0.85); color:#e2e8f0; padding:6px 12px; border-radius:999px; font-size:0.75rem; font-weight:600; border:1px solid rgba(255,255,255,0.12); pointer-events:none; z-index:4;">🟡 Connecting video...</span>
         <div class="tile-avatar-card hidden">
           <div class="avatar-circle">${this.escapeHtml(callSign.slice(0, 2).toUpperCase())}</div>
           <span class="avatar-title">${this.escapeHtml(callSign)}</span>
