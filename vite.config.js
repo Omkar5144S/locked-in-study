@@ -54,7 +54,9 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('${base}index.html').then((r) => r || caches.match(OFFLINE_URL)))
+      fetch(new Request(req.url, { cache: 'no-store' })).catch(() =>
+        caches.match('${base}index.html').then((r) => r || caches.match(OFFLINE_URL))
+      )
     );
     return;
   }
@@ -73,7 +75,7 @@ self.addEventListener('fetch', (event) => {
       fs.writeFileSync(path.join(distDir, 'sw.js'), swCode);
       fs.writeFileSync(
         path.join(distDir, 'registerSW.js'),
-        `if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('${base}sw.js').catch(()=>{});});}\n`
+        `if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('${base}sw.js',{updateViaCache:'none'}).then((reg)=>reg.update().catch(()=>{})).catch(()=>{});});let r=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!r&&!sessionStorage.getItem('lockedin_sw_reloaded')){r=true;sessionStorage.setItem('lockedin_sw_reloaded','1');window.location.reload();}});}\n`
       );
       const htmlPath = path.join(distDir, 'index.html');
       if (fs.existsSync(htmlPath)) {

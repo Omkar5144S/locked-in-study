@@ -130,13 +130,6 @@ body {
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
   letter-spacing: -0.012em;
-  transform: translateZ(0);
-}
-
-.study-tile, .pip-overlay {
-  will-change: transform;
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 /* =========================================================
@@ -3378,15 +3371,15 @@ button:active,
 }
 
 @keyframes saasSlideFade {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .side-drawer:not(.hidden),
 .modal-window,
 .modal-card,
 .mobile-menu-drawer:not(.hidden) {
-  animation: saasSlideFade 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: saasSlideFade 0.14s ease forwards;
 }
 
 /* Gamification Pill */
@@ -5263,19 +5256,29 @@ button:active:not(:disabled),
   font-size: var(--text-xs);
 }
 
-/* Mobile Single-Row Header + Compact 5-Col Video Dock (Prevents 5-row stack & cropped header) */
+/* Mobile Room Top Bar (hidden on desktop where header shows full bar) */
+.mobile-room-topbar {
+  display: none;
+}
+
+/* Mobile Single-Row Header + Full Room Code Bar + Fixed 100dvh Room Scaling */
 @media (max-width: 768px) {
   .app-header {
     flex-wrap: nowrap !important;
-    height: 52px !important;
-    min-height: 52px !important;
+    height: 48px !important;
+    min-height: 48px !important;
     padding: 0 var(--space-2) !important;
     gap: var(--space-1) !important;
     overflow: hidden !important;
   }
   .header-more-wrap,
-  #btn-open-shortcuts {
+  #btn-open-shortcuts,
+  .app-header .room-code-share-bar {
     display: none !important;
+  }
+  .mobile-menu-drawer {
+    top: 52px;
+    z-index: 900;
   }
   .logo-area {
     min-width: 0;
@@ -5284,19 +5287,90 @@ button:active:not(:disabled),
   .app-title {
     font-size: var(--text-sm) !important;
   }
-  .room-code-share-bar {
-    min-width: 0;
-    max-width: 42vw;
-    padding: 2px 6px !important;
+
+  /* Lock active mobile study room to exact viewport height so .hud-top never scrolls under header */
+  body:has(#study-room-view:not(.hidden)) {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
   }
-  .room-code-pill {
-    max-width: 78px;
+  .study-room-view {
+    height: calc(100dvh - 48px) !important;
+    max-height: calc(100dvh - 48px) !important;
+    min-height: 0 !important;
+    padding: var(--space-1) !important;
+    gap: var(--space-1) !important;
+    overflow: hidden !important;
+    display: flex;
+    flex-direction: column;
+  }
+  .mobile-room-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-shrink: 0;
+    padding: 4px 8px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  [data-theme="vibrant"] .mobile-room-topbar {
+    background: #ffffff;
+    border-color: #e2e8f0;
+  }
+  .mobile-room-code-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--text-primary);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mobile-room-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .mobile-room-topbar-actions .mod-btn {
+    min-height: 30px !important;
+    min-width: auto !important;
+    padding: 4px 8px !important;
+    font-size: 0.72rem !important;
+  }
+  .study-grid {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  .study-tile {
+    min-height: 0 !important;
+    height: 100% !important;
+  }
+  .tile-hud {
+    padding: 8px !important;
+  }
+  .hud-top {
+    gap: 4px !important;
+  }
+  .hud-top .mod-btn {
+    min-height: 28px !important;
+    min-width: auto !important;
+    padding: 3px 8px !important;
+    font-size: 0.7rem !important;
   }
 
   .timer-dock {
-    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 4px)) !important;
-    margin: 0 var(--space-1) var(--space-1) var(--space-1) !important;
-    gap: var(--space-1) !important;
+    position: static !important;
+    flex-shrink: 0 !important;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 2px)) !important;
+    margin: 0 !important;
+    gap: 4px !important;
   }
   .timer-preset-group {
     width: 100%;
@@ -5305,7 +5379,7 @@ button:active:not(:disabled),
     gap: var(--space-1);
   }
   .timer-preset-group .preset-btn {
-    min-height: 36px !important;
+    min-height: 34px !important;
     min-width: auto !important;
     padding: 4px 10px !important;
   }
@@ -5314,7 +5388,7 @@ button:active:not(:disabled),
     gap: var(--space-1);
   }
   .timer-main-action .btn-timer {
-    min-height: 38px !important;
+    min-height: 36px !important;
     padding: 6px 12px !important;
   }
   .mic-voice-controls {
@@ -5327,7 +5401,7 @@ button:active:not(:disabled),
   .mic-voice-controls .control-btn {
     width: 100% !important;
     min-width: 0 !important;
-    min-height: 40px !important;
+    min-height: 38px !important;
     padding: 4px 2px !important;
     font-size: 0.72rem !important;
     justify-content: center;

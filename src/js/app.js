@@ -902,6 +902,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 4. Prominent Room Code & Invite Link Actions
   const btnCopyRoomCode = document.getElementById('btn-copy-room-code');
+  const btnMobCopyCode = document.getElementById('btn-mobile-copy-code');
   if (btnCopyRoomCode) {
     btnCopyRoomCode.addEventListener('click', () => {
       const code = window.WebRTCRoom.roomId || 'STUDY-101';
@@ -912,8 +913,11 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
   }
+  btnMobCopyCode?.addEventListener('click', () => btnCopyRoomCode?.click());
 
   const btnCopyRoomLink = document.getElementById('btn-copy-room-link');
+  const btnMobCopyLink = document.getElementById('btn-mobile-copy-link');
+  btnMobCopyLink?.addEventListener('click', () => btnCopyRoomLink?.click());
   if (btnCopyRoomLink) {
     btnCopyRoomLink.addEventListener('click', async () => {
       const code = window.WebRTCRoom.roomId || 'STUDY-101';

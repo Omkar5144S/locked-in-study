@@ -407,6 +407,9 @@ class WebRTCRoomManager {
     const codeText = document.getElementById('active-room-code-text');
     if (codeText) codeText.textContent = this.roomId;
 
+    const mobCodeText = document.getElementById('mobile-room-code-text');
+    if (mobCodeText) mobCodeText.textContent = this.roomId;
+
     const shareBar = document.getElementById('room-code-share-bar');
     if (shareBar) shareBar.classList.remove('hidden');
 
@@ -882,6 +885,10 @@ class WebRTCRoomManager {
     if (countBadge) {
       countBadge.innerHTML = `<span style="color:#10b981; font-weight:800;">🟢 ${total}</span> Active ${total === 1 ? 'Scholar' : 'Scholars'}`;
       countBadge.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+    }
+    const mobPill = document.getElementById('mobile-room-count-pill');
+    if (mobPill) {
+      mobPill.textContent = `🟢 ${total}`;
     }
   }
 
