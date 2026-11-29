@@ -4397,3 +4397,92 @@ body.zen-focus .status-locked {
 body.zen-focus .hud-top:hover {
   opacity: 1;
 }
+
+/* =========================================================
+   FLAGSHIP PREMIUM SMOOTHNESS & SPECULAR POLISH (v5.6)
+   ========================================================= */
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom minimal scrollbars (desktop & Android) */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* Ultra-smooth spring entrance for modals & drawers */
+.modal:not(.hidden) .modal-card {
+  animation: premiumModalIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes premiumModalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.side-drawer:not(.hidden) {
+  animation: premiumDrawerIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes premiumDrawerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Specular top-edge highlight & crisp card elevation */
+.lobby-form,
+.modal-card,
+.growth-bar,
+.syllabus-chapter-card,
+.shop-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.syllabus-chapter-card:hover,
+.shop-card:hover,
+.topic-weight-row:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  transform: translateY(-1px);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease;
+}
+
+/* Tabular numbers everywhere for zero jitter */
+.timer-display,
+.boss-ring-hp,
+.user-points-badge,
+.gamification-pill,
+.shop-cost,
+#fc-counter,
+#test-countdown-pill {
+  font-variant-numeric: tabular-nums;
+}
