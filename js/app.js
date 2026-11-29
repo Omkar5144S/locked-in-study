@@ -59,37 +59,49 @@ document.addEventListener('DOMContentLoaded', () => {
     const inviteBanner = document.getElementById('invite-banner');
     const inviteRoomName = document.getElementById('invite-room-name');
     const acceptInviteBtn = document.getElementById('btn-accept-invite');
+    const declineInviteBtn = document.getElementById('btn-decline-invite');
     const cleanRoomParam = roomParam.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
-
-    // Hide lobby tabs to keep invite landing clean and focused
-    const terminalNav = document.querySelector('.amongus-terminal-nav');
-    if (terminalNav) terminalNav.style.display = 'none';
 
     if (inviteBanner && inviteRoomName) {
       inviteBanner.classList.remove('hidden');
       inviteRoomName.textContent = cleanRoomParam + (isPrivate ? ' (Private Room)' : ' (Public Lobby)');
     }
 
-    if (isPrivate) {
-      setRoomMode('private');
-      if (privateRoomInput) privateRoomInput.value = cleanRoomParam;
-      if (keyParam && privatePasscodeInput) privatePasscodeInput.value = keyParam;
-    }
+    if (privateRoomInput) privateRoomInput.value = cleanRoomParam;
+    if (keyParam && privatePasscodeInput) privatePasscodeInput.value = keyParam;
 
     if (acceptInviteBtn) {
       acceptInviteBtn.addEventListener('click', () => {
+        inviteBanner?.classList.add('hidden');
         startStudySession(cleanRoomParam, isPrivate, keyParam || null);
       });
     }
 
-    // Auto-join invited room automatically once Firebase Auth settles
-    setTimeout(() => {
-      const lobbyViewEl = document.getElementById('lobby-view');
-      if (lobbyViewEl && !lobbyViewEl.classList.contains('hidden')) {
-        showToast(`🔗 Joining room ${cleanRoomParam}...`, 2500);
-        startStudySession(cleanRoomParam, isPrivate, keyParam || null);
+    if (declineInviteBtn) {
+      declineInviteBtn.addEventListener('click', () => {
+        inviteBanner?.classList.add('hidden');
+        try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+      });
+    }
+  }
+
+  // Clicking the LOCKED-IN logo always returns to the Homepage
+  const logoArea = document.querySelector('.logo-area');
+  if (logoArea) {
+    logoArea.style.cursor = 'pointer';
+    logoArea.title = 'Go to LOCKED-IN Homepage';
+    logoArea.addEventListener('click', async () => {
+      const roomView = document.getElementById('study-room-view');
+      if (roomView && !roomView.classList.contains('hidden')) {
+        if (await showConfirmModal('Leave this study room and go to the Homepage?', 'Go to Homepage?')) {
+          if (typeof cleanupRoomChat === 'function') cleanupRoomChat();
+          window.WebRTCRoom?.leaveStudyRoom();
+        }
+      } else {
+        document.getElementById('invite-banner')?.classList.add('hidden');
+        try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
       }
-    }, 500);
+    });
   }
 
   // Toast Notification System
