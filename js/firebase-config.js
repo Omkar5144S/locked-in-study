@@ -842,10 +842,15 @@ class FirebaseManager {
   async writeConnectionOffer(roomId, connectionId, offerData) {
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     await this.ensureAuth();
-    await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).set({
+    const docRef = this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId);
+    // Delete any stale connection doc from a prior session so createdAt & answer start fresh (avoids firestore.rules immutable createdAt rejection)
+    try {
+      await docRef.delete();
+    } catch (e) {}
+    await docRef.set({
       ...offerData,
       createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    });
   }
 
   async writeConnectionAnswer(roomId, connectionId, answerData) {

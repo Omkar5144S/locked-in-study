@@ -60,11 +60,15 @@ class WebRTCRoomManager {
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun3.l.google.com:19302' },
+        { urls: 'stun:stun4.l.google.com:19302' },
         { urls: 'stun:global.stun.twilio.com:3478' },
         { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
         { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
       ],
-      iceCandidatePoolSize: 4
+      iceCandidatePoolSize: 4,
+      bundlePolicy: 'max-bundle',
+      rtcpMuxPolicy: 'require'
     };
 
     // Subscriptions & intervals
@@ -511,6 +515,9 @@ class WebRTCRoomManager {
 
     pc.oniceconnectionstatechange = () => {
       console.log(`[WebRTC Caller] ICE state (${remotePeerId}):`, pc.iceConnectionState);
+      if (pc.iceConnectionState === 'failed' && pc.restartIce) {
+        try { pc.restartIce(); } catch (e) {}
+      }
     };
 
     // Add local tracks BEFORE offer creation
@@ -591,7 +598,12 @@ class WebRTCRoomManager {
     this.peers.set(remotePeerId, peerObj);
 
     peerObj.unsubsConn = window.FirebaseSync.listenToConnection(this.roomId, connectionId, async (data) => {
-      if (data && data.offer && !peerObj.pc) {
+      if (data && data.offer && (!peerObj.pc || (data.offer.sdp && data.offer.sdp !== peerObj.lastOfferSdp && peerObj.pc.iceConnectionState === 'failed'))) {
+        if (peerObj.pc) {
+          try { peerObj.pc.close(); } catch (e) {}
+          peerObj.pc = null;
+        }
+        peerObj.lastOfferSdp = data.offer.sdp || '';
         console.log(`[WebRTC Callee] Offer received from ${remotePeerId}`);
         const pc = new RTCPeerConnection(this.rtcConfig);
         peerObj.pc = pc;
@@ -692,6 +704,10 @@ class WebRTCRoomManager {
       video.playsInline = true;
       video.autoplay = true;
       video.muted = true; // MUST be muted for autoplay policy on mobile/Android
+      if (stream.getVideoTracks().length > 0 && participantData?.status !== 'CAM_OFF') {
+        video.style.opacity = '1';
+        tile.querySelector('.tile-avatar-card')?.classList.add('hidden');
+      }
 
       video.play().catch(err => {
         console.warn(`[WebRTC] Remote video autoplay blocked for ${remotePeerId}:`, err);
