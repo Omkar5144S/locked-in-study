@@ -334,8 +334,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Global Escape key handler + Modal/Drawer Focus Trap
   let lastFocusedBeforeDialog = null;
+  function isDialogOpen(el) {
+    if (!el || !el.classList) return false;
+    if (el.id === 'room-drawer' && window.innerWidth <= 768) {
+      return el.classList.contains('open') && !el.classList.contains('hidden');
+    }
+    return !el.classList.contains('hidden');
+  }
   function getOpenDialogs() {
-    return Array.from(document.querySelectorAll('.modal:not(.hidden), .modal-backdrop:not(.hidden), .side-drawer:not(.hidden)'));
+    return Array.from(document.querySelectorAll('.modal, .modal-backdrop, .side-drawer')).filter(isDialogOpen);
   }
 
   function getFocusable(container) {
@@ -347,8 +354,8 @@ document.addEventListener('DOMContentLoaded', () => {
     mutations.forEach((m) => {
       const target = m.target;
       if (!target.classList || (!target.classList.contains('modal') && !target.classList.contains('modal-backdrop') && !target.classList.contains('side-drawer'))) return;
-      const isHidden = target.classList.contains('hidden');
-      if (!isHidden) {
+      const openNow = isDialogOpen(target);
+      if (openNow) {
         if (!lastFocusedBeforeDialog) lastFocusedBeforeDialog = document.activeElement;
         const focusables = getFocusable(target);
         if (focusables.length) setTimeout(() => { try { focusables[0].focus({ preventScroll: true }); } catch (e) {} }, 20);
@@ -365,7 +372,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      getOpenDialogs().forEach((el) => el.classList.add('hidden'));
+      getOpenDialogs().forEach((el) => {
+        if (el.id === 'room-drawer' && window.innerWidth <= 768) {
+          el.classList.remove('open');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
       document.getElementById('mobile-menu-drawer')?.classList.add('hidden');
       document.getElementById('header-more-dropdown')?.classList.add('hidden');
       return;
@@ -2097,9 +2110,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function isRoomDrawerClosed() {
+    if (!roomDrawer) return true;
+    if (window.innerWidth <= 768) {
+      return !roomDrawer.classList.contains('open') || roomDrawer.classList.contains('hidden');
+    }
+    return roomDrawer.classList.contains('hidden');
+  }
+
+  function setRoomDrawerOpen(open) {
+    if (!roomDrawer) return;
+    if (window.innerWidth <= 768) {
+      roomDrawer.classList.remove('hidden');
+      roomDrawer.classList.toggle('open', open);
+    } else {
+      roomDrawer.classList.remove('open');
+      roomDrawer.classList.toggle('hidden', !open);
+    }
+    if (open && roomUnreadDot) {
+      roomUnreadDot.classList.add('hidden');
+      if (roomChatMessagesEl) roomChatMessagesEl.scrollTop = roomChatMessagesEl.scrollHeight;
+    }
+  }
+
   function renderRoomChatMessages(messages) {
     if (!roomChatMessagesEl) return;
-    const isDrawerClosed = !roomDrawer || roomDrawer.classList.contains('hidden');
+    const isDrawerClosed = isRoomDrawerClosed();
     if (isDrawerClosed && messages.length > lastSeenMessageCount && lastSeenMessageCount > 0) {
       if (roomUnreadDot) roomUnreadDot.classList.remove('hidden');
     } else if (!isDrawerClosed) {
@@ -2177,16 +2213,109 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (dockRoomBtn && roomDrawer) {
     dockRoomBtn.addEventListener('click', () => {
-      const opening = roomDrawer.classList.contains('hidden');
-      roomDrawer.classList.toggle('hidden');
-      if (opening && roomUnreadDot) {
-        roomUnreadDot.classList.add('hidden');
-        if (roomChatMessagesEl) roomChatMessagesEl.scrollTop = roomChatMessagesEl.scrollHeight;
-      }
+      setRoomDrawerOpen(isRoomDrawerClosed());
     });
   }
   if (closeRoomDrawerBtn && roomDrawer) {
-    closeRoomDrawerBtn.addEventListener('click', () => roomDrawer.classList.add('hidden'));
+    closeRoomDrawerBtn.addEventListener('click', () => setRoomDrawerOpen(false));
+  }
+
+  // Mobile Touch Gestures:
+  // 1) Swipe-down to dismiss bottom sheet drawers (<= 768px)
+  document.querySelectorAll('.side-drawer').forEach((drawer) => {
+    let startY = 0;
+    let startX = 0;
+    let tracking = false;
+    let currentDy = 0;
+
+    drawer.addEventListener('touchstart', (e) => {
+      if (window.innerWidth > 768 || e.touches.length !== 1) return;
+      const inHandleOrHeader = !!e.target.closest('.drawer-drag-handle, .drawer-header');
+      const body = e.target.closest('.drawer-body');
+      const atScrollTop = !body || body.scrollTop <= 2;
+      if (!inHandleOrHeader && !atScrollTop) return;
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+      currentDy = 0;
+      tracking = true;
+    }, { passive: true });
+
+    drawer.addEventListener('touchmove', (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = Math.abs(e.touches[0].clientX - startX);
+      if (dy > 12 && dy > dx * 1.2) {
+        currentDy = dy;
+        if (e.target.closest('.drawer-drag-handle, .drawer-header')) {
+          drawer.style.transition = 'none';
+          drawer.style.transform = `translateY(${Math.min(dy, 260)}px)`;
+        }
+      }
+    }, { passive: true });
+
+    const finishDrawerSwipe = () => {
+      if (!tracking) return;
+      tracking = false;
+      drawer.style.transition = '';
+      drawer.style.transform = '';
+      if (currentDy > 65) {
+        if (drawer.id === 'room-drawer') setRoomDrawerOpen(false);
+        else drawer.classList.add('hidden');
+      }
+      currentDy = 0;
+    };
+    drawer.addEventListener('touchend', finishDrawerSwipe, { passive: true });
+    drawer.addEventListener('touchcancel', finishDrawerSwipe, { passive: true });
+  });
+
+  // 2) Swipe left/right in Brain Gym to switch games
+  const brainTabEl = document.getElementById('room-tab-brain');
+  if (brainTabEl) {
+    let bgStartX = 0;
+    let bgStartY = 0;
+    brainTabEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1 || e.target.closest('.ws-grid')) {
+        bgStartX = 0;
+        return;
+      }
+      bgStartX = e.touches[0].clientX;
+      bgStartY = e.touches[0].clientY;
+    }, { passive: true });
+    brainTabEl.addEventListener('touchend', (e) => {
+      if (!bgStartX || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - bgStartX;
+      const dy = e.changedTouches[0].clientY - bgStartY;
+      bgStartX = 0;
+      if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+      const chips = Array.from(brainTabEl.querySelectorAll('.brain-game-chip'));
+      if (!chips.length) return;
+      const curIdx = Math.max(0, chips.findIndex((c) => c.classList.contains('active')));
+      const nextIdx = dx < 0 ? (curIdx + 1) % chips.length : (curIdx - 1 + chips.length) % chips.length;
+      chips[nextIdx].click();
+    }, { passive: true });
+  }
+
+  // 3) Pull-to-refresh on the public rooms list
+  const publicRoomsListEl = document.getElementById('public-room-list');
+  if (publicRoomsListEl && refreshRoomsBtn) {
+    let ptrStartY = 0;
+    let ptrPulling = false;
+    publicRoomsListEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1 || publicRoomsListEl.scrollTop > 2) {
+        ptrPulling = false;
+        return;
+      }
+      ptrStartY = e.touches[0].clientY;
+      ptrPulling = true;
+    }, { passive: true });
+    publicRoomsListEl.addEventListener('touchend', (e) => {
+      if (!ptrPulling || !e.changedTouches.length) return;
+      ptrPulling = false;
+      const dy = e.changedTouches[0].clientY - ptrStartY;
+      if (dy > 70 && publicRoomsListEl.scrollTop <= 2) {
+        refreshRoomsBtn.click();
+      }
+    }, { passive: true });
   }
 
   document.querySelectorAll('.room-drawer-tab-btn').forEach(btn => {

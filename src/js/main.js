@@ -171,7 +171,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-open-doubts')?.click();
         document.querySelector('.doubt-tab-btn[data-tab="flashcards"]')?.click();
       } else if (offlineTarget === 'brain') {
-        document.getElementById('room-drawer')?.classList.remove('hidden');
+        const rd = document.getElementById('room-drawer');
+        if (rd) {
+          rd.classList.remove('hidden');
+          if (window.innerWidth <= 768) rd.classList.add('open');
+        }
         document.querySelector('.room-drawer-tab-btn[data-roomtab="brain"]')?.click();
       }
     });

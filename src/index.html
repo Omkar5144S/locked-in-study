@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0B0C0F">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -481,6 +481,7 @@
 
     <!-- Tabbed Room Drawer (Chat & To-Do) -->
     <aside id="room-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
+      <div class="drawer-drag-handle" aria-hidden="true"></div>
       <div class="drawer-header">
         <h3>💬 Study Room</h3>
         <button id="btn-close-room-drawer" class="drawer-close-btn" aria-label="Close">&times;</button>
@@ -582,6 +583,7 @@
        3. LEADERBOARD & WALL OF SHAME DRAWER
        ========================================================= -->
   <aside id="leaderboard-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
+    <div class="drawer-drag-handle" aria-hidden="true"></div>
     <div class="drawer-header">
       <h3>Study Accountability Boards</h3>
       <button id="btn-close-leaderboard" class="drawer-close-btn" aria-label="Close">&times;</button>
@@ -1125,6 +1127,7 @@
        6. PEER DOUBT BOARD & BYOK GEMINI AI TUTOR DRAWER
        ========================================================= -->
   <aside id="doubt-board-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
+    <div class="drawer-drag-handle" aria-hidden="true"></div>
     <div class="drawer-header">
       <div style="display:flex; align-items:center; gap:8px;">
         <span style="font-size:1.3rem;">💡</span>
