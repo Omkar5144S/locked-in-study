@@ -2004,10 +2004,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const todoTab = document.getElementById('room-tab-todo');
       const duelTab = document.getElementById('room-tab-duel');
       const notesTab = document.getElementById('room-tab-notes');
+      const brainTab = document.getElementById('room-tab-brain');
       if (chatTab) chatTab.classList.toggle('hidden', tab !== 'chat');
       if (todoTab) todoTab.classList.toggle('hidden', tab !== 'todo');
       if (duelTab) duelTab.classList.toggle('hidden', tab !== 'duel');
       if (notesTab) notesTab.classList.toggle('hidden', tab !== 'notes');
+      if (brainTab) brainTab.classList.toggle('hidden', tab !== 'brain');
     });
   });
 

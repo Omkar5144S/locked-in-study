@@ -178,7 +178,11 @@ class StudyTimerManager {
       if (window.WebRTCRoom) {
         window.WebRTCRoom.muteMic(false);
       }
-      this.showToast('☕ Break Time! Microphones unlocked for voice lounge.');
+      if (localStorage.getItem('lockedin_brain_suggest') !== 'false') {
+        this.showToast('☕ Break time! Try a quick puzzle in Brain Gym.');
+      } else {
+        this.showToast('☕ Break Time! Microphones unlocked for voice lounge.');
+      }
     } else {
       // Break Expired!
       this.showToast('🔔 Break expired! Ready to lock back in? Click "Start Focus" within 60s.');

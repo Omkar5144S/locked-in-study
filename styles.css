@@ -4633,3 +4633,240 @@ html {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
 }
+
+/* =========================================================
+   BRAIN GYM (STRUCTURED BREAK GAMES)
+   ========================================================= */
+.room-drawer-tabs {
+  grid-template-columns: repeat(5, 1fr) !important;
+}
+
+.brain-selector-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.brain-gym-stage {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.bgym-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.bgym-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.bgym-stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Memory Match */
+.mem-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  perspective: 700px;
+}
+
+.mem-card {
+  aspect-ratio: 1;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mem-card-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mem-card.flipped .mem-card-inner,
+.mem-card.matched .mem-card-inner {
+  transform: rotateY(180deg);
+}
+
+.mem-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.mem-front {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+}
+
+.mem-back {
+  background: rgba(255, 255, 255, 0.1);
+  transform: rotateY(180deg);
+}
+
+.mem-card.matched .mem-back {
+  border-color: #30d158;
+  background: rgba(48, 209, 88, 0.18);
+  box-shadow: 0 0 12px rgba(48, 209, 88, 0.25);
+}
+
+/* Sudoku */
+.sdk-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.sdk-cell {
+  aspect-ratio: 1;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.sdk-cell.sdk-br { border-right: 2px solid rgba(255, 255, 255, 0.3); }
+.sdk-cell.sdk-bb { border-bottom: 2px solid rgba(255, 255, 255, 0.3); }
+.sdk-cell.sdk-fixed { background: rgba(255, 255, 255, 0.08); font-weight: 700; }
+.sdk-cell.sdk-selected { outline: 2px solid var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.sdk-cell.sdk-error { color: #ff453a; background: rgba(255, 69, 58, 0.15); }
+.sdk-cell.sdk-ok { color: #30d158; }
+.sdk-notes { font-size: 0.5rem; line-height: 1; color: var(--text-secondary); word-break: break-all; }
+
+.sdk-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.sdk-numpad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+/* Chess Puzzle */
+.ch-status {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.ch-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.ch-sq {
+  aspect-ratio: 1;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ch-light { background: #cbd5e1; color: #0f172a; }
+.ch-dark  { background: #475569; color: #f8fafc; }
+.ch-sq.ch-sel { outline: 3px solid #30d158; outline-offset: -3px; }
+.ch-sq.ch-sol-hl { box-shadow: inset 0 0 0 3px #fbbf24; }
+.ch-white-piece { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+
+/* Nonogram */
+.ng-board-wrap {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.ng-col-clues {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  align-items: end;
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  line-height: 1.15;
+}
+
+.ng-row-clues {
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+  gap: 4px;
+  align-items: center;
+  text-align: right;
+  padding-right: 4px;
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+}
+
+.ng-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.ng-cell {
+  aspect-ratio: 1;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ng-cell.ng-filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mem-card-inner {
+    transition: none !important;
+  }
+}
