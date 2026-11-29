@@ -351,9 +351,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!isHidden) {
         if (!lastFocusedBeforeDialog) lastFocusedBeforeDialog = document.activeElement;
         const focusables = getFocusable(target);
-        if (focusables.length) setTimeout(() => focusables[0].focus(), 20);
+        if (focusables.length) setTimeout(() => { try { focusables[0].focus({ preventScroll: true }); } catch (e) {} }, 20);
       } else if (getOpenDialogs().length === 0 && lastFocusedBeforeDialog) {
-        try { lastFocusedBeforeDialog.focus(); } catch (e) {}
+        try { lastFocusedBeforeDialog.focus({ preventScroll: true }); } catch (e) {}
         lastFocusedBeforeDialog = null;
       }
     });

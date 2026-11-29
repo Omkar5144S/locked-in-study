@@ -90,20 +90,23 @@
     const target = e.target.closest('button, .mode-card, .shop-action-btn, .filter-chip, .preset-btn');
     if (!target || target.disabled) return;
 
-    if (target.id === 'timer-start-btn') {
-      UIFeedback.startFocus();
-    } else if (target.classList.contains('buy-btn') || target.classList.contains('equip-btn') || target.classList.contains('btn-start-duel')) {
-      UIFeedback.coin();
-    } else if (target.classList.contains('control-btn') || target.classList.contains('ob-choice-btn')) {
-      UIFeedback.toggle(true);
-    } else {
-      UIFeedback.tap();
-    }
+    setTimeout(() => {
+      if (target.id === 'timer-start-btn') {
+        UIFeedback.startFocus();
+      } else if (target.classList.contains('buy-btn') || target.classList.contains('equip-btn') || target.classList.contains('btn-start-duel')) {
+        UIFeedback.coin();
+      } else if (target.classList.contains('control-btn') || target.classList.contains('ob-choice-btn')) {
+        UIFeedback.toggle(true);
+      } else {
+        UIFeedback.tap();
+      }
+    }, 0);
   }, { passive: true });
 
   document.addEventListener('change', (e) => {
     if (e.target && e.target.type === 'checkbox') {
-      UIFeedback.toggle(e.target.checked);
+      const checked = !!e.target.checked;
+      setTimeout(() => UIFeedback.toggle(checked), 0);
     }
   }, { passive: true });
 

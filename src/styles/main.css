@@ -1848,9 +1848,7 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(5, 7, 11, 0.85);
   z-index: 120;
   display: flex;
   align-items: center;
@@ -1859,9 +1857,7 @@ body {
 }
 
 .modal-window {
-  background: rgba(24, 24, 30, 0.9);
-  backdrop-filter: blur(14px) saturate(200%);
-  -webkit-backdrop-filter: blur(14px) saturate(200%);
+  background: #141720;
   border: var(--glass-border);
   border-radius: var(--radius-lg);
   width: 900px;
@@ -2167,10 +2163,8 @@ body {
   top: 56px;
   right: 10px;
   left: 10px;
-  background: rgba(18, 22, 32, 0.96);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #141824;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
   padding: var(--space-3);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
@@ -3333,10 +3327,8 @@ body[data-theme="vibrant"] {
 .mobile-menu-drawer,
 .timer-dock,
 .study-tile {
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.07), 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.36);
 }
 
 .btn-primary-action,
@@ -3403,13 +3395,8 @@ button:active,
 }
 
 #study-room-view::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  transition: background 0.8s ease;
-  background: radial-gradient(circle at 50% 40%, rgba(148, 163, 184, 0.08) 0%, transparent 65%);
+  content: none;
+  display: none;
 }
 
 #study-room-view[data-timer-state="focus"]::before {
@@ -5220,7 +5207,7 @@ button:active:not(:disabled),
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease !important;
 }
 
-/* ==== Low-CPU Perf & Desktop Header / Dock Single-Line Polish ==== */
+/* ==== Low-CPU Perf & Desktop / Mobile Header & Dock Fix ==== */
 .app-title,
 .chip-badge,
 .btn-icon-label,
@@ -5236,7 +5223,6 @@ button:active:not(:disabled),
 }
 
 .app-header {
-  flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
 }
@@ -5254,8 +5240,6 @@ button:active:not(:disabled),
   text-overflow: ellipsis;
 }
 .room-code-share-bar {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
   padding: var(--space-1) var(--space-2);
   gap: var(--space-1);
 }
@@ -5267,10 +5251,9 @@ button:active:not(:disabled),
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
 }
 .mic-voice-controls {
+  display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
@@ -5280,16 +5263,99 @@ button:active:not(:disabled),
   font-size: var(--text-xs);
 }
 
-/* Disable remaining heavy backdrop-filter blur over video/modals for silky 60fps on laptops & phones */
-.app-header,
-.btn-icon-label,
-.side-drawer,
-.modal-window,
-.modal-card,
-.mobile-menu-drawer,
-.header-more-dropdown,
-.app-toast,
-.snitch-menu {
+/* Mobile Single-Row Header + Compact 5-Col Video Dock (Prevents 5-row stack & cropped header) */
+@media (max-width: 768px) {
+  .app-header {
+    flex-wrap: nowrap !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    padding: 0 var(--space-2) !important;
+    gap: var(--space-1) !important;
+    overflow: hidden !important;
+  }
+  .header-more-wrap,
+  #btn-open-shortcuts {
+    display: none !important;
+  }
+  .logo-area {
+    min-width: 0;
+    gap: var(--space-1);
+  }
+  .app-title {
+    font-size: var(--text-sm) !important;
+  }
+  .room-code-share-bar {
+    min-width: 0;
+    max-width: 42vw;
+    padding: 2px 6px !important;
+  }
+  .room-code-pill {
+    max-width: 78px;
+  }
+
+  .timer-dock {
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 4px)) !important;
+    margin: 0 var(--space-1) var(--space-1) var(--space-1) !important;
+    gap: var(--space-1) !important;
+  }
+  .timer-preset-group {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: var(--space-1);
+  }
+  .timer-preset-group .preset-btn {
+    min-height: 36px !important;
+    min-width: auto !important;
+    padding: 4px 10px !important;
+  }
+  .timer-main-action {
+    width: 100%;
+    gap: var(--space-1);
+  }
+  .timer-main-action .btn-timer {
+    min-height: 38px !important;
+    padding: 6px 12px !important;
+  }
+  .mic-voice-controls {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mic-voice-controls .control-btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 40px !important;
+    padding: 4px 2px !important;
+    font-size: 0.72rem !important;
+    justify-content: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Settings checkboxes never squish on narrow viewports */
+#admin-studio-modal input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 22px !important;
+  height: 22px !important;
+}
+
+@media (hover: none) {
+  .au-room-card:hover,
+  .mode-card:hover,
+  .syllabus-chapter-card:hover,
+  .shop-item-card:hover,
+  .doubt-card:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Strip remaining GPU backdrop blur everywhere for low CPU on laptops & phones */
+*, *::before, *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
