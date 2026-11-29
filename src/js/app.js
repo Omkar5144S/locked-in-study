@@ -626,13 +626,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateWatermark(name) {
     const overlay = document.getElementById('study-watermark-overlay');
     if (!overlay) return;
-    const dateStr = new Date().toLocaleTimeString();
-    const watermarkText = `🔒 LOCKED-IN • CONFIDENTIAL • ${name} • ${dateStr}`;
-    let html = '';
-    for (let i = 0; i < 20; i++) {
-      html += `<span class="watermark-unit">${watermarkText}</span>`;
-    }
-    overlay.innerHTML = html;
+    const cleanName = String(name || 'Scholar').replace(/[<>&"']/g, '').slice(0, 20);
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const txt = `LOCKED-IN • ${cleanName} • ${timeStr}`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="180"><text x="20" y="95" fill="rgba(255,255,255,0.035)" font-family="sans-serif" font-size="11" font-weight="700" transform="rotate(-24 170 90)">${txt}</text></svg>`;
+    overlay.innerHTML = '';
+    overlay.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    overlay.style.backgroundRepeat = 'repeat';
+    overlay.style.opacity = '1';
   }
 
   // 3. Centralized Study Session Starter (strictly single-flight to prevent duplicate joins on multi-tap)
@@ -741,12 +742,12 @@ document.addEventListener('DOMContentLoaded', () => {
     window.StudyTimer.resetTimer();
     window.StudyTimer.startTimer();
 
-    // Start dynamic anti-leak watermark
+    // Start lightweight tiled SVG watermark (updates once per minute)
     updateWatermark(displayName);
     if (watermarkInterval) clearInterval(watermarkInterval);
     watermarkInterval = setInterval(() => {
-      updateWatermark(displayName);
-    }, 15000);
+      if (!document.hidden) updateWatermark(displayName);
+    }, 60000);
 
     // Subscribe to Real-Time Room Chat
     if (typeof subscribeRoomChat === 'function') {
@@ -1277,6 +1278,21 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('lockedin_battery_saver', enabled ? 'true' : 'false');
       }
       showToast(enabled ? '🔋 Battery Saver ON (480p @ 12fps)' : '⚡ Standard Video Quality (24fps)');
+    });
+  }
+
+  // Optional AI Camera Phone Detection (OFF by default to prevent high CPU usage)
+  const aiVisionToggle = document.getElementById('ai-vision-toggle');
+  if (aiVisionToggle) {
+    aiVisionToggle.checked = localStorage.getItem('lockedin_ai_vision') === 'true';
+    aiVisionToggle.addEventListener('change', () => {
+      const enabled = aiVisionToggle.checked;
+      if (window.TriggerEngine && window.TriggerEngine.setAiVisionEnabled) {
+        window.TriggerEngine.setAiVisionEnabled(enabled);
+      } else {
+        localStorage.setItem('lockedin_ai_vision', enabled ? 'true' : 'false');
+      }
+      showToast(enabled ? '🤖 AI Camera Detection enabled (higher CPU usage)' : '⚡ AI Camera Detection OFF (Low CPU mode)');
     });
   }
 

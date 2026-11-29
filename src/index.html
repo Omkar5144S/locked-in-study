@@ -670,8 +670,8 @@
               <div style="font-size:0.75rem; color:var(--text-muted);">Applies live without reconnecting the call</div>
             </div>
             <select id="video-quality-select" class="form-input" style="width:auto; min-width:155px; padding:6px 10px; font-size:0.84rem;">
-              <option value="auto" selected>Auto (Adaptive)</option>
-              <option value="1080p60">1080p 60fps</option>
+              <option value="auto" selected>Auto (Adaptive · 540p Max)</option>
+              <option value="1080p60">1080p 60fps (High CPU)</option>
               <option value="720p60">720p 60fps</option>
               <option value="540p">540p</option>
               <option value="480p">480p</option>
@@ -684,6 +684,13 @@
               <div style="font-size:0.75rem; color:var(--text-muted);">Caps video at 480p @ 12fps to prevent phone overheating</div>
             </div>
             <input type="checkbox" id="battery-saver-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+          </label>
+          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <div>
+              <strong style="font-size:0.88rem;">🤖 AI Camera Phone Detection (Optional)</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">TensorFlow camera scan every 10s; keep OFF for low CPU &amp; battery</div>
+            </div>
+            <input type="checkbox" id="ai-vision-toggle" style="width:18px; height:18px; accent-color:#30d158;">
           </label>
           <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
             <div>

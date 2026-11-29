@@ -20,11 +20,11 @@
   --text-main: var(--text-primary);
   --text-muted: var(--text-secondary);
 
-  /* Translucent Glass & Specular Highlights */
-  --glass-blur: blur(18px) saturate(160%);
-  --glass-border: 1px solid rgba(255, 255, 255, 0.08);
+  /* Crisp Low-CPU Translucent Surfaces (avoids multi-layer blur readback over video) */
+  --glass-blur: none;
+  --glass-border: 1px solid rgba(255, 255, 255, 0.09);
   --glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
-  --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
 
   /* Apple System Colors (Dark Mode) */
   --apple-blue: #0a84ff;
@@ -278,18 +278,6 @@ body {
   justify-content: space-between;
   gap: var(--space-4);
   box-shadow: 0 10px 25px rgba(99, 102, 241, 0.25);
-  animation: banner-pulse 2.2s infinite ease-in-out;
-}
-
-@keyframes banner-pulse {
-  0%, 100% {
-    box-shadow: 0 10px 25px rgba(99, 102, 241, 0.25);
-    border-color: rgba(99, 102, 241, 0.6);
-  }
-  50% {
-    box-shadow: 0 16px 40px rgba(99, 102, 241, 0.5);
-    border-color: rgba(129, 140, 248, 0.9);
-  }
 }
 
 .invite-banner-content {
@@ -5230,6 +5218,88 @@ button:active:not(:disabled),
 .theme-transitioning,
 .theme-transitioning * {
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease !important;
+}
+
+/* ==== Low-CPU Perf & Desktop Header / Dock Single-Line Polish ==== */
+.app-title,
+.chip-badge,
+.btn-icon-label,
+.user-points-badge,
+.room-code-pill,
+.btn-share-action,
+.preset-btn,
+.btn-timer,
+.control-btn,
+.room-drawer-tab-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.app-header {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+.room-meta-chips {
+  gap: var(--space-2);
+  min-width: 0;
+}
+.header-actions {
+  gap: var(--space-2);
+}
+#room-id-badge,
+.room-code-pill {
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.room-code-share-bar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: var(--space-1) var(--space-2);
+  gap: var(--space-1);
+}
+.room-code-prefix {
+  display: none;
+}
+
+.timer-dock {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.mic-voice-controls {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.control-btn,
+.preset-btn {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+}
+
+/* Disable remaining heavy backdrop-filter blur over video/modals for silky 60fps on laptops & phones */
+.app-header,
+.btn-icon-label,
+.side-drawer,
+.modal-window,
+.modal-card,
+.mobile-menu-drawer,
+.header-more-dropdown,
+.app-toast,
+.snitch-menu {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes confettiFall {

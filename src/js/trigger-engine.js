@@ -57,7 +57,22 @@ class TriggerEngine {
     this.shameCleanSeconds = 0;
     this.isTabBlockerEnabled = localStorage.getItem('lockedin_tab_blocker_enabled') !== 'false';
 
+    this.lastAiDetectAt = 0;
+    this._aiCanvas = null;
+    this._aiCtx = null;
+
     this.initEventListeners();
+  }
+
+  isAiVisionEnabled() {
+    return localStorage.getItem('lockedin_ai_vision') === 'true';
+  }
+
+  setAiVisionEnabled(enabled) {
+    localStorage.setItem('lockedin_ai_vision', enabled ? 'true' : 'false');
+    if (enabled && this.isActive) {
+      this.loadAiModels();
+    }
   }
 
   setTabBlockerEnabled(enabled) {
@@ -166,8 +181,9 @@ class TriggerEngine {
     });
   }
 
-  // Lazy-load TFJS + COCO-SSD only when entering a study room
+  // Lazy-load TFJS + COCO-SSD ONLY if explicitly opted in by user on capable desktop
   async loadAiModels() {
+    if (!this.isAiVisionEnabled()) return;
     if (this.cocoModel || this.isAiLoading) return;
     this.isAiLoading = true;
     try {
@@ -188,20 +204,21 @@ class TriggerEngine {
     }
   }
 
-  // Start continuous active session monitoring
+  // Start lightweight active session monitoring (throttled every 5s to keep CPU/battery near 0%)
   startMonitoring({ localVideoEl, screenVideoEl, localAudioStream }) {
     this.isActive = true;
-    this.loadAiModels();
+    if (this.isAiVisionEnabled()) {
+      this.loadAiModels();
+    }
 
-    // Setup audio decibel meter
-    if (localAudioStream) {
+    // Only attach WebAudio decibel meter when a real unmuted audio track exists
+    if (localAudioStream && localAudioStream.getAudioTracks().some((t) => t.readyState === 'live' && t.enabled)) {
       this.setupAudioMeter(localAudioStream);
     }
 
-    // AI vision & face loop (throttled every 2.5s)
     if (this.aiDetectionInterval) clearInterval(this.aiDetectionInterval);
     this.aiDetectionInterval = setInterval(() => {
-      if (!this.isFocusActive()) return;
+      if (document.hidden || !this.isFocusActive()) return;
 
       // Dynamically locate whichever element currently holds the camera stream
       const camEl = (localVideoEl && localVideoEl.srcObject)
@@ -233,16 +250,18 @@ class TriggerEngine {
         this.triggerCandidate('INPUT_DEAD_IDLE', 'Zero input / AFK detected for over 12 minutes!');
       }
 
-      // 4. Run AI vision check if camera is active
-      if (camEl && camEl.readyState >= 2) {
+      // 4. Skip pixel/AI analysis completely on Standby Cam or Battery Saver
+      const isStandby = !!(window.WebRTCRoom && window.WebRTCRoom.isStandbyCam);
+      const isBatterySaver = localStorage.getItem('lockedin_battery_saver') === 'true';
+      if (!isStandby && !isBatterySaver && camEl && camEl.readyState >= 2) {
         this.runAiVisionFrame(camEl);
       }
 
       // 5. Screen pixel-freeze check (dual feed only)
-      if (window.WebRTCRoom && window.WebRTCRoom.isDualFeedActive && screenVideoEl && screenVideoEl.readyState >= 2) {
+      if (!isBatterySaver && window.WebRTCRoom && window.WebRTCRoom.isDualFeedActive && screenVideoEl && screenVideoEl.readyState >= 2) {
         this.runScreenDiffCheck(screenVideoEl);
       }
-    }, 1500);
+    }, 5000);
   }
 
   stopMonitoring() {
@@ -317,14 +336,22 @@ class TriggerEngine {
     }
   }
 
-  // AI Vision & Object Detection
+  // AI Vision & Object Detection (opt-in only, downscaled & throttled to 10s)
   async runAiVisionFrame(videoEl) {
-    // 1. COCO-SSD Phone Detection (skip if previous frame still running)
-    if (this.cocoModel && !this.isAiLoading) {
-      if (this._isDetectingFrame) return;
+    if (this.isAiVisionEnabled() && this.cocoModel && !this.isAiLoading) {
+      const now = Date.now();
+      if (this._isDetectingFrame || (now - this.lastAiDetectAt) < 10000) return;
       this._isDetectingFrame = true;
+      this.lastAiDetectAt = now;
       try {
-        const predictions = await this.cocoModel.detect(videoEl);
+        if (!this._aiCanvas) {
+          this._aiCanvas = document.createElement('canvas');
+          this._aiCanvas.width = 224;
+          this._aiCanvas.height = 168;
+          this._aiCtx = this._aiCanvas.getContext('2d', { alpha: false });
+        }
+        this._aiCtx.drawImage(videoEl, 0, 0, 224, 168);
+        const predictions = await this.cocoModel.detect(this._aiCanvas);
         const phone = predictions.find(p => p.class === 'cell phone' && p.score > 0.52);
         if (phone) {
           this.triggerCandidate('SECOND_PHONE_DETECTED', 'Cell phone spotted in study area by AI vision!');

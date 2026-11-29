@@ -7,11 +7,11 @@
 const VIDEO_QUALITY_PRESETS = {
   '1080p60': { width: 1920, height: 1080, fps: 60, maxBitrate: 3000000 },
   '720p60':  { width: 1280, height: 720,  fps: 60, maxBitrate: 1800000 },
-  '540p':    { width: 960,  height: 540,  fps: 30, maxBitrate: 900000 },
-  '480p':    { width: 854,  height: 480,  fps: 24, maxBitrate: 600000 },
-  '360p':    { width: 640,  height: 360,  fps: 15, maxBitrate: 350000 }
+  '540p':    { width: 960,  height: 540,  fps: 24, maxBitrate: 800000 },
+  '480p':    { width: 640,  height: 480,  fps: 20, maxBitrate: 550000 },
+  '360p':    { width: 480,  height: 360,  fps: 15, maxBitrate: 300000 }
 };
-const AUTO_QUALITY_TIERS = ['1080p60', '720p60', '540p', '480p', '360p'];
+const AUTO_QUALITY_TIERS = ['540p', '480p', '360p'];
 
 class WebRTCRoomManager {
   constructor() {
@@ -77,12 +77,13 @@ class WebRTCRoomManager {
     this.pingInterval = null;
     this.adaptiveQualityInterval = null;
     this.videoQualityMode = localStorage.getItem('lockedin_video_quality') || 'auto';
-    const isMobileInit = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 768;
-    this._autoQualityTierIndex = isMobileInit ? 3 : 2; // Start at 480p on mobile, 540p on PC to prevent initial buffering
+    const isLowCpuInit = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 768 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    this._autoQualityTierIndex = isLowCpuInit ? 1 : 0; // Start at 480p on mobile/low-CPU, 540p max on PC
     this._healthyStatsCount = 0;
+    this.isStandbyCam = false;
   }
 
-  // Generate a silent WebAudio track to guarantee SDP audio negotiations never fail (reuses single AudioContext)
+  // Generate a zero-CPU muted silent audio track (no active oscillator)
   createSilentAudioTrack() {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -91,10 +92,10 @@ class WebRTCRoomManager {
         this._silentAudioCtx = new AudioCtx();
       }
       const ctx = this._silentAudioCtx;
-      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
       const dst = ctx.createMediaStreamDestination();
-      osc.connect(dst);
-      osc.start();
+      gain.connect(dst);
       const track = dst.stream.getAudioTracks()[0];
       if (track) track.enabled = false;
       return track;
@@ -167,6 +168,7 @@ class WebRTCRoomManager {
     };
 
     // 1. Attempt video-only capture (mic is acquired on-demand only when unmuted)
+    this.isStandbyCam = false;
     try {
       this.localCamStream = await navigator.mediaDevices.getUserMedia(camConstraints);
     } catch (e1) {
@@ -175,6 +177,7 @@ class WebRTCRoomManager {
         this.localCamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       } catch (e2) {
         console.warn('[WebRTC] Camera unavailable. Starting in synthetic canvas standby mode...', e2);
+        this.isStandbyCam = true;
         const name = localStorage.getItem('lockedin_display_name') || 'Scholar';
         this.localCamStream = this.createFallbackAvatarStream(name);
       }
@@ -265,34 +268,34 @@ class WebRTCRoomManager {
 
   createFallbackAvatarStream(displayName) {
     const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 480;
+    canvas.width = 320;
+    canvas.height = 240;
     const ctx = canvas.getContext('2d');
 
     const draw = () => {
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      const grad = ctx.createLinearGradient(160, 100, 480, 380);
+      const grad = ctx.createLinearGradient(80, 50, 240, 190);
       grad.addColorStop(0, '#3b82f6');
       grad.addColorStop(1, '#8b5cf6');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(320, 200, 75, 0, Math.PI * 2);
+      ctx.arc(160, 96, 38, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.font = '64px sans-serif';
+      ctx.font = '32px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🎓', 320, 200);
+      ctx.fillText('🎓', 160, 96);
 
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 26px sans-serif';
-      ctx.fillText(displayName || 'Scholar', 320, 320);
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(displayName || 'Scholar', 160, 158);
 
       ctx.fillStyle = '#94a3b8';
-      ctx.font = '16px sans-serif';
-      ctx.fillText('LOCKED IN (Standby Cam)', 320, 355);
+      ctx.font = '11px sans-serif';
+      ctx.fillText('LOCKED IN (Standby Cam)', 160, 182);
     };
 
     draw();
@@ -1623,7 +1626,7 @@ class WebRTCRoomManager {
     localStorage.setItem('lockedin_video_quality', cleanMode);
 
     if (cleanMode === 'auto') {
-      this._autoQualityTierIndex = 1; // 720p60 starting tier
+      this._autoQualityTierIndex = 0; // 540p cap (low CPU)
       this._healthyStatsCount = 0;
       await this.applyVideoQualityPreset(AUTO_QUALITY_TIERS[this._autoQualityTierIndex]);
       if (this.roomId) this.startAdaptiveQualityMonitor();
@@ -1676,7 +1679,7 @@ class WebRTCRoomManager {
   startAdaptiveQualityMonitor() {
     this.stopAdaptiveQualityMonitor();
     this.adaptiveQualityInterval = setInterval(async () => {
-      if (this.videoQualityMode !== 'auto' || this.peers.size === 0) return;
+      if (document.hidden || this.isStandbyCam || this.videoQualityMode !== 'auto' || this.peers.size === 0) return;
 
       let worstLossRate = 0;
       let worstRtt = 0;
@@ -1728,7 +1731,7 @@ class WebRTCRoomManager {
       } else {
         this._healthyStatsCount = 0;
       }
-    }, 5000);
+    }, 10000);
   }
 
   stopAdaptiveQualityMonitor() {
