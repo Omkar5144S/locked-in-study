@@ -316,6 +316,11 @@
 
     const total = activeTest.questions.length;
     const acc = Math.round((correct / total) * 100);
+    try {
+      const hist = loadJSON('lockedin_test_history', []);
+      hist.push({ acc, date: new Date().toISOString().slice(0, 10) });
+      saveJSON('lockedin_test_history', hist.slice(-20));
+    } catch (e) {}
     const scoreBox = document.getElementById('test-scorecard');
     if (scoreBox) {
       scoreBox.classList.remove('hidden');
@@ -710,10 +715,63 @@
         { label: '📚 Open Study Hub & Syllabus', hint: 'Hub', run: () => document.getElementById('btn-open-syllabus')?.click() },
         { label: '📊 Browse Topic-Wise PYQ Bank', hint: 'PYQs', run: () => { document.getElementById('btn-open-syllabus')?.click(); document.querySelector('.hub-tab-btn[data-hubtab="topics"]')?.click(); } },
         { label: '📝 Make Your Own Timed Test', hint: 'Test', run: () => { document.getElementById('btn-open-syllabus')?.click(); document.querySelector('.hub-tab-btn[data-hubtab="test"]')?.click(); } },
+        {
+          label: '⏱️ Start 25m Focus',
+          hint: 'Timer',
+          run: () => {
+            if (!window.StudyTimer) return;
+            window.StudyTimer.setPreset(25, 5);
+            const inRoom = !document.getElementById('study-room-view')?.classList.contains('hidden');
+            if (inRoom) {
+              window.StudyTimer.resetTimer();
+              window.StudyTimer.startTimer();
+              toast('⏱️ 25m Focus started!');
+            } else {
+              toast('⏱️ 25/5m preset ready — enter a room to start!');
+            }
+          }
+        },
+        {
+          label: '⏱️ Start 50m Focus',
+          hint: 'Timer',
+          run: () => {
+            if (!window.StudyTimer) return;
+            window.StudyTimer.setPreset(50, 10);
+            const inRoom = !document.getElementById('study-room-view')?.classList.contains('hidden');
+            if (inRoom) {
+              window.StudyTimer.resetTimer();
+              window.StudyTimer.startTimer();
+              toast('⏱️ 50m Deep Focus started!');
+            } else {
+              toast('⏱️ 50/10m preset ready — enter a room to start!');
+            }
+          }
+        },
+        {
+          label: '☕ Start 5m Break',
+          hint: 'Timer',
+          run: () => {
+            if (!window.StudyTimer) return;
+            const inRoom = !document.getElementById('study-room-view')?.classList.contains('hidden');
+            if (!inRoom) {
+              toast('Join a study room first to start a break timer.');
+              return;
+            }
+            window.StudyTimer.pauseTimer(true);
+            window.StudyTimer.mode = 'BREAK';
+            window.StudyTimer.totalSeconds = 5 * 60;
+            window.StudyTimer.secondsLeft = 5 * 60;
+            window.StudyTimer.renderDisplay?.();
+            window.StudyTimer.updateModePill?.();
+            window.StudyTimer.startTimer();
+            toast('☕ 5m Break started!');
+          }
+        },
         { label: '🎧 Focus Audio & Music', hint: 'Audio', run: () => document.getElementById('btn-open-noise')?.click() },
         { label: '🛍️ Store: Themes & Desk Pets', hint: 'Store', run: () => document.getElementById('btn-open-shop')?.click() },
         { label: '💡 AI Tutor (Gemini 3.8) & Flashcards', hint: 'AI', run: () => document.getElementById('btn-open-doubts')?.click() },
         { label: '🧘 Toggle Zen Focus Mode (Minimal HUD)', hint: 'Zen', run: () => { const on = document.body.classList.toggle('zen-focus'); toast(on ? '🧘 Zen Focus ON' : '👁️ Standard HUD restored'); } },
+        { label: '⌨️ Keyboard Shortcuts (?)', hint: 'Help', run: () => document.getElementById('shortcuts-modal')?.classList.remove('hidden') },
         { label: '🎓 Change Class / Stream / Exam Profile', hint: 'Profile', run: openOnboarding },
         { label: '⚙️ Settings & Camera Background', hint: 'Settings', run: () => document.getElementById('btn-open-settings')?.click() }
       ];

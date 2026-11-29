@@ -9,6 +9,7 @@
   let ctx = null;
 
   function isEnabled() {
+    if (window.isQuietHoursActive && window.isQuietHoursActive()) return false;
     return localStorage.getItem(KEY_SFX) !== 'false';
   }
 

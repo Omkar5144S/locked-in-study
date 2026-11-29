@@ -56,6 +56,13 @@ class StudyTimerManager {
 
   startTimer(skipSync = false) {
     if (this.isRunning) return;
+    if (this.mode === 'FOCUS' && this.secondsLeft === this.totalSeconds) {
+      try {
+        const ps = JSON.parse(localStorage.getItem('lockedin_pomo_stats') || '{"started":0,"completed":0}');
+        ps.started = (Number(ps.started) || 0) + 1;
+        localStorage.setItem('lockedin_pomo_stats', JSON.stringify(ps));
+      } catch (e) {}
+    }
     this.isRunning = true;
     this.updateControlsUI();
 

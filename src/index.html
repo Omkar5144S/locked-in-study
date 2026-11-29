@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="manifest.json">
   <title>LOCKED-IN — Dual-Feed Public Study Accountability</title>
   <meta name="description" content="Hardcore public study accountability room with dual-feed WebRTC video, AI distraction detection, 25 meme sound triggers, and live leaderboards.">
@@ -45,6 +45,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 </head>
 <body>
+  <a href="#lobby-view" class="skip-link">Skip to main content</a>
 
   <!-- App Header -->
   <header class="app-header">
@@ -128,6 +129,9 @@
           </button>
         </div>
       </div>
+      <button type="button" id="btn-open-shortcuts" class="btn-icon-label" title="Keyboard Shortcuts (?)" aria-label="Keyboard shortcuts">
+        <span>?</span>
+      </button>
       <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode" aria-label="Toggle immersive fullscreen">
         <span>⛶ Immersive</span>
       </button>
@@ -153,6 +157,7 @@
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-leaderboard">🏆 Boards</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme">🎨 Theme</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">🎧 Audio</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shortcuts">⌨️ Shortcuts</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings">⚙️ Settings</button>
     </div>
   </div>
@@ -161,6 +166,35 @@
        1. LOBBY VIEW (WELCOME & CONFIGURATION)
        ========================================================= -->
   <main id="lobby-view" class="lobby-container">
+    <!-- PWA Install Banner (Shown after 1 Pomodoro or 5+ min in app) -->
+    <div id="pwa-install-banner" class="invite-banner pwa-install-banner hidden">
+      <div class="invite-banner-content">
+        <span class="invite-icon">📱</span>
+        <div>
+          <p style="margin:0; font-size:0.86rem; font-weight:600;">Install LOCKED-IN for faster access and offline use</p>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="btn-pwa-install" class="btn-primary-action" style="padding:7px 14px; font-size:0.8rem;">Install</button>
+        <button type="button" id="btn-pwa-dismiss" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;">Not now</button>
+      </div>
+    </div>
+
+    <!-- Resume Session Banner -->
+    <div id="resume-session-banner" class="invite-banner hidden">
+      <div class="invite-banner-content">
+        <span class="invite-icon">⏯️</span>
+        <div>
+          <h4>Resume study session?</h4>
+          <p id="resume-session-desc">Continue your previous focus block.</p>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="btn-resume-session" class="btn-primary-action" style="padding:8px 14px; font-size:0.8rem;">Resume ➔</button>
+        <button type="button" id="btn-dismiss-resume" class="mod-btn" style="padding:8px 12px; font-size:0.78rem;">Dismiss</button>
+      </div>
+    </div>
+
     <!-- Smart Room Invite Banner (Appears when visiting via invite link) -->
     <div id="invite-banner" class="invite-banner hidden">
       <div class="invite-banner-content">
@@ -304,7 +338,7 @@
             <button type="button" class="refresh-pill au-refresh-btn" id="btn-refresh-rooms" title="Refresh room list" aria-label="Refresh room list">🔄</button>
           </div>
 
-          <div class="au-room-list" id="public-room-list">
+          <div class="au-room-list" id="public-room-list" aria-live="polite">
             <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:55%;"></div><div class="skeleton skeleton-line" style="width:35%;"></div></div>
             <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:65%;"></div><div class="skeleton skeleton-line" style="width:40%;"></div></div>
             <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:50%;"></div><div class="skeleton skeleton-line" style="width:30%;"></div></div>
@@ -451,7 +485,7 @@
 
       <!-- Tab 1: Real-Time Room Chat -->
       <div id="room-tab-chat" class="drawer-body" style="display:flex; flex-direction:column; height:calc(100% - 120px);">
-        <div id="room-chat-messages" class="room-chat-messages">
+        <div id="room-chat-messages" class="room-chat-messages" aria-live="polite">
           <div class="empty-state">No messages yet. Say hi or share a quick status!</div>
         </div>
         <div style="margin-top:auto; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
@@ -663,6 +697,13 @@
               <div style="font-size:0.75rem; color:var(--text-muted);">Show a gentle puzzle suggestion when Pomodoro break starts</div>
             </div>
             <input type="checkbox" id="brain-suggest-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
+          </label>
+          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <div>
+              <strong style="font-size:0.88rem;">🔕 Quiet Hours (10 PM – 7 AM)</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Mute chimes, UI sounds &amp; notifications late at night</div>
+            </div>
+            <input type="checkbox" id="quiet-hours-toggle" style="width:18px; height:18px; accent-color:#30d158;">
           </label>
           <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
             <button type="button" id="btn-export-profile" class="mod-btn" style="font-size:0.76rem;">📤 Export Profile</button>
@@ -1385,9 +1426,19 @@
       <!-- Pane 7: Study Analytics -->
       <div id="hub-pane-analytics" class="hub-tab-pane hidden">
         <div id="analytics-summary-row" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"></div>
-        <div class="syllabus-chapter-card">
+        <div class="syllabus-chapter-card" style="margin-bottom:10px;">
           <strong style="font-size:0.84rem; display:block; margin-bottom:10px;">📊 Last 7 Days Focus Minutes</strong>
           <div id="analytics-7day-bars" class="analytics-7day-bars"></div>
+        </div>
+        <div class="analytics-extra-grid">
+          <div class="syllabus-chapter-card">
+            <strong style="font-size:0.8rem; display:block; margin-bottom:6px;">📚 Subject Breakdown</strong>
+            <div id="analytics-subject-bars"></div>
+          </div>
+          <div class="syllabus-chapter-card">
+            <strong style="font-size:0.8rem; display:block; margin-bottom:6px;">🎯 Test Accuracy Trend</strong>
+            <div id="analytics-accuracy-chart"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -1521,6 +1572,32 @@
       <div style="display:flex; justify-content:flex-end;">
         <button type="button" id="app-copy-done" class="btn-primary-action" style="padding:7px 16px;">Done</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Help Modal -->
+  <div id="shortcuts-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title">
+    <div class="modal-backdrop" onclick="document.getElementById('shortcuts-modal')?.classList.add('hidden')"></div>
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 id="shortcuts-modal-title" style="margin:0;">⌨️ Keyboard Shortcuts</h3>
+        <button type="button" id="btn-close-shortcuts" class="drawer-close-btn" aria-label="Close">&times;</button>
+      </div>
+      <table class="shortcuts-table">
+        <thead>
+          <tr><th>Key</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>Space</kbd></td><td>Pause / Resume timer (or Push-to-Talk)</td></tr>
+          <tr><td><kbd>M</kbd></td><td>Mute / Unmute Microphone</td></tr>
+          <tr><td><kbd>Ctrl+K</kbd> / <kbd>⌘K</kbd></td><td>Open Command Palette</td></tr>
+          <tr><td><kbd>?</kbd></td><td>Open Keyboard Shortcuts</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close any open modal or drawer</td></tr>
+          <tr><td><kbd>1</kbd>–<kbd>9</kbd> · <kbd>←↑↓→</kbd></td><td>Sudoku: place digit / move cell</td></tr>
+          <tr><td><kbd>Backspace</kbd> · <kbd>H</kbd></td><td>Sudoku: clear cell / reveal hint</td></tr>
+          <tr><td><kbd>Tab</kbd></td><td>Navigate Brain Gym &amp; modal controls</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 

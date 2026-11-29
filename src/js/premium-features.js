@@ -105,10 +105,65 @@
     if (statsEl) {
       const hrs = (totalWeekMins / 60).toFixed(1);
       const avg = Math.round(totalWeekMins / 7);
+      const pomoStats = JSON.parse(localStorage.getItem('lockedin_pomo_stats') || '{"started":0,"completed":0}');
+      const compRate = pomoStats.started ? Math.min(100, Math.round((pomoStats.completed / pomoStats.started) * 100)) : 100;
+      const bestStreak = parseInt(localStorage.getItem('lockedin_best_streak') || '1', 10) || 1;
+      const hrMap = JSON.parse(localStorage.getItem('lockedin_hour_buckets') || '{}');
+      let bestHr = null, bestHrVal = 0;
+      Object.entries(hrMap).forEach(([h, v]) => { if (v > bestHrVal) { bestHrVal = v; bestHr = parseInt(h, 10); } });
+      const hrLabel = bestHr !== null ? `${bestHr % 12 || 12}${bestHr >= 12 ? 'PM' : 'AM'}` : '—';
+
       statsEl.innerHTML = `
         <span class="chip-badge">⏱️ ${hrs}h this week</span>
-        <span class="chip-badge">📈 ${avg}m / day avg</span>
+        <span class="chip-badge">📈 ${avg}m/day</span>
+        <span class="chip-badge">✅ ${compRate}% Pomo rate</span>
+        <span class="chip-badge">🔥 Best: ${bestStreak}d</span>
+        <span class="chip-badge">⚡ Peak: ${hrLabel}</span>
       `;
+    }
+
+    // Subject Breakdown Bars
+    const subjBox = document.getElementById('analytics-subject-bars');
+    if (subjBox) {
+      const subjMap = JSON.parse(localStorage.getItem('lockedin_subject_minutes') || '{}');
+      const entries = Object.entries(subjMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      if (!entries.length) {
+        subjBox.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted);">Complete a focus block to see subject breakdown.</div>';
+      } else {
+        const maxS = Math.max(...entries.map((e) => e[1]), 1);
+        const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : s);
+        subjBox.innerHTML = entries.map(([name, m]) => `
+          <div style="margin-bottom:6px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.74rem; margin-bottom:2px;">
+              <span>${esc(name)}</span><span>${m}m</span>
+            </div>
+            <div class="todo-progress-track" style="height:5px; margin:0;"><div class="todo-progress-fill" style="width:${Math.round((m / maxS) * 100)}%;"></div></div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // Accuracy Trend (Pure SVG sparkline)
+    const accBox = document.getElementById('analytics-accuracy-chart');
+    if (accBox) {
+      const hist = JSON.parse(localStorage.getItem('lockedin_test_history') || '[]');
+      if (!hist.length) {
+        accBox.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted);">Complete a Custom Test to track accuracy trend.</div>';
+      } else {
+        const slice = hist.slice(-8).map((val) => (typeof val === 'number' ? val : (Number(val?.acc) || 0)));
+        const pts = slice.map((accVal, idx, arr) => {
+          const x = arr.length === 1 ? 90 : Math.round((idx / (arr.length - 1)) * 180);
+          const y = Math.round(52 - (accVal / 100) * 44);
+          return `${x},${y}`;
+        }).join(' ');
+        const latest = slice[slice.length - 1];
+        accBox.innerHTML = `
+          <svg viewBox="0 0 180 60" style="width:100%; height:64px; overflow:visible;">
+            <polyline fill="none" stroke="#30d158" stroke-width="2.5" points="${pts}" />
+          </svg>
+          <div style="font-size:0.74rem; color:var(--text-secondary);">Latest test accuracy: <strong style="color:#30d158;">${latest}%</strong></div>
+        `;
+      }
     }
   }
 

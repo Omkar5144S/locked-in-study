@@ -83,7 +83,59 @@ document.addEventListener('DOMContentLoaded', () => {
         try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
       });
     }
+  } else {
+    // Phase 6: Resume previous study session if interrupted < 2 hours ago
+    try {
+      const savedSession = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
+      if (savedSession && savedSession.roomId && savedSession.ts && (Date.now() - savedSession.ts) < 2 * 60 * 60 * 1000) {
+        const resumeBanner = document.getElementById('resume-session-banner');
+        const resumeDesc = document.getElementById('resume-session-desc');
+        const resumeBtn = document.getElementById('btn-resume-session');
+        const dismissResumeBtn = document.getElementById('btn-dismiss-resume');
+        if (resumeBanner && resumeDesc) {
+          const minsAgo = Math.max(1, Math.round((Date.now() - savedSession.ts) / 60000));
+          resumeDesc.textContent = `Room ${savedSession.roomId} • left ${minsAgo}m ago`;
+          resumeBanner.classList.remove('hidden');
+          resumeBtn?.addEventListener('click', () => {
+            resumeBanner.classList.add('hidden');
+            startStudySession(savedSession.roomId, !!savedSession.isPrivate, savedSession.passcode || null);
+          });
+          dismissResumeBtn?.addEventListener('click', () => {
+            resumeBanner.classList.add('hidden');
+            localStorage.removeItem('lockedin_resume_session');
+          });
+        }
+      }
+    } catch (e) {}
   }
+
+  // Phase 6: Quiet Hours Mute Helper (10pm - 7am)
+  window.isQuietHoursActive = () => {
+    try {
+      if (localStorage.getItem('lockedin_quiet_hours') !== 'true') return false;
+      const hr = new Date().getHours();
+      return hr >= 22 || hr < 7;
+    } catch (e) {
+      return false;
+    }
+  };
+  const quietHoursToggle = document.getElementById('quiet-hours-toggle');
+  if (quietHoursToggle) {
+    quietHoursToggle.checked = localStorage.getItem('lockedin_quiet_hours') === 'true';
+    quietHoursToggle.addEventListener('change', (e) => {
+      localStorage.setItem('lockedin_quiet_hours', e.target.checked ? 'true' : 'false');
+      showToast(e.target.checked ? '🌙 Quiet Hours enabled (muted 10pm–7am)' : '🔔 Quiet Hours disabled');
+    });
+  }
+
+  // Phase 6: Keyboard Shortcuts Help Modal (? button + shortcut)
+  const shortcutsModal = document.getElementById('shortcuts-modal');
+  document.getElementById('btn-open-shortcuts')?.addEventListener('click', () => {
+    shortcutsModal?.classList.remove('hidden');
+  });
+  document.getElementById('btn-close-shortcuts')?.addEventListener('click', () => {
+    shortcutsModal?.classList.add('hidden');
+  });
 
   // Clicking the LOCKED-IN logo always returns to the Homepage
   const logoArea = document.querySelector('.logo-area');
@@ -94,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const roomView = document.getElementById('study-room-view');
       if (roomView && !roomView.classList.contains('hidden')) {
         if (await showConfirmModal('Leave this study room and go to the Homepage?', 'Go to Homepage?')) {
+          localStorage.removeItem('lockedin_resume_session');
           if (typeof cleanupRoomChat === 'function') cleanupRoomChat();
           window.WebRTCRoom?.leaveStudyRoom();
         }
@@ -661,6 +714,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const leaveBtnHeader = document.getElementById('btn-leave-room-header');
     if (leaveBtnHeader) leaveBtnHeader.style.display = 'inline-flex';
 
+    // Phase 6: Save active room so user can resume if disconnected accidentally
+    try {
+      localStorage.setItem('lockedin_resume_session', JSON.stringify({
+        roomId: cleanRoom,
+        isPrivate: !!isPrivate,
+        passcode: passcode || null,
+        ts: Date.now()
+      }));
+    } catch (e) {}
+
     // Initialize & auto-start Study Timer so focus triggers are live immediately
     if (window.StudyTimer.resetSessionStats) window.StudyTimer.resetSessionStats();
     window.StudyTimer.resetTimer();
@@ -807,6 +870,7 @@ document.addEventListener('DOMContentLoaded', () => {
             clearInterval(watermarkInterval);
             watermarkInterval = null;
           }
+          localStorage.removeItem('lockedin_resume_session');
           if (typeof cleanupRoomChat === 'function') cleanupRoomChat();
           window.WebRTCRoom.leaveStudyRoom();
           if (recapSnapshot.pomodoros >= 1) {
@@ -1047,6 +1111,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeEl = document.activeElement;
     const activeTag = activeEl ? activeEl.tagName : '';
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT' || (activeEl && activeEl.isContentEditable)) return;
+
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      document.getElementById('shortcuts-modal')?.classList.toggle('hidden');
+      return;
+    }
 
     const studyView = document.getElementById('study-room-view');
     const inRoom = studyView && !studyView.classList.contains('hidden');

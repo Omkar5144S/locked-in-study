@@ -32,6 +32,7 @@ function precacheSwPlugin() {
 
       const cacheVersion = 'lockedin-pwa-' + Date.now();
       const swCode = `const CACHE_NAME = '${cacheVersion}';
+const OFFLINE_URL = '${base}offline.html';
 const PRECACHE_URLS = ${JSON.stringify(Array.from(urls), null, 2)};
 
 self.addEventListener('install', (event) => {
@@ -50,6 +51,14 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).catch(() => caches.match('${base}index.html').then((r) => r || caches.match(OFFLINE_URL)))
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(req).then((res) => {
       if (res && res.status === 200) {
@@ -69,10 +78,15 @@ self.addEventListener('fetch', (event) => {
       const htmlPath = path.join(distDir, 'index.html');
       if (fs.existsSync(htmlPath)) {
         let html = fs.readFileSync(htmlPath, 'utf8');
+        // Inject preload hint for main entry bundle
+        const m = html.match(/src="(\/locked-in-study\/assets\/index-[^"]+\.js)"/);
+        if (m && !html.includes(`href="${m[1]}"`)) {
+          html = html.replace('</head>', `  <link rel="modulepreload" href="${m[1]}">\n</head>`);
+        }
         if (!html.includes('registerSW.js')) {
           html = html.replace('</body>', `  <script defer src="${base}registerSW.js"></script>\n</body>`);
-          fs.writeFileSync(htmlPath, html);
         }
+        fs.writeFileSync(htmlPath, html);
       }
     }
   };

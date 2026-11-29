@@ -426,12 +426,17 @@
     },
 
     onTimerEnd(mode) {
+      const quiet = !!(window.isQuietHoursActive && window.isQuietHoursActive());
       if (mode === 'FOCUS') {
-        playFocusChime(false);
-        sendTimerNotification('🏆 Focus Block Complete!', 'Time for a well-earned break. Check your coins & streak!');
+        if (!quiet) {
+          playFocusChime(false);
+          sendTimerNotification('🏆 Focus Block Complete!', 'Time for a well-earned break. Check your coins & streak!');
+        }
       } else {
-        playFocusChime(true);
-        sendTimerNotification('🔔 Break Over!', 'Ready to lock back in? Click Start Focus.');
+        if (!quiet) {
+          playFocusChime(true);
+          sendTimerNotification('🔔 Break Over!', 'Ready to lock back in? Click Start Focus.');
+        }
       }
     }
   };

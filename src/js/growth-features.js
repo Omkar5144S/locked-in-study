@@ -282,6 +282,43 @@
       saveHeatmap(map);
       renderExamAndHeatmap();
 
+      // Track Analytics metrics (subject breakdown, productive hour, completed pomodoros, streak milestones)
+      try {
+        const subj = (document.getElementById('input-subject-goal')?.value || document.getElementById('local-subject-goal')?.textContent || 'General').trim().slice(0, 28) || 'General';
+        const subjMap = JSON.parse(localStorage.getItem('lockedin_subject_minutes') || '{}');
+        subjMap[subj] = (subjMap[subj] || 0) + mins;
+        localStorage.setItem('lockedin_subject_minutes', JSON.stringify(subjMap));
+
+        const hr = new Date().getHours();
+        const hrMap = JSON.parse(localStorage.getItem('lockedin_hour_buckets') || '{}');
+        hrMap[hr] = (hrMap[hr] || 0) + mins;
+        localStorage.setItem('lockedin_hour_buckets', JSON.stringify(hrMap));
+
+        const pomoStats = JSON.parse(localStorage.getItem('lockedin_pomo_stats') || '{"started":0,"completed":0}');
+        pomoStats.completed = (pomoStats.completed || 0) + 1;
+        pomoStats.started = Math.max(pomoStats.completed, pomoStats.started || 0);
+        localStorage.setItem('lockedin_pomo_stats', JSON.stringify(pomoStats));
+
+        // Compute consecutive daily streak + celebrate 7 / 30 / 100 milestones
+        let streak = 0;
+        for (let i = 0; i < 365; i++) {
+          if ((map[getTodayKey(i)] || 0) > 0) streak++;
+          else break;
+        }
+        const bestStreak = Math.max(streak, parseInt(localStorage.getItem('lockedin_best_streak') || '0', 10) || 0);
+        localStorage.setItem('lockedin_best_streak', String(bestStreak));
+        const badges = JSON.parse(localStorage.getItem('lockedin_streak_badges') || '[]');
+        [7, 30, 100].forEach((m) => {
+          if (streak >= m && !badges.includes(m)) {
+            badges.push(m);
+            localStorage.setItem('lockedin_streak_badges', JSON.stringify(badges));
+            toast(`🔥 ${m}-Day Study Streak Milestone! Champion Badge Unlocked!`);
+          }
+        });
+      } catch (e) {}
+
+      if (window.checkPwaInstallEligibility) window.checkPwaInstallEligibility();
+
       // Settle active Focus Duel
       try {
         const duel = JSON.parse(localStorage.getItem(KEY_DUEL) || 'null');
