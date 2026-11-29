@@ -9,7 +9,6 @@
   --bg-base: #0B0C0F;
   --bg-surface: rgba(15, 17, 23, 0.92);
   --bg-card: #14171F;
-  --text-primary: rgba(255, 255, 255, 0.96);
   --accent: #30d158;
 
   /* Mapped Legacy Tokens */
@@ -2869,7 +2868,6 @@ body[data-theme="vibrant"] {
   --bg-base: #0B0C0F;
   --bg-surface: rgba(15, 17, 23, 0.92);
   --bg-card: #14171F;
-  --text-primary: rgba(255, 255, 255, 0.96);
   --accent: #30d158;
 }
 
@@ -4535,4 +4533,13 @@ html {
   background: var(--accent);
   border-radius: 6px;
   transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -122,6 +122,65 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   window.showToast = showToast;
 
+  function showConfirmModal(message, title = 'Confirm Action') {
+    return new Promise((resolve) => {
+      const modal = document.getElementById('app-confirm-modal');
+      const titleEl = document.getElementById('app-confirm-title');
+      const msgEl = document.getElementById('app-confirm-message');
+      const okBtn = document.getElementById('app-confirm-ok');
+      const cancelBtn = document.getElementById('app-confirm-cancel');
+      const closeBtn = document.getElementById('app-confirm-close');
+      if (!modal || !okBtn || !cancelBtn) {
+        resolve(false);
+        return;
+      }
+      if (titleEl) titleEl.textContent = title;
+      if (msgEl) msgEl.textContent = message;
+      modal.classList.remove('hidden');
+
+      const cleanup = (result) => {
+        modal.classList.add('hidden');
+        okBtn.removeEventListener('click', onOk);
+        cancelBtn.removeEventListener('click', onCancel);
+        closeBtn?.removeEventListener('click', onCancel);
+        resolve(result);
+      };
+      const onOk = () => cleanup(true);
+      const onCancel = () => cleanup(false);
+      okBtn.addEventListener('click', onOk);
+      cancelBtn.addEventListener('click', onCancel);
+      closeBtn?.addEventListener('click', onCancel);
+    });
+  }
+
+  function showCopyModal(text, title = 'Copy Text') {
+    const modal = document.getElementById('app-copy-modal');
+    const titleEl = document.getElementById('app-copy-title');
+    const inp = document.getElementById('app-copy-input');
+    const doneBtn = document.getElementById('app-copy-done');
+    const closeBtn = document.getElementById('app-copy-close');
+    if (!modal || !inp) {
+      showToast(text, 4000);
+      return;
+    }
+    if (titleEl) titleEl.textContent = title;
+    inp.value = text;
+    modal.classList.remove('hidden');
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    const close = () => modal.classList.add('hidden');
+    if (doneBtn) doneBtn.onclick = close;
+    if (closeBtn) closeBtn.onclick = close;
+  }
+
+  // Global Escape key handler to close any open modal, drawer, or mobile menu
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.modal:not(.hidden), .modal-backdrop:not(.hidden), .side-drawer:not(.hidden)').forEach((el) => {
+      el.classList.add('hidden');
+    });
+    document.getElementById('mobile-menu-drawer')?.classList.add('hidden');
+  });
+
   // 2. Real Active Public Rooms (Synced with Firestore)
   let currentFilter = 'all';
   const DEFAULT_MAIN_HALL = {
@@ -169,17 +228,21 @@ document.addEventListener('DOMContentLoaded', () => {
     filtered.forEach(room => {
       const card = document.createElement('div');
       card.className = 'au-room-card';
-      const rId = room.roomId || room.id;
-      const count = room.activeCount || room.participantCount || 1;
+      const rId = String(room.roomId || room.id || '');
+      const count = parseInt(room.activeCount || room.participantCount || 1, 10) || 1;
+      const safeTitle = escapeHtml(room.title || room.name || rId);
+      const safeTag = escapeHtml(room.tag || (room.sector ? room.sector.toUpperCase() : (room.category ? String(room.category).toUpperCase() : 'FOCUS')));
+      const safeTimer = escapeHtml(room.timer || '25m');
+      const safeColor = escapeHtml(room.color || 'color-orange').replace(/[^a-zA-Z0-9_-]/g, '');
 
       card.innerHTML = `
         <div class="au-room-left">
-          <div class="au-crewmate-icon ${room.color || 'color-orange'}"></div>
+          <div class="au-crewmate-icon ${safeColor}"></div>
           <div class="au-room-details">
-            <span class="au-room-title">${room.title || room.name || rId}</span>
+            <span class="au-room-title">${safeTitle}</span>
             <div class="au-room-tags">
-              <span class="au-tag-chip">${room.tag || (room.sector ? room.sector.toUpperCase() : 'FOCUS')}</span>
-              <span class="au-timer-chip">${room.timer || '25m'}</span>
+              <span class="au-tag-chip">${safeTag}</span>
+              <span class="au-timer-chip">${safeTimer}</span>
               <span class="au-timer-chip" style="color:#10b981; border-color:rgba(16,185,129,0.4);">🟢 ${count} Active</span>
             </div>
           </div>
@@ -254,7 +317,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const passcode = (privatePasscodeInput.value || '').trim();
 
     if (!rawCode) {
-      alert('Please enter a Room Code (e.g. "STUDY-492" or "MATH").');
+      showToast('⚠️ Please enter a Room Code (e.g. "STUDY-492" or "MATH").');
       privateRoomInput.focus();
       return;
     }
@@ -322,7 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
         await startStudySession(cleanId, false, null);
       } catch (err) {
         console.error('[App] Failed to launch host session:', err);
-        alert('Room creation failed: ' + (err.message || 'Please try again.'));
+        showToast('❌ Room creation failed: ' + (err.message || 'Please try again.'), 4000);
       } finally {
         createHostBtn.disabled = false;
         createHostBtn.textContent = '🚀 Launch New Study Lobby';
@@ -563,8 +626,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   [leaveBtnHeader, leaveBtnDock].forEach(btn => {
     if (btn) {
-      btn.addEventListener('click', () => {
-        if (confirm('Leave current study room and return to the lobby?')) {
+      btn.addEventListener('click', async () => {
+        if (await showConfirmModal('Leave current study room and return to the lobby?', 'Leave Study Room?')) {
           const petHud = document.getElementById('study-pet-hud');
           const recapSnapshot = {
             name: (displayNameInput && displayNameInput.value.trim()) || 'Scholar',
@@ -596,7 +659,7 @@ document.addEventListener('DOMContentLoaded', () => {
       navigator.clipboard.writeText(code).then(() => {
         showToast('📋 Room Code copied: ' + code);
       }).catch(() => {
-        prompt('Copy Room Code:', code);
+        showCopyModal(code, 'Copy Room Code');
       });
     });
   }
@@ -623,7 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
       navigator.clipboard.writeText(inviteUrl).then(() => {
         showToast('🔗 Invite Link copied!');
       }).catch(() => {
-        prompt('Copy Invite Link:', inviteUrl);
+        showCopyModal(inviteUrl, 'Copy Invite Link');
       });
     });
   }
@@ -646,7 +709,7 @@ document.addEventListener('DOMContentLoaded', () => {
       navigator.clipboard.writeText(inviteUrl).then(() => {
         showToast('🔗 Invite Link copied!');
       }).catch(() => {
-        prompt('Copy invite link:', inviteUrl);
+        showCopyModal(inviteUrl, 'Copy Invite Link');
       });
     });
   }
@@ -701,7 +764,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (userProfileChip) {
     userProfileChip.style.cursor = 'pointer';
     userProfileChip.addEventListener('click', async () => {
-      if (confirm('Sign out of your Google Scholar account?')) {
+      if (await showConfirmModal('Sign out of your Google Scholar account?', 'Sign Out?')) {
         try {
           await window.FirebaseSync.signOut();
           showToast('Signed out.');
@@ -785,7 +848,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const fVal = document.getElementById('custom-focus-mins').value;
       const bVal = document.getElementById('custom-break-mins').value;
       window.StudyTimer.setCustom(fVal, bVal);
-      alert(`Applied custom timer: ${fVal}m Focus / ${bVal}m Break`);
+      showToast(`⏱️ Applied custom timer: ${fVal}m Focus / ${bVal}m Break`);
     });
   }
 
@@ -1253,7 +1316,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const file = e.target.files[0];
         if (file) {
           if (file.size > 800 * 1024) {
-            alert('Audio file size exceeds 800KB limit for free offline storage.');
+            showToast('⚠️ Audio file size exceeds 800KB limit for free offline storage.', 4000);
             return;
           }
           const reader = new FileReader();
@@ -1314,13 +1377,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const changePinBtn = document.getElementById('btn-change-pin');
   if (changePinBtn) {
     changePinBtn.addEventListener('click', async () => {
-      const oldPin = prompt('Enter Current Admin Passcode:');
-      const newPin = prompt('Enter New Admin Passcode (min 4 characters):');
+      const oldPin = (document.getElementById('admin-pin-input')?.value || '').trim();
+      if (!oldPin) {
+        showToast('⚠️ Enter your current passcode in the Admin Passcode field first.', 3500);
+        return;
+      }
+      const newPin = (document.getElementById('admin-new-pin-input')?.value || oldPin).trim();
       const ok = window.Soundboard ? await window.Soundboard.changeAdminPin(oldPin, newPin) : false;
       if (ok) {
-        alert('Admin passcode updated successfully.');
+        showToast('✅ Admin passcode updated successfully.');
       } else {
-        alert('Failed to update passcode. Verify your current passcode and new format (min 4 characters).');
+        showToast('❌ Failed to update passcode (min 4 characters).');
       }
     });
   }
@@ -1332,7 +1399,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (window.Soundboard) {
         const ok = window.Soundboard.broadcastSoundboardToRoom();
         if (ok) {
-          alert('Custom soundboard successfully broadcast to all study room members!');
+          showToast('📡 Custom soundboard broadcast to all study room members!');
         }
       }
     });
@@ -1355,10 +1422,10 @@ document.addEventListener('DOMContentLoaded', () => {
       reader.onload = (re) => {
         const ok = window.Soundboard.importSoundboardBackup(re.target.result);
         if (ok) {
-          alert('Soundboard backup restored successfully! All custom triggers are loaded.');
+          showToast('✅ Soundboard backup restored successfully!');
           renderAdminSoundboardList();
         } else {
-          alert('Failed to parse soundboard backup file. Please ensure it is a valid JSON export.');
+          showToast('❌ Failed to parse soundboard backup JSON.');
         }
       };
       reader.readAsText(file);

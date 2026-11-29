@@ -12,19 +12,20 @@
   <link rel="manifest" href="manifest.json">
   <title>LOCKED-IN — Dual-Feed Public Study Accountability</title>
   <meta name="description" content="Hardcore public study accountability room with dual-feed WebRTC video, AI distraction detection, 25 meme sound triggers, and live leaderboards.">
+  <link rel="canonical" href="https://omkar5144s.github.io/locked-in-study/">
   
-  <!-- Open Graph / Facebook / Discord / WhatsApp -->
+  <!-- Open Graph / Facebook / Discord / WhatsApp (Drop a 1200x630 app screenshot at assets/og-preview.png) -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://omkar5144s.github.io/locked-in-study/">
   <meta property="og:title" content="LOCKED-IN — Extreme Study Accountability Room">
   <meta property="og:description" content="Dual-feed video, AI phone detection, 25 meme sound triggers, Wall of Shame, and Pomodoro focus timers. Lock in with your peers right now!">
-  <meta property="og:image" content="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1200&q=80">
+  <meta property="og:image" content="https://omkar5144s.github.io/locked-in-study/assets/og-preview.png">
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="LOCKED-IN — Extreme Study Accountability Room">
   <meta name="twitter:description" content="Dual-feed video, AI phone detection, 25 meme sound triggers, Wall of Shame, and Pomodoro focus timers.">
-  <meta name="twitter:image" content="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1200&q=80">
+  <meta name="twitter:image" content="https://omkar5144s.github.io/locked-in-study/assets/og-preview.png">
   <script>
     (function() {
       const t = localStorage.getItem('lockedin_theme') || 'dark';
@@ -118,16 +119,16 @@
       <button id="btn-open-settings" class="btn-icon-label" title="Settings">
         <span>⚙️ Settings</span>
       </button>
-      <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / ⌘K)">
+      <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / ⌘K)" aria-label="Command palette">
         <span>⌘K</span>
       </button>
-      <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode">
+      <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode" aria-label="Toggle immersive fullscreen">
         <span>⛶ Immersive</span>
       </button>
-      <button id="btn-toggle-theme" class="btn-icon-label" style="display:none;" title="Switch Theme">
+      <button id="btn-toggle-theme" class="btn-icon-label" title="Switch Theme" aria-label="Switch theme">
         <span id="theme-icon">☀️</span> <span id="theme-label">Vibrant</span>
       </button>
-      <button type="button" id="btn-mobile-menu" class="btn-icon-label mobile-menu-btn" title="Open Menu">
+      <button type="button" id="btn-mobile-menu" class="btn-icon-label mobile-menu-btn" title="Open Menu" aria-label="Open menu">
         <span>☰ Menu</span>
       </button>
     </div>
@@ -289,7 +290,7 @@
               <button type="button" class="filter-chip" data-filter="med">🩺 Med</button>
               <button type="button" class="filter-chip" data-filter="silent">🤫 Silent</button>
             </div>
-            <button type="button" class="refresh-pill au-refresh-btn" id="btn-refresh-rooms" title="Refresh room list">🔄</button>
+            <button type="button" class="refresh-pill au-refresh-btn" id="btn-refresh-rooms" title="Refresh room list" aria-label="Refresh room list">🔄</button>
           </div>
 
           <div class="au-room-list" id="public-room-list">
@@ -321,7 +322,7 @@
     </div>
 
     <!-- 8-Person Mesh Grid -->
-    <section id="study-grid" class="study-grid" oncontextmenu="return false;">
+    <section id="study-grid" class="study-grid">
       <!-- Forensic Anti-Screenrecord Dynamic Watermark Overlay -->
       <div id="study-watermark-overlay" class="watermark-overlay" aria-hidden="true"></div>
 
@@ -364,7 +365,7 @@
                 </svg>
                 <span id="boss-ring-hp" class="boss-ring-hp">100%</span>
               </div>
-              <div id="local-timer-display" class="timer-display">25:00</div>
+              <div id="local-timer-display" class="timer-display" aria-live="polite">25:00</div>
             </div>
             <span class="status-pill status-locked">LOCKED IN</span>
             <span id="local-hand-indicator" class="hand-indicator hidden">✋ Hand Raised</span>
@@ -421,10 +422,10 @@
     </footer>
 
     <!-- Tabbed Room Drawer (Chat & To-Do) -->
-    <aside id="room-drawer" class="side-drawer hidden">
+    <aside id="room-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
       <div class="drawer-header">
         <h3>💬 Study Room</h3>
-        <button id="btn-close-room-drawer" class="drawer-close-btn">&times;</button>
+        <button id="btn-close-room-drawer" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
       <div class="room-drawer-tabs">
@@ -503,10 +504,10 @@
   <!-- =========================================================
        3. LEADERBOARD & WALL OF SHAME DRAWER
        ========================================================= -->
-  <aside id="leaderboard-drawer" class="side-drawer hidden">
+  <aside id="leaderboard-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
     <div class="drawer-header">
       <h3>Study Accountability Boards</h3>
-      <button id="btn-close-leaderboard" class="drawer-close-btn">&times;</button>
+      <button id="btn-close-leaderboard" class="drawer-close-btn" aria-label="Close">&times;</button>
     </div>
 
     <div class="board-tab-switcher">
@@ -555,10 +556,10 @@
        4. ADMIN SOUNDBOARD STUDIO MODAL
        ========================================================= -->
   <div id="admin-studio-modal" class="modal-backdrop hidden">
-    <div class="modal-window">
+    <div class="modal-window" role="dialog" aria-modal="true">
       <div class="modal-header">
         <h3 id="settings-modal-title" style="user-select:none;">⚙️ Settings</h3>
-        <button id="btn-close-admin" class="drawer-close-btn">&times;</button>
+        <button id="btn-close-admin" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
       <div class="modal-body">
@@ -681,10 +682,10 @@
        5. AUDIO DRAWER: 12 SOUNDSCAPES + STUDY MUSIC SEARCH
        ========================================================= -->
   <div id="study-noise-modal" class="modal-backdrop hidden">
-    <div class="modal-window" style="max-width:560px;">
+    <div class="modal-window" style="max-width:560px;" role="dialog" aria-modal="true">
       <div class="modal-header">
         <h3>🎧 Focus Audio &amp; Study Music</h3>
-        <button id="btn-close-noise" class="drawer-close-btn">&times;</button>
+        <button id="btn-close-noise" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
       <div class="board-tab-switcher" style="margin:0 16px;">
@@ -954,7 +955,7 @@
   <!-- =========================================================
        6. PEER DOUBT BOARD & BYOK GEMINI AI TUTOR DRAWER
        ========================================================= -->
-  <aside id="doubt-board-drawer" class="side-drawer hidden">
+  <aside id="doubt-board-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
     <div class="drawer-header">
       <div style="display:flex; align-items:center; gap:8px;">
         <span style="font-size:1.3rem;">💡</span>
@@ -963,7 +964,7 @@
           <small style="color:var(--text-muted);">Ask peers for help (+50 coin bounty) or query your Gemini AI Tutor.</small>
         </div>
       </div>
-      <button id="btn-close-doubts" class="drawer-close-btn">&times;</button>
+      <button id="btn-close-doubts" class="drawer-close-btn" aria-label="Close">&times;</button>
     </div>
 
     <div class="board-tab-switcher">
@@ -1173,7 +1174,7 @@
           <h3 style="margin:0;">📚 Study Hub &amp; PYQ Bank</h3>
           <small id="syllabus-subject-summary" style="color:var(--text-muted);">Physics Mastery: 0%</small>
         </div>
-        <button type="button" id="btn-close-syllabus" class="drawer-close-btn">&times;</button>
+        <button type="button" id="btn-close-syllabus" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
       <div class="hub-tabs-row">
@@ -1416,7 +1417,7 @@
       <div style="display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
         <span style="font-size:1rem;">⌘</span>
         <input type="text" id="cmd-palette-input" class="form-input" placeholder="Type a command (e.g. Syllabus, Test, Audio, Zen, Store)..." style="border:none; background:transparent; padding:4px 0; font-size:0.9rem;">
-        <button type="button" onclick="document.getElementById('cmd-palette-modal')?.classList.add('hidden')" class="drawer-close-btn">&times;</button>
+        <button type="button" onclick="document.getElementById('cmd-palette-modal')?.classList.add('hidden')" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
       <div id="cmd-palette-list" class="cmd-palette-list"></div>
     </div>
@@ -1428,7 +1429,7 @@
     <div class="modal-card" style="max-width:380px; text-align:center;">
       <div class="modal-header">
         <h3 style="margin:0;">🌬️ 4-7-8 Break Reset</h3>
-        <button type="button" id="btn-close-breathe" class="drawer-close-btn">&times;</button>
+        <button type="button" id="btn-close-breathe" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
       <div style="padding:26px 10px; display:flex; flex-direction:column; align-items:center; gap:16px;">
         <div id="breathe-orb" class="breathe-orb">
@@ -1440,8 +1441,44 @@
     </div>
   </div>
 
+  <!-- Confirm & Copy Fallback Modals (replaces native confirm/prompt) -->
+  <div id="app-confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="app-confirm-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width:380px;">
+      <div class="modal-header">
+        <h3 id="app-confirm-title" style="margin:0;">Confirm Action</h3>
+        <button type="button" id="app-confirm-close" class="drawer-close-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <p id="app-confirm-message" style="font-size:0.88rem; color:var(--text-secondary); margin:0 0 16px 0;"></p>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" id="app-confirm-cancel" class="mod-btn" style="padding:8px 14px;">Cancel</button>
+        <button type="button" id="app-confirm-ok" class="btn-primary-action" style="padding:8px 16px;">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-copy-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="app-copy-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width:400px;">
+      <div class="modal-header">
+        <h3 id="app-copy-title" style="margin:0;">Copy Text</h3>
+        <button type="button" id="app-copy-close" class="drawer-close-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <input type="text" id="app-copy-input" class="form-input" readonly style="margin-bottom:12px; font-family:var(--font-mono); font-size:0.84rem;">
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" id="app-copy-done" class="btn-primary-action" style="padding:7px 16px;">Done</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Toast Notification -->
-  <div id="app-toast" class="app-toast hidden"></div>
+  <div id="app-toast" class="app-toast hidden" aria-live="polite"></div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('/locked-in-study/sw.js').catch(() => {}));
+    }
+  </script>
 
   <!-- App Modular Scripts -->
   <script src="js/soundboard-admin.js?v=6.2"></script>
