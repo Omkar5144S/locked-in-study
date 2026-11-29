@@ -161,7 +161,7 @@
         <div class="syllabus-ch-top">
           <div style="display:flex; align-items:center; gap:6px;">
             <button type="button" class="syllabus-star-btn ${data.star ? 'starred' : ''}" title="Star High-Priority Chapter">${data.star ? '⭐' : '☆'}</button>
-            <strong style="font-size:0.86rem;">${chName}</strong>
+            <strong style="font-size:0.86rem;">${(window.escapeHtml ? window.escapeHtml(chName) : chName)}</strong>
           </div>
           <span class="chip-badge" style="font-size:0.7rem; padding:2px 7px;">${pct}% · ${data.pyqCount || 0} PYQs</span>
         </div>

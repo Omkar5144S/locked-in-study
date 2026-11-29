@@ -38,7 +38,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=5.6">
+  <link rel="stylesheet" href="styles.css?v=5.7">
 
   <!-- Firebase Web SDK v10 (Compat CDN for zero-build static hosting) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -100,28 +100,35 @@
         <span class="user-verified-badge" title="Verified Scholar">✓ Verified</span>
       </div>
 
-      <!-- Far-Right Action Buttons: Store, Doubts, Boards, Audio, Settings -->
-      <button id="btn-open-shop" class="btn-icon-label" title="Store: Themes &amp; Peaceful Desk Pets">
-        <span>🛍️ Store</span>
-      </button>
-      <button id="btn-open-doubts" class="btn-icon-label" title="Peer Doubt Board, AI Tutor &amp; Flashcards">
-        <span>💡 Doubts</span>
-      </button>
-      <button id="btn-open-syllabus" class="btn-icon-label" title="JEE / NEET / Boards Syllabus &amp; PYQ Tracker">
-        <span>📚 Syllabus</span>
-      </button>
-      <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Wall of Shame">
-        <span>🏆 Boards</span>
-      </button>
-      <button id="btn-open-noise" class="btn-icon-label" title="Audio: 12 Soundscapes, YT Music &amp; Spotify">
-        <span>🎧 Audio</span>
-      </button>
-      <button id="btn-open-settings" class="btn-icon-label" title="Settings">
-        <span>⚙️ Settings</span>
-      </button>
-      <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / ⌘K)" aria-label="Command palette">
-        <span>⌘K</span>
-      </button>
+      <!-- Secondary Actions grouped behind More (⋯) dropdown on all breakpoints -->
+      <div class="header-more-wrap">
+        <button type="button" id="btn-header-more" class="btn-icon-label" aria-haspopup="true" aria-expanded="false" aria-label="More tools and settings">
+          <span>⋯ More</span>
+        </button>
+        <div id="header-more-dropdown" class="header-more-dropdown hidden" role="menu">
+          <button id="btn-open-shop" class="btn-icon-label" title="Store: Themes &amp; Peaceful Desk Pets" role="menuitem">
+            <span>🛍️ Store</span>
+          </button>
+          <button id="btn-open-doubts" class="btn-icon-label" title="Peer Doubt Board, AI Tutor &amp; Flashcards" role="menuitem">
+            <span>💡 Doubts</span>
+          </button>
+          <button id="btn-open-syllabus" class="btn-icon-label" title="JEE / NEET / Boards Syllabus &amp; PYQ Tracker" role="menuitem">
+            <span>📚 Syllabus</span>
+          </button>
+          <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Wall of Shame" role="menuitem">
+            <span>🏆 Boards</span>
+          </button>
+          <button id="btn-open-noise" class="btn-icon-label" title="Audio: 12 Soundscapes, YT Music &amp; Spotify" role="menuitem">
+            <span>🎧 Audio</span>
+          </button>
+          <button id="btn-open-settings" class="btn-icon-label" title="Settings" role="menuitem">
+            <span>⚙️ Settings</span>
+          </button>
+          <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / ⌘K)" aria-label="Command palette" role="menuitem">
+            <span>⌘K Quick Jump</span>
+          </button>
+        </div>
+      </div>
       <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode" aria-label="Toggle immersive fullscreen">
         <span>⛶ Immersive</span>
       </button>
@@ -207,7 +214,7 @@
           <button type="button" id="btn-save-exam-target" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.76rem;">Save</button>
         </div>
         <div class="growth-progress-row">
-          <span id="growth-daily-text" style="font-size:0.72rem; color:var(--text-secondary);">0m / 120m today (0%)</span>
+          <span id="growth-daily-text" aria-live="polite" style="font-size:0.72rem; color:var(--text-secondary);">0m / 120m today (0%)</span>
           <div class="todo-progress-track" style="flex:1; margin:0; height:6px;">
             <div id="growth-daily-fill" class="todo-progress-fill" style="width:0%;"></div>
           </div>
@@ -294,7 +301,9 @@
           </div>
 
           <div class="au-room-list" id="public-room-list">
-            <!-- Dynamically populated with active rooms -->
+            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:55%;"></div><div class="skeleton skeleton-line" style="width:35%;"></div></div>
+            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:65%;"></div><div class="skeleton skeleton-line" style="width:40%;"></div></div>
+            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:50%;"></div><div class="skeleton skeleton-line" style="width:30%;"></div></div>
           </div>
         </div>
         <button type="button" id="btn-quick-join-public" class="btn-icon-label" style="width:100%; justify-content:center; margin-top:10px; padding:10px;">⚡ Enter Main Study Hall (24/7 Community)</button>
@@ -316,7 +325,7 @@
         </div>
       </div>
       <div class="banner-right" style="display:flex; align-items:center; gap:12px;">
-        <span class="countdown-box"><span id="grace-countdown-num">5</span>s</span>
+        <span class="countdown-box"><span id="grace-countdown-num" aria-live="polite">5</span>s</span>
         <button id="btn-cancel-grace" class="btn-cancel-grace">False Alarm / Cancel</button>
       </div>
     </div>
@@ -407,7 +416,7 @@
           <span>🎧 Audio</span>
         </button>
         <button id="dock-room-btn" class="control-btn" title="Open Room Chat &amp; To-Do">
-          <span>💬 Room<span id="room-unread-dot" class="room-unread-dot hidden"></span></span>
+          <span aria-live="polite">💬 Room<span id="room-unread-dot" class="room-unread-dot hidden"></span></span>
         </button>
         <button id="raise-hand-btn" class="control-btn" title="Ask a study doubt">
           <span>✋ Raise Hand</span>
@@ -430,7 +439,7 @@
 
       <div class="room-drawer-tabs">
         <button type="button" class="room-drawer-tab-btn active" data-roomtab="chat">💬 Chat</button>
-        <button type="button" class="room-drawer-tab-btn" data-roomtab="todo">✅ To-Do <span id="todo-progress-count" class="chip-badge" style="font-size:0.7rem; padding:1px 6px; margin-left:4px;">0/0</span></button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="todo">✅ To-Do <span id="todo-progress-count" aria-live="polite" class="chip-badge" style="font-size:0.7rem; padding:1px 6px; margin-left:4px;">0/0</span></button>
         <button type="button" class="room-drawer-tab-btn" data-roomtab="duel">⚔️ Duel</button>
         <button type="button" class="room-drawer-tab-btn" data-roomtab="notes">📝 Notes</button>
       </div>
@@ -996,7 +1005,7 @@
           <button type="button" id="btn-submit-doubt" class="btn-primary-action" style="padding:6px 14px; font-size:0.82rem;">Post Doubt (20 🪙)</button>
         </div>
         <div id="doubt-image-preview-box" class="hidden" style="margin-top:8px;">
-          <img id="doubt-image-preview" src="" style="max-height:100px; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
+          <img id="doubt-image-preview" src="" width="120" height="100" alt="Doubt attachment preview" style="max-height:100px; width:auto; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
         </div>
       </div>
 
@@ -1011,7 +1020,9 @@
           </div>
         </div>
         <div id="doubts-list" class="doubts-list">
-          <div class="empty-state">Loading community doubts...</div>
+          <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:45%;"></div><div class="skeleton skeleton-line" style="width:85%;"></div></div>
+          <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:55%;"></div><div class="skeleton skeleton-line" style="width:75%;"></div></div>
+          <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:40%;"></div><div class="skeleton skeleton-line" style="width:80%;"></div></div>
         </div>
       </div>
     </div>
@@ -1047,7 +1058,7 @@
           <button type="button" id="btn-ask-gemini" class="btn-primary-action" style="padding:8px 16px; font-size:0.85rem;">⚡ Ask Gemini 3.8 Flash</button>
         </div>
         <div id="ai-tutor-image-preview-box" class="hidden" style="margin-top:8px;">
-          <img id="ai-tutor-image-preview" src="" style="max-height:100px; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
+          <img id="ai-tutor-image-preview" src="" width="120" height="100" alt="AI Tutor problem preview" style="max-height:100px; width:auto; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
         </div>
       </div>
 
@@ -1102,7 +1113,7 @@
       <div class="doubt-detail-body">
         <div id="doubt-detail-question" style="font-size:0.95rem; line-height:1.5; white-space:pre-wrap; margin-bottom:12px;"></div>
         <div id="doubt-detail-image-box" class="hidden" style="margin-bottom:12px;">
-          <img id="doubt-detail-image" src="" style="max-width:100%; max-height:260px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);" />
+          <img id="doubt-detail-image" src="" width="320" height="240" alt="Doubt detail attachment" style="max-width:100%; max-height:260px; width:auto; height:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.1);" />
         </div>
 
         <hr style="border:none; border-top:1px solid rgba(255,255,255,0.1); margin:14px 0;" />
@@ -1472,7 +1483,7 @@
   </div>
 
   <!-- Floating Toast Notification -->
-  <div id="app-toast" class="app-toast hidden" aria-live="polite"></div>
+  <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
 
   <script>
     if ('serviceWorker' in navigator) {
@@ -1481,18 +1492,18 @@
   </script>
 
   <!-- App Modular Scripts -->
-  <script src="js/soundboard-admin.js?v=6.2"></script>
-  <script src="js/noise-generator.js?v=6.2"></script>
-  <script src="js/firebase-config.js?v=6.2"></script>
-  <script src="js/leaderboard.js?v=6.2"></script>
-  <script src="js/timer.js?v=6.2"></script>
-  <script src="js/webrtc-room.js?v=6.2"></script>
-  <script src="js/trigger-engine.js?v=6.2"></script>
-  <script src="js/growth-features.js?v=6.2"></script>
-  <script src="js/study-suite.js?v=6.2"></script>
-  <script src="js/study-hub.js?v=6.2"></script>
-  <script src="js/premium-features.js?v=6.3"></script>
-  <script src="js/ui-feedback.js?v=6.3"></script>
-  <script src="js/app.js?v=6.3"></script>
+  <script src="js/firebase-config.js?v=6.4"></script>
+  <script src="js/noise-generator.js?v=6.4"></script>
+  <script src="js/leaderboard.js?v=6.4"></script>
+  <script src="js/timer.js?v=6.4"></script>
+  <script src="js/webrtc-room.js?v=6.4"></script>
+  <script src="js/soundboard-admin.js?v=6.4" defer></script>
+  <script src="js/trigger-engine.js?v=6.4" defer></script>
+  <script src="js/growth-features.js?v=6.4" defer></script>
+  <script src="js/study-suite.js?v=6.4" defer></script>
+  <script src="js/study-hub.js?v=6.4" defer></script>
+  <script src="js/premium-features.js?v=6.4" defer></script>
+  <script src="js/ui-feedback.js?v=6.4" defer></script>
+  <script src="js/app.js?v=6.4"></script>
 </body>
 </html>

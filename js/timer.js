@@ -315,7 +315,8 @@ class StudyTimerManager {
     if (window.TriggerEngine) {
       window.TriggerEngine.showShameToast(msg);
     } else {
-      alert(msg);
+      if (window.showToast) window.showToast(msg, 3500);
+      else console.log('[StudyTimer]', msg);
     }
   }
 }

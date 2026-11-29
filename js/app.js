@@ -102,6 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
   }
+  window.escapeHtml = escapeHtml;
 
   function showToast(message, duration = 2500) {
     let toast = document.getElementById('app-toast');
@@ -172,14 +173,83 @@ document.addEventListener('DOMContentLoaded', () => {
     if (closeBtn) closeBtn.onclick = close;
   }
 
-  // Global Escape key handler to close any open modal, drawer, or mobile menu
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    document.querySelectorAll('.modal:not(.hidden), .modal-backdrop:not(.hidden), .side-drawer:not(.hidden)').forEach((el) => {
-      el.classList.add('hidden');
+  // Global Escape key handler + Modal/Drawer Focus Trap
+  let lastFocusedBeforeDialog = null;
+  function getOpenDialogs() {
+    return Array.from(document.querySelectorAll('.modal:not(.hidden), .modal-backdrop:not(.hidden), .side-drawer:not(.hidden)'));
+  }
+
+  function getFocusable(container) {
+    return Array.from(container.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter((el) => el.offsetParent !== null);
+  }
+
+  const dialogObserver = new MutationObserver((mutations) => {
+    mutations.forEach((m) => {
+      const target = m.target;
+      if (!target.classList || (!target.classList.contains('modal') && !target.classList.contains('modal-backdrop') && !target.classList.contains('side-drawer'))) return;
+      const isHidden = target.classList.contains('hidden');
+      if (!isHidden) {
+        if (!lastFocusedBeforeDialog) lastFocusedBeforeDialog = document.activeElement;
+        const focusables = getFocusable(target);
+        if (focusables.length) setTimeout(() => focusables[0].focus(), 20);
+      } else if (getOpenDialogs().length === 0 && lastFocusedBeforeDialog) {
+        try { lastFocusedBeforeDialog.focus(); } catch (e) {}
+        lastFocusedBeforeDialog = null;
+      }
     });
-    document.getElementById('mobile-menu-drawer')?.classList.add('hidden');
   });
+
+  document.querySelectorAll('.modal, .modal-backdrop, .side-drawer').forEach((el) => {
+    dialogObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      getOpenDialogs().forEach((el) => el.classList.add('hidden'));
+      document.getElementById('mobile-menu-drawer')?.classList.add('hidden');
+      document.getElementById('header-more-dropdown')?.classList.add('hidden');
+      return;
+    }
+    if (e.key === 'Tab') {
+      const open = getOpenDialogs();
+      if (!open.length) return;
+      const topDialog = open[open.length - 1];
+      const focusables = getFocusable(topDialog);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !topDialog.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !topDialog.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  // Header "More (⋯)" Dropdown Toggle
+  const headerMoreBtn = document.getElementById('btn-header-more');
+  const headerMoreDrop = document.getElementById('header-more-dropdown');
+  if (headerMoreBtn && headerMoreDrop) {
+    headerMoreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = headerMoreDrop.classList.contains('hidden');
+      headerMoreDrop.classList.toggle('hidden', !willOpen);
+      headerMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    headerMoreDrop.addEventListener('click', () => {
+      headerMoreDrop.classList.add('hidden');
+      headerMoreBtn.setAttribute('aria-expanded', 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (!headerMoreDrop.classList.contains('hidden') && !headerMoreDrop.contains(e.target) && e.target !== headerMoreBtn) {
+        headerMoreDrop.classList.add('hidden');
+        headerMoreBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
 
   // 2. Real Active Public Rooms (Synced with Firestore)
   let currentFilter = 'all';
@@ -1647,7 +1717,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  const savedTheme = localStorage.getItem('lockedin_theme') || 'vibrant';
+  const savedTheme = localStorage.getItem('lockedin_theme') || 'dark';
   applyTheme(savedTheme);
 
   if (toggleThemeBtn) {

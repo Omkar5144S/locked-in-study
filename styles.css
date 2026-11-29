@@ -4543,3 +4543,93 @@ html {
     scroll-behavior: auto !important;
   }
 }
+
+/* =========================================================
+   PHASE 2: HEADER MORE DROPDOWN, TOUCH TARGETS & SKELETONS
+   ========================================================= */
+.header-more-wrap {
+  position: relative;
+}
+
+.header-more-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 185px;
+  background: rgba(18, 20, 28, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.header-more-dropdown .btn-icon-label {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+}
+
+.header-more-dropdown .btn-icon-label:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Minimum Accessible Touch Targets */
+.drawer-close-btn {
+  width: 36px !important;
+  height: 36px !important;
+  font-size: 1.25rem !important;
+}
+
+.mod-btn {
+  padding: 6px 12px !important;
+}
+
+.filter-chip {
+  min-height: 32px !important;
+}
+
+@media (max-width: 768px) {
+  .btn-primary-action,
+  .btn-timer,
+  .control-btn {
+    min-height: 44px;
+  }
+
+  .header-more-wrap,
+  #btn-toggle-theme {
+    display: none !important;
+  }
+}
+
+/* Skeleton Shimmer Loading States */
+.skeleton-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton,
+.skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.05) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s infinite linear;
+}
+
+@keyframes skeletonShimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}

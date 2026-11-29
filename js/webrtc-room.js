@@ -906,7 +906,7 @@ class WebRTCRoomManager {
   async startScreenShare() {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        alert('Screen sharing is not supported by your current browser.');
+        if (window.showToast) window.showToast('Screen sharing is not supported by your current browser.', 3500);
         return;
       }
 

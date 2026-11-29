@@ -355,16 +355,17 @@
       const card = document.createElement('div');
       card.className = 'syllabus-chapter-card';
       card.style.opacity = m.mastered ? '0.55' : '1';
+      const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
       card.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-          <span class="chip-badge" style="font-size:0.7rem;">${m.subject || 'General'} · ${m.topic || 'Trap'}</span>
+          <span class="chip-badge" style="font-size:0.7rem;">${esc(m.subject || 'General')} · ${esc(m.topic || 'Trap')}</span>
           <div style="display:flex; gap:6px;">
             <button type="button" class="mod-btn mk-toggle" style="font-size:0.7rem; padding:2px 7px;">${m.mastered ? '✓ Mastered' : 'Mark Done'}</button>
             <button type="button" class="mod-btn mk-del" style="font-size:0.7rem; padding:2px 7px; color:var(--apple-red);">✕</button>
           </div>
         </div>
-        <div style="font-size:0.82rem; font-weight:600; margin-bottom:4px;">${m.q}</div>
-        <div style="font-size:0.76rem; color:var(--accent);">💡 Trap/Fix: ${m.trap}</div>
+        <div style="font-size:0.82rem; font-weight:600; margin-bottom:4px;">${esc(m.q)}</div>
+        <div style="font-size:0.76rem; color:var(--accent);">💡 Trap/Fix: ${esc(m.trap)}</div>
       `;
       card.querySelector('.mk-toggle').addEventListener('click', () => {
         items[idx].mastered = !items[idx].mastered;
@@ -548,13 +549,14 @@
         items.slice(0, 15).forEach((item) => {
           const card = document.createElement('div');
           card.className = 'syllabus-chapter-card';
+          const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
           card.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-              <span class="chip-badge" style="font-size:0.68rem;">${item.exam || 'PYQ'} · ${item.chapter || 'General'}</span>
+              <span class="chip-badge" style="font-size:0.68rem;">${esc(item.exam || 'PYQ')} · ${esc(item.chapter || 'General')}</span>
             </div>
-            <div style="font-size:0.82rem; font-weight:600; margin-bottom:6px;">${item.q}</div>
+            <div style="font-size:0.82rem; font-weight:600; margin-bottom:6px;">${esc(item.q)}</div>
             <div class="test-opts-grid">
-              ${(item.opts || []).map((o, idx) => `<button type="button" class="mod-btn live-pyq-opt" data-idx="${idx}" style="text-align:left; padding:5px 8px; font-size:0.74rem;">${String.fromCharCode(65 + idx)}. ${o}</button>`).join('')}
+              ${(item.opts || []).map((o, idx) => `<button type="button" class="mod-btn live-pyq-opt" data-idx="${idx}" style="text-align:left; padding:5px 8px; font-size:0.74rem;">${String.fromCharCode(65 + idx)}. ${esc(o)}</button>`).join('')}
             </div>
             <div class="live-pyq-feedback hidden" style="margin-top:6px; font-size:0.74rem;"></div>
           `;

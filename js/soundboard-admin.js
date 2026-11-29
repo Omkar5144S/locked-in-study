@@ -664,7 +664,7 @@ class SoundboardManager {
 
   broadcastSoundboardToRoom() {
     if (!this.isAdminAuthenticated) {
-      alert('Admin authentication required to broadcast soundboard.');
+      if (window.showToast) window.showToast('Admin authentication required to broadcast soundboard.', 3500);
       return false;
     }
 
