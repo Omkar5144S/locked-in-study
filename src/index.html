@@ -59,6 +59,7 @@
     <div class="room-meta-chips">
       <span id="room-id-badge" class="chip-badge">Lobby</span>
       <span id="room-count-badge" class="chip-badge live-active-badge">🟢 1 Active</span>
+      <span id="offline-header-badge" class="chip-badge hidden" style="background:rgba(255,69,58,0.16); color:#ff453a; border:1px solid rgba(255,69,58,0.4);" role="status" aria-live="polite" data-i18n="header.offline">Offline</span>
       <span class="chip-badge privacy-chip" style="display:none;" title="Hardware kill-switches & Anti-Leak Dynamic Watermark active">🛡️ Anti-Leak Protected</span>
       
       <!-- Prominent Room Code & Share Bar (Always visible inside active room) -->
@@ -112,8 +113,8 @@
           <button id="btn-open-doubts" class="btn-icon-label" title="Peer Doubt Board, AI Tutor &amp; Flashcards" role="menuitem">
             <span>💡 Doubts</span>
           </button>
-          <button id="btn-open-syllabus" class="btn-icon-label" title="JEE / NEET / Boards Syllabus &amp; PYQ Tracker" role="menuitem">
-            <span>📚 Syllabus</span>
+          <button id="btn-open-syllabus" class="btn-icon-label" title="📚 Syllabus &amp; Practice Questions" data-i18n-title="header.syllabusTitle" role="menuitem">
+            <span>📚 <span data-i18n="header.syllabus">Syllabus</span></span>
           </button>
           <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Wall of Shame" role="menuitem">
             <span>🏆 Boards</span>
@@ -153,7 +154,7 @@
     <div class="mobile-menu-grid">
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shop">🛍️ Store</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-doubts">💡 Doubts</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-syllabus">📚 Syllabus</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-syllabus" title="📚 Syllabus &amp; Practice Questions">📚 Syllabus</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-leaderboard">🏆 Boards</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme">🎨 Theme</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">🎧 Audio</button>
@@ -226,8 +227,8 @@
           <input type="text" id="input-display-name" class="form-input" placeholder="e.g. FocusScholar" maxlength="25">
         </div>
         <div class="form-group">
-          <label for="input-subject-goal">Study Goal</label>
-          <input type="text" id="input-subject-goal" class="form-input" placeholder="e.g. Organic Chemistry" maxlength="50">
+          <label for="input-subject-goal" data-i18n="lobby.studyGoal">Study Goal</label>
+          <input type="text" id="input-subject-goal" class="form-input" placeholder="e.g. Linear Algebra, Spanish B1" data-i18n-placeholder="lobby.studyGoalPlaceholder" maxlength="50">
         </div>
       </div>
 
@@ -246,7 +247,7 @@
           </div>
         </div>
         <div id="growth-exam-editor" class="growth-exam-editor hidden">
-          <input type="text" id="input-exam-name" class="form-input" placeholder="Exam (e.g. JEE Main)" maxlength="28" style="padding:6px 10px; font-size:0.78rem;">
+          <input type="text" id="input-exam-name" class="form-input" placeholder="Goal (e.g. Midterm, IELTS)" maxlength="28" style="padding:6px 10px; font-size:0.78rem;">
           <input type="date" id="input-exam-date" class="form-input" style="padding:6px 10px; font-size:0.78rem;">
           <input type="number" id="input-exam-goal" class="form-input" min="15" max="720" placeholder="Mins/day" style="padding:6px 10px; font-size:0.78rem; width:90px;">
           <button type="button" id="btn-save-exam-target" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.76rem;">Save</button>
@@ -486,7 +487,7 @@
       <!-- Tab 1: Real-Time Room Chat -->
       <div id="room-tab-chat" class="drawer-body" style="display:flex; flex-direction:column; height:calc(100% - 120px);">
         <div id="room-chat-messages" class="room-chat-messages" aria-live="polite">
-          <div class="empty-state">No messages yet. Say hi or share a quick status!</div>
+          <div class="empty-state"><div class="empty-wave-cat" aria-hidden="true">🐱👋</div><p>Your study room is quiet. Invite a friend! 📨</p></div>
         </div>
         <div style="margin-top:auto; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
           <div class="chat-quick-chips">
@@ -561,7 +562,7 @@
           <button type="button" id="btn-brain-quick-break" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;" aria-label="Start a 5 minute break with a puzzle">⏱️ Take a 5-min break + puzzle</button>
         </div>
         <div id="brain-gym-stage" class="brain-gym-stage">
-          <div class="empty-state">Pick a game to give your brain a break. 🧠</div>
+          <div class="empty-state"><div class="empty-state-art brain-float-art">🧠✨</div><p>Pick a game to give your brain a break.</p></div>
         </div>
       </div>
     </aside>
@@ -705,6 +706,24 @@
             </div>
             <input type="checkbox" id="quiet-hours-toggle" style="width:18px; height:18px; accent-color:#30d158;">
           </label>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:0.88rem;" data-i18n="settings.language">🌐 Language</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.languageDesc">Choose interface language (RTL supported for Arabic)</div>
+            </div>
+            <select id="settings-language-select" class="form-input" style="width:auto; min-width:170px; padding:6px 10px; font-size:0.82rem;" aria-label="Interface Language"></select>
+          </div>
+          <div id="settings-study-profile-box" style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
+            <div>
+              <strong style="font-size:0.88rem;" data-i18n="settings.studyProfile">🎓 Study Profile &amp; Subjects</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.studyProfileDesc">Customize your subjects for syllabus &amp; practice tracking</div>
+            </div>
+            <div id="settings-subjects-chips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="settings-subject-input" class="form-input" placeholder="Add a subject (e.g. Math, Biology, Spanish)..." data-i18n-placeholder="settings.addSubjectPlaceholder" maxlength="32" style="flex:1; padding:6px 10px; font-size:0.8rem;">
+              <button type="button" id="btn-settings-add-subject" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
+            </div>
+          </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
             <button type="button" id="btn-export-profile" class="mod-btn" style="font-size:0.76rem;">📤 Export Profile</button>
             <label class="mod-btn" style="font-size:0.76rem; cursor:pointer; display:inline-flex; align-items:center;">
@@ -712,6 +731,50 @@
               <input type="file" id="input-import-profile" accept="application/json" style="display:none;">
             </label>
             <button type="button" id="btn-generate-og" class="mod-btn" style="font-size:0.76rem;">📸 OG Preview</button>
+          </div>
+        </div>
+
+        <!-- Community Content Section -->
+        <div class="settings-prefs-box" style="margin-top:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+          <strong style="font-size:0.9rem;">🌍 Community Content &amp; Contributions</strong>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-share-flashcards" class="mod-btn" style="font-size:0.76rem;">🔗 Share a Flashcard Deck</button>
+            <button type="button" id="btn-browse-community-decks" class="mod-btn" style="font-size:0.76rem;">📚 Browse Community Decks</button>
+            <button type="button" id="btn-toggle-puzzle-contrib" class="mod-btn" style="font-size:0.76rem;">🧩 Contribute a Brain Gym Puzzle</button>
+            <a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none; display:inline-flex; align-items:center;">🌐 Translate LOCKED-IN</a>
+          </div>
+          <div id="community-decks-list" class="hidden" style="display:flex; flex-direction:column; gap:6px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);"></div>
+          <div id="community-puzzle-form" class="hidden" style="display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <div style="display:flex; gap:6px;">
+              <select id="contrib-puzzle-type" class="form-input" style="width:140px; padding:6px 8px; font-size:0.78rem;">
+                <option value="sudoku">Sudoku</option>
+                <option value="nonogram">Nonogram</option>
+                <option value="wordsearch">Word Search</option>
+              </select>
+              <input type="text" id="contrib-puzzle-title" class="form-input" placeholder="Puzzle title / theme..." maxlength="48" style="flex:1; padding:6px 10px; font-size:0.78rem;">
+            </div>
+            <textarea id="contrib-puzzle-data" class="form-input" style="height:64px; font-size:0.76rem; resize:vertical;" placeholder="Paste puzzle words, clues, or JSON grid..."></textarea>
+            <button type="button" id="btn-submit-puzzle-contrib" class="btn-timer btn-play" style="align-self:flex-start; padding:6px 12px; font-size:0.76rem;">Submit Puzzle</button>
+          </div>
+        </div>
+
+        <!-- About & Open Source Transparency Section -->
+        <div class="settings-prefs-box" id="settings-about-box" style="margin-top:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v6.0.0</span> · Built <span id="about-build-date">2026-11-29</span></div>
+            </div>
+            <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);">🔓 Open Source · MIT</a>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="https://github.com/Omkar5144S/locked-in-study/releases" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">📋 Changelog</a>
+            <a href="https://github.com/Omkar5144S/locked-in-study/issues/new?template=bug_report.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">🐛 Report a Bug</a>
+            <a href="https://github.com/Omkar5144S/locked-in-study/discussions" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">💡 Feature Request</a>
+          </div>
+          <div>
+            <small style="color:var(--text-muted); display:block; margin-bottom:6px;">Contributors</small>
+            <div id="about-contributors-list" style="display:flex; gap:6px; flex-wrap:wrap; font-size:0.75rem; color:var(--text-secondary);">Open Settings to load GitHub contributors...</div>
           </div>
         </div>
         <!-- Admin PIN Authentication (Hidden by default; revealed via ?admin=true or Ctrl+Shift+A) -->
@@ -1070,7 +1133,7 @@
           <span class="chip-badge" style="font-size:0.75rem;">🪙 Cost: 20 Coins</span>
         </div>
         <div class="form-group" style="margin-bottom:8px;">
-          <input type="text" id="doubt-subject-input" class="form-input" placeholder="Subject / Topic (e.g. Calculus Derivatives, Physics Optics)" maxlength="50">
+          <input type="text" id="doubt-subject-input" class="form-input" placeholder="Subject / Topic (e.g. Calculus, History, Python)" maxlength="50">
         </div>
         <div class="form-group" style="margin-bottom:8px;">
           <textarea id="doubt-question-input" class="form-input" style="height:70px; resize:vertical;" placeholder="Describe your doubt or problem in detail..."></textarea>
@@ -1258,21 +1321,21 @@
     </div>
   </div>
 
-  <!-- Syllabus, Topic PYQs, Test Builder, Mistake Book & Timetable Modal -->
+  <!-- Syllabus, Practice Questions, Test Builder, Mistake Book & Timetable Modal -->
   <div id="syllabus-modal" class="modal hidden">
     <div class="modal-backdrop" onclick="document.getElementById('syllabus-modal')?.classList.add('hidden')"></div>
     <div class="modal-card" style="max-width:720px; max-height:88vh; display:flex; flex-direction:column;">
       <div class="modal-header">
         <div>
-          <h3 style="margin:0;">📚 Study Hub &amp; PYQ Bank</h3>
-          <small id="syllabus-subject-summary" style="color:var(--text-muted);">Physics Mastery: 0%</small>
+          <h3 style="margin:0;">📚 Study Hub &amp; Practice Questions</h3>
+          <small id="syllabus-subject-summary" style="color:var(--text-muted);">Custom Subjects Progress</small>
         </div>
         <button type="button" id="btn-close-syllabus" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
       <div class="hub-tabs-row">
         <button type="button" class="filter-chip hub-tab-btn active" data-hubtab="syllabus">📚 Syllabus</button>
-        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="topics">📊 Topic PYQs</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="topics">📊 Practice Questions</button>
         <button type="button" class="filter-chip hub-tab-btn" data-hubtab="test">📝 Make Test</button>
         <button type="button" class="filter-chip hub-tab-btn" data-hubtab="mistakes">📓 Mistakes</button>
         <button type="button" class="filter-chip hub-tab-btn" data-hubtab="timetable">📅 Timetable</button>
@@ -1280,53 +1343,40 @@
         <button type="button" class="filter-chip hub-tab-btn" data-hubtab="analytics">📊 Analytics</button>
       </div>
 
-      <!-- Pane 1: Syllabus Checklist -->
+      <!-- Pane 1: User-Defined Syllabus Checklist -->
       <div id="hub-pane-syllabus" class="hub-tab-pane">
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button type="button" class="filter-chip syllabus-subj-btn active" data-subject="Physics">⚛️ Physics</button>
-          <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Chemistry">🧪 Chemistry</button>
-          <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Maths">📐 Maths</button>
-          <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Biology">🧬 Biology</button>
-        </div>
+        <div id="syllabus-subjects-row" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
         <div style="display:flex; gap:6px; margin-bottom:10px;">
-          <input type="text" id="input-custom-chapter" class="form-input" placeholder="Add custom chapter..." maxlength="48" style="flex:1; padding:7px 10px; font-size:0.82rem;">
+          <input type="text" id="input-custom-chapter" class="form-input" placeholder="Add topic or chapter..." maxlength="48" style="flex:1; padding:7px 10px; font-size:0.82rem;">
           <button type="button" id="btn-add-custom-chapter" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.8rem;">+ Add</button>
         </div>
         <div id="syllabus-chapter-list" class="syllabus-chapter-list"></div>
       </div>
 
-      <!-- Pane 2: Topic-Wise PYQ Bank & Weightage -->
+      <!-- Pane 2: Topic Practice Questions & Weightage -->
       <div id="hub-pane-topics" class="hub-tab-pane hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-          <span style="font-size:0.8rem; color:var(--text-secondary);">Segregated sub-topics &amp; exam weightage:</span>
+          <span style="font-size:0.8rem; color:var(--text-secondary);">Practice breakdown by subject / topic:</span>
           <select id="topic-chapter-select" class="form-input" style="width:auto; min-width:220px; padding:6px 10px; font-size:0.82rem;">
-            <option value="Rotational Motion">Rotational Motion</option>
-            <option value="Electrostatics &amp; Capacitance">Electrostatics &amp; Capacitance</option>
-            <option value="Current Electricity">Current Electricity</option>
-            <option value="Modern Physics &amp; Semiconductors">Modern Physics &amp; Semiconductors</option>
-            <option value="Chemical Bonding">Chemical Bonding</option>
-            <option value="GOC &amp; Isomerism">GOC &amp; Isomerism</option>
-            <option value="Definite &amp; Indefinite Integration">Definite &amp; Indefinite Integration</option>
-            <option value="Vectors &amp; 3D Geometry">Vectors &amp; 3D Geometry</option>
-            <option value="Genetics &amp; Molecular Basis">Genetics &amp; Molecular Basis</option>
+            <option value="General Practice">General Practice</option>
           </select>
         </div>
         <div id="topic-weightage-panel" class="syllabus-chapter-list" style="max-height:24vh; margin-bottom:10px;"></div>
 
-        <!-- Live Dynamic PYQ Bank (Firestore + Gemini 3.8 Importer) -->
+        <!-- Custom Practice Questions Bank (Local + Firestore + Gemini 3.8 Importer) -->
         <div class="syllabus-chapter-card" style="margin-bottom:8px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-            <strong style="font-size:0.84rem;">🌐 Live Dynamic PYQ Bank</strong>
+            <strong style="font-size:0.84rem;">🌐 Practice Questions Bank</strong>
             <div style="display:flex; gap:6px;">
               <button type="button" id="btn-refresh-live-pyqs" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">🔄 Sync</button>
-              <button type="button" id="btn-toggle-pyq-importer" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">+ Add / Import PYQ</button>
+              <button type="button" id="btn-toggle-pyq-importer" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">+ Add / Import Question</button>
             </div>
           </div>
           <div id="pyq-importer-box" class="hidden" style="display:flex; flex-direction:column; gap:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); margin-bottom:8px;">
-            <textarea id="pyq-raw-import-input" class="form-input" style="height:64px; font-size:0.78rem; resize:vertical;" placeholder="Paste raw exam question + 4 options (or JSON) to auto-parse with Gemini 3.8 Flash..."></textarea>
+            <textarea id="pyq-raw-import-input" class="form-input" style="height:64px; font-size:0.78rem; resize:vertical;" placeholder="Paste any study question + 4 options (or JSON) to auto-parse with Gemini 3.8 Flash..."></textarea>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <input type="text" id="pyq-import-exam" class="form-input" placeholder="Exam & Year (e.g. JEE Main 2025)" style="flex:1; padding:6px 8px; font-size:0.76rem;">
-              <button type="button" id="btn-parse-pyq-gemini" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.74rem;">✨ Parse &amp; Publish (3.8)</button>
+              <input type="text" id="pyq-import-exam" class="form-input" placeholder="Set / Course Name (e.g. Biology Midterm, JLPT N3)" style="flex:1; padding:6px 8px; font-size:0.76rem;">
+              <button type="button" id="btn-parse-pyq-gemini" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.74rem;">✨ Parse &amp; Save (3.8)</button>
             </div>
           </div>
           <div id="live-pyq-list" class="syllabus-chapter-list" style="max-height:26vh;"></div>
@@ -1340,12 +1390,12 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <select id="test-subject-select" class="form-input" style="padding:7px 10px; font-size:0.82rem;">
               <option value="Mixed">Mixed Subjects</option>
-              <option value="Physics">Physics</option>
-              <option value="Chemistry">Chemistry</option>
-              <option value="Maths">Maths</option>
-              <option value="Biology">Biology</option>
+              <option value="Math">Math</option>
+              <option value="Science">Science</option>
+              <option value="Language">Language</option>
+              <option value="Other">Other</option>
             </select>
-            <input type="text" id="test-topic-input" class="form-input" placeholder="Topic (optional, uses Gemini 3.8 if key set)" style="padding:7px 10px; font-size:0.82rem;">
+            <input type="text" id="test-topic-input" class="form-input" placeholder="Topic (uses Gemini 3.8 if key set)" style="padding:7px 10px; font-size:0.82rem;">
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
             <select id="test-diff-select" class="form-input" style="padding:7px 10px; font-size:0.8rem;">
@@ -1384,10 +1434,10 @@
         <div class="syllabus-chapter-card" style="margin-bottom:10px; display:flex; flex-direction:column; gap:6px;">
           <div style="display:flex; gap:6px;">
             <select id="mistake-subj-input" class="form-input" style="width:120px; padding:6px 8px; font-size:0.78rem;">
-              <option value="Physics">Physics</option>
-              <option value="Chemistry">Chemistry</option>
-              <option value="Maths">Maths</option>
-              <option value="Biology">Biology</option>
+              <option value="Math">Math</option>
+              <option value="Science">Science</option>
+              <option value="Language">Language</option>
+              <option value="Other">Other</option>
               <option value="General">General</option>
             </select>
             <input type="text" id="mistake-q-input" class="form-input" placeholder="Wrong question or concept..." style="flex:1; padding:6px 10px; font-size:0.8rem;">
@@ -1414,9 +1464,10 @@
         <div style="display:flex; gap:6px; margin-bottom:10px;">
           <select id="formula-subj-filter" class="form-input" style="width:120px; padding:6px 8px; font-size:0.78rem;">
             <option value="All">All Subjects</option>
-            <option value="Physics">Physics</option>
-            <option value="Chemistry">Chemistry</option>
-            <option value="Maths">Maths</option>
+            <option value="Math">Math</option>
+            <option value="Science">Science</option>
+            <option value="Language">Language</option>
+            <option value="Other">Other</option>
           </select>
           <input type="text" id="formula-search-input" class="form-input" placeholder="Search formulas (e.g. Nernst, Rolling, King)..." style="flex:1; padding:6px 10px; font-size:0.8rem;">
         </div>
@@ -1451,7 +1502,7 @@
       <div class="modal-header">
         <div>
           <h3 style="margin:0;">👋 Welcome to LOCKED-IN</h3>
-          <small id="ob-step-indicator" style="color:var(--text-muted);">Step 1 of 4</small>
+          <small id="ob-step-indicator" style="color:var(--text-muted);">Step 1 of 5</small>
         </div>
         <button type="button" id="ob-back-btn" class="mod-btn hidden" style="font-size:0.76rem; padding:4px 10px;">← Back</button>
       </div>
@@ -1465,51 +1516,62 @@
         </div>
       </div>
 
-      <!-- Step 2: Class / Grade -->
+      <!-- Step 2: What are you studying? -->
       <div class="ob-step-pane hidden" data-step="2">
-        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Which class or level are you studying in?</p>
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;" data-i18n="onboarding.studyingWhat">What are you studying?</p>
         <div class="ob-chips-grid">
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 6">Class 6</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 7">Class 7</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 8">Class 8</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 9">Class 9</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 10">Class 10</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 11">Class 11</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 12">Class 12</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Gap Year">Gap Year</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Higher / Uni">Higher / Uni</button>
+          <button type="button" class="ob-choice-btn active" data-group="category" data-val="School/University">🎓 School/University</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Professional certification">📜 Professional certification</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Language learning">🗣️ Language learning</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Self-improvement">🌱 Self-improvement</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Competitive exam">🏆 Competitive exam</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Other">✨ Other</button>
         </div>
       </div>
 
-      <!-- Step 3: Stream -->
+      <!-- Step 3: Level / Grade -->
       <div class="ob-step-pane hidden" data-step="3">
-        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Select your stream or focus track:</p>
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Which level fits you best?</p>
         <div class="ob-chips-grid">
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Science (PCM)">⚛️ Science (PCM)</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Science (PCB)">🧬 Science (PCB)</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Science (PCMB)">🔬 Science (PCMB)</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Commerce">📊 Commerce</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Arts / Humanities">🎨 Arts / Humanities</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="CS / General">💻 CS / General</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="High School">🏫 High School</button>
+          <button type="button" class="ob-choice-btn active" data-group="grade" data-val="Higher / Uni">🎓 University / College</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Graduate / Research">🔬 Graduate / Research</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Working Pro">💼 Working Professional</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Independent">⚡ Independent Learner</button>
         </div>
       </div>
 
-      <!-- Step 4: Exam (International + Other) -->
+      <!-- Step 4: Focus Track -->
       <div class="ob-step-pane hidden" data-step="4">
-        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Which exam or goal are you preparing for?</p>
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Select your primary focus area:</p>
         <div class="ob-chips-grid">
-          <button type="button" class="ob-choice-btn active" data-group="exam" data-val="JEE">🚀 JEE</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="NEET">🩺 NEET</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="SAT / ACT">🌎 SAT / ACT</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="MEXT">🇯🇵 MEXT</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Boards / IB / GCSE">📘 Boards / IB</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Other">✨ Other Exam</button>
+          <button type="button" class="ob-choice-btn active" data-group="stream" data-val="General">📚 General</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="STEM">⚛️ STEM &amp; Tech</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Medicine & Bio">🩺 Medicine &amp; Bio</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Business & Law">📊 Business &amp; Law</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Languages & Arts">🎨 Languages &amp; Arts</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Custom">✨ Custom</button>
         </div>
-        <div id="ob-custom-exam-wrap" class="hidden" style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
-          <input type="text" id="ob-custom-exam-input" class="form-input" placeholder="Exam name (e.g. GRE, MCAT, A-Levels)" maxlength="32" style="padding:9px 12px; font-size:0.84rem;">
-          <input type="text" id="ob-custom-subjects-input" class="form-input" placeholder="Subjects (comma-separated, e.g. Verbal, Quant, AWA)" maxlength="120" style="padding:9px 12px; font-size:0.84rem;">
+      </div>
+
+      <!-- Step 5: Study Goal & Subjects -->
+      <div class="ob-step-pane hidden" data-step="5">
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;" data-i18n="onboarding.studyGoalPrompt">What's your study goal?</p>
+        <div class="ob-chips-grid">
+          <button type="button" class="ob-choice-btn active" data-group="exam" data-val="General Study">🎯 General Study</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="University Exams">🎓 University Exams</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="SAT / ACT / GRE">🌎 SAT / ACT / GRE</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="IELTS / TOEFL / JLPT">🗣️ Language Cert</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Cloud / Tech Cert">💻 Tech / Pro Cert</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Other">✨ Other Goal</button>
         </div>
-        <button type="button" id="ob-finish-btn" class="btn-primary-action" style="width:100%; margin-top:14px; padding:11px; font-size:0.9rem;">Enter LOCKED-IN ➔</button>
+        <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+          <div id="ob-custom-exam-wrap" class="hidden">
+            <input type="text" id="ob-custom-exam-input" class="form-input" placeholder="Goal / Exam name (e.g. Bar Exam, AWS SAA)" maxlength="32" style="padding:9px 12px; font-size:0.84rem; width:100%;">
+          </div>
+          <input type="text" id="ob-custom-subjects-input" class="form-input" value="Math, Science, Language, Other" placeholder="Your subjects (comma-separated)" maxlength="120" style="padding:9px 12px; font-size:0.84rem;">
+        </div>
+        <button type="button" id="ob-finish-btn" class="btn-primary-action" style="width:100%; margin-top:14px; padding:11px; font-size:0.9rem;" data-i18n="onboarding.enterBtn">Enter LOCKED-IN ➔</button>
       </div>
     </div>
   </div>

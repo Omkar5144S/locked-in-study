@@ -5,6 +5,7 @@
  */
 
 import '../styles/main.css';
+import '../i18n/index.js';
 
 // Critical-path core (Auth, Leaderboard, Timer, WebRTC, Tab Guard, Core App)
 import './firebase-config.js';
@@ -14,19 +15,79 @@ import './webrtc-room.js';
 import './trigger-engine.js';
 import './app.js';
 
-// Lazy-loaded feature chunks (code-split by Vite into separate hashed bundles)
+// Lazy-loaded feature chunks with error boundaries (code-split by Vite)
+function safeImport(loader, featureName) {
+  return loader().catch((err) => {
+    console.error(`[ErrorBoundary] Failed to load ${featureName}:`, err);
+    if (window.showToast && !window.__chunkWarnShown) {
+      window.__chunkWarnShown = true;
+      window.showToast('This feature is temporarily unavailable', 3500);
+    }
+    return null;
+  });
+}
+
 function loadSecondaryChunks() {
   return Promise.all([
-    import('./noise-generator.js'),
-    import('./soundboard-admin.js'),
-    import('./growth-features.js'),
-    import('./study-suite.js'),
-    import('./study-hub.js'),
-    import('./premium-features.js'),
-    import('./ui-feedback.js'),
-    import('./games/brain-gym.js')
+    safeImport(() => import('./noise-generator.js'), 'Focus Audio'),
+    safeImport(() => import('./soundboard-admin.js'), 'Soundboard'),
+    safeImport(() => import('./growth-features.js'), 'Growth Features'),
+    safeImport(() => import('./study-suite.js'), 'Study Suite'),
+    safeImport(() => import('./study-hub.js'), 'Study Hub'),
+    safeImport(() => import('./premium-features.js'), 'Premium Features'),
+    safeImport(() => import('./ui-feedback.js'), 'UI Feedback'),
+    safeImport(() => import('./games/brain-gym.js'), 'Brain Gym')
   ]);
 }
+
+// ---- Part D2: Minimal Custom Web Vitals Observer (LCP, FID/INP, CLS, FCP, TTFB) ----
+(function initWebVitals() {
+  if (typeof window === 'undefined' || !('PerformanceObserver' in window)) return;
+  const vitals = (window.__WEB_VITALS__ = {});
+  const report = (name, value) => {
+    const rounded = name === 'CLS' ? Number(value.toFixed(4)) : Math.round(value);
+    vitals[name] = rounded;
+    if (import.meta.env.DEV) {
+      console.log(`[WebVitals] ${name}:`, rounded);
+    } else if (typeof window.LOCKEDIN_ANALYTICS_HOOK === 'function') {
+      try { window.LOCKEDIN_ANALYTICS_HOOK({ name, value: rounded }); } catch (e) {}
+    }
+  };
+  try {
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (nav) report('TTFB', nav.responseStart);
+  } catch (e) {}
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.name === 'first-contentful-paint') report('FCP', e.startTime);
+      }
+    }).observe({ type: 'paint', buffered: true });
+  } catch (e) {}
+  try {
+    new PerformanceObserver((list) => {
+      const entries = list.getEntries();
+      const last = entries[entries.length - 1];
+      if (last) report('LCP', last.startTime);
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  } catch (e) {}
+  try {
+    let clsScore = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (!e.hadRecentInput) clsScore += e.value;
+      }
+      report('CLS', clsScore);
+    }).observe({ type: 'layout-shift', buffered: true });
+  } catch (e) {}
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        report('FID', e.processingStart - e.startTime);
+      }
+    }).observe({ type: 'first-input', buffered: true });
+  } catch (e) {}
+})();
 
 if ('requestIdleCallback' in window) {
   window.requestIdleCallback(() => { loadSecondaryChunks(); }, { timeout: 1200 });
@@ -73,6 +134,19 @@ window.addEventListener('appinstalled', () => {
 setInterval(() => window.checkPwaInstallEligibility(), 30000);
 
 document.addEventListener('DOMContentLoaded', () => {
+  window.I18N?.initI18n();
+  const langSelect = document.getElementById('settings-language-select');
+  if (langSelect && window.I18N) {
+    langSelect.innerHTML = window.I18N.SUPPORTED_LANGUAGES.map(
+      (l) => `<option value="${l.code}">${l.label}</option>`
+    ).join('');
+    langSelect.value = window.I18N.getLanguage();
+    langSelect.addEventListener('change', async (e) => {
+      await window.I18N.setLanguage(e.target.value);
+      window.showToast?.(`🌐 Language updated`, 2500);
+    });
+  }
+
   document.getElementById('btn-pwa-install')?.addEventListener('click', async () => {
     if (!deferredInstallPrompt) return;
     deferredInstallPrompt.prompt();

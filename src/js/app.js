@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     displayNameInput.value = localStorage.getItem('lockedin_display_name') || `Scholar_${Math.floor(1000 + Math.random() * 9000)}`;
   }
   if (subjectGoalInput) {
-    subjectGoalInput.value = localStorage.getItem('lockedin_subject_goal') || 'Organic Chemistry & Calculus';
+    subjectGoalInput.value = localStorage.getItem('lockedin_subject_goal') || 'Deep Study & Practice';
   }
 
   // Room Type Switcher (Among Us Style: Public, Private, Host)
@@ -84,21 +84,29 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   } else {
-    // Phase 6: Resume previous study session if interrupted < 2 hours ago
+    // Phase 6: Resume previous study session if < 24 hours old
     try {
       const savedSession = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
-      if (savedSession && savedSession.roomId && savedSession.ts && (Date.now() - savedSession.ts) < 2 * 60 * 60 * 1000) {
+      if (savedSession && savedSession.roomId && savedSession.ts && (Date.now() - savedSession.ts) < 24 * 60 * 60 * 1000) {
         const resumeBanner = document.getElementById('resume-session-banner');
         const resumeDesc = document.getElementById('resume-session-desc');
         const resumeBtn = document.getElementById('btn-resume-session');
         const dismissResumeBtn = document.getElementById('btn-dismiss-resume');
         if (resumeBanner && resumeDesc) {
-          const minsAgo = Math.max(1, Math.round((Date.now() - savedSession.ts) / 60000));
-          resumeDesc.textContent = `Room ${savedSession.roomId} • left ${minsAgo}m ago`;
+          const minsLeft = savedSession.secondsLeft ? ` · ${Math.ceil(savedSession.secondsLeft / 60)}m left` : '';
+          resumeDesc.textContent = `Resume study session in ${savedSession.roomId}? (${savedSession.timerMode || 'FOCUS'}${minsLeft})`;
           resumeBanner.classList.remove('hidden');
-          resumeBtn?.addEventListener('click', () => {
+          resumeBtn?.addEventListener('click', async () => {
             resumeBanner.classList.add('hidden');
-            startStudySession(savedSession.roomId, !!savedSession.isPrivate, savedSession.passcode || null);
+            await startStudySession(savedSession.roomId, !!savedSession.isPrivate, savedSession.passcode || null);
+            if (window.StudyTimer && savedSession.secondsLeft > 0) {
+              window.StudyTimer.pauseTimer(true);
+              window.StudyTimer.mode = savedSession.timerMode || 'FOCUS';
+              window.StudyTimer.secondsLeft = savedSession.secondsLeft;
+              window.StudyTimer.renderDisplay?.();
+              window.StudyTimer.updateModePill?.();
+              window.StudyTimer.startTimer();
+            }
           });
           dismissResumeBtn?.addEventListener('click', () => {
             resumeBanner.classList.add('hidden');
@@ -177,13 +185,15 @@ document.addEventListener('DOMContentLoaded', () => {
       toast.className = 'app-toast';
       document.body.appendChild(toast);
     }
+    toast.style.setProperty('--toast-duration', `${duration}ms`);
     toast.textContent = message;
-    toast.classList.remove('hidden');
+    toast.classList.remove('hidden', 'visible');
+    void toast.offsetWidth;
     toast.classList.add('visible');
     clearTimeout(toast._timeout);
     toast._timeout = setTimeout(() => {
       toast.classList.remove('visible');
-      setTimeout(() => toast.classList.add('hidden'), 300);
+      setTimeout(() => toast.classList.add('hidden'), 220);
     }, duration);
   }
   window.showToast = showToast;
@@ -435,10 +445,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (filtered.length === 0) {
       listEl.innerHTML = `
-        <div style="padding: 24px 16px; text-align: center; color: var(--text-secondary);">
-          <div style="font-size: 1.8rem; margin-bottom: 8px;">📭</div>
-          <p style="font-size: 0.9rem; margin-bottom: 8px; font-weight: 500;">No active rooms in this sector right now.</p>
-          <p style="font-size: 0.8rem; color: var(--text-tertiary);">Launch your own in the <strong>HOST</strong> tab or enter the Main Study Hall!</p>
+        <div class="empty-state">
+          <div class="empty-state-art">🚀</div>
+          <p style="font-weight: 600; margin-bottom: 4px;">${window.t ? window.t('empty.rooms') : 'No active rooms. Be the first to start one!'} 🚀</p>
+          <p style="font-size: 0.78rem; color: var(--text-tertiary);">Launch a room in <strong>HOST</strong> or enter the Main Study Hall!</p>
         </div>
       `;
       return;
@@ -714,12 +724,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const leaveBtnHeader = document.getElementById('btn-leave-room-header');
     if (leaveBtnHeader) leaveBtnHeader.style.display = 'inline-flex';
 
-    // Phase 6: Save active room so user can resume if disconnected accidentally
+    // Phase 6: Save active room & timer state so user can resume (<24h)
     try {
       localStorage.setItem('lockedin_resume_session', JSON.stringify({
         roomId: cleanRoom,
         isPrivate: !!isPrivate,
         passcode: passcode || null,
+        timerMode: window.StudyTimer?.mode || 'FOCUS',
+        secondsLeft: window.StudyTimer?.secondsLeft || 25 * 60,
         ts: Date.now()
       }));
     } catch (e) {}
@@ -981,7 +993,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (displayNameInput && (!displayNameInput.value || displayNameInput.value.startsWith('Scholar_') || displayNameInput.value === 'FocusScholar')) {
           displayNameInput.value = label;
         }
-        if (subjectGoalInput && user.subjectGoal && (!subjectGoalInput.value || subjectGoalInput.value === 'Organic Chemistry & Calculus')) {
+        if (subjectGoalInput && user.subjectGoal && (!subjectGoalInput.value || subjectGoalInput.value === 'Deep Study & Practice' || subjectGoalInput.value === 'Organic Chemistry & Calculus')) {
           subjectGoalInput.value = user.subjectGoal;
         }
       }
@@ -1149,7 +1161,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Live Focus Status Tag Cycling on Local Tile
   const localSubjectBadge = document.getElementById('local-subject-goal');
-  const FOCUS_STATUS_TAGS = ['Deep Focus', 'Solving PYQs', '5m Break', 'Stuck / Doubt'];
+  const FOCUS_STATUS_TAGS = ['Deep Focus', 'Practice Qs', '5m Break', 'Stuck / Doubt'];
   if (localSubjectBadge) {
     localSubjectBadge.addEventListener('click', () => {
       const current = localSubjectBadge.textContent.trim();
@@ -1862,9 +1874,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const themeLabel = document.getElementById('theme-label');
 
   function applyTheme(theme) {
+    document.documentElement.classList.add('theme-transitioning');
     document.documentElement.setAttribute('data-theme', theme);
     document.body.setAttribute('data-theme', theme);
     localStorage.setItem('lockedin_theme', theme);
+    setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 220);
 
     if (theme === 'vibrant') {
       document.documentElement.style.colorScheme = 'light';
@@ -2053,7 +2067,7 @@ document.addEventListener('DOMContentLoaded', () => {
     lastSeenMessageCount = 0;
     if (roomUnreadDot) roomUnreadDot.classList.add('hidden');
     if (roomChatMessagesEl) {
-      roomChatMessagesEl.innerHTML = '<div class="empty-state">No messages yet. Say hi or share a quick status!</div>';
+      roomChatMessagesEl.innerHTML = '<div class="empty-state"><div class="empty-wave-cat" aria-hidden="true">🐱👋</div><p>Your study room is quiet. Invite a friend! 📨</p></div>';
     }
   }
 
@@ -2072,7 +2086,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!messages.length) {
-      roomChatMessagesEl.innerHTML = '<div class="empty-state">No messages yet. Say hi or share a quick status!</div>';
+      roomChatMessagesEl.innerHTML = '<div class="empty-state"><div class="empty-wave-cat" aria-hidden="true">🐱👋</div><p>Your study room is quiet. Invite a friend! 📨</p></div>';
       return;
     }
 
@@ -2828,4 +2842,218 @@ document.addEventListener('DOMContentLoaded', () => {
   if (window.Leaderboard) {
     window.Leaderboard.renderHUD();
   }
+
+  // ---- Part D4: Offline Header Indicator ----
+  const offlineBadge = document.getElementById('offline-header-badge');
+  const syncOnlineBadge = () => {
+    if (offlineBadge) offlineBadge.classList.toggle('hidden', navigator.onLine !== false);
+  };
+  window.addEventListener('online', syncOnlineBadge);
+  window.addEventListener('offline', syncOnlineBadge);
+  syncOnlineBadge();
+
+  // ---- Part C2: Client-Side Plugin System (window.LOCKEDIN_PLUGINS) ----
+  window.LOCKEDIN_PLUGINS = window.LOCKEDIN_PLUGINS || [];
+  const registeredPluginIds = new Set();
+  function registerPlugin(plugin) {
+    if (!plugin || !plugin.id || registeredPluginIds.has(plugin.id)) return;
+    registeredPluginIds.add(plugin.id);
+    try {
+      // Optional drawer tab
+      if (plugin.tab && typeof plugin.tab.render === 'function') {
+        const drawer = document.getElementById('room-drawer');
+        const tabsRow = drawer?.querySelector('.room-drawer-tabs');
+        const tabKey = String(plugin.tab.id || plugin.id).replace(/[^a-z0-9_-]/gi, '');
+        if (drawer && tabsRow && tabKey) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'room-drawer-tab-btn';
+          btn.setAttribute('data-roomtab', tabKey);
+          btn.textContent = plugin.tab.label || `${plugin.icon || '🔌'} ${plugin.name || tabKey}`;
+          tabsRow.appendChild(btn);
+
+          const pane = document.createElement('div');
+          pane.id = `room-tab-${tabKey}`;
+          pane.className = 'drawer-body hidden';
+          drawer.appendChild(pane);
+          plugin.tab.render(pane);
+
+          btn.addEventListener('click', () => {
+            drawer.querySelectorAll('.room-drawer-tab-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            drawer.querySelectorAll('.drawer-body').forEach((p) => p.classList.toggle('hidden', p.id !== `room-tab-${tabKey}`));
+          });
+        }
+      }
+
+      // Optional Brain Gym mini-game
+      if (plugin.game && typeof plugin.game.mount === 'function') {
+        const tryRegisterGame = () => {
+          if (window.Games && window.Games.registerPluginGame) {
+            window.Games.registerPluginGame({ slug: plugin.game.slug || plugin.id, label: plugin.game.label || `${plugin.icon || '🎮'} ${plugin.name}`, ...plugin.game });
+          } else {
+            setTimeout(tryRegisterGame, 400);
+          }
+        };
+        tryRegisterGame();
+      }
+
+      // Optional custom modal
+      if (plugin.modal && typeof plugin.modal.render === 'function') {
+        const mId = `plugin-modal-${String(plugin.modal.id || plugin.id).replace(/[^a-z0-9_-]/gi, '')}`;
+        if (!document.getElementById(mId)) {
+          const modalEl = document.createElement('div');
+          modalEl.id = mId;
+          modalEl.className = 'modal hidden';
+          modalEl.innerHTML = `
+            <div class="modal-backdrop"></div>
+            <div class="modal-card" style="max-width:480px;">
+              <div class="modal-header">
+                <h3 style="margin:0;">${escapeHtml(plugin.modal.title || plugin.name || plugin.id)}</h3>
+                <button type="button" class="drawer-close-btn" aria-label="Close">&times;</button>
+              </div>
+              <div class="plugin-modal-body"></div>
+            </div>
+          `;
+          modalEl.querySelector('.modal-backdrop').addEventListener('click', () => modalEl.classList.add('hidden'));
+          modalEl.querySelector('.drawer-close-btn').addEventListener('click', () => modalEl.classList.add('hidden'));
+          plugin.modal.render(modalEl.querySelector('.plugin-modal-body'));
+          document.body.appendChild(modalEl);
+        }
+      }
+
+      if (typeof plugin.init === 'function') {
+        plugin.init(window.LOCKEDIN_PLUGIN_API);
+      }
+    } catch (err) {
+      console.error(`[Plugin] Error initializing "${plugin.id}":`, err);
+    }
+  }
+  window.LOCKEDIN_PLUGIN_API = {
+    register(plugin) {
+      if (plugin && !window.LOCKEDIN_PLUGINS.includes(plugin)) window.LOCKEDIN_PLUGINS.push(plugin);
+      registerPlugin(plugin);
+    },
+    openModal(id) {
+      const clean = String(id).replace(/[^a-z0-9_-]/gi, '');
+      document.getElementById(`plugin-modal-${clean}`)?.classList.remove('hidden');
+    }
+  };
+  window.LOCKEDIN_PLUGINS.forEach(registerPlugin);
+
+  // ---- Part C3: Community Flashcard Decks Share/Browse & Puzzle Contribution ----
+  try {
+    const deckParam = new URLSearchParams(window.location.search).get('deck');
+    if (deckParam) {
+      const json = decodeURIComponent(escape(atob(deckParam)));
+      const incoming = JSON.parse(json);
+      if (Array.isArray(incoming) && incoming.length) {
+        const cur = JSON.parse(localStorage.getItem('lockedin_flashcards') || '[]');
+        const merged = [...incoming.slice(0, 40), ...cur].slice(0, 80);
+        localStorage.setItem('lockedin_flashcards', JSON.stringify(merged));
+        showToast(`🗂️ Imported ${incoming.length} shared flashcard(s)!`, 4000);
+        try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+
+  document.getElementById('btn-share-flashcards')?.addEventListener('click', async () => {
+    try {
+      const deck = JSON.parse(localStorage.getItem('lockedin_flashcards') || '[]').slice(0, 25);
+      if (!deck.length) { showToast('⚠️ Create at least 1 flashcard before sharing.'); return; }
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(deck))));
+      const shareUrl = `${window.location.origin}${window.location.pathname}?deck=${encoded}`;
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(shareUrl);
+      else showCopyModal(shareUrl, 'Share Flashcard Deck Link');
+      showToast('🔗 Shareable Flashcard Deck link copied!');
+    } catch (e) {
+      showToast('❌ Could not encode flashcard deck.');
+    }
+  });
+
+  document.getElementById('btn-browse-community-decks')?.addEventListener('click', async () => {
+    const box = document.getElementById('community-decks-list');
+    if (!box) return;
+    box.classList.toggle('hidden');
+    if (box.classList.contains('hidden')) return;
+    box.innerHTML = '<small style="color:var(--text-muted);">Loading community decks...</small>';
+    try {
+      if (!window.FirebaseSync?.db) throw new Error('Offline or Firebase unavailable');
+      const snap = await window.FirebaseSync.db.collection('community_decks').limit(12).get();
+      if (snap.empty) {
+        box.innerHTML = '<small style="color:var(--text-muted);">No community decks published yet.</small>';
+        return;
+      }
+      box.innerHTML = '';
+      snap.forEach((doc) => {
+        const d = doc.data() || {};
+        const cards = Array.isArray(d.cards) ? d.cards : [];
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);';
+        row.innerHTML = `<span style="font-size:0.78rem;"><strong>${escapeHtml(d.title || doc.id)}</strong> · ${cards.length} cards</span><button type="button" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">+ Import</button>`;
+        row.querySelector('button').addEventListener('click', () => {
+          const cur = JSON.parse(localStorage.getItem('lockedin_flashcards') || '[]');
+          localStorage.setItem('lockedin_flashcards', JSON.stringify([...cards, ...cur].slice(0, 80)));
+          showToast(`🗂️ Imported "${d.title || 'Deck'}" (${cards.length} cards)!`);
+        });
+        box.appendChild(row);
+      });
+    } catch (e) {
+      box.innerHTML = '<small style="color:var(--text-muted);">Community decks require an active internet connection.</small>';
+    }
+  });
+
+  document.getElementById('btn-toggle-puzzle-contrib')?.addEventListener('click', () => {
+    document.getElementById('community-puzzle-form')?.classList.toggle('hidden');
+  });
+
+  document.getElementById('btn-submit-puzzle-contrib')?.addEventListener('click', async () => {
+    const type = document.getElementById('contrib-puzzle-type')?.value || 'sudoku';
+    const title = (document.getElementById('contrib-puzzle-title')?.value || '').trim().slice(0, 48);
+    const data = (document.getElementById('contrib-puzzle-data')?.value || '').trim().slice(0, 1200);
+    if (!title || !data) { showToast('⚠️ Enter both a title and puzzle data.'); return; }
+    try {
+      if (window.FirebaseSync?.db && window.firebase) {
+        await window.FirebaseSync.db.collection('community_puzzles').add({
+          type,
+          title,
+          data,
+          createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        });
+        showToast('🧩 Puzzle submitted to community collection!');
+      } else {
+        throw new Error('offline');
+      }
+    } catch (e) {
+      const drafts = JSON.parse(localStorage.getItem('lockedin_puzzle_drafts') || '[]');
+      drafts.unshift({ type, title, data, ts: Date.now() });
+      localStorage.setItem('lockedin_puzzle_drafts', JSON.stringify(drafts.slice(0, 20)));
+      showToast('💾 Saved puzzle draft locally (sign in online to publish globally).');
+    }
+    if (document.getElementById('contrib-puzzle-title')) document.getElementById('contrib-puzzle-title').value = '';
+    if (document.getElementById('contrib-puzzle-data')) document.getElementById('contrib-puzzle-data').value = '';
+  });
+
+  // ---- Part C4: Load GitHub Contributors in Settings -> About ----
+  let contributorsLoaded = false;
+  document.getElementById('btn-open-settings')?.addEventListener('click', async () => {
+    const buildEl = document.getElementById('about-build-date');
+    if (buildEl && typeof __BUILD_DATE__ !== 'undefined') buildEl.textContent = __BUILD_DATE__;
+    if (contributorsLoaded) return;
+    const listEl = document.getElementById('about-contributors-list');
+    if (!listEl) return;
+    listEl.textContent = 'Loading contributors...';
+    try {
+      const res = await fetch('https://api.github.com/repos/Omkar5144S/locked-in-study/contributors?per_page=12');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const users = await res.json();
+      if (!Array.isArray(users) || !users.length) throw new Error('Empty');
+      contributorsLoaded = true;
+      listEl.innerHTML = users.map((u) =>
+        `<a href="${escapeHtml(u.html_url || '#')}" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem;">@${escapeHtml(u.login)} (${parseInt(u.contributions, 10) || 1})</a>`
+      ).join('');
+    } catch (e) {
+      listEl.innerHTML = '<a href="https://github.com/Omkar5144S/locked-in-study/graphs/contributors" target="_blank" rel="noopener" style="color:var(--accent);">View Contributors on GitHub ↗</a>';
+    }
+  });
 });

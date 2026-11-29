@@ -149,19 +149,72 @@
     }
   }
 
-  function checkReferralOnLoad() {
+  function getOrCreateMyRefCode() {
+    let code = '';
+    try { code = localStorage.getItem('lockedin_my_ref_code') || ''; } catch (e) {}
+    if (!code) {
+      const prefix = ((localStorage.getItem('lockedin_display_name') || 'SCHOLAR').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'SCH').slice(0, 4);
+      const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+      code = `${prefix}-${rand}`;
+      try { localStorage.setItem('lockedin_my_ref_code', code); } catch (e) {}
+    }
+    return code;
+  }
+
+  async function checkReferralOnLoad() {
     try {
+      const myCode = getOrCreateMyRefCode();
       const params = new URLSearchParams(window.location.search);
-      const ref = (params.get('ref') || '').trim();
+      const ref = (params.get('ref') || '').trim().toUpperCase();
       const myName = (localStorage.getItem('lockedin_display_name') || '').trim().toUpperCase();
-      if (ref && !localStorage.getItem(KEY_REF_CLAIMED) && ref.toUpperCase() !== myName) {
+      if (ref && !localStorage.getItem(KEY_REF_CLAIMED) && ref !== myCode && ref !== myName) {
         localStorage.setItem(KEY_REF_CLAIMED, ref);
-        setTimeout(() => {
+        setTimeout(async () => {
           addCoins(50);
           toast(`🎁 Referral bonus! +50 🪙 Coins awarded via ${ref}'s invite!`);
+          if (window.FirebaseSync?.db && window.firebase) {
+            try {
+              await window.FirebaseSync.db.collection('referrals').doc(ref).set({
+                code: ref,
+                signups: window.firebase.firestore.FieldValue.increment(1),
+                pendingBonus: window.firebase.firestore.FieldValue.increment(50),
+                updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+              }, { merge: true });
+            } catch (e) {}
+          }
         }, 1200);
       }
+
+      // Award referrer any pending coins accumulated in Firestore
+      if (window.FirebaseSync?.db) {
+        try {
+          const docRef = window.FirebaseSync.db.collection('referrals').doc(myCode);
+          const snap = await docRef.get();
+          const data = snap.exists ? snap.data() : null;
+          if (data && (data.pendingBonus || 0) > 0) {
+            const reward = parseInt(data.pendingBonus, 10) || 0;
+            if (reward > 0) {
+              await docRef.set({ pendingBonus: 0, totalClaimed: window.firebase.firestore.FieldValue.increment(reward) }, { merge: true });
+              addCoins(reward);
+              toast(`🎉 Your invite brought a study buddy! +${reward} 🪙 Bonus credited!`, 4200);
+            }
+          }
+        } catch (e) {}
+      }
     } catch (e) {}
+  }
+
+  function launchConfettiBurst() {
+    const colors = ['#30d158', '#38bdf8', '#f59e0b', '#a855f7', '#ff453a'];
+    for (let i = 0; i < 36; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.left = `${Math.random() * 100}vw`;
+      el.style.background = colors[i % colors.length];
+      el.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
   }
 
   const GrowthFeatures = {
@@ -213,14 +266,21 @@
         });
       }
 
-      // Copy Referral Link (+50c)
+      // Copy Unique Referral Link (+50c for both referrer & referee)
       const refBtn = document.getElementById('btn-copy-referral-link');
       if (refBtn) {
         refBtn.addEventListener('click', () => {
-          const code = (localStorage.getItem('lockedin_display_name') || 'SCHOLAR').replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase() || 'SCHOLAR';
+          const code = getOrCreateMyRefCode();
           const url = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(code)}`;
+          if (window.FirebaseSync?.db && window.firebase) {
+            window.FirebaseSync.db.collection('referrals').doc(code).set({
+              code,
+              ownerName: (localStorage.getItem('lockedin_display_name') || 'Scholar').slice(0, 28),
+              clicks: window.firebase.firestore.FieldValue.increment(1)
+            }, { merge: true }).catch(() => {});
+          }
           navigator.clipboard?.writeText(url).then(() => {
-            toast('🎁 Referral link copied! Friends get +50 🪙 when they join.');
+            toast('🎁 Referral link copied! Both you & your friend get +50 🪙.');
           }).catch(() => {
             toast(`🎁 Share link: ?ref=${code}`);
           });
@@ -307,12 +367,14 @@
         }
         const bestStreak = Math.max(streak, parseInt(localStorage.getItem('lockedin_best_streak') || '0', 10) || 0);
         localStorage.setItem('lockedin_best_streak', String(bestStreak));
-        const badges = JSON.parse(localStorage.getItem('lockedin_streak_badges') || '[]');
+        const milestones = JSON.parse(localStorage.getItem('lockedin_milestones') || localStorage.getItem('lockedin_streak_badges') || '[]');
         [7, 30, 100].forEach((m) => {
-          if (streak >= m && !badges.includes(m)) {
-            badges.push(m);
-            localStorage.setItem('lockedin_streak_badges', JSON.stringify(badges));
-            toast(`🔥 ${m}-Day Study Streak Milestone! Champion Badge Unlocked!`);
+          if (streak >= m && !milestones.includes(m)) {
+            milestones.push(m);
+            localStorage.setItem('lockedin_milestones', JSON.stringify(milestones));
+            localStorage.setItem('lockedin_streak_badges', JSON.stringify(milestones));
+            launchConfettiBurst();
+            toast(`🔥 ${m}-Day Study Streak Milestone! Champion Badge Unlocked! 🎉`, 4500);
           }
         });
       } catch (e) {}
@@ -349,9 +411,15 @@
   };
 
   window.GrowthFeatures = GrowthFeatures;
+  const runInit = () => {
+    try { GrowthFeatures.init(); } catch (err) {
+      console.error('[ErrorBoundary] GrowthFeatures.init failed:', err);
+      window.showToast?.('This feature is temporarily unavailable', 3000);
+    }
+  };
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => GrowthFeatures.init());
+    document.addEventListener('DOMContentLoaded', runInit);
   } else {
-    GrowthFeatures.init();
+    runInit();
   }
 })();

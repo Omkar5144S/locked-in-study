@@ -96,6 +96,9 @@ export default defineConfig({
   root: 'src',
   base: '/locked-in-study/',
   publicDir: '../public',
+  define: {
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10))
+  },
   server: {
     port: 5173,
     host: true

@@ -143,10 +143,27 @@ class LeaderboardManager {
     this.renderHUD();
   }
 
+  _animateNumber(from, to, duration, onStep) {
+    if (from === to) { onStep(to); return; }
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      onStep(Math.round(from + (to - from) * eased));
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
   renderHUD() {
     const pointsBadge = document.getElementById('user-points-badge');
+    const targetPts = this.currentUser.totalPoints || 0;
     if (pointsBadge) {
-      pointsBadge.textContent = `${this.currentUser.totalPoints} pts`;
+      const prevPts = this._lastHudPts ?? targetPts;
+      this._lastHudPts = targetPts;
+      this._animateNumber(prevPts, targetPts, 300, (v) => {
+        pointsBadge.textContent = `${v} pts`;
+      });
     }
     const cleanTimeEl = document.getElementById('user-clean-time');
     if (cleanTimeEl) {
@@ -159,8 +176,15 @@ class LeaderboardManager {
       streakBadge.textContent = `🔥 ${this.currentUser.dailyStreak || 1} Day`;
     }
     const gamificationPill = document.getElementById('user-gamification-pill');
+    const targetCoins = this.currentUser.coins || 0;
     if (gamificationPill) {
-      gamificationPill.textContent = `⭐ Lvl ${this.currentUser.level || 1} | 🔥 ${this.currentUser.dailyStreak || 1}d | 🪙 ${this.currentUser.coins || 0}`;
+      const lvl = this.currentUser.level || 1;
+      const stk = this.currentUser.dailyStreak || 1;
+      const prevCoins = this._lastHudCoins ?? targetCoins;
+      this._lastHudCoins = targetCoins;
+      this._animateNumber(prevCoins, targetCoins, 300, (c) => {
+        gamificationPill.textContent = `⭐ Lvl ${lvl} | 🔥 ${stk}d | 🪙 ${c}`;
+      });
     }
     const petEl = document.getElementById('study-pet-hud');
     if (petEl) {
@@ -250,9 +274,11 @@ class LeaderboardManager {
 
   applyTheme(themeId) {
     const id = themeId || 'obsidian';
+    document.documentElement.classList.add('theme-transitioning');
     document.documentElement.setAttribute('data-theme', id);
     document.documentElement.style.colorScheme = (id === 'paper' || id === 'vibrant') ? 'light' : 'dark';
     localStorage.setItem('lockedin_theme', id);
+    setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 220);
   }
 
   setActiveTheme(themeId) {

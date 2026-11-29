@@ -1,9 +1,9 @@
 /**
  * study-hub.js
  * Implements:
- * 1. First-Visit Onboarding Wizard (Google/Guest -> Class 6-12/Higher -> Stream -> Exam + "Other" custom exam + demand tracking)
- * 2. Topic-Wise PYQ & Weightage Tracker inside Study Hub
- * 3. Custom Test Builder ("Make Your Own Test" with timer, built-in + Gemini 3.8 Flash questions, scorecard)
+ * 1. Universal First-Visit Onboarding Wizard (Account/Guest -> Study Category -> Level -> Track -> Study Goal)
+ * 2. Practice Questions & Topic Weightage Tracker inside Study Hub
+ * 3. Custom Test Builder ("Make Your Own Test" with timer, user bank + Gemini 3.8 Flash questions, scorecard)
  * 4. Mistake Book (wrong/tricky questions log)
  * 5. Smart Daily Timetable Generator
  */
@@ -13,80 +13,14 @@
   const KEY_MISTAKES = 'lockedin_mistake_book';
   const KEY_TOPIC_PYQS = 'lockedin_topic_pyqs';
   const KEY_TIMETABLE = 'lockedin_daily_timetable';
+  const DEFAULT_SUBJECTS = ['Math', 'Science', 'Language', 'Other'];
 
-  // Curated topic weightages for core chapters (expandable; any chapter gets smart default topics too)
-  const CHAPTER_TOPICS = {
-    'Rotational Motion': [
-      { name: 'Moment of Inertia & Parallel/Perp Axis', weight: 'High · 28%', tier: 'high' },
-      { name: 'Rolling Motion & Pure Rolling', weight: 'High · 32%', tier: 'high' },
-      { name: 'Conservation of Angular Momentum', weight: 'Med · 24%', tier: 'med' },
-      { name: 'Torque & Rigid Body Equilibrium', weight: 'Low · 16%', tier: 'low' }
-    ],
-    'Electrostatics & Capacitance': [
-      { name: 'Gauss Law & Electric Flux', weight: 'High · 30%', tier: 'high' },
-      { name: 'Potential, Dipole & Field Lines', weight: 'High · 28%', tier: 'high' },
-      { name: 'Capacitors & Dielectrics', weight: 'High · 28%', tier: 'high' },
-      { name: 'Coulomb Force & Equilibrium', weight: 'Low · 14%', tier: 'low' }
-    ],
-    'Current Electricity': [
-      { name: 'Kirchhoff Laws & Equivalent Resistance', weight: 'High · 34%', tier: 'high' },
-      { name: 'RC Circuits & Potentiometer/Meter Bridge', weight: 'High · 30%', tier: 'high' },
-      { name: 'Drift Velocity & Heating Effect', weight: 'Med · 22%', tier: 'med' },
-      { name: 'Color Code & Temperature Coeff', weight: 'Low · 14%', tier: 'low' }
-    ],
-    'Modern Physics & Semiconductors': [
-      { name: 'Photoelectric Effect & de Broglie', weight: 'High · 32%', tier: 'high' },
-      { name: 'Bohr Model & X-Rays', weight: 'High · 28%', tier: 'high' },
-      { name: 'Nuclear Decay & Binding Energy', weight: 'Med · 22%', tier: 'med' },
-      { name: 'Logic Gates & Zener Diode', weight: 'Med · 18%', tier: 'med' }
-    ],
-    'Chemical Bonding': [
-      { name: 'VSEPR, Hybridisation & Shapes', weight: 'High · 35%', tier: 'high' },
-      { name: 'Molecular Orbital Theory (MOT)', weight: 'High · 30%', tier: 'high' },
-      { name: 'Dipole Moment & Fajan Rules', weight: 'Med · 20%', tier: 'med' },
-      { name: 'Hydrogen Bonding & Lattice Energy', weight: 'Low · 15%', tier: 'low' }
-    ],
-    'GOC & Isomerism': [
-      { name: 'Acidity / Basicity & Inductive/Resonance', weight: 'High · 36%', tier: 'high' },
-      { name: 'Optical & Geometrical Isomerism', weight: 'High · 30%', tier: 'high' },
-      { name: 'Carbocation / Radical Stability', weight: 'Med · 22%', tier: 'med' },
-      { name: 'IUPAC & Structural Isomers', weight: 'Low · 12%', tier: 'low' }
-    ],
-    'Definite & Indefinite Integration': [
-      { name: 'Properties of Definite Integrals (King Rule)', weight: 'High · 38%', tier: 'high' },
-      { name: 'Leibniz Rule & Area Under Curves', weight: 'High · 28%', tier: 'high' },
-      { name: 'Integration by Parts & Substitution', weight: 'Med · 22%', tier: 'med' },
-      { name: 'Reduction Formulas', weight: 'Low · 12%', tier: 'low' }
-    ],
-    'Vectors & 3D Geometry': [
-      { name: 'Shortest Distance & Line-Plane Intersection', weight: 'High · 36%', tier: 'high' },
-      { name: 'Scalar/Vector Triple Product', weight: 'High · 30%', tier: 'high' },
-      { name: 'Direction Cosines & Image of Point', weight: 'Med · 22%', tier: 'med' },
-      { name: 'Basic Vector Algebra', weight: 'Low · 12%', tier: 'low' }
-    ],
-    'Genetics & Molecular Basis': [
-      { name: 'Mendelian Crosses & Pedigree Analysis', weight: 'High · 32%', tier: 'high' },
-      { name: 'DNA Replication, Transcription & Lac Operon', weight: 'High · 38%', tier: 'high' },
-      { name: 'Linkage & Chromosomal Disorders', weight: 'Med · 20%', tier: 'med' },
-      { name: 'Human Genome Project', weight: 'Low · 10%', tier: 'low' }
-    ]
-  };
-
-  // Built-in starter practice questions (used when no Gemini key or offline)
-  const STARTER_BANK = [
-    { q: 'A solid sphere and a hollow sphere of same mass & radius roll down an incline without slipping. Which reaches the bottom first?', opts: ['Solid sphere', 'Hollow sphere', 'Both together', 'Depends on mass'], ans: 0, trap: 'Solid sphere has smaller I/mR² (2/5 vs 2/3), so higher acceleration.' },
-    { q: 'What is the hybridisation and shape of XeF4?', opts: ['sp3d, see-saw', 'sp3d2, square planar', 'sp3, tetrahedral', 'dsp2, square planar'], ans: 1, trap: '6 electron pairs (4 bp + 2 lp) -> octahedral geometry, square planar shape.' },
-    { q: 'The value of ∫₀^(π/2) [sin²x / (sin²x + cos²x)] dx is:', opts: ['π/2', 'π/4', '1', '0'], ans: 1, trap: 'sin²x + cos²x = 1, so integral of 1 from 0 to π/2 is π/2... wait: numerator is sin²x, denominator is 1 -> King rule gives π/4!' },
-    { q: 'In a Young double-slit experiment, if slit separation is halved and screen distance is doubled, fringe width becomes:', opts: ['Same', '2 times', '4 times', 'Half'], ans: 2, trap: 'β = λD/d; D -> 2D and d -> d/2 makes β -> 4β.' },
-    { q: 'Which enzyme synthesizes RNA primer during DNA replication?', opts: ['DNA Polymerase I', 'Primase', 'Helicase', 'Ligase'], ans: 1, trap: 'Primase (an RNA polymerase) lays down the short RNA primer.' },
-    { q: 'A capacitor of 4μF is charged to 100V and disconnected. It is then connected to an uncharged 4μF capacitor. Energy lost is:', opts: ['0 mJ', '10 mJ', '20 mJ', '40 mJ'], ans: 1, trap: 'Common potential V/2 = 50V; ΔU = ½(C1C2/(C1+C2))(V1-V2)² = 10 mJ.' },
-    { q: 'Order of acidic strength: (I) HCOOH (II) CH3COOH (III) ClCH2COOH:', opts: ['I > II > III', 'III > I > II', 'II > I > III', 'III > II > I'], ans: 1, trap: '-I effect of Cl makes chloroacetic acid stronger than formic acid!' },
-    { q: 'If |a| = 3, |b| = 4 and a·b = 6, find the angle between vectors a and b:', opts: ['30°', '45°', '60°', '90°'], ans: 2, trap: 'cosθ = 6/(3×4) = 1/2 -> θ = 60°.' }
-  ];
+  const CHAPTER_TOPICS = {};
+  const STARTER_BANK = [];
 
   let profile = loadJSON(KEY_PROFILE, null);
   let obStep = 1;
-  let obDraft = { authMode: 'guest', grade: 'Class 12', stream: 'Science (PCM)', exam: 'JEE' };
+  let obDraft = { authMode: 'guest', category: 'School/University', grade: 'Higher / Uni', stream: 'General', exam: 'General Study' };
   let testTimerId = null;
   let activeTest = null;
 
@@ -103,9 +37,9 @@
   function getDefaultTopics(chapterName) {
     if (CHAPTER_TOPICS[chapterName]) return CHAPTER_TOPICS[chapterName];
     return [
-      { name: `${chapterName}: Core Concepts & Laws`, weight: 'High · 35%', tier: 'high' },
-      { name: `${chapterName}: Standard Numericals / Applications`, weight: 'High · 35%', tier: 'high' },
-      { name: `${chapterName}: Edge Cases & Multi-Concept PYQs`, weight: 'Med · 30%', tier: 'med' }
+      { name: `${chapterName}: Core Concepts & Definitions`, weight: 'High · 35%', tier: 'high' },
+      { name: `${chapterName}: Applied Practice & Problems`, weight: 'High · 35%', tier: 'high' },
+      { name: `${chapterName}: Edge Cases & Review Questions`, weight: 'Med · 30%', tier: 'med' }
     ];
   }
 
@@ -157,7 +91,7 @@
       el.classList.toggle('hidden', parseInt(el.getAttribute('data-step'), 10) !== obStep);
     });
     const ind = document.getElementById('ob-step-indicator');
-    if (ind) ind.textContent = `Step ${obStep} of 4`;
+    if (ind) ind.textContent = `Step ${obStep} of 5`;
     const backBtn = document.getElementById('ob-back-btn');
     if (backBtn) backBtn.classList.toggle('hidden', obStep === 1);
   }
@@ -170,13 +104,37 @@
     modal.classList.remove('hidden');
   }
 
-  // ---- 2. Topic-Wise PYQ & Weightage Panel ----
+  function syncTopicChapterOptions() {
+    const sel = document.getElementById('topic-chapter-select');
+    if (!sel) return;
+    const p = loadJSON(KEY_PROFILE, null);
+    const subjects = (p && Array.isArray(p.subjects) && p.subjects.length) ? p.subjects : DEFAULT_SUBJECTS;
+    const syl = loadJSON('lockedin_syllabus_progress', {});
+    const opts = ['General Practice'];
+    subjects.forEach((s) => {
+      if (!opts.includes(s)) opts.push(s);
+      const customChaps = syl[`custom::${s}`];
+      if (Array.isArray(customChaps)) {
+        customChaps.forEach((c) => {
+          const full = `${s}: ${c}`;
+          if (!opts.includes(full)) opts.push(full);
+        });
+      }
+    });
+    const prev = sel.value;
+    const esc = (str) => (window.escapeHtml ? window.escapeHtml(str) : String(str || ''));
+    sel.innerHTML = opts.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+    if (opts.includes(prev)) sel.value = prev;
+  }
+
+  // ---- 2. Topic-Wise Practice Questions & Weightage Panel ----
   function renderTopicWeightagePanel() {
+    syncTopicChapterOptions();
     const container = document.getElementById('topic-weightage-panel');
     if (!container) return;
     const topicCounts = loadJSON(KEY_TOPIC_PYQS, {});
     const sel = document.getElementById('topic-chapter-select');
-    const chapter = sel ? sel.value : 'Rotational Motion';
+    const chapter = sel ? sel.value : 'General Practice';
     const topics = getDefaultTopics(chapter);
 
     container.innerHTML = '';
@@ -191,7 +149,7 @@
           <span class="weight-pill weight-${t.tier}">${t.weight}</span>
         </div>
         <div style="display:flex; align-items:center; gap:6px;">
-          <span class="chip-badge" style="font-size:0.72rem;">${solved} PYQs</span>
+          <span class="chip-badge" style="font-size:0.72rem;">${solved} Solved</span>
           <button type="button" class="mod-btn topic-plus-btn" style="padding:4px 8px; font-size:0.74rem;">+1 Solved</button>
         </div>
       `;
@@ -247,12 +205,21 @@
     }
 
     if (!questions.length) {
-      // Build from curated starter bank (cycled/shuffled cleanly)
-      const shuffled = [...STARTER_BANK].sort(() => Math.random() - 0.5);
-      while (questions.length < count) {
-        questions.push(shuffled[questions.length % shuffled.length]);
+      const userBank = loadJSON('lockedin_live_pyq_cache', []);
+      const filteredBank = subj === 'Mixed' ? userBank : userBank.filter((q) => !q.chapter || q.chapter.toLowerCase().includes(subj.toLowerCase()));
+      const sourcePool = filteredBank.length ? filteredBank : (userBank.length ? userBank : STARTER_BANK);
+      if (sourcePool.length) {
+        const shuffled = [...sourcePool].sort(() => Math.random() - 0.5);
+        while (questions.length < count) {
+          questions.push(shuffled[questions.length % shuffled.length]);
+        }
+        questions = questions.slice(0, count);
+      } else {
+        if (runner) runner.classList.add('hidden');
+        if (setup) setup.classList.remove('hidden');
+        toast('📝 Add questions in Practice Questions tab OR set a Gemini API key + Topic to generate a test!');
+        return;
       }
-      questions = questions.slice(0, count);
     }
 
     activeTest = { subj, topic: topic || subj, questions, answers: new Array(questions.length).fill(-1), secondsLeft: mins * 60 };
@@ -352,7 +319,7 @@
     if (!listEl) return;
     const items = loadJSON(KEY_MISTAKES, []);
     if (!items.length) {
-      listEl.innerHTML = '<div class="empty-state">No mistakes logged yet. Add tricky traps below or save missed questions from your Custom Tests!</div>';
+      listEl.innerHTML = '<div class="empty-state"><div class="empty-state-art">📓</div><p>No mistakes yet. That\'s either great or you haven\'t started! 📓</p></div>';
       return;
     }
     listEl.innerHTML = '';
@@ -388,7 +355,7 @@
 
   // ---- 5. Smart Daily Timetable Generator ----
   function generateTimetable() {
-    const p = loadJSON(KEY_PROFILE, { grade: 'Class 12', exam: 'Target Exam', stream: 'Science' });
+    const p = loadJSON(KEY_PROFILE, { grade: 'Higher / Uni', exam: 'General Study', stream: 'General' });
     const cfg = loadJSON('lockedin_exam_target', { dailyGoalMins: 120 });
     const goal = Math.max(60, parseInt(cfg.dailyGoalMins, 10) || 120);
     const block1 = Math.round(goal * 0.45);
@@ -396,8 +363,8 @@
     const block3 = Math.max(15, goal - block1 - block2);
 
     const plan = [
-      { slot: 'Block 1 · Deep Concept', task: `${p.exam} Core Theory & Weakest Starred Chapter`, mins: block1 },
-      { slot: 'Block 2 · Active Practice', task: `Topic-Wise PYQs + 1 Custom Timed Test`, mins: block2 },
+      { slot: 'Block 1 · Deep Concept', task: `${p.exam || 'Core'} Concepts & Starred Topics`, mins: block1 },
+      { slot: 'Block 2 · Active Practice', task: `Practice Questions + 1 Custom Timed Test`, mins: block2 },
       { slot: 'Block 3 · Rapid Recall', task: `Mistake Book Traps + Flashcards Review`, mins: block3 }
     ];
     saveJSON(KEY_TIMETABLE, plan);
@@ -461,7 +428,7 @@
         renderOnboardingStep();
       });
 
-      // Onboarding Option Chips (Class, Stream, Exam)
+      // Onboarding Option Chips (Category, Class/Level, Track, Goal)
       document.querySelectorAll('.ob-choice-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const group = btn.getAttribute('data-group');
@@ -475,11 +442,14 @@
             customWrap.classList.toggle('hidden', val !== 'Other');
           }
 
-          if (group === 'grade') {
+          if (group === 'category') {
             obStep = 3;
             renderOnboardingStep();
-          } else if (group === 'stream') {
+          } else if (group === 'grade') {
             obStep = 4;
+            renderOnboardingStep();
+          } else if (group === 'stream') {
+            obStep = 5;
             renderOnboardingStep();
           }
         });
@@ -490,27 +460,83 @@
       });
 
       document.getElementById('ob-finish-btn')?.addEventListener('click', () => {
-        let finalExam = obDraft.exam;
+        let finalExam = obDraft.exam || 'General Study';
         let customExam = null;
-        let subjects = ['Physics', 'Chemistry', 'Maths', 'Biology'];
-        let isCustom = false;
+        let subjects = [...DEFAULT_SUBJECTS];
+        const rawSubs = (document.getElementById('ob-custom-subjects-input')?.value || '')
+          .split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8);
+        if (rawSubs.length) subjects = rawSubs;
+
         if (finalExam === 'Other') {
-          customExam = (document.getElementById('ob-custom-exam-input')?.value || '').trim().slice(0, 32) || 'Custom Exam';
+          customExam = (document.getElementById('ob-custom-exam-input')?.value || '').trim().slice(0, 32) || 'Custom Goal';
           finalExam = customExam;
-          const rawSubs = (document.getElementById('ob-custom-subjects-input')?.value || '')
-            .split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8);
-          if (rawSubs.length) subjects = rawSubs;
-          isCustom = true;
         }
-        profile = { ...obDraft, exam: finalExam, customExam, subjects, isCustom, updatedAt: Date.now() };
+        profile = { ...obDraft, exam: finalExam, customExam, subjects, isCustom: true, updatedAt: Date.now() };
         saveJSON(KEY_PROFILE, profile);
         applyProfileToApp(profile);
+        renderSettingsSubjects();
         if (window.StudySuite && window.StudySuite.syncCustomSubjects) {
           window.StudySuite.syncCustomSubjects();
         }
+        syncTopicChapterOptions();
         document.getElementById('onboarding-modal')?.classList.add('hidden');
-        toast(`🚀 Personalized for ${profile.grade} · ${profile.exam}!`);
+        toast(`🚀 Personalized for ${profile.category || profile.grade} · ${profile.exam}!`);
       });
+
+      // Settings -> Study Profile User-Defined Subjects Manager
+      function renderSettingsSubjects() {
+        const box = document.getElementById('settings-subjects-chips');
+        if (!box) return;
+        const p = loadJSON(KEY_PROFILE, null);
+        const list = (p && Array.isArray(p.subjects)) ? p.subjects : [...DEFAULT_SUBJECTS];
+        const esc = (str) => (window.escapeHtml ? window.escapeHtml(str) : String(str || ''));
+        if (!list.length) {
+          box.innerHTML = '<small style="color:var(--text-muted);">No subjects yet — add one below.</small>';
+          return;
+        }
+        box.innerHTML = list.map((s) => `
+          <span class="chip-badge" style="display:inline-flex; align-items:center; gap:6px; padding:4px 8px;">
+            ${esc(s)}
+            <button type="button" class="settings-del-subj" data-subj="${esc(s)}" aria-label="Remove ${esc(s)}" style="background:none; border:none; color:inherit; cursor:pointer; padding:0; font-size:0.8rem;">&times;</button>
+          </span>
+        `).join('');
+        box.querySelectorAll('.settings-del-subj').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = btn.getAttribute('data-subj');
+            const cur = loadJSON(KEY_PROFILE, { ...obDraft, subjects: [...DEFAULT_SUBJECTS], isCustom: true });
+            cur.subjects = (Array.isArray(cur.subjects) ? cur.subjects : [...DEFAULT_SUBJECTS]).filter((x) => x !== target);
+            cur.isCustom = true;
+            profile = cur;
+            saveJSON(KEY_PROFILE, cur);
+            renderSettingsSubjects();
+            window.StudySuite?.syncCustomSubjects?.();
+            syncTopicChapterOptions();
+          });
+        });
+      }
+      renderSettingsSubjects();
+
+      const addSettingsSubjBtn = document.getElementById('btn-settings-add-subject');
+      const settingsSubjInp = document.getElementById('settings-subject-input');
+      const handleAddSettingsSubj = () => {
+        const val = (settingsSubjInp?.value || '').trim().slice(0, 32);
+        if (!val) return;
+        const cur = loadJSON(KEY_PROFILE, { ...obDraft, subjects: [...DEFAULT_SUBJECTS], isCustom: true });
+        if (!Array.isArray(cur.subjects)) cur.subjects = [...DEFAULT_SUBJECTS];
+        if (!cur.subjects.includes(val) && cur.subjects.length < 12) {
+          cur.subjects.push(val);
+        }
+        cur.isCustom = true;
+        profile = cur;
+        saveJSON(KEY_PROFILE, cur);
+        if (settingsSubjInp) settingsSubjInp.value = '';
+        renderSettingsSubjects();
+        window.StudySuite?.syncCustomSubjects?.();
+        syncTopicChapterOptions();
+        toast(`✓ Added subject "${val}"`);
+      };
+      addSettingsSubjBtn?.addEventListener('click', handleAddSettingsSubj);
+      settingsSubjInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddSettingsSubj(); } });
 
       // Study Hub Sub-Tabs inside #syllabus-modal
       document.querySelectorAll('.hub-tab-btn').forEach((btn) => {
@@ -544,7 +570,7 @@
 
       document.getElementById('btn-generate-timetable')?.addEventListener('click', generateTimetable);
 
-      // ---- 6. Live Dynamic PYQ Bank (Firestore + Gemini 3.8 Flash Importer) ----
+      // ---- 6. Live Practice Questions Bank (Firestore + Gemini 3.8 Flash Importer) ----
       const KEY_LIVE_PYQS = 'lockedin_live_pyq_cache';
       let livePyqs = loadJSON(KEY_LIVE_PYQS, []);
 
@@ -556,7 +582,7 @@
         const items = filtered.length ? filtered : livePyqs;
 
         if (!items.length) {
-          listEl.innerHTML = '<div class="empty-state">No live PYQs synced yet for this chapter. Click "🔄 Sync" or "+ Add / Import PYQ" to publish!</div>';
+          listEl.innerHTML = '<div class="empty-state">No practice questions yet for this topic. Click "🔄 Sync" or "+ Add / Import Question" to create your own!</div>';
           return;
         }
         listEl.innerHTML = '';
@@ -566,7 +592,7 @@
           const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
           card.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-              <span class="chip-badge" style="font-size:0.68rem;">${esc(item.exam || 'PYQ')} · ${esc(item.chapter || 'General')}</span>
+              <span class="chip-badge" style="font-size:0.68rem;">${esc(item.exam || 'Practice')} · ${esc(item.chapter || 'General')}</span>
             </div>
             <div style="font-size:0.82rem; font-weight:600; margin-bottom:6px;">${esc(item.q)}</div>
             <div class="test-opts-grid">
@@ -601,22 +627,16 @@
           merged.push(item);
         };
 
-        // 1. Auto-fetch curated repo PYQ feed
-        try {
-          const res = await fetch('./data/pyq-bank.json?v=6.1');
-          if (res.ok) {
-            const arr = await res.json();
-            if (Array.isArray(arr)) arr.forEach(pushUnique);
-          }
-        } catch (e) {}
+        // Preserve any local user questions
+        livePyqs.forEach(pushUnique);
 
-        // 2. Auto-fetch live Firestore PYQs
+        // Auto-fetch community/Firestore Practice Questions
         if (window.FirebaseSync && window.FirebaseSync.db) {
           try {
             const snap = await window.FirebaseSync.db.collection('pyq_bank').orderBy('createdAt', 'desc').limit(30).get();
             snap.forEach((doc) => pushUnique({ id: doc.id, ...doc.data() }));
           } catch (e) {
-            console.warn('[LivePYQ] Firestore sync warning:', e);
+            console.warn('[PracticeBank] Firestore sync warning:', e);
           }
         }
 
@@ -625,7 +645,7 @@
           saveJSON(KEY_LIVE_PYQS, livePyqs);
         }
         renderLivePyqs();
-        if (!silent) toast(`🌐 Synced ${livePyqs.length} live PYQ(s)!`);
+        if (!silent) toast(`🌐 Synced ${livePyqs.length} practice question(s)!`);
       }
 
       document.getElementById('btn-refresh-live-pyqs')?.addEventListener('click', () => syncLivePyqs(false));
@@ -636,7 +656,7 @@
 
       document.getElementById('btn-parse-pyq-gemini')?.addEventListener('click', async () => {
         const raw = (document.getElementById('pyq-raw-import-input')?.value || '').trim();
-        const exam = (document.getElementById('pyq-import-exam')?.value || 'PYQ 2025').trim().slice(0, 32);
+        const exam = (document.getElementById('pyq-import-exam')?.value || 'Practice Set').trim().slice(0, 32);
         const chapter = document.getElementById('topic-chapter-select')?.value || 'General';
         if (!raw) { toast('⚠️ Paste a question or JSON first.'); return; }
 
@@ -654,7 +674,7 @@
           }
           try {
             const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const prompt = `Extract this exam question into ONLY valid JSON object with keys: "q" (string), "opts" (array of 4 strings), "ans" (integer 0-3), "trap" (short 1-line solution/trap). No markdown fences.\n\n${raw}`;
+            const prompt = `Extract this study question (any subject) into ONLY valid JSON object with keys: "q" (string), "opts" (array of 4 strings), "ans" (integer 0-3), "trap" (short 1-line explanation). No markdown fences.\n\n${raw}`;
             const res = await fetch(endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -672,7 +692,7 @@
         }
 
         if (!parsed || !parsed.q || !Array.isArray(parsed.opts) || parsed.opts.length !== 4) {
-          toast('⚠️ Invalid PYQ format (needs question + 4 options).');
+          toast('⚠️ Invalid format (needs question + 4 options).');
           return;
         }
 
@@ -695,12 +715,12 @@
               ...entry,
               createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
             });
-            toast('🌐 Published to Live PYQ Bank for all users!');
+            toast('🌐 Published to Live Practice Questions for all users!');
           } catch (e) {
             toast('💾 Saved locally (sign in with Google to publish globally).');
           }
         } else {
-          toast('💾 Saved to PYQ Bank!');
+          toast('💾 Saved to Practice Questions!');
         }
         document.getElementById('pyq-raw-import-input').value = '';
       });
@@ -713,7 +733,7 @@
       // ---- 7. Command Palette (Ctrl+K / ⌘K) & Zen Focus Mode ----
       const CMD_ITEMS = [
         { label: '📚 Open Study Hub & Syllabus', hint: 'Hub', run: () => document.getElementById('btn-open-syllabus')?.click() },
-        { label: '📊 Browse Topic-Wise PYQ Bank', hint: 'PYQs', run: () => { document.getElementById('btn-open-syllabus')?.click(); document.querySelector('.hub-tab-btn[data-hubtab="topics"]')?.click(); } },
+        { label: '📊 Browse Practice Questions', hint: 'Practice', run: () => { document.getElementById('btn-open-syllabus')?.click(); document.querySelector('.hub-tab-btn[data-hubtab="topics"]')?.click(); } },
         { label: '📝 Make Your Own Timed Test', hint: 'Test', run: () => { document.getElementById('btn-open-syllabus')?.click(); document.querySelector('.hub-tab-btn[data-hubtab="test"]')?.click(); } },
         {
           label: '⏱️ Start 25m Focus',
@@ -818,9 +838,15 @@
   };
 
   window.StudyHub = StudyHub;
+  const runHubInit = () => {
+    try { StudyHub.init(); } catch (err) {
+      console.error('[ErrorBoundary] StudyHub.init failed:', err);
+      window.showToast?.('This feature is temporarily unavailable', 3000);
+    }
+  };
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => StudyHub.init());
+    document.addEventListener('DOMContentLoaded', runHubInit);
   } else {
-    StudyHub.init();
+    runHubInit();
   }
 })();

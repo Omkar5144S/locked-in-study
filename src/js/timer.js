@@ -76,6 +76,15 @@ class StudyTimerManager {
 
   pauseTimer(skipSync = false) {
     this.isRunning = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
+      if (saved && saved.roomId) {
+        saved.timerMode = this.mode;
+        saved.secondsLeft = this.secondsLeft;
+        saved.ts = Date.now();
+        localStorage.setItem('lockedin_resume_session', JSON.stringify(saved));
+      }
+    } catch (e) {}
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
       this.timerInterval = null;

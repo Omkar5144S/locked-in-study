@@ -94,7 +94,7 @@ class FirebaseManager {
         if (activeUser) {
           const isGoogleUser = !activeUser.isAnonymous;
           let callSign = localStorage.getItem('lockedin_display_name') || activeUser.displayName || 'Scholar_' + activeUser.uid.slice(-4);
-          let subjectGoal = localStorage.getItem('lockedin_subject_goal') || 'Organic Chemistry & Calculus';
+          let subjectGoal = localStorage.getItem('lockedin_subject_goal') || 'Deep Study & Practice';
           let photoURL = isGoogleUser ? (activeUser.photoURL || '') : '';
           let cloudProfile = null;
 

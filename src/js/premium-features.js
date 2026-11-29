@@ -13,16 +13,16 @@
   const KEY_SUBJECT_MINS = 'lockedin_subject_minutes';
 
   const FORMULAS = [
-    { subj: 'Physics', title: 'Rolling Acceleration on Incline', eq: 'a = g sinθ / (1 + I / mR²)', note: 'Solid sphere: 5/7 g sinθ · Solid cyl: 2/3 g sinθ' },
-    { subj: 'Physics', title: 'Capacitor Energy Loss on Sharing', eq: 'ΔU = ½ · [C₁C₂ / (C₁ + C₂)] · (V₁ - V₂)²', note: 'Zero loss only when V₁ = V₂' },
-    { subj: 'Physics', title: 'Photoelectric Einstein Equation', eq: 'eV₀ = hc/λ - φ₀ = h(ν - ν₀)', note: 'hc ≈ 1240 eV·nm' },
-    { subj: 'Physics', title: 'Young Double-Slit Fringe Width', eq: 'β = λD / d', note: 'In medium μ: β′ = β / μ' },
-    { subj: 'Chemistry', title: 'Gibbs Free Energy & Equilibrium', eq: 'ΔG° = -RT ln K = -2.303 RT log K', note: 'Also ΔG° = -nFE°cell' },
-    { subj: 'Chemistry', title: 'First-Order Half-Life', eq: 't₁/₂ = 0.693 / k', note: 'Independent of initial concentration [A]₀' },
-    { subj: 'Chemistry', title: 'Nernst Equation (298 K)', eq: 'E = E° - (0.0591 / n) log Q', note: 'At equilibrium: E = 0, Q = K' },
-    { subj: 'Maths', title: 'King’s Definite Integral Property', eq: '∫ₐᵇ f(x) dx = ∫ₐᵇ f(a + b - x) dx', note: 'Add both integrals to cancel symmetric terms' },
-    { subj: 'Maths', title: 'Shortest Distance (Skew Lines)', eq: 'd = |(a₂ - a₁) · (b₁ × b₂)| / |b₁ × b₂|', note: 'Zero when lines are coplanar/intersecting' },
-    { subj: 'Maths', title: 'Bayes’ Theorem', eq: 'P(Eᵢ|A) = P(Eᵢ)P(A|Eᵢ) / Σ P(Eⱼ)P(A|Eⱼ)', note: 'Always draw a probability tree first' }
+    { subj: 'Science', title: 'Rolling Acceleration on Incline', eq: 'a = g sinθ / (1 + I / mR²)', note: 'Solid sphere: 5/7 g sinθ · Solid cyl: 2/3 g sinθ' },
+    { subj: 'Science', title: 'Capacitor Energy Loss on Sharing', eq: 'ΔU = ½ · [C₁C₂ / (C₁ + C₂)] · (V₁ - V₂)²', note: 'Zero loss only when V₁ = V₂' },
+    { subj: 'Science', title: 'Photoelectric Einstein Equation', eq: 'eV₀ = hc/λ - φ₀ = h(ν - ν₀)', note: 'hc ≈ 1240 eV·nm' },
+    { subj: 'Science', title: 'Young Double-Slit Fringe Width', eq: 'β = λD / d', note: 'In medium μ: β′ = β / μ' },
+    { subj: 'Science', title: 'Gibbs Free Energy & Equilibrium', eq: 'ΔG° = -RT ln K = -2.303 RT log K', note: 'Also ΔG° = -nFE°cell' },
+    { subj: 'Science', title: 'First-Order Half-Life', eq: 't₁/₂ = 0.693 / k', note: 'Independent of initial concentration [A]₀' },
+    { subj: 'Science', title: 'Nernst Equation (298 K)', eq: 'E = E° - (0.0591 / n) log Q', note: 'At equilibrium: E = 0, Q = K' },
+    { subj: 'Math', title: 'Definite Integral Reflection Property', eq: '∫ₐᵇ f(x) dx = ∫ₐᵇ f(a + b - x) dx', note: 'Add both integrals to cancel symmetric terms' },
+    { subj: 'Math', title: 'Shortest Distance (Skew Lines)', eq: 'd = |(a₂ - a₁) · (b₁ × b₂)| / |b₁ × b₂|', note: 'Zero when lines are coplanar/intersecting' },
+    { subj: 'Math', title: 'Bayes’ Theorem', eq: 'P(Eᵢ|A) = P(Eᵢ)P(A|Eᵢ) / Σ P(Eⱼ)P(A|Eⱼ)', note: 'Always draw a probability tree first' }
   ];
 
   // ---- 1. 4-7-8 Guided Breathing ----
@@ -353,9 +353,15 @@
   };
 
   window.PremiumFeatures = PremiumFeatures;
+  const runPremInit = () => {
+    try { PremiumFeatures.init(); } catch (err) {
+      console.error('[ErrorBoundary] PremiumFeatures.init failed:', err);
+      window.showToast?.('This feature is temporarily unavailable', 3000);
+    }
+  };
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => PremiumFeatures.init());
+    document.addEventListener('DOMContentLoaded', runPremInit);
   } else {
-    PremiumFeatures.init();
+    runPremInit();
   }
 })();

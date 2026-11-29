@@ -1,11 +1,10 @@
 /**
  * study-suite.js
  * Implements:
- * 1. JEE / NEET / Boards Syllabus & PYQ Progress Tracker
+ * 1. User-Defined Syllabus & Practice Question Progress Tracker
  * 2. 1-Tap Flashcards & Break Revision (with Gemini 3.8 Flash save hook)
  * 3. Desktop/Mobile Focus End Alerts & Gentle Web Audio Bell Chime
  * 4. Session Scratchpad (📝 Notes tab in Room Drawer)
- * 5. PWA Service Worker registration
  */
 
 (function () {
@@ -13,55 +12,9 @@
   const KEY_FLASHCARDS = 'lockedin_flashcards';
   const KEY_NOTES = 'lockedin_scratchpad_notes';
 
-  const DEFAULT_CHAPTERS = {
-    Physics: [
-      'Units, Dimensions & Errors',
-      'Kinematics & Projectile Motion',
-      'Laws of Motion & Friction',
-      'Work, Energy & Power',
-      'Rotational Motion',
-      'Gravitation',
-      'Thermodynamics & KTG',
-      'Electrostatics & Capacitance',
-      'Current Electricity',
-      'Magnetism & EMI',
-      'Ray & Wave Optics',
-      'Modern Physics & Semiconductors'
-    ],
-    Chemistry: [
-      'Mole Concept & Atomic Structure',
-      'Chemical Bonding',
-      'Thermodynamics & Equilibrium',
-      'Electrochemistry & Kinetics',
-      'Coordination Compounds',
-      'GOC & Isomerism',
-      'Hydrocarbons & Haloalkanes',
-      'Alcohols, Aldehydes & Ketones',
-      'Amines & Biomolecules'
-    ],
-    Maths: [
-      'Quadratic Equations & Complex Numbers',
-      'Sequences, Series & Binomial',
-      'Matrices & Determinants',
-      'Limits, Continuity & Differentiability',
-      'Definite & Indefinite Integration',
-      'Differential Equations',
-      'Straight Lines & Conic Sections',
-      'Vectors & 3D Geometry',
-      'Probability & Permutations'
-    ],
-    Biology: [
-      'Cell Structure & Cycle',
-      'Biomolecules & Enzymes',
-      'Plant Physiology & Photosynthesis',
-      'Human Physiology',
-      'Genetics & Molecular Basis',
-      'Biotechnology & Applications',
-      'Ecology & Environment'
-    ]
-  };
+  const DEFAULT_SUBJECTS = ['Math', 'Science', 'Language', 'Other'];
 
-  let activeSubject = 'Physics';
+  let activeSubject = '';
   let syllabusState = loadJSON(KEY_SYLLABUS, {});
   let flashcards = loadJSON(KEY_FLASHCARDS, []);
   let currentCardIdx = 0;
@@ -126,41 +79,67 @@
     }
   }
 
-  function syncCustomSubjects() {
+  function getUserSubjects() {
     let profile = null;
     try { profile = JSON.parse(localStorage.getItem('lockedin_student_profile') || 'null'); } catch (e) {}
-    const subjects = (profile && profile.isCustom && Array.isArray(profile.subjects) && profile.subjects.length)
-      ? profile.subjects
-      : ['Physics', 'Chemistry', 'Maths', 'Biology'];
+    if (profile && Array.isArray(profile.subjects)) return profile.subjects;
+    return [...DEFAULT_SUBJECTS];
+  }
+
+  function syncCustomSubjects() {
+    const subjects = getUserSubjects();
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
 
     // Update Syllabus subject buttons
-    const subjRow = document.querySelector('#hub-pane-syllabus > div:first-child');
+    const subjRow = document.getElementById('syllabus-subjects-row') || document.querySelector('#hub-pane-syllabus > div:first-child');
     if (subjRow) {
-      subjRow.innerHTML = subjects.map((s, idx) =>
-        `<button type="button" class="filter-chip syllabus-subj-btn ${idx === 0 ? 'active' : ''}" data-subject="${(window.escapeHtml ? window.escapeHtml(s) : s)}">${(window.escapeHtml ? window.escapeHtml(s) : s)}</button>`
-      ).join('');
-      activeSubject = subjects[0];
-      subjRow.querySelectorAll('.syllabus-subj-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          subjRow.querySelectorAll('.syllabus-subj-btn').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-          activeSubject = btn.getAttribute('data-subject') || subjects[0];
-          renderSyllabus();
+      if (!subjects.length) {
+        subjRow.innerHTML = '';
+        activeSubject = '';
+      } else {
+        if (!activeSubject || !subjects.includes(activeSubject)) activeSubject = subjects[0];
+        subjRow.innerHTML = subjects.map((s) =>
+          `<button type="button" class="filter-chip syllabus-subj-btn ${s === activeSubject ? 'active' : ''}" data-subject="${esc(s)}">${esc(s)}</button>`
+        ).join('');
+        subjRow.querySelectorAll('.syllabus-subj-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            subjRow.querySelectorAll('.syllabus-subj-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            activeSubject = btn.getAttribute('data-subject') || subjects[0];
+            renderSyllabus();
+          });
         });
-      });
+      }
     }
 
-    // Populate Flashcard subject dropdown
+    const effective = subjects.length ? subjects : ['General'];
+    // Populate Test, Mistake, Formula & Flashcard subject dropdowns
+    const testSubj = document.getElementById('test-subject-select');
+    if (testSubj) {
+      testSubj.innerHTML = `<option value="Mixed">Mixed Subjects</option>` +
+        effective.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    }
+    const mkSubj = document.getElementById('mistake-subj-input');
+    if (mkSubj) {
+      mkSubj.innerHTML = [...effective, ...(effective.includes('General') ? [] : ['General'])].map((s) =>
+        `<option value="${esc(s)}">${esc(s)}</option>`
+      ).join('');
+    }
+    const fmSubj = document.getElementById('formula-subj-filter');
+    if (fmSubj) {
+      fmSubj.innerHTML = `<option value="All">All Subjects</option>` +
+        effective.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    }
     const fcSubj = document.getElementById('fc-input-subj');
     if (fcSubj) {
       fcSubj.innerHTML = ['General', ...subjects].map((s) =>
-        `<option value="${(window.escapeHtml ? window.escapeHtml(s) : s)}">${(window.escapeHtml ? window.escapeHtml(s) : s)}</option>`
+        `<option value="${esc(s)}">${esc(s)}</option>`
       ).join('');
     }
     renderSyllabus();
   }
 
-  // ---- 2. Syllabus & PYQ Tracker ----
+  // ---- 2. Syllabus & Practice Tracker ----
   function getChapterKey(subj, name) {
     return `${subj}::${name}`;
   }
@@ -175,14 +154,34 @@
     const summaryEl = document.getElementById('syllabus-subject-summary');
     if (!listEl) return;
 
+    const subjects = getUserSubjects();
+    if (!subjects.length || !activeSubject) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-art">📚</div>
+          <p>${window.t ? window.t('empty.subjects') : 'Add your subjects in Settings → Study Profile'}</p>
+          <button type="button" id="btn-empty-open-profile" class="mod-btn" style="margin-top:8px;">⚙️ Open Settings → Study Profile</button>
+        </div>
+      `;
+      document.getElementById('btn-empty-open-profile')?.addEventListener('click', () => {
+        document.getElementById('syllabus-modal')?.classList.add('hidden');
+        document.getElementById('btn-open-settings')?.click();
+        setTimeout(() => document.getElementById('settings-study-profile-box')?.scrollIntoView({ behavior: 'smooth' }), 120);
+      });
+      if (summaryEl) summaryEl.textContent = 'No subjects configured yet';
+      return;
+    }
+
     const customKey = `custom::${activeSubject}`;
-    const customList = Array.isArray(syllabusState[customKey]) ? syllabusState[customKey] : [];
-    const chapters = [...(DEFAULT_CHAPTERS[activeSubject] || []), ...customList];
+    const chapters = Array.isArray(syllabusState[customKey]) ? syllabusState[customKey] : [];
 
     let totalDone = 0;
     const totalChecks = chapters.length * 4;
 
     listEl.innerHTML = '';
+    if (!chapters.length) {
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-state-art">📝</div><p>No topics added for ${window.escapeHtml ? window.escapeHtml(activeSubject) : activeSubject} yet. Add your first chapter/module above!</p></div>`;
+    }
     chapters.forEach((chName) => {
       const data = getChapterData(activeSubject, chName);
       const doneCount = [data.theory, data.formulas, data.traps, data.pyq].filter(Boolean).length;
@@ -194,20 +193,20 @@
       row.innerHTML = `
         <div class="syllabus-ch-top">
           <div style="display:flex; align-items:center; gap:6px;">
-            <button type="button" class="syllabus-star-btn ${data.star ? 'starred' : ''}" title="Star High-Priority Chapter">${data.star ? '⭐' : '☆'}</button>
+            <button type="button" class="syllabus-star-btn ${data.star ? 'starred' : ''}" title="Star High-Priority Topic">${data.star ? '⭐' : '☆'}</button>
             <strong style="font-size:0.86rem;">${(window.escapeHtml ? window.escapeHtml(chName) : chName)}</strong>
           </div>
-          <span class="chip-badge" style="font-size:0.7rem; padding:2px 7px;">${pct}% · ${data.pyqCount || 0} PYQs</span>
+          <span class="chip-badge" style="font-size:0.7rem; padding:2px 7px;">${pct}% · ${data.pyqCount || 0} Qs</span>
         </div>
         <div class="todo-progress-track" style="height:5px; margin:6px 0;">
           <div class="todo-progress-fill" style="width:${pct}%;"></div>
         </div>
         <div class="syllabus-checks-row">
-          <label class="syl-check"><input type="checkbox" data-field="theory" ${data.theory ? 'checked' : ''}> Theory</label>
-          <label class="syl-check"><input type="checkbox" data-field="formulas" ${data.formulas ? 'checked' : ''}> Formulas</label>
-          <label class="syl-check"><input type="checkbox" data-field="traps" ${data.traps ? 'checked' : ''}> Traps</label>
-          <label class="syl-check"><input type="checkbox" data-field="pyq" ${data.pyq ? 'checked' : ''}> PYQs</label>
-          <button type="button" class="mod-btn syl-pyq-plus" style="margin-left:auto; font-size:0.7rem; padding:2px 7px;">+5 PYQ</button>
+          <label class="syl-check"><input type="checkbox" data-field="theory" ${data.theory ? 'checked' : ''}> Concepts</label>
+          <label class="syl-check"><input type="checkbox" data-field="formulas" ${data.formulas ? 'checked' : ''}> Notes</label>
+          <label class="syl-check"><input type="checkbox" data-field="traps" ${data.traps ? 'checked' : ''}> Review</label>
+          <label class="syl-check"><input type="checkbox" data-field="pyq" ${data.pyq ? 'checked' : ''}> Practice</label>
+          <button type="button" class="mod-btn syl-pyq-plus" style="margin-left:auto; font-size:0.7rem; padding:2px 7px;">+5 Qs</button>
         </div>
       `;
 
@@ -256,7 +255,7 @@
     if (!frontEl || !backEl) return;
 
     if (!flashcards.length) {
-      frontEl.textContent = 'No flashcards yet. Add one below or save an AI Tutor answer!';
+      frontEl.textContent = 'No cards yet. Add your first one! 🗂️';
       backEl.textContent = 'Tap to flip once you add cards.';
       if (counterEl) counterEl.textContent = '0 / 0';
       return;
@@ -327,6 +326,7 @@
   function registerSW() {}
 
   const StudySuite = {
+    getUserSubjects,
     syncCustomSubjects,
     init() {
       registerSW();
@@ -352,7 +352,7 @@
         btn.addEventListener('click', () => {
           document.querySelectorAll('.syllabus-subj-btn').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
-          activeSubject = btn.getAttribute('data-subject') || 'Physics';
+          activeSubject = btn.getAttribute('data-subject') || getUserSubjects()[0] || 'General';
           renderSyllabus();
         });
       });
@@ -442,9 +442,15 @@
   };
 
   window.StudySuite = StudySuite;
+  const runSuiteInit = () => {
+    try { StudySuite.init(); } catch (err) {
+      console.error('[ErrorBoundary] StudySuite.init failed:', err);
+      window.showToast?.('This feature is temporarily unavailable', 3000);
+    }
+  };
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => StudySuite.init());
+    document.addEventListener('DOMContentLoaded', runSuiteInit);
   } else {
-    StudySuite.init();
+    runSuiteInit();
   }
 })();

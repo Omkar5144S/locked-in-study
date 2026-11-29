@@ -100,22 +100,46 @@
 
     const entry = GAME_MAP[slug];
     if (!entry) {
-      stage.innerHTML = '<div class="empty-state">Pick a game to give your brain a break. 🧠</div>';
+      stage.innerHTML = '<div class="empty-state"><div class="empty-state-art brain-float-art">🧠✨</div><p>Pick a game to give your brain a break.</p></div>';
       return;
     }
-    if (!window.Games[entry.key] && entry.load) {
-      stage.innerHTML = '<div class="empty-state">Loading puzzle...</div>';
-      await entry.load();
-    }
-    const mod = window.Games[entry.key];
-    if (!mod || typeof mod.mount !== 'function') {
-      stage.innerHTML = '<div class="empty-state">Pick a game to give your brain a break. 🧠</div>';
-      return;
-    }
+    try {
+      if (!window.Games[entry.key] && entry.load) {
+        stage.innerHTML = '<div class="empty-state">Loading puzzle...</div>';
+        await entry.load();
+      }
+      const mod = entry.module || window.Games[entry.key];
+      if (!mod || typeof mod.mount !== 'function') {
+        stage.innerHTML = '<div class="empty-state"><p>This feature is temporarily unavailable.</p></div>';
+        return;
+      }
 
-    activeModule = mod;
-    mod.mount(stage, {});
+      activeModule = mod;
+      mod.mount(stage, {});
+    } catch (err) {
+      console.error('[BrainGym] Failed to load/mount game:', err);
+      stage.innerHTML = '<div class="empty-state"><p>This feature is temporarily unavailable.</p></div>';
+      window.showToast?.('⚠️ Game failed to load. Check your connection.');
+    }
   }
+
+  window.Games.registerPluginGame = function (gameDef) {
+    if (!gameDef || !gameDef.slug || typeof gameDef.mount !== 'function') return;
+    const slug = String(gameDef.slug).replace(/[^a-z0-9_-]/gi, '');
+    if (!slug) return;
+    GAME_MAP[slug] = { label: gameDef.label || slug, key: slug, module: gameDef };
+    const row = document.querySelector('.brain-selector-row');
+    if (row && !row.querySelector(`.brain-game-chip[data-game="${slug}"]`)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'filter-chip brain-game-chip';
+      btn.setAttribute('data-game', slug);
+      btn.setAttribute('aria-pressed', 'false');
+      btn.textContent = gameDef.label || slug;
+      btn.addEventListener('click', () => mountGame(slug));
+      row.appendChild(btn);
+    }
+  };
 
   window.Games.notifySolved = function (gameName) {
     const isBreak = window.StudyTimer && String(window.StudyTimer.mode).toUpperCase() === 'BREAK';
