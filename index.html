@@ -271,6 +271,10 @@
             <button type="button" id="btn-join-private" class="btn-primary-action btn-private-action au-action-btn">Join Room ➔</button>
           </div>
         </div>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <button type="button" id="btn-find-study-buddy" class="mod-btn" style="flex:1; padding:9px 12px; font-size:0.82rem; font-weight:600;">🤝 Find 1v1 Study Buddy</button>
+          <button type="button" id="btn-open-breathe" class="mod-btn" style="padding:9px 12px; font-size:0.82rem; font-weight:600;" title="4-7-8 Guided Breathing Reset">🌬️ 4-7-8 Breathe</button>
+        </div>
       </div>
 
       <!-- Active Public Lobbies (Secondary) -->
@@ -718,6 +722,15 @@
             </div>
             <button type="button" id="btn-stop-noise" class="btn-timer btn-reset" style="padding:4px 12px; font-size:0.75rem;">⏹️ Stop Soundscape</button>
           </div>
+          <!-- Multi-Layer Soundscapes Mixer -->
+          <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+            <strong style="font-size:0.78rem; color:var(--text-secondary); display:block; margin-bottom:6px;">🎛️ Layer Mixer (Blend Multiple Sounds)</strong>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+              <label style="font-size:0.72rem; color:var(--text-muted);">🌧️ Rain <input type="range" class="mixer-layer-slider" data-layer="rain" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+              <label style="font-size:0.72rem; color:var(--text-muted);">🟤 Brown <input type="range" class="mixer-layer-slider" data-layer="brown" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+              <label style="font-size:0.72rem; color:var(--text-muted);">🌊 Alpha <input type="range" class="mixer-layer-slider" data-layer="alpha" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+            </div>
+          </div>
         </div>
 
         <!-- Tab 2: Zero-Key YouTube & YT Music Search / Direct URL -->
@@ -1162,6 +1175,8 @@
         <button type="button" class="filter-chip hub-tab-btn" data-hubtab="test">📝 Make Test</button>
         <button type="button" class="filter-chip hub-tab-btn" data-hubtab="mistakes">📓 Mistakes</button>
         <button type="button" class="filter-chip hub-tab-btn" data-hubtab="timetable">📅 Timetable</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="formulas">📐 Formulas</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="analytics">📊 Analytics</button>
       </div>
 
       <!-- Pane 1: Syllabus Checklist -->
@@ -1292,6 +1307,29 @@
         </div>
         <div id="timetable-blocks-list" class="syllabus-chapter-list"></div>
       </div>
+
+      <!-- Pane 6: Formula & Cheat-Sheet Vault -->
+      <div id="hub-pane-formulas" class="hub-tab-pane hidden">
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <select id="formula-subj-filter" class="form-input" style="width:120px; padding:6px 8px; font-size:0.78rem;">
+            <option value="All">All Subjects</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Maths">Maths</option>
+          </select>
+          <input type="text" id="formula-search-input" class="form-input" placeholder="Search formulas (e.g. Nernst, Rolling, King)..." style="flex:1; padding:6px 10px; font-size:0.8rem;">
+        </div>
+        <div id="formula-vault-list" class="syllabus-chapter-list" style="max-height:48vh;"></div>
+      </div>
+
+      <!-- Pane 7: Study Analytics -->
+      <div id="hub-pane-analytics" class="hub-tab-pane hidden">
+        <div id="analytics-summary-row" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"></div>
+        <div class="syllabus-chapter-card">
+          <strong style="font-size:0.84rem; display:block; margin-bottom:10px;">📊 Last 7 Days Focus Minutes</strong>
+          <div id="analytics-7day-bars" class="analytics-7day-bars"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1377,20 +1415,39 @@
     </div>
   </div>
 
+  <!-- 4-7-8 Guided Breathing Reset Modal -->
+  <div id="breathe-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="document.getElementById('btn-close-breathe')?.click()"></div>
+    <div class="modal-card" style="max-width:380px; text-align:center;">
+      <div class="modal-header">
+        <h3 style="margin:0;">🌬️ 4-7-8 Break Reset</h3>
+        <button type="button" id="btn-close-breathe" class="drawer-close-btn">&times;</button>
+      </div>
+      <div style="padding:26px 10px; display:flex; flex-direction:column; align-items:center; gap:16px;">
+        <div id="breathe-orb" class="breathe-orb">
+          <span id="breathe-count-text" style="font-family:var(--font-mono); font-size:1.3rem; font-weight:700;">4s</span>
+        </div>
+        <div id="breathe-phase-text" style="font-size:1rem; font-weight:700; color:var(--text-primary);">Inhale Slowly</div>
+        <p style="font-size:0.76rem; color:var(--text-muted); margin:0;">Calms your nervous system between intense study blocks.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Toast Notification -->
   <div id="app-toast" class="app-toast hidden"></div>
 
   <!-- App Modular Scripts -->
-  <script src="js/soundboard-admin.js?v=6.1"></script>
-  <script src="js/noise-generator.js?v=6.1"></script>
-  <script src="js/firebase-config.js?v=6.1"></script>
-  <script src="js/leaderboard.js?v=6.1"></script>
-  <script src="js/timer.js?v=6.1"></script>
-  <script src="js/webrtc-room.js?v=6.1"></script>
-  <script src="js/trigger-engine.js?v=6.1"></script>
-  <script src="js/growth-features.js?v=6.1"></script>
-  <script src="js/study-suite.js?v=6.1"></script>
-  <script src="js/study-hub.js?v=6.1"></script>
-  <script src="js/app.js?v=6.1"></script>
+  <script src="js/soundboard-admin.js?v=6.2"></script>
+  <script src="js/noise-generator.js?v=6.2"></script>
+  <script src="js/firebase-config.js?v=6.2"></script>
+  <script src="js/leaderboard.js?v=6.2"></script>
+  <script src="js/timer.js?v=6.2"></script>
+  <script src="js/webrtc-room.js?v=6.2"></script>
+  <script src="js/trigger-engine.js?v=6.2"></script>
+  <script src="js/growth-features.js?v=6.2"></script>
+  <script src="js/study-suite.js?v=6.2"></script>
+  <script src="js/study-hub.js?v=6.2"></script>
+  <script src="js/premium-features.js?v=6.2"></script>
+  <script src="js/app.js?v=6.2"></script>
 </body>
 </html>
