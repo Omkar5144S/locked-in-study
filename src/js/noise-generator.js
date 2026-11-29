@@ -633,4 +633,8 @@ class StudyNoiseManager {
   }
 }
 
-window.StudyNoise = new StudyNoiseManager();
+try {
+  window.StudyNoise = new StudyNoiseManager();
+} catch (err) {
+  console.error('[ErrorBoundary] StudyNoise init failed:', err);
+}

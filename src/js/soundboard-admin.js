@@ -726,5 +726,9 @@ class SoundboardManager {
 }
 
 // Global Soundboard instance
-window.Soundboard = new SoundboardManager();
+try {
+  window.Soundboard = new SoundboardManager();
+} catch (err) {
+  console.error('[ErrorBoundary] Soundboard init failed:', err);
+}
 window.TRIGGER_DEFINITIONS = TRIGGER_DEFINITIONS;

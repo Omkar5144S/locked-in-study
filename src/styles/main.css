@@ -5170,7 +5170,9 @@ button:active:not(:disabled),
 }
 .view-transition-in,
 .study-room-container:not(.hidden),
-.au-room-card {
+.au-room-card,
+#public-room-list > :not(.skeleton-card),
+#doubts-list > :not(.skeleton-card) {
   animation: viewFadeIn 200ms var(--spring-ease) both;
 }
 

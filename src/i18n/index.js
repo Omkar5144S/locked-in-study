@@ -14,12 +14,12 @@ export const SUPPORTED_LANGUAGES = [
 ];
 
 const RTL_LANGS = new Set(['ar', 'he']);
-const LANG_STORAGE_KEY = 'lockedin_language';
+const LANG_STORAGE_KEY = 'lockedin_lang';
 
 const loadedBundles = { en };
 let currentLang = (() => {
   try {
-    const saved = localStorage.getItem(LANG_STORAGE_KEY) || 'en';
+    const saved = localStorage.getItem(LANG_STORAGE_KEY) || localStorage.getItem('lockedin_language') || 'en';
     return SUPPORTED_LANGUAGES.some((l) => l.code === saved) ? saved : 'en';
   } catch (e) {
     return 'en';

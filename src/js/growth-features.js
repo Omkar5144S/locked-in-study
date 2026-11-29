@@ -43,7 +43,7 @@
     const defaultDate = new Date();
     defaultDate.setDate(defaultDate.getDate() + 45);
     return {
-      name: 'Target Exam',
+      name: 'Study Goal',
       date: defaultDate.toISOString().slice(0, 10),
       dailyGoalMins: 120
     };
@@ -241,7 +241,7 @@
       }
       if (saveExamBtn) {
         saveExamBtn.addEventListener('click', () => {
-          const name = (document.getElementById('input-exam-name')?.value || 'Target Exam').trim().slice(0, 28);
+          const name = (document.getElementById('input-exam-name')?.value || 'Study Goal').trim().slice(0, 28);
           const date = document.getElementById('input-exam-date')?.value || getTodayKey(-30);
           const dailyGoalMins = Math.max(15, Math.min(720, parseInt(document.getElementById('input-exam-goal')?.value || '120', 10) || 120));
           saveExamConfig({ name, date, dailyGoalMins });
