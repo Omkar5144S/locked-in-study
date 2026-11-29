@@ -16,9 +16,9 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
-  function mount(el) {
+  function mount(el, opts = {}) {
     container = el;
-    startNew();
+    startNew(opts.seed || null, !!opts.isDaily);
   }
 
   function unmount() {
@@ -27,11 +27,12 @@
     container = null;
   }
 
-  function startNew() {
+  function startNew(seed = null, isDaily = false) {
     if (timerId) { clearInterval(timerId); timerId = null; }
     lockBoard = false;
 
-    const deck = [...PAIRS, ...PAIRS].sort(() => Math.random() - 0.5);
+    const rng = (seed && window.Games.seededRandom) ? window.Games.seededRandom(seed) : Math.random;
+    const deck = [...PAIRS, ...PAIRS].sort(() => rng() - 0.5);
     let flipped = [];
     let matchedCount = 0;
     let moves = 0;
@@ -101,7 +102,8 @@
               if (!best || moves < best.moves || (moves === best.moves && seconds < best.sec)) {
                 localStorage.setItem(BEST_KEY, JSON.stringify({ moves, sec: seconds }));
               }
-              window.Games.notifySolved?.('Memory Match');
+              if (isDaily && window.Games.completeDaily) window.Games.completeDaily();
+              else window.Games.notifySolved?.('Memory Match');
             }
           } else {
             lockBoard = true;

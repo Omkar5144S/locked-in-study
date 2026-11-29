@@ -1,10 +1,13 @@
 /**
  * js/games/brain-gym.js
- * Shell for Brain Gym (structured Pomodoro break mind games).
- * No streaks, no leaderboards, no notifications beyond optional break toast.
+ * Shell for Brain Gym (structured Pomodoro break mind games) + Daily Challenge.
  */
 (function () {
   window.Games = window.Games || {};
+
+  const DAILY_KEY = 'lockedin_brain_daily';
+  const DAILY_STREAK_KEY = 'lockedin_brain_daily_streak';
+  const DAY_GAMES = ['memory', 'sudoku', 'memory', 'chess', 'nonogram', 'wordsearch', 'sudoku'];
 
   let activeGameKey = null;
   let activeModule = null;
@@ -13,7 +16,55 @@
     sudoku: { label: '🔢 Sudoku', key: 'sudoku' },
     chess: { label: '♟️ Chess', key: 'chessPuzzle' },
     memory: { label: '🃏 Memory', key: 'memoryMatch' },
-    nonogram: { label: '⬛ Nonogram', key: 'nonogram' }
+    nonogram: { label: '⬛ Nonogram', key: 'nonogram' },
+    wordsearch: { label: '🔤 Word Search', key: 'wordSearch' }
+  };
+
+  window.Games.seededRandom = function (seed) {
+    let s = parseInt(seed, 10) || 12345;
+    return function () {
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      return s / 4294967296;
+    };
+  };
+
+  function getTodayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function ensureDailyChallenge() {
+    const today = getTodayStr();
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null'); } catch (e) {}
+    if (!stored || stored.date !== today) {
+      const dow = new Date().getDay(); // 0=Sun..6=Sat
+      const game = DAY_GAMES[dow] || 'sudoku';
+      const seed = parseInt(today.replace(/-/g, ''), 10);
+      stored = { date: today, game, seed, completed: false };
+      localStorage.setItem(DAILY_KEY, JSON.stringify(stored));
+    }
+    return stored;
+  }
+
+  window.Games.completeDaily = function () {
+    const daily = ensureDailyChallenge();
+    if (!daily.completed) {
+      daily.completed = true;
+      localStorage.setItem(DAILY_KEY, JSON.stringify(daily));
+
+      let streak = { count: 0, lastDate: '' };
+      try { streak = JSON.parse(localStorage.getItem(DAILY_STREAK_KEY) || 'null') || streak; } catch (e) {}
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      streak.count = (streak.lastDate === yesterday) ? streak.count + 1 : 1;
+      streak.lastDate = daily.date;
+      localStorage.setItem(DAILY_STREAK_KEY, JSON.stringify(streak));
+
+      if (window.showToast) {
+        window.showToast(`🌟 Daily Challenge Complete! (${streak.count}d streak)`, 4200);
+      }
+    } else {
+      window.Games.notifySolved?.('Daily Challenge');
+    }
   };
 
   function mountGame(slug) {
@@ -32,6 +83,16 @@
       btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
     });
 
+    if (slug === 'daily') {
+      const daily = ensureDailyChallenge();
+      const entry = GAME_MAP[daily.game];
+      const mod = entry ? window.Games[entry.key] : null;
+      if (!mod) return;
+      activeModule = mod;
+      mod.mount(stage, { seed: daily.seed, isDaily: true });
+      return;
+    }
+
     const entry = GAME_MAP[slug];
     const mod = entry ? window.Games[entry.key] : null;
     if (!mod || typeof mod.mount !== 'function') {
@@ -40,7 +101,7 @@
     }
 
     activeModule = mod;
-    mod.mount(stage);
+    mod.mount(stage, {});
   }
 
   window.Games.notifySolved = function (gameName) {
@@ -56,6 +117,8 @@
   };
 
   window.Games.initBrainGym = function () {
+    ensureDailyChallenge();
+
     const chips = document.querySelectorAll('.brain-game-chip');
     chips.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -81,7 +144,6 @@
       });
     }
 
-    // Bind Settings toggle for break suggestion
     const suggestToggle = document.getElementById('brain-suggest-toggle');
     if (suggestToggle) {
       suggestToggle.checked = localStorage.getItem('lockedin_brain_suggest') !== 'false';

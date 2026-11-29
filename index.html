@@ -38,7 +38,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=5.8">
+  <link rel="stylesheet" href="styles.css?v=5.9">
 
   <!-- Firebase Web SDK v10 (Compat CDN for zero-build static hosting) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -517,10 +517,12 @@
       <!-- Tab 5: Brain Gym (Structured Study Break Mind Games) -->
       <div id="room-tab-brain" class="drawer-body hidden">
         <div class="brain-selector-row">
+          <button type="button" class="filter-chip brain-game-chip brain-daily-chip" data-game="daily" aria-pressed="false">🌟 Daily</button>
           <button type="button" class="filter-chip brain-game-chip" data-game="sudoku" aria-pressed="false">🔢 Sudoku</button>
           <button type="button" class="filter-chip brain-game-chip" data-game="chess" aria-pressed="false">♟️ Chess</button>
           <button type="button" class="filter-chip brain-game-chip" data-game="memory" aria-pressed="false">🃏 Memory</button>
           <button type="button" class="filter-chip brain-game-chip" data-game="nonogram" aria-pressed="false">⬛ Nonogram</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="wordsearch" aria-pressed="false">🔤 Word Search</button>
         </div>
         <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
           <button type="button" id="btn-brain-quick-break" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;" aria-label="Start a 5 minute break with a puzzle">⏱️ Take a 5-min break + puzzle</button>
@@ -663,6 +665,14 @@
             </div>
             <input type="checkbox" id="brain-suggest-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
           </label>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <button type="button" id="btn-export-profile" class="mod-btn" style="font-size:0.76rem;">📤 Export Profile</button>
+            <label class="mod-btn" style="font-size:0.76rem; cursor:pointer; display:inline-flex; align-items:center;">
+              📥 Import Profile
+              <input type="file" id="input-import-profile" accept="application/json" style="display:none;">
+            </label>
+            <button type="button" id="btn-generate-og" class="mod-btn" style="font-size:0.76rem;">📸 OG Preview</button>
+          </div>
         </div>
         <!-- Admin PIN Authentication (Hidden by default; revealed via ?admin=true or Ctrl+Shift+A) -->
         <div id="admin-auth-view" class="admin-auth-box hidden" style="display:none;">
@@ -1121,6 +1131,9 @@
       </div>
       <div class="doubt-post-box" style="margin-bottom:0;">
         <strong style="font-size:0.84rem; display:block; margin-bottom:8px;">+ New Flashcard</strong>
+        <select id="fc-input-subj" class="form-input" aria-label="Flashcard subject" style="margin-bottom:8px; padding:7px 10px; font-size:0.8rem;">
+          <option value="General">General</option>
+        </select>
         <input type="text" id="fc-input-q" class="form-input" placeholder="Front (Question / Concept)" maxlength="220" style="margin-bottom:8px; padding:8px 10px; font-size:0.82rem;">
         <textarea id="fc-input-a" class="form-input" placeholder="Back (Answer / Formula)" maxlength="800" style="height:64px; margin-bottom:8px; padding:8px 10px; font-size:0.82rem; resize:vertical;"></textarea>
         <button type="button" id="btn-add-flashcard" class="btn-primary-action" style="width:100%; padding:8px; font-size:0.82rem;">+ Add Flashcard</button>
@@ -1442,8 +1455,9 @@
           <button type="button" class="ob-choice-btn" data-group="exam" data-val="Boards / IB / GCSE">📘 Boards / IB</button>
           <button type="button" class="ob-choice-btn" data-group="exam" data-val="Other">✨ Other Exam</button>
         </div>
-        <div id="ob-custom-exam-wrap" class="hidden" style="margin-top:10px;">
-          <input type="text" id="ob-custom-exam-input" class="form-input" placeholder="Type your exam (e.g. MCAT, A-Levels, Gaokao)" maxlength="32" style="padding:9px 12px; font-size:0.84rem;">
+        <div id="ob-custom-exam-wrap" class="hidden" style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+          <input type="text" id="ob-custom-exam-input" class="form-input" placeholder="Exam name (e.g. GRE, MCAT, A-Levels)" maxlength="32" style="padding:9px 12px; font-size:0.84rem;">
+          <input type="text" id="ob-custom-subjects-input" class="form-input" placeholder="Subjects (comma-separated, e.g. Verbal, Quant, AWA)" maxlength="120" style="padding:9px 12px; font-size:0.84rem;">
         </div>
         <button type="button" id="ob-finish-btn" class="btn-primary-action" style="width:100%; margin-top:14px; padding:11px; font-size:0.9rem;">Enter LOCKED-IN ➔</button>
       </div>
@@ -1529,15 +1543,16 @@
   <script src="js/soundboard-admin.js?v=6.4" defer></script>
   <script src="js/trigger-engine.js?v=6.4" defer></script>
   <script src="js/growth-features.js?v=6.4" defer></script>
-  <script src="js/study-suite.js?v=6.4" defer></script>
-  <script src="js/study-hub.js?v=6.4" defer></script>
+  <script src="js/study-suite.js?v=6.9" defer></script>
+  <script src="js/study-hub.js?v=6.9" defer></script>
   <script src="js/premium-features.js?v=6.4" defer></script>
   <script src="js/ui-feedback.js?v=6.4" defer></script>
-  <script src="js/games/memory-match.js?v=6.8" defer></script>
-  <script src="js/games/sudoku.js?v=6.8" defer></script>
-  <script src="js/games/chess-puzzle.js?v=6.8" defer></script>
-  <script src="js/games/nonogram.js?v=6.8" defer></script>
-  <script src="js/games/brain-gym.js?v=6.8" defer></script>
-  <script src="js/app.js?v=6.8"></script>
+  <script src="js/games/memory-match.js?v=6.9" defer></script>
+  <script src="js/games/sudoku.js?v=6.9" defer></script>
+  <script src="js/games/chess-puzzle.js?v=6.9" defer></script>
+  <script src="js/games/nonogram.js?v=6.9" defer></script>
+  <script src="js/games/word-search.js?v=6.9" defer></script>
+  <script src="js/games/brain-gym.js?v=6.9" defer></script>
+  <script src="js/app.js?v=6.9"></script>
 </body>
 </html>

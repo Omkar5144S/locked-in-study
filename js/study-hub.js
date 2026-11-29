@@ -487,13 +487,22 @@
       document.getElementById('ob-finish-btn')?.addEventListener('click', () => {
         let finalExam = obDraft.exam;
         let customExam = null;
+        let subjects = ['Physics', 'Chemistry', 'Maths', 'Biology'];
+        let isCustom = false;
         if (finalExam === 'Other') {
           customExam = (document.getElementById('ob-custom-exam-input')?.value || '').trim().slice(0, 32) || 'Custom Exam';
           finalExam = customExam;
+          const rawSubs = (document.getElementById('ob-custom-subjects-input')?.value || '')
+            .split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8);
+          if (rawSubs.length) subjects = rawSubs;
+          isCustom = true;
         }
-        profile = { ...obDraft, exam: finalExam, customExam, updatedAt: Date.now() };
+        profile = { ...obDraft, exam: finalExam, customExam, subjects, isCustom, updatedAt: Date.now() };
         saveJSON(KEY_PROFILE, profile);
         applyProfileToApp(profile);
+        if (window.StudySuite && window.StudySuite.syncCustomSubjects) {
+          window.StudySuite.syncCustomSubjects();
+        }
         document.getElementById('onboarding-modal')?.classList.add('hidden');
         toast(`🚀 Personalized for ${profile.grade} · ${profile.exam}!`);
       });

@@ -185,6 +185,90 @@ document.addEventListener('DOMContentLoaded', () => {
     if (closeBtn) closeBtn.onclick = close;
   }
 
+  // Export / Import Profile JSON & Generate OG Preview (1200x630)
+  const PROFILE_KEYS = [
+    'lockedin_student_profile', 'lockedin_mistake_book', 'lockedin_flashcards',
+    'lockedin_todos', 'lockedin_syllabus_progress', 'lockedin_daily_heatmap',
+    'lockedin_exam_target', 'lockedin_brain_sudoku_best', 'lockedin_brain_memory_best',
+    'lockedin_brain_chess_best', 'lockedin_brain_nonogram_best', 'lockedin_brain_wordsearch_best',
+    'lockedin_brain_daily_streak'
+  ];
+
+  document.getElementById('btn-export-profile')?.addEventListener('click', () => {
+    const payload = { version: 1, exportedAt: new Date().toISOString(), data: {} };
+    PROFILE_KEYS.forEach((k) => {
+      const v = localStorage.getItem(k);
+      if (v !== null) payload.data[k] = v;
+    });
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `lockedin-profile-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('📤 Profile exported!');
+  });
+
+  document.getElementById('input-import-profile')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        if (!parsed || typeof parsed.data !== 'object') throw new Error('Invalid profile format');
+        if (await showConfirmModal('Replace your local study profile, flashcards, and progress with this backup?', 'Import Profile?')) {
+          Object.entries(parsed.data).forEach(([k, v]) => {
+            if (PROFILE_KEYS.includes(k) && typeof v === 'string') {
+              localStorage.setItem(k, v);
+            }
+          });
+          showToast('📥 Profile imported! Reloading...', 2000);
+          setTimeout(() => window.location.reload(), 900);
+        }
+      } catch (err) {
+        showToast('❌ Invalid profile JSON file.');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('btn-generate-og')?.addEventListener('click', () => {
+    const c = document.createElement('canvas');
+    c.width = 1200;
+    c.height = 630;
+    const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 1200, 630);
+    bg.addColorStop(0, '#090b10');
+    bg.addColorStop(1, '#121826');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 1200, 630);
+    const glow = g.createRadialGradient(600, 140, 20, 600, 140, 480);
+    glow.addColorStop(0, 'rgba(48, 209, 88, 0.25)');
+    glow.addColorStop(1, 'transparent');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 1200, 630);
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 74px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('🔒 LOCKED-IN STUDY', 600, 270);
+    g.fillStyle = '#94a3b8';
+    g.font = '32px sans-serif';
+    g.fillText('Live Accountability Rooms · Pomodoro · AI Coach · Brain Gym', 600, 345);
+    g.fillStyle = '#30d158';
+    g.font = 'bold 26px monospace';
+    g.fillText('omkar5144s.github.io/locked-in-study', 600, 430);
+    c.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'og-preview.png';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('📸 Downloaded og-preview.png (1200×630)!');
+    }, 'image/png');
+  });
+
   // Global Escape key handler + Modal/Drawer Focus Trap
   let lastFocusedBeforeDialog = null;
   function getOpenDialogs() {

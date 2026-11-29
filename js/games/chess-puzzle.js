@@ -66,9 +66,11 @@
     return r * 8 + c;
   }
 
-  function mount(el) {
+  function mount(el, opts = {}) {
     container = el;
-    startPuzzle(0);
+    const rng = (opts.seed && window.Games.seededRandom) ? window.Games.seededRandom(opts.seed) : null;
+    const startIdx = rng ? Math.floor(rng() * PUZZLES.length) : 0;
+    startPuzzle(startIdx, !!opts.isDaily);
   }
 
   function unmount() {
@@ -76,7 +78,7 @@
     container = null;
   }
 
-  function startPuzzle(idx = currentIdx) {
+  function startPuzzle(idx = currentIdx, isDaily = false) {
     currentIdx = idx % PUZZLES.length;
     const puz = PUZZLES[currentIdx];
     const { board, turn } = parseFen(puz.fen);
@@ -152,7 +154,8 @@
               localStorage.setItem(BEST_KEY, String(solvedTotal));
               statusEl.innerHTML = `<span style="color:#30d158; font-weight:700;">✓ Brilliant! ${move.toUpperCase()} is winning!</span>`;
               renderBoard(true);
-              window.Games.notifySolved?.('Chess Puzzle');
+              if (isDaily && window.Games.completeDaily) window.Games.completeDaily();
+              else window.Games.notifySolved?.('Chess Puzzle');
             } else {
               fails++;
               selectedSq = -1;

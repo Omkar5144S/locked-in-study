@@ -126,6 +126,40 @@
     }
   }
 
+  function syncCustomSubjects() {
+    let profile = null;
+    try { profile = JSON.parse(localStorage.getItem('lockedin_student_profile') || 'null'); } catch (e) {}
+    const subjects = (profile && profile.isCustom && Array.isArray(profile.subjects) && profile.subjects.length)
+      ? profile.subjects
+      : ['Physics', 'Chemistry', 'Maths', 'Biology'];
+
+    // Update Syllabus subject buttons
+    const subjRow = document.querySelector('#hub-pane-syllabus > div:first-child');
+    if (subjRow) {
+      subjRow.innerHTML = subjects.map((s, idx) =>
+        `<button type="button" class="filter-chip syllabus-subj-btn ${idx === 0 ? 'active' : ''}" data-subject="${(window.escapeHtml ? window.escapeHtml(s) : s)}">${(window.escapeHtml ? window.escapeHtml(s) : s)}</button>`
+      ).join('');
+      activeSubject = subjects[0];
+      subjRow.querySelectorAll('.syllabus-subj-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          subjRow.querySelectorAll('.syllabus-subj-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeSubject = btn.getAttribute('data-subject') || subjects[0];
+          renderSyllabus();
+        });
+      });
+    }
+
+    // Populate Flashcard subject dropdown
+    const fcSubj = document.getElementById('fc-input-subj');
+    if (fcSubj) {
+      fcSubj.innerHTML = ['General', ...subjects].map((s) =>
+        `<option value="${(window.escapeHtml ? window.escapeHtml(s) : s)}">${(window.escapeHtml ? window.escapeHtml(s) : s)}</option>`
+      ).join('');
+    }
+    renderSyllabus();
+  }
+
   // ---- 2. Syllabus & PYQ Tracker ----
   function getChapterKey(subj, name) {
     return `${subj}::${name}`;
@@ -297,10 +331,11 @@
   }
 
   const StudySuite = {
+    syncCustomSubjects,
     init() {
       registerSW();
       initScratchpad();
-      renderSyllabus();
+      syncCustomSubjects();
       renderFlashcards();
 
       // Syllabus Modal Open/Close

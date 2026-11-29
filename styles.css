@@ -4870,3 +4870,159 @@ html {
     transition: none !important;
   }
 }
+
+/* =========================================================
+   PHASE 4: MOBILE <=480PX POLISH, TOUCH TARGETS & WORD SEARCH
+   ========================================================= */
+@media (max-width: 480px) {
+  .app-title {
+    font-size: 1rem !important;
+  }
+
+  .chip-badge {
+    padding: 3px 8px !important;
+  }
+
+  #btn-header-more span {
+    font-size: 0;
+  }
+
+  #btn-header-more span::before {
+    content: '⋯';
+    font-size: 1.05rem;
+  }
+
+  .timer-dock {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px !important;
+  }
+
+  .timer-preset-group {
+    flex: 1 1 55%;
+    overflow-x: auto;
+  }
+
+  .timer-main-action {
+    flex: 1 1 40%;
+    display: flex;
+    gap: 4px;
+  }
+
+  .mic-voice-controls {
+    flex: 1 1 100%;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .mic-voice-controls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .study-grid:has(.remote-tile) {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 6px !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .mod-btn,
+  .filter-chip,
+  .drawer-close-btn,
+  .btn-icon-label,
+  .preset-btn,
+  .control-btn {
+    min-height: 44px !important;
+    min-width: 44px !important;
+  }
+}
+
+/* Scrollable Room Drawer Tabs on 360px screens */
+.room-drawer-tabs {
+  display: flex !important;
+  overflow-x: auto !important;
+  white-space: nowrap !important;
+  scrollbar-width: none !important;
+  gap: 6px !important;
+}
+
+.room-drawer-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.room-drawer-tab-btn {
+  flex: 0 0 auto;
+  padding: 8px 12px !important;
+}
+
+/* Daily Challenge Highlight */
+.brain-daily-chip {
+  border-color: rgba(251, 191, 36, 0.45) !important;
+  background: rgba(251, 191, 36, 0.12) !important;
+  color: #fbbf24 !important;
+}
+
+.brain-daily-chip.active {
+  background: #fbbf24 !important;
+  color: #090b0f !important;
+}
+
+/* Word Search */
+.ws-words-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ws-word-chip {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ws-word-chip.ws-word-found {
+  text-decoration: line-through;
+  color: #30d158;
+  border-color: rgba(48, 209, 88, 0.45);
+  background: rgba(48, 209, 88, 0.14);
+}
+
+.ws-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  user-select: none;
+  touch-action: none;
+}
+
+.ws-cell {
+  aspect-ratio: 1;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ws-cell.ws-sel {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: #38bdf8;
+}
+
+.ws-cell.ws-found {
+  background: rgba(48, 209, 88, 0.24);
+  border-color: #30d158;
+  color: #30d158;
+}

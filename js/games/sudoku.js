@@ -30,28 +30,29 @@
     return true;
   }
 
-  function solveBoard(board) {
+  function solveBoard(board, rng = Math.random) {
     const idx = board.indexOf(0);
     if (idx === -1) return true;
     const r = Math.floor(idx / 9);
     const c = idx % 9;
-    const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
+    const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => rng() - 0.5);
     for (const n of nums) {
       if (isValidPlace(board, r, c, n)) {
         board[idx] = n;
-        if (solveBoard(board)) return true;
+        if (solveBoard(board, rng)) return true;
         board[idx] = 0;
       }
     }
     return false;
   }
 
-  function generatePuzzle(diff) {
+  function generatePuzzle(diff, seed = null) {
+    const rng = (seed && window.Games.seededRandom) ? window.Games.seededRandom(seed) : Math.random;
     const sol = new Array(81).fill(0);
-    solveBoard(sol);
+    solveBoard(sol, rng);
     const puzzle = [...sol];
     const targetClues = DIFF_CLUES[diff] || 34;
-    const indices = Array.from({ length: 81 }, (_, i) => i).sort(() => Math.random() - 0.5);
+    const indices = Array.from({ length: 81 }, (_, i) => i).sort(() => rng() - 0.5);
     let filled = 81;
     for (const idx of indices) {
       if (filled <= targetClues) break;
@@ -61,9 +62,9 @@
     return { puzzle, sol };
   }
 
-  function mount(el) {
+  function mount(el, opts = {}) {
     container = el;
-    startNew('easy');
+    startNew('easy', opts.seed || null, !!opts.isDaily);
   }
 
   function unmount() {
@@ -73,11 +74,11 @@
     container = null;
   }
 
-  function startNew(diff = 'easy') {
+  function startNew(diff = 'easy', seed = null, isDaily = false) {
     if (timerId) { clearInterval(timerId); timerId = null; }
     if (keyListener) { document.removeEventListener('keydown', keyListener); keyListener = null; }
 
-    const { puzzle, sol } = generatePuzzle(diff);
+    const { puzzle, sol } = generatePuzzle(diff, seed);
     const fixed = puzzle.map((v) => v !== 0);
     const values = [...puzzle];
     const notes = Array.from({ length: 81 }, () => new Set());
@@ -194,7 +195,8 @@
           b[diff] = seconds;
           localStorage.setItem(BEST_KEY, JSON.stringify(b));
         }
-        window.Games.notifySolved?.('Sudoku');
+        if (isDaily && window.Games.completeDaily) window.Games.completeDaily();
+        else window.Games.notifySolved?.('Sudoku');
       }
     }
 

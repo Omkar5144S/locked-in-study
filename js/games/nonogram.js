@@ -1,16 +1,49 @@
 /**
  * js/games/nonogram.js
- * 5x5 Nonogram (Picross) with row/column clues, fill/mark-X toggle, hint, undo.
+ * 5x5 and 10x10 Nonogram (Picross) with row/column clues, fill/mark-X toggle, hint, undo, daily seed support.
  */
 (function () {
   window.Games = window.Games || {};
 
   const BEST_KEY = 'lockedin_brain_nonogram_best';
-  const PUZZLES = [
+  const PUZZLES_5 = [
     { name: 'Heart', grid: [0,1,0,1,0, 1,1,1,1,1, 1,1,1,1,1, 0,1,1,1,0, 0,0,1,0,0] },
     { name: 'Rocket', grid: [0,0,1,0,0, 0,1,1,1,0, 0,1,1,1,0, 1,1,0,1,1, 1,0,1,0,1] },
     { name: 'Smiley', grid: [0,1,0,1,0, 0,1,0,1,0, 0,0,0,0,0, 1,0,0,0,1, 0,1,1,1,0] },
     { name: 'Arrow', grid: [0,0,1,0,0, 0,1,1,1,0, 1,0,1,0,1, 0,0,1,0,0, 0,0,1,0,0] }
+  ];
+
+  const PUZZLES_10 = [
+    {
+      name: 'Crown',
+      grid: [
+        0,0,0,0,0,0,0,0,0,0,
+        0,1,0,0,1,1,0,0,1,0,
+        0,1,1,0,1,1,0,1,1,0,
+        0,1,1,1,1,1,1,1,1,0,
+        0,1,1,1,1,1,1,1,1,0,
+        0,1,0,1,1,1,1,0,1,0,
+        0,1,1,1,1,1,1,1,1,0,
+        0,1,1,1,1,1,1,1,1,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0
+      ]
+    },
+    {
+      name: 'Cup',
+      grid: [
+        0,0,1,0,1,0,1,0,0,0,
+        0,0,0,1,0,1,0,0,0,0,
+        0,1,1,1,1,1,1,1,0,0,
+        0,1,1,1,1,1,1,1,1,0,
+        0,1,1,1,1,1,1,1,0,1,
+        0,1,1,1,1,1,1,1,1,0,
+        0,0,1,1,1,1,1,0,0,0,
+        0,1,1,1,1,1,1,1,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0
+      ]
+    }
   ];
 
   let container = null;
@@ -27,9 +60,11 @@
     return out.length ? out.join(' ') : '0';
   }
 
-  function mount(el) {
+  function mount(el, opts = {}) {
     container = el;
-    startNew(0);
+    const rng = (opts.seed && window.Games.seededRandom) ? window.Games.seededRandom(opts.seed) : Math.random;
+    const idx = Math.floor(rng() * PUZZLES_5.length);
+    startNew(5, idx, !!opts.isDaily);
   }
 
   function unmount() {
@@ -38,11 +73,13 @@
     container = null;
   }
 
-  function startNew(pIdx = Math.floor(Math.random() * PUZZLES.length)) {
+  function startNew(size = 5, pIdx = 0, isDaily = false) {
     if (timerId) { clearInterval(timerId); timerId = null; }
-    const puz = PUZZLES[pIdx % PUZZLES.length];
+    const pool = size === 10 ? PUZZLES_10 : PUZZLES_5;
+    const puz = pool[pIdx % pool.length];
     const target = puz.grid;
-    const state = new Array(25).fill(0); // 0 empty, 1 filled, 2 marked X
+    const total = size * size;
+    const state = new Array(total).fill(0);
     const undoStack = [];
     let markXMode = false;
     let seconds = 0;
@@ -50,13 +87,21 @@
 
     const rowClues = [];
     const colClues = [];
-    for (let r = 0; r < 5; r++) rowClues.push(calcClues(target.slice(r * 5, r * 5 + 5)));
-    for (let c = 0; c < 5; c++) colClues.push(calcClues([0,1,2,3,4].map(r => target[r * 5 + c])));
+    for (let r = 0; r < size; r++) rowClues.push(calcClues(target.slice(r * size, r * size + size)));
+    for (let c = 0; c < size; c++) {
+      const col = [];
+      for (let r = 0; r < size; r++) col.push(target[r * size + c]);
+      colClues.push(calcClues(col));
+    }
 
     container.innerHTML = `
       <div class="bgym-toolbar">
-        <span class="bgym-title">⬛ Nonogram (5×5)</span>
-        <div class="bgym-actions">
+        <span class="bgym-title">⬛ Nonogram (${size}×${size})${isDaily ? ' (Daily)' : ''}</span>
+        <div class="bgym-actions" style="display:flex; gap:4px;">
+          <select id="ng-size" class="form-input" aria-label="Nonogram grid size" style="width:auto; padding:4px 8px; font-size:0.75rem;">
+            <option value="5" ${size === 5 ? 'selected' : ''}>5×5</option>
+            <option value="10" ${size === 10 ? 'selected' : ''}>10×10</option>
+          </select>
           <button type="button" id="ng-new" class="mod-btn" aria-label="New Nonogram puzzle">New</button>
         </div>
       </div>
@@ -64,11 +109,11 @@
         <span id="ng-time">Time: 0:00</span>
         <span>Right-click or toggle ✕ to mark empty</span>
       </div>
-      <div class="ng-board-wrap">
+      <div class="ng-board-wrap ${size === 10 ? 'ng-10' : ''}">
         <div class="ng-corner"></div>
-        <div class="ng-col-clues">${colClues.map(c => `<div class="ng-clue-col">${c.replace(/ /g, '<br>')}</div>`).join('')}</div>
-        <div class="ng-row-clues">${rowClues.map(c => `<div class="ng-clue-row">${c}</div>`).join('')}</div>
-        <div id="ng-grid" class="ng-grid" role="grid" aria-label="5 by 5 Nonogram"></div>
+        <div class="ng-col-clues" style="grid-template-columns:repeat(${size},1fr);">${colClues.map(c => `<div class="ng-clue-col">${c.replace(/ /g, '<br>')}</div>`).join('')}</div>
+        <div class="ng-row-clues" style="grid-template-rows:repeat(${size},1fr);">${rowClues.map(c => `<div class="ng-clue-row">${c}</div>`).join('')}</div>
+        <div id="ng-grid" class="ng-grid" style="grid-template-columns:repeat(${size},1fr);" role="grid" aria-label="${size} by ${size} Nonogram"></div>
       </div>
       <div class="sdk-controls">
         <button type="button" id="ng-mark" class="mod-btn" aria-pressed="false" aria-label="Toggle mark empty mode">✕ Mark Mode: OFF</button>
@@ -92,9 +137,18 @@
       return target.every((v, i) => (v === 1 ? state[i] === 1 : state[i] !== 1));
     }
 
+    function onSolved() {
+      solved = true;
+      clearInterval(timerId);
+      const best = parseInt(localStorage.getItem(BEST_KEY) || '9999', 10);
+      if (seconds < best) localStorage.setItem(BEST_KEY, String(seconds));
+      if (isDaily && window.Games.completeDaily) window.Games.completeDaily();
+      else window.Games.notifySolved?.(`Nonogram (${puz.name})`);
+    }
+
     function render() {
       gridEl.innerHTML = '';
-      for (let i = 0; i < 25; i++) {
+      for (let i = 0; i < total; i++) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ng-cell';
@@ -107,13 +161,7 @@
           const nextVal = markXMode ? 2 : 1;
           state[i] = state[i] === nextVal ? 0 : nextVal;
           render();
-          if (checkWin()) {
-            solved = true;
-            clearInterval(timerId);
-            const best = parseInt(localStorage.getItem(BEST_KEY) || '9999', 10);
-            if (seconds < best) localStorage.setItem(BEST_KEY, String(seconds));
-            window.Games.notifySolved?.(`Nonogram (${puz.name})`);
-          }
+          if (checkWin()) onSolved();
         });
         btn.addEventListener('contextmenu', (e) => {
           e.preventDefault();
@@ -126,7 +174,8 @@
       }
     }
 
-    container.querySelector('#ng-new').addEventListener('click', () => startNew(pIdx + 1));
+    container.querySelector('#ng-size').addEventListener('change', (e) => startNew(parseInt(e.target.value, 10), 0, false));
+    container.querySelector('#ng-new').addEventListener('click', () => startNew(size, pIdx + 1, false));
     markBtn.addEventListener('click', () => {
       markXMode = !markXMode;
       markBtn.textContent = markXMode ? '✕ Mark Mode: ON' : '✕ Mark Mode: OFF';
@@ -146,11 +195,7 @@
         undoStack.push({ i: idx, prev: state[idx] });
         state[idx] = 1;
         render();
-        if (checkWin()) {
-          solved = true;
-          clearInterval(timerId);
-          window.Games.notifySolved?.(`Nonogram (${puz.name})`);
-        }
+        if (checkWin()) onSolved();
       }
     });
 
