@@ -928,14 +928,14 @@ class WebRTCRoomManager {
 
     if (this.isCameraPrivacyActive) {
       if (camBtn) {
-        camBtn.innerHTML = '<span>📹 Cam</span>';
+        camBtn.innerHTML = '<span>📹 <span class="dock-btn-label">Cam</span></span>';
         camBtn.className = 'control-btn cam-muted';
       }
       if (avatarCard) avatarCard.classList.remove('hidden');
       if (localScreenVideo && !this.isScreenSharing) localScreenVideo.style.opacity = '0';
     } else {
       if (camBtn) {
-        camBtn.innerHTML = '<span>📹 Cam</span>';
+        camBtn.innerHTML = '<span>📹 <span class="dock-btn-label">Cam</span></span>';
         camBtn.className = 'control-btn cam-active';
       }
       if (avatarCard) avatarCard.classList.add('hidden');
@@ -1039,7 +1039,7 @@ class WebRTCRoomManager {
 
     const screenBtn = document.getElementById('toggle-screen-btn');
     if (screenBtn) {
-      screenBtn.innerHTML = '<span>🖥️ Share Screen</span>';
+      screenBtn.innerHTML = '<span>🖥️ <span class="dock-btn-label">Share Screen</span></span>';
       screenBtn.className = 'control-btn';
     }
 
@@ -1098,10 +1098,10 @@ class WebRTCRoomManager {
     const micBtn = document.getElementById('toggle-mic-btn');
     if (micBtn) {
       if (shouldMute) {
-        micBtn.innerHTML = '<span>🎤 Mic</span>';
+        micBtn.innerHTML = '<span>🎤 <span class="dock-btn-label">Mic</span></span>';
         micBtn.className = 'control-btn mic-muted';
       } else {
-        micBtn.innerHTML = '<span>🎤 Mic</span>';
+        micBtn.innerHTML = '<span>🎤 <span class="dock-btn-label">Mic</span></span>';
         micBtn.className = 'control-btn mic-active';
       }
     }

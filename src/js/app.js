@@ -2258,7 +2258,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tracking = false;
       drawer.style.transition = '';
       drawer.style.transform = '';
-      if (currentDy > 65) {
+      if (currentDy > 80) {
         if (drawer.id === 'room-drawer') setRoomDrawerOpen(false);
         else drawer.classList.add('hidden');
       }

@@ -4986,6 +4986,9 @@ html {
     min-height: 44px !important;
     min-width: 44px !important;
   }
+  .room-drawer-tab-btn {
+    min-width: auto !important;
+  }
   .mod-btn,
   .filter-chip {
     padding: 8px 14px !important;
@@ -4994,15 +4997,30 @@ html {
 
 /* Scrollable Room Drawer Tabs on 360px screens with right fade indicator */
 .room-drawer-tabs {
+  position: relative;
   display: flex !important;
+  flex-wrap: nowrap !important;
   overflow-x: auto !important;
   white-space: nowrap !important;
   scrollbar-width: none !important;
   -webkit-overflow-scrolling: touch;
   gap: var(--space-1) !important;
-  padding-right: 20px !important;
-  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+}
+
+.room-drawer-tabs::after {
+  content: '';
+  position: sticky;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  flex-shrink: 0;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, rgba(20, 20, 26, 0.92));
+}
+
+[data-theme="vibrant"] .room-drawer-tabs::after {
+  background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.94));
 }
 
 .room-drawer-tabs::-webkit-scrollbar {
@@ -5013,6 +5031,7 @@ html {
   flex: 0 0 auto;
   flex-shrink: 0;
   white-space: nowrap;
+  min-width: auto !important;
   padding: var(--space-2) var(--space-3) !important;
 }
 
@@ -5320,9 +5339,9 @@ button:active:not(:disabled),
   }
   .app-header {
     flex-wrap: nowrap !important;
-    height: calc(48px + env(safe-area-inset-top, 0px)) !important;
+    height: auto !important;
     min-height: calc(48px + env(safe-area-inset-top, 0px)) !important;
-    padding: env(safe-area-inset-top, 0px) var(--space-2) 0 !important;
+    padding: max(8px, env(safe-area-inset-top, 0px)) var(--space-2) 6px !important;
     gap: var(--space-1) !important;
     overflow: hidden !important;
   }
@@ -5515,12 +5534,15 @@ button:active:not(:disabled),
     min-width: 44px !important;
     min-height: 44px !important;
     padding: 6px 4px !important;
-    font-size: 0.75rem !important;
+    font-size: 1.1rem !important;
     justify-content: center;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  #leave-room-btn {
+  .dock-btn-label {
+    display: none;
+  }
+  #btn-leave-room-dock {
     grid-column: 1 / -1;
   }
 }
