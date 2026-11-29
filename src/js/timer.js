@@ -133,6 +133,18 @@ class StudyTimerManager {
         }
       }
 
+      if (this.secondsLeft % 5 === 0) {
+        try {
+          const saved = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
+          if (saved && saved.roomId) {
+            saved.timerMode = this.mode;
+            saved.secondsLeft = this.secondsLeft;
+            saved.ts = Date.now();
+            localStorage.setItem('lockedin_resume_session', JSON.stringify(saved));
+          }
+        } catch (e) {}
+      }
+
       // Sync with peers if host
       if (window.WebRTCRoom && window.WebRTCRoom.isHost) {
         window.WebRTCRoom.broadcastData({

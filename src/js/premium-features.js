@@ -113,12 +113,16 @@
       Object.entries(hrMap).forEach(([h, v]) => { if (v > bestHrVal) { bestHrVal = v; bestHr = parseInt(h, 10); } });
       const hrLabel = bestHr !== null ? `${bestHr % 12 || 12}${bestHr >= 12 ? 'PM' : 'AM'}` : '—';
 
+      const milestones = JSON.parse(localStorage.getItem('lockedin_milestones') || '[]');
+      const milestoneBadgesHtml = milestones.map((m) => `<span class="chip-badge" style="color:#f59e0b;">🏅 ${m}d Streak</span>`).join('');
+
       statsEl.innerHTML = `
         <span class="chip-badge">⏱️ ${hrs}h this week</span>
         <span class="chip-badge">📈 ${avg}m/day</span>
         <span class="chip-badge">✅ ${compRate}% Pomo rate</span>
         <span class="chip-badge">🔥 Best: ${bestStreak}d</span>
         <span class="chip-badge">⚡ Peak: ${hrLabel}</span>
+        ${milestoneBadgesHtml}
       `;
     }
 

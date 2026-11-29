@@ -739,6 +739,7 @@
           <strong style="font-size:0.9rem;">🌍 Community Content &amp; Contributions</strong>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" id="btn-share-flashcards" class="mod-btn" style="font-size:0.76rem;">🔗 Share a Flashcard Deck</button>
+            <button type="button" id="btn-publish-community-deck" class="mod-btn" style="font-size:0.76rem;">📤 Publish Deck to Community</button>
             <button type="button" id="btn-browse-community-decks" class="mod-btn" style="font-size:0.76rem;">📚 Browse Community Decks</button>
             <button type="button" id="btn-toggle-puzzle-contrib" class="mod-btn" style="font-size:0.76rem;">🧩 Contribute a Brain Gym Puzzle</button>
             <a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none; display:inline-flex; align-items:center;">🌐 Translate LOCKED-IN</a>
@@ -1375,8 +1376,28 @@
           <div id="pyq-importer-box" class="hidden" style="display:flex; flex-direction:column; gap:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); margin-bottom:8px;">
             <textarea id="pyq-raw-import-input" class="form-input" style="height:64px; font-size:0.78rem; resize:vertical;" placeholder="Paste any study question + 4 options (or JSON) to auto-parse with Gemini 3.8 Flash..."></textarea>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <input type="text" id="pyq-import-exam" class="form-input" placeholder="Set / Course Name (e.g. Biology Midterm, JLPT N3)" style="flex:1; padding:6px 8px; font-size:0.76rem;">
+              <input type="text" id="pyq-import-exam" class="form-input" placeholder="Set / Course Name (e.g. World History, Linear Algebra)" style="flex:1; padding:6px 8px; font-size:0.76rem;">
               <button type="button" id="btn-parse-pyq-gemini" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.74rem;">✨ Parse &amp; Save (3.8)</button>
+            </div>
+            <div style="padding-top:8px; margin-top:4px; border-top:1px dashed rgba(255,255,255,0.12); display:flex; flex-direction:column; gap:6px;">
+              <small style="color:var(--text-muted);">Or create a question manually (no API key needed):</small>
+              <input type="text" id="pq-manual-q" class="form-input" placeholder="Question prompt..." maxlength="400" style="padding:6px 8px; font-size:0.78rem;">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                <input type="text" id="pq-manual-a" class="form-input" placeholder="Option A" maxlength="160" style="padding:6px 8px; font-size:0.76rem;">
+                <input type="text" id="pq-manual-b" class="form-input" placeholder="Option B" maxlength="160" style="padding:6px 8px; font-size:0.76rem;">
+                <input type="text" id="pq-manual-c" class="form-input" placeholder="Option C" maxlength="160" style="padding:6px 8px; font-size:0.76rem;">
+                <input type="text" id="pq-manual-d" class="form-input" placeholder="Option D" maxlength="160" style="padding:6px 8px; font-size:0.76rem;">
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <select id="pq-manual-ans" class="form-input" aria-label="Correct option" style="width:auto; padding:6px 8px; font-size:0.76rem;">
+                  <option value="0">Correct: A</option>
+                  <option value="1">Correct: B</option>
+                  <option value="2">Correct: C</option>
+                  <option value="3">Correct: D</option>
+                </select>
+                <input type="text" id="pq-manual-note" class="form-input" placeholder="Explanation / hint (optional)" maxlength="200" style="flex:1; padding:6px 8px; font-size:0.76rem;">
+                <button type="button" id="btn-save-manual-pq" class="mod-btn" style="padding:6px 10px; font-size:0.76rem;">+ Save Question</button>
+              </div>
             </div>
           </div>
           <div id="live-pyq-list" class="syllabus-chapter-list" style="max-height:26vh;"></div>

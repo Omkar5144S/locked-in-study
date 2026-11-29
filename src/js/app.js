@@ -885,6 +885,12 @@ document.addEventListener('DOMContentLoaded', () => {
           localStorage.removeItem('lockedin_resume_session');
           if (typeof cleanupRoomChat === 'function') cleanupRoomChat();
           window.WebRTCRoom.leaveStudyRoom();
+          const lby = document.getElementById('lobby-view');
+          if (lby) {
+            lby.classList.remove('view-transition-in');
+            void lby.offsetWidth;
+            lby.classList.add('view-transition-in');
+          }
           if (recapSnapshot.pomodoros >= 1) {
             showSessionRecap(recapSnapshot);
           }
@@ -2968,6 +2974,24 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('🔗 Shareable Flashcard Deck link copied!');
     } catch (e) {
       showToast('❌ Could not encode flashcard deck.');
+    }
+  });
+
+  document.getElementById('btn-publish-community-deck')?.addEventListener('click', async () => {
+    try {
+      const cards = JSON.parse(localStorage.getItem('lockedin_flashcards') || '[]').slice(0, 40);
+      if (!cards.length) { showToast('⚠️ Create at least 1 flashcard first.'); return; }
+      if (!window.FirebaseSync?.db || !window.firebase) { showToast('⚠️ Connect online to publish a community deck.'); return; }
+      const goalTitle = (document.getElementById('input-subject-goal')?.value || 'Community Deck').trim().slice(0, 40);
+      const author = (document.getElementById('input-display-name')?.value || 'Scholar').trim().slice(0, 24);
+      await window.FirebaseSync.db.collection('community_decks').add({
+        title: `${goalTitle} (${author})`,
+        cards,
+        createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+      showToast(`📤 Published "${goalTitle}" (${cards.length} cards) to Community Decks!`);
+    } catch (e) {
+      showToast('⚠️ Could not publish deck (check sign-in/connection).');
     }
   });
 

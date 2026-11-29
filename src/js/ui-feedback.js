@@ -118,9 +118,14 @@
   }
 
   window.UIFeedback = UIFeedback;
+  const safeBind = () => {
+    try { bindSettingsToggle(); } catch (err) {
+      console.error('[ErrorBoundary] UIFeedback init failed:', err);
+    }
+  };
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindSettingsToggle);
+    document.addEventListener('DOMContentLoaded', safeBind);
   } else {
-    bindSettingsToggle();
+    safeBind();
   }
 })();

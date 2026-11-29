@@ -725,6 +725,30 @@
         document.getElementById('pyq-raw-import-input').value = '';
       });
 
+      document.getElementById('btn-save-manual-pq')?.addEventListener('click', () => {
+        const q = (document.getElementById('pq-manual-q')?.value || '').trim().slice(0, 950);
+        const o0 = (document.getElementById('pq-manual-a')?.value || '').trim().slice(0, 180);
+        const o1 = (document.getElementById('pq-manual-b')?.value || '').trim().slice(0, 180);
+        const o2 = (document.getElementById('pq-manual-c')?.value || '').trim().slice(0, 180);
+        const o3 = (document.getElementById('pq-manual-d')?.value || '').trim().slice(0, 180);
+        const ans = Math.max(0, Math.min(3, parseInt(document.getElementById('pq-manual-ans')?.value || '0', 10) || 0));
+        const trap = (document.getElementById('pq-manual-note')?.value || '').trim().slice(0, 240);
+        if (!q || !o0 || !o1 || !o2 || !o3) {
+          toast('⚠️ Enter the question and all 4 options.');
+          return;
+        }
+        const chapter = document.getElementById('topic-chapter-select')?.value || 'General Practice';
+        const exam = (document.getElementById('pyq-import-exam')?.value || 'Custom Set').trim().slice(0, 32);
+        livePyqs.unshift({ exam, chapter, q, opts: [o0, o1, o2, o3], ans, trap });
+        saveJSON(KEY_LIVE_PYQS, livePyqs);
+        renderLivePyqs();
+        ['pq-manual-q', 'pq-manual-a', 'pq-manual-b', 'pq-manual-c', 'pq-manual-d', 'pq-manual-note'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = '';
+        });
+        toast('💾 Saved custom practice question!');
+      });
+
       renderTopicWeightagePanel();
       syncLivePyqs(true);
       renderMistakeBook();
