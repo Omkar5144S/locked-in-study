@@ -1,0 +1,66 @@
+[
+  {
+    "exam": "JEE Main 2024",
+    "chapter": "Rotational Motion",
+    "q": "A solid cylinder and a hollow cylinder of the same mass and radius roll without slipping down an inclined plane. The ratio of their accelerations (a_solid / a_hollow) is:",
+    "opts": ["4 / 3", "3 / 2", "2 / 3", "3 / 4"],
+    "ans": 0,
+    "trap": "a = g sinθ / (1 + I/mR²). Solid cylinder: 1/(1+1/2) = 2/3; Hollow: 1/(1+1) = 1/2. Ratio = (2/3)/(1/2) = 4/3."
+  },
+  {
+    "exam": "JEE Main 2024",
+    "chapter": "Electrostatics & Capacitance",
+    "q": "Two identical capacitors of capacitance C are connected in series and charged to potential V. They are then separated and connected in parallel. The total energy stored:",
+    "opts": ["Remains same", "Becomes half", "Becomes double", "Becomes 4 times"],
+    "ans": 0,
+    "trap": "Each capacitor was charged to V/2. Connecting identical capacitors at same voltage V/2 in parallel causes zero charge redistribution -> zero energy loss!"
+  },
+  {
+    "exam": "JEE Main 2024",
+    "chapter": "Current Electricity",
+    "q": "A wire of resistance R is stretched to double its length keeping volume constant. Its new resistance becomes:",
+    "opts": ["2R", "4R", "R/2", "R/4"],
+    "ans": 1,
+    "trap": "R ∝ L² when volume is constant. Doubling L makes R -> 4R."
+  },
+  {
+    "exam": "NEET 2024",
+    "chapter": "Modern Physics & Semiconductors",
+    "q": "If the threshold wavelength for a metal is λ₀, the stopping potential for incident light of wavelength λ (λ < λ₀) is:",
+    "opts": ["hc/e (1/λ - 1/λ₀)", "hc/e (1/λ + 1/λ₀)", "h/e (λ₀ - λ)", "hc/e (λ - λ₀)"],
+    "ans": 0,
+    "trap": "eV₀ = hc/λ - hc/λ₀ -> V₀ = (hc/e)(1/λ - 1/λ₀)."
+  },
+  {
+    "exam": "JEE Main 2024",
+    "chapter": "Chemical Bonding",
+    "q": "Which of the following species has a bond order of 2.5 and is paramagnetic?",
+    "opts": ["N2", "O2+", "CO", "NO+"],
+    "ans": 1,
+    "trap": "O2+ has 15 electrons (like NO): bond order = 2.5 and 1 unpaired electron in π*2p."
+  },
+  {
+    "exam": "NEET 2024",
+    "chapter": "GOC & Isomerism",
+    "q": "Which carbocation is the most stable among the following?",
+    "opts": ["CH3+", "(CH3)3C+", "C6H5CH2+", "(C6H5)3C+"],
+    "ans": 3,
+    "trap": "Triphenylmethyl carbocation (C6H5)3C+ is stabilized by resonance across 3 benzene rings."
+  },
+  {
+    "exam": "JEE Main 2024",
+    "chapter": "Definite & Indefinite Integration",
+    "q": "Evaluate ∫₀^π [x sin x / (1 + cos²x)] dx:",
+    "opts": ["π² / 4", "π² / 2", "π / 2", "π²"],
+    "ans": 0,
+    "trap": "Apply King's property I = ∫ f(π-x)dx -> 2I = π ∫₀^π [sin x / (1 + cos²x)] dx -> I = π²/4."
+  },
+  {
+    "exam": "NEET 2024",
+    "chapter": "Genetics & Molecular Basis",
+    "q": "In the Lac Operon model, lactose acts as an inducer by binding to:",
+    "opts": ["Promoter", "Operator", "Repressor protein", "RNA Polymerase"],
+    "ans": 2,
+    "trap": "Allolactose binds to the repressor protein, inactivating it so RNA polymerase can transcribe."
+  }
+]

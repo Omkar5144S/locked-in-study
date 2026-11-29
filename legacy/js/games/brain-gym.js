@@ -1,0 +1,161 @@
+/**
+ * js/games/brain-gym.js
+ * Shell for Brain Gym (structured Pomodoro break mind games) + Daily Challenge.
+ */
+(function () {
+  window.Games = window.Games || {};
+
+  const DAILY_KEY = 'lockedin_brain_daily';
+  const DAILY_STREAK_KEY = 'lockedin_brain_daily_streak';
+  const DAY_GAMES = ['memory', 'sudoku', 'memory', 'chess', 'nonogram', 'wordsearch', 'sudoku'];
+
+  let activeGameKey = null;
+  let activeModule = null;
+
+  const GAME_MAP = {
+    sudoku: { label: '🔢 Sudoku', key: 'sudoku' },
+    chess: { label: '♟️ Chess', key: 'chessPuzzle' },
+    memory: { label: '🃏 Memory', key: 'memoryMatch' },
+    nonogram: { label: '⬛ Nonogram', key: 'nonogram' },
+    wordsearch: { label: '🔤 Word Search', key: 'wordSearch' }
+  };
+
+  window.Games.seededRandom = function (seed) {
+    let s = parseInt(seed, 10) || 12345;
+    return function () {
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      return s / 4294967296;
+    };
+  };
+
+  function getTodayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function ensureDailyChallenge() {
+    const today = getTodayStr();
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null'); } catch (e) {}
+    if (!stored || stored.date !== today) {
+      const dow = new Date().getDay(); // 0=Sun..6=Sat
+      const game = DAY_GAMES[dow] || 'sudoku';
+      const seed = parseInt(today.replace(/-/g, ''), 10);
+      stored = { date: today, game, seed, completed: false };
+      localStorage.setItem(DAILY_KEY, JSON.stringify(stored));
+    }
+    return stored;
+  }
+
+  window.Games.completeDaily = function () {
+    const daily = ensureDailyChallenge();
+    if (!daily.completed) {
+      daily.completed = true;
+      localStorage.setItem(DAILY_KEY, JSON.stringify(daily));
+
+      let streak = { count: 0, lastDate: '' };
+      try { streak = JSON.parse(localStorage.getItem(DAILY_STREAK_KEY) || 'null') || streak; } catch (e) {}
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      streak.count = (streak.lastDate === yesterday) ? streak.count + 1 : 1;
+      streak.lastDate = daily.date;
+      localStorage.setItem(DAILY_STREAK_KEY, JSON.stringify(streak));
+
+      if (window.showToast) {
+        window.showToast(`🌟 Daily Challenge Complete! (${streak.count}d streak)`, 4200);
+      }
+    } else {
+      window.Games.notifySolved?.('Daily Challenge');
+    }
+  };
+
+  function mountGame(slug) {
+    const stage = document.getElementById('brain-gym-stage');
+    if (!stage) return;
+
+    if (activeModule && typeof activeModule.unmount === 'function') {
+      try { activeModule.unmount(); } catch (e) {}
+    }
+    activeModule = null;
+    activeGameKey = slug;
+
+    document.querySelectorAll('.brain-game-chip').forEach((btn) => {
+      const isAct = btn.getAttribute('data-game') === slug;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    });
+
+    if (slug === 'daily') {
+      const daily = ensureDailyChallenge();
+      const entry = GAME_MAP[daily.game];
+      const mod = entry ? window.Games[entry.key] : null;
+      if (!mod) return;
+      activeModule = mod;
+      mod.mount(stage, { seed: daily.seed, isDaily: true });
+      return;
+    }
+
+    const entry = GAME_MAP[slug];
+    const mod = entry ? window.Games[entry.key] : null;
+    if (!mod || typeof mod.mount !== 'function') {
+      stage.innerHTML = '<div class="empty-state">Pick a game to give your brain a break. 🧠</div>';
+      return;
+    }
+
+    activeModule = mod;
+    mod.mount(stage, {});
+  }
+
+  window.Games.notifySolved = function (gameName) {
+    const isBreak = window.StudyTimer && String(window.StudyTimer.mode).toUpperCase() === 'BREAK';
+    if (window.showToast) {
+      window.showToast(
+        isBreak
+          ? `🎉 ${gameName} solved! Back to focus when ready.`
+          : `🎉 ${gameName} solved!`,
+        4000
+      );
+    }
+  };
+
+  window.Games.initBrainGym = function () {
+    ensureDailyChallenge();
+
+    const chips = document.querySelectorAll('.brain-game-chip');
+    chips.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        mountGame(btn.getAttribute('data-game'));
+      });
+    });
+
+    const breakBtn = document.getElementById('btn-brain-quick-break');
+    if (breakBtn) {
+      breakBtn.addEventListener('click', () => {
+        if (window.StudyTimer) {
+          window.StudyTimer.mode = 'BREAK';
+          window.StudyTimer.totalSeconds = 5 * 60;
+          window.StudyTimer.secondsLeft = 5 * 60;
+          if (window.StudyTimer.updateModePill) window.StudyTimer.updateModePill();
+          if (window.StudyTimer.renderDisplay) window.StudyTimer.renderDisplay();
+          if (!window.StudyTimer.isRunning && window.StudyTimer.startTimer) {
+            window.StudyTimer.startTimer();
+          }
+        }
+        if (!activeGameKey) mountGame('sudoku');
+        if (window.showToast) window.showToast('☕ 5-min break started! Enjoy a quick puzzle.', 3200);
+      });
+    }
+
+    const suggestToggle = document.getElementById('brain-suggest-toggle');
+    if (suggestToggle) {
+      suggestToggle.checked = localStorage.getItem('lockedin_brain_suggest') !== 'false';
+      suggestToggle.addEventListener('change', () => {
+        localStorage.setItem('lockedin_brain_suggest', suggestToggle.checked ? 'true' : 'false');
+      });
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => window.Games.initBrainGym());
+  } else {
+    window.Games.initBrainGym();
+  }
+})();

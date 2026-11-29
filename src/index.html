@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0B0C0F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <link rel="manifest" href="manifest.json">
+  <title>LOCKED-IN — Dual-Feed Public Study Accountability</title>
+  <meta name="description" content="Hardcore public study accountability room with dual-feed WebRTC video, AI distraction detection, 25 meme sound triggers, and live leaderboards.">
+  <link rel="canonical" href="https://omkar5144s.github.io/locked-in-study/">
+  
+  <!-- Open Graph / Facebook / Discord / WhatsApp (Drop a 1200x630 app screenshot at assets/og-preview.png) -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://omkar5144s.github.io/locked-in-study/">
+  <meta property="og:title" content="LOCKED-IN — Extreme Study Accountability Room">
+  <meta property="og:description" content="Dual-feed video, AI phone detection, 25 meme sound triggers, Wall of Shame, and Pomodoro focus timers. Lock in with your peers right now!">
+  <meta property="og:image" content="https://omkar5144s.github.io/locked-in-study/assets/og-preview.png">
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LOCKED-IN — Extreme Study Accountability Room">
+  <meta name="twitter:description" content="Dual-feed video, AI phone detection, 25 meme sound triggers, Wall of Shame, and Pomodoro focus timers.">
+  <meta name="twitter:image" content="https://omkar5144s.github.io/locked-in-study/assets/og-preview.png">
+  <script>
+    (function() {
+      const t = localStorage.getItem('lockedin_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.style.colorScheme = (t === 'vibrant') ? 'light' : 'dark';
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+
+  <!-- Firebase Web SDK v10 (Compat CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="logo-area">
+      <span class="logo-icon">🔒</span>
+      <div>
+        <h2 class="app-title"><span class="app-title-text">LOCKED<span class="title-sub">-IN</span></span></h2>
+      </div>
+    </div>
+
+    <div class="room-meta-chips">
+      <span id="room-id-badge" class="chip-badge">Lobby</span>
+      <span id="room-count-badge" class="chip-badge live-active-badge">🟢 1 Active</span>
+      <span class="chip-badge privacy-chip" style="display:none;" title="Hardware kill-switches & Anti-Leak Dynamic Watermark active">🛡️ Anti-Leak Protected</span>
+      
+      <!-- Prominent Room Code & Share Bar (Always visible inside active room) -->
+      <div id="room-code-share-bar" class="room-code-share-bar hidden">
+        <div class="room-code-pill" id="active-room-code-pill">
+          <span class="room-code-prefix">ROOM CODE: </span><span class="room-code-hash">#</span><strong id="active-room-code-text">STUDY-492</strong>
+        </div>
+        <button type="button" id="btn-copy-room-code" class="btn-share-action" title="Copy 6-character room code">
+          <span>📋 Copy Code</span>
+        </button>
+        <button type="button" id="btn-copy-room-link" class="btn-share-action" title="Copy full invite link">
+          <span>🔗 Copy Link</span>
+        </button>
+      </div>
+
+      <button id="btn-copy-invite" class="btn-icon-label" style="display:none;" title="Copy shareable room link">
+        <span>🔗 Invite</span>
+      </button>
+      <button id="btn-leave-room-header" class="btn-icon-label" style="display:none; color:var(--apple-red); border-color:rgba(239, 68, 68, 0.4);" title="Leave current study room">
+        <span>🚪 Leave</span>
+      </button>
+    </div>
+
+    <div class="header-actions">
+      <!-- User Stats Pill (Points, Level, Streak, Coins) -->
+      <div class="header-stats-group">
+        <span id="user-points-badge" class="user-points-badge">150 pts</span>
+        <span id="user-gamification-pill" class="chip-badge gamification-pill" title="Level, Streak &amp; Coins">⭐ Lvl 1 | 🔥 1d | 🪙 50</span>
+        <span id="user-streak-badge" class="chip-badge" style="display:none;">🔥 1 Day</span>
+      </div>
+
+      <!-- Google Auth Button & Verified Profile Chip -->
+      <button type="button" id="btn-google-auth" class="btn-icon-label btn-auth" title="Sign in with Google to sync stats & verified badge">
+        <span id="auth-btn-icon">🌐</span> <span id="auth-btn-label">Sign in</span>
+      </button>
+      <div id="user-profile-chip" class="user-profile-chip hidden">
+        <span class="user-avatar-initial" id="header-avatar-initial">S</span>
+        <span class="user-callsign" id="header-user-callsign">Scholar</span>
+        <span class="user-verified-badge" title="Verified Scholar">✓ Verified</span>
+      </div>
+
+      <!-- Secondary Actions grouped behind More (⋯) dropdown on all breakpoints -->
+      <div class="header-more-wrap">
+        <button type="button" id="btn-header-more" class="btn-icon-label" aria-haspopup="true" aria-expanded="false" aria-label="More tools and settings">
+          <span>⋯ More</span>
+        </button>
+        <div id="header-more-dropdown" class="header-more-dropdown hidden" role="menu">
+          <button id="btn-open-shop" class="btn-icon-label" title="Store: Themes &amp; Peaceful Desk Pets" role="menuitem">
+            <span>🛍️ Store</span>
+          </button>
+          <button id="btn-open-doubts" class="btn-icon-label" title="Peer Doubt Board, AI Tutor &amp; Flashcards" role="menuitem">
+            <span>💡 Doubts</span>
+          </button>
+          <button id="btn-open-syllabus" class="btn-icon-label" title="JEE / NEET / Boards Syllabus &amp; PYQ Tracker" role="menuitem">
+            <span>📚 Syllabus</span>
+          </button>
+          <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Wall of Shame" role="menuitem">
+            <span>🏆 Boards</span>
+          </button>
+          <button id="btn-open-noise" class="btn-icon-label" title="Audio: 12 Soundscapes, YT Music &amp; Spotify" role="menuitem">
+            <span>🎧 Audio</span>
+          </button>
+          <button id="btn-open-settings" class="btn-icon-label" title="Settings" role="menuitem">
+            <span>⚙️ Settings</span>
+          </button>
+          <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / ⌘K)" aria-label="Command palette" role="menuitem">
+            <span>⌘K Quick Jump</span>
+          </button>
+        </div>
+      </div>
+      <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode" aria-label="Toggle immersive fullscreen">
+        <span>⛶ Immersive</span>
+      </button>
+      <button id="btn-toggle-theme" class="btn-icon-label" title="Switch Theme" aria-label="Switch theme">
+        <span id="theme-icon">☀️</span> <span id="theme-label">Vibrant</span>
+      </button>
+      <button type="button" id="btn-mobile-menu" class="btn-icon-label mobile-menu-btn" title="Open Menu" aria-label="Open menu">
+        <span>☰ Menu</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Compact Menu Drawer (<=768px) -->
+  <div id="mobile-menu-drawer" class="mobile-menu-drawer hidden">
+    <div class="mobile-menu-stats">
+      <span id="mobile-menu-points" class="chip-badge">150 pts</span>
+      <span id="mobile-menu-gamification" class="chip-badge gamification-pill">⭐ Lvl 1 | 🔥 1d | 🪙 50</span>
+    </div>
+    <div class="mobile-menu-grid">
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shop">🛍️ Store</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-doubts">💡 Doubts</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-syllabus">📚 Syllabus</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-leaderboard">🏆 Boards</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme">🎨 Theme</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">🎧 Audio</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings">⚙️ Settings</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       1. LOBBY VIEW (WELCOME & CONFIGURATION)
+       ========================================================= -->
+  <main id="lobby-view" class="lobby-container">
+    <!-- Smart Room Invite Banner (Appears when visiting via invite link) -->
+    <div id="invite-banner" class="invite-banner hidden">
+      <div class="invite-banner-content">
+        <span class="invite-icon">🚀</span>
+        <div>
+          <h4>Study Room Invitation</h4>
+          <p>You have been invited to <strong id="invite-room-name">focus-lobby-1</strong>. Do you want to join?</p>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="btn-accept-invite" class="btn-primary-action" style="padding:10px 18px; font-weight:700; border-radius:10px; cursor:pointer;">
+          Yes, Join Room ➔
+        </button>
+        <button type="button" id="btn-decline-invite" class="mod-btn" style="padding:10px 14px; border-radius:10px; cursor:pointer;">
+          No, Homepage
+        </button>
+      </div>
+    </div>
+
+    <div class="lobby-hero">
+      <h1>LOCKED-IN STUDY</h1>
+      <p>2-person &amp; group focus rooms with live video, timers, and accountability.</p>
+    </div>
+
+    <div class="lobby-form">
+      <div class="lobby-profile-row">
+        <div class="form-group">
+          <label for="input-display-name">Call-Sign</label>
+          <input type="text" id="input-display-name" class="form-input" placeholder="e.g. FocusScholar" maxlength="25">
+        </div>
+        <div class="form-group">
+          <label for="input-subject-goal">Study Goal</label>
+          <input type="text" id="input-subject-goal" class="form-input" placeholder="e.g. Organic Chemistry" maxlength="50">
+        </div>
+      </div>
+
+      <!-- Compact Exam Countdown, Daily Goal, Heatmap & Referral Strip -->
+      <div class="growth-bar">
+        <div class="growth-top-row">
+          <div class="growth-exam-meta">
+            <strong id="growth-exam-title">🎯 Target Exam</strong>
+            <span id="growth-exam-days" class="chip-badge" style="font-size:0.7rem; padding:2px 7px;">45d left</span>
+            <button type="button" id="btn-edit-exam-target" class="mod-btn" style="font-size:0.7rem; padding:2px 7px;" title="Edit Exam & Daily Goal">✏️ Goal</button>
+            <button type="button" id="student-profile-pill" class="mod-btn hidden" style="font-size:0.7rem; padding:2px 7px;" title="Change Class, Stream or Exam">🎓 Profile</button>
+          </div>
+          <div class="growth-actions-meta">
+            <button type="button" id="btn-buy-streak-freeze" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Buy Streak Freeze (100 Coins)"><span id="growth-freeze-count">0 ❄️</span> Freeze</button>
+            <button type="button" id="btn-copy-referral-link" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Invite friend for +50 Coins">🎁 Invite +50🪙</button>
+          </div>
+        </div>
+        <div id="growth-exam-editor" class="growth-exam-editor hidden">
+          <input type="text" id="input-exam-name" class="form-input" placeholder="Exam (e.g. JEE Main)" maxlength="28" style="padding:6px 10px; font-size:0.78rem;">
+          <input type="date" id="input-exam-date" class="form-input" style="padding:6px 10px; font-size:0.78rem;">
+          <input type="number" id="input-exam-goal" class="form-input" min="15" max="720" placeholder="Mins/day" style="padding:6px 10px; font-size:0.78rem; width:90px;">
+          <button type="button" id="btn-save-exam-target" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.76rem;">Save</button>
+        </div>
+        <div class="growth-progress-row">
+          <span id="growth-daily-text" aria-live="polite" style="font-size:0.72rem; color:var(--text-secondary);">0m / 120m today (0%)</span>
+          <div class="todo-progress-track" style="flex:1; margin:0; height:6px;">
+            <div id="growth-daily-fill" class="todo-progress-fill" style="width:0%;"></div>
+          </div>
+        </div>
+        <div id="growth-heatmap-grid" class="heatmap-grid" title="12-Week Study Consistency Heatmap"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Camera Mode</label>
+        <div class="mode-selector-grid">
+          <label class="mode-card">
+            <input type="radio" name="setup-mode" value="dual" checked>
+            <div class="mode-info">
+              <h4>🖥️ Cam + Screen</h4>
+              <p>Dual-feed PiP</p>
+            </div>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="setup-mode" value="single">
+            <div class="mode-info">
+              <h4>📱 Desk Cam</h4>
+              <p>Mobile / stand</p>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Start or Join a Study Room</label>
+        <div class="quick-lobby-grid">
+          <!-- Action 1: Create Study Room -->
+          <div class="quick-lobby-card">
+            <h4>🚀 Create Study Room</h4>
+            <p class="quick-lobby-sub">Generates a 6-char code (e.g. STUDY-492) &amp; shareable invite link.</p>
+            <input type="text" id="input-host-room-title" class="form-input" placeholder="Optional name (blank = auto code)" maxlength="24" style="margin-bottom:8px;">
+            <div style="display:flex; gap:6px; margin-bottom:10px;">
+              <select id="select-host-subject" class="form-input" style="flex:1;">
+                <option value="stem">🔬 STEM</option>
+                <option value="code">💻 Code</option>
+                <option value="med">🩺 Med</option>
+                <option value="law">📚 Law</option>
+                <option value="silent">🤫 Silent</option>
+              </select>
+            </div>
+            <div class="timer-preset-group" style="justify-content:space-between; margin-bottom:10px;">
+              <button type="button" class="preset-btn active host-timer-btn" data-focus="25" data-break="5">25/5m</button>
+              <button type="button" class="preset-btn host-timer-btn" data-focus="50" data-break="10">50/10m</button>
+              <button type="button" class="preset-btn host-timer-btn" data-focus="60" data-break="15">60/15m</button>
+              <button type="button" class="preset-btn host-timer-btn" data-focus="90" data-break="15">90/15m</button>
+            </div>
+            <button type="button" id="btn-create-host-room" class="btn-primary-action au-action-btn">🚀 Create Study Room</button>
+          </div>
+
+          <!-- Action 2: Join by Code -->
+          <div class="quick-lobby-card">
+            <h4>🔑 Join by Code</h4>
+            <p class="quick-lobby-sub">Enter your friend's room code or open their <code>?room=CODE</code> invite link.</p>
+            <div class="au-input-row" style="margin-bottom:8px;">
+              <input type="text" id="input-private-room" class="form-input au-code-input" placeholder="e.g. STUDY-492" maxlength="24">
+            </div>
+            <input type="password" id="input-private-passcode" class="form-input" placeholder="Passcode (optional)" style="margin-bottom:10px;">
+            <button type="button" id="btn-join-private" class="btn-primary-action btn-private-action au-action-btn">Join Room ➔</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <button type="button" id="btn-find-study-buddy" class="mod-btn" style="flex:1; padding:9px 12px; font-size:0.82rem; font-weight:600;">🤝 Find 1v1 Study Buddy</button>
+          <button type="button" id="btn-open-breathe" class="mod-btn" style="padding:9px 12px; font-size:0.82rem; font-weight:600;" title="4-7-8 Guided Breathing Reset">🌬️ 4-7-8 Breathe</button>
+        </div>
+      </div>
+
+      <!-- Active Public Lobbies (Secondary) -->
+      <div id="section-public-room" class="au-section">
+        <div class="au-browser-panel">
+          <div class="au-filter-bar">
+            <span class="au-label">Active Rooms:</span>
+            <div class="au-filter-chips">
+              <button type="button" class="filter-chip active" data-filter="all">All</button>
+              <button type="button" class="filter-chip" data-filter="stem">🔬 STEM</button>
+              <button type="button" class="filter-chip" data-filter="code">💻 Code</button>
+              <button type="button" class="filter-chip" data-filter="med">🩺 Med</button>
+              <button type="button" class="filter-chip" data-filter="silent">🤫 Silent</button>
+            </div>
+            <button type="button" class="refresh-pill au-refresh-btn" id="btn-refresh-rooms" title="Refresh room list" aria-label="Refresh room list">🔄</button>
+          </div>
+
+          <div class="au-room-list" id="public-room-list">
+            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:55%;"></div><div class="skeleton skeleton-line" style="width:35%;"></div></div>
+            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:65%;"></div><div class="skeleton skeleton-line" style="width:40%;"></div></div>
+            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:50%;"></div><div class="skeleton skeleton-line" style="width:30%;"></div></div>
+          </div>
+        </div>
+        <button type="button" id="btn-quick-join-public" class="btn-icon-label" style="width:100%; justify-content:center; margin-top:10px; padding:10px;">⚡ Enter Main Study Hall (24/7 Community)</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       2. STUDY ROOM VIEW (8-TILE VIDEO GRID)
+       ========================================================= -->
+  <main id="study-room-view" class="study-room-view hidden">
+    <!-- 5-Second Grace Warning Banner -->
+    <div id="grace-warning-banner" class="grace-warning-banner hidden">
+      <div class="banner-left">
+        <span class="banner-icon">⚠️</span>
+        <div>
+          <strong>GRACE COUNTDOWN ACTIVE:</strong>
+          <span id="grace-warning-reason">Distraction detected!</span>
+        </div>
+      </div>
+      <div class="banner-right" style="display:flex; align-items:center; gap:12px;">
+        <span class="countdown-box"><span id="grace-countdown-num" aria-live="polite">5</span>s</span>
+        <button id="btn-cancel-grace" class="btn-cancel-grace">False Alarm / Cancel</button>
+      </div>
+    </div>
+
+    <!-- 8-Person Mesh Grid -->
+    <section id="study-grid" class="study-grid">
+      <!-- Forensic Anti-Screenrecord Dynamic Watermark Overlay -->
+      <div id="study-watermark-overlay" class="watermark-overlay" aria-hidden="true"></div>
+
+      <!-- Local User Tile -->
+      <div id="local-user-tile" class="study-tile local-tile dual-feed">
+        <div class="video-container">
+          <!-- Main Feed (Screen share by default in dual-feed) -->
+          <video id="local-screen-video" autoplay playsinline muted class="main-video"></video>
+
+          <!-- Privacy Avatar Card (shown when camera is stopped) -->
+          <div id="local-avatar-card" class="tile-avatar-card hidden">
+            <div class="avatar-circle" id="local-avatar-initials">FS</div>
+            <span class="avatar-title" id="local-avatar-name">FocusScholar</span>
+            <span class="avatar-status">🔒 Camera Off (Privacy Mode)</span>
+          </div>
+
+          <!-- Picture-in-Picture Feed (Face/Desk Camera) -->
+          <div id="local-pip-wrapper" class="pip-overlay" title="Click to swap Camera and Screen feeds">
+            <video id="local-cam-video" autoplay playsinline muted class="pip-video"></video>
+            <div class="pip-swap-hint">Swap</div>
+          </div>
+        </div>
+
+        <!-- Local Tile HUD -->
+        <div class="tile-hud">
+          <div class="hud-top">
+            <span id="local-user-name" class="user-badge">You</span>
+            <span id="local-subject-goal" class="subject-badge" style="pointer-events:auto; cursor:pointer;" title="Tap to cycle status">Deep Focus</span>
+            <span id="local-listening-badge" class="listening-badge hidden">🎧 Brown Noise</span>
+            <span class="points-pill">Active</span>
+            <button id="btn-cycle-filter" class="mod-btn" style="pointer-events:auto;" title="Cycle Camera Background / Privacy Filter">🎭 Filter: Off</button>
+            <button id="btn-pip-swap" class="mod-btn" style="pointer-events:auto;" title="Swap PiP feeds">🔄 Swap</button>
+          </div>
+          <div class="hud-bottom">
+            <div class="boss-timer-wrap" title="Focus Boss HP — drains as you stay locked in">
+              <div class="boss-ring-box">
+                <svg class="boss-ring-svg" viewBox="0 0 44 44">
+                  <circle class="boss-ring-bg" cx="22" cy="22" r="18"></circle>
+                  <circle id="boss-ring-progress" class="boss-ring-progress" cx="22" cy="22" r="18"></circle>
+                </svg>
+                <span id="boss-ring-hp" class="boss-ring-hp">100%</span>
+              </div>
+              <div id="local-timer-display" class="timer-display" aria-live="polite">25:00</div>
+            </div>
+            <span class="status-pill status-locked">LOCKED IN</span>
+            <span id="local-hand-indicator" class="hand-indicator hidden">✋ Hand Raised</span>
+          </div>
+          <div id="study-pet-hud" class="study-pet-hud studying" title="Your Peaceful Desk Pet">
+            <span class="pet-icon">🐱</span> <span class="pet-name">Pixel Cat</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Remote peer tiles (1-7) injected dynamically here -->
+    </section>
+
+    <!-- Bottom Timer & Audio Dock (Zoom Style) -->
+    <footer class="timer-dock">
+      <div class="timer-preset-group">
+        <button class="preset-btn active" data-focus="25" data-break="5">25 / 5m</button>
+        <button class="preset-btn" data-focus="50" data-break="10">50 / 10m</button>
+        <button class="preset-btn" data-focus="60" data-break="15">60 / 15m</button>
+        <button class="preset-btn" data-focus="90" data-break="15">90 / 15m</button>
+      </div>
+
+      <div class="timer-main-action">
+        <button id="timer-start-btn" class="btn-timer btn-play">▶️ Start Focus</button>
+        <button id="timer-reset-btn" class="btn-timer btn-reset">↺ Reset</button>
+      </div>
+
+      <div class="mic-voice-controls">
+        <button id="toggle-mic-btn" class="control-btn mic-muted" title="Mute/Unmute Mic (M)">
+          <span>🎤 Mic</span>
+        </button>
+        <button id="toggle-cam-btn" class="control-btn cam-active" title="Camera Privacy (Stop/Start Video)">
+          <span>📹 Cam</span>
+        </button>
+        <button id="toggle-screen-btn" class="control-btn" title="Screen Share (Share/Stop Sharing Screen)">
+          <span>🖥️ Share Screen</span>
+        </button>
+        <button id="dock-noise-btn" class="control-btn" title="Audio: 12 Soundscapes &amp; Study Music">
+          <span>🎧 Audio</span>
+        </button>
+        <button id="dock-room-btn" class="control-btn" title="Open Room Chat &amp; To-Do">
+          <span aria-live="polite">💬 Room<span id="room-unread-dot" class="room-unread-dot hidden"></span></span>
+        </button>
+        <button id="raise-hand-btn" class="control-btn" title="Ask a study doubt">
+          <span>✋ Raise Hand</span>
+        </button>
+        <button id="toggle-tab-blocker-btn" class="control-btn tab-blocker-active" title="Toggle Tab-Switch Blocker (8s Grace Countdown)">
+          <span id="tab-blocker-label">🛡️ Tab Guard: ON</span>
+        </button>
+        <button id="btn-leave-room-dock" class="control-btn control-btn-leave" title="Leave Study Session">
+          <span>🚪 Leave</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Tabbed Room Drawer (Chat & To-Do) -->
+    <aside id="room-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
+      <div class="drawer-header">
+        <h3>💬 Study Room</h3>
+        <button id="btn-close-room-drawer" class="drawer-close-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="room-drawer-tabs">
+        <button type="button" class="room-drawer-tab-btn active" data-roomtab="chat">💬 Chat</button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="todo">✅ To-Do <span id="todo-progress-count" aria-live="polite" class="chip-badge" style="font-size:0.7rem; padding:1px 6px; margin-left:4px;">0/0</span></button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="duel">⚔️ Duel</button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="notes">📝 Notes</button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="brain">🧠 Brain Gym</button>
+      </div>
+
+      <!-- Tab 1: Real-Time Room Chat -->
+      <div id="room-tab-chat" class="drawer-body" style="display:flex; flex-direction:column; height:calc(100% - 120px);">
+        <div id="room-chat-messages" class="room-chat-messages">
+          <div class="empty-state">No messages yet. Say hi or share a quick status!</div>
+        </div>
+        <div style="margin-top:auto; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+          <div class="chat-quick-chips">
+            <button type="button" class="chat-chip-btn" data-msg="🔥 Locked In">🔥 Locked In</button>
+            <button type="button" class="chat-chip-btn" data-msg="☕ Break?">☕ Break?</button>
+            <button type="button" class="chat-chip-btn" data-msg="❓ Doubt">❓ Doubt</button>
+            <button type="button" class="chat-chip-btn" data-msg="👏 GG">👏 GG</button>
+          </div>
+          <div class="todo-input-row" style="margin-bottom:0;">
+            <input type="text" id="room-chat-input" class="form-input" placeholder="Message room (max 200 chars)..." maxlength="200" style="padding:9px 12px; font-size:0.84rem; border-radius:10px;" />
+            <button type="button" id="btn-send-room-chat" class="btn-timer btn-play" style="padding:6px 14px; font-size:0.82rem; border-radius:10px;">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Session To-Do -->
+      <div id="room-tab-todo" class="drawer-body hidden">
+        <div class="todo-progress-track">
+          <div id="todo-progress-bar-fill" class="todo-progress-fill"></div>
+        </div>
+        <div class="todo-input-row">
+          <input type="text" id="todo-input" class="form-input" placeholder="Add focus task... (Press Enter)" maxlength="60" style="padding:9px 12px; font-size:0.84rem; border-radius:10px;" />
+          <button type="button" id="btn-add-todo" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.82rem; border-radius:10px;">+ Add</button>
+        </div>
+        <ul id="todo-list" class="todo-list"></ul>
+        <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+          <button type="button" id="btn-clear-done-todos" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;">🧹 Clear Completed</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: 1v1 Accountability Focus Duel -->
+      <div id="room-tab-duel" class="drawer-body hidden">
+        <div class="duel-card">
+          <h4 style="margin:0 0 6px 0; font-size:0.95rem;">⚔️ Accountability Focus Duel</h4>
+          <p style="font-size:0.78rem; color:var(--text-secondary); margin:0 0 12px 0;">Wager Coins on finishing this Pomodoro with <strong>0 Tab Guard strikes</strong>. Win <strong>2×</strong> your wager!</p>
+          <div id="duel-setup-box" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="25" style="flex:1; padding:8px 10px; font-size:0.8rem;">⚔️ Wager 25 🪙</button>
+            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="50" style="flex:1; padding:8px 10px; font-size:0.8rem;">⚔️ Wager 50 🪙</button>
+            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="100" style="flex:1; padding:8px 10px; font-size:0.8rem;">🔥 Wager 100 🪙</button>
+          </div>
+          <div id="duel-active-box" class="hidden" style="margin-top:10px; padding:10px; border-radius:10px; background:rgba(48,209,88,0.1); border:1px solid rgba(48,209,88,0.35);">
+            <div style="font-size:0.82rem; font-weight:700; color:#30d158;">⚡ Duel Active: <span id="duel-active-wager">25 🪙 → Win 50 🪙</span></div>
+            <button type="button" id="btn-forfeit-duel" class="mod-btn" style="margin-top:8px; font-size:0.74rem; padding:4px 10px;">🏳️ Forfeit Duel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Session Scratchpad Notes -->
+      <div id="room-tab-notes" class="drawer-body hidden" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:0.85rem;">📝 Quick Study Scratchpad</strong>
+          <span id="scratchpad-char-count" style="font-size:0.72rem; color:var(--text-muted);">0 chars</span>
+        </div>
+        <textarea id="room-scratchpad-input" class="form-input" style="min-height:240px; flex:1; resize:vertical; font-size:0.84rem; line-height:1.5;" placeholder="Jot down formulas, key derivations, mistakes, or quick revision points (auto-saved)..."></textarea>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" id="btn-copy-scratchpad" class="mod-btn" style="font-size:0.76rem; padding:5px 10px;">📋 Copy</button>
+          <button type="button" id="btn-download-scratchpad" class="mod-btn" style="font-size:0.76rem; padding:5px 10px;">⬇️ Export .txt</button>
+        </div>
+      </div>
+
+      <!-- Tab 5: Brain Gym (Structured Study Break Mind Games) -->
+      <div id="room-tab-brain" class="drawer-body hidden">
+        <div class="brain-selector-row">
+          <button type="button" class="filter-chip brain-game-chip brain-daily-chip" data-game="daily" aria-pressed="false">🌟 Daily</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="sudoku" aria-pressed="false">🔢 Sudoku</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="chess" aria-pressed="false">♟️ Chess</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="memory" aria-pressed="false">🃏 Memory</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="nonogram" aria-pressed="false">⬛ Nonogram</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="wordsearch" aria-pressed="false">🔤 Word Search</button>
+        </div>
+        <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+          <button type="button" id="btn-brain-quick-break" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;" aria-label="Start a 5 minute break with a puzzle">⏱️ Take a 5-min break + puzzle</button>
+        </div>
+        <div id="brain-gym-stage" class="brain-gym-stage">
+          <div class="empty-state">Pick a game to give your brain a break. 🧠</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- =========================================================
+       3. LEADERBOARD & WALL OF SHAME DRAWER
+       ========================================================= -->
+  <aside id="leaderboard-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
+    <div class="drawer-header">
+      <h3>Study Accountability Boards</h3>
+      <button id="btn-close-leaderboard" class="drawer-close-btn" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="board-tab-switcher">
+      <button class="board-tab-btn active" data-target="grinders">🏆 Top Grinders</button>
+      <button class="board-tab-btn" data-target="shame">🤡 Wall of Shame</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Top Grinders Board -->
+      <div id="tab-grinders">
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Student</th>
+              <th>Clean Time</th>
+              <th>Points</th>
+            </tr>
+          </thead>
+          <tbody id="grinders-list-body">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Wall of Shame Board -->
+      <div id="tab-shame" class="hidden">
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Slacker</th>
+              <th>Shame Count</th>
+              <th>Penalty</th>
+            </tr>
+          </thead>
+          <tbody id="shame-list-body">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       4. ADMIN SOUNDBOARD STUDIO MODAL
+       ========================================================= -->
+  <div id="admin-studio-modal" class="modal-backdrop hidden">
+    <div class="modal-window" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="settings-modal-title" style="user-select:none;">⚙️ Settings</h3>
+        <button id="btn-close-admin" class="drawer-close-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- App Settings Overview -->
+        <div class="settings-overview-box" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px 16px; margin-bottom:16px; display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <strong style="font-size:0.95rem;">Account &amp; Cloud Sync</strong>
+              <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Cloud Sync Active • Persistent Login Enabled</div>
+            </div>
+            <span id="settings-cloud-status-pill" class="pill-online" style="font-size:0.75rem;">Cloud Ready</span>
+          </div>
+          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <div>
+              <strong style="font-size:0.88rem;">🎭 Virtual Background &amp; Filter</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Blur or replace your background (green-screen AI)</div>
+            </div>
+            <select id="video-filter-select" class="form-input" style="width:auto; min-width:165px; padding:6px 10px; font-size:0.84rem;">
+              <option value="none" selected>Off (Raw Cam)</option>
+              <option value="bg-blur">🌫️ Background Blur</option>
+              <option value="bg-library">📚 Cozy Library</option>
+              <option value="bg-cafe">☕ Rainy Cafe</option>
+              <option value="bg-aurora">🌌 Nordic Aurora</option>
+              <option value="bg-minimal">🪨 Minimal Studio</option>
+              <option value="bg-custom">🖼️ Custom Photo</option>
+              <option value="privacy-blur">🫧 Soft Privacy Blur</option>
+              <option value="bg-dim">🌑 Dark Vignette</option>
+              <option value="bw">🎬 Monochrome</option>
+            </select>
+          </label>
+          <div id="custom-bg-upload-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:6px;">
+            <span style="font-size:0.76rem; color:var(--text-muted);">Custom Background Image:</span>
+            <label class="mod-btn" style="cursor:pointer; font-size:0.76rem; padding:5px 10px;">
+              📁 Upload Photo
+              <input type="file" id="custom-bg-file-input" accept="image/*" style="display:none;">
+            </label>
+          </div>
+          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <div>
+              <strong style="font-size:0.88rem;">🎥 Video Quality</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Applies live without reconnecting the call</div>
+            </div>
+            <select id="video-quality-select" class="form-input" style="width:auto; min-width:155px; padding:6px 10px; font-size:0.84rem;">
+              <option value="auto" selected>Auto (Adaptive)</option>
+              <option value="1080p60">1080p 60fps</option>
+              <option value="720p60">720p 60fps</option>
+              <option value="540p">540p</option>
+              <option value="480p">480p</option>
+              <option value="360p">360p</option>
+            </select>
+          </label>
+          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <div>
+              <strong style="font-size:0.88rem;">🔋 Battery Saver Mode</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Caps video at 480p @ 12fps to prevent phone overheating</div>
+            </div>
+            <input type="checkbox" id="battery-saver-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+          </label>
+          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <div>
+              <strong style="font-size:0.88rem;">🔊 Tactile UI Sounds &amp; Haptics</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Subtle click chimes &amp; phone vibration feedback</div>
+            </div>
+            <input type="checkbox" id="ui-sfx-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
+          </label>
+          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <div>
+              <strong style="font-size:0.88rem;">🧠 Suggest Brain Gym During Breaks</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Show a gentle puzzle suggestion when Pomodoro break starts</div>
+            </div>
+            <input type="checkbox" id="brain-suggest-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
+          </label>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <button type="button" id="btn-export-profile" class="mod-btn" style="font-size:0.76rem;">📤 Export Profile</button>
+            <label class="mod-btn" style="font-size:0.76rem; cursor:pointer; display:inline-flex; align-items:center;">
+              📥 Import Profile
+              <input type="file" id="input-import-profile" accept="application/json" style="display:none;">
+            </label>
+            <button type="button" id="btn-generate-og" class="mod-btn" style="font-size:0.76rem;">📸 OG Preview</button>
+          </div>
+        </div>
+        <!-- Admin PIN Authentication (Hidden by default; revealed via ?admin=true or Ctrl+Shift+A) -->
+        <div id="admin-auth-view" class="admin-auth-box hidden" style="display:none;">
+          <h3>Admin Studio Access</h3>
+          <p>Protected studio for custom meme sound triggers. Enter your private passcode to manage triggers.</p>
+          
+          <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:16px; margin-bottom:14px;">
+            <div style="display:flex; gap:8px; justify-content:center; align-items:center;">
+              <div style="position:relative; width:180px;">
+                <input type="password" id="admin-pin-input" class="form-input" style="width:100%; text-align:center; padding-right:34px;" placeholder="Enter Passcode">
+                <button type="button" id="btn-toggle-pin-visibility" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:1rem;" title="Show/Hide Passcode">👁️</button>
+              </div>
+              <button id="admin-unlock-btn" class="btn-timer btn-play">Unlock</button>
+            </div>
+            <div id="admin-pin-feedback" style="font-size:0.8rem; margin-top:8px; min-height:1.2rem; color:var(--apple-red);"></div>
+          </div>
+        </div>
+
+        <!-- Unlocked Admin Content -->
+        <div id="admin-content-view" class="hidden" style="display:none;">
+          <div class="firebase-config-section">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <h3 style="margin:0;">Admin Soundboard Controls</h3>
+                <small style="color:var(--text-muted);">Broadcast, export, or restore your 25 custom sound slots.</small>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="btn-broadcast-soundboard" class="btn-timer btn-play" style="background:var(--apple-purple); color:#fff; font-size:0.8rem; padding:6px 12px; border-radius:8px;" title="Push your custom soundboard to all members in current room">📡 Broadcast Sounds to Room</button>
+                <button type="button" id="btn-export-soundboard" class="mod-btn" title="Download JSON backup of your sound slots">💾 Export Backup</button>
+                <label class="mod-btn" style="cursor:pointer; display:inline-flex; align-items:center;" title="Restore soundboard from backup">
+                  📥 Import Backup
+                  <input type="file" id="input-import-soundboard" accept=".json" style="display:none;">
+                </label>
+                <button id="btn-change-pin" class="mod-btn">Change Passcode</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Soundboard Studio Header -->
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h4>All 25 Distraction Triggers</h4>
+            <input type="text" id="search-soundboard-triggers" class="form-input" style="width:240px; padding:6px 10px;" placeholder="Search triggers...">
+          </div>
+
+          <!-- 25 Trigger Cards Grid -->
+          <div id="soundboard-cards-container" class="soundboard-grid">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       5. AUDIO DRAWER: 12 SOUNDSCAPES + STUDY MUSIC SEARCH
+       ========================================================= -->
+  <div id="study-noise-modal" class="modal-backdrop hidden">
+    <div class="modal-window" style="max-width:560px;" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3>🎧 Focus Audio &amp; Study Music</h3>
+        <button id="btn-close-noise" class="drawer-close-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="board-tab-switcher" style="margin:0 16px;">
+        <button type="button" class="audio-tab-btn active" data-audiotab="soundscapes">🎧 Soundscapes</button>
+        <button type="button" class="audio-tab-btn" data-audiotab="music">🎵 YT / YT Music</button>
+        <button type="button" class="audio-tab-btn" data-audiotab="spotify">🟢 Spotify</button>
+      </div>
+
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+        <!-- Tab 1: 12 Pure Web Audio Soundscapes -->
+        <div id="audio-tab-soundscapes" class="noise-panel-box">
+          <p style="font-size:0.75rem; color:var(--text-muted); margin:0 0 6px 0;">12 pure Web Audio soundscapes. Zero external MP3s.</p>
+
+          <div class="soundscape-group-label">Noise</div>
+          <div class="noise-buttons-grid">
+            <button type="button" class="btn-noise-preset" data-noise="white">⬜ White Noise</button>
+            <button type="button" class="btn-noise-preset" data-noise="pink">🌸 Pink Noise</button>
+            <button type="button" class="btn-noise-preset" data-noise="brown">🟫 Deep Brown (40Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="green">🌿 Green Noise</button>
+          </div>
+
+          <div class="soundscape-group-label">Binaural Beats</div>
+          <div class="noise-buttons-grid">
+            <button type="button" class="btn-noise-preset" data-noise="delta">😴 Delta (2Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="theta">🧘 Theta (6Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="alpha">🌊 Alpha (10Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="beta">⚡ Beta (18Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="gamma">🧠 Gamma (40Hz)</button>
+          </div>
+
+          <div class="soundscape-group-label">Ambient</div>
+          <div class="noise-buttons-grid">
+            <button type="button" class="btn-noise-preset" data-noise="rain">🌧️ Soft Rain</button>
+            <button type="button" class="btn-noise-preset" data-noise="fireplace">🔥 Fireplace Crackle</button>
+            <button type="button" class="btn-noise-preset" data-noise="wind">🌬️ Midnight Wind</button>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:0.75rem;">Volume:</span>
+              <input type="range" id="noise-volume-slider" min="0" max="100" value="50" style="width:110px;">
+            </div>
+            <button type="button" id="btn-stop-noise" class="btn-timer btn-reset" style="padding:4px 12px; font-size:0.75rem;">⏹️ Stop Soundscape</button>
+          </div>
+          <!-- Multi-Layer Soundscapes Mixer -->
+          <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+            <strong style="font-size:0.78rem; color:var(--text-secondary); display:block; margin-bottom:6px;">🎛️ Layer Mixer (Blend Multiple Sounds)</strong>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+              <label style="font-size:0.72rem; color:var(--text-muted);">🌧️ Rain <input type="range" class="mixer-layer-slider" data-layer="rain" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+              <label style="font-size:0.72rem; color:var(--text-muted);">🟤 Brown <input type="range" class="mixer-layer-slider" data-layer="brown" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+              <label style="font-size:0.72rem; color:var(--text-muted);">🌊 Alpha <input type="range" class="mixer-layer-slider" data-layer="alpha" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Zero-Key YouTube & YT Music Search / Direct URL -->
+        <div id="audio-tab-music" class="noise-panel-box hidden">
+          <h4 style="margin-bottom:4px;">🎵 YouTube &amp; YT Music</h4>
+          <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;">
+            Search any song/mix or paste a YouTube / YT Music link. Syncs <code>🎵 Now Playing</code> to your tile.
+          </p>
+          <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="text" id="input-custom-track" class="form-input" placeholder="Search song/mix or paste YT Music link..." style="flex:1;">
+            <button type="button" id="btn-set-custom-track" class="btn-primary-action" style="padding:8px 14px; font-size:0.84rem;">Play</button>
+          </div>
+          <div class="chat-quick-chips" style="margin-bottom:10px;">
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="lofi hip hop radio beats to relax/study to">🎧 Lofi Girl</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="classical music for studying concentration">🎹 Classical</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="indian lofi study mix">🇮🇳 Indian Lofi</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="rainy jazz coffee shop ambience">☕ Jazz Cafe</button>
+          </div>
+          <div id="yt-player-wrapper" class="hidden" style="margin-bottom:10px; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#000;">
+            <div id="yt-player-container" style="width:100%; height:180px;"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btn-yt-play-pause" class="mod-btn">⏯️ Play/Pause</button>
+              <button type="button" id="btn-yt-next" class="mod-btn">⏭️ Next</button>
+              <button type="button" id="btn-clear-track" class="btn-timer btn-reset" style="padding:6px 10px; font-size:0.78rem;">Clear</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="font-size:0.75rem;">Vol:</span>
+              <input type="range" id="yt-volume-slider" min="0" max="100" value="60" style="width:90px;">
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Free Spotify Embeds (Zero API Key) -->
+        <div id="audio-tab-spotify" class="noise-panel-box hidden">
+          <h4 style="margin-bottom:4px;">🟢 Spotify Study Player</h4>
+          <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;">
+            Pick a curated study playlist or paste any Spotify track/playlist link.
+          </p>
+          <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="text" id="input-spotify-url" class="form-input" placeholder="Paste open.spotify.com/playlist/... or track link" style="flex:1;">
+            <button type="button" id="btn-load-spotify" class="btn-primary-action" style="padding:8px 14px; font-size:0.84rem;">Load</button>
+          </div>
+          <div class="chat-quick-chips" style="margin-bottom:10px;">
+            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn" data-label="Spotify: Lofi Beats">☕ Lofi Beats</button>
+            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DWZeKCadgRdKQ" data-label="Spotify: Deep Focus">🎹 Deep Focus</button>
+            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DX9sIqqvKsjG8" data-label="Spotify: Instrumental">🧠 Instrumental</button>
+            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO" data-label="Spotify: Peaceful Piano">🌧️ Peaceful Piano</button>
+          </div>
+          <div id="spotify-embed-wrapper" class="hidden" style="margin-bottom:10px; border-radius:12px; overflow:hidden; border:1px solid rgba(255,255,255,0.1);">
+            <iframe id="spotify-embed-iframe" style="border-radius:12px; display:block;" src="about:blank" width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+          </div>
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="button" id="btn-clear-spotify" class="btn-timer btn-reset" style="padding:6px 12px; font-size:0.78rem;">⏹️ Close Spotify</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       5. STORE MODAL (THEMES & PEACEFUL DESK PETS)
+       ========================================================= -->
+  <div id="coin-shop-modal" class="modal hidden">
+    <div class="modal-backdrop" id="coin-shop-backdrop"></div>
+    <div class="modal-card" style="max-width:620px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.4rem;">🛍️</span>
+          <div>
+            <h3>Scholar Store</h3>
+            <small style="color:var(--text-muted);">Earn +1 Coin/focus min &amp; +15 Bonus per clean Pomodoro.</small>
+          </div>
+        </div>
+        <button id="btn-close-shop" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="shop-balance-bar">
+        <span>Your Balance:</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <strong id="shop-user-coins" style="color:var(--apple-amber); font-size:1.1rem;">🪙 50 Coins</strong>
+          <button type="button" id="btn-refresh-store" class="mod-btn" style="padding:4px 10px; font-size:0.76rem; min-height:28px;" title="Refresh Store &amp; Sync Balance">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <div class="store-daily-bar">
+        <div>
+          <strong style="font-size:0.86rem;">🎁 Daily Sign-In Bonus</strong>
+          <div style="font-size:0.74rem; color:var(--text-muted);">Claim +25 free coins once every day</div>
+        </div>
+        <button type="button" id="btn-claim-daily-bonus" class="btn-primary-action" style="padding:6px 14px; font-size:0.8rem; min-height:32px;">Claim +25 🪙</button>
+      </div>
+
+      <div class="shop-tabs">
+        <button type="button" class="shop-tab-btn active" data-tab="themes">🎨 Themes (8)</button>
+        <button type="button" class="shop-tab-btn" data-tab="pets">🐾 Pets (5)</button>
+        <button type="button" class="shop-tab-btn" data-tab="special">✨ Special</button>
+      </div>
+
+      <div class="shop-tab-content active" id="shop-tab-themes">
+        <div class="shop-grid">
+          <div class="shop-card" data-item="obsidian" data-cost="0" data-type="themes">
+            <div class="shop-item-preview" style="background:#0B0C0F; color:#30d158; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:6px;">🌑 Obsidian</div>
+            <h4>Obsidian Dark</h4>
+            <p>Crisp dark slate workspace.</p>
+            <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="obsidian" data-type="themes">Equipped</button></div>
+          </div>
+          <div class="shop-card" data-item="paper" data-cost="0" data-type="themes">
+            <div class="shop-item-preview" style="background:#f8fafc; color:#059669; border:1px solid #cbd5e1; border-radius:8px; padding:6px;">📄 Paper</div>
+            <h4>Paper Light</h4>
+            <p>Clean daylight study paper.</p>
+            <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="paper" data-type="themes">Equip</button></div>
+          </div>
+          <div class="shop-card" data-item="midnight-rain" data-cost="100" data-type="themes">
+            <div class="shop-item-preview" style="background:#070b14; color:#38bdf8; border:1px solid rgba(56,189,248,0.3); border-radius:8px; padding:6px;">🌧️ Midnight</div>
+            <h4>Midnight Rain</h4>
+            <p>Deep slate &amp; rain cyan.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="midnight-rain" data-type="themes" data-cost="100">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="warm-lamp" data-cost="150" data-type="themes">
+            <div class="shop-item-preview" style="background:#120e0a; color:#f59e0b; border:1px solid rgba(245,158,11,0.3); border-radius:8px; padding:6px;">🛋️ Desk Lamp</div>
+            <h4>Warm Desk Lamp</h4>
+            <p>Cozy amber late-night glow.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="warm-lamp" data-type="themes" data-cost="150">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="matcha-zen" data-cost="200" data-type="themes">
+            <div class="shop-item-preview" style="background:#0b110d; color:#6ee7b7; border:1px solid rgba(110,231,183,0.3); border-radius:8px; padding:6px;">🍵 Matcha</div>
+            <h4>Matcha Zen</h4>
+            <p>Calm botanical green focus.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 200c</span><button type="button" class="shop-action-btn buy-btn" data-id="matcha-zen" data-type="themes" data-cost="200">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="cyber-glass" data-cost="300" data-type="themes">
+            <div class="shop-item-preview" style="background:#090614; color:#e879f9; border:1px solid rgba(232,121,249,0.3); border-radius:8px; padding:6px;">🌆 Cyber</div>
+            <h4>Cyber Glass</h4>
+            <p>Violet neon glass aesthetics.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="cyber-glass" data-type="themes" data-cost="300">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="nordic-frost" data-cost="350" data-type="themes">
+            <div class="shop-item-preview" style="background:#0c1319; color:#67e8f9; border:1px solid rgba(103,232,249,0.3); border-radius:8px; padding:6px;">❄️ Nordic</div>
+            <h4>Nordic Frost</h4>
+            <p>Crisp arctic slate palette.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 350c</span><button type="button" class="shop-action-btn buy-btn" data-id="nordic-frost" data-type="themes" data-cost="350">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="crimson-night" data-cost="400" data-type="themes">
+            <div class="shop-item-preview" style="background:#12090b; color:#fb7185; border:1px solid rgba(251,113,133,0.3); border-radius:8px; padding:6px;">🌹 Crimson</div>
+            <h4>Crimson Night</h4>
+            <p>High-contrast ruby focus.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 400c</span><button type="button" class="shop-action-btn buy-btn" data-id="crimson-night" data-type="themes" data-cost="400">Buy</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="shop-tab-content hidden" id="shop-tab-pets">
+        <div class="shop-grid">
+          <div class="shop-card" data-item="cat" data-cost="0" data-type="pets">
+            <div class="shop-item-preview">🐱</div>
+            <h4>Pixel Cat</h4>
+            <p>Calm breathing desk companion.</p>
+            <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="cat" data-type="pets">Equipped</button></div>
+          </div>
+          <div class="shop-card" data-item="shiba" data-cost="150" data-type="pets">
+            <div class="shop-item-preview">🐕</div>
+            <h4>Study Shiba</h4>
+            <p>Loyal focus buddy on your tile.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="shiba" data-type="pets" data-cost="150">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="owl" data-cost="300" data-type="pets">
+            <div class="shop-item-preview">🦉</div>
+            <h4>Night Owl</h4>
+            <p>Steady nocturnal study guard.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="owl" data-type="pets" data-cost="300">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="bonsai" data-cost="500" data-type="pets">
+            <div class="shop-item-preview">🪴</div>
+            <h4>Bonsai Spirit</h4>
+            <p>Serene zen desk spirit.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 500c</span><button type="button" class="shop-action-btn buy-btn" data-id="bonsai" data-type="pets" data-cost="500">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="fox" data-cost="800" data-type="pets">
+            <div class="shop-item-preview">🦊</div>
+            <h4>Astro Fox</h4>
+            <p>Cosmic deep-work companion.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 800c</span><button type="button" class="shop-action-btn buy-btn" data-id="fox" data-type="pets" data-cost="800">Buy</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="shop-tab-content hidden" id="shop-tab-special">
+        <div class="shop-grid">
+          <div class="shop-card" data-item="neon" data-cost="100" data-type="frames">
+            <div class="shop-item-preview" style="border:2px solid #06b6d4; border-radius:10px; padding:6px;">🩵 Neon Cyan</div>
+            <h4>Neon Cyan Frame</h4>
+            <p>Glowing cyan border on your tile.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="neon" data-type="frames" data-cost="100">Buy</button></div>
+          </div>
+          <div class="shop-card" data-item="gold" data-cost="100" data-type="frames">
+            <div class="shop-item-preview" style="border:2px solid #f59e0b; border-radius:10px; padding:6px;">💛 Gold Aura</div>
+            <h4>Scholar Gold Aura</h4>
+            <p>Radiant gold focus master frame.</p>
+            <div class="shop-card-footer"><span class="shop-cost">🪙 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="gold" data-type="frames" data-cost="100">Buy</button></div>
+          </div>
+          <div class="shop-card" style="opacity:0.75; border-style:dashed;">
+            <div class="shop-item-preview">✨</div>
+            <h4>Seasonal Drops</h4>
+            <p>Exclusive study badges &amp; companions arriving soon.</p>
+            <div class="shop-card-footer"><span class="shop-cost">Coming Soon</span><button type="button" class="shop-action-btn owned-btn" disabled>Locked</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       6. PEER DOUBT BOARD & BYOK GEMINI AI TUTOR DRAWER
+       ========================================================= -->
+  <aside id="doubt-board-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
+    <div class="drawer-header">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:1.3rem;">💡</span>
+        <div>
+          <h3>Study Doubt Board</h3>
+          <small style="color:var(--text-muted);">Ask peers for help (+50 coin bounty) or query your Gemini AI Tutor.</small>
+        </div>
+      </div>
+      <button id="btn-close-doubts" class="drawer-close-btn" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="board-tab-switcher">
+      <button type="button" class="doubt-tab-btn active" data-tab="peer">👥 Community Doubts</button>
+      <button type="button" class="doubt-tab-btn" data-tab="ai">🤖 Ask Gemini AI Tutor</button>
+      <button type="button" class="doubt-tab-btn" data-tab="flashcards">🗂️ Flashcards</button>
+    </div>
+
+    <!-- Community Doubts Tab -->
+    <div class="doubt-tab-view active" id="doubt-tab-peer">
+      <!-- Create Doubt Trigger / Form -->
+      <div class="doubt-post-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:0.9rem;">Ask the Study Hall</strong>
+          <span class="chip-badge" style="font-size:0.75rem;">🪙 Cost: 20 Coins</span>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <input type="text" id="doubt-subject-input" class="form-input" placeholder="Subject / Topic (e.g. Calculus Derivatives, Physics Optics)" maxlength="50">
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <textarea id="doubt-question-input" class="form-input" style="height:70px; resize:vertical;" placeholder="Describe your doubt or problem in detail..."></textarea>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <label style="cursor:pointer; font-size:0.8rem; color:var(--apple-blue); display:inline-flex; align-items:center; gap:4px;">
+            📎 Attach Image
+            <input type="file" id="doubt-image-file" accept="image/*" style="display:none;">
+          </label>
+          <span id="doubt-image-filename" style="font-size:0.75rem; color:var(--text-muted); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+          <button type="button" id="btn-submit-doubt" class="btn-primary-action" style="padding:6px 14px; font-size:0.82rem;">Post Doubt (20 🪙)</button>
+        </div>
+        <div id="doubt-image-preview-box" class="hidden" style="margin-top:8px;">
+          <img id="doubt-image-preview" src="" width="120" height="100" alt="Doubt attachment preview" style="max-height:100px; width:auto; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
+        </div>
+      </div>
+
+      <!-- Doubts List -->
+      <div class="doubts-container">
+        <div class="doubts-header-row">
+          <span style="font-size:0.85rem; font-weight:700;">Recent Questions</span>
+          <div class="doubt-filter-buttons">
+            <button type="button" class="doubt-filter-btn active" data-filter="all">All</button>
+            <button type="button" class="doubt-filter-btn" data-filter="open">Open</button>
+            <button type="button" class="doubt-filter-btn" data-filter="resolved">Resolved</button>
+          </div>
+        </div>
+        <div id="doubts-list" class="doubts-list">
+          <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:45%;"></div><div class="skeleton skeleton-line" style="width:85%;"></div></div>
+          <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:55%;"></div><div class="skeleton skeleton-line" style="width:75%;"></div></div>
+          <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:40%;"></div><div class="skeleton skeleton-line" style="width:80%;"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ask Gemini AI Tutor Tab (BYOK) -->
+    <div class="doubt-tab-view hidden" id="doubt-tab-ai">
+      <div class="ai-key-config-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong>Gemini API Key (BYOK)</strong>
+            <p style="font-size:0.75rem; color:var(--text-muted); margin:2px 0 0 0;">Stored strictly in your local browser storage. Direct to Gemini endpoint.</p>
+          </div>
+          <span id="gemini-key-status" class="chip-badge" style="font-size:0.72rem;">Not Set</span>
+        </div>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <input type="password" id="gemini-api-key-input" class="form-input" style="flex:1; font-size:0.8rem;" placeholder="Paste AI Studio Gemini Key (AIzaSy...)">
+          <button type="button" id="btn-save-gemini-key" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.8rem;">Save</button>
+        </div>
+      </div>
+
+      <div class="ai-prompt-box">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label style="font-size:0.78rem; font-weight:600;">Question or Problem</label>
+          <textarea id="ai-tutor-question" class="form-input" style="height:90px; resize:vertical;" placeholder="Paste your homework question, math problem, or code snippet..."></textarea>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <label style="cursor:pointer; font-size:0.8rem; color:var(--apple-blue); display:inline-flex; align-items:center; gap:4px;">
+            📷 Attach Problem Photo
+            <input type="file" id="ai-tutor-image-file" accept="image/*" style="display:none;">
+          </label>
+          <span id="ai-tutor-image-filename" style="font-size:0.75rem; color:var(--text-muted); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+          <button type="button" id="btn-ai-session-coach" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;" title="Auto-summarize your study goal & tasks + generate 2 quiz questions">🧠 Recap &amp; Quiz</button>
+          <button type="button" id="btn-ask-gemini" class="btn-primary-action" style="padding:8px 16px; font-size:0.85rem;">⚡ Ask Gemini 3.8 Flash</button>
+        </div>
+        <div id="ai-tutor-image-preview-box" class="hidden" style="margin-top:8px;">
+          <img id="ai-tutor-image-preview" src="" width="120" height="100" alt="AI Tutor problem preview" style="max-height:100px; width:auto; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
+        </div>
+      </div>
+
+      <!-- AI Tutor Explanation Display -->
+      <div id="ai-tutor-response-box" class="ai-response-box hidden">
+        <div class="ai-response-header">
+          <span style="font-size:0.85rem; font-weight:700;">🤖 Gemini 3.8 Flash Coach</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="btn-save-ai-flashcard" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">🗂️ Save Card</button>
+            <button type="button" id="btn-copy-ai-response" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">📋 Copy</button>
+          </div>
+        </div>
+        <div id="ai-tutor-output" class="ai-response-content"></div>
+      </div>
+    </div>
+
+    <!-- Flashcards Tab -->
+    <div class="doubt-tab-view hidden" id="doubt-tab-flashcards" style="padding:14px 16px;">
+      <div id="fc-card-box" class="fc-card-box" title="Tap to flip card">
+        <span style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;">Tap card to flip</span>
+        <div id="fc-card-front" class="fc-card-text">No flashcards yet.</div>
+        <div id="fc-card-back" class="fc-card-text fc-back hidden">Answer</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 14px 0;">
+        <button type="button" id="fc-prev-btn" class="mod-btn" style="padding:5px 12px;">◀ Prev</button>
+        <span id="fc-counter" style="font-size:0.8rem; color:var(--text-secondary);">0 / 0</span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" id="fc-delete-btn" class="mod-btn" style="padding:5px 10px; color:var(--apple-red);">🗑️</button>
+          <button type="button" id="fc-next-btn" class="mod-btn" style="padding:5px 12px;">Next ▶</button>
+        </div>
+      </div>
+      <div class="doubt-post-box" style="margin-bottom:0;">
+        <strong style="font-size:0.84rem; display:block; margin-bottom:8px;">+ New Flashcard</strong>
+        <select id="fc-input-subj" class="form-input" aria-label="Flashcard subject" style="margin-bottom:8px; padding:7px 10px; font-size:0.8rem;">
+          <option value="General">General</option>
+        </select>
+        <input type="text" id="fc-input-q" class="form-input" placeholder="Front (Question / Concept)" maxlength="220" style="margin-bottom:8px; padding:8px 10px; font-size:0.82rem;">
+        <textarea id="fc-input-a" class="form-input" placeholder="Back (Answer / Formula)" maxlength="800" style="height:64px; margin-bottom:8px; padding:8px 10px; font-size:0.82rem; resize:vertical;"></textarea>
+        <button type="button" id="btn-add-flashcard" class="btn-primary-action" style="width:100%; padding:8px; font-size:0.82rem;">+ Add Flashcard</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Doubt Detail / Answers Modal -->
+  <div id="doubt-detail-modal" class="modal hidden">
+    <div class="modal-backdrop" id="doubt-detail-backdrop"></div>
+    <div class="modal-card" style="max-width:620px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="doubt-detail-subject">Doubt Details</h3>
+          <span id="doubt-detail-author" style="font-size:0.78rem; color:var(--text-muted);"></span>
+        </div>
+        <button id="btn-close-doubt-detail" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="doubt-detail-body">
+        <div id="doubt-detail-question" style="font-size:0.95rem; line-height:1.5; white-space:pre-wrap; margin-bottom:12px;"></div>
+        <div id="doubt-detail-image-box" class="hidden" style="margin-bottom:12px;">
+          <img id="doubt-detail-image" src="" width="320" height="240" alt="Doubt detail attachment" style="max-width:100%; max-height:260px; width:auto; height:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.1);" />
+        </div>
+
+        <hr style="border:none; border-top:1px solid rgba(255,255,255,0.1); margin:14px 0;" />
+
+        <h4 style="font-size:0.88rem; margin-bottom:8px;">Peer Answers & Solutions</h4>
+        <div id="doubt-answers-list" class="doubt-answers-list">
+          <div class="empty-state">No answers yet. Be the first to solve this!</div>
+        </div>
+
+        <div class="answer-compose-box" style="margin-top:14px;">
+          <textarea id="doubt-answer-input" class="form-input" style="height:60px; resize:vertical;" placeholder="Write your solution or explanation here..."></textarea>
+          <div style="display:flex; justify-content:flex-end; margin-top:6px;">
+            <button type="button" id="btn-submit-answer" class="btn-primary-action" style="padding:6px 14px; font-size:0.82rem;">Submit Solution</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       7. SHAREABLE SESSION RECAP CARD ("FLEX CARD") MODAL
+       ========================================================= -->
+  <div id="session-recap-modal" class="modal hidden">
+    <div class="modal-backdrop" id="recap-backdrop"></div>
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">🏆</span>
+          <div>
+            <h3>Session Recap</h3>
+            <small style="color:var(--text-muted);">Share your study grind on Stories or WhatsApp</small>
+          </div>
+        </div>
+        <button id="btn-close-recap" class="modal-close-btn">&times;</button>
+      </div>
+      <div style="padding:16px; display:flex; flex-direction:column; gap:12px;">
+        <div id="recap-stats-card" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:16px; box-shadow:inset 0 1px 0 0 rgba(255,255,255,0.07);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <strong id="recap-user-name" style="font-size:1rem;">Scholar</strong>
+            <span id="recap-pet-badge" class="chip-badge" style="font-size:0.76rem;">🐱 Pixel Cat</span>
+          </div>
+          <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Goal: <strong id="recap-goal-text" style="color:var(--text-primary);">Deep Focus</strong></div>
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; text-align:center;">
+            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:10px 6px;">
+              <div id="recap-mins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.2rem; font-weight:700; color:var(--accent);">0m</div>
+              <div style="font-size:0.68rem; color:var(--text-muted);">Clean Focus</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:10px 6px;">
+              <div id="recap-pomos-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.2rem; font-weight:700;">0</div>
+              <div style="font-size:0.68rem; color:var(--text-muted);">Pomodoros</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:10px 6px;">
+              <div id="recap-coins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.2rem; font-weight:700; color:#f59e0b;">+0</div>
+              <div style="font-size:0.68rem; color:var(--text-muted);">Coins</div>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="btn-download-flex-card" class="btn-primary-action" style="width:100%;">📸 Download / Share Card</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Syllabus, Topic PYQs, Test Builder, Mistake Book & Timetable Modal -->
+  <div id="syllabus-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="document.getElementById('syllabus-modal')?.classList.add('hidden')"></div>
+    <div class="modal-card" style="max-width:720px; max-height:88vh; display:flex; flex-direction:column;">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0;">📚 Study Hub &amp; PYQ Bank</h3>
+          <small id="syllabus-subject-summary" style="color:var(--text-muted);">Physics Mastery: 0%</small>
+        </div>
+        <button type="button" id="btn-close-syllabus" class="drawer-close-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="hub-tabs-row">
+        <button type="button" class="filter-chip hub-tab-btn active" data-hubtab="syllabus">📚 Syllabus</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="topics">📊 Topic PYQs</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="test">📝 Make Test</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="mistakes">📓 Mistakes</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="timetable">📅 Timetable</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="formulas">📐 Formulas</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="analytics">📊 Analytics</button>
+      </div>
+
+      <!-- Pane 1: Syllabus Checklist -->
+      <div id="hub-pane-syllabus" class="hub-tab-pane">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="filter-chip syllabus-subj-btn active" data-subject="Physics">⚛️ Physics</button>
+          <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Chemistry">🧪 Chemistry</button>
+          <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Maths">📐 Maths</button>
+          <button type="button" class="filter-chip syllabus-subj-btn" data-subject="Biology">🧬 Biology</button>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <input type="text" id="input-custom-chapter" class="form-input" placeholder="Add custom chapter..." maxlength="48" style="flex:1; padding:7px 10px; font-size:0.82rem;">
+          <button type="button" id="btn-add-custom-chapter" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.8rem;">+ Add</button>
+        </div>
+        <div id="syllabus-chapter-list" class="syllabus-chapter-list"></div>
+      </div>
+
+      <!-- Pane 2: Topic-Wise PYQ Bank & Weightage -->
+      <div id="hub-pane-topics" class="hub-tab-pane hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+          <span style="font-size:0.8rem; color:var(--text-secondary);">Segregated sub-topics &amp; exam weightage:</span>
+          <select id="topic-chapter-select" class="form-input" style="width:auto; min-width:220px; padding:6px 10px; font-size:0.82rem;">
+            <option value="Rotational Motion">Rotational Motion</option>
+            <option value="Electrostatics &amp; Capacitance">Electrostatics &amp; Capacitance</option>
+            <option value="Current Electricity">Current Electricity</option>
+            <option value="Modern Physics &amp; Semiconductors">Modern Physics &amp; Semiconductors</option>
+            <option value="Chemical Bonding">Chemical Bonding</option>
+            <option value="GOC &amp; Isomerism">GOC &amp; Isomerism</option>
+            <option value="Definite &amp; Indefinite Integration">Definite &amp; Indefinite Integration</option>
+            <option value="Vectors &amp; 3D Geometry">Vectors &amp; 3D Geometry</option>
+            <option value="Genetics &amp; Molecular Basis">Genetics &amp; Molecular Basis</option>
+          </select>
+        </div>
+        <div id="topic-weightage-panel" class="syllabus-chapter-list" style="max-height:24vh; margin-bottom:10px;"></div>
+
+        <!-- Live Dynamic PYQ Bank (Firestore + Gemini 3.8 Importer) -->
+        <div class="syllabus-chapter-card" style="margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+            <strong style="font-size:0.84rem;">🌐 Live Dynamic PYQ Bank</strong>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btn-refresh-live-pyqs" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">🔄 Sync</button>
+              <button type="button" id="btn-toggle-pyq-importer" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">+ Add / Import PYQ</button>
+            </div>
+          </div>
+          <div id="pyq-importer-box" class="hidden" style="display:flex; flex-direction:column; gap:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); margin-bottom:8px;">
+            <textarea id="pyq-raw-import-input" class="form-input" style="height:64px; font-size:0.78rem; resize:vertical;" placeholder="Paste raw exam question + 4 options (or JSON) to auto-parse with Gemini 3.8 Flash..."></textarea>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input type="text" id="pyq-import-exam" class="form-input" placeholder="Exam & Year (e.g. JEE Main 2025)" style="flex:1; padding:6px 8px; font-size:0.76rem;">
+              <button type="button" id="btn-parse-pyq-gemini" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.74rem;">✨ Parse &amp; Publish (3.8)</button>
+            </div>
+          </div>
+          <div id="live-pyq-list" class="syllabus-chapter-list" style="max-height:26vh;"></div>
+        </div>
+      </div>
+
+      <!-- Pane 3: Custom Test Builder ("Make Your Own Test") -->
+      <div id="hub-pane-test" class="hub-tab-pane hidden">
+        <div id="test-setup-area" class="syllabus-chapter-card" style="display:flex; flex-direction:column; gap:10px;">
+          <strong style="font-size:0.9rem;">📝 Make Your Own Timed Test</strong>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <select id="test-subject-select" class="form-input" style="padding:7px 10px; font-size:0.82rem;">
+              <option value="Mixed">Mixed Subjects</option>
+              <option value="Physics">Physics</option>
+              <option value="Chemistry">Chemistry</option>
+              <option value="Maths">Maths</option>
+              <option value="Biology">Biology</option>
+            </select>
+            <input type="text" id="test-topic-input" class="form-input" placeholder="Topic (optional, uses Gemini 3.8 if key set)" style="padding:7px 10px; font-size:0.82rem;">
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+            <select id="test-diff-select" class="form-input" style="padding:7px 10px; font-size:0.8rem;">
+              <option value="Foundation">Foundation</option>
+              <option value="Standard" selected>Standard</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+            <select id="test-count-select" class="form-input" style="padding:7px 10px; font-size:0.8rem;">
+              <option value="5" selected>5 Questions</option>
+              <option value="8">8 Questions</option>
+              <option value="10">10 Questions</option>
+              <option value="15">15 Questions</option>
+            </select>
+            <select id="test-time-select" class="form-input" style="padding:7px 10px; font-size:0.8rem;">
+              <option value="10" selected>10 Mins</option>
+              <option value="20">20 Mins</option>
+              <option value="30">30 Mins</option>
+              <option value="45">45 Mins</option>
+            </select>
+          </div>
+          <button type="button" id="btn-start-custom-test" class="btn-primary-action" style="padding:9px; font-size:0.85rem;">🚀 Start Custom Test</button>
+        </div>
+
+        <div id="test-runner-area" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span id="test-countdown-pill" class="chip-badge" style="font-family:var(--font-mono); font-size:0.82rem;">⏱️ 10:00</span>
+            <button type="button" id="btn-submit-custom-test" class="btn-timer btn-play" style="padding:6px 14px; font-size:0.8rem;">Submit Test ✓</button>
+          </div>
+          <div id="test-scorecard" class="syllabus-chapter-card hidden" style="margin-bottom:8px; border-color:rgba(48,209,88,0.4);"></div>
+          <div id="test-questions-list" class="syllabus-chapter-list" style="max-height:46vh;"></div>
+        </div>
+      </div>
+
+      <!-- Pane 4: Mistake Book -->
+      <div id="hub-pane-mistakes" class="hub-tab-pane hidden">
+        <div class="syllabus-chapter-card" style="margin-bottom:10px; display:flex; flex-direction:column; gap:6px;">
+          <div style="display:flex; gap:6px;">
+            <select id="mistake-subj-input" class="form-input" style="width:120px; padding:6px 8px; font-size:0.78rem;">
+              <option value="Physics">Physics</option>
+              <option value="Chemistry">Chemistry</option>
+              <option value="Maths">Maths</option>
+              <option value="Biology">Biology</option>
+              <option value="General">General</option>
+            </select>
+            <input type="text" id="mistake-q-input" class="form-input" placeholder="Wrong question or concept..." style="flex:1; padding:6px 10px; font-size:0.8rem;">
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="mistake-trap-input" class="form-input" placeholder="Trap / correct formula to remember..." style="flex:1; padding:6px 10px; font-size:0.8rem;">
+            <button type="button" id="btn-add-mistake" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Log Trap</button>
+          </div>
+        </div>
+        <div id="mistake-book-list" class="syllabus-chapter-list" style="max-height:44vh;"></div>
+      </div>
+
+      <!-- Pane 5: Smart Daily Timetable -->
+      <div id="hub-pane-timetable" class="hub-tab-pane hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+          <span style="font-size:0.8rem; color:var(--text-secondary);">Auto-balanced around your exam &amp; daily target:</span>
+          <button type="button" id="btn-generate-timetable" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem;">✨ Generate Today's Plan</button>
+        </div>
+        <div id="timetable-blocks-list" class="syllabus-chapter-list"></div>
+      </div>
+
+      <!-- Pane 6: Formula & Cheat-Sheet Vault -->
+      <div id="hub-pane-formulas" class="hub-tab-pane hidden">
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <select id="formula-subj-filter" class="form-input" style="width:120px; padding:6px 8px; font-size:0.78rem;">
+            <option value="All">All Subjects</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Maths">Maths</option>
+          </select>
+          <input type="text" id="formula-search-input" class="form-input" placeholder="Search formulas (e.g. Nernst, Rolling, King)..." style="flex:1; padding:6px 10px; font-size:0.8rem;">
+        </div>
+        <div id="formula-vault-list" class="syllabus-chapter-list" style="max-height:48vh;"></div>
+      </div>
+
+      <!-- Pane 7: Study Analytics -->
+      <div id="hub-pane-analytics" class="hub-tab-pane hidden">
+        <div id="analytics-summary-row" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"></div>
+        <div class="syllabus-chapter-card">
+          <strong style="font-size:0.84rem; display:block; margin-bottom:10px;">📊 Last 7 Days Focus Minutes</strong>
+          <div id="analytics-7day-bars" class="analytics-7day-bars"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-Visit Onboarding Wizard Modal -->
+  <div id="onboarding-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0;">👋 Welcome to LOCKED-IN</h3>
+          <small id="ob-step-indicator" style="color:var(--text-muted);">Step 1 of 4</small>
+        </div>
+        <button type="button" id="ob-back-btn" class="mod-btn hidden" style="font-size:0.76rem; padding:4px 10px;">← Back</button>
+      </div>
+
+      <!-- Step 1: Login Choice -->
+      <div class="ob-step-pane" data-step="1">
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 14px 0;">How would you like to get started?</p>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button type="button" id="ob-btn-google" class="btn-primary-action" style="width:100%; padding:12px; font-size:0.9rem;">🌐 Continue with Google (Sync Progress)</button>
+          <button type="button" id="ob-btn-guest" class="btn-primary-action btn-private-action" style="width:100%; padding:12px; font-size:0.9rem;">⚡ Continue Without Account (Guest)</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Class / Grade -->
+      <div class="ob-step-pane hidden" data-step="2">
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Which class or level are you studying in?</p>
+        <div class="ob-chips-grid">
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 6">Class 6</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 7">Class 7</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 8">Class 8</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 9">Class 9</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 10">Class 10</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 11">Class 11</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Class 12">Class 12</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Gap Year">Gap Year</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Higher / Uni">Higher / Uni</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Stream -->
+      <div class="ob-step-pane hidden" data-step="3">
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Select your stream or focus track:</p>
+        <div class="ob-chips-grid">
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Science (PCM)">⚛️ Science (PCM)</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Science (PCB)">🧬 Science (PCB)</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Science (PCMB)">🔬 Science (PCMB)</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Commerce">📊 Commerce</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Arts / Humanities">🎨 Arts / Humanities</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="CS / General">💻 CS / General</button>
+        </div>
+      </div>
+
+      <!-- Step 4: Exam (International + Other) -->
+      <div class="ob-step-pane hidden" data-step="4">
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Which exam or goal are you preparing for?</p>
+        <div class="ob-chips-grid">
+          <button type="button" class="ob-choice-btn active" data-group="exam" data-val="JEE">🚀 JEE</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="NEET">🩺 NEET</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="SAT / ACT">🌎 SAT / ACT</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="MEXT">🇯🇵 MEXT</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Boards / IB / GCSE">📘 Boards / IB</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Other">✨ Other Exam</button>
+        </div>
+        <div id="ob-custom-exam-wrap" class="hidden" style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+          <input type="text" id="ob-custom-exam-input" class="form-input" placeholder="Exam name (e.g. GRE, MCAT, A-Levels)" maxlength="32" style="padding:9px 12px; font-size:0.84rem;">
+          <input type="text" id="ob-custom-subjects-input" class="form-input" placeholder="Subjects (comma-separated, e.g. Verbal, Quant, AWA)" maxlength="120" style="padding:9px 12px; font-size:0.84rem;">
+        </div>
+        <button type="button" id="ob-finish-btn" class="btn-primary-action" style="width:100%; margin-top:14px; padding:11px; font-size:0.9rem;">Enter LOCKED-IN ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl+K / ⌘K) -->
+  <div id="cmd-palette-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="document.getElementById('cmd-palette-modal')?.classList.add('hidden')"></div>
+    <div class="modal-card cmd-palette-card">
+      <div style="display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
+        <span style="font-size:1rem;">⌘</span>
+        <input type="text" id="cmd-palette-input" class="form-input" placeholder="Type a command (e.g. Syllabus, Test, Audio, Zen, Store)..." style="border:none; background:transparent; padding:4px 0; font-size:0.9rem;">
+        <button type="button" onclick="document.getElementById('cmd-palette-modal')?.classList.add('hidden')" class="drawer-close-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="cmd-palette-list" class="cmd-palette-list"></div>
+    </div>
+  </div>
+
+  <!-- 4-7-8 Guided Breathing Reset Modal -->
+  <div id="breathe-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="document.getElementById('btn-close-breathe')?.click()"></div>
+    <div class="modal-card" style="max-width:380px; text-align:center;">
+      <div class="modal-header">
+        <h3 style="margin:0;">🌬️ 4-7-8 Break Reset</h3>
+        <button type="button" id="btn-close-breathe" class="drawer-close-btn" aria-label="Close">&times;</button>
+      </div>
+      <div style="padding:26px 10px; display:flex; flex-direction:column; align-items:center; gap:16px;">
+        <div id="breathe-orb" class="breathe-orb">
+          <span id="breathe-count-text" style="font-family:var(--font-mono); font-size:1.3rem; font-weight:700;">4s</span>
+        </div>
+        <div id="breathe-phase-text" style="font-size:1rem; font-weight:700; color:var(--text-primary);">Inhale Slowly</div>
+        <p style="font-size:0.76rem; color:var(--text-muted); margin:0;">Calms your nervous system between intense study blocks.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm & Copy Fallback Modals (replaces native confirm/prompt) -->
+  <div id="app-confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="app-confirm-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width:380px;">
+      <div class="modal-header">
+        <h3 id="app-confirm-title" style="margin:0;">Confirm Action</h3>
+        <button type="button" id="app-confirm-close" class="drawer-close-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <p id="app-confirm-message" style="font-size:0.88rem; color:var(--text-secondary); margin:0 0 16px 0;"></p>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" id="app-confirm-cancel" class="mod-btn" style="padding:8px 14px;">Cancel</button>
+        <button type="button" id="app-confirm-ok" class="btn-primary-action" style="padding:8px 16px;">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-copy-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="app-copy-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width:400px;">
+      <div class="modal-header">
+        <h3 id="app-copy-title" style="margin:0;">Copy Text</h3>
+        <button type="button" id="app-copy-close" class="drawer-close-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <input type="text" id="app-copy-input" class="form-input" readonly style="margin-bottom:12px; font-family:var(--font-mono); font-size:0.84rem;">
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" id="app-copy-done" class="btn-primary-action" style="padding:7px 16px;">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast Notification -->
+  <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Vite Single Module Entry (PWA SW handled automatically by vite-plugin-pwa) -->
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
