@@ -26,12 +26,13 @@ class FirebaseManager {
     this.knownRooms = new Set();
     this.lastAuthError = null;
     this._anonSignInInFlight = null;
+    this._initPromise = null;
+    this._initialized = false;
+    this._authListenerBound = false;
     this._authReadyResolve = null;
     this._authReadyPromise = new Promise((resolve) => {
       this._authReadyResolve = resolve;
     });
-
-    this.init();
   }
 
   getSavedConfig() {
@@ -45,170 +46,198 @@ class FirebaseManager {
     if (!configObj || typeof configObj !== 'object') {
       localStorage.removeItem('lockedin_firebase_config');
       window.FIREBASE_CONFIG = null;
-      return this.init();
+      return this.init(true);
     }
     try {
       localStorage.setItem('lockedin_firebase_config', JSON.stringify(configObj));
       window.FIREBASE_CONFIG = configObj;
-      return this.init();
+      return this.init(true);
     } catch (e) {
       console.error('[Firebase] Failed to save config:', e);
       return false;
     }
   }
 
-  init() {
-    const config = this.getSavedConfig();
-    if (!config || !config.apiKey || !config.projectId || typeof window === 'undefined' || !window.firebase) {
-      console.error('[Firebase] Firebase SDK or config unavailable.');
-      this.isConfigured = false;
-      if (this._authReadyResolve) this._authReadyResolve(null);
-      return false;
+  init(force = false) {
+    if (force) {
+      this._initPromise = null;
+      this._initialized = false;
+      this._authReadyPromise = new Promise((resolve) => {
+        this._authReadyResolve = resolve;
+      });
+    }
+    if (this._initPromise) {
+      return this._initPromise;
     }
 
-    try {
-      if (!window.firebase.apps.length) {
-        window.firebase.initializeApp(config);
-      }
-      this.auth = window.firebase.auth();
-      this.db = window.firebase.firestore();
-      this.isConfigured = true;
-
-      // Enforce persistent local login across page reloads, tab closes, and browser restarts
-      if (window.firebase.auth.Auth && window.firebase.auth.Auth.Persistence && window.firebase.auth.Auth.Persistence.LOCAL) {
-        this.auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL).catch((err) => {
-          console.warn('[Firebase] setPersistence warning:', err);
-        });
+    this._initPromise = (async () => {
+      if (typeof document !== 'undefined' && document.readyState === 'loading' && (typeof window === 'undefined' || !window.firebase)) {
+        await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
       }
 
-      // Check redirect result FIRST so anonymous auto-login never races with Google redirect
-      const redirectPromise = this.initRedirectResult().catch((err) => {
-        console.warn('[Firebase] initRedirectResult error:', err);
-        return null;
-      });
-
-      this.auth.onAuthStateChanged(async (user) => {
-        await redirectPromise;
-        const activeUser = this.auth.currentUser || user;
-
-        if (activeUser) {
-          const isGoogleUser = !activeUser.isAnonymous;
-          let callSign = localStorage.getItem('lockedin_display_name') || activeUser.displayName || 'Scholar_' + activeUser.uid.slice(-4);
-          let subjectGoal = localStorage.getItem('lockedin_subject_goal') || 'Deep Study & Practice';
-          let photoURL = isGoogleUser ? (activeUser.photoURL || '') : '';
-          let cloudProfile = null;
-
-          // Restore cached profile from localStorage backup first
-          try {
-            const cachedRaw = localStorage.getItem('lockedin_profile_' + activeUser.uid);
-            if (cachedRaw) cloudProfile = JSON.parse(cachedRaw);
-          } catch (e) {}
-
-          if (isGoogleUser && this.db) {
-            try {
-              const uDoc = await this.db.collection('users').doc(activeUser.uid).get();
-              if (uDoc.exists) {
-                const uData = uDoc.data();
-                cloudProfile = { ...(cloudProfile || {}), ...uData };
-                if (uData.callSign) callSign = uData.callSign;
-                if (uData.subjectGoal) subjectGoal = uData.subjectGoal;
-                if (uData.photoURL) photoURL = uData.photoURL;
-              }
-            } catch (e) {
-              console.warn('[Firebase] User profile fetch warning:', e);
-            }
-          }
-
-          if (isGoogleUser) {
-            localStorage.setItem('lockedin_display_name', callSign);
-            localStorage.setItem('lockedin_subject_goal', subjectGoal);
-            if (cloudProfile) {
-              try {
-                localStorage.setItem('lockedin_profile_' + activeUser.uid, JSON.stringify(cloudProfile));
-              } catch (e) {}
-            }
-          }
-
-          this.currentUser = {
-            uid: activeUser.uid,
-            isAnonymous: activeUser.isAnonymous,
-            displayName: activeUser.displayName || callSign,
-            callSign: callSign,
-            subjectGoal: subjectGoal,
-            photoURL: photoURL,
-            isVerified: isGoogleUser
-          };
-
-          if (window.Leaderboard && window.Leaderboard.currentUser) {
-            window.Leaderboard.currentUser.uid = activeUser.uid;
-            window.Leaderboard.currentUser.displayName = callSign;
-            window.Leaderboard.currentUser.subjectGoal = subjectGoal;
-            if (cloudProfile) {
-              if (typeof cloudProfile.totalPoints === 'number') window.Leaderboard.currentUser.totalPoints = Math.max(0, cloudProfile.totalPoints);
-              if (typeof cloudProfile.cleanStudyMinutes === 'number') window.Leaderboard.currentUser.cleanStudyMinutes = cloudProfile.cleanStudyMinutes;
-              if (typeof cloudProfile.shameCount === 'number') window.Leaderboard.currentUser.shameCount = cloudProfile.shameCount;
-              if (cloudProfile.topTrigger) window.Leaderboard.currentUser.topTrigger = cloudProfile.topTrigger;
-              if (typeof cloudProfile.xp === 'number') window.Leaderboard.currentUser.xp = cloudProfile.xp;
-              if (typeof cloudProfile.coins === 'number') window.Leaderboard.currentUser.coins = cloudProfile.coins;
-              if (typeof cloudProfile.level === 'number') window.Leaderboard.currentUser.level = cloudProfile.level;
-              if (typeof cloudProfile.dailyStreak === 'number') window.Leaderboard.currentUser.dailyStreak = cloudProfile.dailyStreak;
-              if (cloudProfile.lastStudyDate) window.Leaderboard.currentUser.lastStudyDate = cloudProfile.lastStudyDate;
-              if (Array.isArray(cloudProfile.unlockedBadges)) window.Leaderboard.currentUser.unlockedBadges = cloudProfile.unlockedBadges;
-              if (Array.isArray(cloudProfile.unlockedThemes)) window.Leaderboard.currentUser.unlockedThemes = cloudProfile.unlockedThemes;
-              if (cloudProfile.equippedTheme) {
-                window.Leaderboard.currentUser.equippedTheme = cloudProfile.equippedTheme;
-                if (window.Leaderboard.applyTheme) window.Leaderboard.applyTheme(cloudProfile.equippedTheme);
-              }
-              if (Array.isArray(cloudProfile.unlockedPets)) window.Leaderboard.currentUser.unlockedPets = cloudProfile.unlockedPets;
-              if (cloudProfile.equippedPet) {
-                window.Leaderboard.currentUser.equippedPet = cloudProfile.equippedPet;
-                window.Leaderboard.currentUser.activePet = cloudProfile.equippedPet;
-              }
-            }
-            if (typeof window.Leaderboard.renderHUD === 'function') window.Leaderboard.renderHUD();
-            if (typeof window.Leaderboard.renderBoards === 'function') window.Leaderboard.renderBoards();
-          }
-
-          this.authListeners.forEach(cb => cb(this.currentUser));
-          if (this._authReadyResolve) {
-            this._authReadyResolve(this.currentUser);
-            this._authReadyResolve = null;
-          }
-          return;
+      const config = this.getSavedConfig();
+      if (!config || !config.apiKey || !config.projectId || typeof window === 'undefined' || !window.firebase) {
+        console.error('[Firebase] Firebase SDK or config unavailable.');
+        this.isConfigured = false;
+        if (this._authReadyResolve) {
+          this._authReadyResolve(null);
+          this._authReadyResolve = null;
         }
+        return false;
+      }
 
-        // No user signed in yet — automatically sign in anonymously so Firestore rules work seamlessly
-        if (!this._anonSignInInFlight) {
-          this._anonSignInInFlight = this.auth.signInAnonymously().catch((anonErr) => {
-            console.warn('[Firebase] Automatic anonymous sign-in unavailable:', anonErr.code || anonErr.message);
-            this.lastAuthError = anonErr;
-            this.currentUser = null;
-            this.authListeners.forEach(cb => cb(null));
-            if (this._authReadyResolve) {
-              this._authReadyResolve(null);
-              this._authReadyResolve = null;
-            }
-            return null;
-          }).finally(() => {
-            this._anonSignInInFlight = null;
+      try {
+        if (!window.firebase.apps.length) {
+          window.firebase.initializeApp(config);
+        }
+        this.auth = window.firebase.auth();
+        this.db = window.firebase.firestore();
+        this.isConfigured = true;
+
+        // Enforce persistent local login across page reloads, tab closes, and browser restarts
+        if (window.firebase.auth.Auth && window.firebase.auth.Auth.Persistence && window.firebase.auth.Auth.Persistence.LOCAL) {
+          this.auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL).catch((err) => {
+            console.warn('[Firebase] setPersistence warning:', err);
           });
         }
-      });
 
-      console.log('[Firebase] Connected to Cloud Project:', config.projectId);
-      return true;
-    } catch (err) {
-      console.error('[Firebase] Initialization error:', err);
-      this.isConfigured = false;
-      if (this._authReadyResolve) {
-        this._authReadyResolve(null);
-        this._authReadyResolve = null;
+        // Check redirect result FIRST so anonymous auto-login never races with Google redirect
+        const redirectPromise = this.initRedirectResult().catch((err) => {
+          console.warn('[Firebase] initRedirectResult error:', err);
+          return null;
+        });
+
+        if (!this._authListenerBound) {
+          this._authListenerBound = true;
+          this.auth.onAuthStateChanged(async (user) => {
+            await redirectPromise;
+            const activeUser = this.auth.currentUser || user;
+
+            if (activeUser) {
+              const isGoogleUser = !activeUser.isAnonymous;
+              let callSign = localStorage.getItem('lockedin_display_name') || activeUser.displayName || 'Scholar_' + activeUser.uid.slice(-4);
+              let subjectGoal = localStorage.getItem('lockedin_subject_goal') || 'Deep Study & Practice';
+              let photoURL = isGoogleUser ? (activeUser.photoURL || '') : '';
+              let cloudProfile = null;
+
+              // Restore cached profile from localStorage backup first
+              try {
+                const cachedRaw = localStorage.getItem('lockedin_profile_' + activeUser.uid);
+                if (cachedRaw) cloudProfile = JSON.parse(cachedRaw);
+              } catch (e) {}
+
+              if (isGoogleUser && this.db) {
+                try {
+                  const uDoc = await this.db.collection('users').doc(activeUser.uid).get();
+                  if (uDoc.exists) {
+                    const uData = uDoc.data();
+                    cloudProfile = { ...(cloudProfile || {}), ...uData };
+                    if (uData.callSign) callSign = uData.callSign;
+                    if (uData.subjectGoal) subjectGoal = uData.subjectGoal;
+                    if (uData.photoURL) photoURL = uData.photoURL;
+                  }
+                } catch (e) {
+                  console.warn('[Firebase] User profile fetch warning:', e);
+                }
+              }
+
+              if (isGoogleUser) {
+                localStorage.setItem('lockedin_display_name', callSign);
+                localStorage.setItem('lockedin_subject_goal', subjectGoal);
+                if (cloudProfile) {
+                  try {
+                    localStorage.setItem('lockedin_profile_' + activeUser.uid, JSON.stringify(cloudProfile));
+                  } catch (e) {}
+                }
+              }
+
+              this.currentUser = {
+                uid: activeUser.uid,
+                isAnonymous: activeUser.isAnonymous,
+                displayName: activeUser.displayName || callSign,
+                callSign: callSign,
+                subjectGoal: subjectGoal,
+                photoURL: photoURL,
+                isVerified: isGoogleUser
+              };
+
+              if (window.Leaderboard && window.Leaderboard.currentUser) {
+                window.Leaderboard.currentUser.uid = activeUser.uid;
+                window.Leaderboard.currentUser.displayName = callSign;
+                window.Leaderboard.currentUser.subjectGoal = subjectGoal;
+                if (cloudProfile) {
+                  if (typeof cloudProfile.totalPoints === 'number') window.Leaderboard.currentUser.totalPoints = Math.max(0, cloudProfile.totalPoints);
+                  if (typeof cloudProfile.cleanStudyMinutes === 'number') window.Leaderboard.currentUser.cleanStudyMinutes = cloudProfile.cleanStudyMinutes;
+                  if (typeof cloudProfile.shameCount === 'number') window.Leaderboard.currentUser.shameCount = cloudProfile.shameCount;
+                  if (cloudProfile.topTrigger) window.Leaderboard.currentUser.topTrigger = cloudProfile.topTrigger;
+                  if (typeof cloudProfile.xp === 'number') window.Leaderboard.currentUser.xp = cloudProfile.xp;
+                  if (typeof cloudProfile.coins === 'number') window.Leaderboard.currentUser.coins = cloudProfile.coins;
+                  if (typeof cloudProfile.level === 'number') window.Leaderboard.currentUser.level = cloudProfile.level;
+                  if (typeof cloudProfile.dailyStreak === 'number') window.Leaderboard.currentUser.dailyStreak = cloudProfile.dailyStreak;
+                  if (cloudProfile.lastStudyDate) window.Leaderboard.currentUser.lastStudyDate = cloudProfile.lastStudyDate;
+                  if (Array.isArray(cloudProfile.unlockedBadges)) window.Leaderboard.currentUser.unlockedBadges = cloudProfile.unlockedBadges;
+                  if (Array.isArray(cloudProfile.unlockedThemes)) window.Leaderboard.currentUser.unlockedThemes = cloudProfile.unlockedThemes;
+                  if (cloudProfile.equippedTheme) {
+                    window.Leaderboard.currentUser.equippedTheme = cloudProfile.equippedTheme;
+                    if (window.Leaderboard.applyTheme) window.Leaderboard.applyTheme(cloudProfile.equippedTheme);
+                  }
+                  if (Array.isArray(cloudProfile.unlockedPets)) window.Leaderboard.currentUser.unlockedPets = cloudProfile.unlockedPets;
+                  if (cloudProfile.equippedPet) {
+                    window.Leaderboard.currentUser.equippedPet = cloudProfile.equippedPet;
+                    window.Leaderboard.currentUser.activePet = cloudProfile.equippedPet;
+                  }
+                }
+                if (typeof window.Leaderboard.renderHUD === 'function') window.Leaderboard.renderHUD();
+                if (typeof window.Leaderboard.renderBoards === 'function') window.Leaderboard.renderBoards();
+              }
+
+              this.authListeners.forEach(cb => cb(this.currentUser));
+              if (this._authReadyResolve) {
+                this._authReadyResolve(this.currentUser);
+                this._authReadyResolve = null;
+              }
+              return;
+            }
+
+            // No user signed in yet — automatically sign in anonymously so Firestore rules work seamlessly
+            if (!this._anonSignInInFlight) {
+              this._anonSignInInFlight = this.auth.signInAnonymously().catch((anonErr) => {
+                console.warn('[Firebase] Automatic anonymous sign-in unavailable:', anonErr.code || anonErr.message);
+                this.lastAuthError = anonErr;
+                this.currentUser = null;
+                this.authListeners.forEach(cb => cb(null));
+                if (this._authReadyResolve) {
+                  this._authReadyResolve(null);
+                  this._authReadyResolve = null;
+                }
+                return null;
+              }).finally(() => {
+                this._anonSignInInFlight = null;
+              });
+            }
+          });
+        }
+
+        this._initialized = true;
+        console.log('[Firebase] Connected to Cloud Project:', config.projectId);
+        return true;
+      } catch (err) {
+        console.error('[Firebase] Initialization error:', err);
+        this.isConfigured = false;
+        if (this._authReadyResolve) {
+          this._authReadyResolve(null);
+          this._authReadyResolve = null;
+        }
+        return false;
       }
-      return false;
-    }
+    })();
+
+    return this._initPromise;
   }
 
   async waitForAuth(timeoutMs = 8000) {
+    const ok = await this.init();
+    if (!ok) return null;
     if (this.auth && this.auth.currentUser && this.currentUser) {
       return this.currentUser;
     }
@@ -217,7 +246,8 @@ class FirebaseManager {
   }
 
   async ensureAuth() {
-    if (!this.isConfigured || !this.auth || !this.db) {
+    const ok = await this.init();
+    if (!ok || !this.isConfigured || !this.auth || !this.db) {
       throw new Error('Firebase Cloud is not initialized.');
     }
     await this.waitForAuth();
@@ -251,7 +281,8 @@ class FirebaseManager {
   }
 
   async signInAnonymously() {
-    if (this.isConfigured && this.auth) {
+    const ok = await this.init();
+    if (ok && this.isConfigured && this.auth) {
       const cred = await this.auth.signInAnonymously();
       return cred.user;
     }
@@ -261,7 +292,8 @@ class FirebaseManager {
   // Google Sign-In with Strict Privacy (Email never in public docs)
   // Returns user object on success. Throws real Error on failure — never fakes verified state.
   async signInWithGoogle() {
-    if (!this.isConfigured || !this.auth || !window.firebase) {
+    const ok = await this.init();
+    if (!ok || !this.isConfigured || !this.auth || !window.firebase) {
       throw new Error('Firebase is not configured.');
     }
     if (window.firebase.auth.Auth && window.firebase.auth.Auth.Persistence && window.firebase.auth.Auth.Persistence.LOCAL) {
@@ -384,6 +416,7 @@ class FirebaseManager {
   }
 
   async signOut() {
+    await this.init();
     if (this.isConfigured && this.auth) {
       await this.auth.signOut();
     }
@@ -393,7 +426,7 @@ class FirebaseManager {
 
   // User Profile
   async updateUserProfile(profile) {
-    if (!this.isConfigured || !this.db || !this.auth || !this.auth.currentUser) return null;
+    if (!(await this.init()) || !this.isConfigured || !this.db || !this.auth || !this.auth.currentUser) return null;
     const uid = this.auth.currentUser.uid;
     const isGoogleVerified = !this.auth.currentUser.isAnonymous;
     const displayName = String(profile.displayName || this.currentUser?.displayName || 'Scholar').trim().slice(0, 50) || 'Scholar';
@@ -442,7 +475,7 @@ class FirebaseManager {
 
   async getUserProfile(uid) {
     if (!uid) return null;
-    if (this.isConfigured && this.db) {
+    if ((await this.init()) && this.isConfigured && this.db) {
       try {
         const doc = await this.db.collection('users').doc(uid).get();
         if (doc.exists) return doc.data();
@@ -634,7 +667,7 @@ class FirebaseManager {
 
   // Synchronized Room Pomodoro: write timerEndAt, timerMode, isRunning to rooms/{roomId}
   async updateRoomTimer(roomId, timerState) {
-    if (!roomId || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
+    if (!roomId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     if (!cleanRoom) return;
     try {
@@ -651,13 +684,13 @@ class FirebaseManager {
   }
 
   listenToRoom(roomId, callback) {
-    if (!roomId || !this.isConfigured || !this.db) return () => {};
+    if (!roomId) return () => {};
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     let innerUnsub = null;
     let cancelled = false;
 
     const attach = () => {
-      if (cancelled || innerUnsub || !this.auth?.currentUser) return;
+      if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
       innerUnsub = this.db.collection('rooms').doc(cleanRoom).onSnapshot((doc) => {
         if (doc.exists) callback(doc.data());
       }, (err) => {
@@ -668,7 +701,10 @@ class FirebaseManager {
     this.waitForAuth().then(() => attach());
     return () => {
       cancelled = true;
-      if (innerUnsub) innerUnsub();
+      if (innerUnsub) {
+        innerUnsub();
+        innerUnsub = null;
+      }
     };
   }
 
@@ -702,7 +738,7 @@ class FirebaseManager {
   }
 
   async updateParticipantHeartbeat(roomId, peerId) {
-    if (!roomId || !peerId || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
+    if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update({
@@ -715,7 +751,7 @@ class FirebaseManager {
   }
 
   async updateParticipantNowPlaying(roomId, peerId, nowPlaying) {
-    if (!roomId || !peerId || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
+    if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update({
@@ -744,13 +780,13 @@ class FirebaseManager {
   }
 
   listenToRoomMessages(roomId, callback) {
-    if (!roomId || !this.isConfigured || !this.db) return () => {};
+    if (!roomId) return () => {};
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     let innerUnsub = null;
     let cancelled = false;
 
     const attach = () => {
-      if (cancelled || innerUnsub || !this.auth?.currentUser) return;
+      if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
       innerUnsub = this.db.collection('rooms').doc(cleanRoom).collection('messages')
         .orderBy('createdAt', 'desc')
         .limit(50)
@@ -767,12 +803,15 @@ class FirebaseManager {
     this.waitForAuth().then(() => attach());
     return () => {
       cancelled = true;
-      if (innerUnsub) innerUnsub();
+      if (innerUnsub) {
+        innerUnsub();
+        innerUnsub = null;
+      }
     };
   }
 
   async removeParticipantPresence(roomId, peerId, checkDeleteRoom = false) {
-    if (!roomId || !peerId || !this.isConfigured || !this.db) return;
+    if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db) return;
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     try {
       const roomRef = this.db.collection('rooms').doc(cleanRoom);
@@ -863,17 +902,31 @@ class FirebaseManager {
   }
 
   listenToConnection(roomId, connectionId, callback) {
+    if (!roomId || !connectionId) return () => {};
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
-    if (!this.isConfigured || !this.db) return () => {};
-    return this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).onSnapshot((doc) => {
-      if (doc.exists) callback(doc.data());
-    }, (err) => {
-      console.warn('[Firebase] listenToConnection error:', err);
+    let innerUnsub = null;
+    let cancelled = false;
+
+    this.waitForAuth().then(() => {
+      if (cancelled || innerUnsub || !this.isConfigured || !this.db) return;
+      innerUnsub = this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).onSnapshot((doc) => {
+        if (doc.exists) callback(doc.data());
+      }, (err) => {
+        console.warn('[Firebase] listenToConnection error:', err);
+      });
     });
+
+    return () => {
+      cancelled = true;
+      if (innerUnsub) {
+        innerUnsub();
+        innerUnsub = null;
+      }
+    };
   }
 
   async addIceCandidate(roomId, connectionId, type, candidate) {
-    if (!roomId || !connectionId || !candidate || !this.isConfigured || !this.db) return;
+    if (!roomId || !connectionId || !candidate || !(await this.init()) || !this.isConfigured || !this.db) return;
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     const candJson = candidate.toJSON ? candidate.toJSON() : JSON.parse(JSON.stringify(candidate));
 
@@ -890,24 +943,38 @@ class FirebaseManager {
   }
 
   listenToIceCandidates(roomId, connectionId, type, callback) {
+    if (!roomId || !connectionId) return () => {};
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
-    if (!this.isConfigured || !this.db) return () => {};
     const sub = (type === 'caller') ? 'callerCandidates' : 'calleeCandidates';
-    return this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId)
-      .collection(sub).onSnapshot((snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-          if (change.type === 'added') {
-            const data = change.doc.data();
-            if (data && data.candidate) callback(data.candidate);
-          }
+    let innerUnsub = null;
+    let cancelled = false;
+
+    this.waitForAuth().then(() => {
+      if (cancelled || innerUnsub || !this.isConfigured || !this.db) return;
+      innerUnsub = this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId)
+        .collection(sub).onSnapshot((snapshot) => {
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === 'added') {
+              const data = change.doc.data();
+              if (data && data.candidate) callback(data.candidate);
+            }
+          });
+        }, (err) => {
+          console.warn('[Firebase] listenToIceCandidates error:', err);
         });
-      }, (err) => {
-        console.warn('[Firebase] listenToIceCandidates error:', err);
-      });
+    });
+
+    return () => {
+      cancelled = true;
+      if (innerUnsub) {
+        innerUnsub();
+        innerUnsub = null;
+      }
+    };
   }
 
   async cleanupConnection(roomId, connectionId) {
-    if (!roomId || !connectionId || !this.isConfigured || !this.db) return;
+    if (!roomId || !connectionId || !(await this.init()) || !this.isConfigured || !this.db) return;
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).delete();
@@ -932,7 +999,7 @@ class FirebaseManager {
 
   // Event Broadcasting (Triggers, Peer Callouts, Shame, Timer sync)
   async broadcastEvent(roomId, event) {
-    if (!roomId || !event || !this.isConfigured || !this.db) return;
+    if (!roomId || !event || !(await this.init()) || !this.isConfigured || !this.db) return;
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     try {
       const uid = await this.ensureAuth();
@@ -1003,7 +1070,7 @@ class FirebaseManager {
       localStorage.setItem('lockedin_shame_history', JSON.stringify(history));
     } catch (e) {}
 
-    if (this.isConfigured && this.db && this.auth?.currentUser) {
+    if ((await this.init()) && this.isConfigured && this.db && this.auth?.currentUser) {
       try {
         await this.db.collection('wall_of_shame').add({
           userId: this.auth.currentUser.uid,
@@ -1096,16 +1163,30 @@ class FirebaseManager {
   }
 
   listenToDoubtAnswers(doubtId, callback) {
-    if (!this.isConfigured || !this.db) return () => {};
-    return this.db.collection('doubts').doc(doubtId).collection('answers')
-      .orderBy('createdAt', 'asc')
-      .onSnapshot((snapshot) => {
-        const list = [];
-        snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
-        callback(list);
-      }, (err) => {
-        console.warn('[Firebase] Answers listener error:', err);
-      });
+    if (!doubtId) return () => {};
+    let innerUnsub = null;
+    let cancelled = false;
+
+    this.waitForAuth().then(() => {
+      if (cancelled || innerUnsub || !this.isConfigured || !this.db) return;
+      innerUnsub = this.db.collection('doubts').doc(doubtId).collection('answers')
+        .orderBy('createdAt', 'asc')
+        .onSnapshot((snapshot) => {
+          const list = [];
+          snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
+          callback(list);
+        }, (err) => {
+          console.warn('[Firebase] Answers listener error:', err);
+        });
+    });
+
+    return () => {
+      cancelled = true;
+      if (innerUnsub) {
+        innerUnsub();
+        innerUnsub = null;
+      }
+    };
   }
 
   async acceptDoubtAnswer(doubtId, answerId, solverUid) {

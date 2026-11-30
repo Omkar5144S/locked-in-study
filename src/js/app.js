@@ -1043,6 +1043,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (googleAuthBtn) {
     googleAuthBtn.addEventListener('click', async () => {
+      await window.FirebaseSync.init();
       if (!window.FirebaseSync.isConfigured) {
         showToast('⚠️ Firebase not configured. Paste your config in Admin → Firebase Setup first.', 4000);
         return;
