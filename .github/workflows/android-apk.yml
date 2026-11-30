@@ -26,25 +26,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configure Bubblewrap & Generate Debug Keystore
+      - name: Install @bubblewrap/core (non-interactive)
         run: |
-          mkdir -p "$HOME/.bubblewrap" android-twa
-          cat > "$HOME/.bubblewrap/config.json" <<EOF
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$ANDROID_HOME"
-          }
-          EOF
-
-          keytool -genkeypair -v \
-            -keystore android-twa/debug.keystore \
-            -alias androiddebugkey \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass android \
-            -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p /tmp/bw android-twa
+          npm install --prefix /tmp/bw --no-save @bubblewrap/core
 
       - name: Create TWA Manifest
         run: |
@@ -94,15 +79,21 @@ jobs:
           }
           EOF
 
-      - name: Generate & Build APK with Bubblewrap
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: android
-          BUBBLEWRAP_KEY_PASSWORD: android
+      - name: Generate Android TWA Project & Build Debug APK
         run: |
           cd android-twa
-          npx --yes @bubblewrap/cli update --skipVersionUpgrade
-          npx --yes @bubblewrap/cli build --skipPwaValidation
-          cp app-release-signed.apk locked-in-debug.apk
+          node -e '
+            const { TwaGenerator, TwaManifest, ConsoleLog } = require("/tmp/bw/node_modules/@bubblewrap/core");
+            (async () => {
+              const twaManifest = await TwaManifest.fromFile("./twa-manifest.json");
+              const gen = new TwaGenerator();
+              await gen.createTwaProject(".", twaManifest, new ConsoleLog("twa"));
+            })().catch((e) => { console.error(e); process.exit(1); });
+          '
+          chmod +x gradlew
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk locked-in-debug.apk
           ls -lh locked-in-debug.apk
 
       - name: Upload Debug APK Artifact
