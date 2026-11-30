@@ -36,7 +36,8 @@ function loadSecondaryChunks() {
     safeImport(() => import('./study-hub.js'), 'Study Hub'),
     safeImport(() => import('./premium-features.js'), 'Premium Features'),
     safeImport(() => import('./ui-feedback.js'), 'UI Feedback'),
-    safeImport(() => import('./games/brain-gym.js'), 'Brain Gym')
+    safeImport(() => import('./games/brain-gym.js'), 'Brain Gym'),
+    safeImport(() => import('./onboarding-tour.js'), 'Quick Tour')
   ]);
 }
 

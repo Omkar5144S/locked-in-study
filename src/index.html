@@ -163,6 +163,7 @@
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme">🎨 Theme</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">🎧 Audio</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shortcuts">⌨️ Shortcuts</button>
+      <button type="button" id="btn-mobile-tour" class="btn-icon-label">🧭 Quick Tour</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings">⚙️ Settings</button>
     </div>
   </div>
@@ -1687,8 +1688,12 @@
     <div class="modal-backdrop" onclick="document.getElementById('shortcuts-modal')?.classList.add('hidden')"></div>
     <div class="modal-card" style="max-width:460px;">
       <div class="modal-header">
-        <h3 id="shortcuts-modal-title" style="margin:0;">⌨️ Keyboard Shortcuts</h3>
+        <h3 id="shortcuts-modal-title" style="margin:0;">⌨️ Shortcuts &amp; Help</h3>
         <button type="button" id="btn-close-shortcuts" class="drawer-close-btn" aria-label="Close">&times;</button>
+      </div>
+      <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.28);">
+        <span style="font-size:0.84rem;">New to LOCKED-IN or want a 30s feature guide?</span>
+        <button type="button" id="btn-replay-tour" class="btn-primary-action" style="padding:6px 12px; font-size:0.8rem; white-space:nowrap;">🧭 Quick Tour</button>
       </div>
       <table class="shortcuts-table">
         <thead>
