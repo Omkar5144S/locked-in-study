@@ -77,7 +77,7 @@ jobs:
             "isChromeOSOnly": false,
             "isMetaQuest": false,
             "fullScopeUrl": "https://omkar5144s.github.io/locked-in-study/",
-            "minSdkVersion": 21,
+            "minSdkVersion": 24,
             "orientation": "default",
             "fingerprints": [],
             "additionalTrustedOrigins": [],
