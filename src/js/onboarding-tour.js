@@ -12,7 +12,7 @@
     focus: {
       title: '🎯 Focus & Pomodoro Path',
       steps: [
-        { selector: '#btn-create-room', label: 'Start or join a live focus room' },
+        { selector: '#btn-quick-join-public, #public-room-list', label: 'Start or join a live focus room' },
         { selector: '#timer-start-btn', label: 'Run the Pomodoro timer inside a room' },
         { selector: '#dock-noise-btn, #btn-open-noise', label: 'Turn on focus soundscapes & study audio' }
       ]
@@ -20,7 +20,7 @@
     social: {
       title: '👥 Study With Friends Path',
       steps: [
-        { selector: '#join-room-code-input', label: 'Enter a friend’s room code to join fast' },
+        { selector: '#input-private-room, #btn-join-private', label: 'Enter a friend’s room code to join fast' },
         { selector: '#dock-room-btn', label: 'Open Room Chat, shared To-Do & Duels' },
         { selector: '#btn-open-doubts', label: 'Ask & solve questions on the Doubt Board' }
       ]
