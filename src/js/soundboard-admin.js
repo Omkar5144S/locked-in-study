@@ -238,7 +238,7 @@ class SoundboardManager {
     this.adminPinHash = localStorage.getItem('lockedin_admin_pin_hash') || DEFAULT_ADMIN_PIN_HASH;
     this.isAdminAuthenticated = localStorage.getItem('lockedin_admin_authenticated') === 'true';
 
-    this.initAudioContext();
+    // Lazy: create AudioContext on first use (see ensureAudioResumed) instead of at construction.
     this.initIndexedDB().then(() => {
       this.loadAllSounds();
     });
@@ -256,6 +256,16 @@ class SoundboardManager {
   }
 
   ensureAudioResumed() {
+    if (!this.audioContext) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.audioContext = new AudioCtx();
+        }
+      } catch (e) {
+        console.warn('[Audio] Web Audio API init error:', e);
+      }
+    }
     if (this.audioContext && this.audioContext.state === 'suspended') {
       this.audioContext.resume();
     }

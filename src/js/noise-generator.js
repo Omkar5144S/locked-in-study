@@ -18,7 +18,7 @@ class StudyNoiseManager {
     this.currentTrackTitle = 'None';
     this.volume = 0.5;
 
-    this.initAudioContext();
+    // Lazy: create AudioContext on first use (see ensureAudio) instead of at construction.
     this.setupIOSAudioUnlock();
   }
 
