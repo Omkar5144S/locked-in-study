@@ -103,10 +103,8 @@ jobs:
           echo "sdk.dir=$SDK_ROOT" > local.properties
           chmod +x gradlew
           if ! ./gradlew assembleDebug --no-daemon > gradle.log 2>&1; then
-            echo '### Gradle Error' >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -n 60 gradle.log >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            ERR_LINE=$(grep -E -A 4 'FAILURE:|What went wrong:|Execution failed|Exception|Error:' gradle.log | head -n 12 | tr '\n' ' ')
+            echo "::error::Gradle failed: $ERR_LINE"
             cat gradle.log
             exit 1
           fi
