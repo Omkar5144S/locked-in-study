@@ -26,6 +26,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 36
+        run: yes | sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
       - name: Install @bubblewrap/core (non-interactive)
         run: |
           mkdir -p /tmp/bw android-twa
@@ -90,9 +96,9 @@ jobs:
               await gen.createTwaProject(".", twaManifest, new ConsoleLog("twa"));
             })().catch((e) => { console.error(e); process.exit(1); });
           '
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk locked-in-debug.apk
           ls -lh locked-in-debug.apk
 
