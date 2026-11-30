@@ -21,6 +21,46 @@ class StudyTimerManager {
     this.sessionFocusMinutes = 0;
     this.sessionPomodorosCompleted = 0;
     this.sessionCoinsEarned = 0;
+    this._autoStartedMusic = false;
+  }
+
+  isFocusMusicEnabled() {
+    try { return localStorage.getItem('lockedin_focus_music_auto') === '1'; } catch (e) { return false; }
+  }
+
+  syncFocusMusicButtonUI() {
+    const btn = document.getElementById('btn-focus-music-toggle');
+    if (!btn) return;
+    const enabled = this.isFocusMusicEnabled();
+    btn.classList.toggle('is-active', enabled);
+    btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+  }
+
+  startFocusMusicIfEnabled() {
+    if (this.mode !== 'FOCUS' || !this.isFocusMusicEnabled()) return;
+    const noise = window.StudyNoise;
+    if (!noise || noise.isPlaying) return;
+    let track = 'brown';
+    try {
+      const saved = localStorage.getItem('lockedin_focus_music_track');
+      if (saved) track = saved;
+    } catch (e) {}
+    if (typeof noise.playSoundscape === 'function') {
+      noise.playSoundscape(track);
+      this._autoStartedMusic = true;
+    }
+  }
+
+  stopAutoFocusMusic(fadeMs = 800) {
+    if (!this._autoStartedMusic) return;
+    this._autoStartedMusic = false;
+    const noise = window.StudyNoise;
+    if (!noise) return;
+    if (typeof noise.fadeOutAndStop === 'function') {
+      noise.fadeOutAndStop(fadeMs);
+    } else if (typeof noise.clearStudyMusic === 'function') {
+      noise.clearStudyMusic();
+    }
   }
 
   resetSessionStats() {
@@ -65,6 +105,7 @@ class StudyTimerManager {
     }
     this.isRunning = true;
     this.updateControlsUI();
+    this.startFocusMusicIfEnabled();
 
     if (this.timerInterval) clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
@@ -76,6 +117,7 @@ class StudyTimerManager {
 
   pauseTimer(skipSync = false) {
     this.isRunning = false;
+    this.stopAutoFocusMusic(600);
     try {
       const saved = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
       if (saved && saved.roomId) {
@@ -197,6 +239,7 @@ class StudyTimerManager {
       }
 
       // Transition to Break Mode
+      this.stopAutoFocusMusic(900);
       this.mode = 'BREAK';
       this.totalSeconds = this.breakDurationMinutes * 60;
       this.secondsLeft = this.totalSeconds;
@@ -354,3 +397,30 @@ class StudyTimerManager {
 }
 
 window.StudyTimer = new StudyTimerManager();
+
+(function bindFocusMusicToggle() {
+  const attach = () => {
+    const btn = document.getElementById('btn-focus-music-toggle');
+    if (!btn || !window.StudyTimer) return;
+    window.StudyTimer.syncFocusMusicButtonUI();
+    btn.addEventListener('click', () => {
+      const next = !window.StudyTimer.isFocusMusicEnabled();
+      try { localStorage.setItem('lockedin_focus_music_auto', next ? '1' : '0'); } catch (e) {}
+      window.StudyTimer.syncFocusMusicButtonUI();
+      if (next) {
+        if (window.StudyTimer.isRunning && window.StudyTimer.mode === 'FOCUS') {
+          window.StudyTimer.startFocusMusicIfEnabled();
+        }
+        if (window.showToast) window.showToast('🎵 Focus Music Auto-Start ON (plays on Focus start)');
+      } else {
+        window.StudyTimer.stopAutoFocusMusic(500);
+        if (window.showToast) window.showToast('🔇 Focus Music Auto-Start OFF');
+      }
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attach, { once: true });
+  } else {
+    attach();
+  }
+})();

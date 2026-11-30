@@ -105,6 +105,7 @@ class StudyNoiseManager {
   }
 
   playSoundscape(type) {
+    try { localStorage.setItem('lockedin_focus_music_track', type); } catch (e) {}
     this.stopOtherSources('noise');
     const binauralMap = {
       delta: { hz: 2, label: 'Delta (2Hz)' },
@@ -570,6 +571,32 @@ class StudyNoiseManager {
     if (this.ytPlayer && typeof this.ytPlayer.setVolume === 'function') {
       this.ytPlayer.setVolume(v);
     }
+  }
+
+  fadeOutAndStop(durationMs = 800) {
+    if (!this.isPlaying) {
+      this.clearStudyMusic();
+      return;
+    }
+    if (this.gainNode && this.audioCtx) {
+      try {
+        const now = this.audioCtx.currentTime;
+        const sec = Math.max(0.15, durationMs / 1000);
+        this.gainNode.gain.cancelScheduledValues(now);
+        this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, now);
+        this.gainNode.gain.linearRampToValueAtTime(0.0001, now + sec);
+      } catch (e) {}
+    }
+    if (this._fadeStopTimer) clearTimeout(this._fadeStopTimer);
+    this._fadeStopTimer = setTimeout(() => {
+      this._fadeStopTimer = null;
+      this.clearStudyMusic();
+      if (this.gainNode && this.audioCtx) {
+        try {
+          this.gainNode.gain.setValueAtTime(this.volume * 0.4, this.audioCtx.currentTime);
+        } catch (e) {}
+      }
+    }, durationMs);
   }
 
   clearStudyMusic() {

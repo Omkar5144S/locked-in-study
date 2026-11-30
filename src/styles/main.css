@@ -5846,3 +5846,25 @@ button:active:not(:disabled),
   color: var(--text-muted);
   cursor: pointer;
 }
+
+/* Focus Music Auto-Start Toggle */
+.btn-focus-music {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.btn-focus-music.is-active {
+  background: rgba(16, 185, 129, 0.18);
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.55);
+}
+[data-theme="vibrant"] .btn-focus-music {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+[data-theme="vibrant"] .btn-focus-music.is-active {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.5);
+}
