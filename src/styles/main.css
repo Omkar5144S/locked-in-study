@@ -5816,3 +5816,33 @@ button:active:not(:disabled),
     width: auto;
   }
 }
+
+/* AI Tutor Voice Mode */
+.ai-voice-mic-btn {
+  padding: 7px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.ai-voice-mic-btn.is-listening {
+  border-color: rgba(239, 68, 68, 0.75) !important;
+  background: rgba(239, 68, 68, 0.18) !important;
+  color: #fca5a5 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+}
+.ai-voice-status {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  color: var(--text-primary);
+}
+.ai-voice-auto-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}

@@ -2872,8 +2872,236 @@ document.addEventListener('DOMContentLoaded', () => {
   const aiTutorResponseBox = document.getElementById('ai-tutor-response-box');
   const aiTutorOutput = document.getElementById('ai-tutor-output');
   const copyAiResponseBtn = document.getElementById('btn-copy-ai-response');
+  const aiVoiceMicBtn = document.getElementById('btn-ai-voice-mic');
+  const aiVoiceStatusEl = document.getElementById('ai-voice-status');
+  const aiSpeakToggleBtn = document.getElementById('btn-ai-speak-toggle');
+  const aiVoiceAutoSpeakEl = document.getElementById('ai-voice-autospeak');
 
   let compressedAiImage = '';
+  let lastQueryTriggeredByVoice = false;
+  let isVoiceListening = false;
+  let speechRecognition = null;
+  let preferredTutorVoice = null;
+
+  function setAiVoiceStatus(msg) {
+    if (!aiVoiceStatusEl) return;
+    if (!msg) {
+      aiVoiceStatusEl.textContent = '';
+      aiVoiceStatusEl.classList.add('hidden');
+    } else {
+      aiVoiceStatusEl.textContent = msg;
+      aiVoiceStatusEl.classList.remove('hidden');
+    }
+  }
+
+  function pickTutorVoice() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    return (
+      voices.find((v) => /en[-_]IN/i.test(v.lang)) ||
+      voices.find((v) => /india/i.test(v.name) && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      voices[0]
+    );
+  }
+
+  function stopTutorSpeech() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '🔊 Listen';
+    if (!isVoiceListening) setAiVoiceStatus('');
+  }
+
+  function speakTutorReply(rawText) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      showToast('🔊 Text-to-speech is not supported in this browser.');
+      return;
+    }
+    const clean = String(rawText || '')
+      .replace(/```[\s\S]*?```/g, ' code snippet ')
+      .replace(/[*_`#>]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 2400);
+    if (!clean) return;
+
+    stopTutorSpeech();
+    const utter = new SpeechSynthesisUtterance(clean);
+    preferredTutorVoice = preferredTutorVoice || pickTutorVoice();
+    if (preferredTutorVoice) {
+      utter.voice = preferredTutorVoice;
+      utter.lang = preferredTutorVoice.lang || 'en-IN';
+    } else {
+      utter.lang = 'en-IN';
+    }
+    utter.rate = 1.0;
+    utter.pitch = 1.0;
+
+    utter.onstart = () => {
+      if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '⏹️ Stop';
+      setAiVoiceStatus('🔊 Speaking reply...');
+    };
+    utter.onend = () => {
+      if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '🔊 Listen';
+      if (!isVoiceListening) setAiVoiceStatus('');
+    };
+    utter.onerror = () => {
+      if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '🔊 Listen';
+      if (!isVoiceListening) setAiVoiceStatus('');
+    };
+
+    try {
+      window.speechSynthesis.speak(utter);
+    } catch (e) {
+      if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '🔊 Listen';
+    }
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    preferredTutorVoice = pickTutorVoice();
+    window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+      preferredTutorVoice = pickTutorVoice();
+    });
+  } else if (aiSpeakToggleBtn) {
+    aiSpeakToggleBtn.disabled = true;
+    aiSpeakToggleBtn.title = 'Text-to-speech not supported in this browser';
+  }
+
+  if (aiSpeakToggleBtn) {
+    aiSpeakToggleBtn.addEventListener('click', () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
+        stopTutorSpeech();
+      } else {
+        speakTutorReply(aiTutorOutput ? aiTutorOutput.textContent : '');
+      }
+    });
+  }
+
+  document.getElementById('btn-close-doubts')?.addEventListener('click', stopTutorSpeech);
+
+  // Voice Input: Web Speech API (Push-to-Talk hold + Tap-to-Talk toggle fallback)
+  const SpeechRecCtor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+  if (aiVoiceMicBtn) {
+    if (!SpeechRecCtor) {
+      aiVoiceMicBtn.disabled = true;
+      aiVoiceMicBtn.title = 'Voice input is not supported in this browser';
+      aiVoiceMicBtn.textContent = '🎤 Unsupported';
+    } else {
+      let pressStartTs = 0;
+      let holdMode = false;
+      let suppressNextClick = false;
+      let finalTranscript = '';
+
+      const updateMicUI = (listening) => {
+        isVoiceListening = listening;
+        aiVoiceMicBtn.classList.toggle('is-listening', listening);
+        aiVoiceMicBtn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+        aiVoiceMicBtn.textContent = listening ? '⏹️ Listening...' : '🎤 Speak';
+        if (listening) setAiVoiceStatus('🎤 Listening... speak your question');
+        else if (!window.speechSynthesis?.speaking) setAiVoiceStatus('');
+      };
+
+      const startVoiceCapture = () => {
+        if (isVoiceListening) return;
+        stopTutorSpeech();
+        finalTranscript = '';
+        try {
+          speechRecognition = new SpeechRecCtor();
+          speechRecognition.lang = 'en-IN';
+          speechRecognition.interimResults = true;
+          speechRecognition.continuous = false;
+          speechRecognition.maxAlternatives = 1;
+
+          speechRecognition.onstart = () => updateMicUI(true);
+
+          speechRecognition.onresult = (event) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i += 1) {
+              const txt = event.results[i][0]?.transcript || '';
+              if (event.results[i].isFinal) {
+                finalTranscript += (finalTranscript ? ' ' : '') + txt.trim();
+              } else {
+                interim += txt;
+              }
+            }
+            const combined = (finalTranscript + (interim ? ' ' + interim : '')).trim();
+            if (aiTutorQuestion && combined) {
+              aiTutorQuestion.value = combined;
+            }
+          };
+
+          speechRecognition.onerror = (event) => {
+            const errCode = event?.error || 'unknown';
+            updateMicUI(false);
+            if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+              showToast('🎤 Mic permission denied. Type your question or allow mic access.', 4000);
+            } else if (errCode === 'audio-capture') {
+              showToast('🎤 No microphone detected.', 3500);
+            } else if (errCode === 'no-speech') {
+              showToast('🎤 No speech detected. Tap Speak and try again.', 3000);
+            }
+          };
+
+          speechRecognition.onend = () => {
+            const spoken = (finalTranscript || (aiTutorQuestion ? aiTutorQuestion.value : '')).trim();
+            const wasListening = isVoiceListening;
+            updateMicUI(false);
+            if (wasListening && finalTranscript.trim() && spoken) {
+              if (!localStorage.getItem('lockedin_gemini_api_key')) {
+                showToast('🎤 Transcribed! Save your Gemini API key above to ask.');
+              } else if (askGeminiBtn && !askGeminiBtn.disabled) {
+                lastQueryTriggeredByVoice = true;
+                askGeminiBtn.click();
+              }
+            }
+          };
+
+          speechRecognition.start();
+        } catch (err) {
+          updateMicUI(false);
+          showToast('🎤 Could not start voice input. Please type your question.');
+        }
+      };
+
+      const stopVoiceCapture = () => {
+        if (!isVoiceListening || !speechRecognition) return;
+        try { speechRecognition.stop(); } catch (e) { updateMicUI(false); }
+      };
+
+      aiVoiceMicBtn.addEventListener('pointerdown', (e) => {
+        if (e.button && e.button !== 0) return;
+        pressStartTs = Date.now();
+        holdMode = false;
+        if (!isVoiceListening) {
+          startVoiceCapture();
+          holdMode = true;
+        }
+      });
+
+      const endHold = () => {
+        if (!holdMode) return;
+        const heldMs = Date.now() - pressStartTs;
+        holdMode = false;
+        if (heldMs > 320) {
+          suppressNextClick = true;
+          stopVoiceCapture();
+        }
+      };
+
+      aiVoiceMicBtn.addEventListener('pointerup', endHold);
+      aiVoiceMicBtn.addEventListener('pointercancel', endHold);
+      aiVoiceMicBtn.addEventListener('click', () => {
+        if (suppressNextClick) {
+          suppressNextClick = false;
+          return;
+        }
+        if (isVoiceListening) stopVoiceCapture();
+        else startVoiceCapture();
+      });
+    }
+  }
 
   function checkGeminiKeyStatus() {
     const savedKey = localStorage.getItem('lockedin_gemini_api_key');
@@ -2973,8 +3201,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (aiTutorOutput) {
           aiTutorOutput.textContent = reply;
         }
+        const shouldAutoSpeak = lastQueryTriggeredByVoice && (!aiVoiceAutoSpeakEl || aiVoiceAutoSpeakEl.checked);
+        lastQueryTriggeredByVoice = false;
+        if (shouldAutoSpeak) {
+          speakTutorReply(reply);
+        }
         showToast('✓ Gemini Tutor explained the concept!');
       } catch (err) {
+        lastQueryTriggeredByVoice = false;
         console.error('[AI Tutor] Query error:', err);
         if (aiTutorOutput) {
           aiTutorOutput.textContent = `⚠️ Error querying Gemini API: ${err.message}. Please check your API key and network connection.`;

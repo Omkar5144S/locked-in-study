@@ -1222,9 +1222,11 @@
             <input type="file" id="ai-tutor-image-file" accept="image/*" style="display:none;">
           </label>
           <span id="ai-tutor-image-filename" style="font-size:0.75rem; color:var(--text-muted); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+          <button type="button" id="btn-ai-voice-mic" class="mod-btn ai-voice-mic-btn" title="Voice Question (Hold or Tap to Speak)" aria-label="Ask AI Tutor by voice" aria-pressed="false">🎤 Speak</button>
           <button type="button" id="btn-ai-session-coach" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;" title="Auto-summarize your study goal & tasks + generate 2 quiz questions">🧠 Recap &amp; Quiz</button>
           <button type="button" id="btn-ask-gemini" class="btn-primary-action" style="padding:8px 16px; font-size:0.85rem;">⚡ Ask Gemini 3.8 Flash</button>
         </div>
+        <div id="ai-voice-status" class="ai-voice-status hidden" role="status" aria-live="polite"></div>
         <div id="ai-tutor-image-preview-box" class="hidden" style="margin-top:8px;">
           <img id="ai-tutor-image-preview" src="" width="120" height="100" alt="AI Tutor problem preview" style="max-height:100px; width:auto; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
         </div>
@@ -1234,7 +1236,12 @@
       <div id="ai-tutor-response-box" class="ai-response-box hidden">
         <div class="ai-response-header">
           <span style="font-size:0.85rem; font-weight:700;">🤖 Gemini 3.8 Flash Coach</span>
-          <div style="display:flex; gap:6px;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <label class="ai-voice-auto-label" title="Speak voice-mode replies automatically">
+              <input type="checkbox" id="ai-voice-autospeak" checked>
+              <span>Auto-speak</span>
+            </label>
+            <button type="button" id="btn-ai-speak-toggle" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;" title="Read / Stop AI Tutor reply aloud" aria-label="Read or stop AI Tutor reply">🔊 Listen</button>
             <button type="button" id="btn-save-ai-flashcard" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">🗂️ Save Card</button>
             <button type="button" id="btn-copy-ai-response" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">📋 Copy</button>
           </div>
