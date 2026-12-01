@@ -748,35 +748,43 @@
               <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">We can detect which app you opened, not what's inside it. Allow apps you use for studying.</p>
               <div style="display:flex; flex-direction:column; gap:6px; font-size:0.78rem;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span>1. Usage Access <small id="perm-usage-status" style="color:var(--text-muted);">(Unconfirmed)</small></span>
-                  <div style="display:flex; gap:6px;">
-                    <button type="button" id="btn-grant-usage" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Grant Usage Access</button>
-                    <button type="button" id="btn-confirm-usage" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">I've granted it</button>
-                  </div>
+                  <span>1. Usage Access <span id="perm-usage-status" class="fg-perm-badge fg-perm-required">Required</span></span>
+                  <button type="button" id="btn-grant-usage" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Grant Usage Access</button>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span>2. Display over apps <small id="perm-overlay-status" style="color:var(--text-muted);">(Unconfirmed)</small></span>
-                  <div style="display:flex; gap:6px;">
-                    <button type="button" id="btn-grant-overlay" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Grant Overlay</button>
-                    <button type="button" id="btn-confirm-overlay" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">I've granted it</button>
-                  </div>
+                  <span>2. Display over apps <span id="perm-overlay-status" class="fg-perm-badge fg-perm-required">Required</span></span>
+                  <button type="button" id="btn-grant-overlay" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Grant Overlay</button>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span>3. Notifications <small id="perm-notif-status" style="color:var(--text-muted);">(Check)</small></span>
+                  <span>3. Battery Shield <span id="perm-battery-status" class="fg-perm-badge fg-perm-required">Required</span></span>
+                  <button type="button" id="btn-grant-battery" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Keep Alive in Background / Battery</button>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span>4. Notifications <span id="perm-notif-status" class="fg-perm-badge fg-perm-required">Required</span></span>
                   <div style="display:flex; gap:6px;">
                     <button type="button" id="btn-grant-notif" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Allow Notifications</button>
                     <button type="button" id="btn-open-notif-settings" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">App Settings</button>
                   </div>
                 </div>
-              </div>
-              <div style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
-                <div style="font-size:0.78rem; font-weight:600; margin-bottom:6px;">Allowed Study Apps (Package Allowlist)</div>
-                <div id="native-allowlist-presets" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
-                <div id="native-allowlist-custom-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
-                <div style="display:flex; gap:6px;">
-                  <input type="text" id="native-allowlist-custom-input" class="form-input" placeholder="Custom package (e.g. xyz.penpencil.physicswala)" style="flex:1; padding:6px 10px; font-size:0.78rem;">
-                  <button type="button" id="btn-add-native-pkg" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:2px;">
+                  <small id="fg-perm-honesty-note" style="font-size:0.7rem; color:var(--text-muted);">Real permission status syncs from the Android APK (cannot be queried on desktop web).</small>
+                  <button type="button" id="btn-sync-native-status" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;">🔄 Refresh Status</button>
                 </div>
+              </div>
+              <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                  <span style="font-size:0.78rem; font-weight:600;">Allowed Study Apps</span>
+                  <button type="button" id="btn-pick-installed-apps" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem;">+ Pick Installed Study Apps</button>
+                </div>
+                <div id="native-allowlist-presets" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+                <div id="native-allowlist-custom-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
+                <details id="native-advanced-pkg-details" style="margin-top:4px;">
+                  <summary style="font-size:0.74rem; color:var(--text-muted); cursor:pointer;">Advanced: enter package ID</summary>
+                  <div style="display:flex; gap:6px; margin-top:6px;">
+                    <input type="text" id="native-allowlist-custom-input" class="form-input" placeholder="e.g. xyz.penpencil.physicswala" style="flex:1; padding:6px 10px; font-size:0.78rem;">
+                    <button type="button" id="btn-add-native-pkg" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
+                  </div>
+                </details>
               </div>
             </div>
           </div>

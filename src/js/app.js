@@ -1522,7 +1522,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Phase 2: Focus Guard (Android) & Strict Web Shame Settings UI
+  // Phase 2 & 3: Focus Guard (Android) & Strict Web Shame Settings UI
   (function initFocusGuardSettingsUI() {
     const native = window.LockedInNative;
     if (!native) return;
@@ -1532,14 +1532,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const nativeGuardToggle = document.getElementById('native-guard-toggle');
     const usageStatusEl = document.getElementById('perm-usage-status');
     const overlayStatusEl = document.getElementById('perm-overlay-status');
+    const batteryStatusEl = document.getElementById('perm-battery-status');
     const notifStatusEl = document.getElementById('perm-notif-status');
     const presetsContainer = document.getElementById('native-allowlist-presets');
     const customChipsContainer = document.getElementById('native-allowlist-custom-chips');
+    const advDetails = document.getElementById('native-advanced-pkg-details');
     const customInput = document.getElementById('native-allowlist-custom-input');
     const addPkgBtn = document.getElementById('btn-add-native-pkg');
 
+    if (advDetails && (native.isAndroid() || window.AndroidFocusBridge)) {
+      advDetails.style.display = 'none';
+    }
     if (androidCard && !native.isAndroid() && !window.AndroidFocusBridge) {
-      // Keep visible on Android; on desktop show a subtle note or keep accessible
       androidCard.style.opacity = '0.92';
     }
 
@@ -1554,21 +1558,19 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
+    const setBadge = (el, ok, labelOk = 'Granted', labelNeed = 'Required') => {
+      if (!el) return;
+      el.textContent = ok ? labelOk : labelNeed;
+      el.className = `fg-perm-badge ${ok ? 'fg-perm-granted' : 'fg-perm-required'}`;
+    };
+
     const renderPermStatus = () => {
       const perms = native.getConfirmedPerms();
-      if (usageStatusEl) {
-        usageStatusEl.textContent = perms.usage ? '(Confirmed ✓)' : '(Unconfirmed)';
-        usageStatusEl.style.color = perms.usage ? '#10b981' : 'var(--text-muted)';
-      }
-      if (overlayStatusEl) {
-        overlayStatusEl.textContent = perms.overlay ? '(Confirmed ✓)' : '(Unconfirmed)';
-        overlayStatusEl.style.color = perms.overlay ? '#10b981' : 'var(--text-muted)';
-      }
-      if (notifStatusEl) {
-        const perm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
-        notifStatusEl.textContent = perm === 'granted' ? '(Granted ✓)' : (perm === 'denied' ? '(Denied)' : '(Needed)');
-        notifStatusEl.style.color = perm === 'granted' ? '#10b981' : 'var(--text-muted)';
-      }
+      setBadge(usageStatusEl, !!perms.usage);
+      setBadge(overlayStatusEl, !!perms.overlay);
+      setBadge(batteryStatusEl, !!perms.battery);
+      const notifPerm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
+      setBadge(notifStatusEl, notifPerm === 'granted', 'Granted', notifPerm === 'denied' ? 'Denied' : 'Required');
     };
 
     const renderAllowlistUI = () => {
@@ -1607,7 +1609,8 @@ document.addEventListener('DOMContentLoaded', () => {
           chip.style.display = 'inline-flex';
           chip.style.alignItems = 'center';
           chip.style.gap = '6px';
-          chip.textContent = pkg;
+          chip.title = pkg;
+          chip.textContent = native.getFriendlyAppName(pkg);
           const rm = document.createElement('button');
           rm.type = 'button';
           rm.textContent = '×';
@@ -1649,19 +1652,28 @@ document.addEventListener('DOMContentLoaded', () => {
       native.openAndroidPermissions('usage');
       showToast('Opening Android Usage Access settings...');
     });
-    document.getElementById('btn-confirm-usage')?.addEventListener('click', () => {
-      const cur = native.getConfirmedPerms();
-      native.setConfirmedPerm('usage', !cur.usage);
-      renderPermStatus();
-    });
     document.getElementById('btn-grant-overlay')?.addEventListener('click', () => {
       native.openAndroidPermissions('overlay');
       showToast('Opening Display over other apps settings...');
     });
-    document.getElementById('btn-confirm-overlay')?.addEventListener('click', () => {
-      const cur = native.getConfirmedPerms();
-      native.setConfirmedPerm('overlay', !cur.overlay);
-      renderPermStatus();
+    document.getElementById('btn-grant-battery')?.addEventListener('click', () => {
+      native.openBatterySettings();
+      showToast('Opening Battery Optimization settings...');
+    });
+    document.getElementById('btn-sync-native-status')?.addEventListener('click', () => {
+      if (!native.isAndroid() && !window.AndroidFocusBridge) {
+        showToast('ℹ️ Native Android permissions can only be synced inside the Android APK.');
+        return;
+      }
+      native.syncPermissionStatus();
+    });
+    document.getElementById('btn-pick-installed-apps')?.addEventListener('click', () => {
+      if (!native.isAndroid() && !window.AndroidFocusBridge) {
+        if (advDetails) advDetails.open = true;
+        showToast('ℹ️ Native App Picker opens inside the Android APK. Use Advanced below on desktop.');
+        return;
+      }
+      native.openAppPicker();
     });
     document.getElementById('btn-grant-notif')?.addEventListener('click', async () => {
       if (typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function') {

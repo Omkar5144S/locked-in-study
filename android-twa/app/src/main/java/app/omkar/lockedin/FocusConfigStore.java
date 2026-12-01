@@ -104,6 +104,35 @@ public final class FocusConfigStore {
         return set;
     }
 
+    public static void setAllowlistFromCsv(Context ctx, String csv) {
+        Set<String> set = new HashSet<>();
+        set.add(ctx.getPackageName());
+        if (csv != null) {
+            for (String item : Arrays.asList(csv.split(","))) {
+                String trimmed = item.trim();
+                if (!trimmed.isEmpty()) set.add(trimmed);
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String pkg : set) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(pkg);
+        }
+        prefs(ctx).edit().putString(KEY_ALLOWLIST, sb.toString()).apply();
+    }
+
+    public static void addAllowlistPackage(Context ctx, String pkg) {
+        if (pkg == null || pkg.trim().isEmpty()) return;
+        Set<String> set = getAllowlist(ctx);
+        set.add(pkg.trim());
+        StringBuilder sb = new StringBuilder();
+        for (String item : set) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(item);
+        }
+        prefs(ctx).edit().putString(KEY_ALLOWLIST, sb.toString()).apply();
+    }
+
     public static String getStateJson(Context ctx) {
         try {
             JSONObject obj = new JSONObject();

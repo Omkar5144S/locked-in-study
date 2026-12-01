@@ -10,6 +10,7 @@ import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
@@ -35,6 +36,11 @@ public class FocusMonitorService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastNudgeEpochMs = 0L;
     private boolean polling = false;
+    private static volatile Set<String> activeAllowlistCache = null;
+
+    public static void refreshAllowlistInMemory(Context ctx) {
+        activeAllowlistCache = FocusConfigStore.getAllowlist(ctx);
+    }
 
     private final Runnable pollTask = new Runnable() {
         @Override
@@ -67,6 +73,7 @@ public class FocusMonitorService extends Service {
         }
 
         if (!polling) {
+            refreshAllowlistInMemory(this);
             polling = true;
             handler.post(pollTask);
         }
@@ -75,6 +82,7 @@ public class FocusMonitorService extends Service {
 
     private void stopMonitoringAndSelf() {
         polling = false;
+        activeAllowlistCache = null;
         handler.removeCallbacks(pollTask);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE);
@@ -91,7 +99,9 @@ public class FocusMonitorService extends Service {
         String pkg = queryRecentForegroundPackage();
         if (pkg == null || pkg.isEmpty()) return;
 
-        Set<String> allowlist = FocusConfigStore.getAllowlist(this);
+        Set<String> allowlist = activeAllowlistCache != null
+                ? activeAllowlistCache
+                : FocusConfigStore.getAllowlist(this);
         if (allowlist.contains(pkg)) return;
 
         long now = System.currentTimeMillis();
@@ -99,10 +109,22 @@ public class FocusMonitorService extends Service {
         lastNudgeEpochMs = now;
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+            String appLabel = resolveAppLabel(pkg);
             Intent overlay = new Intent(this, FocusOverlayActivity.class);
             overlay.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             overlay.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_PKG, pkg);
+            overlay.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_LABEL, appLabel);
             startActivity(overlay);
+        }
+    }
+
+    private String resolveAppLabel(String pkg) {
+        try {
+            PackageManager pm = getPackageManager();
+            CharSequence label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
+            return label != null ? label.toString() : pkg;
+        } catch (Exception e) {
+            return pkg;
         }
     }
 

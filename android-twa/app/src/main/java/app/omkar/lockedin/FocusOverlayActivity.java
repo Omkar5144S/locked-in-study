@@ -10,6 +10,7 @@ import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * Gentle "Come back / gentle ask" overlay activity shown when a distracting app
@@ -17,13 +18,17 @@ import android.widget.TextView;
  */
 public class FocusOverlayActivity extends Activity {
     public static final String EXTRA_DISTRACTING_PKG = "distracting_pkg";
+    public static final String EXTRA_DISTRACTING_LABEL = "distracting_label";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         String pkg = getIntent().getStringExtra(EXTRA_DISTRACTING_PKG);
-        String appLabel = resolveAppLabel(pkg);
+        String passedLabel = getIntent().getStringExtra(EXTRA_DISTRACTING_LABEL);
+        String appLabel = (passedLabel != null && !passedLabel.trim().isEmpty())
+                ? passedLabel.trim()
+                : resolveAppLabel(pkg);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -42,14 +47,14 @@ public class FocusOverlayActivity extends Activity {
         card.setBackground(cardBg);
 
         TextView title = new TextView(this);
-        title.setText("🎯 Gentle Focus Check-In");
+        title.setText("⏸️ Paused: You opened " + appLabel);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(20f);
+        title.setTextSize(19f);
         title.setPadding(0, 0, 0, dp(10));
         card.addView(title);
 
         TextView body = new TextView(this);
-        body.setText("You opened " + appLabel + " while your LOCKED-IN focus session is active.\n\nReady to jump back to what you planned?");
+        body.setText("Your LOCKED-IN focus session is still running.\n\nReady to head back to what you planned?");
         body.setTextColor(Color.parseColor("#CBD5E1"));
         body.setTextSize(15f);
         body.setLineSpacing(0f, 1.3f);
@@ -72,6 +77,31 @@ public class FocusOverlayActivity extends Activity {
         });
         card.addView(backBtn);
 
+        if (pkg != null && !pkg.isEmpty() && !getPackageName().equals(pkg)) {
+            Button allowBtn = new Button(this);
+            allowBtn.setText("✓ Allow " + appLabel + " as Study App");
+            allowBtn.setTextColor(Color.parseColor("#93C5FD"));
+            allowBtn.setAllCaps(false);
+            GradientDrawable allowBg = new GradientDrawable();
+            allowBg.setColor(Color.parseColor("#1E293B"));
+            allowBg.setCornerRadius(dp(10));
+            allowBg.setStroke(dp(1), Color.parseColor("#334155"));
+            allowBtn.setBackground(allowBg);
+            LinearLayout.LayoutParams allowLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            allowLp.topMargin = dp(10);
+            allowBtn.setLayoutParams(allowLp);
+            allowBtn.setOnClickListener(v -> {
+                FocusConfigStore.addAllowlistPackage(this, pkg);
+                FocusMonitorService.refreshAllowlistInMemory(this);
+                Toast.makeText(this, "Added " + appLabel + " to Study Allowlist", Toast.LENGTH_SHORT).show();
+                finish();
+            });
+            card.addView(allowBtn);
+        }
+
         Button breakBtn = new Button(this);
         breakBtn.setText("☕ Take a 2-min break");
         breakBtn.setTextColor(Color.parseColor("#94A3B8"));
@@ -81,7 +111,7 @@ public class FocusOverlayActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        breakLp.topMargin = dp(10);
+        breakLp.topMargin = dp(8);
         breakBtn.setLayoutParams(breakLp);
         breakBtn.setOnClickListener(v -> {
             FocusConfigStore.snooze(this, 2 * 60 * 1000L);

@@ -1,18 +1,21 @@
 package app.omkar.lockedin;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 
 /**
  * Custom URL scheme bridge (`lockedin://focus/...`) for TWA <-> Native communication.
- * Pure Trusted Web Activity runs inside Chrome's process and cannot attach WebView.addJavascriptInterface,
- * so the PWA invokes `lockedin://focus/start`, `/stop`, `/allowlist`, or `/permissions`.
+ * Handles /start, /stop, /allowlist, /pick-apps, /sync-status, and /permissions.
  */
 public class FocusBridgeActivity extends Activity {
+    private static final String PWA_BASE_URL = "https://omkar5144s.github.io/locked-in-study/";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -32,6 +35,7 @@ public class FocusBridgeActivity extends Activity {
             } catch (Exception ignored) {}
             String allow = uri.getQueryParameter("allow");
             FocusConfigStore.startSession(this, mins, allow);
+            FocusMonitorService.refreshAllowlistInMemory(this);
 
             Intent svc = new Intent(this, FocusMonitorService.class);
             svc.setAction(FocusMonitorService.ACTION_START);
@@ -48,6 +52,16 @@ public class FocusBridgeActivity extends Activity {
         } else if ("/allowlist".equals(path)) {
             String pkgs = uri.getQueryParameter("packages");
             FocusConfigStore.setAllowlistJson(this, pkgs);
+            FocusMonitorService.refreshAllowlistInMemory(this);
+        } else if ("/pick-apps".equals(path)) {
+            Intent picker = new Intent(this, AppPickerActivity.class);
+            String selected = uri.getQueryParameter("selected");
+            if (selected != null) {
+                picker.putExtra(AppPickerActivity.EXTRA_SELECTED_CSV, selected);
+            }
+            startActivity(picker);
+        } else if ("/sync-status".equals(path)) {
+            redirectBackWithStatus();
         } else if ("/permissions".equals(path)) {
             String target = uri.getQueryParameter("target");
             if ("usage".equals(target)) {
@@ -56,14 +70,41 @@ public class FocusBridgeActivity extends Activity {
                 openOverlaySettings();
             } else if ("notifications".equals(target)) {
                 openNotificationSettings();
+            } else if ("battery".equals(target)) {
+                openBatteryOptimizationSettings();
             } else if (!FocusMonitorService.hasUsageStatsPermission(this)) {
                 openUsageAccess();
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 openOverlaySettings();
+            } else if (!isIgnoringBatteryOptimizations(this)) {
+                openBatteryOptimizationSettings();
             } else {
-                openNotificationSettings();
+                redirectBackWithStatus();
             }
         }
+    }
+
+    public static boolean isIgnoringBatteryOptimizations(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+    }
+
+    private void redirectBackWithStatus() {
+        String usage = FocusMonitorService.hasUsageStatsPermission(this) ? "1" : "0";
+        String overlay = (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) ? "1" : "0";
+        String battery = isIgnoringBatteryOptimizations(this) ? "1" : "0";
+
+        Uri returnUri = Uri.parse(PWA_BASE_URL).buildUpon()
+                .appendQueryParameter("fg_usage", usage)
+                .appendQueryParameter("fg_overlay", overlay)
+                .appendQueryParameter("fg_battery", battery)
+                .build();
+
+        Intent back = new Intent(this, LauncherActivity.class);
+        back.setData(returnUri);
+        back.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(back);
     }
 
     private void openUsageAccess() {
@@ -77,6 +118,20 @@ public class FocusBridgeActivity extends Activity {
             try {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void openBatteryOptimizationSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(direct);
+                return;
+            } catch (Exception ignored) {}
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             } catch (Exception ignored) {}
         }
     }

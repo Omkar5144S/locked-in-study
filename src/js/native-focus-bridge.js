@@ -7,6 +7,7 @@
 (function () {
   const STATE_KEY = 'lockedin_native_focus_state';
   const ALLOWLIST_KEY = 'lockedin_native_allowlist';
+  const ALLOWLIST_LABELS_KEY = 'lockedin_native_allowlist_labels';
   const PERMS_KEY = 'lockedin_native_perms';
   const GUARD_ENABLED_KEY = 'lockedin_native_guard_enabled';
   const STRICT_WEB_SHAME_KEY = 'lockedin_strict_web_shame';
@@ -61,14 +62,41 @@
     return clean;
   }
 
+  function getAllowlistLabels() {
+    const map = { [OWN_PACKAGE]: 'LOCKED-IN' };
+    PRESETS.forEach((p) => { map[p.pkg] = p.label; });
+    try {
+      const saved = JSON.parse(localStorage.getItem(ALLOWLIST_LABELS_KEY) || '{}');
+      if (saved && typeof saved === 'object') {
+        Object.assign(map, saved);
+      }
+    } catch (e) {}
+    return map;
+  }
+
+  function saveAllowlistLabels(mapObj) {
+    if (!mapObj || typeof mapObj !== 'object') return;
+    const merged = getAllowlistLabels();
+    Object.assign(merged, mapObj);
+    try { localStorage.setItem(ALLOWLIST_LABELS_KEY, JSON.stringify(merged)); } catch (e) {}
+  }
+
+  function getFriendlyAppName(pkg) {
+    const labels = getAllowlistLabels();
+    if (labels[pkg]) return labels[pkg];
+    const parts = String(pkg || '').split('.').filter(Boolean);
+    const tail = parts[parts.length - 1] || pkg;
+    return tail.charAt(0).toUpperCase() + tail.slice(1);
+  }
+
   function getConfirmedPerms() {
     try {
       const raw = JSON.parse(localStorage.getItem(PERMS_KEY) || 'null');
       if (raw && typeof raw === 'object') {
-        return { usage: !!raw.usage, overlay: !!raw.overlay };
+        return { usage: !!raw.usage, overlay: !!raw.overlay, battery: !!raw.battery };
       }
     } catch (e) {}
-    return { usage: false, overlay: false };
+    return { usage: false, overlay: false, battery: false };
   }
 
   function setConfirmedPerm(key, val) {
@@ -98,7 +126,6 @@
       if (raw === '0' || raw === 'false') return false;
       if (raw === '1' || raw === 'true') return true;
     } catch (e) {}
-    // Default OFF on Android so allowed study apps (PW/YouTube) don't trigger immediate web shame; ON on desktop web
     return !isAndroidDevice();
   }
 
@@ -136,7 +163,7 @@
     }
   }
 
-  window.LockedInNative = {
+  const api = {
     OWN_PACKAGE,
     PRESETS,
     isAndroid: isAndroidDevice,
@@ -145,6 +172,8 @@
     isStrictWebShameEnabled,
     setStrictWebShameEnabled,
     getAllowlist,
+    getAllowlistLabels,
+    getFriendlyAppName,
     getConfirmedPerms,
     setConfirmedPerm,
 
@@ -196,9 +225,59 @@
       return readLocalState();
     },
 
+    openAppPicker() {
+      const selected = encodeURIComponent(getAllowlist().join(','));
+      return dispatchDeepLink(`lockedin://focus/pick-apps?selected=${selected}`);
+    },
+
+    syncPermissionStatus() {
+      return dispatchDeepLink('lockedin://focus/sync-status');
+    },
+
+    openBatterySettings() {
+      return dispatchDeepLink('lockedin://focus/permissions?target=battery');
+    },
+
     openAndroidPermissions(target = '') {
       const q = target ? `?target=${encodeURIComponent(target)}` : '';
       return dispatchDeepLink(`lockedin://focus/permissions${q}`);
+    },
+
+    parseAndApplyReturnUrlParams() {
+      if (typeof window === 'undefined' || !window.location || !window.location.search) return false;
+      const params = new URLSearchParams(window.location.search);
+      const keys = ['fg_allowlist', 'fg_allowlist_labels', 'fg_usage', 'fg_overlay', 'fg_battery'];
+      if (!keys.some((k) => params.has(k))) return false;
+
+      if (params.has('fg_allowlist')) {
+        const pkgs = (params.get('fg_allowlist') || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const rawLabels = (params.get('fg_allowlist_labels') || '').split('|');
+        if (pkgs.length && rawLabels.length) {
+          const map = {};
+          pkgs.forEach((pkg, idx) => {
+            if (rawLabels[idx]) map[pkg] = rawLabels[idx].trim();
+          });
+          saveAllowlistLabels(map);
+        }
+        api.setAllowlist(pkgs);
+      }
+
+      const curPerms = getConfirmedPerms();
+      if (params.has('fg_usage')) curPerms.usage = params.get('fg_usage') === '1';
+      if (params.has('fg_overlay')) curPerms.overlay = params.get('fg_overlay') === '1';
+      if (params.has('fg_battery')) curPerms.battery = params.get('fg_battery') === '1';
+      try { localStorage.setItem(PERMS_KEY, JSON.stringify(curPerms)); } catch (e) {}
+
+      keys.forEach((k) => params.delete(k));
+      const nextSearch = params.toString();
+      const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + (window.location.hash || '');
+      try {
+        window.history.replaceState(null, '', cleanUrl);
+      } catch (e) {}
+      return true;
     }
   };
+
+  window.LockedInNative = api;
+  api.parseAndApplyReturnUrlParams();
 })();
