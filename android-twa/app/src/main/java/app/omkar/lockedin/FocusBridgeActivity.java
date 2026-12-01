@@ -49,12 +49,49 @@ public class FocusBridgeActivity extends Activity {
             String pkgs = uri.getQueryParameter("packages");
             FocusConfigStore.setAllowlistJson(this, pkgs);
         } else if ("/permissions".equals(path)) {
-            if (!FocusMonitorService.hasUsageStatsPermission(this)) {
-                startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+            String target = uri.getQueryParameter("target");
+            if ("usage".equals(target)) {
+                openUsageAccess();
+            } else if ("overlay".equals(target)) {
+                openOverlaySettings();
+            } else if ("notifications".equals(target)) {
+                openNotificationSettings();
+            } else if (!FocusMonitorService.hasUsageStatsPermission(this)) {
+                openUsageAccess();
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + getPackageName())));
+                openOverlaySettings();
+            } else {
+                openNotificationSettings();
             }
         }
+    }
+
+    private void openUsageAccess() {
+        try {
+            startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        } catch (Exception ignored) {}
+    }
+
+    private void openOverlaySettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void openNotificationSettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                startActivity(i);
+            } else {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            }
+        } catch (Exception ignored) {}
     }
 }

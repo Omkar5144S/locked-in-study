@@ -81,20 +81,39 @@ class TriggerEngine {
   }
 
   initEventListeners() {
-    // 1. Tab visibility change & window blur (TAB_SWITCH_HIDDEN)
-    document.addEventListener('visibilitychange', () => {
+    let lastGentleSwitchToastMs = 0;
+    const handleBackgroundSwitch = (reasonMsg) => {
       if (!this.isFocusActive()) return;
       if (!this.isTabBlockerEnabled) return;
+      const native = window.LockedInNative;
+      const strictWebShame = native && typeof native.isStrictWebShameEnabled === 'function'
+        ? native.isStrictWebShameEnabled()
+        : true;
+      const nativeGuardActive = !!(native && native.isAndroid && native.isAndroid() && native.isGuardEnabled && native.isGuardEnabled());
+
+      if (!strictWebShame) {
+        if (nativeGuardActive) {
+          const now = Date.now();
+          if (now - lastGentleSwitchToastMs > 30000 && typeof window.showToast === 'function') {
+            lastGentleSwitchToastMs = now;
+            window.showToast('🛡️ Focus Guard active — allowed study apps won\'t be penalized.', 3000);
+          }
+        }
+        return;
+      }
+      this.triggerCandidate('TAB_SWITCH_HIDDEN', reasonMsg);
+    };
+
+    // 1. Tab visibility change & window blur (TAB_SWITCH_HIDDEN)
+    document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        this.triggerCandidate('TAB_SWITCH_HIDDEN', 'You switched browser tabs or minimized the app!');
+        handleBackgroundSwitch('You switched browser tabs or minimized the app!');
       }
     });
 
     window.addEventListener('blur', () => {
-      if (!this.isFocusActive()) return;
-      if (!this.isTabBlockerEnabled) return;
       if (document.hidden) {
-        this.triggerCandidate('TAB_SWITCH_HIDDEN', 'Browser window lost focus!');
+        handleBackgroundSwitch('Browser window lost focus!');
       }
     });
 

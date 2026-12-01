@@ -1522,6 +1522,193 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Phase 2: Focus Guard (Android) & Strict Web Shame Settings UI
+  (function initFocusGuardSettingsUI() {
+    const native = window.LockedInNative;
+    if (!native) return;
+
+    const androidCard = document.getElementById('focus-guard-android-card');
+    const strictShameToggle = document.getElementById('strict-web-shame-toggle');
+    const nativeGuardToggle = document.getElementById('native-guard-toggle');
+    const usageStatusEl = document.getElementById('perm-usage-status');
+    const overlayStatusEl = document.getElementById('perm-overlay-status');
+    const notifStatusEl = document.getElementById('perm-notif-status');
+    const presetsContainer = document.getElementById('native-allowlist-presets');
+    const customChipsContainer = document.getElementById('native-allowlist-custom-chips');
+    const customInput = document.getElementById('native-allowlist-custom-input');
+    const addPkgBtn = document.getElementById('btn-add-native-pkg');
+
+    if (androidCard && !native.isAndroid() && !window.AndroidFocusBridge) {
+      // Keep visible on Android; on desktop show a subtle note or keep accessible
+      androidCard.style.opacity = '0.92';
+    }
+
+    const syncNativeSessionIfRunning = () => {
+      const list = native.getAllowlist();
+      native.setAllowlist(list);
+      if (window.StudyTimer && window.StudyTimer.isRunning && window.StudyTimer.mode === 'FOCUS' && native.isGuardEnabled()) {
+        native.startFocusSession({
+          minutes: window.StudyTimer.focusDurationMinutes,
+          allowlist: list
+        });
+      }
+    };
+
+    const renderPermStatus = () => {
+      const perms = native.getConfirmedPerms();
+      if (usageStatusEl) {
+        usageStatusEl.textContent = perms.usage ? '(Confirmed ✓)' : '(Unconfirmed)';
+        usageStatusEl.style.color = perms.usage ? '#10b981' : 'var(--text-muted)';
+      }
+      if (overlayStatusEl) {
+        overlayStatusEl.textContent = perms.overlay ? '(Confirmed ✓)' : '(Unconfirmed)';
+        overlayStatusEl.style.color = perms.overlay ? '#10b981' : 'var(--text-muted)';
+      }
+      if (notifStatusEl) {
+        const perm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
+        notifStatusEl.textContent = perm === 'granted' ? '(Granted ✓)' : (perm === 'denied' ? '(Denied)' : '(Needed)');
+        notifStatusEl.style.color = perm === 'granted' ? '#10b981' : 'var(--text-muted)';
+      }
+    };
+
+    const renderAllowlistUI = () => {
+      const current = new Set(native.getAllowlist());
+      const presetPkgs = new Set(native.PRESETS.map((p) => p.pkg));
+
+      if (presetsContainer) {
+        presetsContainer.innerHTML = '';
+        native.PRESETS.forEach((p) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = current.has(p.pkg);
+          btn.className = `filter-chip${active ? ' active' : ''}`;
+          btn.style.fontSize = '0.74rem';
+          btn.style.padding = '4px 10px';
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.textContent = `${active ? '✓ ' : ''}${p.label}`;
+          btn.addEventListener('click', () => {
+            const next = new Set(native.getAllowlist());
+            if (next.has(p.pkg)) next.delete(p.pkg);
+            else next.add(p.pkg);
+            native.setAllowlist(Array.from(next));
+            renderAllowlistUI();
+            syncNativeSessionIfRunning();
+          });
+          presetsContainer.appendChild(btn);
+        });
+      }
+
+      if (customChipsContainer) {
+        customChipsContainer.innerHTML = '';
+        Array.from(current).forEach((pkg) => {
+          if (pkg === native.OWN_PACKAGE || presetPkgs.has(pkg)) return;
+          const chip = document.createElement('span');
+          chip.className = 'chip-badge';
+          chip.style.display = 'inline-flex';
+          chip.style.alignItems = 'center';
+          chip.style.gap = '6px';
+          chip.textContent = pkg;
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.textContent = '×';
+          rm.setAttribute('aria-label', `Remove ${pkg}`);
+          rm.style.background = 'transparent';
+          rm.style.border = 'none';
+          rm.style.color = 'inherit';
+          rm.style.cursor = 'pointer';
+          rm.addEventListener('click', () => {
+            const next = native.getAllowlist().filter((x) => x !== pkg);
+            native.setAllowlist(next);
+            renderAllowlistUI();
+            syncNativeSessionIfRunning();
+          });
+          chip.appendChild(rm);
+          customChipsContainer.appendChild(chip);
+        });
+      }
+    };
+
+    if (strictShameToggle) {
+      strictShameToggle.checked = native.isStrictWebShameEnabled();
+      strictShameToggle.addEventListener('change', (e) => {
+        native.setStrictWebShameEnabled(!!e.target.checked);
+        showToast(e.target.checked ? '⚡ Strict web tab-switch shame ON' : '🛡️ Strict web tab-switch shame OFF (Focus Guard handles distraction check)');
+      });
+    }
+
+    if (nativeGuardToggle) {
+      nativeGuardToggle.checked = native.isGuardEnabled();
+      nativeGuardToggle.addEventListener('change', (e) => {
+        const on = native.setGuardEnabled(!!e.target.checked);
+        if (!on) native.stopFocusSession();
+        showToast(on ? '🛡️ Android Focus Guard enabled' : 'Android Focus Guard paused');
+      });
+    }
+
+    document.getElementById('btn-grant-usage')?.addEventListener('click', () => {
+      native.openAndroidPermissions('usage');
+      showToast('Opening Android Usage Access settings...');
+    });
+    document.getElementById('btn-confirm-usage')?.addEventListener('click', () => {
+      const cur = native.getConfirmedPerms();
+      native.setConfirmedPerm('usage', !cur.usage);
+      renderPermStatus();
+    });
+    document.getElementById('btn-grant-overlay')?.addEventListener('click', () => {
+      native.openAndroidPermissions('overlay');
+      showToast('Opening Display over other apps settings...');
+    });
+    document.getElementById('btn-confirm-overlay')?.addEventListener('click', () => {
+      const cur = native.getConfirmedPerms();
+      native.setConfirmedPerm('overlay', !cur.overlay);
+      renderPermStatus();
+    });
+    document.getElementById('btn-grant-notif')?.addEventListener('click', async () => {
+      if (typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function') {
+        try {
+          await Notification.requestPermission();
+        } catch (e) {}
+        renderPermStatus();
+      } else {
+        native.openAndroidPermissions('notifications');
+      }
+    });
+    document.getElementById('btn-open-notif-settings')?.addEventListener('click', () => {
+      native.openAndroidPermissions('notifications');
+    });
+
+    if (addPkgBtn && customInput) {
+      addPkgBtn.addEventListener('click', () => {
+        const raw = (customInput.value || '').trim();
+        if (!raw || !/^[a-zA-Z0-9_.]+$/.test(raw)) {
+          showToast('⚠️ Enter a valid Android package name (e.g. xyz.penpencil.physicswala)');
+          return;
+        }
+        const next = native.getAllowlist();
+        if (!next.includes(raw)) next.push(raw);
+        native.setAllowlist(next);
+        customInput.value = '';
+        renderAllowlistUI();
+        syncNativeSessionIfRunning();
+        showToast(`✓ Added ${raw} to allowed study apps`);
+      });
+    }
+
+    document.getElementById('btn-mobile-focus-guard')?.addEventListener('click', () => {
+      document.getElementById('mobile-menu-drawer')?.classList.add('hidden');
+      if (adminModal) {
+        adminModal.classList.remove('hidden');
+        syncAdminVisibilityInSettings();
+        setTimeout(() => {
+          document.getElementById('focus-guard-settings-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+      }
+    });
+
+    renderPermStatus();
+    renderAllowlistUI();
+  })();
+
   if (adminUnlockBtn) {
     adminUnlockBtn.addEventListener('click', async () => {
       const pin = (adminPinInput.value || '').trim();

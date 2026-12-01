@@ -164,6 +164,7 @@
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">🎧 Audio</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shortcuts">⌨️ Shortcuts</button>
       <button type="button" id="btn-mobile-tour" class="btn-icon-label">🧭 Quick Tour</button>
+      <button type="button" id="btn-mobile-focus-guard" class="btn-icon-label">🛡️ Focus Guard</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings">⚙️ Settings</button>
     </div>
   </div>
@@ -731,6 +732,54 @@
             </div>
             <input type="checkbox" id="quiet-hours-toggle" style="width:18px; height:18px; accent-color:#30d158;">
           </label>
+          <div id="focus-guard-settings-section" style="padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; gap:10px;">
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer;">
+              <div>
+                <strong style="font-size:0.88rem;">⚡ Strict tab/app switch shame (web)</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Off by default on Android so allowed study apps aren't penalized</div>
+              </div>
+              <input type="checkbox" id="strict-web-shame-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+            </label>
+            <div id="focus-guard-android-card" style="background:rgba(59,130,246,0.07); border:1px solid rgba(59,130,246,0.26); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <strong style="font-size:0.88rem;">🛡️ Focus Guard (Android)</strong>
+                <input type="checkbox" id="native-guard-toggle" style="width:18px; height:18px; accent-color:#3b82f6;" aria-label="Enable Android Focus Guard">
+              </div>
+              <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">We can detect which app you opened, not what's inside it. Allow apps you use for studying.</p>
+              <div style="display:flex; flex-direction:column; gap:6px; font-size:0.78rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span>1. Usage Access <small id="perm-usage-status" style="color:var(--text-muted);">(Unconfirmed)</small></span>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-grant-usage" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Grant Usage Access</button>
+                    <button type="button" id="btn-confirm-usage" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">I've granted it</button>
+                  </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span>2. Display over apps <small id="perm-overlay-status" style="color:var(--text-muted);">(Unconfirmed)</small></span>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-grant-overlay" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Grant Overlay</button>
+                    <button type="button" id="btn-confirm-overlay" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">I've granted it</button>
+                  </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span>3. Notifications <small id="perm-notif-status" style="color:var(--text-muted);">(Check)</small></span>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-grant-notif" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Allow Notifications</button>
+                    <button type="button" id="btn-open-notif-settings" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">App Settings</button>
+                  </div>
+                </div>
+              </div>
+              <div style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
+                <div style="font-size:0.78rem; font-weight:600; margin-bottom:6px;">Allowed Study Apps (Package Allowlist)</div>
+                <div id="native-allowlist-presets" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+                <div id="native-allowlist-custom-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="native-allowlist-custom-input" class="form-input" placeholder="Custom package (e.g. xyz.penpencil.physicswala)" style="flex:1; padding:6px 10px; font-size:0.78rem;">
+                  <button type="button" id="btn-add-native-pkg" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); flex-wrap:wrap;">
             <div>
               <strong style="font-size:0.88rem;" data-i18n="settings.language">🌐 Language</strong>

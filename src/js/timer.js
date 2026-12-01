@@ -106,6 +106,14 @@ class StudyTimerManager {
     this.isRunning = true;
     this.updateControlsUI();
     this.startFocusMusicIfEnabled();
+    if (this.mode === 'FOCUS' && window.LockedInNative && window.LockedInNative.isGuardEnabled && window.LockedInNative.isGuardEnabled()) {
+      try {
+        window.LockedInNative.startFocusSession({
+          minutes: this.focusDurationMinutes,
+          allowlist: window.LockedInNative.getAllowlist ? window.LockedInNative.getAllowlist() : undefined
+        });
+      } catch (e) {}
+    }
 
     if (this.timerInterval) clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
@@ -118,6 +126,9 @@ class StudyTimerManager {
   pauseTimer(skipSync = false) {
     this.isRunning = false;
     this.stopAutoFocusMusic(600);
+    if (window.LockedInNative && typeof window.LockedInNative.stopFocusSession === 'function') {
+      try { window.LockedInNative.stopFocusSession(); } catch (e) {}
+    }
     try {
       const saved = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
       if (saved && saved.roomId) {
@@ -240,6 +251,9 @@ class StudyTimerManager {
 
       // Transition to Break Mode
       this.stopAutoFocusMusic(900);
+      if (window.LockedInNative && typeof window.LockedInNative.stopFocusSession === 'function') {
+        try { window.LockedInNative.stopFocusSession(); } catch (e) {}
+      }
       this.mode = 'BREAK';
       this.totalSeconds = this.breakDurationMinutes * 60;
       this.secondsLeft = this.totalSeconds;
