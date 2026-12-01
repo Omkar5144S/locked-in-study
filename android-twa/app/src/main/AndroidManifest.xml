@@ -90,7 +90,18 @@
             </activity>
         
 
+        <activity android:name=".EntryGateActivity"
+            android:label="@string/launcherName"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity android:name="LauncherActivity"
+            android:launchMode="singleTask"
             android:alwaysRetainTaskState="true"
             android:label="@string/launcherName"
             android:exported="true">
@@ -152,11 +163,6 @@
             
 
             
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
 
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
@@ -233,6 +239,11 @@
             android:name=".AppPickerActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <activity
+            android:name=".OnboardingActivity"
+            android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <activity

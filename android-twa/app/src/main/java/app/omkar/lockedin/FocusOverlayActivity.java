@@ -71,7 +71,7 @@ public class FocusOverlayActivity extends Activity {
         backBtn.setBackground(primaryBg);
         backBtn.setOnClickListener(v -> {
             Intent home = new Intent(this, LauncherActivity.class);
-            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(home);
             finish();
         });

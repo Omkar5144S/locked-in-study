@@ -768,7 +768,10 @@
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:2px;">
                   <small id="fg-perm-honesty-note" style="font-size:0.7rem; color:var(--text-muted);">Real permission status syncs from the Android APK (cannot be queried on desktop web).</small>
-                  <button type="button" id="btn-sync-native-status" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;">🔄 Refresh Status</button>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" id="btn-run-native-setup" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;">🧭 Run Setup Guide</button>
+                    <button type="button" id="btn-sync-native-status" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;">🔄 Refresh Status</button>
+                  </div>
                 </div>
               </div>
               <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
@@ -1267,6 +1270,18 @@
           <input type="password" id="gemini-api-key-input" class="form-input" style="flex:1; font-size:0.8rem;" placeholder="Paste AI Studio Gemini Key (AIzaSy...)">
           <button type="button" id="btn-save-gemini-key" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.8rem;">Save</button>
         </div>
+        <details id="byok-guide-details" open style="margin-top:10px; padding:10px 12px; border-radius:10px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.24);">
+          <summary style="font-size:0.8rem; font-weight:700; cursor:pointer; color:var(--text-primary);">🔑 Need an API Key? Quick 30-Second Setup</summary>
+          <ol style="margin:8px 0 8px 18px; padding:0; font-size:0.76rem; color:var(--text-secondary); line-height:1.5;">
+            <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--apple-blue);">Google AI Studio</a> (or <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color:var(--apple-blue);">Groq Console</a>) and sign in free.</li>
+            <li>Tap <strong>Create API Key</strong> and copy the key string.</li>
+            <li>Paste it above — your key stays 100% private in your browser/device and is never sent to our servers.</li>
+          </ol>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-byok-video-guide" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">🎬 Watch 1-Min Video Guide</button>
+            <span id="byok-video-msg" class="hidden" style="font-size:0.72rem; color:var(--text-muted);"></span>
+          </div>
+        </details>
       </div>
 
       <div class="ai-prompt-box">

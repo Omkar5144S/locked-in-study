@@ -62,6 +62,8 @@ public class FocusBridgeActivity extends Activity {
             startActivity(picker);
         } else if ("/sync-status".equals(path)) {
             redirectBackWithStatus();
+        } else if ("/onboarding".equals(path)) {
+            startActivity(new Intent(this, OnboardingActivity.class));
         } else if ("/permissions".equals(path)) {
             String target = uri.getQueryParameter("target");
             if ("usage".equals(target)) {
@@ -103,7 +105,7 @@ public class FocusBridgeActivity extends Activity {
 
         Intent back = new Intent(this, LauncherActivity.class);
         back.setData(returnUri);
-        back.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(back);
     }
 

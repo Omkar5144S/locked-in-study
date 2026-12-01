@@ -1,30 +1,27 @@
-# LOCKED-IN Native Android Scaffold (Phases 1–3)
+# LOCKED-IN Native Android Scaffold (Phases 1–4)
 
 ## Overview
 This directory contains the Bubblewrap Trusted Web Activity (TWA) Gradle project (`app.omkar.lockedin`, `minSdkVersion 24`, `targetSdkVersion 36`) extended with a gentle, non-punitive native focus guard.
 
-## Architecture & What Was Added
-- **`app/src/main/AndroidManifest.xml`**:
-  - Permissions: `PACKAGE_USAGE_STATS`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `POST_NOTIFICATIONS`.
-  - `<queries>` block for `ACTION_MAIN` + `CATEGORY_LAUNCHER` so `AppPickerActivity` can list user-launchable apps on Android 11+ **without** using `QUERY_ALL_PACKAGES`.
-  - Declarations for `FocusMonitorService`, `FocusOverlayActivity`, `FocusBridgeActivity`, and `AppPickerActivity`.
-- **`AppPickerActivity.java` (Visual App Picker)**:
-  - Launched via `lockedin://focus/pick-apps?selected=...` from **+ Pick Installed Study Apps** in Settings.
-  - Lists installed launcher apps with real app icon, human-readable label, package name, live search bar, and CheckBox (`app.omkar.lockedin` locked always-allowed).
-  - Saves directly to `FocusConfigStore`, refreshes `FocusMonitorService`'s in-memory allowlist immediately, and returns to the PWA with `?fg_allowlist=...&fg_allowlist_labels=...`.
-- **`FocusBridgeActivity.java` (Deep-Link Bridge & Real Permission Sync)**:
-  - Handles `lockedin://focus/start`, `/stop`, `/allowlist`, `/pick-apps`, `/sync-status`, and `/permissions?target=usage|overlay|battery|notifications`.
-  - `/sync-status` queries `AppOpsManager` (Usage Access), `Settings.canDrawOverlays`, and `PowerManager.isIgnoringBatteryOptimizations`, then redirects back to the PWA with `?fg_usage=1|0&fg_overlay=1|0&fg_battery=1|0`.
-- **Battery Optimization Shield**:
-  - `lockedin://focus/permissions?target=battery` opens `Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (with fallback to `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`) to help prevent aggressive OEMs (iQOO, Vivo, Xiaomi) from killing `FocusMonitorService`.
-- **`FocusMonitorService.java` & `FocusOverlayActivity.java` (Quick-Rescue Allow)**:
-  - `FocusMonitorService` resolves the foreground app's human-readable label via `PackageManager.getApplicationLabel` and passes both package and label to `FocusOverlayActivity`.
-  - `FocusOverlayActivity` displays `Paused: You opened [App]` with **Back to LOCKED-IN**, **✓ Allow [App] as Study App** (updates `FocusConfigStore` + in-memory allowlist immediately and shows a Toast), and **Take a 2-min break** (2-minute snooze).
-
-## Package-Level vs. Content-Level Limitation
-- Android's `UsageStatsManager` reports **which app package** is in the foreground (e.g. `com.google.android.youtube`), **not** what video or page is open inside it.
-- Allowlisting is therefore **package-level** and user-controlled.
-- Pure TWA runs inside Chrome's process, so `Notification.permission` is checked via the Web Notifications API while Usage Access, Overlay, and Battery Exemption are synced via `lockedin://focus/sync-status`.
+## Phase 4 Architecture Updates
+- **Live Hardware Permission Gate (`EntryGateActivity.java` + `OnboardingActivity.java`)**:
+  - `EntryGateActivity` is the `MAIN`/`LAUNCHER` entry point and always checks live Android permissions in `onCreate()` (never trusting stale web `localStorage` across launches or reinstalls):
+    - Usage Access: `AppOpsManager.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, ...)` (`checkOpNoThrow` fallback).
+    - Display Over Other Apps: `Settings.canDrawOverlays(...)`.
+    - Battery Optimization (optional Step 3): `PowerManager.isIgnoringBatteryOptimizations(...)`.
+  - If Usage Access or Overlay is missing, routes immediately to `OnboardingActivity` (3-step wizard: Usage Access → Display Over Apps → Pick Study Apps & Background Protection) with auto-detection in `onResume()`.
+  - Re-openable anytime from **Settings → Focus Guard → 🧭 Run Setup Guide** (`lockedin://focus/onboarding`).
+  - `POST_NOTIFICATIONS` is **not** part of the hard launch gate.
+- **No-Reload `singleTask` Return Flow**:
+  - `LauncherActivity` uses `android:launchMode="singleTask"` and `android:alwaysRetainTaskState="true"`.
+  - `FocusOverlayActivity` (`Back to LOCKED-IN`), `FocusBridgeActivity` (`/start`, `/stop`, `/allowlist`), and `AppPickerActivity` (when allowlist is unchanged) bring `LauncherActivity` forward with `FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP` and **no** `setData(...)` so Chrome TWA resumes without reloading or disconnecting the active room.
+  - `?fg_...` query params are passed only when `AppPickerActivity` saves an updated allowlist, `/sync-status` runs, or `OnboardingActivity` completes setup.
+- **Low-RAM Room & Timer Recovery (`src/js/app.js`, `src/js/timer.js`)**:
+  - Persists `lockedin_room_id`, `lockedin_display_name`, `lockedin_timer_state`, `lockedin_timer_deadline` (absolute epoch ms), and `lockedin_focus_session` in `localStorage`.
+  - On Android process restart, auto-reconnects to the room and restores remaining countdown from `deadline - Date.now()` (or shows a calm finished message if the deadline elapsed).
+- **AI Doubt Solver BYOK Guide (`src/js/config.js`, `src/index.html`, `src/js/app.js`)**:
+  - Collapsible `"Need an API Key? Quick 30-Second Setup"` card (auto-expanded when no key is saved, collapsed when saved), keeping keys 100% local in `localStorage`.
+  - Single top-level `BYOK_TUTORIAL_VIDEO_URL` constant in `src/js/config.js` wired to `"Watch 1-Min Video Guide"`.
 
 ## How to Build
 ```bash
@@ -34,9 +31,9 @@ cd android-twa
 ```
 *(Or push to `main` — `.github/workflows/android-apk.yml` builds and uploads `locked-in-debug-apk`.)*
 
-## Manual Verification Steps on a Physical Android Phone
-1. Install `locked-in-debug.apk` from the latest `Build Android Debug APK` GitHub Actions artifact.
-2. Open **Settings → 🛡️ Focus Guard (Android)**.
-3. Tap **Grant Usage Access**, **Grant Overlay**, **Keep Alive in Background / Battery**, and **Allow Notifications**, then tap **🔄 Refresh Status** and verify badges turn green (`Granted`).
-4. Tap **+ Pick Installed Study Apps**, search and check a study app (e.g., YouTube or Physics Wallah), tap **Save Selected Apps**, and verify chips appear in the PWA.
-5. Start a Focus timer, switch to an un-allowlisted app (e.g., Instagram), confirm `FocusOverlayActivity` appears, and test **Allow [App] as Study App** as well as **Back to LOCKED-IN**.
+## Manual Verification Steps on Physical Android Device
+1. Install `locked-in-debug.apk` on a fresh device (or clear app data) and launch **LOCKED-IN**: confirm `EntryGateActivity` opens `OnboardingActivity` Step 1.
+2. Grant Usage Access and return: confirm `onResume()` advances to Step 2 with a green checkmark.
+3. Grant Display Over Other Apps and return: confirm Step 3 enables **Enter LOCKED-IN** and syncs `?fg_usage=1&fg_overlay=1`.
+4. Join a study room, start a Focus timer, open a distracting app, tap **Back to LOCKED-IN** on `FocusOverlayActivity`: confirm the TWA resumes instantly with zero page reload.
+5. Open **Doubts → Ask Gemini AI Tutor**: confirm the BYOK guide is expanded when no key is saved, collapses when saved, and **Watch 1-Min Video Guide** shows the calm fallback message.

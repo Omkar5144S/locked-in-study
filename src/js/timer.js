@@ -105,6 +105,10 @@ class StudyTimerManager {
     }
     this.isRunning = true;
     this.updateControlsUI();
+    try {
+      localStorage.setItem('lockedin_timer_state', this.mode);
+      localStorage.setItem('lockedin_timer_deadline', String(Date.now() + this.secondsLeft * 1000));
+    } catch (e) {}
     this.startFocusMusicIfEnabled();
     if (this.mode === 'FOCUS' && window.LockedInNative && window.LockedInNative.isGuardEnabled && window.LockedInNative.isGuardEnabled()) {
       try {
@@ -125,6 +129,10 @@ class StudyTimerManager {
 
   pauseTimer(skipSync = false) {
     this.isRunning = false;
+    try {
+      localStorage.setItem('lockedin_timer_state', 'PAUSED');
+      localStorage.setItem('lockedin_timer_deadline', '0');
+    } catch (e) {}
     this.stopAutoFocusMusic(600);
     if (window.LockedInNative && typeof window.LockedInNative.stopFocusSession === 'function') {
       try { window.LockedInNative.stopFocusSession(); } catch (e) {}

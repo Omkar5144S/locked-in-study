@@ -4,6 +4,8 @@
  * drawers, Push-to-Talk keyboard handlers, and room lifecycle.
  */
 
+import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
+
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Initial State & Defaults
   const urlParams = new URLSearchParams(window.location.search);
@@ -84,10 +86,38 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   } else {
-    // Phase 6: Resume previous study session if < 24 hours old
+    // Phase 4 & 6: Auto-reconnect active mobile/Android room on process death, or show resume banner
     try {
       const savedSession = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
-      if (savedSession && savedSession.roomId && savedSession.ts && (Date.now() - savedSession.ts) < 24 * 60 * 60 * 1000) {
+      const activeFlag = localStorage.getItem('lockedin_focus_session') === '1';
+      const savedRoomId = localStorage.getItem('lockedin_room_id') || savedSession?.roomId;
+      const savedTimerState = localStorage.getItem('lockedin_timer_state') || savedSession?.timerMode || '';
+      const deadline = Number(localStorage.getItem('lockedin_timer_deadline') || 0);
+      const isAndroid = !!(window.LockedInNative && window.LockedInNative.isAndroid && window.LockedInNative.isAndroid());
+
+      if (isAndroid && activeFlag && savedRoomId && (savedTimerState === 'FOCUS' || savedTimerState === 'BREAK')) {
+        (async () => {
+          await startStudySession(savedRoomId, !!savedSession?.isPrivate, savedSession?.passcode || null);
+          if (window.StudyTimer) {
+            window.StudyTimer.pauseTimer(true);
+            window.StudyTimer.mode = savedTimerState;
+            if (deadline > 0) {
+              const remSec = Math.round((deadline - Date.now()) / 1000);
+              if (remSec > 0) {
+                window.StudyTimer.secondsLeft = remSec;
+                window.StudyTimer.renderDisplay?.();
+                window.StudyTimer.updateModePill?.();
+                window.StudyTimer.startTimer(true);
+              } else {
+                window.StudyTimer.secondsLeft = 0;
+                window.StudyTimer.renderDisplay?.();
+                window.StudyTimer.updateModePill?.();
+                showToast('✅ Your focus session finished while in the background!', 4500);
+              }
+            }
+          }
+        })();
+      } else if (savedSession && savedSession.roomId && savedSession.ts && (Date.now() - savedSession.ts) < 24 * 60 * 60 * 1000) {
         const resumeBanner = document.getElementById('resume-session-banner');
         const resumeDesc = document.getElementById('resume-session-desc');
         const resumeBtn = document.getElementById('btn-resume-session');
@@ -111,6 +141,10 @@ document.addEventListener('DOMContentLoaded', () => {
           dismissResumeBtn?.addEventListener('click', () => {
             resumeBanner.classList.add('hidden');
             localStorage.removeItem('lockedin_resume_session');
+          localStorage.removeItem('lockedin_room_id');
+          localStorage.removeItem('lockedin_focus_session');
+          localStorage.removeItem('lockedin_timer_state');
+          localStorage.removeItem('lockedin_timer_deadline');
           });
         }
       }
@@ -155,6 +189,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (roomView && !roomView.classList.contains('hidden')) {
         if (await showConfirmModal('Leave this study room and go to the Homepage?', 'Go to Homepage?')) {
           localStorage.removeItem('lockedin_resume_session');
+          localStorage.removeItem('lockedin_room_id');
+          localStorage.removeItem('lockedin_focus_session');
+          localStorage.removeItem('lockedin_timer_state');
+          localStorage.removeItem('lockedin_timer_deadline');
           if (typeof cleanupRoomChat === 'function') cleanupRoomChat();
           window.WebRTCRoom?.leaveStudyRoom();
         }
@@ -738,8 +776,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const leaveBtnHeader = document.getElementById('btn-leave-room-header');
     if (leaveBtnHeader) leaveBtnHeader.style.display = 'inline-flex';
 
-    // Phase 6: Save active room & timer state so user can resume (<24h)
+    // Phase 4 & 6: Save active room & timer state so user can resume (<24h or after Android process kill)
     try {
+      localStorage.setItem('lockedin_room_id', cleanRoom);
+      localStorage.setItem('lockedin_display_name', callSign);
+      localStorage.setItem('lockedin_focus_session', '1');
       localStorage.setItem('lockedin_resume_session', JSON.stringify({
         roomId: cleanRoom,
         isPrivate: !!isPrivate,
@@ -897,6 +938,10 @@ document.addEventListener('DOMContentLoaded', () => {
             watermarkInterval = null;
           }
           localStorage.removeItem('lockedin_resume_session');
+          localStorage.removeItem('lockedin_room_id');
+          localStorage.removeItem('lockedin_focus_session');
+          localStorage.removeItem('lockedin_timer_state');
+          localStorage.removeItem('lockedin_timer_deadline');
           if (typeof cleanupRoomChat === 'function') cleanupRoomChat();
           window.WebRTCRoom.leaveStudyRoom();
           const lby = document.getElementById('lobby-view');
@@ -1659,6 +1704,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-grant-battery')?.addEventListener('click', () => {
       native.openBatterySettings();
       showToast('Opening Battery Optimization settings...');
+    });
+    document.getElementById('btn-run-native-setup')?.addEventListener('click', () => {
+      if (!native.isAndroid() && !window.AndroidFocusBridge) {
+        showToast('ℹ️ Guided native permission setup runs inside the Android APK.');
+        return;
+      }
+      native.openSetupGuide();
     });
     document.getElementById('btn-sync-native-status')?.addEventListener('click', () => {
       if (!native.isAndroid() && !window.AndroidFocusBridge) {
@@ -3304,18 +3356,36 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function checkGeminiKeyStatus() {
     const savedKey = localStorage.getItem('lockedin_gemini_api_key');
+    const byokGuide = document.getElementById('byok-guide-details');
     if (savedKey && geminiKeyStatus) {
       geminiKeyStatus.textContent = '✓ Active';
       geminiKeyStatus.style.borderColor = 'rgba(16, 185, 129, 0.4)';
       geminiKeyStatus.style.color = '#10b981';
       if (geminiKeyInput) geminiKeyInput.value = savedKey;
+      if (byokGuide) byokGuide.open = false;
     } else if (geminiKeyStatus) {
       geminiKeyStatus.textContent = 'Not Set';
       geminiKeyStatus.style.borderColor = 'rgba(239, 68, 68, 0.4)';
       geminiKeyStatus.style.color = 'var(--apple-red)';
+      if (byokGuide) byokGuide.open = true;
     }
   }
   checkGeminiKeyStatus();
+
+  document.getElementById('btn-byok-video-guide')?.addEventListener('click', () => {
+    const msgEl = document.getElementById('byok-video-msg');
+    if (BYOK_TUTORIAL_VIDEO_URL && /^https?:\/\//i.test(BYOK_TUTORIAL_VIDEO_URL)) {
+      if (msgEl) msgEl.classList.add('hidden');
+      window.open(BYOK_TUTORIAL_VIDEO_URL, '_blank', 'noopener,noreferrer');
+    } else {
+      const msg = 'Video walkthrough coming soon - use the 3 quick steps above!';
+      if (msgEl) {
+        msgEl.textContent = msg;
+        msgEl.classList.remove('hidden');
+      }
+      showToast(msg, 3500);
+    }
+  });
 
   if (saveGeminiKeyBtn && geminiKeyInput) {
     saveGeminiKeyBtn.addEventListener('click', () => {

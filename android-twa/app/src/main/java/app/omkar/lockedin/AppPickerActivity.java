@@ -58,6 +58,7 @@ public class AppPickerActivity extends Activity {
 
     private final List<AppEntry> allApps = new ArrayList<>();
     private final List<AppEntry> filteredApps = new ArrayList<>();
+    private Set<String> initialSelection = new HashSet<>();
     private Button saveButton;
     private AppListAdapter adapter;
 
@@ -74,6 +75,7 @@ public class AppPickerActivity extends Activity {
             }
         }
         preselected.add(getPackageName());
+        initialSelection = new HashSet<>(preselected);
 
         loadInstalledLauncherApps(preselected);
 
@@ -220,8 +222,10 @@ public class AppPickerActivity extends Activity {
     private void saveAndReturn() {
         StringBuilder pkgs = new StringBuilder();
         StringBuilder labels = new StringBuilder();
+        Set<String> nextSet = new HashSet<>();
         for (AppEntry entry : allApps) {
             if (!entry.checked) continue;
+            nextSet.add(entry.packageName);
             if (pkgs.length() > 0) {
                 pkgs.append(',');
                 labels.append('|');
@@ -229,17 +233,20 @@ public class AppPickerActivity extends Activity {
             pkgs.append(entry.packageName);
             labels.append(entry.label.replace("|", " ").replace(",", " "));
         }
+
+        boolean changed = !nextSet.equals(initialSelection);
         FocusConfigStore.setAllowlistFromCsv(this, pkgs.toString());
         FocusMonitorService.refreshAllowlistInMemory(this);
 
-        Uri returnUri = Uri.parse(PWA_BASE_URL).buildUpon()
-                .appendQueryParameter("fg_allowlist", pkgs.toString())
-                .appendQueryParameter("fg_allowlist_labels", labels.toString())
-                .build();
-
         Intent back = new Intent(this, LauncherActivity.class);
-        back.setData(returnUri);
-        back.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (changed) {
+            Uri returnUri = Uri.parse(PWA_BASE_URL).buildUpon()
+                    .appendQueryParameter("fg_allowlist", pkgs.toString())
+                    .appendQueryParameter("fg_allowlist_labels", labels.toString())
+                    .build();
+            back.setData(returnUri);
+        }
+        back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(back);
         finish();
     }

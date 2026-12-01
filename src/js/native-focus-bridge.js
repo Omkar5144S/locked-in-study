@@ -238,6 +238,10 @@
       return dispatchDeepLink('lockedin://focus/permissions?target=battery');
     },
 
+    openSetupGuide() {
+      return dispatchDeepLink('lockedin://focus/onboarding');
+    },
+
     openAndroidPermissions(target = '') {
       const q = target ? `?target=${encodeURIComponent(target)}` : '';
       return dispatchDeepLink(`lockedin://focus/permissions${q}`);
