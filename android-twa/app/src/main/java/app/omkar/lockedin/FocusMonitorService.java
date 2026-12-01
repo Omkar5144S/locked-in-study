@@ -1,0 +1,186 @@
+package app.omkar.lockedin;
+
+import android.app.AppOpsManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Process;
+import android.provider.Settings;
+import java.util.Set;
+
+/**
+ * ForegroundService skeleton that monitors the active foreground app via UsageStatsManager
+ * during a focus session and nudges the user gently via FocusOverlayActivity.
+ */
+public class FocusMonitorService extends Service {
+    public static final String ACTION_START = "app.omkar.lockedin.FOCUS_START";
+    public static final String ACTION_STOP = "app.omkar.lockedin.FOCUS_STOP";
+
+    private static final String CHANNEL_ID = "lockedin_focus_channel";
+    private static final int NOTIFICATION_ID = 1001;
+    private static final long POLL_INTERVAL_MS = 2000L;
+    private static final long NUDGE_COOLDOWN_MS = 15000L;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private long lastNudgeEpochMs = 0L;
+    private boolean polling = false;
+
+    private final Runnable pollTask = new Runnable() {
+        @Override
+        public void run() {
+            if (!polling) return;
+            if (!FocusConfigStore.isFocusing(FocusMonitorService.this)) {
+                stopMonitoringAndSelf();
+                return;
+            }
+            checkForegroundApp();
+            handler.postDelayed(this, POLL_INTERVAL_MS);
+        }
+    };
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent != null ? intent.getAction() : ACTION_START;
+        if (ACTION_STOP.equals(action)) {
+            FocusConfigStore.stopSession(this);
+            stopMonitoringAndSelf();
+            return START_NOT_STICKY;
+        }
+
+        ensureNotificationChannel();
+        Notification notification = buildNotification();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+
+        if (!polling) {
+            polling = true;
+            handler.post(pollTask);
+        }
+        return START_STICKY;
+    }
+
+    private void stopMonitoringAndSelf() {
+        polling = false;
+        handler.removeCallbacks(pollTask);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } else {
+            stopForeground(true);
+        }
+        stopSelf();
+    }
+
+    private void checkForegroundApp() {
+        if (FocusConfigStore.isSnoozed(this) || !hasUsageStatsPermission(this)) {
+            return;
+        }
+        String pkg = queryRecentForegroundPackage();
+        if (pkg == null || pkg.isEmpty()) return;
+
+        Set<String> allowlist = FocusConfigStore.getAllowlist(this);
+        if (allowlist.contains(pkg)) return;
+
+        long now = System.currentTimeMillis();
+        if (now - lastNudgeEpochMs < NUDGE_COOLDOWN_MS) return;
+        lastNudgeEpochMs = now;
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+            Intent overlay = new Intent(this, FocusOverlayActivity.class);
+            overlay.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            overlay.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_PKG, pkg);
+            startActivity(overlay);
+        }
+    }
+
+    private String queryRecentForegroundPackage() {
+        UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+        if (usm == null) return null;
+        long end = System.currentTimeMillis();
+        long start = end - 10_000L;
+        UsageEvents events = usm.queryEvents(start, end);
+        if (events == null) return null;
+
+        UsageEvents.Event ev = new UsageEvents.Event();
+        String latestPkg = null;
+        while (events.hasNextEvent()) {
+            events.getNextEvent(ev);
+            if (ev.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND
+                    || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ev.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED)) {
+                latestPkg = ev.getPackageName();
+            }
+        }
+        return latestPkg;
+    }
+
+    public static boolean hasUsageStatsPermission(Context ctx) {
+        AppOpsManager appOps = (AppOpsManager) ctx.getSystemService(Context.APP_OPS_SERVICE);
+        if (appOps == null) return false;
+        int mode;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            mode = appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.getPackageName());
+        } else {
+            mode = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.getPackageName());
+        }
+        return mode == AppOpsManager.MODE_ALLOWED;
+    }
+
+    private void ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                    CHANNEL_ID,
+                    "LOCKED-IN Focus Session",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            ch.setDescription("Keeps your gentle focus reminder active while studying.");
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.createNotificationChannel(ch);
+        }
+    }
+
+    private Notification buildNotification() {
+        Intent openApp = new Intent(this, LauncherActivity.class);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pi = PendingIntent.getActivity(this, 0, openApp, flags);
+
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL_ID)
+                : new Notification.Builder(this);
+
+        return builder
+                .setContentTitle("LOCKED-IN Focus Active")
+                .setContentText("Gentle distraction guard is keeping you on track.")
+                .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                .setContentIntent(pi)
+                .setOngoing(true)
+                .build();
+    }
+
+    @Override
+    public void onDestroy() {
+        polling = false;
+        handler.removeCallbacks(pollTask);
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}

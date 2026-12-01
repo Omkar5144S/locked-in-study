@@ -2,3 +2,8 @@ node_modules/
 dist/
 .DS_Store
 *.log
+android-twa/.gradle/
+android-twa/app/build/
+android-twa/build/
+android-twa/local.properties
+android-twa/*.apk

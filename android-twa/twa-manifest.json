@@ -1,0 +1,43 @@
+{
+  "packageId": "app.omkar.lockedin",
+  "host": "omkar5144s.github.io",
+  "name": "LOCKED-IN Study",
+  "launcherName": "LOCKED-IN",
+  "display": "standalone",
+  "themeColor": "#0b0e14",
+  "themeColorDark": "#000000",
+  "navigationColor": "#0b0e14",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#0b0e14",
+  "enableNotifications": true,
+  "startUrl": "/locked-in-study/",
+  "iconUrl": "https://omkar5144s.github.io/locked-in-study/assets/icon-512.png",
+  "maskableIconUrl": "https://omkar5144s.github.io/locked-in-study/assets/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./debug.keystore",
+    "alias": "androiddebugkey"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://omkar5144s.github.io/locked-in-study/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://omkar5144s.github.io/locked-in-study/",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}

@@ -13,6 +13,7 @@ import './leaderboard.js';
 import './timer.js';
 import './webrtc-room.js';
 import './trigger-engine.js';
+import './native-focus-bridge.js';
 import './app.js';
 
 // Lazy-loaded feature chunks with error boundaries (code-split by Vite)
