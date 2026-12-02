@@ -10,7 +10,7 @@ class StudyTimerManager {
   constructor() {
     this.mode = 'FOCUS'; // 'FOCUS' or 'BREAK'
     this.focusDurationMinutes = 25;
-    this.breakDurationMinutes = 5;
+    this.breakDurationMinutes = 2;
     this.totalSeconds = 25 * 60;
     this.secondsLeft = 25 * 60;
     this.isRunning = false;
@@ -145,7 +145,7 @@ class StudyTimerManager {
     const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     this.mode = s.mode === 'BREAK' ? 'BREAK' : 'FOCUS';
     this.focusDurationMinutes = Math.max(1, Number(s.focusDurationMinutes) || 25);
-    this.breakDurationMinutes = Math.max(1, Number(s.breakDurationMinutes) || 5);
+    this.breakDurationMinutes = Math.max(1, Number(s.breakDurationMinutes) || 2);
     this.totalSeconds = Math.max(
       1,
       Number(s.totalSeconds) || (this.mode === 'BREAK' ? this.breakDurationMinutes * 60 : this.focusDurationMinutes * 60)
@@ -169,6 +169,9 @@ class StudyTimerManager {
       // so time spent in a killed tab is never added back.
       this.deadlineEpoch = deadline;
       this.persistSnapshot();
+      if (this.mode === 'BREAK' && window.BreakLoop && typeof window.BreakLoop.open === 'function') {
+        window.BreakLoop.open();
+      }
     } else {
       this.secondsLeft = 0;
       this.isRunning = false;
@@ -248,6 +251,7 @@ class StudyTimerManager {
       window.TriggerEngine.resetAndHideAllOverlays();
     }
     this.updateControlsUI();
+    if (window.BreakLoop && typeof window.BreakLoop.close === 'function') window.BreakLoop.close();
 
     if (!skipSync) this.syncRoomTimerToFirestore();
   }
@@ -336,37 +340,34 @@ class StudyTimerManager {
     }
     if (this.mode === 'FOCUS') {
       this.sessionPomodorosCompleted += 1;
-      // Completed Focus Block!
-      if (this.triggersInCurrentBlock === 0) {
-        // VICTORY TRIGGER: bonus points, coins & XP
-        let rewardMsg = '+25 bonus points!';
+      const cleanBlock = this.triggersInCurrentBlock === 0;
+      let rewardMsg = '+25 bonus points!';
+      if (cleanBlock) {
         if (window.Leaderboard && window.Leaderboard.awardPomodoroComplete) {
-          const res = window.Leaderboard.awardPomodoroComplete(this.focusDurationMinutes, this.triggersInCurrentBlock === 0);
+          const res = window.Leaderboard.awardPomodoroComplete(this.focusDurationMinutes, true);
           this.sessionCoinsEarned += (res.coinsEarned || 0);
           rewardMsg = `+${res.coinsEarned} 🪙 Coins, +${res.xpEarned} XP!`;
-          if (res.leveledUp) {
-            rewardMsg += ` 🎉 LEVELED UP TO LVL ${res.newLevel}!`;
-          }
+          if (res.leveledUp) rewardMsg += ` 🎉 LEVELED UP TO LVL ${res.newLevel}!`;
         } else if (window.Leaderboard) {
           window.Leaderboard.awardBlockVictoryBonus();
         }
-        if (window.Soundboard) {
-          window.Soundboard.playTrigger('FOCUS_BLOCK_VICTORY', true);
-        }
-        this.showToast(`🏆 FOCUS BLOCK VICTORY! Distraction-Free (${rewardMsg})`);
+        if (window.Soundboard) window.Soundboard.playTrigger('FOCUS_BLOCK_VICTORY', true);
       }
 
       // Record daily heatmap & settle Focus Duel
       if (window.GrowthFeatures && window.GrowthFeatures.onFocusComplete) {
-        window.GrowthFeatures.onFocusComplete(this.focusDurationMinutes, this.triggersInCurrentBlock === 0);
+        window.GrowthFeatures.onFocusComplete(this.focusDurationMinutes, cleanBlock);
       }
-
-      // Auto-clear any lingering shame stamp on focus block completion
       if (window.TriggerEngine && window.TriggerEngine.clearLocalShame) {
         window.TriggerEngine.clearLocalShame('Focus block completed');
       }
 
-      // Transition to Break Mode
+      const recap = {
+        minutes: this.focusDurationMinutes,
+        blocks: this.sessionPomodorosCompleted,
+        rescues: this.triggersInCurrentBlock
+      };
+
       this.stopAutoFocusMusic(900);
       if (window.LockedInNative) {
         try {
@@ -381,19 +382,22 @@ class StudyTimerManager {
       this._lastAwardedMinute = 0;
       this.updateModePill();
 
-      // UNLOCK MICS FOR CASUAL VOICE LOUNGE
-      if (window.WebRTCRoom) {
-        window.WebRTCRoom.muteMic(false);
-      }
-      if (localStorage.getItem('lockedin_brain_suggest') !== 'false') {
-        this.showToast('☕ Break time! Try a quick puzzle in Brain Gym.');
+      if (window.WebRTCRoom) window.WebRTCRoom.muteMic(false);
+
+      if (window.BreakLoop && typeof window.BreakLoop.startBlockComplete === 'function') {
+        window.BreakLoop.startBlockComplete(recap);
       } else {
-        this.showToast('☕ Break Time! Microphones unlocked for voice lounge.');
+        this.showToast(cleanBlock
+          ? `✅ Focus block complete — ${rewardMsg} Take a real break.`
+          : `✅ Focus block complete — ${this.focusDurationMinutes} min protected. Take a real break.`, 4200);
       }
     } else {
-      // Break Expired!
-      this.showToast('🔔 Break expired! Ready to lock back in? Click "Start Focus" within 60s.');
-      // Monitor late return
+      // Break finished — invite, don't punish.
+      if (window.BreakLoop && typeof window.BreakLoop.finish === 'function') {
+        window.BreakLoop.finish();
+      } else {
+        this.showToast('☕ Break finished. Ready when you are.', 4200);
+      }
       let lateTimer = 0;
       const lateCheck = setInterval(() => {
         if (this.mode === 'FOCUS') {
@@ -404,7 +408,7 @@ class StudyTimerManager {
         if (lateTimer >= 60) {
           clearInterval(lateCheck);
           if (window.TriggerEngine) {
-            window.TriggerEngine.triggerCandidate('LATE_BREAK_RETURN', 'Break overstayed by more than 60 seconds!');
+            window.TriggerEngine.triggerCandidate('LATE_BREAK_RETURN', 'Break ran a little long — that is human. Ready to return?');
           }
         }
       }, 5000);

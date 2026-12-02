@@ -49,6 +49,19 @@
     })();
   </script>
   <style>.app-context .hide-in-app { display: none !important; }</style>
+  <style>
+    @keyframes lockedin-breathe { 0%, 100% { transform: scale(0.86); opacity: 0.72; } 50% { transform: scale(1.08); opacity: 1; } }
+    #break-breath-circle {
+      width: 104px; height: 104px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(125, 211, 252, 0.85), rgba(56, 189, 248, 0.18) 60%, rgba(56, 189, 248, 0.04));
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.22);
+      display: grid; place-items: center;
+      animation: lockedin-breathe 8s ease-in-out infinite;
+      font-size: 1.4rem;
+    }
+    @media (prefers-reduced-motion: reduce) { #break-breath-circle { animation: none; } }
+  </style>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preload" href="/assets/fonts/115-PlusJakartaSans-latin-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -328,7 +341,7 @@
               </select>
             </div>
             <div class="timer-preset-group" style="justify-content:space-between; margin-bottom:10px;">
-              <button type="button" class="preset-btn active host-timer-btn" data-focus="25" data-break="5">25/5m</button>
+              <button type="button" class="preset-btn active host-timer-btn" data-focus="25" data-break="2">25/2m</button>
               <button type="button" class="preset-btn host-timer-btn" data-focus="50" data-break="10">50/10m</button>
               <button type="button" class="preset-btn host-timer-btn" data-focus="60" data-break="15">60/15m</button>
               <button type="button" class="preset-btn host-timer-btn" data-focus="90" data-break="15">90/15m</button>
@@ -384,7 +397,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;">📱 Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.3.0</span>
+        <span id="app-version-marker">v1.3.1</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -480,7 +493,7 @@
     <!-- Bottom Timer & Audio Dock (Zoom Style) -->
     <footer class="timer-dock">
       <div class="timer-preset-group">
-        <button class="preset-btn active" data-focus="25" data-break="5">25 / 5m</button>
+        <button class="preset-btn active" data-focus="25" data-break="2">25 / 2m</button>
         <button class="preset-btn" data-focus="50" data-break="10">50 / 10m</button>
         <button class="preset-btn" data-focus="60" data-break="15">60 / 15m</button>
         <button class="preset-btn" data-focus="90" data-break="15">90 / 15m</button>
@@ -611,7 +624,7 @@
           <button type="button" class="filter-chip brain-game-chip" data-game="wordsearch" aria-pressed="false">🔤 Word Search</button>
         </div>
         <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
-          <button type="button" id="btn-brain-quick-break" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;" aria-label="Start a 5 minute break with a puzzle">⏱️ Take a 5-min break + puzzle</button>
+          <button type="button" id="btn-brain-quick-break" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;" aria-label="Start a 2 minute break with a puzzle">⏱️ Take a 2-min break + puzzle</button>
         </div>
         <div id="brain-gym-stage" class="brain-gym-stage">
           <div class="empty-state"><div class="empty-state-art brain-float-art">🧠✨</div><p>Pick a game to give your brain a break.</p></div>
@@ -886,7 +899,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div>
               <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.3.0</span> · Built <span id="about-build-date">2026-12-02</span></div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.3.1</span> · Built <span id="about-build-date">2026-12-02</span></div>
             </div>
             <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);">🔓 Open Source · MIT</a>
           </div>
@@ -1424,6 +1437,36 @@
   <!-- =========================================================
        7. SHAREABLE SESSION RECAP CARD ("FLEX CARD") MODAL
        ========================================================= -->
+  <!-- =========================================================
+        6.5 REAL BREAK LOOP (4.3)
+        ========================================================= -->
+  <div id="break-loop-modal" class="modal hidden" role="dialog" aria-labelledby="break-loop-title">
+    <div class="modal-backdrop" id="break-loop-backdrop"></div>
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">☕</span>
+          <div>
+            <h3 id="break-loop-title">Real Break</h3>
+            <small style="color:var(--text-muted);">You earned this. Reset before the next block.</small>
+          </div>
+        </div>
+        <button id="btn-break-close" class="modal-close-btn" aria-label="Close break window">&times;</button>
+      </div>
+      <div style="padding:18px 16px 16px; display:flex; flex-direction:column; gap:14px; align-items:center; text-align:center;">
+        <div id="break-breath-circle" aria-hidden="true">🌬️</div>
+        <div id="break-loop-timer" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:2.4rem; font-weight:700; color:var(--accent); line-height:1;">02:00</div>
+        <p id="break-loop-tip" style="margin:0; font-size:0.84rem; color:var(--text-primary);">Inhale slowly… exhale longer.</p>
+        <div id="break-recap-row" class="hidden" style="width:100%; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:10px 12px; font-size:0.76rem; color:var(--text-muted);"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button type="button" id="btn-break-brain" class="mod-btn" style="font-size:0.78rem;">🧠 Quick puzzle</button>
+          <button type="button" id="btn-break-ready" class="btn-primary-action" style="font-size:0.82rem;">Ready to lock back in →</button>
+        </div>
+        <p style="margin:0; font-size:0.7rem; color:var(--text-muted);">No rush. Coming back is the win.</p>
+      </div>
+    </div>
+  </div>
+
   <div id="session-recap-modal" class="modal hidden">
     <div class="modal-backdrop" id="recap-backdrop"></div>
     <div class="modal-card" style="max-width:440px;">

@@ -168,16 +168,24 @@
       breakBtn.addEventListener('click', () => {
         if (window.StudyTimer) {
           window.StudyTimer.mode = 'BREAK';
-          window.StudyTimer.totalSeconds = 5 * 60;
-          window.StudyTimer.secondsLeft = 5 * 60;
+          window.StudyTimer.totalSeconds = 2 * 60;
+          window.StudyTimer.secondsLeft = 2 * 60;
+          window.StudyTimer.deadlineEpoch = 0;
           if (window.StudyTimer.updateModePill) window.StudyTimer.updateModePill();
           if (window.StudyTimer.renderDisplay) window.StudyTimer.renderDisplay();
+          if (window.BreakLoop && typeof window.BreakLoop.startBlockComplete === 'function') {
+            window.BreakLoop.startBlockComplete({
+              minutes: window.StudyTimer.sessionFocusMinutes || 0,
+              blocks: window.StudyTimer.sessionPomodorosCompleted || 0,
+              rescues: window.StudyTimer.triggersInCurrentBlock || 0
+            });
+          }
           if (!window.StudyTimer.isRunning && window.StudyTimer.startTimer) {
             window.StudyTimer.startTimer();
           }
         }
         if (!activeGameKey) mountGame('sudoku');
-        if (window.showToast) window.showToast('☕ 5-min break started! Enjoy a quick puzzle.', 3200);
+        if (window.showToast) window.showToast('☕ 2-min break started! Enjoy a quick puzzle.', 3200);
       });
     }
 

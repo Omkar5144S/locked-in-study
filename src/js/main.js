@@ -11,6 +11,7 @@ import '../i18n/index.js';
 import './firebase-config.js';
 import './leaderboard.js';
 import './timer.js';
+import './break-loop.js';
 import './webrtc-room.js';
 import './trigger-engine.js';
 import './native-focus-bridge.js';
