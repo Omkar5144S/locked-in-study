@@ -79,10 +79,11 @@ self.addEventListener('fetch', (event) => {
   var base = '${base}';
   function inActiveSession(){
     var timer = !!(window.StudyTimer && window.StudyTimer.isRunning);
-    var room = document.getElementById('room-view');
+    var room = document.getElementById('study-room-view');
     var inRoom = !!room && !room.classList.contains('hidden');
-    var shield = document.getElementById('focus-shield') || document.getElementById('focus-guard-overlay') || document.getElementById('focus-overlay');
-    var inFocus = !!shield && !shield.classList.contains('hidden');
+    var state = (window.LockedInNative && typeof window.LockedInNative.getFocusState === 'function')
+      ? window.LockedInNative.getFocusState() : null;
+    var inFocus = !!(state && state.isFocusing);
     return timer || inRoom || inFocus;
   }
   function showUpdateBanner(){
