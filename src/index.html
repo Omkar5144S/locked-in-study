@@ -78,12 +78,88 @@
   <script defer src="/locked-in-study/assets/firebase-firestore-compat.js"></script>
 </head>
 <body>
+  <svg id="lucide-sprite" style="display:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="icon-unlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+    <symbol id="icon-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
+    <symbol id="icon-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+    <symbol id="icon-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="icon-log-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
+    <symbol id="icon-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+    <symbol id="icon-coins" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="icon-shopping-bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
+    <symbol id="icon-lightbulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+    <symbol id="icon-book-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="icon-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
+    <symbol id="icon-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="icon-command" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol>
+    <symbol id="icon-maximize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="icon-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></symbol>
+    <symbol id="icon-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
+    <symbol id="icon-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></symbol>
+    <symbol id="icon-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.001"/><path d="M10 8h.001"/><path d="M14 8h.001"/><path d="M18 8h.001"/><path d="M8 12h.001"/><path d="M12 12h.001"/><path d="M16 12h.001"/><path d="M7 16h10"/></symbol>
+    <symbol id="icon-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="icon-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="icon-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="icon-volume-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="4" height="16" x="6" y="4"/><rect width="4" height="16" x="14" y="4"/></symbol>
+    <symbol id="icon-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="icon-coffee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></symbol>
+    <symbol id="icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></symbol>
+    <symbol id="icon-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+    <symbol id="icon-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+    <symbol id="icon-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="icon-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+    <symbol id="icon-snowflake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/></symbol>
+    <symbol id="icon-gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></symbol>
+    <symbol id="icon-rocket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="icon-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></symbol>
+    <symbol id="icon-pen-tool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="icon-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></symbol>
+    <symbol id="icon-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="icon-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="icon-alert-triangle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="icon-waves" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></symbol>
+    <symbol id="icon-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></symbol>
+    <symbol id="icon-wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></symbol>
+    <symbol id="icon-cloud-rain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></symbol>
+    <symbol id="icon-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="icon-message-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="icon-award" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></symbol>
+    <symbol id="icon-bar-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></symbol>
+    <symbol id="icon-gamepad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></symbol>
+    <symbol id="icon-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="icon-volume-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></symbol>
+    <symbol id="icon-dot" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="12" r="5"/></symbol>
+  </svg>
   <a href="#lobby-view" class="skip-link">Skip to main content</a>
 
   <!-- App Header -->
   <header class="app-header">
     <div class="logo-area">
-      <span class="logo-icon">🔒</span>
+      <span class="logo-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg></span>
       <div>
         <h2 class="app-title"><span class="app-title-text">LOCKED<span class="title-sub">-IN</span></span></h2>
       </div>
@@ -91,10 +167,10 @@
 
     <div class="room-meta-chips">
       <span id="room-id-badge" class="chip-badge">Lobby</span>
-      <span id="room-count-badge" class="chip-badge live-active-badge">🟢 1 Active</span>
+      <span id="room-count-badge" class="chip-badge live-active-badge"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> 1 Active</span>
       <span id="offline-header-badge" class="chip-badge hidden" style="background:rgba(255,69,58,0.16); color:#ff453a; border:1px solid rgba(255,69,58,0.4);" role="status" aria-live="polite" data-i18n="header.offline">Offline</span>
-      <button type="button" id="room-health-pill" class="chip-badge hidden" style="cursor:pointer; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);" title="Room Health status">🟢 Room healthy</button>
-      <span class="chip-badge privacy-chip" style="display:none;" title="Hardware kill-switches & Anti-Leak Dynamic Watermark active">🛡️ Anti-Leak Protected</span>
+      <button type="button" id="room-health-pill" class="chip-badge hidden" style="cursor:pointer; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);" title="Room Health status"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> Room healthy</button>
+      <span class="chip-badge privacy-chip" style="display:none;" title="Hardware kill-switches & Anti-Leak Dynamic Watermark active"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Anti-Leak Protected</span>
       
       <!-- Prominent Room Code & Share Bar (Always visible inside active room) -->
       <div id="room-code-share-bar" class="room-code-share-bar hidden">
@@ -102,18 +178,18 @@
           <span class="room-code-prefix">ROOM CODE: </span><span class="room-code-hash">#</span><strong id="active-room-code-text">STUDY-492</strong>
         </div>
         <button type="button" id="btn-copy-room-code" class="btn-share-action" title="Copy 6-character room code">
-          <span>📋 Copy Code</span>
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Copy Code</span>
         </button>
         <button type="button" id="btn-copy-room-link" class="btn-share-action" title="Copy full invite link">
-          <span>🔗 Copy Link</span>
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Copy Link</span>
         </button>
       </div>
 
       <button id="btn-copy-invite" class="btn-icon-label" style="display:none;" title="Copy shareable room link">
-        <span>🔗 Invite</span>
+        <span><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Invite</span>
       </button>
       <button id="btn-leave-room-header" class="btn-icon-label" style="display:none; color:var(--apple-red); border-color:rgba(239, 68, 68, 0.4);" title="Leave current study room">
-        <span>🚪 Leave</span>
+        <span><svg class="li-icon" aria-hidden="true"><use href="#icon-log-out"/></svg> Leave</span>
       </button>
     </div>
 
@@ -121,18 +197,18 @@
       <!-- User Stats Pill (Points, Level, Streak, Coins) -->
       <div class="header-stats-group">
         <span id="user-points-badge" class="user-points-badge">150 pts</span>
-        <span id="user-gamification-pill" class="chip-badge gamification-pill" title="Level, Streak &amp; Coins">⭐ Lvl 1 | 🔥 1d | 🪙 50</span>
-        <span id="user-streak-badge" class="chip-badge" style="display:none;">🔥 1 Day</span>
+        <span id="user-gamification-pill" class="chip-badge gamification-pill" title="Level, Streak &amp; Coins"><svg class="li-icon" aria-hidden="true"><use href="#icon-star"/></svg> Lvl 1 | <svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1d | <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 50</span>
+        <span id="user-streak-badge" class="chip-badge" style="display:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1 Day</span>
       </div>
 
       <!-- Google Auth Button & Verified Profile Chip -->
       <button type="button" id="btn-google-auth" class="btn-icon-label btn-auth" title="Sign in with Google to sync stats & verified badge">
-        <span id="auth-btn-icon">🌐</span> <span id="auth-btn-label">Sign in</span>
+        <span id="auth-btn-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg></span> <span id="auth-btn-label">Sign in</span>
       </button>
       <div id="user-profile-chip" class="user-profile-chip hidden">
         <span class="user-avatar-initial" id="header-avatar-initial">S</span>
         <span class="user-callsign" id="header-user-callsign">Scholar</span>
-        <span class="user-verified-badge" title="Verified Scholar">✓ Verified</span>
+        <span class="user-verified-badge" title="Verified Scholar"><svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg> Verified</span>
       </div>
 
       <!-- Secondary Actions grouped behind More (⋯) dropdown on all breakpoints -->
@@ -142,25 +218,25 @@
         </button>
         <div id="header-more-dropdown" class="header-more-dropdown hidden" role="menu">
           <button id="btn-open-shop" class="btn-icon-label" title="Store: Themes &amp; Peaceful Desk Pets" role="menuitem">
-            <span>🛍️ Store</span>
+            <span><svg class="li-icon" aria-hidden="true"><use href="#icon-shopping-bag"/></svg> Store</span>
           </button>
           <button id="btn-open-doubts" class="btn-icon-label" title="Peer Doubt Board, AI Tutor &amp; Flashcards" role="menuitem">
-            <span>💡 Doubts</span>
+            <span><svg class="li-icon" aria-hidden="true"><use href="#icon-lightbulb"/></svg> Doubts</span>
           </button>
-          <button id="btn-open-syllabus" class="btn-icon-label" title="📚 Syllabus &amp; Practice Questions" data-i18n-title="header.syllabusTitle" role="menuitem">
-            <span>📚 <span data-i18n="header.syllabus">Syllabus</span></span>
+          <button id="btn-open-syllabus" class="btn-icon-label" title="Syllabus &amp; Practice Questions" data-i18n-title="header.syllabusTitle" role="menuitem">
+            <span><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> <span data-i18n="header.syllabus">Syllabus</span></span>
           </button>
           <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Recovery" role="menuitem">
-            <span>🏆 Boards</span>
+            <span><svg class="li-icon" aria-hidden="true"><use href="#icon-trophy"/></svg> Boards</span>
           </button>
           <button id="btn-open-noise" class="btn-icon-label" title="Audio: Soundscapes, Study Tube &amp; Spotify" role="menuitem">
-            <span>🎧 Audio</span>
+            <span><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Audio</span>
           </button>
           <button id="btn-open-settings" class="btn-icon-label" title="Settings" role="menuitem">
-            <span>⚙️ Settings</span>
+            <span><svg class="li-icon" aria-hidden="true"><use href="#icon-settings"/></svg> Settings</span>
           </button>
-          <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / ⌘K)" aria-label="Command palette" role="menuitem">
-            <span>⌘K Quick Jump</span>
+          <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / K)" aria-label="Command palette" role="menuitem">
+            <span><svg class="li-icon" aria-hidden="true"><use href="#icon-command"/></svg>K Quick Jump</span>
           </button>
         </div>
       </div>
@@ -168,22 +244,22 @@
         <span>?</span>
       </button>
       <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode" aria-label="Toggle immersive fullscreen">
-        <span>⛶ Immersive</span>
+        <span><svg class="li-icon" aria-hidden="true"><use href="#icon-maximize"/></svg> Immersive</span>
       </button>
       <div class="theme-picker-wrap" id="theme-picker-wrap">
         <button id="btn-toggle-theme" class="btn-icon-label" title="Switch Theme (Click for options, double-click to cycle)" aria-label="Switch theme" aria-haspopup="true" aria-expanded="false">
-          <span id="theme-icon">🌙</span> <span id="theme-label">Dark</span>
+          <span id="theme-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-moon"/></svg></span> <span id="theme-label">Dark</span>
         </button>
         <div id="theme-radial-menu" class="theme-radial-menu hidden" role="menu" aria-label="Choose theme">
-          <button type="button" class="theme-option-btn" data-theme-pick="dark" role="menuitem">🌑 Obsidian</button>
-          <button type="button" class="theme-option-btn" data-theme-pick="vibrant" role="menuitem">☀️ Paper</button>
-          <button type="button" class="theme-option-btn" data-theme-pick="midnight" role="menuitem">🌌 Midnight</button>
-          <button type="button" class="theme-option-btn" data-theme-pick="matcha" role="menuitem">🍵 Matcha</button>
+          <button type="button" class="theme-option-btn" data-theme-pick="dark" role="menuitem"><svg class="li-icon" aria-hidden="true"><use href="#icon-moon"/></svg> Obsidian</button>
+          <button type="button" class="theme-option-btn" data-theme-pick="vibrant" role="menuitem"><svg class="li-icon" aria-hidden="true"><use href="#icon-sun"/></svg> Paper</button>
+          <button type="button" class="theme-option-btn" data-theme-pick="midnight" role="menuitem"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Midnight</button>
+          <button type="button" class="theme-option-btn" data-theme-pick="matcha" role="menuitem"><svg class="li-icon" aria-hidden="true"><use href="#icon-leaf"/></svg> Matcha</button>
           <button type="button" class="theme-option-btn theme-option-cycle" id="btn-cycle-theme" role="menuitem">↻ Quick Cycle Theme</button>
         </div>
       </div>
       <button type="button" id="btn-mobile-menu" class="btn-icon-label mobile-menu-btn" title="Open Menu" aria-label="Open menu">
-        <span>☰ Menu</span>
+        <span><svg class="li-icon" aria-hidden="true"><use href="#icon-menu"/></svg> Menu</span>
       </button>
     </div>
   </header>
@@ -192,19 +268,19 @@
   <div id="mobile-menu-drawer" class="mobile-menu-drawer hidden">
     <div class="mobile-menu-stats">
       <span id="mobile-menu-points" class="chip-badge">150 pts</span>
-      <span id="mobile-menu-gamification" class="chip-badge gamification-pill">⭐ Lvl 1 | 🔥 1d | 🪙 50</span>
+      <span id="mobile-menu-gamification" class="chip-badge gamification-pill"><svg class="li-icon" aria-hidden="true"><use href="#icon-star"/></svg> Lvl 1 | <svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1d | <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 50</span>
     </div>
     <div class="mobile-menu-grid">
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shop">🛍️ Store</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-doubts">💡 Doubts</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-syllabus" title="📚 Syllabus &amp; Practice Questions">📚 Syllabus</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-leaderboard">🏆 Boards</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme">🎨 Theme</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">🎧 Audio</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shortcuts">⌨️ Shortcuts</button>
-      <button type="button" id="btn-mobile-tour" class="btn-icon-label">🧭 Quick Tour</button>
-      <button type="button" id="btn-mobile-focus-guard" class="btn-icon-label">🛡️ Focus Guard</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings">⚙️ Settings</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shop"><svg class="li-icon" aria-hidden="true"><use href="#icon-shopping-bag"/></svg> Store</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-doubts"><svg class="li-icon" aria-hidden="true"><use href="#icon-lightbulb"/></svg> Doubts</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-syllabus" title="Syllabus &amp; Practice Questions"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Syllabus</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-leaderboard"><svg class="li-icon" aria-hidden="true"><use href="#icon-trophy"/></svg> Boards</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme"><svg class="li-icon" aria-hidden="true"><use href="#icon-palette"/></svg> Theme</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Audio</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shortcuts"><svg class="li-icon" aria-hidden="true"><use href="#icon-keyboard"/></svg> Shortcuts</button>
+      <button type="button" id="btn-mobile-tour" class="btn-icon-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Quick Tour</button>
+      <button type="button" id="btn-mobile-focus-guard" class="btn-icon-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings"><svg class="li-icon" aria-hidden="true"><use href="#icon-settings"/></svg> Settings</button>
     </div>
   </div>
 
@@ -214,7 +290,7 @@
   <!-- Firestore Rules Publish Banner (shown only on permission-denied) -->
   <div id="firestore-rules-banner" class="invite-banner hidden" role="status" aria-live="polite" style="margin:10px auto 0; max-width:980px; border-color:rgba(255,159,10,0.45); background:rgba(255,159,10,0.08);">
     <div class="invite-banner-content" style="align-items:flex-start;">
-      <span class="invite-icon">☁️</span>
+      <span class="invite-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud"/></svg></span>
       <div>
         <p style="margin:0 0 4px; font-size:0.88rem; font-weight:700; color:#ffd60a;">Firestore rules need publishing</p>
         <p style="margin:0 0 6px; font-size:0.8rem; color:var(--text-secondary);">Cloud rooms, practice bank, and live presence are paused until rules are published (your local timer still works).</p>
@@ -236,7 +312,7 @@
     <!-- PWA Install Banner (Shown after 1 Pomodoro or 5+ min in app) -->
     <div id="pwa-install-banner" class="invite-banner pwa-install-banner hidden hide-in-app">
       <div class="invite-banner-content">
-        <span class="invite-icon">📱</span>
+        <span class="invite-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg></span>
         <div>
           <p style="margin:0; font-size:0.86rem; font-weight:600;">Install LOCKED-IN for faster access and offline use</p>
         </div>
@@ -250,7 +326,7 @@
     <!-- Resume Session Banner -->
     <div id="resume-session-banner" class="invite-banner hidden">
       <div class="invite-banner-content">
-        <span class="invite-icon">⏯️</span>
+        <span class="invite-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-play"/></svg></span>
         <div>
           <h4>Resume study session?</h4>
           <p id="resume-session-desc">Continue your previous focus block.</p>
@@ -265,7 +341,7 @@
     <!-- Smart Room Invite Banner (Appears when visiting via invite link) -->
     <div id="invite-banner" class="invite-banner hidden">
       <div class="invite-banner-content">
-        <span class="invite-icon">🚀</span>
+        <span class="invite-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg></span>
         <div>
           <h4>Study Room Invitation</h4>
           <p>You have been invited to <strong id="invite-room-name">focus-lobby-1</strong>. Do you want to join?</p>
@@ -285,7 +361,7 @@
       <h1>LOCKED-IN STUDY</h1>
       <p>Live study groups, Study Discord rooms, timers, and real-time accountability.</p>
       <div class="hide-in-app" style="display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;">
-        <a id="hero-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" class="mod-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; font-size:0.78rem; background:rgba(48,209,88,0.14); border-color:rgba(48,209,88,0.35); color:#86efac;">📱 Download Android APK</a>
+        <a id="hero-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" class="mod-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; font-size:0.78rem; background:rgba(48,209,88,0.14); border-color:rgba(48,209,88,0.35); color:#86efac;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
         <details style="font-size:0.74rem; color:var(--text-muted); display:inline-block;">
           <summary style="cursor:pointer;">Install help</summary>
           <span style="display:block; margin-top:4px;">Download APK → Allow "Install unknown apps" → Install → Grant Focus Guard permissions.</span>
@@ -309,14 +385,14 @@
       <div class="growth-bar">
         <div class="growth-top-row">
           <div class="growth-exam-meta">
-            <strong id="growth-exam-title">🎯 Study Goal</strong>
+            <strong id="growth-exam-title"><svg class="li-icon" aria-hidden="true"><use href="#icon-target"/></svg> Study Goal</strong>
             <span id="growth-exam-days" class="chip-badge" style="font-size:0.7rem; padding:2px 7px;">45d left</span>
-            <button type="button" id="btn-edit-exam-target" class="mod-btn" style="font-size:0.7rem; padding:2px 7px;" title="Edit Exam & Daily Goal">✏️ Goal</button>
-            <button type="button" id="student-profile-pill" class="mod-btn hidden" style="font-size:0.7rem; padding:2px 7px;" title="Change Class, Stream or Exam">🎓 Profile</button>
+            <button type="button" id="btn-edit-exam-target" class="mod-btn" style="font-size:0.7rem; padding:2px 7px;" title="Edit Exam & Daily Goal"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Goal</button>
+            <button type="button" id="student-profile-pill" class="mod-btn hidden" style="font-size:0.7rem; padding:2px 7px;" title="Change Class, Stream or Exam"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Profile</button>
           </div>
           <div class="growth-actions-meta">
-            <button type="button" id="btn-buy-streak-freeze" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Buy Streak Freeze (100 Coins)"><span id="growth-freeze-count">0 ❄️</span> Freeze</button>
-            <button type="button" id="btn-copy-referral-link" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Invite friend for +50 Coins">🎁 Invite +50🪙</button>
+            <button type="button" id="btn-buy-streak-freeze" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Buy Streak Freeze (100 Coins)"><span id="growth-freeze-count">0 <svg class="li-icon" aria-hidden="true"><use href="#icon-snowflake"/></svg></span> Freeze</button>
+            <button type="button" id="btn-copy-referral-link" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Invite friend for +50 Coins"><svg class="li-icon" aria-hidden="true"><use href="#icon-gift"/></svg> Invite +50<svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
           </div>
         </div>
         <div id="growth-exam-editor" class="growth-exam-editor hidden">
@@ -340,14 +416,14 @@
           <label class="mode-card">
             <input type="radio" name="setup-mode" value="dual" checked>
             <div class="mode-info">
-              <h4>🖥️ Cam + Screen</h4>
+              <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> Cam + Screen</h4>
               <p>Dual-feed PiP</p>
             </div>
           </label>
           <label class="mode-card">
             <input type="radio" name="setup-mode" value="single">
             <div class="mode-info">
-              <h4>📱 Desk Cam</h4>
+              <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Desk Cam</h4>
               <p>Mobile / stand</p>
             </div>
           </label>
@@ -359,17 +435,17 @@
         <div class="quick-lobby-grid">
           <!-- Action 1: Create Study Room -->
           <div class="quick-lobby-card">
-            <h4>🚀 Create Study Room</h4>
+            <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Create Study Room</h4>
             <p class="quick-lobby-sub">Generates a 6-char code (e.g. STUDY-492) &amp; shareable invite link.</p>
             <input type="text" id="input-host-room-title" class="form-input" placeholder="Optional name (blank = auto code)" maxlength="24" style="margin-bottom:8px;">
             <input type="password" id="input-host-passcode" class="form-input" placeholder="Optional room passcode (private room)" maxlength="50" style="margin-bottom:8px;">
             <div style="display:flex; gap:6px; margin-bottom:10px;">
               <select id="select-host-subject" class="form-input" style="flex:1;">
-                <option value="stem">🔬 STEM</option>
-                <option value="code">💻 Code</option>
-                <option value="med">🩺 Med</option>
-                <option value="law">📚 Law</option>
-                <option value="silent">🤫 Silent</option>
+                <option value="stem"> STEM</option>
+                <option value="code"> Code</option>
+                <option value="med"> Med</option>
+                <option value="law"> Law</option>
+                <option value="silent"> Silent</option>
               </select>
             </div>
             <div class="timer-preset-group" style="justify-content:space-between; margin-bottom:10px;">
@@ -378,12 +454,12 @@
               <button type="button" class="preset-btn host-timer-btn" data-focus="60" data-break="15">60/15m</button>
               <button type="button" class="preset-btn host-timer-btn" data-focus="90" data-break="15">90/15m</button>
             </div>
-            <button type="button" id="btn-create-host-room" class="btn-primary-action au-action-btn">🚀 Create Study Room</button>
+            <button type="button" id="btn-create-host-room" class="btn-primary-action au-action-btn"><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Create Study Room</button>
           </div>
 
           <!-- Action 2: Join by Code -->
           <div class="quick-lobby-card">
-            <h4>🔑 Join by Code</h4>
+            <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-key"/></svg> Join by Code</h4>
             <p class="quick-lobby-sub">Enter your friend's room code or open their <code>?room=CODE</code> invite link.</p>
             <div class="au-input-row" style="margin-bottom:8px;">
               <input type="text" id="input-private-room" class="form-input au-code-input" placeholder="e.g. STUDY-492" maxlength="24">
@@ -393,8 +469,8 @@
           </div>
         </div>
         <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-          <button type="button" id="btn-find-study-buddy" class="mod-btn" style="flex:1; padding:9px 12px; font-size:0.82rem; font-weight:600;">🤝 Find 1v1 Study Buddy</button>
-          <button type="button" id="btn-open-breathe" class="mod-btn" style="padding:9px 12px; font-size:0.82rem; font-weight:600;" title="4-7-8 Guided Breathing Reset">🌬️ 4-7-8 Breathe</button>
+          <button type="button" id="btn-find-study-buddy" class="mod-btn" style="flex:1; padding:9px 12px; font-size:0.82rem; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-users"/></svg> Find 1v1 Study Buddy</button>
+          <button type="button" id="btn-open-breathe" class="mod-btn" style="padding:9px 12px; font-size:0.82rem; font-weight:600;" title="4-7-8 Guided Breathing Reset"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg> 4-7-8 Breathe</button>
         </div>
       </div>
 
@@ -405,12 +481,12 @@
             <span class="au-label">Active Rooms:</span>
             <div class="au-filter-chips">
               <button type="button" class="filter-chip active" data-filter="all">All</button>
-              <button type="button" class="filter-chip" data-filter="stem">🔬 STEM</button>
-              <button type="button" class="filter-chip" data-filter="code">💻 Code</button>
-              <button type="button" class="filter-chip" data-filter="med">🩺 Med</button>
-              <button type="button" class="filter-chip" data-filter="silent">🤫 Silent</button>
+              <button type="button" class="filter-chip" data-filter="stem"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> STEM</button>
+              <button type="button" class="filter-chip" data-filter="code"><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> Code</button>
+              <button type="button" class="filter-chip" data-filter="med"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Med</button>
+              <button type="button" class="filter-chip" data-filter="silent"><svg class="li-icon" aria-hidden="true"><use href="#icon-volume-x"/></svg> Silent</button>
             </div>
-            <button type="button" class="refresh-pill au-refresh-btn" id="btn-refresh-rooms" title="Refresh room list" aria-label="Refresh room list">🔄</button>
+            <button type="button" class="refresh-pill au-refresh-btn" id="btn-refresh-rooms" title="Refresh room list" aria-label="Refresh room list"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg></button>
           </div>
 
           <div class="au-room-list" id="public-room-list" aria-live="polite">
@@ -419,14 +495,14 @@
             <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:50%;"></div><div class="skeleton skeleton-line" style="width:30%;"></div></div>
           </div>
         </div>
-        <button type="button" id="btn-quick-join-public" class="btn-icon-label" style="width:100%; justify-content:center; margin-top:10px; padding:10px;">⚡ Enter Main Study Hall (24/7 Community)</button>
+        <button type="button" id="btn-quick-join-public" class="btn-icon-label" style="width:100%; justify-content:center; margin-top:10px; padding:10px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Enter Main Study Hall (24/7 Community)</button>
       </div>
     </div>
 
     <footer id="lobby-footer" style="margin:18px auto 6px; text-align:center; font-size:0.74rem; color:var(--text-muted); display:flex; flex-direction:column; gap:6px; align-items:center; max-width:560px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;">
         <span class="hide-in-app" style="display:inline-flex; align-items:center; gap:10px;">
-          <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;">📱 Download Android APK</a>
+          <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
         <span id="app-version-marker">v1.3.1</span>
@@ -441,18 +517,18 @@
   <main id="study-room-view" class="study-room-view hidden">
     <!-- Dedicated Mobile Room Info & Copy Bar (Always visible & untruncated on phones) -->
     <div id="mobile-room-topbar" class="mobile-room-topbar">
-      <span class="mobile-room-code-badge">🔑 <strong id="mobile-room-code-text">STUDY-492</strong></span>
+      <span class="mobile-room-code-badge"><svg class="li-icon" aria-hidden="true"><use href="#icon-key"/></svg> <strong id="mobile-room-code-text">STUDY-492</strong></span>
       <div class="mobile-room-topbar-actions">
-        <span id="mobile-room-count-pill" class="chip-badge live-active-badge" style="padding:2px 7px; font-size:0.72rem;">🟢 1</span>
-        <button type="button" id="btn-mobile-copy-code" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy room code">📋 Code</button>
-        <button type="button" id="btn-mobile-copy-link" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy invite link">🔗 Share</button>
+        <span id="mobile-room-count-pill" class="chip-badge live-active-badge" style="padding:2px 7px; font-size:0.72rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> 1</span>
+        <button type="button" id="btn-mobile-copy-code" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy room code"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Code</button>
+        <button type="button" id="btn-mobile-copy-link" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy invite link"><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Share</button>
       </div>
     </div>
 
     <!-- 5-Second Grace Warning Banner -->
     <div id="grace-warning-banner" class="grace-warning-banner hidden">
       <div class="banner-left">
-        <span class="banner-icon">⚠️</span>
+        <span class="banner-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-alert-triangle"/></svg></span>
         <div>
           <strong>GRACE COUNTDOWN ACTIVE:</strong>
           <span id="grace-warning-reason">Distraction detected!</span>
@@ -479,12 +555,12 @@
           <div id="local-avatar-card" class="tile-avatar-card">
             <div class="avatar-circle" id="local-avatar-initials">FS</div>
             <span class="avatar-title" id="local-avatar-name">FocusScholar</span>
-            <span class="avatar-status" id="local-desk-mode-label">🔒 Camera Off · Desk Mode</span>
+            <span class="avatar-status" id="local-desk-mode-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Camera Off · Desk Mode</span>
             <select id="local-desk-status-select" class="live-desk-status-select" aria-label="Current study activity">
-              <option value="📖 Reading / Notes">📖 Reading / Notes</option>
-              <option value="📺 Watching Lecture">📺 Watching Lecture</option>
-              <option value="✍️ Solving Problems">✍️ Solving Problems</option>
-              <option value="💻 Coding">💻 Coding</option>
+              <option value=" Reading / Notes"> Reading / Notes</option>
+              <option value=" Watching Lecture"> Watching Lecture</option>
+              <option value=" Solving Problems"> Solving Problems</option>
+              <option value=" Coding"> Coding</option>
             </select>
           </div>
 
@@ -500,11 +576,11 @@
           <div class="hud-top">
             <span id="local-user-name" class="user-badge">You</span>
             <span id="local-subject-goal" class="subject-badge" style="pointer-events:auto; cursor:pointer;" title="Tap to cycle status">Deep Focus</span>
-            <span id="cam-verified-badge" class="cam-verified-badge hidden" title="Active camera earns 2× Focus Coins">✓ Cam Verified · 2×</span>
-            <span id="local-listening-badge" class="listening-badge hidden">🎧 Brown Noise</span>
+            <span id="cam-verified-badge" class="cam-verified-badge hidden" title="Active camera earns 2× Focus Coins"><svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg> Cam Verified · 2×</span>
+            <span id="local-listening-badge" class="listening-badge hidden"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Brown Noise</span>
             <span class="points-pill">Active</span>
-            <button id="btn-cycle-filter" class="mod-btn" style="pointer-events:auto;" title="Cycle Camera Background / Privacy Filter">🎭 Filter: Off</button>
-            <button id="btn-pip-swap" class="mod-btn" style="pointer-events:auto;" title="Swap PiP feeds">🔄 Swap</button>
+            <button id="btn-cycle-filter" class="mod-btn" style="pointer-events:auto;" title="Cycle Camera Background / Privacy Filter"><svg class="li-icon" aria-hidden="true"><use href="#icon-sliders"/></svg> Filter: Off</button>
+            <button id="btn-pip-swap" class="mod-btn" style="pointer-events:auto;" title="Swap PiP feeds"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Swap</button>
           </div>
           <div class="hud-bottom">
             <div class="boss-timer-wrap" title="Focus Boss HP — drains as you stay locked in">
@@ -518,10 +594,10 @@
               <div id="local-timer-display" class="timer-display" aria-live="polite">25:00</div>
             </div>
             <span class="status-pill status-locked">LOCKED IN</span>
-            <span id="local-hand-indicator" class="hand-indicator hidden">✋ Hand Raised</span>
+            <span id="local-hand-indicator" class="hand-indicator hidden"><svg class="li-icon" aria-hidden="true"><use href="#icon-hand"/></svg> Hand Raised</span>
           </div>
           <div id="study-pet-hud" class="study-pet-hud studying" title="Your Peaceful Desk Pet">
-            <span class="pet-icon">🐱</span> <span class="pet-name">Pixel Cat</span>
+            <span class="pet-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></span> <span class="pet-name">Pixel Cat</span>
           </div>
         </div>
       </div>
@@ -542,7 +618,7 @@
       <div id="custom-timer-popover" class="custom-timer-popover hidden" role="dialog" aria-label="Custom timer durations">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <strong style="font-size:0.84rem;">Custom Rhythm</strong>
-          <button type="button" id="btn-close-custom-timer" class="mod-btn" style="padding:2px 8px; font-size:0.74rem;">✕</button>
+          <button type="button" id="btn-close-custom-timer" class="mod-btn" style="padding:2px 8px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-x"/></svg></button>
         </div>
         <p style="margin:0; font-size:0.75rem; color:var(--text-muted);">Pick whatever rhythm fits your energy today.</p>
         <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end;">
@@ -557,13 +633,13 @@
       </div>
 
       <div class="timer-main-action">
-        <button id="timer-start-btn" class="btn-timer btn-play">▶️ Start Focus</button>
-        <button id="timer-reset-btn" class="btn-timer btn-reset">↺ Reset</button>
-        <button type="button" id="btn-focus-music-toggle" class="btn-timer btn-focus-music" aria-pressed="false" title="Auto-play Focus Soundscape when Focus session starts">🎵 <span class="focus-music-label">Music</span></button>
+        <button id="timer-start-btn" class="btn-timer btn-play"><svg class="li-icon" aria-hidden="true"><use href="#icon-play"/></svg> Start Focus</button>
+        <button id="timer-reset-btn" class="btn-timer btn-reset"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Reset</button>
+        <button type="button" id="btn-focus-music-toggle" class="btn-timer btn-focus-music" aria-pressed="false" title="Auto-play Focus Soundscape when Focus session starts"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> <span class="focus-music-label">Music</span></button>
       </div>
       <div id="flow-overtime-bar" class="hidden" style="display:flex; gap:8px; align-items:center; justify-content:center; width:100%; margin-top:4px;">
         <button type="button" id="btn-flow-extend" class="btn-timer btn-flow-extend" style="min-height:44px; flex:1;">+15m Flow State</button>
-        <button type="button" id="btn-start-break-now" class="btn-timer btn-play" style="min-height:44px; flex:1;">☕ Start Break</button>
+        <button type="button" id="btn-start-break-now" class="btn-timer btn-play" style="min-height:44px; flex:1;"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Start Break</button>
       </div>
       <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.74rem; color:var(--text-muted); cursor:pointer; margin-top:2px;">
         <input type="checkbox" id="sync-host-timer-toggle" style="width:16px; height:16px; accent-color:#22c55e;">
@@ -572,28 +648,28 @@
 
       <div class="mic-voice-controls">
         <button id="toggle-mic-btn" class="control-btn mic-muted" title="Mute/Unmute Mic (M)" aria-label="Mute or unmute microphone">
-          <span>🎤 <span class="dock-btn-label">Mic</span></span>
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-mic"/></svg> <span class="dock-btn-label">Mic</span></span>
         </button>
         <button id="toggle-cam-btn" class="control-btn cam-muted" title="Camera Privacy (Start/Stop Video)" aria-label="Toggle camera">
-          <span>📹 <span class="dock-btn-label">Cam</span></span>
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-video"/></svg> <span class="dock-btn-label">Cam</span></span>
         </button>
         <button id="toggle-screen-btn" class="control-btn" title="Screen Share (Share/Stop Sharing Screen)" aria-label="Toggle screen share">
-          <span>🖥️ <span class="dock-btn-label">Share Screen</span></span>
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> <span class="dock-btn-label">Share Screen</span></span>
         </button>
         <button id="dock-noise-btn" class="control-btn" title="Audio: 12 Soundscapes &amp; Study Music" aria-label="Study audio and soundscapes">
-          <span>🎧 <span class="dock-btn-label">Audio</span></span>
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> <span class="dock-btn-label">Audio</span></span>
         </button>
         <button id="dock-room-btn" class="control-btn" title="Open Room Chat &amp; To-Do" aria-label="Open room chat, notes, and brain gym">
-          <span aria-live="polite">💬 <span class="dock-btn-label">Room</span><span id="room-unread-dot" class="room-unread-dot hidden"></span></span>
+          <span aria-live="polite"><svg class="li-icon" aria-hidden="true"><use href="#icon-message-square"/></svg> <span class="dock-btn-label">Room</span><span id="room-unread-dot" class="room-unread-dot hidden"></span></span>
         </button>
         <button id="raise-hand-btn" class="control-btn" title="Ask a study doubt" aria-label="Raise hand to ask a study doubt">
-          <span>✋ <span class="dock-btn-label">Raise Hand</span></span>
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-hand"/></svg> <span class="dock-btn-label">Raise Hand</span></span>
         </button>
         <button id="toggle-tab-blocker-btn" class="control-btn tab-blocker-active" title="Toggle Tab-Switch Blocker (8s Grace Countdown)" aria-label="Toggle tab-switch blocker">
-          <span id="tab-blocker-label">🛡️ <span class="dock-btn-label">Tab Guard: ON</span></span>
+          <span id="tab-blocker-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> <span class="dock-btn-label">Tab Guard: ON</span></span>
         </button>
         <button id="btn-leave-room-dock" class="control-btn control-btn-leave" title="Leave Study Session" aria-label="Leave study room">
-          <span>🚪 <span class="dock-btn-label">Leave</span></span>
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-log-out"/></svg> <span class="dock-btn-label">Leave</span></span>
         </button>
       </div>
     </footer>
@@ -602,29 +678,29 @@
     <aside id="room-drawer" class="side-drawer hidden" role="dialog" aria-modal="true">
       <div class="drawer-drag-handle" aria-hidden="true"></div>
       <div class="drawer-header">
-        <h3>💬 Study Room</h3>
+        <h3><svg class="li-icon" aria-hidden="true"><use href="#icon-message-square"/></svg> Study Room</h3>
         <button id="btn-close-room-drawer" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
       <div class="room-drawer-tabs">
-        <button type="button" class="room-drawer-tab-btn active" data-roomtab="chat">💬 Chat</button>
-        <button type="button" class="room-drawer-tab-btn" data-roomtab="todo">✅ To-Do <span id="todo-progress-count" aria-live="polite" class="chip-badge" style="font-size:0.7rem; padding:1px 6px; margin-left:4px;">0/0</span></button>
-        <button type="button" class="room-drawer-tab-btn" data-roomtab="duel">⚔️ Duel</button>
-        <button type="button" class="room-drawer-tab-btn" data-roomtab="notes">📝 Notes</button>
-        <button type="button" class="room-drawer-tab-btn" data-roomtab="brain">🧠 Brain Gym</button>
+        <button type="button" class="room-drawer-tab-btn active" data-roomtab="chat"><svg class="li-icon" aria-hidden="true"><use href="#icon-message-square"/></svg> Chat</button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="todo"><svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg> To-Do <span id="todo-progress-count" aria-live="polite" class="chip-badge" style="font-size:0.7rem; padding:1px 6px; margin-left:4px;">0/0</span></button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="duel"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Duel</button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="notes"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Notes</button>
+        <button type="button" class="room-drawer-tab-btn" data-roomtab="brain"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Brain Gym</button>
       </div>
 
       <!-- Tab 1: Real-Time Room Chat -->
       <div id="room-tab-chat" class="drawer-body" style="display:flex; flex-direction:column; height:calc(100% - 120px);">
         <div id="room-chat-messages" class="room-chat-messages" aria-live="polite">
-          <div class="empty-state"><div class="empty-wave-cat" aria-hidden="true">🐱👋</div><p>Your study room is quiet. Invite a friend! 📨</p></div>
+          <div class="empty-state"><div class="empty-wave-cat" aria-hidden="true"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg><svg class="li-icon" aria-hidden="true"><use href="#icon-hand"/></svg></div><p>Your study room is quiet. Invite a friend! <svg class="li-icon" aria-hidden="true"><use href="#icon-send"/></svg></p></div>
         </div>
         <div style="margin-top:auto; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
           <div class="chat-quick-chips">
-            <button type="button" class="chat-chip-btn" data-msg="🔥 Locked In">🔥 Locked In</button>
-            <button type="button" class="chat-chip-btn" data-msg="☕ Break?">☕ Break?</button>
-            <button type="button" class="chat-chip-btn" data-msg="❓ Doubt">❓ Doubt</button>
-            <button type="button" class="chat-chip-btn" data-msg="👏 GG">👏 GG</button>
+            <button type="button" class="chat-chip-btn" data-msg="🔥 Locked In"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> Locked In</button>
+            <button type="button" class="chat-chip-btn" data-msg="☕ Break?"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Break?</button>
+            <button type="button" class="chat-chip-btn" data-msg="❓ Doubt"><svg class="li-icon" aria-hidden="true"><use href="#icon-lightbulb"/></svg> Doubt</button>
+            <button type="button" class="chat-chip-btn" data-msg="👏 GG"><svg class="li-icon" aria-hidden="true"><use href="#icon-hand"/></svg> GG</button>
           </div>
           <div class="todo-input-row" style="margin-bottom:0;">
             <input type="text" id="room-chat-input" class="form-input" placeholder="Message room (max 200 chars)..." maxlength="200" style="padding:9px 12px; font-size:0.84rem; border-radius:10px;" />
@@ -644,23 +720,23 @@
         </div>
         <ul id="todo-list" class="todo-list"></ul>
         <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-          <button type="button" id="btn-clear-done-todos" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;">🧹 Clear Completed</button>
+          <button type="button" id="btn-clear-done-todos" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-trash"/></svg> Clear Completed</button>
         </div>
       </div>
 
       <!-- Tab 3: 1v1 Accountability Focus Duel -->
       <div id="room-tab-duel" class="drawer-body hidden">
         <div class="duel-card">
-          <h4 style="margin:0 0 6px 0; font-size:0.95rem;">⚔️ Accountability Focus Duel</h4>
+          <h4 style="margin:0 0 6px 0; font-size:0.95rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Accountability Focus Duel</h4>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin:0 0 12px 0;">Wager Coins on finishing this Pomodoro with <strong>0 Tab Guard strikes</strong>. Win <strong>2×</strong> your wager!</p>
           <div id="duel-setup-box" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="25" style="flex:1; padding:8px 10px; font-size:0.8rem;">⚔️ Wager 25 🪙</button>
-            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="50" style="flex:1; padding:8px 10px; font-size:0.8rem;">⚔️ Wager 50 🪙</button>
-            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="100" style="flex:1; padding:8px 10px; font-size:0.8rem;">🔥 Wager 100 🪙</button>
+            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="25" style="flex:1; padding:8px 10px; font-size:0.8rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Wager 25 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
+            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="50" style="flex:1; padding:8px 10px; font-size:0.8rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Wager 50 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
+            <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="100" style="flex:1; padding:8px 10px; font-size:0.8rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> Wager 100 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
           </div>
           <div id="duel-active-box" class="hidden" style="margin-top:10px; padding:10px; border-radius:10px; background:rgba(48,209,88,0.1); border:1px solid rgba(48,209,88,0.35);">
-            <div style="font-size:0.82rem; font-weight:700; color:#30d158;">⚡ Duel Active: <span id="duel-active-wager">25 🪙 → Win 50 🪙</span></div>
-            <button type="button" id="btn-forfeit-duel" class="mod-btn" style="margin-top:8px; font-size:0.74rem; padding:4px 10px;">🏳️ Forfeit Duel</button>
+            <div style="font-size:0.82rem; font-weight:700; color:#30d158;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Duel Active: <span id="duel-active-wager">25 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> → Win 50 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></span></div>
+            <button type="button" id="btn-forfeit-duel" class="mod-btn" style="margin-top:8px; font-size:0.74rem; padding:4px 10px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Forfeit Duel</button>
           </div>
         </div>
       </div>
@@ -668,12 +744,12 @@
       <!-- Tab 4: Session Scratchpad Notes -->
       <div id="room-tab-notes" class="drawer-body hidden" style="display:flex; flex-direction:column; gap:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong style="font-size:0.85rem;">📝 Quick Study Scratchpad</strong>
+          <strong style="font-size:0.85rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Quick Study Scratchpad</strong>
           <span id="scratchpad-char-count" style="font-size:0.72rem; color:var(--text-muted);">0 chars</span>
         </div>
         <textarea id="room-scratchpad-input" class="form-input" style="min-height:240px; flex:1; resize:vertical; font-size:0.84rem; line-height:1.5;" placeholder="Jot down formulas, key derivations, mistakes, or quick revision points (auto-saved)..."></textarea>
         <div style="display:flex; gap:8px; justify-content:flex-end;">
-          <button type="button" id="btn-copy-scratchpad" class="mod-btn" style="font-size:0.76rem; padding:5px 10px;">📋 Copy</button>
+          <button type="button" id="btn-copy-scratchpad" class="mod-btn" style="font-size:0.76rem; padding:5px 10px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Copy</button>
           <button type="button" id="btn-download-scratchpad" class="mod-btn" style="font-size:0.76rem; padding:5px 10px;">⬇️ Export .txt</button>
         </div>
       </div>
@@ -681,18 +757,18 @@
       <!-- Tab 5: Brain Gym (Structured Study Break Mind Games) -->
       <div id="room-tab-brain" class="drawer-body hidden">
         <div class="brain-selector-row">
-          <button type="button" class="filter-chip brain-game-chip brain-daily-chip" data-game="daily" aria-pressed="false">🌟 Daily</button>
-          <button type="button" class="filter-chip brain-game-chip" data-game="sudoku" aria-pressed="false">🔢 Sudoku</button>
-          <button type="button" class="filter-chip brain-game-chip" data-game="chess" aria-pressed="false">♟️ Chess</button>
+          <button type="button" class="filter-chip brain-game-chip brain-daily-chip" data-game="daily" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Daily</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="sudoku" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-bar-chart"/></svg> Sudoku</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="chess" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-gamepad"/></svg> Chess</button>
           <button type="button" class="filter-chip brain-game-chip" data-game="memory" aria-pressed="false">🃏 Memory</button>
           <button type="button" class="filter-chip brain-game-chip" data-game="nonogram" aria-pressed="false">⬛ Nonogram</button>
-          <button type="button" class="filter-chip brain-game-chip" data-game="wordsearch" aria-pressed="false">🔤 Word Search</button>
+          <button type="button" class="filter-chip brain-game-chip" data-game="wordsearch" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Word Search</button>
         </div>
         <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
-          <button type="button" id="btn-brain-quick-break" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;" aria-label="Start a 2 minute break with a puzzle">⏱️ Take a 2-min break + puzzle</button>
+          <button type="button" id="btn-brain-quick-break" class="mod-btn" style="font-size:0.74rem; padding:4px 10px;" aria-label="Start a 2 minute break with a puzzle"><svg class="li-icon" aria-hidden="true"><use href="#icon-clock"/></svg> Take a 2-min break + puzzle</button>
         </div>
         <div id="brain-gym-stage" class="brain-gym-stage">
-          <div class="empty-state"><div class="empty-state-art brain-float-art">🧠✨</div><p>Pick a game to give your brain a break.</p></div>
+          <div class="empty-state"><div class="empty-state-art brain-float-art"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div><p>Pick a game to give your brain a break.</p></div>
         </div>
       </div>
     </aside>
@@ -709,8 +785,8 @@
     </div>
 
     <div class="board-tab-switcher">
-      <button class="board-tab-btn active" data-target="grinders">🏆 Top Grinders</button>
-      <button class="board-tab-btn" data-target="shame">🧭 Recovery &amp; Leaks</button>
+      <button class="board-tab-btn active" data-target="grinders"><svg class="li-icon" aria-hidden="true"><use href="#icon-trophy"/></svg> Top Grinders</button>
+      <button class="board-tab-btn" data-target="shame"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Recovery &amp; Leaks</button>
     </div>
 
     <div class="drawer-body">
@@ -756,7 +832,7 @@
   <div id="admin-studio-modal" class="modal-backdrop hidden">
     <div class="modal-window" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h3 id="settings-modal-title" style="user-select:none;">⚙️ Settings</h3>
+        <h3 id="settings-modal-title" style="user-select:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-settings"/></svg> Settings</h3>
         <button id="btn-close-admin" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
@@ -772,25 +848,25 @@
 
         <!-- 1. Focus & Timer (Expanded by default) -->
         <details class="settings-accordion" open>
-          <summary>⏱️ Focus &amp; Timer</summary>
+          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-clock"/></svg> Focus &amp; Timer</summary>
           <div class="settings-accordion-body">
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:10px;">
               <div>
-                <strong style="font-size:0.88rem;">🧠 Suggest Brain Gym During Breaks</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Suggest Brain Gym During Breaks</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Show a gentle puzzle suggestion when Pomodoro break starts</div>
               </div>
               <input type="checkbox" id="brain-suggest-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
-                <strong style="font-size:0.88rem;">🔕 Quiet Hours (10 PM – 7 AM)</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-volume-x"/></svg> Quiet Hours (10 PM – 7 AM)</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Mute chimes, UI sounds &amp; notifications late at night</div>
               </div>
               <input type="checkbox" id="quiet-hours-toggle" style="width:18px; height:18px; accent-color:#30d158;">
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
-                <strong style="font-size:0.88rem;">🧭 Gentle Tab-Switch Reminder</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Gentle Tab-Switch Reminder</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Optional nudge when leaving the study tab; off by default so study tools stay uninterrupted</div>
               </div>
               <input type="checkbox" id="strict-web-shame-toggle" style="width:18px; height:18px; accent-color:#30d158;">
@@ -800,11 +876,11 @@
 
         <!-- 2. Audio, Video & Battery (Expanded by default) -->
         <details class="settings-accordion" open>
-          <summary>🎥 Audio, Video &amp; Battery</summary>
+          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-video"/></svg> Audio, Video &amp; Battery</summary>
           <div class="settings-accordion-body">
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px;">
               <div>
-                <strong style="font-size:0.88rem;">🎥 Video Quality</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-video"/></svg> Video Quality</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Applies live without reconnecting the call</div>
               </div>
               <select id="video-quality-select" class="form-input" style="width:auto; min-width:155px; padding:6px 10px; font-size:0.84rem;">
@@ -818,47 +894,47 @@
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
-                <strong style="font-size:0.88rem;">🔋 Battery Saver Mode</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Battery Saver Mode</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Disables blur/animations and caps video at 480p @ 12fps</div>
               </div>
               <input type="checkbox" id="battery-saver-toggle" style="width:18px; height:18px; accent-color:#30d158;">
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
-                <strong style="font-size:0.88rem;">🤖 AI Camera Phone Detection (Optional)</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> AI Camera Phone Detection (Optional)</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">TensorFlow camera scan every 10s; keep OFF for low CPU &amp; battery</div>
               </div>
               <input type="checkbox" id="ai-vision-toggle" style="width:18px; height:18px; accent-color:#30d158;">
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
-                <strong style="font-size:0.88rem;">🔊 Tactile UI Sounds &amp; Haptics</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-volume-2"/></svg> Tactile UI Sounds &amp; Haptics</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Subtle click chimes &amp; phone vibration feedback</div>
               </div>
               <input type="checkbox" id="ui-sfx-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
-                <strong style="font-size:0.88rem;">🎭 Virtual Background &amp; Filter</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sliders"/></svg> Virtual Background &amp; Filter</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Blur or replace your background (green-screen AI)</div>
               </div>
               <select id="video-filter-select" class="form-input" style="width:auto; min-width:165px; padding:6px 10px; font-size:0.84rem;">
                 <option value="none" selected>Off (Raw Cam)</option>
-                <option value="bg-blur">🌫️ Background Blur</option>
-                <option value="bg-library">📚 Cozy Library</option>
-                <option value="bg-cafe">☕ Rainy Cafe</option>
-                <option value="bg-aurora">🌌 Nordic Aurora</option>
-                <option value="bg-minimal">🪨 Minimal Studio</option>
-                <option value="bg-custom">🖼️ Custom Photo</option>
-                <option value="privacy-blur">🫧 Soft Privacy Blur</option>
-                <option value="bg-dim">🌑 Dark Vignette</option>
-                <option value="bw">🎬 Monochrome</option>
+                <option value="bg-blur"> Background Blur</option>
+                <option value="bg-library"> Cozy Library</option>
+                <option value="bg-cafe"> Rainy Cafe</option>
+                <option value="bg-aurora"> Nordic Aurora</option>
+                <option value="bg-minimal"> Minimal Studio</option>
+                <option value="bg-custom"> Custom Photo</option>
+                <option value="privacy-blur"> Soft Privacy Blur</option>
+                <option value="bg-dim"> Dark Vignette</option>
+                <option value="bw"> Monochrome</option>
               </select>
             </label>
             <div id="custom-bg-upload-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:4px;">
               <span style="font-size:0.76rem; color:var(--text-muted);">Custom Background Image:</span>
               <label class="mod-btn" style="cursor:pointer; font-size:0.76rem; padding:5px 10px;">
-                📁 Upload Photo
+                <svg class="li-icon" aria-hidden="true"><use href="#icon-folder"/></svg> Upload Photo
                 <input type="file" id="custom-bg-file-input" accept="image/*" style="display:none;">
               </label>
             </div>
@@ -867,11 +943,11 @@
 
         <!-- 3. Focus Guard & Study Tools -->
         <details class="settings-accordion" id="focus-guard-settings-section">
-          <summary>🛡️ Focus Guard &amp; Study Tools</summary>
+          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard &amp; Study Tools</summary>
           <div class="settings-accordion-body">
             <div id="focus-guard-android-card" style="background:rgba(59,130,246,0.07); border:1px solid rgba(59,130,246,0.26); border-radius:10px; padding:10px 12px; margin-top:10px; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong style="font-size:0.88rem;">🛡️ Focus Guard (Android)</strong>
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard (Android)</strong>
                 <input type="checkbox" id="native-guard-toggle" style="width:18px; height:18px; accent-color:#3b82f6;" aria-label="Enable Android Focus Guard">
               </div>
               <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">We can detect which app you opened, not what's inside it. Allow apps you use for studying.</p>
@@ -898,8 +974,8 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:2px;">
                   <small id="fg-perm-honesty-note" style="font-size:0.7rem; color:var(--text-muted);">Real permission status syncs from the Android APK (cannot be queried on desktop web).</small>
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" id="btn-run-native-setup" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;">🧭 Run Setup Guide</button>
-                    <button type="button" id="btn-sync-native-status" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;">🔄 Refresh Status</button>
+                    <button type="button" id="btn-run-native-setup" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Run Setup Guide</button>
+                    <button type="button" id="btn-sync-native-status" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Refresh Status</button>
                   </div>
                 </div>
               </div>
@@ -907,7 +983,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                   <span style="font-size:0.78rem; font-weight:600;">Allowed Study Apps</span>
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" id="btn-sync-allowlist" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">🔄 Sync Allowed Apps</button>
+                    <button type="button" id="btn-sync-allowlist" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Sync Allowed Apps</button>
                     <button type="button" id="btn-pick-installed-apps" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem;">+ Pick Installed Study Apps</button>
                   </div>
                 </div>
@@ -927,7 +1003,7 @@
             <div style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                 <div>
-                  <strong style="font-size:0.86rem;">📺 YouTube Study Mode &amp; Shorts Blocker</strong>
+                  <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-tv"/></svg> YouTube Study Mode &amp; Shorts Blocker</strong>
                   <div style="font-size:0.74rem; color:var(--text-muted);">Pauses YouTube Shorts &amp; optionally limits watch pages to study channels during focus</div>
                 </div>
                 <span id="perm-accessibility-status" class="fg-perm-badge fg-perm-required">Off</span>
@@ -957,7 +1033,7 @@
             <div style="background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                 <div>
-                  <strong style="font-size:0.86rem;">🛡️ Adult Website Shield</strong>
+                  <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Adult Website Shield</strong>
                   <div style="font-size:0.74rem; color:var(--text-muted);">100% on-device URL domain check during focus + optional 24/7 Cloudflare Clean DNS</div>
                 </div>
                 <input type="checkbox" id="adult-shield-toggle" checked style="width:18px; height:18px; accent-color:#38bdf8;" aria-label="Enable Adult Website Shield">
@@ -966,14 +1042,14 @@
                 <strong style="display:block; margin-bottom:4px;">24/7 Adult Site &amp; Malware Shield (Free Cloudflare Clean DNS)</strong>
                 <div>1. Tap <strong>Open Private DNS Settings</strong> → Private DNS → Private DNS provider hostname.</div>
                 <div>2. Paste <code>family.cloudflare-dns.com</code> and tap Save.</div>
-                <button type="button" id="btn-open-private-dns" class="mod-btn" style="margin-top:6px; padding:5px 10px; font-size:0.74rem;">🌐 Open Private DNS Settings</button>
+                <button type="button" id="btn-open-private-dns" class="mod-btn" style="margin-top:6px; padding:5px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Open Private DNS Settings</button>
               </div>
             </div>
 
             <!-- 3. Anti-Uninstall Lock (During Focus) -->
             <div style="background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.24); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
               <div>
-                <strong style="font-size:0.86rem;">🔒 Anti-Uninstall Lock (During Focus)</strong>
+                <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Anti-Uninstall Lock (During Focus)</strong>
                 <div style="font-size:0.74rem; color:var(--text-muted);">Optional Device Admin guard while your focus timer is active; relaxes automatically when stopped</div>
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
@@ -986,18 +1062,18 @@
 
         <!-- 4. Study Profile & Backup -->
         <details class="settings-accordion">
-          <summary>🎓 Study Profile &amp; Backup</summary>
+          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Study Profile &amp; Backup</summary>
           <div class="settings-accordion-body">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; flex-wrap:wrap;">
               <div>
-                <strong style="font-size:0.88rem;" data-i18n="settings.language">🌐 Language</strong>
+                <strong style="font-size:0.88rem;" data-i18n="settings.language"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Language</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.languageDesc">Choose interface language (RTL supported for Arabic)</div>
               </div>
               <select id="settings-language-select" class="form-input" style="width:auto; min-width:170px; padding:6px 10px; font-size:0.82rem;" aria-label="Interface Language"></select>
             </div>
             <div id="settings-study-profile-box" style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
               <div>
-                <strong style="font-size:0.88rem;" data-i18n="settings.studyProfile">🎓 Study Profile &amp; Subjects</strong>
+                <strong style="font-size:0.88rem;" data-i18n="settings.studyProfile"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Study Profile &amp; Subjects</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.studyProfileDesc">Customize your subjects for syllabus &amp; practice tracking</div>
               </div>
               <div id="settings-subjects-chips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
@@ -1007,28 +1083,28 @@
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-              <button type="button" id="btn-export-profile" class="mod-btn" style="font-size:0.76rem;">📤 Export Profile</button>
+              <button type="button" id="btn-export-profile" class="mod-btn" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-upload"/></svg> Export Profile</button>
               <label class="mod-btn" style="font-size:0.76rem; cursor:pointer; display:inline-flex; align-items:center;">
-                📥 Import Profile
+                <svg class="li-icon" aria-hidden="true"><use href="#icon-download"/></svg> Import Profile
                 <input type="file" id="input-import-profile" accept="application/json" style="display:none;">
               </label>
-              <button type="button" id="btn-generate-og" class="mod-btn" style="font-size:0.76rem;">📸 OG Preview</button>
+              <button type="button" id="btn-generate-og" class="mod-btn" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-camera"/></svg> OG Preview</button>
             </div>
           </div>
         </details>
 
         <!-- 5. Community & About -->
         <details class="settings-accordion">
-          <summary>🌍 Community &amp; About</summary>
+          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Community &amp; About</summary>
           <div class="settings-accordion-body">
             <div style="padding-top:10px; display:flex; flex-direction:column; gap:10px;">
               <strong style="font-size:0.88rem;">Community Decks &amp; Puzzles</strong>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" id="btn-share-flashcards" class="mod-btn" style="font-size:0.76rem;">🔗 Share a Flashcard Deck</button>
-                <button type="button" id="btn-publish-community-deck" class="mod-btn" style="font-size:0.76rem;">📤 Publish Deck to Community</button>
-                <button type="button" id="btn-browse-community-decks" class="mod-btn" style="font-size:0.76rem;">📚 Browse Community Decks</button>
-                <button type="button" id="btn-toggle-puzzle-contrib" class="mod-btn" style="font-size:0.76rem;">🧩 Contribute a Brain Gym Puzzle</button>
-                <a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none; display:inline-flex; align-items:center;">🌐 Translate LOCKED-IN</a>
+                <button type="button" id="btn-share-flashcards" class="mod-btn" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Share a Flashcard Deck</button>
+                <button type="button" id="btn-publish-community-deck" class="mod-btn" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-upload"/></svg> Publish Deck to Community</button>
+                <button type="button" id="btn-browse-community-decks" class="mod-btn" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Browse Community Decks</button>
+                <button type="button" id="btn-toggle-puzzle-contrib" class="mod-btn" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-gamepad"/></svg> Contribute a Brain Gym Puzzle</button>
+                <a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none; display:inline-flex; align-items:center;"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Translate LOCKED-IN</a>
               </div>
               <div id="community-decks-list" class="hidden" style="display:flex; flex-direction:column; gap:6px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);"></div>
               <div id="community-puzzle-form" class="hidden" style="display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
@@ -1050,13 +1126,13 @@
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
                   <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.3.1</span> · Built <span id="about-build-date">2026-12-02</span></div>
                 </div>
-                <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);">🔓 Open Source · MIT</a>
+                <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" id="btn-check-app-updates" class="btn-primary-action" style="font-size:0.76rem; padding:6px 12px;">🔄 Check for Updates</button>
-                <a href="https://github.com/Omkar5144S/locked-in-study/releases" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">📋 Changelog</a>
-                <a href="https://github.com/Omkar5144S/locked-in-study/issues/new?template=bug_report.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">🐛 Report a Bug</a>
-                <a href="https://github.com/Omkar5144S/locked-in-study/discussions" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">💡 Feature Request</a>
+                <button type="button" id="btn-check-app-updates" class="btn-primary-action" style="font-size:0.76rem; padding:6px 12px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Check for Updates</button>
+                <a href="https://github.com/Omkar5144S/locked-in-study/releases" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Changelog</a>
+                <a href="https://github.com/Omkar5144S/locked-in-study/issues/new?template=bug_report.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-alert-triangle"/></svg> Report a Bug</a>
+                <a href="https://github.com/Omkar5144S/locked-in-study/discussions" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-lightbulb"/></svg> Feature Request</a>
               </div>
               <div>
                 <small style="color:var(--text-muted); display:block; margin-bottom:6px;">Contributors</small>
@@ -1068,7 +1144,7 @@
             <div style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                 <div>
-                  <strong style="font-size:0.86rem;">📺 YouTube Study Mode &amp; Shorts Blocker</strong>
+                  <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-tv"/></svg> YouTube Study Mode &amp; Shorts Blocker</strong>
                   <div style="font-size:0.74rem; color:var(--text-muted);">Pauses YouTube Shorts &amp; optionally limits watch pages to study channels during focus</div>
                 </div>
                 <span id="perm-accessibility-status" class="fg-perm-badge fg-perm-required">Off</span>
@@ -1098,7 +1174,7 @@
             <div style="background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                 <div>
-                  <strong style="font-size:0.86rem;">🛡️ Adult Website Shield</strong>
+                  <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Adult Website Shield</strong>
                   <div style="font-size:0.74rem; color:var(--text-muted);">100% on-device URL domain check during focus + optional 24/7 Cloudflare Clean DNS</div>
                 </div>
                 <input type="checkbox" id="adult-shield-toggle" checked style="width:18px; height:18px; accent-color:#38bdf8;" aria-label="Enable Adult Website Shield">
@@ -1107,14 +1183,14 @@
                 <strong style="display:block; margin-bottom:4px;">24/7 Adult Site &amp; Malware Shield (Free Cloudflare Clean DNS)</strong>
                 <div>1. Tap <strong>Open Private DNS Settings</strong> → Private DNS → Private DNS provider hostname.</div>
                 <div>2. Paste <code>family.cloudflare-dns.com</code> and tap Save.</div>
-                <button type="button" id="btn-open-private-dns" class="mod-btn" style="margin-top:6px; padding:5px 10px; font-size:0.74rem;">🌐 Open Private DNS Settings</button>
+                <button type="button" id="btn-open-private-dns" class="mod-btn" style="margin-top:6px; padding:5px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Open Private DNS Settings</button>
               </div>
             </div>
 
             <!-- 3. Anti-Uninstall Lock (During Focus) -->
             <div style="background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.24); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
               <div>
-                <strong style="font-size:0.86rem;">🔒 Anti-Uninstall Lock (During Focus)</strong>
+                <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Anti-Uninstall Lock (During Focus)</strong>
                 <div style="font-size:0.74rem; color:var(--text-muted);">Optional Device Admin guard while your focus timer is active; relaxes automatically when stopped</div>
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
@@ -1133,7 +1209,7 @@
             <div style="display:flex; gap:8px; justify-content:center; align-items:center;">
               <div style="position:relative; width:180px;">
                 <input type="password" id="admin-pin-input" class="form-input" style="width:100%; text-align:center; padding-right:34px;" placeholder="Enter Passcode">
-                <button type="button" id="btn-toggle-pin-visibility" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:1rem;" title="Show/Hide Passcode">👁️</button>
+                <button type="button" id="btn-toggle-pin-visibility" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:1rem;" title="Show/Hide Passcode"><svg class="li-icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
               </div>
               <button id="admin-unlock-btn" class="btn-timer btn-play">Unlock</button>
             </div>
@@ -1150,10 +1226,10 @@
                 <small style="color:var(--text-muted);">Broadcast, export, or restore your 25 custom sound slots.</small>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" id="btn-broadcast-soundboard" class="btn-timer btn-play" style="background:var(--apple-purple); color:#fff; font-size:0.8rem; padding:6px 12px; border-radius:8px;" title="Push your custom soundboard to all members in current room">📡 Broadcast Sounds to Room</button>
-                <button type="button" id="btn-export-soundboard" class="mod-btn" title="Download JSON backup of your sound slots">💾 Export Backup</button>
+                <button type="button" id="btn-broadcast-soundboard" class="btn-timer btn-play" style="background:var(--apple-purple); color:#fff; font-size:0.8rem; padding:6px 12px; border-radius:8px;" title="Push your custom soundboard to all members in current room"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Broadcast Sounds to Room</button>
+                <button type="button" id="btn-export-soundboard" class="mod-btn" title="Download JSON backup of your sound slots"><svg class="li-icon" aria-hidden="true"><use href="#icon-download"/></svg> Export Backup</button>
                 <label class="mod-btn" style="cursor:pointer; display:inline-flex; align-items:center;" title="Restore soundboard from backup">
-                  📥 Import Backup
+                  <svg class="li-icon" aria-hidden="true"><use href="#icon-download"/></svg> Import Backup
                   <input type="file" id="input-import-soundboard" accept=".json" style="display:none;">
                 </label>
                 <button id="btn-change-pin" class="mod-btn">Change Passcode</button>
@@ -1182,7 +1258,7 @@
   <div id="study-noise-modal" class="modal-backdrop hidden">
     <div class="modal-window" style="max-width:560px;" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h3>🎧 Focus Audio &amp; Study Music</h3>
+        <h3><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Focus Audio &amp; Study Music</h3>
         <button id="btn-close-noise" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
@@ -1199,26 +1275,26 @@
 
           <div class="soundscape-group-label">Noise</div>
           <div class="noise-buttons-grid">
-            <button type="button" class="btn-noise-preset" data-noise="white">⬜ White Noise</button>
-            <button type="button" class="btn-noise-preset" data-noise="pink">🌸 Pink Noise</button>
-            <button type="button" class="btn-noise-preset" data-noise="brown">🟫 Deep Brown (40Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="green">🌿 Green Noise</button>
+            <button type="button" class="btn-noise-preset" data-noise="white"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> White Noise</button>
+            <button type="button" class="btn-noise-preset" data-noise="pink"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Pink Noise</button>
+            <button type="button" class="btn-noise-preset" data-noise="brown"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Deep Brown (40Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="green"><svg class="li-icon" aria-hidden="true"><use href="#icon-leaf"/></svg> Green Noise</button>
           </div>
 
           <div class="soundscape-group-label">Binaural Beats</div>
           <div class="noise-buttons-grid">
-            <button type="button" class="btn-noise-preset" data-noise="delta">😴 Delta (2Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="theta">🧘 Theta (6Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="alpha">🌊 Alpha (10Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="beta">⚡ Beta (18Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="gamma">🧠 Gamma (40Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="delta"><svg class="li-icon" aria-hidden="true"><use href="#icon-moon"/></svg> Delta (2Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="theta"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Theta (6Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="alpha"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> Alpha (10Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="beta"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Beta (18Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="gamma"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Gamma (40Hz)</button>
           </div>
 
           <div class="soundscape-group-label">Ambient</div>
           <div class="noise-buttons-grid">
-            <button type="button" class="btn-noise-preset" data-noise="rain">🌧️ Soft Rain</button>
-            <button type="button" class="btn-noise-preset" data-noise="fireplace">🔥 Fireplace Crackle</button>
-            <button type="button" class="btn-noise-preset" data-noise="wind">🌬️ Midnight Wind</button>
+            <button type="button" class="btn-noise-preset" data-noise="rain"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Soft Rain</button>
+            <button type="button" class="btn-noise-preset" data-noise="fireplace"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> Fireplace Crackle</button>
+            <button type="button" class="btn-noise-preset" data-noise="wind"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg> Midnight Wind</button>
           </div>
 
           <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
@@ -1226,22 +1302,22 @@
               <span style="font-size:0.75rem;">Volume:</span>
               <input type="range" id="noise-volume-slider" min="0" max="100" value="50" style="width:110px;">
             </div>
-            <button type="button" id="btn-stop-noise" class="btn-timer btn-reset" style="padding:4px 12px; font-size:0.75rem;">⏹️ Stop Soundscape</button>
+            <button type="button" id="btn-stop-noise" class="btn-timer btn-reset" style="padding:4px 12px; font-size:0.75rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-square"/></svg> Stop Soundscape</button>
           </div>
           <!-- Multi-Layer Soundscapes Mixer -->
           <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
-            <strong style="font-size:0.78rem; color:var(--text-secondary); display:block; margin-bottom:6px;">🎛️ Layer Mixer (Blend Multiple Sounds)</strong>
+            <strong style="font-size:0.78rem; color:var(--text-secondary); display:block; margin-bottom:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sliders"/></svg> Layer Mixer (Blend Multiple Sounds)</strong>
             <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
-              <label style="font-size:0.72rem; color:var(--text-muted);">🌧️ Rain <input type="range" class="mixer-layer-slider" data-layer="rain" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
-              <label style="font-size:0.72rem; color:var(--text-muted);">🟤 Brown <input type="range" class="mixer-layer-slider" data-layer="brown" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
-              <label style="font-size:0.72rem; color:var(--text-muted);">🌊 Alpha <input type="range" class="mixer-layer-slider" data-layer="alpha" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+              <label style="font-size:0.72rem; color:var(--text-muted);"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Rain <input type="range" class="mixer-layer-slider" data-layer="rain" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+              <label style="font-size:0.72rem; color:var(--text-muted);"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> Brown <input type="range" class="mixer-layer-slider" data-layer="brown" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+              <label style="font-size:0.72rem; color:var(--text-muted);"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> Alpha <input type="range" class="mixer-layer-slider" data-layer="alpha" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
             </div>
           </div>
         </div>
 
         <!-- Tab 2: Distraction-Free Study Tube (No Shorts / No Feed) -->
         <div id="audio-tab-music" class="noise-panel-box hidden">
-          <h4 style="margin-bottom:4px;">📺 Study Tube (Distraction-Free)</h4>
+          <h4 style="margin-bottom:4px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-tv"/></svg> Study Tube (Distraction-Free)</h4>
           <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;">
             Paste a YouTube lecture/tutorial link or search a study mix. Zero home feed, zero sidebar, zero Shorts.
           </p>
@@ -1253,10 +1329,10 @@
             YouTube Shorts are paused during focus sessions. Paste a full lecture or tutorial link instead.
           </div>
           <div class="chat-quick-chips" style="margin-bottom:10px;">
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="lofi hip hop radio beats to relax/study to">🎧 Lofi Girl</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="classical music for studying concentration">🎹 Classical</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="lofi hip hop radio beats to relax/study to"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Lofi Girl</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="classical music for studying concentration"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Classical</button>
             <button type="button" class="chat-chip-btn yt-quick-chip" data-query="indian lofi study mix">🇮🇳 Indian Lofi</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="rainy jazz coffee shop ambience">☕ Jazz Cafe</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="rainy jazz coffee shop ambience"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Jazz Cafe</button>
           </div>
           <div id="yt-player-wrapper" class="hidden" style="margin-bottom:10px; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#000;">
             <div id="yt-player-container" style="width:100%; height:180px;"></div>
@@ -1264,8 +1340,8 @@
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; gap:6px;">
-              <button type="button" id="btn-yt-play-pause" class="mod-btn">⏯️ Play/Pause</button>
-              <button type="button" id="btn-yt-next" class="mod-btn">⏭️ Next</button>
+              <button type="button" id="btn-yt-play-pause" class="mod-btn"><svg class="li-icon" aria-hidden="true"><use href="#icon-play"/></svg> Play/Pause</button>
+              <button type="button" id="btn-yt-next" class="mod-btn"><svg class="li-icon" aria-hidden="true"><use href="#icon-play"/></svg> Next</button>
               <button type="button" id="btn-clear-track" class="btn-timer btn-reset" style="padding:6px 10px; font-size:0.78rem;">Clear</button>
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
@@ -1277,7 +1353,7 @@
 
         <!-- Tab 3: Free Spotify Embeds (Zero API Key) -->
         <div id="audio-tab-spotify" class="noise-panel-box hidden">
-          <h4 style="margin-bottom:4px;">🟢 Spotify Study Player</h4>
+          <h4 style="margin-bottom:4px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> Spotify Study Player</h4>
           <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;">
             Pick a curated study playlist or paste any Spotify track/playlist link.
           </p>
@@ -1286,16 +1362,16 @@
             <button type="button" id="btn-load-spotify" class="btn-primary-action">Load</button>
           </div>
           <div class="chat-quick-chips" style="margin-bottom:10px;">
-            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn" data-label="Spotify: Lofi Beats">☕ Lofi Beats</button>
-            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DWZeKCadgRdKQ" data-label="Spotify: Deep Focus">🎹 Deep Focus</button>
-            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DX9sIqqvKsjG8" data-label="Spotify: Instrumental">🧠 Instrumental</button>
-            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO" data-label="Spotify: Peaceful Piano">🌧️ Peaceful Piano</button>
+            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn" data-label="Spotify: Lofi Beats"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Lofi Beats</button>
+            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DWZeKCadgRdKQ" data-label="Spotify: Deep Focus"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Deep Focus</button>
+            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DX9sIqqvKsjG8" data-label="Spotify: Instrumental"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Instrumental</button>
+            <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO" data-label="Spotify: Peaceful Piano"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Peaceful Piano</button>
           </div>
           <div id="spotify-embed-wrapper" class="hidden" style="margin-bottom:10px; border-radius:12px; overflow:hidden; border:1px solid rgba(255,255,255,0.1);">
             <iframe id="spotify-embed-iframe" style="border-radius:12px; display:block;" src="about:blank" width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
           </div>
           <div style="display:flex; justify-content:flex-end;">
-            <button type="button" id="btn-clear-spotify" class="btn-timer btn-reset" style="padding:6px 12px; font-size:0.78rem;">⏹️ Close Spotify</button>
+            <button type="button" id="btn-clear-spotify" class="btn-timer btn-reset" style="padding:6px 12px; font-size:0.78rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-square"/></svg> Close Spotify</button>
           </div>
         </div>
       </div>
@@ -1310,7 +1386,7 @@
     <div class="modal-card" style="max-width:620px;">
       <div class="modal-header">
         <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:1.4rem;">🛍️</span>
+          <span style="font-size:1.4rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shopping-bag"/></svg></span>
           <div>
             <h3>Scholar Store</h3>
             <small style="color:var(--text-muted);">Earn +1 Coin/focus min &amp; +15 Bonus per clean Pomodoro.</small>
@@ -1322,74 +1398,74 @@
       <div class="shop-balance-bar">
         <span>Your Balance:</span>
         <div style="display:flex; align-items:center; gap:8px;">
-          <strong id="shop-user-coins" style="color:var(--apple-amber); font-size:1.1rem;">🪙 50 Coins</strong>
-          <button type="button" id="btn-refresh-store" class="mod-btn" style="padding:4px 10px; font-size:0.76rem; min-height:28px;" title="Refresh Store &amp; Sync Balance">🔄 Refresh</button>
+          <strong id="shop-user-coins" style="color:var(--apple-amber); font-size:1.1rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 50 Coins</strong>
+          <button type="button" id="btn-refresh-store" class="mod-btn" style="padding:4px 10px; font-size:0.76rem; min-height:28px;" title="Refresh Store &amp; Sync Balance"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Refresh</button>
         </div>
       </div>
 
       <div class="store-daily-bar">
         <div>
-          <strong style="font-size:0.86rem;">🎁 Daily Sign-In Bonus</strong>
+          <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-gift"/></svg> Daily Sign-In Bonus</strong>
           <div style="font-size:0.74rem; color:var(--text-muted);">Claim +25 free coins once every day</div>
         </div>
-        <button type="button" id="btn-claim-daily-bonus" class="btn-primary-action" style="padding:6px 14px; font-size:0.8rem; min-height:32px;">Claim +25 🪙</button>
+        <button type="button" id="btn-claim-daily-bonus" class="btn-primary-action" style="padding:6px 14px; font-size:0.8rem; min-height:32px;">Claim +25 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
       </div>
 
       <div class="shop-tabs">
-        <button type="button" class="shop-tab-btn active" data-tab="themes">🎨 Themes (8)</button>
-        <button type="button" class="shop-tab-btn" data-tab="pets">🐾 Pets (5)</button>
-        <button type="button" class="shop-tab-btn" data-tab="special">✨ Special</button>
+        <button type="button" class="shop-tab-btn active" data-tab="themes"><svg class="li-icon" aria-hidden="true"><use href="#icon-palette"/></svg> Themes (8)</button>
+        <button type="button" class="shop-tab-btn" data-tab="pets"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Pets (5)</button>
+        <button type="button" class="shop-tab-btn" data-tab="special"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Special</button>
       </div>
 
       <div class="shop-tab-content active" id="shop-tab-themes">
         <div class="shop-grid">
           <div class="shop-card" data-item="obsidian" data-cost="0" data-type="themes">
-            <div class="shop-item-preview" style="background:#0B0C0F; color:#30d158; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:6px;">🌑 Obsidian</div>
+            <div class="shop-item-preview" style="background:#0B0C0F; color:#30d158; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-moon"/></svg> Obsidian</div>
             <h4>Obsidian Dark</h4>
             <p>Crisp dark slate workspace.</p>
             <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="obsidian" data-type="themes">Equipped</button></div>
           </div>
           <div class="shop-card" data-item="paper" data-cost="0" data-type="themes">
-            <div class="shop-item-preview" style="background:#f8fafc; color:#059669; border:1px solid #cbd5e1; border-radius:8px; padding:6px;">📄 Paper</div>
+            <div class="shop-item-preview" style="background:#f8fafc; color:#059669; border:1px solid #cbd5e1; border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-folder"/></svg> Paper</div>
             <h4>Paper Light</h4>
             <p>Clean daylight study paper.</p>
             <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="paper" data-type="themes">Equip</button></div>
           </div>
           <div class="shop-card" data-item="midnight-rain" data-cost="100" data-type="themes">
-            <div class="shop-item-preview" style="background:#070b14; color:#38bdf8; border:1px solid rgba(56,189,248,0.3); border-radius:8px; padding:6px;">🌧️ Midnight</div>
+            <div class="shop-item-preview" style="background:#070b14; color:#38bdf8; border:1px solid rgba(56,189,248,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Midnight</div>
             <h4>Midnight Rain</h4>
             <p>Deep slate &amp; rain cyan.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="midnight-rain" data-type="themes" data-cost="100">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="midnight-rain" data-type="themes" data-cost="100">Buy</button></div>
           </div>
           <div class="shop-card" data-item="warm-lamp" data-cost="150" data-type="themes">
-            <div class="shop-item-preview" style="background:#120e0a; color:#f59e0b; border:1px solid rgba(245,158,11,0.3); border-radius:8px; padding:6px;">🛋️ Desk Lamp</div>
+            <div class="shop-item-preview" style="background:#120e0a; color:#f59e0b; border:1px solid rgba(245,158,11,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Desk Lamp</div>
             <h4>Warm Desk Lamp</h4>
             <p>Cozy amber late-night glow.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="warm-lamp" data-type="themes" data-cost="150">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="warm-lamp" data-type="themes" data-cost="150">Buy</button></div>
           </div>
           <div class="shop-card" data-item="matcha-zen" data-cost="200" data-type="themes">
-            <div class="shop-item-preview" style="background:#0b110d; color:#6ee7b7; border:1px solid rgba(110,231,183,0.3); border-radius:8px; padding:6px;">🍵 Matcha</div>
+            <div class="shop-item-preview" style="background:#0b110d; color:#6ee7b7; border:1px solid rgba(110,231,183,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-leaf"/></svg> Matcha</div>
             <h4>Matcha Zen</h4>
             <p>Calm botanical green focus.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 200c</span><button type="button" class="shop-action-btn buy-btn" data-id="matcha-zen" data-type="themes" data-cost="200">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 200c</span><button type="button" class="shop-action-btn buy-btn" data-id="matcha-zen" data-type="themes" data-cost="200">Buy</button></div>
           </div>
           <div class="shop-card" data-item="cyber-glass" data-cost="300" data-type="themes">
-            <div class="shop-item-preview" style="background:#090614; color:#e879f9; border:1px solid rgba(232,121,249,0.3); border-radius:8px; padding:6px;">🌆 Cyber</div>
+            <div class="shop-item-preview" style="background:#090614; color:#e879f9; border:1px solid rgba(232,121,249,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Cyber</div>
             <h4>Cyber Glass</h4>
             <p>Violet neon glass aesthetics.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="cyber-glass" data-type="themes" data-cost="300">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="cyber-glass" data-type="themes" data-cost="300">Buy</button></div>
           </div>
           <div class="shop-card" data-item="nordic-frost" data-cost="350" data-type="themes">
-            <div class="shop-item-preview" style="background:#0c1319; color:#67e8f9; border:1px solid rgba(103,232,249,0.3); border-radius:8px; padding:6px;">❄️ Nordic</div>
+            <div class="shop-item-preview" style="background:#0c1319; color:#67e8f9; border:1px solid rgba(103,232,249,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-snowflake"/></svg> Nordic</div>
             <h4>Nordic Frost</h4>
             <p>Crisp arctic slate palette.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 350c</span><button type="button" class="shop-action-btn buy-btn" data-id="nordic-frost" data-type="themes" data-cost="350">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 350c</span><button type="button" class="shop-action-btn buy-btn" data-id="nordic-frost" data-type="themes" data-cost="350">Buy</button></div>
           </div>
           <div class="shop-card" data-item="crimson-night" data-cost="400" data-type="themes">
-            <div class="shop-item-preview" style="background:#12090b; color:#fb7185; border:1px solid rgba(251,113,133,0.3); border-radius:8px; padding:6px;">🌹 Crimson</div>
+            <div class="shop-item-preview" style="background:#12090b; color:#fb7185; border:1px solid rgba(251,113,133,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Crimson</div>
             <h4>Crimson Night</h4>
             <p>High-contrast ruby focus.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 400c</span><button type="button" class="shop-action-btn buy-btn" data-id="crimson-night" data-type="themes" data-cost="400">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 400c</span><button type="button" class="shop-action-btn buy-btn" data-id="crimson-night" data-type="themes" data-cost="400">Buy</button></div>
           </div>
         </div>
       </div>
@@ -1397,34 +1473,34 @@
       <div class="shop-tab-content hidden" id="shop-tab-pets">
         <div class="shop-grid">
           <div class="shop-card" data-item="cat" data-cost="0" data-type="pets">
-            <div class="shop-item-preview">🐱</div>
+            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
             <h4>Pixel Cat</h4>
             <p>Calm breathing desk companion.</p>
             <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="cat" data-type="pets">Equipped</button></div>
           </div>
           <div class="shop-card" data-item="shiba" data-cost="150" data-type="pets">
-            <div class="shop-item-preview">🐕</div>
+            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
             <h4>Study Shiba</h4>
             <p>Loyal focus buddy on your tile.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="shiba" data-type="pets" data-cost="150">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="shiba" data-type="pets" data-cost="150">Buy</button></div>
           </div>
           <div class="shop-card" data-item="owl" data-cost="300" data-type="pets">
-            <div class="shop-item-preview">🦉</div>
+            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
             <h4>Night Owl</h4>
             <p>Steady nocturnal study guard.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="owl" data-type="pets" data-cost="300">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="owl" data-type="pets" data-cost="300">Buy</button></div>
           </div>
           <div class="shop-card" data-item="bonsai" data-cost="500" data-type="pets">
-            <div class="shop-item-preview">🪴</div>
+            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-leaf"/></svg></div>
             <h4>Bonsai Spirit</h4>
             <p>Serene zen desk spirit.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 500c</span><button type="button" class="shop-action-btn buy-btn" data-id="bonsai" data-type="pets" data-cost="500">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 500c</span><button type="button" class="shop-action-btn buy-btn" data-id="bonsai" data-type="pets" data-cost="500">Buy</button></div>
           </div>
           <div class="shop-card" data-item="fox" data-cost="800" data-type="pets">
-            <div class="shop-item-preview">🦊</div>
+            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
             <h4>Astro Fox</h4>
             <p>Cosmic deep-work companion.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 800c</span><button type="button" class="shop-action-btn buy-btn" data-id="fox" data-type="pets" data-cost="800">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 800c</span><button type="button" class="shop-action-btn buy-btn" data-id="fox" data-type="pets" data-cost="800">Buy</button></div>
           </div>
         </div>
       </div>
@@ -1432,19 +1508,19 @@
       <div class="shop-tab-content hidden" id="shop-tab-special">
         <div class="shop-grid">
           <div class="shop-card" data-item="neon" data-cost="100" data-type="frames">
-            <div class="shop-item-preview" style="border:2px solid #06b6d4; border-radius:10px; padding:6px;">🩵 Neon Cyan</div>
+            <div class="shop-item-preview" style="border:2px solid #06b6d4; border-radius:10px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Neon Cyan</div>
             <h4>Neon Cyan Frame</h4>
             <p>Glowing cyan border on your tile.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="neon" data-type="frames" data-cost="100">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="neon" data-type="frames" data-cost="100">Buy</button></div>
           </div>
           <div class="shop-card" data-item="gold" data-cost="100" data-type="frames">
-            <div class="shop-item-preview" style="border:2px solid #f59e0b; border-radius:10px; padding:6px;">💛 Gold Aura</div>
+            <div class="shop-item-preview" style="border:2px solid #f59e0b; border-radius:10px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Gold Aura</div>
             <h4>Scholar Gold Aura</h4>
             <p>Radiant gold focus master frame.</p>
-            <div class="shop-card-footer"><span class="shop-cost">🪙 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="gold" data-type="frames" data-cost="100">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="gold" data-type="frames" data-cost="100">Buy</button></div>
           </div>
           <div class="shop-card" style="opacity:0.75; border-style:dashed;">
-            <div class="shop-item-preview">✨</div>
+            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
             <h4>Seasonal Drops</h4>
             <p>Exclusive study badges &amp; companions arriving soon.</p>
             <div class="shop-card-footer"><span class="shop-cost">Coming Soon</span><button type="button" class="shop-action-btn owned-btn" disabled>Locked</button></div>
@@ -1461,7 +1537,7 @@
     <div class="drawer-drag-handle" aria-hidden="true"></div>
     <div class="drawer-header">
       <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:1.3rem;">💡</span>
+        <span style="font-size:1.3rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-lightbulb"/></svg></span>
         <div>
           <h3>Study Doubt Board</h3>
           <small style="color:var(--text-muted);">Ask peers for help (+50 coin bounty) or query your Gemini AI Tutor.</small>
@@ -1471,9 +1547,9 @@
     </div>
 
     <div class="board-tab-switcher">
-      <button type="button" class="doubt-tab-btn active" data-tab="peer">👥 Community Doubts</button>
-      <button type="button" class="doubt-tab-btn" data-tab="ai">🤖 Ask Gemini AI Tutor</button>
-      <button type="button" class="doubt-tab-btn" data-tab="flashcards">🗂️ Flashcards</button>
+      <button type="button" class="doubt-tab-btn active" data-tab="peer"><svg class="li-icon" aria-hidden="true"><use href="#icon-users"/></svg> Community Doubts</button>
+      <button type="button" class="doubt-tab-btn" data-tab="ai"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Ask Gemini AI Tutor</button>
+      <button type="button" class="doubt-tab-btn" data-tab="flashcards"><svg class="li-icon" aria-hidden="true"><use href="#icon-folder"/></svg> Flashcards</button>
     </div>
 
     <!-- Community Doubts Tab -->
@@ -1482,7 +1558,7 @@
       <div class="doubt-post-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <strong style="font-size:0.9rem;">Ask the Study Hall</strong>
-          <span class="chip-badge" style="font-size:0.75rem;">🪙 Cost: 20 Coins</span>
+          <span class="chip-badge" style="font-size:0.75rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> Cost: 20 Coins</span>
         </div>
         <div class="form-group" style="margin-bottom:8px;">
           <input type="text" id="doubt-subject-input" class="form-input" placeholder="Subject / Topic (e.g. Calculus, History, Python)" maxlength="50">
@@ -1492,11 +1568,11 @@
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <label style="cursor:pointer; font-size:0.8rem; color:var(--apple-blue); display:inline-flex; align-items:center; gap:4px;">
-            📎 Attach Image
+            <svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Attach Image
             <input type="file" id="doubt-image-file" accept="image/*" style="display:none;">
           </label>
           <span id="doubt-image-filename" style="font-size:0.75rem; color:var(--text-muted); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
-          <button type="button" id="btn-submit-doubt" class="btn-primary-action" style="padding:6px 14px; font-size:0.82rem;">Post Doubt (20 🪙)</button>
+          <button type="button" id="btn-submit-doubt" class="btn-primary-action" style="padding:6px 14px; font-size:0.82rem;">Post Doubt (20 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg>)</button>
         </div>
         <div id="doubt-image-preview-box" class="hidden" style="margin-top:8px;">
           <img id="doubt-image-preview" src="" width="120" height="100" alt="Doubt attachment preview" style="max-height:100px; width:auto; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
@@ -1537,7 +1613,7 @@
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
           <div>
-            <strong style="font-size:0.82rem;">🤖 Jarvis Study Check-Ins</strong>
+            <strong style="font-size:0.82rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Jarvis Study Check-Ins</strong>
             <div style="font-size:0.72rem; color:var(--text-muted);">Gentle topic check-in + push-to-talk voice reply</div>
           </div>
           <select id="jarvis-checkin-interval" class="form-input" style="width:auto; min-width:130px; min-height:44px; font-size:0.8rem;" aria-label="Jarvis Study Check-Ins interval">
@@ -1547,14 +1623,14 @@
           </select>
         </div>
         <details id="byok-guide-details" open style="margin-top:10px; padding:10px 12px; border-radius:10px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.24);">
-          <summary style="font-size:0.8rem; font-weight:700; cursor:pointer; color:var(--text-primary);">🔑 Need an API Key? Quick 30-Second Setup</summary>
+          <summary style="font-size:0.8rem; font-weight:700; cursor:pointer; color:var(--text-primary);"><svg class="li-icon" aria-hidden="true"><use href="#icon-key"/></svg> Need an API Key? Quick 30-Second Setup</summary>
           <ol style="margin:8px 0 8px 18px; padding:0; font-size:0.76rem; color:var(--text-secondary); line-height:1.5;">
             <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--apple-blue);">Google AI Studio</a> (or <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color:var(--apple-blue);">Groq Console</a>) and sign in free.</li>
             <li>Tap <strong>Create API Key</strong> and copy the key string.</li>
             <li>Paste it above — your key stays 100% private in your browser/device and is never sent to our servers.</li>
           </ol>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="btn-byok-video-guide" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">🎬 Watch 1-Min Video Guide</button>
+            <button type="button" id="btn-byok-video-guide" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-video"/></svg> Watch 1-Min Video Guide</button>
             <span id="byok-video-msg" class="hidden" style="font-size:0.72rem; color:var(--text-muted);"></span>
           </div>
         </details>
@@ -1567,13 +1643,13 @@
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <label style="cursor:pointer; font-size:0.8rem; color:var(--apple-blue); display:inline-flex; align-items:center; gap:4px;">
-            📷 Attach Problem Photo
+            <svg class="li-icon" aria-hidden="true"><use href="#icon-camera"/></svg> Attach Problem Photo
             <input type="file" id="ai-tutor-image-file" accept="image/*" style="display:none;">
           </label>
           <span id="ai-tutor-image-filename" style="font-size:0.75rem; color:var(--text-muted); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
-          <button type="button" id="btn-ai-voice-mic" class="mod-btn ai-voice-mic-btn" title="Voice Question (Hold or Tap to Speak)" aria-label="Ask AI Tutor by voice" aria-pressed="false">🎤 Speak</button>
-          <button type="button" id="btn-ai-session-coach" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;" title="Auto-summarize your study goal & tasks + generate 2 quiz questions">🧠 Recap &amp; Quiz</button>
-          <button type="button" id="btn-ask-gemini" class="btn-primary-action" style="padding:8px 16px; font-size:0.85rem;">⚡ Ask Gemini 3.8 Flash</button>
+          <button type="button" id="btn-ai-voice-mic" class="mod-btn ai-voice-mic-btn" title="Voice Question (Hold or Tap to Speak)" aria-label="Ask AI Tutor by voice" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-mic"/></svg> Speak</button>
+          <button type="button" id="btn-ai-session-coach" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;" title="Auto-summarize your study goal & tasks + generate 2 quiz questions"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Recap &amp; Quiz</button>
+          <button type="button" id="btn-ask-gemini" class="btn-primary-action" style="padding:8px 16px; font-size:0.85rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Ask Gemini 3.8 Flash</button>
         </div>
         <div id="ai-voice-status" class="ai-voice-status hidden" role="status" aria-live="polite"></div>
         <div id="ai-tutor-image-preview-box" class="hidden" style="margin-top:8px;">
@@ -1584,15 +1660,15 @@
       <!-- AI Tutor Explanation Display -->
       <div id="ai-tutor-response-box" class="ai-response-box hidden">
         <div class="ai-response-header">
-          <span style="font-size:0.85rem; font-weight:700;">🤖 Gemini 3.8 Flash Coach</span>
+          <span style="font-size:0.85rem; font-weight:700;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Gemini 3.8 Flash Coach</span>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <label class="ai-voice-auto-label" title="Speak voice-mode replies automatically">
               <input type="checkbox" id="ai-voice-autospeak" checked>
               <span>Auto-speak</span>
             </label>
-            <button type="button" id="btn-ai-speak-toggle" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;" title="Read / Stop AI Tutor reply aloud" aria-label="Read or stop AI Tutor reply">🔊 Listen</button>
-            <button type="button" id="btn-save-ai-flashcard" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">🗂️ Save Card</button>
-            <button type="button" id="btn-copy-ai-response" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">📋 Copy</button>
+            <button type="button" id="btn-ai-speak-toggle" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;" title="Read / Stop AI Tutor reply aloud" aria-label="Read or stop AI Tutor reply"><svg class="li-icon" aria-hidden="true"><use href="#icon-volume-2"/></svg> Listen</button>
+            <button type="button" id="btn-save-ai-flashcard" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-folder"/></svg> Save Card</button>
+            <button type="button" id="btn-copy-ai-response" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Copy</button>
           </div>
         </div>
         <div id="ai-tutor-output" class="ai-response-content"></div>
@@ -1610,8 +1686,8 @@
         <button type="button" id="fc-prev-btn" class="mod-btn" style="padding:5px 12px;">◀ Prev</button>
         <span id="fc-counter" style="font-size:0.8rem; color:var(--text-secondary);">0 / 0</span>
         <div style="display:flex; gap:6px;">
-          <button type="button" id="fc-delete-btn" class="mod-btn" style="padding:5px 10px; color:var(--apple-red);">🗑️</button>
-          <button type="button" id="fc-next-btn" class="mod-btn" style="padding:5px 12px;">Next ▶</button>
+          <button type="button" id="fc-delete-btn" class="mod-btn" style="padding:5px 10px; color:var(--apple-red);"><svg class="li-icon" aria-hidden="true"><use href="#icon-trash"/></svg></button>
+          <button type="button" id="fc-next-btn" class="mod-btn" style="padding:5px 12px;">Next <svg class="li-icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
         </div>
       </div>
       <div class="doubt-post-box" style="margin-bottom:0;">
@@ -1671,7 +1747,7 @@
     <div class="modal-card" style="max-width:420px;">
       <div class="modal-header">
         <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:1.3rem;">☕</span>
+          <span style="font-size:1.3rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg></span>
           <div>
             <h3 id="break-loop-title">Real Break</h3>
             <small style="color:var(--text-muted);">You earned this. Reset before the next block.</small>
@@ -1680,12 +1756,12 @@
         <button id="btn-break-close" class="modal-close-btn" aria-label="Close break window">&times;</button>
       </div>
       <div style="padding:18px 16px 16px; display:flex; flex-direction:column; gap:14px; align-items:center; text-align:center;">
-        <div id="break-breath-circle" aria-hidden="true">🌬️</div>
+        <div id="break-breath-circle" aria-hidden="true"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg></div>
         <div id="break-loop-timer" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:2.4rem; font-weight:700; color:var(--accent); line-height:1;">02:00</div>
         <p id="break-loop-tip" style="margin:0; font-size:0.84rem; color:var(--text-primary);">Inhale slowly… exhale longer.</p>
         <div id="break-recap-row" class="hidden" style="width:100%; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:10px 12px; font-size:0.76rem; color:var(--text-muted);"></div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
-          <button type="button" id="btn-break-brain" class="mod-btn" style="font-size:0.78rem;">🧠 Quick puzzle</button>
+          <button type="button" id="btn-break-brain" class="mod-btn" style="font-size:0.78rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Quick puzzle</button>
           <button type="button" id="btn-break-ready" class="btn-primary-action" style="font-size:0.82rem;">Ready to lock back in →</button>
         </div>
         <p style="margin:0; font-size:0.7rem; color:var(--text-muted);">No rush. Coming back is the win.</p>
@@ -1698,7 +1774,7 @@
     <div class="modal-card" style="max-width:440px;">
       <div class="modal-header">
         <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:1.3rem;">🏆</span>
+          <span style="font-size:1.3rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-trophy"/></svg></span>
           <div>
             <h3>Session Recap</h3>
             <small style="color:var(--text-muted);">Share your study grind on Stories or WhatsApp</small>
@@ -1710,7 +1786,7 @@
         <div id="recap-stats-card" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:16px; box-shadow:inset 0 1px 0 0 rgba(255,255,255,0.07);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
             <strong id="recap-user-name" style="font-size:1rem;">Scholar</strong>
-            <span id="recap-pet-badge" class="chip-badge" style="font-size:0.76rem;">🐱 Pixel Cat</span>
+            <span id="recap-pet-badge" class="chip-badge" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Pixel Cat</span>
           </div>
           <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Goal: <strong id="recap-goal-text" style="color:var(--text-primary);">Deep Focus</strong></div>
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; text-align:center;">
@@ -1728,7 +1804,7 @@
             </div>
           </div>
         </div>
-        <button type="button" id="btn-download-flex-card" class="btn-primary-action" style="width:100%;">📸 Download / Share Card</button>
+        <button type="button" id="btn-download-flex-card" class="btn-primary-action" style="width:100%;"><svg class="li-icon" aria-hidden="true"><use href="#icon-camera"/></svg> Download / Share Card</button>
       </div>
     </div>
   </div>
@@ -1739,20 +1815,20 @@
     <div class="modal-card" style="max-width:720px; max-height:88vh; display:flex; flex-direction:column;">
       <div class="modal-header">
         <div>
-          <h3 style="margin:0;">📚 Study Hub &amp; Practice Questions</h3>
+          <h3 style="margin:0;"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Study Hub &amp; Practice Questions</h3>
           <small id="syllabus-subject-summary" style="color:var(--text-muted);">Custom Subjects Progress</small>
         </div>
         <button type="button" id="btn-close-syllabus" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
 
       <div class="hub-tabs-row">
-        <button type="button" class="filter-chip hub-tab-btn active" data-hubtab="syllabus">📚 Syllabus</button>
-        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="topics">📊 Practice Questions</button>
-        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="test">📝 Make Test</button>
-        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="mistakes">📓 Mistakes</button>
-        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="timetable">📅 Timetable</button>
-        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="formulas">📐 Formulas</button>
-        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="analytics">📊 Analytics</button>
+        <button type="button" class="filter-chip hub-tab-btn active" data-hubtab="syllabus"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Syllabus</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="topics"><svg class="li-icon" aria-hidden="true"><use href="#icon-bar-chart"/></svg> Practice Questions</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="test"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Make Test</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="mistakes"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Mistakes</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="timetable"><svg class="li-icon" aria-hidden="true"><use href="#icon-calendar"/></svg> Timetable</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="formulas"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Formulas</button>
+        <button type="button" class="filter-chip hub-tab-btn" data-hubtab="analytics"><svg class="li-icon" aria-hidden="true"><use href="#icon-bar-chart"/></svg> Analytics</button>
       </div>
 
       <!-- Pane 1: User-Defined Syllabus Checklist -->
@@ -1768,7 +1844,7 @@
             <option value="SAT"></option>
             <option value="CS / Coding"></option>
           </datalist>
-          <button type="button" id="btn-apply-academic-preset" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem; white-space:nowrap;">⚡ Auto-Load Syllabus &amp; Practice</button>
+          <button type="button" id="btn-apply-academic-preset" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem; white-space:nowrap;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Auto-Load Syllabus &amp; Practice</button>
         </div>
         <div id="syllabus-subjects-row" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
         <div style="display:flex; gap:6px; margin-bottom:10px;">
@@ -1791,9 +1867,9 @@
         <!-- Custom Practice Questions Bank (Local + Firestore + Gemini 3.8 Importer) -->
         <div class="syllabus-chapter-card" style="margin-bottom:8px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-            <strong style="font-size:0.84rem;">🌐 Practice Questions Bank</strong>
+            <strong style="font-size:0.84rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Practice Questions Bank</strong>
             <div style="display:flex; gap:6px;">
-              <button type="button" id="btn-refresh-live-pyqs" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">🔄 Sync</button>
+              <button type="button" id="btn-refresh-live-pyqs" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Sync</button>
               <button type="button" id="btn-toggle-pyq-importer" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;">+ Add / Import Question</button>
             </div>
           </div>
@@ -1801,7 +1877,7 @@
             <textarea id="pyq-raw-import-input" class="form-input" style="height:64px; font-size:0.78rem; resize:vertical;" placeholder="Paste any study question + 4 options (or JSON) to auto-parse with Gemini 3.8 Flash..."></textarea>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <input type="text" id="pyq-import-exam" class="form-input" placeholder="Set / Course Name (e.g. World History, Linear Algebra)" style="flex:1; padding:6px 8px; font-size:0.76rem;">
-              <button type="button" id="btn-parse-pyq-gemini" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.74rem;">✨ Parse &amp; Save (3.8)</button>
+              <button type="button" id="btn-parse-pyq-gemini" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Parse &amp; Save (3.8)</button>
             </div>
             <div style="padding-top:8px; margin-top:4px; border-top:1px dashed rgba(255,255,255,0.12); display:flex; flex-direction:column; gap:6px;">
               <small style="color:var(--text-muted);">Or create a question manually (no API key needed):</small>
@@ -1831,7 +1907,7 @@
       <!-- Pane 3: Custom Test Builder ("Make Your Own Test") -->
       <div id="hub-pane-test" class="hub-tab-pane hidden">
         <div id="test-setup-area" class="syllabus-chapter-card" style="display:flex; flex-direction:column; gap:10px;">
-          <strong style="font-size:0.9rem;">📝 Make Your Own Timed Test</strong>
+          <strong style="font-size:0.9rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Make Your Own Timed Test</strong>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <select id="test-subject-select" class="form-input" style="padding:7px 10px; font-size:0.82rem;">
               <option value="Mixed">Mixed Subjects</option>
@@ -1861,13 +1937,13 @@
               <option value="45">45 Mins</option>
             </select>
           </div>
-          <button type="button" id="btn-start-custom-test" class="btn-primary-action" style="padding:9px; font-size:0.85rem;">🚀 Start Custom Test</button>
+          <button type="button" id="btn-start-custom-test" class="btn-primary-action" style="padding:9px; font-size:0.85rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Start Custom Test</button>
         </div>
 
         <div id="test-runner-area" class="hidden">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span id="test-countdown-pill" class="chip-badge" style="font-family:var(--font-mono); font-size:0.82rem;">⏱️ 10:00</span>
-            <button type="button" id="btn-submit-custom-test" class="btn-timer btn-play" style="padding:6px 14px; font-size:0.8rem;">Submit Test ✓</button>
+            <span id="test-countdown-pill" class="chip-badge" style="font-family:var(--font-mono); font-size:0.82rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clock"/></svg> 10:00</span>
+            <button type="button" id="btn-submit-custom-test" class="btn-timer btn-play" style="padding:6px 14px; font-size:0.8rem;">Submit Test <svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg></button>
           </div>
           <div id="test-scorecard" class="syllabus-chapter-card hidden" style="margin-bottom:8px; border-color:rgba(48,209,88,0.4);"></div>
           <div id="test-questions-list" class="syllabus-chapter-list" style="max-height:46vh;"></div>
@@ -1899,7 +1975,7 @@
       <div id="hub-pane-timetable" class="hub-tab-pane hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
           <span style="font-size:0.8rem; color:var(--text-secondary);">Auto-balanced around your exam &amp; daily target:</span>
-          <button type="button" id="btn-generate-timetable" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem;">✨ Generate Today's Plan</button>
+          <button type="button" id="btn-generate-timetable" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Generate Today's Plan</button>
         </div>
         <div id="timetable-blocks-list" class="syllabus-chapter-list"></div>
       </div>
@@ -1923,16 +1999,16 @@
       <div id="hub-pane-analytics" class="hub-tab-pane hidden">
         <div id="analytics-summary-row" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"></div>
         <div class="syllabus-chapter-card" style="margin-bottom:10px;">
-          <strong style="font-size:0.84rem; display:block; margin-bottom:10px;">📊 Last 7 Days Focus Minutes</strong>
+          <strong style="font-size:0.84rem; display:block; margin-bottom:10px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-bar-chart"/></svg> Last 7 Days Focus Minutes</strong>
           <div id="analytics-7day-bars" class="analytics-7day-bars"></div>
         </div>
         <div class="analytics-extra-grid">
           <div class="syllabus-chapter-card">
-            <strong style="font-size:0.8rem; display:block; margin-bottom:6px;">📚 Subject Breakdown</strong>
+            <strong style="font-size:0.8rem; display:block; margin-bottom:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Subject Breakdown</strong>
             <div id="analytics-subject-bars"></div>
           </div>
           <div class="syllabus-chapter-card">
-            <strong style="font-size:0.8rem; display:block; margin-bottom:6px;">🎯 Test Accuracy Trend</strong>
+            <strong style="font-size:0.8rem; display:block; margin-bottom:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-target"/></svg> Test Accuracy Trend</strong>
             <div id="analytics-accuracy-chart"></div>
           </div>
         </div>
@@ -1946,7 +2022,7 @@
     <div class="modal-card" style="max-width:480px;">
       <div class="modal-header">
         <div>
-          <h3 style="margin:0;">👋 Welcome to LOCKED-IN</h3>
+          <h3 style="margin:0;"><svg class="li-icon" aria-hidden="true"><use href="#icon-hand"/></svg> Welcome to LOCKED-IN</h3>
           <small id="ob-step-indicator" style="color:var(--text-muted);">Step 1 of 5</small>
         </div>
         <button type="button" id="ob-back-btn" class="mod-btn hidden" style="font-size:0.76rem; padding:4px 10px;">← Back</button>
@@ -1956,8 +2032,8 @@
       <div class="ob-step-pane" data-step="1">
         <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 14px 0;">How would you like to get started?</p>
         <div style="display:flex; flex-direction:column; gap:10px;">
-          <button type="button" id="ob-btn-google" class="btn-primary-action" style="width:100%; padding:12px; font-size:0.9rem;">🌐 Continue with Google (Sync Progress)</button>
-          <button type="button" id="ob-btn-guest" class="btn-primary-action btn-private-action" style="width:100%; padding:12px; font-size:0.9rem;">⚡ Continue Without Account (Guest)</button>
+          <button type="button" id="ob-btn-google" class="btn-primary-action" style="width:100%; padding:12px; font-size:0.9rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Continue with Google (Sync Progress)</button>
+          <button type="button" id="ob-btn-guest" class="btn-primary-action btn-private-action" style="width:100%; padding:12px; font-size:0.9rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Continue Without Account (Guest)</button>
         </div>
       </div>
 
@@ -1965,12 +2041,12 @@
       <div class="ob-step-pane hidden" data-step="2">
         <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;" data-i18n="onboarding.studyingWhat">What are you studying?</p>
         <div class="ob-chips-grid">
-          <button type="button" class="ob-choice-btn active" data-group="category" data-val="School/University">🎓 School/University</button>
-          <button type="button" class="ob-choice-btn" data-group="category" data-val="Professional certification">📜 Professional certification</button>
-          <button type="button" class="ob-choice-btn" data-group="category" data-val="Language learning">🗣️ Language learning</button>
-          <button type="button" class="ob-choice-btn" data-group="category" data-val="Self-improvement">🌱 Self-improvement</button>
-          <button type="button" class="ob-choice-btn" data-group="category" data-val="Competitive exam">🏆 Competitive exam</button>
-          <button type="button" class="ob-choice-btn" data-group="category" data-val="Other">✨ Other</button>
+          <button type="button" class="ob-choice-btn active" data-group="category" data-val="School/University"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> School/University</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Professional certification"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Professional certification</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Language learning"><svg class="li-icon" aria-hidden="true"><use href="#icon-message-square"/></svg> Language learning</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Self-improvement"><svg class="li-icon" aria-hidden="true"><use href="#icon-leaf"/></svg> Self-improvement</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Competitive exam"><svg class="li-icon" aria-hidden="true"><use href="#icon-trophy"/></svg> Competitive exam</button>
+          <button type="button" class="ob-choice-btn" data-group="category" data-val="Other"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Other</button>
         </div>
       </div>
 
@@ -1978,11 +2054,11 @@
       <div class="ob-step-pane hidden" data-step="3">
         <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Which level fits you best?</p>
         <div class="ob-chips-grid">
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="High School">🏫 High School</button>
-          <button type="button" class="ob-choice-btn active" data-group="grade" data-val="Higher / Uni">🎓 University / College</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Graduate / Research">🔬 Graduate / Research</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Working Pro">💼 Working Professional</button>
-          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Independent">⚡ Independent Learner</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="High School"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> High School</button>
+          <button type="button" class="ob-choice-btn active" data-group="grade" data-val="Higher / Uni"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> University / College</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Graduate / Research"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Graduate / Research</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Working Pro"><svg class="li-icon" aria-hidden="true"><use href="#icon-folder"/></svg> Working Professional</button>
+          <button type="button" class="ob-choice-btn" data-group="grade" data-val="Independent"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Independent Learner</button>
         </div>
       </div>
 
@@ -1990,12 +2066,12 @@
       <div class="ob-step-pane hidden" data-step="4">
         <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;">Select your primary focus area:</p>
         <div class="ob-chips-grid">
-          <button type="button" class="ob-choice-btn active" data-group="stream" data-val="General">📚 General</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="STEM">⚛️ STEM &amp; Tech</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Medicine & Bio">🩺 Medicine &amp; Bio</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Business & Law">📊 Business &amp; Law</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Languages & Arts">🎨 Languages &amp; Arts</button>
-          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Custom">✨ Custom</button>
+          <button type="button" class="ob-choice-btn active" data-group="stream" data-val="General"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> General</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="STEM"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> STEM &amp; Tech</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Medicine & Bio"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Medicine &amp; Bio</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Business & Law"><svg class="li-icon" aria-hidden="true"><use href="#icon-bar-chart"/></svg> Business &amp; Law</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Languages & Arts"><svg class="li-icon" aria-hidden="true"><use href="#icon-palette"/></svg> Languages &amp; Arts</button>
+          <button type="button" class="ob-choice-btn" data-group="stream" data-val="Custom"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Custom</button>
         </div>
       </div>
 
@@ -2003,12 +2079,12 @@
       <div class="ob-step-pane hidden" data-step="5">
         <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 12px 0;" data-i18n="onboarding.studyGoalPrompt">What's your study goal?</p>
         <div class="ob-chips-grid">
-          <button type="button" class="ob-choice-btn active" data-group="exam" data-val="General Study">🎯 General Study</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="University Exams">🎓 University Exams</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="SAT / ACT / GRE">🌎 SAT / ACT / GRE</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="IELTS / TOEFL / JLPT">🗣️ Language Cert</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Cloud / Tech Cert">💻 Tech / Pro Cert</button>
-          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Other">✨ Other Goal</button>
+          <button type="button" class="ob-choice-btn active" data-group="exam" data-val="General Study"><svg class="li-icon" aria-hidden="true"><use href="#icon-target"/></svg> General Study</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="University Exams"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> University Exams</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="SAT / ACT / GRE"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> SAT / ACT / GRE</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="IELTS / TOEFL / JLPT"><svg class="li-icon" aria-hidden="true"><use href="#icon-message-square"/></svg> Language Cert</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Cloud / Tech Cert"><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> Tech / Pro Cert</button>
+          <button type="button" class="ob-choice-btn" data-group="exam" data-val="Other"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Other Goal</button>
         </div>
         <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
           <div id="ob-custom-exam-wrap" class="hidden">
@@ -2026,7 +2102,7 @@
     <div class="modal-backdrop" onclick="document.getElementById('cmd-palette-modal')?.classList.add('hidden')"></div>
     <div class="modal-card cmd-palette-card">
       <div style="display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
-        <span style="font-size:1rem;">⌘</span>
+        <span style="font-size:1rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-command"/></svg></span>
         <input type="text" id="cmd-palette-input" class="form-input" placeholder="Type a command (e.g. Syllabus, Test, Audio, Zen, Store)..." style="border:none; background:transparent; padding:4px 0; font-size:0.9rem;">
         <button type="button" onclick="document.getElementById('cmd-palette-modal')?.classList.add('hidden')" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
@@ -2039,7 +2115,7 @@
     <div class="modal-backdrop" onclick="document.getElementById('btn-close-breathe')?.click()"></div>
     <div class="modal-card" style="max-width:380px; text-align:center;">
       <div class="modal-header">
-        <h3 style="margin:0;">🌬️ 4-7-8 Break Reset</h3>
+        <h3 style="margin:0;"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg> 4-7-8 Break Reset</h3>
         <button type="button" id="btn-close-breathe" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
       <div style="padding:26px 10px; display:flex; flex-direction:column; align-items:center; gap:16px;">
@@ -2087,12 +2163,12 @@
     <div class="modal-backdrop" onclick="document.getElementById('shortcuts-modal')?.classList.add('hidden')"></div>
     <div class="modal-card" style="max-width:460px;">
       <div class="modal-header">
-        <h3 id="shortcuts-modal-title" style="margin:0;">⌨️ Shortcuts &amp; Help</h3>
+        <h3 id="shortcuts-modal-title" style="margin:0;"><svg class="li-icon" aria-hidden="true"><use href="#icon-keyboard"/></svg> Shortcuts &amp; Help</h3>
         <button type="button" id="btn-close-shortcuts" class="drawer-close-btn" aria-label="Close">&times;</button>
       </div>
       <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.28);">
         <span style="font-size:0.84rem;">New to LOCKED-IN or want a 30s feature guide?</span>
-        <button type="button" id="btn-replay-tour" class="btn-primary-action" style="padding:6px 12px; font-size:0.8rem; white-space:nowrap;">🧭 Quick Tour</button>
+        <button type="button" id="btn-replay-tour" class="btn-primary-action" style="padding:6px 12px; font-size:0.8rem; white-space:nowrap;"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Quick Tour</button>
       </div>
       <table class="shortcuts-table">
         <thead>
@@ -2101,7 +2177,7 @@
         <tbody>
           <tr><td><kbd>Space</kbd></td><td>Pause / Resume timer (or Push-to-Talk)</td></tr>
           <tr><td><kbd>M</kbd></td><td>Mute / Unmute Microphone</td></tr>
-          <tr><td><kbd>Ctrl+K</kbd> / <kbd>⌘K</kbd></td><td>Open Command Palette</td></tr>
+          <tr><td><kbd>Ctrl+K</kbd> / <kbd><svg class="li-icon" aria-hidden="true"><use href="#icon-command"/></svg>K</kbd></td><td>Open Command Palette</td></tr>
           <tr><td><kbd>?</kbd></td><td>Open Keyboard Shortcuts</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Close any open modal or drawer</td></tr>
           <tr><td><kbd>1</kbd>–<kbd>9</kbd> · <kbd>←↑↓→</kbd></td><td>Sudoku: place digit / move cell</td></tr>

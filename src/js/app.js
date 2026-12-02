@@ -9,7 +9,7 @@ import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
 // One-time PWA Service Worker cache-bust on startup so stale cached CSS/JS (including scroll fixes) never persist.
 (function bustStaleServiceWorkerOnce() {
   const CACHE_BUST_KEY = 'lockedin_sw_bust_version';
-  const TARGET_BUST_VERSION = '2026-12-03-ui-v4';
+  const TARGET_BUST_VERSION = '2026-12-03-ui-v5';
   try {
     if (localStorage.getItem(CACHE_BUST_KEY) === TARGET_BUST_VERSION) return;
     localStorage.setItem(CACHE_BUST_KEY, TARGET_BUST_VERSION);
@@ -78,20 +78,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const showPill = inRoom || summary.status !== 'healthy';
         roomHealthPill.classList.toggle('hidden', !showPill);
         if (summary.status === 'blocked') {
-          roomHealthPill.textContent = `🔴 ${summary.label}`;
+          roomHealthPill.innerHTML = `${window.iconSvg ? window.iconSvg('dot') : ''} ${summary.label}`;
           roomHealthPill.style.background = 'rgba(255,69,58,0.16)';
           roomHealthPill.style.color = '#ff453a';
           roomHealthPill.style.borderColor = 'rgba(255,69,58,0.4)';
         } else if (summary.status === 'warning') {
-          roomHealthPill.textContent = `🟡 ${summary.label}`;
+          roomHealthPill.innerHTML = `${window.iconSvg ? window.iconSvg('dot') : ''} ${summary.label}`;
           roomHealthPill.style.background = 'rgba(255,159,10,0.16)';
           roomHealthPill.style.color = '#ffd60a';
           roomHealthPill.style.borderColor = 'rgba(255,159,10,0.4)';
         } else {
-          roomHealthPill.textContent = `🟢 ${summary.label}`;
-          roomHealthPill.style.background = 'rgba(48,209,88,0.14)';
-          roomHealthPill.style.color = '#30d158';
-          roomHealthPill.style.borderColor = 'rgba(48,209,88,0.35)';
+          roomHealthPill.innerHTML = `${window.iconSvg ? window.iconSvg('dot') : ''} ${summary.label}`;
+          roomHealthPill.style.background = 'rgba(34,197,94,0.14)';
+          roomHealthPill.style.color = '#22C55E';
+          roomHealthPill.style.borderColor = 'rgba(34,197,94,0.35)';
         }
         roomHealthPill.title = summary.detail;
       }
@@ -616,7 +616,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (filtered.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <div class="empty-state-art">🚀</div>
+          <div class="empty-state-art">${window.iconSvg ? window.iconSvg('rocket', 'li-icon-lg') : ''}</div>
           <p style="font-weight: 600; margin-bottom: 4px;">${window.t ? window.t('empty.rooms') : 'No active rooms. Be the first to start one!'} 🚀</p>
           <p style="font-size: 0.78rem; color: var(--text-tertiary);">Launch a room in <strong>HOST</strong> or enter the Main Study Hall!</p>
         </div>
@@ -801,7 +801,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('❌ Room creation failed: ' + (err.message || 'Please try again.'), 4000);
       } finally {
         createHostBtn.disabled = false;
-        createHostBtn.textContent = '🚀 Launch New Study Lobby';
+        createHostBtn.innerHTML = `${window.iconSvg ? window.iconSvg('rocket') : ''} Launch New Study Lobby`;
       }
     });
   }
@@ -967,7 +967,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       isJoiningSession = false;
       allJoinBtns.forEach(b => { b.disabled = false; });
-      if (quickJoinPublicBtn) quickJoinPublicBtn.textContent = '⚡ Enter Main Study Hall (24/7 Community)';
+      if (quickJoinPublicBtn) quickJoinPublicBtn.innerHTML = `${window.iconSvg ? window.iconSvg('zap') : ''} Enter Main Study Hall (24/7 Community)`;
       if (joinPrivateBtn) joinPrivateBtn.textContent = 'Join Room ➔';
     }
 
@@ -1031,11 +1031,11 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
           }
           if (p.status === 'IN_ROOM') {
-            badge.textContent = '🟢 In room';
+            badge.innerHTML = `${window.iconSvg ? window.iconSvg('dot') : ''} In room`;
           } else if (p.status === 'STUDYING') {
-            badge.textContent = `📺 ${p.appLabel || 'Studying'}`;
+            badge.innerHTML = `${window.iconSvg ? window.iconSvg('tv') : ''} ${p.appLabel || 'Studying'}`;
           } else {
-            badge.textContent = `📱 ${p.appLabel || 'Away'}`;
+            badge.innerHTML = `${window.iconSvg ? window.iconSvg('smartphone') : ''} ${p.appLabel || 'Away'}`;
           }
           badge.classList.remove('hidden');
         });
@@ -1347,7 +1347,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast(`❌ ${msg}`, 5000);
       } finally {
         googleAuthBtn.disabled = false;
-        googleAuthBtn.innerHTML = '<span id="auth-btn-icon">🌐</span> <span id="auth-btn-label">Sign in</span>';
+        googleAuthBtn.innerHTML = `<span id="auth-btn-icon">${window.iconSvg ? window.iconSvg('globe') : ''}</span> <span id="auth-btn-label">Sign in</span>`;
       }
     });
   }
@@ -1458,6 +1458,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       if (window.WebRTCRoom) window.WebRTCRoom.toggleMic();
+    } else if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (window.WebRTCRoom) window.WebRTCRoom.toggleCamera();
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -2546,10 +2549,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const themeMenu = document.getElementById('theme-radial-menu');
   const themeCycleBtn = document.getElementById('btn-cycle-theme');
   const THEME_LIST = [
-    { id: 'dark', icon: '🌙', label: 'Dark', scheme: 'dark', meta: '#070709' },
-    { id: 'vibrant', icon: '☀️', label: 'Paper', scheme: 'light', meta: '#f8fafc' },
-    { id: 'midnight', icon: '🌌', label: 'Midnight', scheme: 'dark', meta: '#050a18' },
-    { id: 'matcha', icon: '🍵', label: 'Matcha', scheme: 'dark', meta: '#09120d' }
+    { id: 'dark', icon: 'moon', label: 'Dark', scheme: 'dark', meta: '#090B10' },
+    { id: 'vibrant', icon: 'sun', label: 'Paper', scheme: 'light', meta: '#f8fafc' },
+    { id: 'midnight', icon: 'sparkles', label: 'Midnight', scheme: 'dark', meta: '#050a18' },
+    { id: 'matcha', icon: 'leaf', label: 'Matcha', scheme: 'dark', meta: '#09120d' }
   ];
 
   function applyTheme(theme) {
@@ -2564,7 +2567,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.style.colorScheme = info.scheme;
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', info.meta);
-    if (themeIcon) themeIcon.textContent = info.icon;
+    if (themeIcon) themeIcon.innerHTML = window.iconSvg ? window.iconSvg(info.icon) : '';
     if (themeLabel) themeLabel.textContent = info.label;
 
     document.querySelectorAll('.theme-option-btn[data-theme-pick]').forEach((btn) => {
@@ -2634,7 +2637,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fullscreenBtn.innerHTML = '<span>✕ Exit</span>';
       } else {
         document.exitFullscreen().catch(() => {});
-        fullscreenBtn.innerHTML = '<span>⛶ Immersive</span>';
+        fullscreenBtn.innerHTML = `<span>${window.iconSvg ? window.iconSvg('maximize') : ''} Immersive</span>`;
       }
     });
   }
@@ -2657,7 +2660,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     localStorage.setItem('lockedin_last_study_date', today);
-    streakBadge.textContent = `🔥 ${streak} ${streak === 1 ? 'Day' : 'Days'}`;
+    streakBadge.innerHTML = `${window.iconSvg ? window.iconSvg('flame') : ''} ${streak} ${streak === 1 ? 'Day' : 'Days'}`;
   }
 
   // 15. Tab-Switch Blocker Toggle in Dock
@@ -2668,7 +2671,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const isEnabled = window.TriggerEngine.isTabBlockerEnabled;
       tabBlockerBtn.classList.toggle('tab-blocker-active', isEnabled);
       tabBlockerBtn.classList.toggle('tab-blocker-inactive', !isEnabled);
-      if (tabBlockerLabel) tabBlockerLabel.textContent = isEnabled ? '🛡️ Tab Guard: ON' : '🛡️ Tab Guard: OFF';
+      if (tabBlockerLabel) tabBlockerLabel.innerHTML = isEnabled ? `${window.iconSvg ? window.iconSvg('shield') : ''} Tab Guard: ON` : `${window.iconSvg ? window.iconSvg('shield') : ''} Tab Guard: OFF`;
     };
     updateTabBlockerUI();
     tabBlockerBtn.addEventListener('click', () => {
@@ -2783,7 +2786,7 @@ document.addEventListener('DOMContentLoaded', () => {
     lastSeenMessageCount = 0;
     if (roomUnreadDot) roomUnreadDot.classList.add('hidden');
     if (roomChatMessagesEl) {
-      roomChatMessagesEl.innerHTML = '<div class="empty-state"><div class="empty-wave-cat" aria-hidden="true">🐱👋</div><p>Your study room is quiet. Invite a friend! 📨</p></div>';
+      roomChatMessagesEl.innerHTML = `<div class="empty-state"><div class="empty-wave-cat" aria-hidden="true">${window.iconSvg ? window.iconSvg('message-square', 'li-icon-lg') : ''}</div><p>Your study room is quiet. Invite a friend!</p></div>`;
     }
   }
 
@@ -2825,7 +2828,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!messages.length) {
-      roomChatMessagesEl.innerHTML = '<div class="empty-state"><div class="empty-wave-cat" aria-hidden="true">🐱👋</div><p>Your study room is quiet. Invite a friend! 📨</p></div>';
+      roomChatMessagesEl.innerHTML = `<div class="empty-state"><div class="empty-wave-cat" aria-hidden="true">${window.iconSvg ? window.iconSvg('message-square', 'li-icon-lg') : ''}</div><p>Your study room is quiet. Invite a friend!</p></div>`;
       return;
     }
 
@@ -3083,7 +3086,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!cu.inventory.themes.includes('paper')) cu.inventory.themes.push('paper');
 
     if (shopUserCoins) {
-      shopUserCoins.textContent = `🪙 ${cu.coins || 0} Coins`;
+      shopUserCoins.innerHTML = `${window.iconSvg ? window.iconSvg('coins') : ''} ${cu.coins || 0} Coins`;
     }
     const inv = cu.inventory;
     const activePet = cu.equippedPet || cu.activePet;
@@ -3189,7 +3192,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const todayKey = new Date().toISOString().split('T')[0];
       const claimedToday = localStorage.getItem('lockedin_last_daily_claim') === todayKey;
       dailyBtn.disabled = claimedToday;
-      dailyBtn.textContent = claimedToday ? '✓ Claimed Today' : 'Claim +25 🪙';
+      dailyBtn.innerHTML = claimedToday ? `${window.iconSvg ? window.iconSvg('check') : ''} Claimed Today` : `Claim +25 ${window.iconSvg ? window.iconSvg('coins') : 'Coins'}`;
       dailyBtn.style.opacity = claimedToday ? '0.6' : '1';
     }
   }
@@ -3420,7 +3423,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('⚠️ Failed to post doubt. Try again.');
       } finally {
         submitDoubtBtn.disabled = false;
-        submitDoubtBtn.textContent = 'Post Doubt (20 🪙)';
+        submitDoubtBtn.innerHTML = `Post Doubt (20 ${window.iconSvg ? window.iconSvg('coins') : 'Coins'})`;
       }
     });
   }
@@ -3586,7 +3589,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
     }
-    if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '🔊 Listen';
+    if (aiSpeakToggleBtn) aiSpeakToggleBtn.innerHTML = `${window.iconSvg ? window.iconSvg('volume-2') : ''} Listen`;
     if (!isVoiceListening) setAiVoiceStatus('');
   }
 
@@ -3616,22 +3619,22 @@ document.addEventListener('DOMContentLoaded', () => {
     utter.pitch = 1.0;
 
     utter.onstart = () => {
-      if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '⏹️ Stop';
+      if (aiSpeakToggleBtn) aiSpeakToggleBtn.innerHTML = `${window.iconSvg ? window.iconSvg('square') : ''} Stop`;
       setAiVoiceStatus('🔊 Speaking reply...');
     };
     utter.onend = () => {
-      if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '🔊 Listen';
+      if (aiSpeakToggleBtn) aiSpeakToggleBtn.innerHTML = `${window.iconSvg ? window.iconSvg('volume-2') : ''} Listen`;
       if (!isVoiceListening) setAiVoiceStatus('');
     };
     utter.onerror = () => {
-      if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '🔊 Listen';
+      if (aiSpeakToggleBtn) aiSpeakToggleBtn.innerHTML = `${window.iconSvg ? window.iconSvg('volume-2') : ''} Listen`;
       if (!isVoiceListening) setAiVoiceStatus('');
     };
 
     try {
       window.speechSynthesis.speak(utter);
     } catch (e) {
-      if (aiSpeakToggleBtn) aiSpeakToggleBtn.textContent = '🔊 Listen';
+      if (aiSpeakToggleBtn) aiSpeakToggleBtn.innerHTML = `${window.iconSvg ? window.iconSvg('volume-2') : ''} Listen`;
     }
   }
 
@@ -3674,7 +3677,7 @@ document.addEventListener('DOMContentLoaded', () => {
         isVoiceListening = listening;
         aiVoiceMicBtn.classList.toggle('is-listening', listening);
         aiVoiceMicBtn.setAttribute('aria-pressed', listening ? 'true' : 'false');
-        aiVoiceMicBtn.textContent = listening ? '⏹️ Listening...' : '🎤 Speak';
+        aiVoiceMicBtn.innerHTML = listening ? `${window.iconSvg ? window.iconSvg('square') : ''} Listening...` : `${window.iconSvg ? window.iconSvg('mic') : ''} Speak`;
         if (listening) setAiVoiceStatus('🎤 Listening... speak your question');
         else if (!window.speechSynthesis?.speaking) setAiVoiceStatus('');
       };
@@ -3911,7 +3914,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } finally {
         askGeminiBtn.disabled = false;
-        askGeminiBtn.textContent = '⚡ Ask Gemini 3.8 Flash';
+        askGeminiBtn.innerHTML = `${window.iconSvg ? window.iconSvg('zap') : ''} Ask Gemini 3.8 Flash`;
       }
     });
   }
@@ -4004,7 +4007,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           };
           rec.start();
-          pttBtn.textContent = '🔴 Listening...';
+          pttBtn.innerHTML = `${window.iconSvg ? window.iconSvg('dot') : ''} Listening...`;
         } catch (e) {}
       };
       const stopPtt = () => {
@@ -4012,7 +4015,7 @@ document.addEventListener('DOMContentLoaded', () => {
           try { rec.stop(); } catch (e) {}
           rec = null;
         }
-        pttBtn.textContent = '🎤 Hold';
+        pttBtn.innerHTML = `${window.iconSvg ? window.iconSvg('mic') : ''} Hold`;
       };
       pttBtn.addEventListener('pointerdown', startPtt);
       pttBtn.addEventListener('pointerup', stopPtt);

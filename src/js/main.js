@@ -7,7 +7,8 @@
 import '../styles/main.css';
 import '../i18n/index.js';
 
-// Critical-path core (Room Health, Auth, Leaderboard, Timer, WebRTC, Tab Guard, Core App)
+// Critical-path core (Icons, Room Health, Auth, Leaderboard, Timer, WebRTC, Tab Guard, Core App)
+import './icons.js';
 import './room-health.js';
 import './firebase-config.js';
 import './leaderboard.js';

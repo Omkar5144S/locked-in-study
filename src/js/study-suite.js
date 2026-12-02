@@ -158,7 +158,7 @@
     if (!subjects.length || !activeSubject) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <div class="empty-state-art">📚</div>
+          <div class="empty-state-art">${window.iconSvg ? window.iconSvg('book-open', 'li-icon-lg') : ''}</div>
           <p>${window.t ? window.t('empty.subjects') : 'Add your subjects in Settings → Study Profile'}</p>
           <button type="button" id="btn-empty-open-profile" class="mod-btn" style="margin-top:8px;">⚙️ Open Settings → Study Profile</button>
         </div>
@@ -180,7 +180,7 @@
 
     listEl.innerHTML = '';
     if (!chapters.length) {
-      listEl.innerHTML = `<div class="empty-state"><div class="empty-state-art">📝</div><p>No topics added for ${window.escapeHtml ? window.escapeHtml(activeSubject) : activeSubject} yet. Add your first chapter/module above!</p></div>`;
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-state-art">${window.iconSvg ? window.iconSvg('pen-tool', 'li-icon-lg') : ''}</div><p>No topics added for ${window.escapeHtml ? window.escapeHtml(activeSubject) : activeSubject} yet. Add your first chapter/module above!</p></div>`;
     }
     chapters.forEach((chName) => {
       const data = getChapterData(activeSubject, chName);

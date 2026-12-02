@@ -141,7 +141,7 @@
     // Update profile badge in Lobby / Header
     const badge = document.getElementById('student-profile-pill');
     if (badge) {
-      badge.textContent = `🎓 ${p.grade} · ${p.exam}`;
+      badge.innerHTML = `${window.iconSvg ? window.iconSvg('award') : ''} ${p.grade} · ${p.exam}`;
       badge.classList.remove('hidden');
     }
 
@@ -160,7 +160,7 @@
         if (window.GrowthFeatures && window.GrowthFeatures.init) {
           // refresh countdown text
           const tEl = document.getElementById('growth-exam-title');
-          if (tEl) tEl.textContent = `🎯 ${p.exam}`;
+          if (tEl) tEl.innerHTML = `${window.iconSvg ? window.iconSvg('target') : ''} ${p.exam}`;
         }
       }
     } catch (e) {}
@@ -323,7 +323,7 @@
       if (!activeTest) return;
       const m = String(Math.floor(activeTest.secondsLeft / 60)).padStart(2, '0');
       const s = String(activeTest.secondsLeft % 60).padStart(2, '0');
-      if (timerEl) timerEl.textContent = `⏱️ ${m}:${s}`;
+      if (timerEl) timerEl.innerHTML = `${window.iconSvg ? window.iconSvg('clock') : ''} ${m}:${s}`;
       if (activeTest.secondsLeft <= 0) {
         submitCustomTest();
         return;
@@ -411,7 +411,7 @@
     if (!listEl) return;
     const items = loadJSON(KEY_MISTAKES, []);
     if (!items.length) {
-      listEl.innerHTML = '<div class="empty-state"><div class="empty-state-art">📓</div><p>No mistakes yet. That\'s either great or you haven\'t started! 📓</p></div>';
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-state-art">${window.iconSvg ? window.iconSvg('book-open', 'li-icon-lg') : ''}</div><p>No mistakes yet. That's either great or you haven't started!</p></div>`;
       return;
     }
     listEl.innerHTML = '';

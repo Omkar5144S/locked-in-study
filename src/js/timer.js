@@ -518,7 +518,7 @@ class StudyTimerManager {
       const circumference = 113.1; // 2 * Math.PI * 18
       ringEl.style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(2);
       const hpPct = Math.round(ratio * 100);
-      hpEl.textContent = this.mode === 'BREAK' ? '☕' : `${hpPct}%`;
+      hpEl.innerHTML = this.mode === 'BREAK' ? (window.iconSvg ? window.iconSvg('coffee') : 'Break') : `${hpPct}%`;
       ringEl.style.stroke = this.mode === 'BREAK' ? '#38bdf8' : 'var(--accent)';
     }
 
@@ -542,9 +542,13 @@ class StudyTimerManager {
   updateControlsUI() {
     const playBtn = document.getElementById('timer-start-btn');
     if (playBtn) {
-      playBtn.textContent = this.isRunning ? '⏸️ Pause' : '▶️ Start Focus';
+      playBtn.innerHTML = this.isRunning
+        ? `${window.iconSvg ? window.iconSvg('pause') : ''} Pause`
+        : `${window.iconSvg ? window.iconSvg('play') : ''} Start Focus`;
       playBtn.className = this.isRunning ? 'btn-timer btn-pause' : 'btn-timer btn-play';
     }
+    const isFocusing = !!(this.isRunning && this.mode !== 'BREAK');
+    document.body.classList.toggle('zen-focus-active', isFocusing);
     const studyView = document.getElementById('study-room-view');
     if (studyView) {
       const glowState = !this.isRunning ? 'idle' : (this.mode === 'BREAK' ? 'break' : 'focus');

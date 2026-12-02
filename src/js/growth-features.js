@@ -105,11 +105,11 @@
     const progFillEl = document.getElementById('growth-daily-fill');
     const freezeEl = document.getElementById('growth-freeze-count');
 
-    if (titleEl) titleEl.textContent = `🎯 ${cfg.name}`;
+    if (titleEl) titleEl.innerHTML = `${window.iconSvg ? window.iconSvg('target') : ''} ${cfg.name}`;
     if (daysEl) daysEl.textContent = daysLeft === 0 ? 'Today!' : `${daysLeft}d left`;
     if (progTextEl) progTextEl.textContent = `${todayMins}m / ${goal}m today (${pct}%)`;
     if (progFillEl) progFillEl.style.width = `${pct}%`;
-    if (freezeEl) freezeEl.textContent = `${getFreezeCount()} ❄️`;
+    if (freezeEl) freezeEl.innerHTML = `${getFreezeCount()} ${window.iconSvg ? window.iconSvg('snowflake') : ''}`;
 
     const grid = document.getElementById('growth-heatmap-grid');
     if (grid) {
@@ -142,7 +142,7 @@
     if (duel && duel.wager > 0) {
       if (statusBox) statusBox.classList.remove('hidden');
       if (setupBox) setupBox.classList.add('hidden');
-      if (wagerLabel) wagerLabel.textContent = `${duel.wager} 🪙 → Win ${duel.wager * 2} 🪙`;
+      if (wagerLabel) wagerLabel.innerHTML = `${duel.wager} ${window.iconSvg ? window.iconSvg('coins') : ''} → Win ${duel.wager * 2} ${window.iconSvg ? window.iconSvg('coins') : ''}`;
     } else {
       if (statusBox) statusBox.classList.add('hidden');
       if (setupBox) setupBox.classList.remove('hidden');

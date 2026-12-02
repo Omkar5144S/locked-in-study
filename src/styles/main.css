@@ -7,29 +7,29 @@
 
 :root {
   /* V3 CSS-Variable Theme System */
-  --bg-base: #0B0C0F;
-  --bg-surface: rgba(15, 17, 23, 0.92);
-  --bg-card: #14171F;
-  --accent: #30d158;
+  --bg-base: #090B10;
+  --bg-surface: rgba(17, 21, 30, 0.94);
+  --bg-card: #11151E;
+  --accent: #22C55E;
 
   /* Mapped Legacy Tokens */
   --bg-dark: var(--bg-base);
   --bg-elevated: var(--bg-surface);
-  --bg-card-hover: #1A1E29;
-  --bg-input: #0F1117;
+  --bg-card-hover: #202838;
+  --bg-input: #181E2A;
   --apple-green: var(--accent);
   --text-main: var(--text-primary);
   --text-muted: var(--text-secondary);
 
   /* Crisp Low-CPU Translucent Surfaces (avoids multi-layer blur readback over video) */
   --glass-blur: none;
-  --glass-border: 1px solid rgba(255, 255, 255, 0.09);
-  --glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
-  --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --glass-border: 1px solid rgba(255, 255, 255, 0.06);
+  --glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  --glass-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 
   /* Apple System Colors (Dark Mode) */
   --apple-blue: #0a84ff;
-  --apple-mint: #30d158;
+  --apple-mint: #22C55E;
   --apple-amber: #ff9f0a;
   --apple-red: #ff453a;
   --apple-cyan: #64d2ff;
@@ -37,19 +37,19 @@
   --apple-purple: #bf5af2;
 
   --primary-emerald: var(--apple-mint);
-  --primary-emerald-glow: rgba(48, 209, 88, 0.35);
+  --primary-emerald-glow: rgba(34, 197, 94, 0.16);
   --warning-amber: var(--apple-amber);
-  --warning-amber-glow: rgba(255, 159, 10, 0.35);
+  --warning-amber-glow: rgba(255, 159, 10, 0.2);
   --danger-crimson: var(--apple-red);
-  --danger-crimson-glow: rgba(255, 69, 58, 0.4);
+  --danger-crimson-glow: rgba(255, 69, 58, 0.22);
   --info-cyan: var(--apple-cyan);
   --break-blue: var(--apple-blue);
 
-  /* Apple Typography Hierarchy */
-  --text-primary: rgba(255, 255, 255, 0.96);
-  --text-secondary: rgba(235, 235, 245, 0.65);
-  --text-tertiary: rgba(235, 235, 245, 0.38);
-  --border-color: rgba(255, 255, 255, 0.08);
+  /* Crisp Typography Hierarchy */
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-tertiary: #64748B;
+  --border-color: rgba(255, 255, 255, 0.06);
 
   /* Apple Squircles & Fluid Curves */
   --radius-xs: 6px;
@@ -84,8 +84,8 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  /* Apple Spring Transition */
-  --spring-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Spring Transition */
+  --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Custom Scrollbars (Firefox + Chromium/WebKit) */
@@ -6355,4 +6355,168 @@ body.tab-hidden-paused *::after {
 [data-theme="vibrant"] .doubt-tab-btn.active {
   background: #16a34a;
   color: #ffffff;
+}
+
+
+/* ============================================================
+   Phase 3: Premium UI/UX, Lucide Icons, Tabular Timers & Zen Focus
+   ============================================================ */
+
+.li-icon {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.li-icon-lg {
+  width: 18px;
+  height: 18px;
+}
+
+.btn-icon-label,
+.chip-badge,
+.control-btn,
+.btn-timer,
+.btn-primary-action,
+.btn-secondary,
+.theme-option-btn,
+.board-tab-btn,
+.shop-tab-btn,
+.doubt-tab-btn,
+.chat-chip-btn,
+.nudge-peer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Zero-Jitter Tabular Numbers & Mono Stats */
+#timer-display,
+.timer-display,
+#timer-ring-hp,
+.room-code-display,
+#user-gamification-pill,
+#mobile-menu-gamification,
+#shop-user-coins,
+.lb-hours,
+.leaderboard-score,
+#room-count-badge,
+#study-test-timer {
+  font-variant-numeric: tabular-nums;
+}
+
+#timer-display,
+.timer-display,
+.room-code-display,
+#study-test-timer {
+  font-family: var(--font-mono);
+}
+
+/* Crisp Typographic Hierarchy */
+h1, h2, h3, h4,
+.lobby-title,
+.modal-header h3 {
+  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Tonal Surface Hierarchy & Restrained Elevation */
+.lobby-card,
+.modal-card,
+.video-tile,
+.timer-dock,
+.side-drawer {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.btn-primary-action,
+.btn-timer.btn-play {
+  background: var(--accent);
+  color: #052e16;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.btn-primary-action:hover,
+.btn-timer.btn-play:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
+}
+
+/* Fluid Spring Motion & Tactile Feedback (GPU transform & opacity only) */
+.modal-card,
+.side-drawer,
+.theme-radial-menu {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button,
+.preset-btn,
+.btn-icon-label,
+.control-btn,
+.btn-timer,
+.btn-primary-action,
+.theme-option-btn {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+}
+
+button:active:not(:disabled),
+.preset-btn:active:not(:disabled),
+.btn-icon-label:active:not(:disabled),
+.control-btn:active:not(:disabled),
+.btn-timer:active:not(:disabled),
+.btn-primary-action:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Zen Focus Mode: collapse non-essential chrome while actively focusing */
+#room-code-share-bar,
+.timer-dock .timer-preset-group {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), max-height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.zen-focus-active #room-code-share-bar,
+body.zen-focus-active .timer-dock .timer-preset-group {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+  pointer-events: none;
+  max-height: 0;
+  overflow: hidden;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-width: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-card,
+  .side-drawer,
+  .theme-radial-menu,
+  button,
+  .preset-btn,
+  .btn-icon-label,
+  .control-btn,
+  .btn-timer,
+  .btn-primary-action,
+  #room-code-share-bar,
+  .timer-dock .timer-preset-group {
+    transition: none !important;
+  }
+  button:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+body.battery-saver button:active:not(:disabled) {
+  transform: none !important;
 }

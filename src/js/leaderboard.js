@@ -197,7 +197,7 @@ class LeaderboardManager {
     }
     const streakBadge = document.getElementById('user-streak-badge');
     if (streakBadge) {
-      streakBadge.textContent = `🔥 ${this.currentUser.dailyStreak || 1} Day`;
+      streakBadge.innerHTML = `${window.iconSvg ? window.iconSvg('flame') : ''} ${this.currentUser.dailyStreak || 1} Day`;
     }
     const gamificationPill = document.getElementById('user-gamification-pill');
     const targetCoins = this.currentUser.coins || 0;
@@ -207,7 +207,7 @@ class LeaderboardManager {
       const prevCoins = this._lastHudCoins ?? targetCoins;
       this._lastHudCoins = targetCoins;
       this._animateNumber(prevCoins, targetCoins, 300, (c) => {
-        gamificationPill.textContent = `⭐ Lvl ${lvl} | 🔥 ${stk}d | 🪙 ${c}`;
+        gamificationPill.innerHTML = `${window.iconSvg ? window.iconSvg('star') : ''} Lvl ${lvl} | ${window.iconSvg ? window.iconSvg('flame') : ''} ${stk}d | ${window.iconSvg ? window.iconSvg('coins') : ''} ${c}`;
       });
     }
     const petEl = document.getElementById('study-pet-hud');

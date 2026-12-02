@@ -255,7 +255,7 @@ class WebRTCRoomManager {
       if (pipWrapper) pipWrapper.style.display = 'block';
       if (pipSwapBtn) pipSwapBtn.style.display = 'inline-flex';
       if (screenBtn) {
-        screenBtn.innerHTML = '<span>🛑 Stop Sharing</span>';
+        screenBtn.innerHTML = `<span>${window.iconSvg ? window.iconSvg('square') : ''} Stop Sharing</span>`;
         screenBtn.className = 'control-btn screen-active';
       }
     } else {
@@ -268,7 +268,7 @@ class WebRTCRoomManager {
       if (pipWrapper) pipWrapper.style.display = 'none';
       if (pipSwapBtn) pipSwapBtn.style.display = 'none';
       if (screenBtn) {
-        screenBtn.innerHTML = '<span>🖥️ Share Screen</span>';
+        screenBtn.innerHTML = `<span>${window.iconSvg ? window.iconSvg('monitor') : ''} Share Screen</span>`;
         screenBtn.className = 'control-btn';
       }
     }
@@ -858,21 +858,21 @@ class WebRTCRoomManager {
         <div class="tile-avatar-card hidden">
           <div class="avatar-circle">${this.escapeHtml(callSign.slice(0, 2).toUpperCase())}</div>
           <span class="avatar-title">${this.escapeHtml(callSign)}</span>
-          <span class="avatar-status">🔒 Camera Off</span>
+          <span class="avatar-status">${window.iconSvg ? window.iconSvg('lock') : ''} Camera Off</span>
         </div>
       </div>
       <div class="tile-hud">
         <div class="hud-top">
           <span class="user-badge">${this.escapeHtml(callSign)} ${isVerified ? '✓' : ''}</span>
-          <span class="subject-badge">${isDeskCam ? '📱 Desk Cam' : '🖥️ Dual Feed'}</span>
-          <span class="listening-badge hidden">🎧 Focus</span>
+          <span class="subject-badge">${isDeskCam ? `${window.iconSvg ? window.iconSvg('smartphone') : ''} Desk Cam` : `${window.iconSvg ? window.iconSvg('monitor') : ''} Dual Feed`}</span>
+          <span class="listening-badge hidden">${window.iconSvg ? window.iconSvg('headphones') : ''} Focus</span>
           <span class="study-app-badge hidden" style="padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.35);color:#7dd3fc;font-size:0.7rem;font-weight:600;">📺 Studying</span>
-          <button type="button" class="nudge-peer-btn" title="Send silent desk bell nudge">🔔 Nudge</button>
+          <button type="button" class="nudge-peer-btn" title="Send silent desk bell nudge">${window.iconSvg ? window.iconSvg('bell') : ''} Nudge</button>
         </div>
         <div class="hud-bottom">
           <div class="timer-display">25:00</div>
           <span class="status-pill status-locked">LOCKED IN</span>
-          <span class="hand-indicator hidden">✋ Hand Raised</span>
+          <span class="hand-indicator hidden">${window.iconSvg ? window.iconSvg('hand') : ''} Hand Raised</span>
         </div>
       </div>
     `;
@@ -886,8 +886,8 @@ class WebRTCRoomManager {
           type: 'SILENT_NUDGE',
           targetPeerId: remotePeerId
         });
-        nudgeBtn.textContent = '✓ Nudged';
-        setTimeout(() => { nudgeBtn.textContent = '🔔 Nudge'; }, 2000);
+        nudgeBtn.innerHTML = `${window.iconSvg ? window.iconSvg('check') : ''} Nudged`;
+        setTimeout(() => { nudgeBtn.innerHTML = `${window.iconSvg ? window.iconSvg('bell') : ''} Nudge`; }, 2000);
       });
     }
     return tile;
@@ -934,12 +934,12 @@ class WebRTCRoomManager {
     const total = 1 + this.peers.size;
     const countBadge = document.getElementById('room-count-badge');
     if (countBadge) {
-      countBadge.innerHTML = `<span style="color:#10b981; font-weight:800;">🟢 ${total}</span> Active ${total === 1 ? 'Scholar' : 'Scholars'}`;
+      countBadge.innerHTML = `<span style="color:#22C55E; font-weight:800;">${window.iconSvg ? window.iconSvg('dot') : '●'} ${total}</span> Active ${total === 1 ? 'Scholar' : 'Scholars'}`;
       countBadge.style.borderColor = 'rgba(16, 185, 129, 0.4)';
     }
     const mobPill = document.getElementById('mobile-room-count-pill');
     if (mobPill) {
-      mobPill.textContent = `🟢 ${total}`;
+      mobPill.innerHTML = `${window.iconSvg ? window.iconSvg('dot') : '●'} ${total}`;
     }
   }
 
@@ -972,7 +972,7 @@ class WebRTCRoomManager {
     if (verifiedBadge) verifiedBadge.classList.toggle('hidden', !camActive);
     const camBtn = document.getElementById('toggle-cam-btn');
     if (camBtn) {
-      camBtn.innerHTML = '<span>📹 <span class="dock-btn-label">Cam</span></span>';
+      camBtn.innerHTML = `<span>${window.iconSvg ? window.iconSvg('video') : ''} <span class="dock-btn-label">Cam</span></span>`;
       camBtn.className = camActive ? 'control-btn cam-active' : 'control-btn cam-muted';
     }
     const avatarCard = document.getElementById('local-avatar-card');
@@ -1112,7 +1112,7 @@ class WebRTCRoomManager {
 
       const screenBtn = document.getElementById('toggle-screen-btn');
       if (screenBtn) {
-        screenBtn.innerHTML = '<span>🛑 Stop Sharing</span>';
+        screenBtn.innerHTML = `<span>${window.iconSvg ? window.iconSvg('square') : ''} Stop Sharing</span>`;
         screenBtn.className = 'control-btn screen-active';
       }
 
@@ -1161,7 +1161,7 @@ class WebRTCRoomManager {
 
     const screenBtn = document.getElementById('toggle-screen-btn');
     if (screenBtn) {
-      screenBtn.innerHTML = '<span>🖥️ <span class="dock-btn-label">Share Screen</span></span>';
+      screenBtn.innerHTML = `<span>${window.iconSvg ? window.iconSvg('monitor') : ''} <span class="dock-btn-label">Share Screen</span></span>`;
       screenBtn.className = 'control-btn';
     }
 
@@ -1220,10 +1220,10 @@ class WebRTCRoomManager {
     const micBtn = document.getElementById('toggle-mic-btn');
     if (micBtn) {
       if (shouldMute) {
-        micBtn.innerHTML = '<span>🎤 <span class="dock-btn-label">Mic</span></span>';
+        micBtn.innerHTML = `<span>${window.iconSvg ? window.iconSvg('mic') : ''} <span class="dock-btn-label">Mic</span></span>`;
         micBtn.className = 'control-btn mic-muted';
       } else {
-        micBtn.innerHTML = '<span>🎤 <span class="dock-btn-label">Mic</span></span>';
+        micBtn.innerHTML = `<span>${window.iconSvg ? window.iconSvg('mic') : ''} <span class="dock-btn-label">Mic</span></span>`;
         micBtn.className = 'control-btn mic-active';
       }
     }
