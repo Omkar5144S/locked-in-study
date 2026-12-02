@@ -75,7 +75,45 @@ self.addEventListener('fetch', (event) => {
       fs.writeFileSync(path.join(distDir, 'sw.js'), swCode);
       fs.writeFileSync(
         path.join(distDir, 'registerSW.js'),
-        `if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('${base}sw.js',{updateViaCache:'none'}).then((reg)=>reg.update().catch(()=>{})).catch(()=>{});});let r=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!r&&!sessionStorage.getItem('lockedin_sw_reloaded')){r=true;sessionStorage.setItem('lockedin_sw_reloaded','1');window.location.reload();}});}\n`
+        `if('serviceWorker' in navigator){(function(){
+  var base = '${base}';
+  function inActiveSession(){
+    var timer = !!(window.StudyTimer && window.StudyTimer.isRunning);
+    var room = document.getElementById('room-view');
+    var inRoom = !!room && !room.classList.contains('hidden');
+    var shield = document.getElementById('focus-shield') || document.getElementById('focus-guard-overlay') || document.getElementById('focus-overlay');
+    var inFocus = !!shield && !shield.classList.contains('hidden');
+    return timer || inRoom || inFocus;
+  }
+  function showUpdateBanner(){
+    if(document.getElementById('lockedin-update-banner')) return;
+    var add = function(){
+      if(document.getElementById('lockedin-update-banner')) return;
+      var b = document.createElement('div');
+      b.id = 'lockedin-update-banner';
+      b.setAttribute('role','status');
+      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;max-width:min(92vw,430px);padding:10px 12px;border-radius:14px;background:#1c1f26;color:#fff;box-shadow:0 10px 32px rgba(0,0,0,.45);font:600 13px/1.4 system-ui;display:flex;gap:10px;align-items:center;';
+      var s = document.createElement('span');
+      s.textContent = '✨ Update ready — reload when you are free.';
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.textContent = 'Reload now';
+      btn.style.cssText = 'border:0;border-radius:9px;padding:6px 10px;background:#30d158;color:#06140a;font-weight:700;cursor:pointer;white-space:nowrap;';
+      btn.onclick = function(){ location.reload(); };
+      b.appendChild(s); b.appendChild(btn);
+      (document.body || document.documentElement).appendChild(b);
+    };
+    if(document.body) add(); else document.addEventListener('DOMContentLoaded', add, { once: true });
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(inActiveSession()){ showUpdateBanner(); return; }
+    location.reload();
+  });
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register(base+'sw.js',{updateViaCache:'none'})
+      .then(function(reg){ reg.update().catch(function(){}); })
+      .catch(function(){});
+  });
+})();}\n`
       );
       const htmlPath = path.join(distDir, 'index.html');
       if (fs.existsSync(htmlPath)) {

@@ -33,6 +33,22 @@
       document.documentElement.style.colorScheme = (t === 'vibrant') ? 'light' : 'dark';
     })();
   </script>
+  <!-- 4.2.1: mark installed-app context (TWA / installed PWA) so browser-only download UI can be hidden -->
+  <script>
+    (function () {
+      try {
+        var mq = window.matchMedia;
+        var installed = (mq && (mq('(display-mode: standalone)').matches ||
+          mq('(display-mode: fullscreen)').matches ||
+          mq('(display-mode: minimal-ui)').matches)) ||
+          navigator.standalone === true ||
+          /app\.omkar\.lockedin/i.test(navigator.userAgent || '');
+        if (installed) document.documentElement.classList.add('app-context');
+        window.__LOCKEDIN_APP_CONTEXT__ = !!installed;
+      } catch (e) {}
+    })();
+  </script>
+  <style>.app-context .hide-in-app { display: none !important; }</style>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preload" href="/assets/fonts/115-PlusJakartaSans-latin-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -174,7 +190,7 @@
        ========================================================= -->
   <main id="lobby-view" class="lobby-container">
     <!-- PWA Install Banner (Shown after 1 Pomodoro or 5+ min in app) -->
-    <div id="pwa-install-banner" class="invite-banner pwa-install-banner hidden">
+    <div id="pwa-install-banner" class="invite-banner pwa-install-banner hidden hide-in-app">
       <div class="invite-banner-content">
         <span class="invite-icon">📱</span>
         <div>
@@ -224,8 +240,8 @@
     <div class="lobby-hero">
       <h1>LOCKED-IN STUDY</h1>
       <p>2-person &amp; group focus rooms with live video, timers, and accountability.</p>
-      <div style="display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;">
-        <a id="hero-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest" target="_blank" rel="noopener" class="mod-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; font-size:0.78rem; background:rgba(48,209,88,0.14); border-color:rgba(48,209,88,0.35); color:#86efac;">📱 Download Android APK</a>
+      <div class="hide-in-app" style="display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;">
+        <a id="hero-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" class="mod-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; font-size:0.78rem; background:rgba(48,209,88,0.14); border-color:rgba(48,209,88,0.35); color:#86efac;">📱 Download Android APK</a>
         <details style="font-size:0.74rem; color:var(--text-muted); display:inline-block;">
           <summary style="cursor:pointer;">Install help</summary>
           <span style="display:block; margin-top:4px;">Download APK → Allow "Install unknown apps" → Install → Grant Focus Guard permissions.</span>
@@ -364,11 +380,13 @@
 
     <footer id="lobby-footer" style="margin:18px auto 6px; text-align:center; font-size:0.74rem; color:var(--text-muted); display:flex; flex-direction:column; gap:6px; align-items:center; max-width:560px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;">
-        <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;">📱 Download Android APK</a>
-        <span>·</span>
-        <span id="app-version-marker">v1.2.0</span>
+        <span class="hide-in-app" style="display:inline-flex; align-items:center; gap:10px;">
+          <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;">📱 Download Android APK</a>
+          <span>·</span>
+        </span>
+        <span id="app-version-marker">v1.2.1</span>
       </div>
-      <div style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
+      <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
   </main>
 
@@ -868,7 +886,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div>
               <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.2.0</span> · Built <span id="about-build-date">2026-12-02</span></div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.2.1</span> · Built <span id="about-build-date">2026-12-02</span></div>
             </div>
             <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);">🔓 Open Source · MIT</a>
           </div>

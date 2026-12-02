@@ -636,8 +636,11 @@
             const snap = await window.FirebaseSync.db.collection('pyq_bank').orderBy('createdAt', 'desc').limit(30).get();
             snap.forEach((doc) => pushUnique({ id: doc.id, ...doc.data() }));
           } catch (e) {
-            const msg = String(e?.code || e?.message || '');
-            if (!msg.includes('permission-denied')) {
+            // 4.2.1: stale/unpublished Firestore rules must not spam the console.
+            // Keep local questions working and only surface real sync errors.
+            const msg = `${String(e?.code || '')} ${String(e?.message || '')}`;
+            const denied = /permission[-_ ]?denied|insufficient permissions/i.test(msg);
+            if (!denied) {
               console.warn('[PracticeBank] Firestore sync warning:', e);
             }
           }

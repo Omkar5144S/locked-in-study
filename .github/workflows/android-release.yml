@@ -71,6 +71,10 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "../${APK_NAME}"
           cd ..
           sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
+          # Stable, version-neutral links for the website/buttons:
+          # /releases/latest/download/locked-in.apk and locked-in.apk.sha256
+          cp "${APK_NAME}" locked-in.apk
+          sha256sum locked-in.apk > locked-in.apk.sha256
 
           echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
           echo "APK_NAME=${APK_NAME}" >> "$GITHUB_ENV"
@@ -102,9 +106,9 @@ jobs:
             fi
           fi
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
-            gh release upload "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" --clobber
+            gh release upload "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" locked-in.apk locked-in.apk.sha256 --clobber
           else
-            gh release create "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" \
+            gh release create "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" locked-in.apk locked-in.apk.sha256 \
               --title "LOCKED-IN Android ${TAG_NAME}" \
               --notes "Signed Android APK (${APK_NAME}) and SHA-256 checksum. Install steps: Download APK → Allow 'Install unknown apps' → Install → Grant Focus Guard permissions."
           fi

@@ -109,6 +109,8 @@ const appStartTs = Date.now();
 const INSTALL_DISMISS_KEY = 'lockedin_install_dismissed';
 
 window.checkPwaInstallEligibility = function () {
+  // 4.2.1: never nag inside the installed TWA/PWA or ask the user to install what they are already using.
+  if (window.__LOCKEDIN_APP_CONTEXT__ || document.documentElement.classList.contains('app-context')) return;
   if (!deferredInstallPrompt) return;
   const dismissedAt = parseInt(localStorage.getItem(INSTALL_DISMISS_KEY) || '0', 10) || 0;
   if (dismissedAt && (Date.now() - dismissedAt) < 7 * 86400000) return;
