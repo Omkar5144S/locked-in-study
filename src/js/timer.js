@@ -114,6 +114,7 @@ class StudyTimerManager {
       try {
         window.LockedInNative.startFocusSession({
           minutes: this.focusDurationMinutes,
+          seconds: this.secondsLeft,
           allowlist: window.LockedInNative.getAllowlist ? window.LockedInNative.getAllowlist() : undefined
         });
       } catch (e) {}

@@ -174,7 +174,7 @@ public class AppPickerActivity extends Activity {
             String label = labelSeq != null ? labelSeq.toString() : pkg;
             Drawable icon = null;
             try { icon = ri.loadIcon(pm); } catch (Exception ignored) {}
-            boolean locked = ownPkg.equals(pkg);
+            boolean locked = FocusConfigStore.isProtectedPackage(this, pkg);
             boolean checked = locked || preselected.contains(pkg);
             dedup.put(pkg, new AppEntry(label, pkg, icon, locked, checked));
         }
@@ -282,7 +282,7 @@ public class AppPickerActivity extends Activity {
             textCol.setLayoutParams(textLp);
 
             TextView labelTv = new TextView(AppPickerActivity.this);
-            labelTv.setText(item.locked ? item.label + " (Always Allowed)" : item.label);
+            labelTv.setText(item.locked ? "🔒 " + item.label + " (Always Allowed)" : item.label);
             labelTv.setTextColor(Color.WHITE);
             labelTv.setTextSize(15f);
             textCol.addView(labelTv);

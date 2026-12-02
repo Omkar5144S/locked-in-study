@@ -1,10 +1,14 @@
 package app.omkar.lockedin;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -18,6 +22,21 @@ public final class FocusConfigStore {
     private static final String KEY_SNOOZE_UNTIL = "snooze_until_epoch_ms";
     private static final String KEY_ALLOWLIST = "allowlist_csv";
 
+    private static final Set<String> PROTECTED_PACKAGES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "app.omkar.lockedin",
+            "com.android.chrome",
+            "com.android.systemui",
+            "com.android.settings",
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
+            "com.google.android.gms",
+            "com.android.dialer",
+            "com.google.android.dialer",
+            "com.android.camera",
+            "com.android.deskclock",
+            "com.google.android.deskclock"
+    )));
+
     private static final String DEFAULT_ALLOWLIST =
             "app.omkar.lockedin,com.android.chrome,com.android.systemui,com.google.android.youtube";
 
@@ -27,17 +46,70 @@ public final class FocusConfigStore {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    public static String getDefaultLauncherPackage(Context ctx) {
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            Intent home = new Intent(Intent.ACTION_MAIN);
+            home.addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo ri = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            if (ri != null && ri.activityInfo != null && ri.activityInfo.packageName != null) {
+                return ri.activityInfo.packageName.trim();
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    public static Set<String> getProtectedPackages(Context ctx) {
+        Set<String> set = new HashSet<>(PROTECTED_PACKAGES);
+        if (ctx != null) {
+            set.add(ctx.getPackageName());
+            String launcher = getDefaultLauncherPackage(ctx);
+            if (!launcher.isEmpty()) set.add(launcher);
+        }
+        return set;
+    }
+
+    public static boolean isProtectedPackage(Context ctx, String pkg) {
+        if (pkg == null) return false;
+        return getProtectedPackages(ctx).contains(pkg.trim());
+    }
+
+    private static String toCsv(Set<String> set) {
+        StringBuilder sb = new StringBuilder();
+        for (String pkg : set) {
+            String trimmed = pkg != null ? pkg.trim() : "";
+            if (trimmed.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(trimmed);
+        }
+        return sb.toString();
+    }
+
     public static void startSession(Context ctx, int minutes, String allowlistCsv) {
-        int mins = Math.max(1, Math.min(240, minutes));
-        long endMs = System.currentTimeMillis() + (mins * 60L * 1000L);
-        SharedPreferences.Editor ed = prefs(ctx).edit()
+        startSession(ctx, minutes, 0, allowlistCsv);
+    }
+
+    public static void startSession(Context ctx, int minutes, int seconds, String allowlistCsv) {
+        int rawSeconds = seconds > 0 ? seconds : (Math.max(1, minutes) * 60);
+        int totalSeconds = Math.max(60, Math.min(240 * 60, rawSeconds));
+        long endMs = System.currentTimeMillis() + (totalSeconds * 1000L);
+
+        // Union web allowlist into existing native allowlist + protected packages (never overwrite quick-allowed apps)
+        Set<String> merged = new HashSet<>(getAllowlist(ctx));
+        if (allowlistCsv != null && !allowlistCsv.trim().isEmpty()) {
+            for (String item : Arrays.asList(allowlistCsv.split(","))) {
+                String trimmed = item.trim();
+                if (!trimmed.isEmpty()) merged.add(trimmed);
+            }
+        }
+        merged.addAll(getProtectedPackages(ctx));
+
+        prefs(ctx).edit()
                 .putBoolean(KEY_FOCUSING, true)
                 .putLong(KEY_END_EPOCH, endMs)
-                .putLong(KEY_SNOOZE_UNTIL, 0L);
-        if (allowlistCsv != null && !allowlistCsv.trim().isEmpty()) {
-            ed.putString(KEY_ALLOWLIST, allowlistCsv.trim());
-        }
-        ed.apply();
+                .putLong(KEY_SNOOZE_UNTIL, 0L)
+                .putString(KEY_ALLOWLIST, toCsv(merged))
+                .apply();
     }
 
     public static void stopSession(Context ctx) {
@@ -70,31 +142,25 @@ public final class FocusConfigStore {
 
     public static void setAllowlistJson(Context ctx, String json) {
         if (json == null) return;
+        Set<String> set = new HashSet<>(getProtectedPackages(ctx));
         try {
             JSONArray arr = new JSONArray(json);
-            StringBuilder sb = new StringBuilder();
             for (int i = 0; i < arr.length(); i++) {
                 String pkg = arr.optString(i, "").trim();
-                if (!pkg.isEmpty()) {
-                    if (sb.length() > 0) sb.append(',');
-                    sb.append(pkg);
-                }
-            }
-            if (sb.length() > 0) {
-                prefs(ctx).edit().putString(KEY_ALLOWLIST, sb.toString()).apply();
+                if (!pkg.isEmpty()) set.add(pkg);
             }
         } catch (Exception ignored) {
-            // Fallback to comma-separated string
-            if (!json.trim().isEmpty()) {
-                prefs(ctx).edit().putString(KEY_ALLOWLIST, json.trim()).apply();
+            for (String item : Arrays.asList(json.split(","))) {
+                String trimmed = item.trim();
+                if (!trimmed.isEmpty()) set.add(trimmed);
             }
         }
+        prefs(ctx).edit().putString(KEY_ALLOWLIST, toCsv(set)).apply();
     }
 
     public static Set<String> getAllowlist(Context ctx) {
         String csv = prefs(ctx).getString(KEY_ALLOWLIST, DEFAULT_ALLOWLIST);
-        Set<String> set = new HashSet<>();
-        set.add(ctx.getPackageName());
+        Set<String> set = new HashSet<>(getProtectedPackages(ctx));
         if (csv != null) {
             for (String item : Arrays.asList(csv.split(","))) {
                 String trimmed = item.trim();
@@ -105,32 +171,22 @@ public final class FocusConfigStore {
     }
 
     public static void setAllowlistFromCsv(Context ctx, String csv) {
-        Set<String> set = new HashSet<>();
-        set.add(ctx.getPackageName());
+        Set<String> set = new HashSet<>(getProtectedPackages(ctx));
         if (csv != null) {
             for (String item : Arrays.asList(csv.split(","))) {
                 String trimmed = item.trim();
                 if (!trimmed.isEmpty()) set.add(trimmed);
             }
         }
-        StringBuilder sb = new StringBuilder();
-        for (String pkg : set) {
-            if (sb.length() > 0) sb.append(',');
-            sb.append(pkg);
-        }
-        prefs(ctx).edit().putString(KEY_ALLOWLIST, sb.toString()).apply();
+        prefs(ctx).edit().putString(KEY_ALLOWLIST, toCsv(set)).apply();
     }
 
     public static void addAllowlistPackage(Context ctx, String pkg) {
         if (pkg == null || pkg.trim().isEmpty()) return;
         Set<String> set = getAllowlist(ctx);
         set.add(pkg.trim());
-        StringBuilder sb = new StringBuilder();
-        for (String item : set) {
-            if (sb.length() > 0) sb.append(',');
-            sb.append(item);
-        }
-        prefs(ctx).edit().putString(KEY_ALLOWLIST, sb.toString()).apply();
+        set.addAll(getProtectedPackages(ctx));
+        prefs(ctx).edit().putString(KEY_ALLOWLIST, toCsv(set)).apply();
     }
 
     public static String getStateJson(Context ctx) {

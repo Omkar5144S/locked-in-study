@@ -3,11 +3,13 @@ package app.omkar.lockedin;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import java.util.Set;
 
 /**
  * Custom URL scheme bridge (`lockedin://focus/...`) for TWA <-> Native communication.
@@ -29,12 +31,17 @@ public class FocusBridgeActivity extends Activity {
 
         if ("/start".equals(path)) {
             int mins = 25;
+            int secs = 0;
             try {
                 String m = uri.getQueryParameter("minutes");
                 if (m != null) mins = Integer.parseInt(m);
             } catch (Exception ignored) {}
+            try {
+                String s = uri.getQueryParameter("seconds");
+                if (s != null) secs = Integer.parseInt(s);
+            } catch (Exception ignored) {}
             String allow = uri.getQueryParameter("allow");
-            FocusConfigStore.startSession(this, mins, allow);
+            FocusConfigStore.startSession(this, mins, secs, allow);
             FocusMonitorService.refreshAllowlistInMemory(this);
 
             Intent svc = new Intent(this, FocusMonitorService.class);
@@ -60,6 +67,8 @@ public class FocusBridgeActivity extends Activity {
                 picker.putExtra(AppPickerActivity.EXTRA_SELECTED_CSV, selected);
             }
             startActivity(picker);
+        } else if ("/sync-allowlist".equals(path)) {
+            redirectBackWithAllowlist();
         } else if ("/sync-status".equals(path)) {
             redirectBackWithStatus();
         } else if ("/onboarding".equals(path)) {
@@ -101,6 +110,41 @@ public class FocusBridgeActivity extends Activity {
                 .appendQueryParameter("fg_usage", usage)
                 .appendQueryParameter("fg_overlay", overlay)
                 .appendQueryParameter("fg_battery", battery)
+                .build();
+
+        Intent back = new Intent(this, LauncherActivity.class);
+        back.setData(returnUri);
+        back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(back);
+    }
+
+    private void redirectBackWithAllowlist() {
+        Set<String> allowlist = FocusConfigStore.getAllowlist(this);
+        PackageManager pm = getPackageManager();
+        StringBuilder pkgs = new StringBuilder();
+        StringBuilder labels = new StringBuilder();
+
+        for (String pkg : allowlist) {
+            if (pkg == null || pkg.trim().isEmpty()) continue;
+            String cleanPkg = pkg.trim();
+            String label = cleanPkg;
+            try {
+                CharSequence seq = pm.getApplicationLabel(pm.getApplicationInfo(cleanPkg, 0));
+                if (seq != null && seq.length() > 0) {
+                    label = seq.toString();
+                }
+            } catch (Exception ignored) {}
+            if (pkgs.length() > 0) {
+                pkgs.append(',');
+                labels.append('|');
+            }
+            pkgs.append(cleanPkg);
+            labels.append(label.replace("|", " ").replace(",", " "));
+        }
+
+        Uri returnUri = Uri.parse(PWA_BASE_URL).buildUpon()
+                .appendQueryParameter("fg_allowlist", pkgs.toString())
+                .appendQueryParameter("fg_allowlist_labels", labels.toString())
                 .build();
 
         Intent back = new Intent(this, LauncherActivity.class);

@@ -13,9 +13,37 @@
   const STRICT_WEB_SHAME_KEY = 'lockedin_strict_web_shame';
 
   const OWN_PACKAGE = 'app.omkar.lockedin';
-  const DEFAULT_ALLOWLIST = [
+  const PROTECTED_PACKAGES = [
     OWN_PACKAGE,
     'com.android.chrome',
+    'com.android.systemui',
+    'com.android.settings',
+    'com.android.permissioncontroller',
+    'com.google.android.permissioncontroller',
+    'com.google.android.gms',
+    'com.android.dialer',
+    'com.google.android.dialer',
+    'com.android.camera',
+    'com.android.deskclock',
+    'com.google.android.deskclock'
+  ];
+  const PROTECTED_SET = new Set(PROTECTED_PACKAGES);
+  const PROTECTED_LABELS = {
+    [OWN_PACKAGE]: 'LOCKED-IN',
+    'com.android.chrome': 'Chrome',
+    'com.android.systemui': 'System UI',
+    'com.android.settings': 'Settings',
+    'com.android.permissioncontroller': 'Permissions',
+    'com.google.android.permissioncontroller': 'Permissions',
+    'com.google.android.gms': 'Google Play Services',
+    'com.android.dialer': 'Phone',
+    'com.google.android.dialer': 'Phone',
+    'com.android.camera': 'Camera',
+    'com.android.deskclock': 'Clock',
+    'com.google.android.deskclock': 'Clock'
+  };
+  const DEFAULT_ALLOWLIST = [
+    ...PROTECTED_PACKAGES,
     'com.google.android.youtube'
   ];
 
@@ -34,8 +62,12 @@
     return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
   }
 
+  function isProtectedPackage(pkg) {
+    return PROTECTED_SET.has(String(pkg || '').trim());
+  }
+
   function normalizeAllowlist(list) {
-    const set = new Set([OWN_PACKAGE]);
+    const set = new Set(PROTECTED_PACKAGES);
     if (Array.isArray(list)) {
       list.forEach((item) => {
         const clean = String(item || '').trim();
@@ -53,7 +85,7 @@
         if (Array.isArray(parsed)) return normalizeAllowlist(parsed);
       }
     } catch (e) {}
-    return [...DEFAULT_ALLOWLIST];
+    return normalizeAllowlist(DEFAULT_ALLOWLIST);
   }
 
   function saveAllowlist(list) {
@@ -63,7 +95,7 @@
   }
 
   function getAllowlistLabels() {
-    const map = { [OWN_PACKAGE]: 'LOCKED-IN' };
+    const map = { ...PROTECTED_LABELS };
     PRESETS.forEach((p) => { map[p.pkg] = p.label; });
     try {
       const saved = JSON.parse(localStorage.getItem(ALLOWLIST_LABELS_KEY) || '{}');
@@ -165,8 +197,10 @@
 
   const api = {
     OWN_PACKAGE,
+    PROTECTED_PACKAGES,
     PRESETS,
     isAndroid: isAndroidDevice,
+    isProtectedPackage,
     isGuardEnabled,
     setGuardEnabled,
     isStrictWebShameEnabled,
@@ -183,14 +217,16 @@
         cfg = typeof configJson === 'string' ? JSON.parse(configJson) : (configJson || {});
       } catch (e) {}
       const minutes = Math.max(1, Math.min(240, Number(cfg.minutes || 25)));
+      const rawSeconds = Number(cfg.seconds);
+      const seconds = Math.max(60, Math.min(240 * 60, Math.round(rawSeconds > 0 ? rawSeconds : minutes * 60)));
       const allowlist = Array.isArray(cfg.allowlist) ? saveAllowlist(cfg.allowlist) : getAllowlist();
-      writeLocalState({ isFocusing: true, minutes, allowlist, startedAt: Date.now() });
+      writeLocalState({ isFocusing: true, minutes, seconds, allowlist, startedAt: Date.now() });
 
       if (window.AndroidFocusBridge && typeof window.AndroidFocusBridge.startFocusSession === 'function') {
-        return window.AndroidFocusBridge.startFocusSession(JSON.stringify({ minutes, allowlist }));
+        return window.AndroidFocusBridge.startFocusSession(JSON.stringify({ minutes, seconds, allowlist }));
       }
       const allowParam = encodeURIComponent(allowlist.join(','));
-      return dispatchDeepLink(`lockedin://focus/start?minutes=${minutes}&allow=${allowParam}`);
+      return dispatchDeepLink(`lockedin://focus/start?minutes=${minutes}&seconds=${seconds}&allow=${allowParam}`);
     },
 
     stopFocusSession() {
@@ -203,7 +239,7 @@
       return dispatchDeepLink('lockedin://focus/stop');
     },
 
-    setAllowlist(json) {
+    setAllowlist(json, options = {}) {
       let list = [];
       try {
         list = typeof json === 'string' ? JSON.parse(json) : (Array.isArray(json) ? json : []);
@@ -211,6 +247,9 @@
       const clean = saveAllowlist(list);
       const cur = readLocalState();
       writeLocalState({ ...cur, allowlist: clean });
+
+      const syncNative = !options || options.syncNative !== false;
+      if (!syncNative) return true;
 
       if (window.AndroidFocusBridge && typeof window.AndroidFocusBridge.setAllowlist === 'function') {
         return window.AndroidFocusBridge.setAllowlist(JSON.stringify(clean));
@@ -228,6 +267,10 @@
     openAppPicker() {
       const selected = encodeURIComponent(getAllowlist().join(','));
       return dispatchDeepLink(`lockedin://focus/pick-apps?selected=${selected}`);
+    },
+
+    syncAllowlist() {
+      return dispatchDeepLink('lockedin://focus/sync-allowlist');
     },
 
     syncPermissionStatus() {
@@ -263,7 +306,7 @@
           });
           saveAllowlistLabels(map);
         }
-        api.setAllowlist(pkgs);
+        api.setAllowlist(pkgs, { syncNative: false });
       }
 
       const curPerms = getConfirmedPerms();

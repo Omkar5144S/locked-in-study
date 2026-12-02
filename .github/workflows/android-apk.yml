@@ -30,8 +30,27 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Build Debug APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          TEMP_KEYSTORE="$RUNNER_TEMP/lockedin-debug.jks"
+          cleanup() {
+            rm -f "$TEMP_KEYSTORE"
+          }
+          trap cleanup EXIT
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$TEMP_KEYSTORE"
+            export ANDROID_KEYSTORE_PATH="$TEMP_KEYSTORE"
+            echo "Using stable signing keystore from GitHub Actions secrets."
+          else
+            echo "::warning::Stable Android signing secrets are not configured. Falling back to ephemeral debug keystore; update installs over an existing APK may require uninstalling first."
+          fi
+
           cd android-twa
           echo "sdk.dir=$SDK_ROOT" > local.properties
           chmod +x gradlew

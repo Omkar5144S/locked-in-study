@@ -779,7 +779,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Phase 4 & 6: Save active room & timer state so user can resume (<24h or after Android process kill)
     try {
       localStorage.setItem('lockedin_room_id', cleanRoom);
-      localStorage.setItem('lockedin_display_name', callSign);
+      localStorage.setItem('lockedin_display_name', displayName);
       localStorage.setItem('lockedin_focus_session', '1');
       localStorage.setItem('lockedin_resume_session', JSON.stringify({
         roomId: cleanRoom,
@@ -789,7 +789,9 @@ document.addEventListener('DOMContentLoaded', () => {
         secondsLeft: window.StudyTimer?.secondsLeft || 25 * 60,
         ts: Date.now()
       }));
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[App] Failed to persist resume session state:', e?.message || e);
+    }
 
     // Initialize & auto-start Study Timer so focus triggers are live immediately
     if (window.StudyTimer.resetSessionStats) window.StudyTimer.resetSessionStats();
@@ -1598,6 +1600,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (window.StudyTimer && window.StudyTimer.isRunning && window.StudyTimer.mode === 'FOCUS' && native.isGuardEnabled()) {
         native.startFocusSession({
           minutes: window.StudyTimer.focusDurationMinutes,
+          seconds: window.StudyTimer.secondsLeft,
           allowlist: list
         });
       }
@@ -1627,20 +1630,29 @@ document.addEventListener('DOMContentLoaded', () => {
         native.PRESETS.forEach((p) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          const active = current.has(p.pkg);
+          const isLocked = typeof native.isProtectedPackage === 'function' && native.isProtectedPackage(p.pkg);
+          const active = isLocked || current.has(p.pkg);
           btn.className = `filter-chip${active ? ' active' : ''}`;
           btn.style.fontSize = '0.74rem';
           btn.style.padding = '4px 10px';
           btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-          btn.textContent = `${active ? '✓ ' : ''}${p.label}`;
-          btn.addEventListener('click', () => {
-            const next = new Set(native.getAllowlist());
-            if (next.has(p.pkg)) next.delete(p.pkg);
-            else next.add(p.pkg);
-            native.setAllowlist(Array.from(next));
-            renderAllowlistUI();
-            syncNativeSessionIfRunning();
-          });
+          if (isLocked) {
+            btn.textContent = `🔒 ${p.label}`;
+            btn.title = 'Protected: required so LOCKED-IN TWA can run without overlaying itself';
+            btn.addEventListener('click', () => {
+              showToast('🔒 Chrome stays allowed because LOCKED-IN runs inside Chrome TWA.');
+            });
+          } else {
+            btn.textContent = `${active ? '✓ ' : ''}${p.label}`;
+            btn.addEventListener('click', () => {
+              const next = new Set(native.getAllowlist());
+              if (next.has(p.pkg)) next.delete(p.pkg);
+              else next.add(p.pkg);
+              native.setAllowlist(Array.from(next));
+              renderAllowlistUI();
+              syncNativeSessionIfRunning();
+            });
+          }
           presetsContainer.appendChild(btn);
         });
       }
@@ -1649,28 +1661,31 @@ document.addEventListener('DOMContentLoaded', () => {
         customChipsContainer.innerHTML = '';
         Array.from(current).forEach((pkg) => {
           if (pkg === native.OWN_PACKAGE || presetPkgs.has(pkg)) return;
+          const isLocked = typeof native.isProtectedPackage === 'function' && native.isProtectedPackage(pkg);
           const chip = document.createElement('span');
           chip.className = 'chip-badge';
           chip.style.display = 'inline-flex';
           chip.style.alignItems = 'center';
           chip.style.gap = '6px';
-          chip.title = pkg;
-          chip.textContent = native.getFriendlyAppName(pkg);
-          const rm = document.createElement('button');
-          rm.type = 'button';
-          rm.textContent = '×';
-          rm.setAttribute('aria-label', `Remove ${pkg}`);
-          rm.style.background = 'transparent';
-          rm.style.border = 'none';
-          rm.style.color = 'inherit';
-          rm.style.cursor = 'pointer';
-          rm.addEventListener('click', () => {
-            const next = native.getAllowlist().filter((x) => x !== pkg);
-            native.setAllowlist(next);
-            renderAllowlistUI();
-            syncNativeSessionIfRunning();
-          });
-          chip.appendChild(rm);
+          chip.title = isLocked ? `${pkg} (Protected system/essential app)` : pkg;
+          chip.textContent = (isLocked ? '🔒 ' : '') + native.getFriendlyAppName(pkg);
+          if (!isLocked) {
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.textContent = '×';
+            rm.setAttribute('aria-label', `Remove ${pkg}`);
+            rm.style.background = 'transparent';
+            rm.style.border = 'none';
+            rm.style.color = 'inherit';
+            rm.style.cursor = 'pointer';
+            rm.addEventListener('click', () => {
+              const next = native.getAllowlist().filter((x) => x !== pkg);
+              native.setAllowlist(next);
+              renderAllowlistUI();
+              syncNativeSessionIfRunning();
+            });
+            chip.appendChild(rm);
+          }
           customChipsContainer.appendChild(chip);
         });
       }
@@ -1726,6 +1741,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       native.openAppPicker();
+    });
+    document.getElementById('btn-sync-allowlist')?.addEventListener('click', () => {
+      if (!native.isAndroid() && !window.AndroidFocusBridge) {
+        showToast('ℹ️ Native allowlist sync runs inside the Android APK.');
+        return;
+      }
+      native.syncAllowlist();
     });
     document.getElementById('btn-grant-notif')?.addEventListener('click', async () => {
       if (typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function') {

@@ -103,7 +103,7 @@ public class FocusOverlayActivity extends Activity {
         }
 
         Button breakBtn = new Button(this);
-        breakBtn.setText("☕ Take a 2-min break");
+        breakBtn.setText("☕ Snooze guard for 2 min");
         breakBtn.setTextColor(Color.parseColor("#94A3B8"));
         breakBtn.setAllCaps(false);
         breakBtn.setBackgroundColor(Color.TRANSPARENT);
@@ -118,6 +118,14 @@ public class FocusOverlayActivity extends Activity {
             finish();
         });
         card.addView(breakBtn);
+
+        TextView breakHint = new TextView(this);
+        breakHint.setText("Want a real break? Open LOCKED-IN.");
+        breakHint.setTextColor(Color.parseColor("#64748B"));
+        breakHint.setTextSize(12f);
+        breakHint.setGravity(Gravity.CENTER);
+        breakHint.setPadding(0, dp(2), 0, 0);
+        card.addView(breakHint);
 
         root.addView(card, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
