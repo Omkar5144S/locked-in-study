@@ -4,6 +4,8 @@
  * victory milestones, Red X punishment strike, and host synchronization.
  */
 
+const TIMER_SNAPSHOT_KEY = 'lockedin_timer_snapshot_v2';
+
 class StudyTimerManager {
   constructor() {
     this.mode = 'FOCUS'; // 'FOCUS' or 'BREAK'
@@ -12,6 +14,8 @@ class StudyTimerManager {
     this.totalSeconds = 25 * 60;
     this.secondsLeft = 25 * 60;
     this.isRunning = false;
+    this.deadlineEpoch = 0;
+    this._lastAwardedMinute = 0;
     this.timerInterval = null;
     this.isSyncedWithHost = false;
 
@@ -94,6 +98,101 @@ class StudyTimerManager {
     }
   }
 
+  // 4.2.2: deadline-based persistence. The browser tab can be frozen or killed
+  // while YouTube/another app is in front; a saved absolute deadline lets us
+  // restore the exact remaining time instead of restarting at 25:00.
+  readSnapshot() {
+    try {
+      const raw = localStorage.getItem(TIMER_SNAPSHOT_KEY);
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      if (!s || typeof s !== 'object') return null;
+      if (Date.now() - (Number(s.savedAt) || 0) > 24 * 3600 * 1000) return null;
+      return s;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  persistSnapshot() {
+    try {
+      const deadline = this.isRunning && this.deadlineEpoch > 0 ? this.deadlineEpoch : 0;
+      localStorage.setItem(TIMER_SNAPSHOT_KEY, JSON.stringify({
+        mode: this.mode,
+        isRunning: this.isRunning,
+        totalSeconds: this.totalSeconds,
+        secondsLeft: this.secondsLeft,
+        deadline,
+        focusDurationMinutes: this.focusDurationMinutes,
+        breakDurationMinutes: this.breakDurationMinutes,
+        savedAt: Date.now(),
+        sessionPomodorosCompleted: this.sessionPomodorosCompleted,
+        sessionFocusMinutes: this.sessionFocusMinutes,
+        sessionCoinsEarned: this.sessionCoinsEarned,
+        triggersInCurrentBlock: this.triggersInCurrentBlock
+      }));
+      // Legacy keys kept so older restore code still understands the state.
+      localStorage.setItem('lockedin_timer_state', this.isRunning ? this.mode : 'PAUSED');
+      localStorage.setItem('lockedin_timer_deadline', String(deadline));
+    } catch (e) {}
+  }
+
+  restoreSnapshot() {
+    const s = this.readSnapshot();
+    if (!s || !s.isRunning || !(Number(s.deadline) > 0)) return false;
+
+    const deadline = Number(s.deadline);
+    const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    this.mode = s.mode === 'BREAK' ? 'BREAK' : 'FOCUS';
+    this.focusDurationMinutes = Math.max(1, Number(s.focusDurationMinutes) || 25);
+    this.breakDurationMinutes = Math.max(1, Number(s.breakDurationMinutes) || 5);
+    this.totalSeconds = Math.max(
+      1,
+      Number(s.totalSeconds) || (this.mode === 'BREAK' ? this.breakDurationMinutes * 60 : this.focusDurationMinutes * 60)
+    );
+    this.secondsLeft = Math.min(this.totalSeconds, remaining);
+    this.deadlineEpoch = deadline;
+    this.sessionPomodorosCompleted = Number(s.sessionPomodorosCompleted) || 0;
+    this.sessionFocusMinutes = Number(s.sessionFocusMinutes) || 0;
+    this.sessionCoinsEarned = Number(s.sessionCoinsEarned) || 0;
+    this.triggersInCurrentBlock = Number(s.triggersInCurrentBlock) || 0;
+    this._lastAwardedMinute = Math.floor((this.totalSeconds - this.secondsLeft) / 60);
+    this.isRunning = false;
+
+    this.renderDisplay();
+    this.updateModePill();
+    this.updateControlsUI();
+
+    if (remaining > 0) {
+      this.startTimer(true);
+      // startTimer uses the exact remaining seconds; keep the original deadline
+      // so time spent in a killed tab is never added back.
+      this.deadlineEpoch = deadline;
+      this.persistSnapshot();
+    } else {
+      this.secondsLeft = 0;
+      this.isRunning = false;
+      this.deadlineEpoch = 0;
+      this.renderDisplay();
+      this.persistSnapshot();
+      this.handleCycleCompletion();
+    }
+    return true;
+  }
+
+  syncNativeGuard() {
+    const native = window.LockedInNative;
+    if (this.mode !== 'FOCUS' || !native || typeof native.startFocusSession !== 'function') return;
+    if (typeof native.isGuardEnabled === 'function' && !native.isGuardEnabled()) return;
+    try {
+      native.startFocusSession({
+        minutes: this.focusDurationMinutes,
+        seconds: this.secondsLeft,
+        allowlist: typeof native.getAllowlist === 'function' ? native.getAllowlist() : undefined
+      });
+    } catch (e) {}
+  }
+
   startTimer(skipSync = false) {
     if (this.isRunning) return;
     if (this.mode === 'FOCUS' && this.secondsLeft === this.totalSeconds) {
@@ -104,36 +203,26 @@ class StudyTimerManager {
       } catch (e) {}
     }
     this.isRunning = true;
+    this.deadlineEpoch = Date.now() + this.secondsLeft * 1000;
+    this._lastAwardedMinute = Math.floor((this.totalSeconds - this.secondsLeft) / 60);
     this.updateControlsUI();
-    try {
-      localStorage.setItem('lockedin_timer_state', this.mode);
-      localStorage.setItem('lockedin_timer_deadline', String(Date.now() + this.secondsLeft * 1000));
-    } catch (e) {}
+    this.persistSnapshot();
     this.startFocusMusicIfEnabled();
-    if (this.mode === 'FOCUS' && window.LockedInNative && window.LockedInNative.isGuardEnabled && window.LockedInNative.isGuardEnabled()) {
-      try {
-        window.LockedInNative.startFocusSession({
-          minutes: this.focusDurationMinutes,
-          seconds: this.secondsLeft,
-          allowlist: window.LockedInNative.getAllowlist ? window.LockedInNative.getAllowlist() : undefined
-        });
-      } catch (e) {}
-    }
+    this.syncNativeGuard();
 
     if (this.timerInterval) clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
       this.tick();
     }, 1000);
 
+    this.persistSnapshot();
     if (!skipSync) this.syncRoomTimerToFirestore();
   }
 
   pauseTimer(skipSync = false) {
     this.isRunning = false;
-    try {
-      localStorage.setItem('lockedin_timer_state', 'PAUSED');
-      localStorage.setItem('lockedin_timer_deadline', '0');
-    } catch (e) {}
+    this.deadlineEpoch = 0;
+    this.persistSnapshot();
     this.stopAutoFocusMusic(600);
     if (window.LockedInNative && typeof window.LockedInNative.stopFocusSession === 'function') {
       try { window.LockedInNative.stopFocusSession(); } catch (e) {}
@@ -165,60 +254,75 @@ class StudyTimerManager {
     this.totalSeconds = this.focusDurationMinutes * 60;
     this.secondsLeft = this.totalSeconds;
     this.triggersInCurrentBlock = 0;
+    this._lastAwardedMinute = 0;
     if (window.TriggerEngine && window.TriggerEngine.resetAndHideAllOverlays) {
       window.TriggerEngine.resetAndHideAllOverlays();
     }
     this.renderDisplay();
     this.updateModePill();
+    this.updateControlsUI();
+    this.persistSnapshot();
 
     if (!skipSync) this.syncRoomTimerToFirestore();
   }
 
   tick() {
-    if (this.secondsLeft > 0) {
-      this.secondsLeft--;
-      this.renderDisplay();
+    if (!this.isRunning) return;
 
-      // Award +2 points for every clean focused minute
-      if (this.mode === 'FOCUS') {
-        // Track continuous clean focus for shame redemption
-        if (window.TriggerEngine && window.TriggerEngine.recordCleanSecond) {
-          window.TriggerEngine.recordCleanSecond();
-        }
-
-        if (this.secondsLeft % 60 === 0) {
-          this.sessionFocusMinutes += 1;
-          this.sessionCoinsEarned += 1;
-          if (window.Leaderboard) {
-            window.Leaderboard.awardCleanStudyMinute();
-          }
-        }
-      }
-
-      if (this.secondsLeft % 5 === 0) {
-        try {
-          const saved = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
-          if (saved && saved.roomId) {
-            saved.timerMode = this.mode;
-            saved.secondsLeft = this.secondsLeft;
-            saved.ts = Date.now();
-            localStorage.setItem('lockedin_resume_session', JSON.stringify(saved));
-          }
-        } catch (e) {}
-      }
-
-      // Sync with peers if host
-      if (window.WebRTCRoom && window.WebRTCRoom.isHost) {
-        window.WebRTCRoom.broadcastData({
-          type: 'TIMER_SYNC',
-          mode: this.mode,
-          secondsLeft: this.secondsLeft,
-          isRunning: this.isRunning
-        });
+    // 4.2.2: calculate from the original deadline instead of counting interval
+    // ticks, so a frozen/throttled background tab cannot lose or gain time.
+    if (this.deadlineEpoch > 0) {
+      const next = Math.max(0, Math.ceil((this.deadlineEpoch - Date.now()) / 1000));
+      if (next !== this.secondsLeft) {
+        this.secondsLeft = next;
+        this.renderDisplay();
       }
     } else {
-      // Timer hit 00:00!
+      this.secondsLeft = Math.max(0, this.secondsLeft - 1);
+      this.renderDisplay();
+    }
+
+    if (this.secondsLeft <= 0) {
       this.handleCycleCompletion();
+      return;
+    }
+
+    if (this.mode === 'FOCUS') {
+      if (window.TriggerEngine && window.TriggerEngine.recordCleanSecond) {
+        window.TriggerEngine.recordCleanSecond();
+      }
+      // Award missed clean minutes in one catch-up pass after a background freeze.
+      const completedMinutes = Math.floor((this.totalSeconds - this.secondsLeft) / 60);
+      while (this._lastAwardedMinute < completedMinutes) {
+        this._lastAwardedMinute += 1;
+        this.sessionFocusMinutes += 1;
+        this.sessionCoinsEarned += 1;
+        if (window.Leaderboard) {
+          window.Leaderboard.awardCleanStudyMinute();
+        }
+      }
+    }
+
+    if (this.secondsLeft % 5 === 0) {
+      this.persistSnapshot();
+      try {
+        const saved = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
+        if (saved && saved.roomId) {
+          saved.timerMode = this.mode;
+          saved.secondsLeft = this.secondsLeft;
+          saved.ts = Date.now();
+          localStorage.setItem('lockedin_resume_session', JSON.stringify(saved));
+        }
+      } catch (e) {}
+    }
+
+    if (window.WebRTCRoom && window.WebRTCRoom.isHost) {
+      window.WebRTCRoom.broadcastData({
+        type: 'TIMER_SYNC',
+        mode: this.mode,
+        secondsLeft: this.secondsLeft,
+        isRunning: this.isRunning
+      });
     }
   }
 
@@ -266,6 +370,8 @@ class StudyTimerManager {
       this.mode = 'BREAK';
       this.totalSeconds = this.breakDurationMinutes * 60;
       this.secondsLeft = this.totalSeconds;
+      this.deadlineEpoch = Date.now() + this.secondsLeft * 1000;
+      this._lastAwardedMinute = 0;
       this.updateModePill();
 
       // UNLOCK MICS FOR CASUAL VOICE LOUNGE
@@ -296,6 +402,8 @@ class StudyTimerManager {
         }
       }, 5000);
     }
+    this.deadlineEpoch = 0;
+    this.persistSnapshot();
   }
 
   // Distraction Strike: Bold Red X across timer & reset current block progress
@@ -314,7 +422,11 @@ class StudyTimerManager {
 
     // Reset current focus block
     this.secondsLeft = this.focusDurationMinutes * 60;
+    this.totalSeconds = this.focusDurationMinutes * 60;
+    this._lastAwardedMinute = 0;
+    if (this.isRunning) this.deadlineEpoch = Date.now() + this.secondsLeft * 1000;
     this.renderDisplay();
+    this.persistSnapshot();
   }
 
   syncFromRoomDoc(roomData) {
@@ -330,6 +442,7 @@ class StudyTimerManager {
     if (shouldRun && roomData.timerEndAt) {
       const remaining = Math.max(0, Math.round((roomData.timerEndAt - Date.now()) / 1000));
       this.secondsLeft = remaining;
+      this.deadlineEpoch = Number(roomData.timerEndAt) || this.deadlineEpoch;
       this.renderDisplay();
       if (!this.isRunning) {
         this.startTimer(true);
@@ -446,4 +559,32 @@ window.StudyTimer = new StudyTimerManager();
   } else {
     attach();
   }
+})();
+
+// 4.2.2: save on hide, catch up on return. This is what makes a killed TWA tab
+// come back with the real remaining time instead of a fresh 25:00 block.
+(function bindTimerLifecycle() {
+  const save = () => {
+    if (window.StudyTimer) window.StudyTimer.persistSnapshot();
+  };
+  const catchUp = () => {
+    const timer = window.StudyTimer;
+    if (!timer || !timer.isRunning || !(timer.deadlineEpoch > 0)) return;
+    const remaining = Math.max(0, Math.ceil((timer.deadlineEpoch - Date.now()) / 1000));
+    const wasAboveZero = timer.secondsLeft > 0;
+    if (remaining !== timer.secondsLeft) {
+      timer.secondsLeft = remaining;
+      timer.renderDisplay();
+    }
+    if (wasAboveZero && remaining <= 0) {
+      timer.handleCycleCompletion();
+      return;
+    }
+    timer.persistSnapshot();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) save(); else catchUp();
+  }, { passive: true });
+  window.addEventListener('pagehide', save, { passive: true });
+  window.addEventListener('pageshow', catchUp, { passive: true });
 })();

@@ -86,7 +86,9 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   } else {
-    // Phase 4 & 6: Auto-reconnect active mobile/Android room on process death, or show resume banner
+    // 4.2.2: restore the deadline-based timer BEFORE joining the saved room.
+    // startStudySession() normally begins a fresh 25:00 block, so it must know
+    // a restored timer is already running.
     try {
       const savedSession = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
       const activeFlag = localStorage.getItem('lockedin_focus_session') === '1';
@@ -95,29 +97,45 @@ document.addEventListener('DOMContentLoaded', () => {
       const deadline = Number(localStorage.getItem('lockedin_timer_deadline') || 0);
       const isAndroid = !!(window.LockedInNative && window.LockedInNative.isAndroid && window.LockedInNative.isAndroid());
 
-      if (isAndroid && activeFlag && savedRoomId && (savedTimerState === 'FOCUS' || savedTimerState === 'BREAK')) {
+      let restoredTimer = false;
+      if (window.StudyTimer && typeof window.StudyTimer.restoreSnapshot === 'function') {
+        restoredTimer = window.StudyTimer.restoreSnapshot();
+      }
+      window.__LOCKEDIN_RESTORING_TIMER__ = restoredTimer;
+
+      if (isAndroid && activeFlag && savedRoomId && (restoredTimer || savedTimerState === 'FOCUS' || savedTimerState === 'BREAK')) {
         (async () => {
-          await startStudySession(savedRoomId, !!savedSession?.isPrivate, savedSession?.passcode || null);
-          if (window.StudyTimer) {
-            window.StudyTimer.pauseTimer(true);
-            window.StudyTimer.mode = savedTimerState;
-            if (deadline > 0) {
-              const remSec = Math.round((deadline - Date.now()) / 1000);
-              if (remSec > 0) {
-                window.StudyTimer.secondsLeft = remSec;
-                window.StudyTimer.renderDisplay?.();
-                window.StudyTimer.updateModePill?.();
-                window.StudyTimer.startTimer(true);
-              } else {
-                window.StudyTimer.secondsLeft = 0;
-                window.StudyTimer.renderDisplay?.();
-                window.StudyTimer.updateModePill?.();
-                showToast('✅ Your focus session finished while in the background!', 4500);
+          try {
+            await startStudySession(savedRoomId, !!savedSession?.isPrivate, savedSession?.passcode || null);
+            if (!restoredTimer && window.StudyTimer) {
+              // Legacy fallback for sessions saved by older builds.
+              window.StudyTimer.pauseTimer(true);
+              window.StudyTimer.mode = savedTimerState;
+              if (deadline > 0) {
+                const remSec = Math.round((deadline - Date.now()) / 1000);
+                if (remSec > 0) {
+                  window.StudyTimer.secondsLeft = remSec;
+                  window.StudyTimer.deadlineEpoch = deadline;
+                  window.StudyTimer.renderDisplay?.();
+                  window.StudyTimer.updateModePill?.();
+                  window.StudyTimer.startTimer(true);
+                  window.StudyTimer.deadlineEpoch = deadline;
+                  window.StudyTimer.persistSnapshot?.();
+                } else {
+                  window.StudyTimer.secondsLeft = 0;
+                  window.StudyTimer.renderDisplay?.();
+                  window.StudyTimer.updateModePill?.();
+                  showToast('✅ Your focus session finished while in the background!', 4500);
+                }
               }
             }
+          } finally {
+            window.__LOCKEDIN_RESTORING_TIMER__ = false;
           }
         })();
-      } else if (savedSession && savedSession.roomId && savedSession.ts && (Date.now() - savedSession.ts) < 24 * 60 * 60 * 1000) {
+      } else {
+        window.__LOCKEDIN_RESTORING_TIMER__ = false;
+        if (savedSession && savedSession.roomId && savedSession.ts && (Date.now() - savedSession.ts) < 24 * 60 * 60 * 1000) {
         const resumeBanner = document.getElementById('resume-session-banner');
         const resumeDesc = document.getElementById('resume-session-desc');
         const resumeBtn = document.getElementById('btn-resume-session');
@@ -147,8 +165,26 @@ document.addEventListener('DOMContentLoaded', () => {
           localStorage.removeItem('lockedin_timer_deadline');
           });
         }
+        }
       }
-    } catch (e) {}
+    } catch (e) {
+      window.__LOCKEDIN_RESTORING_TIMER__ = false;
+    }
+  }
+
+  // 4.2.2: refresh the real Battery Shield status once every 6 hours in the
+  // installed app so the Focus Guard badge is accurate, not a stale default.
+  if (window.__LOCKEDIN_APP_CONTEXT__ && window.LockedInNative && typeof window.LockedInNative.syncPermissionStatus === 'function') {
+    setTimeout(() => {
+      try {
+        const key = 'lockedin_native_perm_sync_at';
+        const last = Number(localStorage.getItem(key) || 0);
+        if (Date.now() - last >= 6 * 3600 * 1000) {
+          localStorage.setItem(key, String(Date.now()));
+          window.LockedInNative.syncPermissionStatus();
+        }
+      } catch (e) {}
+    }, 2500);
   }
 
   // Phase 6: Quiet Hours Mute Helper (10pm - 7am)
@@ -793,10 +829,16 @@ document.addEventListener('DOMContentLoaded', () => {
       console.warn('[App] Failed to persist resume session state:', e?.message || e);
     }
 
-    // Initialize & auto-start Study Timer so focus triggers are live immediately
-    if (window.StudyTimer.resetSessionStats) window.StudyTimer.resetSessionStats();
-    window.StudyTimer.resetTimer();
-    window.StudyTimer.startTimer();
+    // Initialize & auto-start Study Timer so focus triggers are live immediately.
+    // 4.2.2: a restored session already has its original deadline — do not reset it.
+    if (window.__LOCKEDIN_RESTORING_TIMER__ && window.StudyTimer?.isRunning) {
+      window.StudyTimer.updateControlsUI?.();
+      window.StudyTimer.syncNativeGuard?.();
+    } else {
+      if (window.StudyTimer.resetSessionStats) window.StudyTimer.resetSessionStats();
+      window.StudyTimer.resetTimer();
+      window.StudyTimer.startTimer();
+    }
 
     // Start lightweight tiled SVG watermark (updates once per minute)
     updateWatermark(displayName);
