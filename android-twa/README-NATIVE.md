@@ -63,6 +63,16 @@ This directory contains the Bubblewrap Trusted Web Activity (TWA) Gradle project
      - `ANDROID_KEY_PASSWORD`
   - If these secrets are absent, `.github/workflows/android-apk.yml` logs a warning and falls back to the default ephemeral debug keystore.
 
+## Phase 4.2 Native Feel & GitHub Distribution (`versionCode 3`, `versionName "1.2.0"`)
+- **Theme & Splash Alignment (`android-twa/app/build.gradle`)**: Aligned `themeColor`, `themeColorDark`, `navigationColor`, `navigationColorDark`, `navigationDividerColor`, and `backgroundColor` to `#0B0C0F` (`--bg-base`) to match the web app seamlessly.
+- **CI Signing Fingerprint Output (`.github/workflows/android-apk.yml`)**: Runs `apksigner verify --print-certs` after `assembleDebug` and prints the public SHA-256 fingerprint plus the exact `assetlinks.json` payload.
+- **Digital Asset Links (`android-twa/assetlinks.template.json`, `scripts/write-assetlinks.mjs`)**:
+  - Generates `assetlinks.json` for `app.omkar.lockedin`.
+  - Must be hosted at `https://omkar5144s.github.io/.well-known/assetlinks.json` in `Omkar5144S/Omkar5144S.github.io` (with `.nojekyll` at root), **never** in `public/.well-known/` of this repo.
+- **GitHub Release Automation (`.github/workflows/android-release.yml`)**:
+  - Triggered on `v*` tags or `workflow_dispatch`.
+  - Enforces all 4 signing secrets (fails fast if missing) and attaches `locked-in-<versionName>.apk` + `locked-in-<versionName>.apk.sha256` to the GitHub Release using `GITHUB_TOKEN`.
+
 ## How to Build
 ```bash
 cd android-twa

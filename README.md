@@ -49,9 +49,43 @@ npm run build
 npm run preview
 ```
 
-## Deployment
+## Deployment & Platforms
 
 Every push to `main` builds `dist/` via Vite and deploys automatically to GitHub Pages (`/locked-in-study/`) via `.github/workflows/deploy.yml`.
+
+### Platform Install Notes
+- **Android**: Download the signed APK from [GitHub Releases](https://github.com/Omkar5144S/locked-in-study/releases/latest):
+  1. Download `locked-in-<version>.apk`.
+  2. Allow **Install unknown apps** for your browser/file manager if prompted.
+  3. Install **LOCKED-IN**.
+  4. Open the app and grant **Usage Access** and **Display over other apps** in the Focus Guard setup guide.
+- **Windows / macOS / Linux**: Open the live site in Chrome or Edge and click **Install app** in the address bar.
+- **iOS**: Open the live site in Safari → **Share** → **Add to Home Screen** *(native iOS app deferred)*.
+
+### Removing the Chrome URL Bar (Digital Asset Links)
+The Android TWA (`app.omkar.lockedin`) already has `android:autoVerify="true"` for `https://omkar5144s.github.io/locked-in-study/`. Android checks Asset Links **only at the origin root**:
+`https://omkar5144s.github.io/.well-known/assetlinks.json`
+
+> **Important:** Do **not** add `assetlinks.json` to `public/.well-known/` in this repository — `/locked-in-study/.well-known/assetlinks.json` is the wrong origin path and Android will ignore it.
+
+To enable full-screen native mode:
+1. Check the **Print signing fingerprint** step in `.github/workflows/android-apk.yml` (or `.github/workflows/android-release.yml`) for your public `SHA-256` certificate fingerprint.
+2. Generate the JSON locally:
+   ```bash
+   node scripts/write-assetlinks.mjs <SHA256_FINGERPRINT> assetlinks.json
+   ```
+   *(Or use `android-twa/assetlinks.template.json` as a reference.)*
+3. Create the separate user-site repository `Omkar5144S/Omkar5144S.github.io` on GitHub:
+   - Add an empty `.nojekyll` file at the repository root (required so GitHub Pages serves the `.well-known` dot-folder).
+   - Add `.well-known/assetlinks.json` with the generated JSON.
+   - Enable **Settings → Pages → Deploy from a branch (`main` / `/ (root)`)**.
+4. Verify with Google's Digital Asset Links API:
+   `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://omkar5144s.github.io&relation=delegate_permission/common.handle_all_urls`
+
+### Android GitHub Releases & Keystore Safety
+- Pushing a `v*` tag (e.g. `git tag v1.2.0 && git push origin v1.2.0`) or manually triggering **Release Android APK** (`.github/workflows/android-release.yml`) builds the signed APK and publishes `locked-in-<versionName>.apk` + `.sha256` to GitHub Releases.
+- Release builds **require** all 4 signing secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) in **Settings → Secrets and variables → Actions** and will fail if any secret is missing.
+- **Keystore backup warning:** Keep an offline backup of your `.jks` keystore and passwords. Never commit keystores or passwords to git. If you lose the keystore, future APK updates will not install over existing installations without uninstalling first.
 
 ## Contributing
 

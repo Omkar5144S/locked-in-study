@@ -63,6 +63,35 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk locked-in-debug.apk
           ls -lh locked-in-debug.apk
 
+      - name: Print signing fingerprint
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER="${SDK_ROOT}/build-tools/36.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ]; then
+            APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner -type f 2>/dev/null | head -n 1)
+          fi
+          CERT_OUT=$("$APKSIGNER" verify --print-certs android-twa/locked-in-debug.apk)
+          echo "$CERT_OUT"
+          RAW_SHA=$(echo "$CERT_OUT" | grep -i 'SHA-256 digest:' | head -n 1 | awk '{print $NF}')
+          FMT_SHA=$(echo "$RAW_SHA" | sed 's/://g' | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')
+          echo ""
+          echo "SHA-256 Fingerprint: ${FMT_SHA}"
+          echo "Paste this into https://omkar5144s.github.io/.well-known/assetlinks.json:"
+          cat <<EOF
+          [
+            {
+              "relation": ["delegate_permission/common.handle_all_urls"],
+              "target": {
+                "namespace": "android_app",
+                "package_name": "app.omkar.lockedin",
+                "sha256_cert_fingerprints": [
+                  "${FMT_SHA}"
+                ]
+              }
+            }
+          ]
+          EOF
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:

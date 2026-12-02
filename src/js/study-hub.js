@@ -636,7 +636,10 @@
             const snap = await window.FirebaseSync.db.collection('pyq_bank').orderBy('createdAt', 'desc').limit(30).get();
             snap.forEach((doc) => pushUnique({ id: doc.id, ...doc.data() }));
           } catch (e) {
-            console.warn('[PracticeBank] Firestore sync warning:', e);
+            const msg = String(e?.code || e?.message || '');
+            if (!msg.includes('permission-denied')) {
+              console.warn('[PracticeBank] Firestore sync warning:', e);
+            }
           }
         }
 
