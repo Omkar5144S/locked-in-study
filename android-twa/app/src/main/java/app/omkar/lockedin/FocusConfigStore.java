@@ -24,6 +24,14 @@ public final class FocusConfigStore {
     private static final String KEY_PRESENCE_ROOM = "presence_room";
     private static final String KEY_PRESENCE_PEER = "presence_peer";
     private static final String KEY_PRESENCE_NAME = "presence_name";
+    private static final String KEY_ALLOWED_CHANNELS = "allowed_channels_csv";
+    private static final String KEY_BLOCK_SHORTS = "block_shorts";
+    private static final String KEY_BLOCK_ADULT = "block_adult_sites";
+    private static final String KEY_YT_STUDY_ONLY = "youtube_study_only";
+    private static final String KEY_ANTI_UNINSTALL = "anti_uninstall_enabled";
+
+    private static final String DEFAULT_ALLOWED_CHANNELS =
+            "Physics Wallah,Mohit Tyagi,3Blue1Brown,Khan Academy,Unacademy,MIT OpenCourseWare,Gate Smashers,Neso Academy,Apna College,CodeWithHarry,Jenny's Lectures";
 
     private static final Set<String> PROTECTED_PACKAGES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "app.omkar.lockedin",
@@ -224,6 +232,106 @@ public final class FocusConfigStore {
         set.add(pkg.trim());
         set.addAll(getProtectedPackages(ctx));
         prefs(ctx).edit().putString(KEY_ALLOWLIST, toCsv(set)).apply();
+    }
+
+    public static void syncFocusState(
+            Context ctx,
+            boolean isFocusing,
+            int remainingSeconds,
+            String allowedAppsJson,
+            String allowedChannelsJson,
+            boolean blockShorts,
+            boolean blockAdultSites
+    ) {
+        if (allowedAppsJson != null && !allowedAppsJson.trim().isEmpty()) {
+            setAllowlistJson(ctx, allowedAppsJson);
+        }
+        if (allowedChannelsJson != null && !allowedChannelsJson.trim().isEmpty()) {
+            setAllowedChannelsJson(ctx, allowedChannelsJson);
+        }
+        SharedPreferences.Editor ed = prefs(ctx).edit()
+                .putBoolean(KEY_BLOCK_SHORTS, blockShorts)
+                .putBoolean(KEY_BLOCK_ADULT, blockAdultSites);
+
+        if (isFocusing) {
+            int safeSecs = Math.max(60, Math.min(240 * 60, remainingSeconds > 0 ? remainingSeconds : 25 * 60));
+            ed.putBoolean(KEY_FOCUSING, true)
+                    .putLong(KEY_END_EPOCH, System.currentTimeMillis() + (safeSecs * 1000L))
+                    .putLong(KEY_SNOOZE_UNTIL, 0L);
+        } else {
+            ed.putBoolean(KEY_FOCUSING, false)
+                    .putLong(KEY_END_EPOCH, 0L)
+                    .putLong(KEY_SNOOZE_UNTIL, 0L);
+        }
+        ed.apply();
+    }
+
+    public static int getRemainingMinutes(Context ctx) {
+        long endMs = prefs(ctx).getLong(KEY_END_EPOCH, 0L);
+        long remMs = endMs - System.currentTimeMillis();
+        if (remMs <= 0L) return 0;
+        return (int) Math.max(1L, Math.ceil(remMs / 60000.0));
+    }
+
+    public static boolean isBlockShorts(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_BLOCK_SHORTS, true);
+    }
+
+    public static boolean isBlockAdultSites(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_BLOCK_ADULT, true);
+    }
+
+    public static boolean isYoutubeStudyOnly(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_YT_STUDY_ONLY, false);
+    }
+
+    public static void setYoutubeStudyOnly(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_YT_STUDY_ONLY, enabled).apply();
+    }
+
+    public static boolean isAntiUninstallEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_ANTI_UNINSTALL, false);
+    }
+
+    public static void setAntiUninstallEnabled(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_ANTI_UNINSTALL, enabled).apply();
+    }
+
+    public static void setAllowedChannelsJson(Context ctx, String json) {
+        if (json == null) return;
+        Set<String> set = new HashSet<>();
+        try {
+            JSONArray arr = new JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                String ch = arr.optString(i, "").trim();
+                if (!ch.isEmpty()) set.add(ch);
+            }
+        } catch (Exception ignored) {
+            for (String item : Arrays.asList(json.split(","))) {
+                String trimmed = item.trim();
+                if (!trimmed.isEmpty()) set.add(trimmed);
+            }
+        }
+        prefs(ctx).edit().putString(KEY_ALLOWED_CHANNELS, toCsv(set)).apply();
+    }
+
+    public static Set<String> getAllowedChannels(Context ctx) {
+        String csv = prefs(ctx).getString(KEY_ALLOWED_CHANNELS, DEFAULT_ALLOWED_CHANNELS);
+        Set<String> set = new HashSet<>();
+        if (csv != null) {
+            for (String item : Arrays.asList(csv.split(","))) {
+                String trimmed = item.trim();
+                if (!trimmed.isEmpty()) set.add(trimmed);
+            }
+        }
+        return set;
+    }
+
+    public static void addAllowedChannel(Context ctx, String channel) {
+        if (channel == null || channel.trim().isEmpty()) return;
+        Set<String> set = getAllowedChannels(ctx);
+        set.add(channel.trim());
+        prefs(ctx).edit().putString(KEY_ALLOWED_CHANNELS, toCsv(set)).apply();
     }
 
     public static String getStateJson(Context ctx) {

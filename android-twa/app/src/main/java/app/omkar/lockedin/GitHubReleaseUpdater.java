@@ -1,0 +1,266 @@
+package app.omkar.lockedin;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.Settings;
+import android.widget.Toast;
+import androidx.core.content.FileProvider;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/**
+ * Free, zero-cost startup updater using the public unauthenticated GitHub Releases API.
+ * Never interrupts an active focus timer and always lets the user defer or skip a version.
+ */
+public final class GitHubReleaseUpdater {
+    private static final String RELEASES_LATEST_URL =
+            "https://api.github.com/repos/Omkar5144S/locked-in-study/releases/latest";
+    private static final String PREFS = "lockedin_updater_prefs";
+    private static final String KEY_LAST_CHECK_MS = "last_update_check_ms";
+    private static final String KEY_SKIPPED_TAG = "skipped_version_tag";
+    private static final long THROTTLE_MS = 6L * 60L * 60L * 1000L; // 6 hours
+
+    private GitHubReleaseUpdater() {}
+
+    public static void checkForUpdates(final Activity activity, final boolean manual) {
+        if (activity == null || activity.isFinishing()) return;
+        if (!manual && FocusConfigStore.isFocusing(activity)) {
+            return; // Never interrupt an active focus timer
+        }
+
+        final SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        if (!manual && (now - prefs.getLong(KEY_LAST_CHECK_MS, 0L)) < THROTTLE_MS) {
+            return;
+        }
+        prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply();
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(RELEASES_LATEST_URL);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                conn.setRequestProperty("User-Agent", "LOCKED-IN-Android-Updater");
+
+                if (conn.getResponseCode() != 200) {
+                    if (manual) showToastOnUi(activity, "Could not check for updates right now.");
+                    return;
+                }
+
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                }
+
+                JSONObject json = new JSONObject(sb.toString());
+                String rawTag = json.optString("tag_name", "").trim();
+                String remoteVersion = rawTag.replaceFirst("^[vV]", "");
+                String notes = json.optString("body", "").trim();
+                if (notes.length() > 280) {
+                    notes = notes.substring(0, 280).trim() + "…";
+                }
+
+                String apkUrl = "";
+                JSONArray assets = json.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject asset = assets.optJSONObject(i);
+                        if (asset == null) continue;
+                        String name = asset.optString("name", "");
+                        if (name.toLowerCase().endsWith(".apk")) {
+                            apkUrl = asset.optString("browser_download_url", "");
+                            break;
+                        }
+                    }
+                }
+
+                if (remoteVersion.isEmpty() || apkUrl.isEmpty()) {
+                    if (manual) showToastOnUi(activity, "You're on the latest version.");
+                    return;
+                }
+
+                String installedVersion = getInstalledVersionName(activity);
+                if (!isNewerVersion(remoteVersion, installedVersion)) {
+                    if (manual) showToastOnUi(activity, "You're already on the latest version (v" + installedVersion + ").");
+                    return;
+                }
+
+                String skippedTag = prefs.getString(KEY_SKIPPED_TAG, "");
+                if (!manual && rawTag.equals(skippedTag)) {
+                    return;
+                }
+
+                final String finalTag = rawTag;
+                final String finalVersion = remoteVersion;
+                final String finalNotes = notes.isEmpty()
+                        ? "Performance, reliability, and focus shield improvements."
+                        : notes;
+                final String finalApkUrl = apkUrl;
+
+                activity.runOnUiThread(() -> {
+                    if (activity.isFinishing()) return;
+                    if (!manual && FocusConfigStore.isFocusing(activity)) return;
+                    showUpdateDialog(activity, prefs, finalTag, finalVersion, finalNotes, finalApkUrl);
+                });
+            } catch (Exception ignored) {
+                if (manual) showToastOnUi(activity, "Unable to reach GitHub Releases right now.");
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
+    private static void showUpdateDialog(
+            final Activity activity,
+            final SharedPreferences prefs,
+            final String rawTag,
+            final String version,
+            final String notes,
+            final String apkUrl
+    ) {
+        new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Update Available (v" + version + ")")
+                .setMessage(notes + "\n\nYour study timer & data stay safe.")
+                .setPositiveButton("Update Now", (d, w) -> startApkDownloadAndInstall(activity, version, apkUrl))
+                .setNegativeButton("Later", (d, w) -> d.dismiss())
+                .setNeutralButton("Skip " + rawTag, (d, w) -> {
+                    prefs.edit().putString(KEY_SKIPPED_TAG, rawTag).apply();
+                    d.dismiss();
+                })
+                .show();
+    }
+
+    private static void startApkDownloadAndInstall(final Activity activity, String version, String apkUrl) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && !activity.getPackageManager().canRequestPackageInstalls()) {
+                Toast.makeText(activity, "Allow LOCKED-IN to install app updates, then tap Update Now again.", Toast.LENGTH_LONG).show();
+                Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(perm);
+                return;
+            }
+
+            final String fileName = "locked-in-v" + version + ".apk";
+            File dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir != null) {
+                File oldFile = new File(dir, fileName);
+                if (oldFile.exists()) oldFile.delete();
+            }
+
+            DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) return;
+
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(apkUrl))
+                    .setTitle("LOCKED-IN Study v" + version)
+                    .setDescription("Downloading update...")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setMimeType("application/vnd.android.package-archive")
+                    .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, fileName);
+
+            final long downloadId = dm.enqueue(req);
+            Toast.makeText(activity, "Downloading v" + version + "...", Toast.LENGTH_SHORT).show();
+
+            final Context appCtx = activity.getApplicationContext();
+            BroadcastReceiver receiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                    if (id != downloadId) return;
+                    try { appCtx.unregisterReceiver(this); } catch (Exception ignored) {}
+
+                    DownloadManager.Query q = new DownloadManager.Query().setFilterById(downloadId);
+                    try (Cursor c = dm.query(q)) {
+                        if (c != null && c.moveToFirst()) {
+                            int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                                File apkFile = new File(appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName);
+                                if (apkFile.exists()) {
+                                    Uri apkUri = FileProvider.getUriForFile(
+                                            appCtx,
+                                            appCtx.getPackageName() + ".fileprovider",
+                                            apkFile
+                                    );
+                                    Intent install = new Intent(Intent.ACTION_VIEW);
+                                    install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                                    install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    appCtx.startActivity(install);
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            };
+
+            IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appCtx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                appCtx.registerReceiver(receiver, filter);
+            }
+        } catch (Exception e) {
+            Toast.makeText(activity, "Could not start update download.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String getInstalledVersionName(Context ctx) {
+        try {
+            PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            return pi.versionName != null ? pi.versionName : "0.0.0";
+        } catch (Exception e) {
+            return "0.0.0";
+        }
+    }
+
+    static boolean isNewerVersion(String remote, String installed) {
+        int[] r = parseSemver(remote);
+        int[] i = parseSemver(installed);
+        for (int k = 0; k < 3; k++) {
+            if (r[k] > i[k]) return true;
+            if (r[k] < i[k]) return false;
+        }
+        return false;
+    }
+
+    private static int[] parseSemver(String v) {
+        int[] out = new int[]{0, 0, 0};
+        if (v == null) return out;
+        String clean = v.replaceFirst("^[vV]", "").split("[-+]")[0];
+        String[] parts = clean.split("\\.");
+        for (int k = 0; k < Math.min(3, parts.length); k++) {
+            try {
+                out[k] = Integer.parseInt(parts[k].replaceAll("[^0-9]", ""));
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static void showToastOnUi(Activity activity, String msg) {
+        activity.runOnUiThread(() -> {
+            if (!activity.isFinishing()) {
+                Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+}

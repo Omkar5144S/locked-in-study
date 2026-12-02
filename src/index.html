@@ -913,6 +913,65 @@
                 </details>
               </div>
             </div>
+
+            <!-- 1. YouTube Study Mode & Shorts Blocker -->
+            <div style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div>
+                  <strong style="font-size:0.86rem;">📺 YouTube Study Mode &amp; Shorts Blocker</strong>
+                  <div style="font-size:0.74rem; color:var(--text-muted);">Pauses YouTube Shorts &amp; optionally limits watch pages to study channels during focus</div>
+                </div>
+                <span id="perm-accessibility-status" class="fg-perm-badge fg-perm-required">Off</span>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
+                  <input type="checkbox" id="yt-block-shorts-toggle" checked style="width:16px; height:16px; accent-color:#22c55e;">
+                  <span>Block YouTube Shorts</span>
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
+                  <input type="checkbox" id="yt-study-only-toggle" style="width:16px; height:16px; accent-color:#22c55e;">
+                  <span>Study-Only Channels</span>
+                </label>
+                <button type="button" id="btn-enable-accessibility" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">Enable Shield Service</button>
+              </div>
+              <div style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
+                <span style="font-size:0.75rem; font-weight:600; display:block; margin-bottom:6px;">Approved Study Channels</span>
+                <div id="yt-allowed-channels-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="yt-allowed-channel-input" class="form-input" placeholder="Add channel (e.g. 3Blue1Brown)..." style="flex:1; padding:6px 10px; font-size:0.78rem;">
+                  <button type="button" id="btn-add-yt-channel" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Adult Website Shield & 1-Tap Clean DNS -->
+            <div style="background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div>
+                  <strong style="font-size:0.86rem;">🛡️ Adult Website Shield</strong>
+                  <div style="font-size:0.74rem; color:var(--text-muted);">100% on-device URL domain check during focus + optional 24/7 Cloudflare Clean DNS</div>
+                </div>
+                <input type="checkbox" id="adult-shield-toggle" checked style="width:18px; height:18px; accent-color:#38bdf8;" aria-label="Enable Adult Website Shield">
+              </div>
+              <div style="background:rgba(255,255,255,0.03); border-radius:8px; padding:8px 10px; font-size:0.74rem; color:var(--text-secondary);">
+                <strong style="display:block; margin-bottom:4px;">24/7 Adult Site &amp; Malware Shield (Free Cloudflare Clean DNS)</strong>
+                <div>1. Tap <strong>Open Private DNS Settings</strong> → Private DNS → Private DNS provider hostname.</div>
+                <div>2. Paste <code>family.cloudflare-dns.com</code> and tap Save.</div>
+                <button type="button" id="btn-open-private-dns" class="mod-btn" style="margin-top:6px; padding:5px 10px; font-size:0.74rem;">🌐 Open Private DNS Settings</button>
+              </div>
+            </div>
+
+            <!-- 3. Anti-Uninstall Lock (During Focus) -->
+            <div style="background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.24); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:0.86rem;">🔒 Anti-Uninstall Lock (During Focus)</strong>
+                <div style="font-size:0.74rem; color:var(--text-muted);">Optional Device Admin guard while your focus timer is active; relaxes automatically when stopped</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="perm-device-admin-status" class="fg-perm-badge fg-perm-required">Off</span>
+                <button type="button" id="btn-enable-device-admin" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">Configure Lock</button>
+              </div>
+            </div>
           </div>
         </details>
 
@@ -985,6 +1044,7 @@
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);">🔓 Open Source · MIT</a>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btn-check-app-updates" class="btn-primary-action" style="font-size:0.76rem; padding:6px 12px;">🔄 Check for Updates</button>
                 <a href="https://github.com/Omkar5144S/locked-in-study/releases" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">📋 Changelog</a>
                 <a href="https://github.com/Omkar5144S/locked-in-study/issues/new?template=bug_report.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">🐛 Report a Bug</a>
                 <a href="https://github.com/Omkar5144S/locked-in-study/discussions" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">💡 Feature Request</a>
@@ -992,6 +1052,65 @@
               <div>
                 <small style="color:var(--text-muted); display:block; margin-bottom:6px;">Contributors</small>
                 <div id="about-contributors-list" style="display:flex; gap:6px; flex-wrap:wrap; font-size:0.75rem; color:var(--text-secondary);">Open Settings to load GitHub contributors...</div>
+              </div>
+            </div>
+
+            <!-- 1. YouTube Study Mode & Shorts Blocker -->
+            <div style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div>
+                  <strong style="font-size:0.86rem;">📺 YouTube Study Mode &amp; Shorts Blocker</strong>
+                  <div style="font-size:0.74rem; color:var(--text-muted);">Pauses YouTube Shorts &amp; optionally limits watch pages to study channels during focus</div>
+                </div>
+                <span id="perm-accessibility-status" class="fg-perm-badge fg-perm-required">Off</span>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
+                  <input type="checkbox" id="yt-block-shorts-toggle" checked style="width:16px; height:16px; accent-color:#22c55e;">
+                  <span>Block YouTube Shorts</span>
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
+                  <input type="checkbox" id="yt-study-only-toggle" style="width:16px; height:16px; accent-color:#22c55e;">
+                  <span>Study-Only Channels</span>
+                </label>
+                <button type="button" id="btn-enable-accessibility" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">Enable Shield Service</button>
+              </div>
+              <div style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
+                <span style="font-size:0.75rem; font-weight:600; display:block; margin-bottom:6px;">Approved Study Channels</span>
+                <div id="yt-allowed-channels-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="yt-allowed-channel-input" class="form-input" placeholder="Add channel (e.g. 3Blue1Brown)..." style="flex:1; padding:6px 10px; font-size:0.78rem;">
+                  <button type="button" id="btn-add-yt-channel" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Adult Website Shield & 1-Tap Clean DNS -->
+            <div style="background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div>
+                  <strong style="font-size:0.86rem;">🛡️ Adult Website Shield</strong>
+                  <div style="font-size:0.74rem; color:var(--text-muted);">100% on-device URL domain check during focus + optional 24/7 Cloudflare Clean DNS</div>
+                </div>
+                <input type="checkbox" id="adult-shield-toggle" checked style="width:18px; height:18px; accent-color:#38bdf8;" aria-label="Enable Adult Website Shield">
+              </div>
+              <div style="background:rgba(255,255,255,0.03); border-radius:8px; padding:8px 10px; font-size:0.74rem; color:var(--text-secondary);">
+                <strong style="display:block; margin-bottom:4px;">24/7 Adult Site &amp; Malware Shield (Free Cloudflare Clean DNS)</strong>
+                <div>1. Tap <strong>Open Private DNS Settings</strong> → Private DNS → Private DNS provider hostname.</div>
+                <div>2. Paste <code>family.cloudflare-dns.com</code> and tap Save.</div>
+                <button type="button" id="btn-open-private-dns" class="mod-btn" style="margin-top:6px; padding:5px 10px; font-size:0.74rem;">🌐 Open Private DNS Settings</button>
+              </div>
+            </div>
+
+            <!-- 3. Anti-Uninstall Lock (During Focus) -->
+            <div style="background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.24); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:0.86rem;">🔒 Anti-Uninstall Lock (During Focus)</strong>
+                <div style="font-size:0.74rem; color:var(--text-muted);">Optional Device Admin guard while your focus timer is active; relaxes automatically when stopped</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="perm-device-admin-status" class="fg-perm-badge fg-perm-required">Off</span>
+                <button type="button" id="btn-enable-device-admin" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">Configure Lock</button>
               </div>
             </div>
           </div>

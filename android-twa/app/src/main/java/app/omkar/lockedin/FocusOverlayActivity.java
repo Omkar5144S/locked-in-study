@@ -19,6 +19,9 @@ import android.widget.Toast;
 public class FocusOverlayActivity extends Activity {
     public static final String EXTRA_DISTRACTING_PKG = "distracting_pkg";
     public static final String EXTRA_DISTRACTING_LABEL = "distracting_label";
+    public static final String EXTRA_SHIELD_TITLE = "shield_title";
+    public static final String EXTRA_SHIELD_BODY = "shield_body";
+    public static final String EXTRA_YT_CHANNEL = "yt_channel";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,6 +29,9 @@ public class FocusOverlayActivity extends Activity {
 
         String pkg = getIntent().getStringExtra(EXTRA_DISTRACTING_PKG);
         String passedLabel = getIntent().getStringExtra(EXTRA_DISTRACTING_LABEL);
+        String shieldTitle = getIntent().getStringExtra(EXTRA_SHIELD_TITLE);
+        String shieldBody = getIntent().getStringExtra(EXTRA_SHIELD_BODY);
+        String ytChannel = getIntent().getStringExtra(EXTRA_YT_CHANNEL);
         String appLabel = (passedLabel != null && !passedLabel.trim().isEmpty())
                 ? passedLabel.trim()
                 : resolveAppLabel(pkg);
@@ -47,14 +53,16 @@ public class FocusOverlayActivity extends Activity {
         card.setBackground(cardBg);
 
         TextView title = new TextView(this);
-        title.setText("⏸️ Paused: You opened " + appLabel);
+        title.setText(shieldTitle != null && !shieldTitle.isEmpty() ? shieldTitle : "⏸️ Paused: You opened " + appLabel);
         title.setTextColor(Color.WHITE);
         title.setTextSize(19f);
         title.setPadding(0, 0, 0, dp(10));
         card.addView(title);
 
         TextView body = new TextView(this);
-        body.setText("Your LOCKED-IN focus session is still running.\n\nReady to head back to what you planned?");
+        body.setText(shieldBody != null && !shieldBody.isEmpty()
+                ? shieldBody
+                : "Your LOCKED-IN focus session is still running.\n\nReady to head back to what you planned?");
         body.setTextColor(Color.parseColor("#CBD5E1"));
         body.setTextSize(15f);
         body.setLineSpacing(0f, 1.3f);
@@ -62,7 +70,7 @@ public class FocusOverlayActivity extends Activity {
         card.addView(body);
 
         Button backBtn = new Button(this);
-        backBtn.setText("↩️ Back to LOCKED-IN");
+        backBtn.setText("↩️ Back to Study");
         backBtn.setTextColor(Color.WHITE);
         backBtn.setAllCaps(false);
         GradientDrawable primaryBg = new GradientDrawable();
@@ -70,12 +78,36 @@ public class FocusOverlayActivity extends Activity {
         primaryBg.setCornerRadius(dp(12));
         backBtn.setBackground(primaryBg);
         backBtn.setOnClickListener(v -> {
-            Intent home = new Intent(this, LauncherActivity.class);
+            Intent home = new Intent(this, MainActivity.class);
             home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(home);
             finish();
         });
         card.addView(backBtn);
+
+        if (ytChannel != null && !ytChannel.trim().isEmpty()) {
+            Button allowChannelBtn = new Button(this);
+            allowChannelBtn.setText("✓ Allow This Channel (" + ytChannel.trim() + ")");
+            allowChannelBtn.setTextColor(Color.parseColor("#86EFAC"));
+            allowChannelBtn.setAllCaps(false);
+            GradientDrawable chBg = new GradientDrawable();
+            chBg.setColor(Color.parseColor("#1E293B"));
+            chBg.setCornerRadius(dp(10));
+            chBg.setStroke(dp(1), Color.parseColor("#22C55E"));
+            allowChannelBtn.setBackground(chBg);
+            LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            chLp.topMargin = dp(10);
+            allowChannelBtn.setLayoutParams(chLp);
+            allowChannelBtn.setOnClickListener(v -> {
+                FocusConfigStore.addAllowedChannel(this, ytChannel.trim());
+                Toast.makeText(this, "Allowed study channel: " + ytChannel.trim(), Toast.LENGTH_SHORT).show();
+                finish();
+            });
+            card.addView(allowChannelBtn);
+        }
 
         if (pkg != null && !pkg.isEmpty() && !getPackageName().equals(pkg)) {
             Button allowBtn = new Button(this);

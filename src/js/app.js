@@ -1844,13 +1844,113 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const renderPermStatus = () => {
-      const perms = native.getConfirmedPerms();
-      setBadge(usageStatusEl, !!perms.usage);
+      const liveNative = native.getNativePermissionStatuses?.();
+      const perms = liveNative || native.getConfirmedPerms();
+      setBadge(usageStatusEl, !!(liveNative ? liveNative.usageAccess : perms.usage));
       setBadge(overlayStatusEl, !!perms.overlay);
       setBadge(batteryStatusEl, !!perms.battery);
+      const a11yEl = document.getElementById('perm-accessibility-status');
+      const adminEl = document.getElementById('perm-device-admin-status');
+      setBadge(a11yEl, !!(liveNative && liveNative.accessibility), 'Active', 'Off');
+      setBadge(adminEl, !!(liveNative && liveNative.deviceAdmin), 'Active', 'Off');
       const notifPerm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
-      setBadge(notifStatusEl, notifPerm === 'granted', 'Granted', notifPerm === 'denied' ? 'Denied' : 'Required');
+      const notifOk = (liveNative && typeof liveNative.notifications === 'boolean')
+        ? liveNative.notifications
+        : (notifPerm === 'granted');
+      setBadge(notifStatusEl, notifOk, 'Granted', notifPerm === 'denied' ? 'Denied' : 'Required');
     };
+
+    // Phase 2 Focus Shield UI bindings (YouTube Study Mode, Adult Shield, Private DNS, Anti-Uninstall, App Updates)
+    const shieldPrefs = native.getShieldPrefs ? native.getShieldPrefs() : { blockShorts: true, youtubeStudyOnly: false, blockAdultSites: true };
+    const ytShortsToggle = document.getElementById('yt-block-shorts-toggle');
+    const ytStudyOnlyToggle = document.getElementById('yt-study-only-toggle');
+    const adultShieldToggle = document.getElementById('adult-shield-toggle');
+    if (ytShortsToggle) {
+      ytShortsToggle.checked = !!shieldPrefs.blockShorts;
+      ytShortsToggle.addEventListener('change', () => {
+        native.setShieldPref?.('blockShorts', ytShortsToggle.checked);
+        syncNativeSessionIfRunning();
+      });
+    }
+    if (ytStudyOnlyToggle) {
+      ytStudyOnlyToggle.checked = !!shieldPrefs.youtubeStudyOnly;
+      ytStudyOnlyToggle.addEventListener('change', () => {
+        native.setShieldPref?.('youtubeStudyOnly', ytStudyOnlyToggle.checked);
+        syncNativeSessionIfRunning();
+      });
+    }
+    if (adultShieldToggle) {
+      adultShieldToggle.checked = !!shieldPrefs.blockAdultSites;
+      adultShieldToggle.addEventListener('change', () => {
+        native.setShieldPref?.('blockAdultSites', adultShieldToggle.checked);
+        syncNativeSessionIfRunning();
+      });
+    }
+
+    const renderAllowedChannels = () => {
+      const box = document.getElementById('yt-allowed-channels-chips');
+      if (!box || !native.getAllowedChannels) return;
+      const list = native.getAllowedChannels();
+      box.innerHTML = '';
+      list.forEach((ch) => {
+        const chip = document.createElement('span');
+        chip.className = 'chip-badge';
+        chip.style.cssText = 'display:inline-flex; align-items:center; gap:6px; font-size:0.74rem;';
+        chip.textContent = ch + ' ';
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.textContent = '×';
+        rm.style.cssText = 'background:none; border:none; color:inherit; cursor:pointer; font-weight:700;';
+        rm.addEventListener('click', () => {
+          native.saveAllowedChannels(list.filter((x) => x !== ch));
+          renderAllowedChannels();
+          syncNativeSessionIfRunning();
+        });
+        chip.appendChild(rm);
+        box.appendChild(chip);
+      });
+    };
+    renderAllowedChannels();
+
+    document.getElementById('btn-add-yt-channel')?.addEventListener('click', () => {
+      const inp = document.getElementById('yt-allowed-channel-input');
+      const val = (inp?.value || '').trim();
+      if (!val || !native.getAllowedChannels) return;
+      const list = native.getAllowedChannels();
+      if (!list.includes(val)) {
+        list.push(val);
+        native.saveAllowedChannels(list);
+      }
+      if (inp) inp.value = '';
+      renderAllowedChannels();
+      syncNativeSessionIfRunning();
+    });
+
+    document.getElementById('btn-enable-accessibility')?.addEventListener('click', () => {
+      if (!native.openNativeSystemSettings?.('accessibility')) {
+        showToast('ℹ️ Accessibility Shield runs inside the Android APK.');
+      }
+    });
+    document.getElementById('btn-open-private-dns')?.addEventListener('click', () => {
+      if (!native.openNativeSystemSettings?.('private_dns')) {
+        showToast('ℹ️ Open your device Settings → Network → Private DNS and enter family.cloudflare-dns.com');
+      }
+    });
+    document.getElementById('btn-enable-device-admin')?.addEventListener('click', () => {
+      if (!native.openNativeSystemSettings?.('device_admin')) {
+        showToast('ℹ️ Anti-Uninstall Lock runs inside the Android APK.');
+      }
+    });
+    document.getElementById('btn-check-app-updates')?.addEventListener('click', () => {
+      if (!native.checkForAppUpdate?.()) {
+        window.open('https://github.com/Omkar5144S/locked-in-study/releases/latest', '_blank', 'noopener');
+      }
+    });
+    const nativeVer = native.getNativeAppVersion?.();
+    if (nativeVer && nativeVer.versionName) {
+      const verEl = document.getElementById('about-version-text');
+      if (verEl) verEl.textContent = `v${nativeVer.versionName} (APK #${nativeVer.versionCode})`;
+    }
 
     const renderAllowlistUI = () => {
       const current = new Set(native.getAllowlist());

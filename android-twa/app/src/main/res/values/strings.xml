@@ -39,4 +39,6 @@
     }]
     
   </string>  
+  <string name="accessibility_service_description">Optional on-device focus shield: pauses YouTube Shorts, filters non-study videos, and blocks listed adult domains only while your study timer is running. Zero browsing history is logged or sent anywhere.</string>
+  <string name="device_admin_description">Optional anti-uninstall lock during active LOCKED-IN focus blocks. Automatically turns off when your focus session ends.</string>
 </resources>

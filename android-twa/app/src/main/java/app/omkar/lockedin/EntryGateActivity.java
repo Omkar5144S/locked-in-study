@@ -26,7 +26,7 @@ public class EntryGateActivity extends Activity {
             Intent onboarding = new Intent(this, OnboardingActivity.class);
             startActivity(onboarding);
         } else {
-            Intent twa = new Intent(this, LauncherActivity.class);
+            Intent twa = new Intent(this, MainActivity.class);
             if (!hasLaunchedThisProcess) {
                 hasLaunchedThisProcess = true;
                 String battery = FocusBridgeActivity.isIgnoringBatteryOptimizations(this) ? "1" : "0";

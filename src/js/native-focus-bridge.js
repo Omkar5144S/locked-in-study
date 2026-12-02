@@ -202,11 +202,67 @@
     }
   }
 
+  const SHIELD_PREFS_KEY = 'lockedin_native_shield_prefs';
+  const ALLOWED_CHANNELS_KEY = 'lockedin_allowed_yt_channels';
+  const DEFAULT_ALLOWED_CHANNELS = [
+    'Physics Wallah', 'Mohit Tyagi', '3Blue1Brown', 'Khan Academy',
+    'Unacademy', 'MIT OpenCourseWare', 'Gate Smashers', 'Neso Academy',
+    'Apna College', 'CodeWithHarry'
+  ];
+
+  function getAllowedChannels() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ALLOWED_CHANNELS_KEY) || 'null');
+      if (Array.isArray(raw) && raw.length) return raw;
+    } catch (e) {}
+    return [...DEFAULT_ALLOWED_CHANNELS];
+  }
+
+  function saveAllowedChannels(list) {
+    const clean = Array.from(new Set((Array.isArray(list) ? list : []).map(x => String(x || '').trim()).filter(Boolean)));
+    try { localStorage.setItem(ALLOWED_CHANNELS_KEY, JSON.stringify(clean)); } catch (e) {}
+    return clean;
+  }
+
+  function getShieldPrefs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SHIELD_PREFS_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        return {
+          blockShorts: raw.blockShorts !== false,
+          youtubeStudyOnly: !!raw.youtubeStudyOnly,
+          blockAdultSites: raw.blockAdultSites !== false,
+          antiUninstall: !!raw.antiUninstall
+        };
+      }
+    } catch (e) {}
+    return { blockShorts: true, youtubeStudyOnly: false, blockAdultSites: true, antiUninstall: false };
+  }
+
+  function setShieldPref(key, val) {
+    const prefs = getShieldPrefs();
+    prefs[key] = !!val;
+    try { localStorage.setItem(SHIELD_PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+    if (key === 'youtubeStudyOnly' && nativeBridge && typeof nativeBridge.setYoutubeStudyOnly === 'function') {
+      try { nativeBridge.setYoutubeStudyOnly(!!val); } catch (e) {}
+    }
+    return prefs;
+  }
+
+  const nativeBridge = (typeof window !== 'undefined'
+    && window.LockedInNative
+    && typeof window.LockedInNative.syncFocusState === 'function')
+    ? window.LockedInNative
+    : null;
+
   const api = {
     OWN_PACKAGE,
     PROTECTED_PACKAGES,
     PRESETS,
     isAndroid: isAndroidDevice,
+    isNativeShell() {
+      return !!nativeBridge;
+    },
     isProtectedPackage,
     isGuardEnabled,
     setGuardEnabled,
@@ -217,6 +273,44 @@
     getFriendlyAppName,
     getConfirmedPerms,
     setConfirmedPerm,
+    getAllowedChannels,
+    saveAllowedChannels,
+    getShieldPrefs,
+    setShieldPref,
+
+    getNativePermissionStatuses() {
+      if (nativeBridge && typeof nativeBridge.getPermissionStatuses === 'function') {
+        try { return JSON.parse(nativeBridge.getPermissionStatuses()); } catch (e) {}
+      }
+      return null;
+    },
+
+    openNativeSystemSettings(screen) {
+      if (nativeBridge && typeof nativeBridge.openSystemSettings === 'function') {
+        try {
+          nativeBridge.openSystemSettings(String(screen || ''));
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    },
+
+    getNativeAppVersion() {
+      if (nativeBridge && typeof nativeBridge.getAppVersion === 'function') {
+        try { return JSON.parse(nativeBridge.getAppVersion()); } catch (e) {}
+      }
+      return null;
+    },
+
+    checkForAppUpdate() {
+      if (nativeBridge && typeof nativeBridge.checkForAppUpdate === 'function') {
+        try {
+          nativeBridge.checkForAppUpdate();
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    },
 
     startFocusSession(configJson) {
       let cfg = {};
@@ -227,8 +321,26 @@
       const rawSeconds = Number(cfg.seconds);
       const seconds = Math.max(60, Math.min(240 * 60, Math.round(rawSeconds > 0 ? rawSeconds : minutes * 60)));
       const allowlist = Array.isArray(cfg.allowlist) ? saveAllowlist(cfg.allowlist) : getAllowlist();
+      const shield = getShieldPrefs();
+      const channels = getAllowedChannels();
       writeLocalState({ isFocusing: true, minutes, seconds, allowlist, startedAt: Date.now() });
 
+      if (nativeBridge && typeof nativeBridge.syncFocusState === 'function') {
+        try {
+          if (typeof nativeBridge.setYoutubeStudyOnly === 'function') {
+            nativeBridge.setYoutubeStudyOnly(!!shield.youtubeStudyOnly);
+          }
+          nativeBridge.syncFocusState(
+            true,
+            seconds,
+            JSON.stringify(allowlist),
+            JSON.stringify(channels),
+            !!shield.blockShorts,
+            !!shield.blockAdultSites
+          );
+          return true;
+        } catch (e) {}
+      }
       if (window.AndroidFocusBridge && typeof window.AndroidFocusBridge.startFocusSession === 'function') {
         return window.AndroidFocusBridge.startFocusSession(JSON.stringify({ minutes, seconds, allowlist }));
       }
@@ -239,7 +351,21 @@
     stopFocusSession() {
       const cur = readLocalState();
       writeLocalState({ ...cur, isFocusing: false });
+      const shield = getShieldPrefs();
 
+      if (nativeBridge && typeof nativeBridge.syncFocusState === 'function') {
+        try {
+          nativeBridge.syncFocusState(
+            false,
+            0,
+            JSON.stringify(getAllowlist()),
+            JSON.stringify(getAllowedChannels()),
+            !!shield.blockShorts,
+            !!shield.blockAdultSites
+          );
+          return true;
+        } catch (e) {}
+      }
       if (window.AndroidFocusBridge && typeof window.AndroidFocusBridge.stopFocusSession === 'function') {
         return window.AndroidFocusBridge.stopFocusSession();
       }
