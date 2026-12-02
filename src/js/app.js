@@ -6,6 +6,33 @@
 
 import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
 
+// One-time PWA Service Worker cache-bust on startup so stale cached CSS/JS (including scroll fixes) never persist.
+(function bustStaleServiceWorkerOnce() {
+  const CACHE_BUST_KEY = 'lockedin_sw_bust_version';
+  const TARGET_BUST_VERSION = '2026-12-03-scroll-v2';
+  try {
+    if (localStorage.getItem(CACHE_BUST_KEY) === TARGET_BUST_VERSION) return;
+    localStorage.setItem(CACHE_BUST_KEY, TARGET_BUST_VERSION);
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistrations().then(async (regs) => {
+      if (!regs || regs.length === 0) return;
+      let cleared = false;
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => {
+          cleared = true;
+          return caches.delete(k);
+        }));
+      }
+      await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      if (cleared && navigator.onLine && !window.__LOCKEDIN_RELOADING_SW__) {
+        window.__LOCKEDIN_RELOADING_SW__ = true;
+        window.location.reload();
+      }
+    }).catch(() => {});
+  } catch {}
+})();
+
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Initial State & Defaults
   const urlParams = new URLSearchParams(window.location.search);
