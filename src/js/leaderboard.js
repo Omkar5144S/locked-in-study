@@ -84,13 +84,37 @@ class LeaderboardManager {
 
   getAllUsers() {
     try {
-      const data = JSON.parse(localStorage.getItem('lockedin_leaderboard_users') || '[]');
-      // Ensure current user is in list
-      const hasMe = data.some(u => u.uid === this.currentUser.uid);
-      if (!hasMe) {
-        data.push({ ...this.currentUser });
-      }
-      return data;
+      const raw = JSON.parse(localStorage.getItem('lockedin_leaderboard_users') || '[]');
+      const byKey = new Map();
+      const upsertDeduped = (u) => {
+        if (!u) return;
+        const nameKey = String(u.displayName || '').trim().toLowerCase();
+        const key = u.uid || (nameKey ? `name:${nameKey}` : '');
+        if (!key) return;
+        // Also collapse guest duplicates sharing the exact same callSign as an existing entry
+        const existingByName = nameKey
+          ? Array.from(byKey.values()).find(x => String(x.displayName || '').trim().toLowerCase() === nameKey && (x.uid === this.currentUser.uid || u.uid === this.currentUser.uid || String(x.uid || '').startsWith('guest_') || String(u.uid || '').startsWith('guest_')))
+          : null;
+        const targetKey = existingByName ? (existingByName.uid || `name:${nameKey}`) : key;
+        const prev = byKey.get(targetKey);
+        if (!prev) {
+          byKey.set(targetKey, { ...u });
+        } else {
+          const preferNew = u.uid === this.currentUser.uid;
+          byKey.set(targetKey, {
+            ...prev,
+            ...(preferNew ? u : {}),
+            uid: preferNew ? u.uid : prev.uid,
+            totalPoints: Math.max(prev.totalPoints || 0, u.totalPoints || 0),
+            cleanStudyMinutes: Math.max(prev.cleanStudyMinutes || 0, u.cleanStudyMinutes || 0),
+            shameCount: Math.max(prev.shameCount || 0, u.shameCount || 0),
+            pointsLost: Math.max(prev.pointsLost || 0, u.pointsLost || 0)
+          });
+        }
+      };
+      raw.forEach(upsertDeduped);
+      upsertDeduped({ ...this.currentUser });
+      return Array.from(byKey.values());
     } catch (e) {
       return this.defaultSeedData;
     }
@@ -362,7 +386,7 @@ class LeaderboardManager {
       }
     }
 
-    // 2. Wall of Shame (Sorted by Shame Count & Points Lost descending)
+    // 2. Recovery & Leaks (Sorted by Check-In Count & Impact descending)
     const shameList = [...users]
       .filter(u => (u.shameCount || 0) > 0)
       .sort((a, b) => (b.shameCount * 50 + b.pointsLost) - (a.shameCount * 50 + a.pointsLost));
@@ -371,14 +395,14 @@ class LeaderboardManager {
     if (shameTbody) {
       shameTbody.innerHTML = '';
       if (shameList.length === 0) {
-        shameTbody.innerHTML = `<tr><td colspan="4" class="empty-state">No one has been shamed yet. Stay locked in!</td></tr>`;
+        shameTbody.innerHTML = `<tr><td colspan="4" class="empty-state">Zero focus leaks recorded. Keep up the steady flow!</td></tr>`;
       } else {
         shameList.forEach((u, index) => {
           const tr = document.createElement('tr');
           tr.className = u.uid === this.currentUser.uid ? 'current-user-shame-row' : '';
 
           let rankBadge = `${index + 1}`;
-          if (index === 0) rankBadge = '🤡 #1 Slacker';
+          if (index === 0) rankBadge = '🧭 #1 Focus Leak';
 
           const readableTrigger = (u.topTrigger || 'None')
             .replace(/_/g, ' ')

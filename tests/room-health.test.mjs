@@ -116,3 +116,18 @@ test('regression: deep-link dispatch does not trigger beforeunload room deletion
   assert.equal(bridgeSrc.includes('__LOCKEDIN_DEEPLINK_AT__'), true);
   assert.equal(bridgeSrc.includes('__LOCKEDIN_APP_CONTEXT__'), true);
 });
+
+test('phase 1 invariants: camera-off default join, independent timer sync guard, shorts block, Recovery & Leaks', async () => {
+  const fs = await import('node:fs');
+  const appSrc = fs.readFileSync(new URL('../src/js/app.js', import.meta.url), 'utf8');
+  const timerSrc = fs.readFileSync(new URL('../src/js/timer.js', import.meta.url), 'utf8');
+  const noiseSrc = fs.readFileSync(new URL('../src/js/noise-generator.js', import.meta.url), 'utf8');
+  const htmlSrc = fs.readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+
+  assert.equal(appSrc.includes('requestCamera: false'), true);
+  assert.match(timerSrc, /syncFromRoomDoc\(roomData\)\s*\{\s*if\s*\(!this\.isSyncedWithHost\)\s*return;/);
+  assert.equal(noiseSrc.includes('shorts_blocked'), true);
+  assert.equal(noiseSrc.includes('youtube-nocookie.com/embed/'), true);
+  assert.equal(htmlSrc.includes('Recovery &amp; Leaks'), true);
+  assert.equal(htmlSrc.includes('🤡 Wall of Shame'), false);
+});

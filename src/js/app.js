@@ -891,8 +891,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      // Initialize media with multi-tier fallback (never blocks joining!)
-      await window.WebRTCRoom.initLocalMedia({ mode: selectedMode });
+      // Initialize Desk-Less / Camera-Off mode first (never blocks joining or calls getUserMedia!)
+      await window.WebRTCRoom.initLocalMedia({ mode: selectedMode, requestCamera: false });
 
       // Join WebRTC room with normalized uppercase room ID
       try {
@@ -1543,15 +1543,37 @@ document.addEventListener('DOMContentLoaded', () => {
   // Battery Saver Toggle (480p @ 12fps)
   const batterySaverToggle = document.getElementById('battery-saver-toggle');
   if (batterySaverToggle) {
-    batterySaverToggle.checked = localStorage.getItem('lockedin_battery_saver') === 'true';
+    const initialSaver = localStorage.getItem('lockedin_battery_saver') === 'true';
+    batterySaverToggle.checked = initialSaver;
+    document.body.classList.toggle('battery-saver', initialSaver);
     batterySaverToggle.addEventListener('change', () => {
       const enabled = batterySaverToggle.checked;
+      document.body.classList.toggle('battery-saver', enabled);
       if (window.WebRTCRoom && window.WebRTCRoom.setBatterySaver) {
         window.WebRTCRoom.setBatterySaver(enabled);
       } else {
         localStorage.setItem('lockedin_battery_saver', enabled ? 'true' : 'false');
       }
-      showToast(enabled ? '🔋 Battery Saver ON (480p @ 12fps)' : '⚡ Standard Video Quality (24fps)');
+      showToast(enabled ? '🔋 Battery Saver ON (blur off, 480p @ 12fps)' : '⚡ Standard Video Quality (20fps)');
+    });
+  }
+
+  const deskStatusSelect = document.getElementById('local-desk-status-select');
+  if (deskStatusSelect) {
+    const savedDesk = localStorage.getItem('lockedin_desk_status');
+    if (savedDesk) deskStatusSelect.value = savedDesk;
+    deskStatusSelect.addEventListener('change', () => {
+      const status = deskStatusSelect.value;
+      try { localStorage.setItem('lockedin_desk_status', status); } catch (e) {}
+      if (window.WebRTCRoom?.roomId && window.WebRTCRoom?.peerId && window.FirebaseSync?.setParticipantPresence) {
+        const callSign = window.FirebaseSync?.currentUser?.callSign || localStorage.getItem('lockedin_display_name') || 'Scholar';
+        window.FirebaseSync.setParticipantPresence(window.WebRTCRoom.roomId, window.WebRTCRoom.peerId, {
+          callSign,
+          displayName: callSign,
+          deskStatus: status,
+          cameraMode: window.WebRTCRoom.isDualFeedActive ? 'dual' : 'single'
+        }).catch(() => {});
+      }
     });
   }
 
@@ -3668,8 +3690,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (aiTutorOutput) aiTutorOutput.textContent = 'Analyzing question and generating step-by-step solution...';
 
       try {
+        const currentTopic = (sessionStorage.getItem('lockedin_jarvis_topic') || '').trim();
+        const topicContext = currentTopic ? `Current study topic in this session: ${currentTopic}.\n` : '';
         const parts = [
-          { text: "You are an expert, encouraging academic tutor in the LOCKED-IN study hall. Explain this concept or problem clearly, providing step-by-step reasoning, key formulas, and practical intuition:\n\n" + question }
+          { text: `You are Jarvis, an encouraging academic study companion in LOCKED-IN. ${topicContext}Explain this concept or problem clearly, providing step-by-step reasoning, key formulas, and practical intuition:\n\n` + question }
         ];
 
         if (compressedAiImage) {
@@ -3719,6 +3743,110 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // Jarvis Study Check-Ins (BYOK Gemini + Push-to-Talk Web Speech)
+  const jarvisIntervalSelect = document.getElementById('jarvis-checkin-interval');
+  if (jarvisIntervalSelect) {
+    jarvisIntervalSelect.value = localStorage.getItem('lockedin_jarvis_checkin_mins') || '0';
+    jarvisIntervalSelect.addEventListener('change', () => {
+      try { localStorage.setItem('lockedin_jarvis_checkin_mins', jarvisIntervalSelect.value); } catch (e) {}
+      showToast(jarvisIntervalSelect.value === '0'
+        ? '🤖 Jarvis check-ins turned off'
+        : `🤖 Jarvis check-ins set to every ${jarvisIntervalSelect.value}m`);
+    });
+  }
+
+  window.triggerJarvisCheckIn = (elapsedMins = 20) => {
+    const apiKey = (localStorage.getItem('lockedin_gemini_api_key') || '').trim();
+    if (!apiKey) return;
+    document.getElementById('jarvis-checkin-floating')?.remove();
+
+    const promptText = `Hey, ${elapsedMins} minutes in — what topic are you working through right now?`;
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window && (!aiVoiceAutoSpeakEl || aiVoiceAutoSpeakEl.checked)) {
+      speakTutorReply(promptText);
+    }
+
+    const card = document.createElement('div');
+    card.id = 'jarvis-checkin-floating';
+    card.className = 'jarvis-checkin-card';
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <strong style="font-size:0.84rem;">🤖 Jarvis Study Check-In</strong>
+        <button type="button" id="jarvis-dismiss-btn" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">✕</button>
+      </div>
+      <p style="margin:0 0 8px; font-size:0.8rem; color:var(--text-secondary);">${promptText}</p>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+        <button type="button" class="chat-chip-btn jarvis-quick-chip" data-reply="Making steady progress">Making steady progress</button>
+        <button type="button" class="chat-chip-btn jarvis-quick-chip" data-reply="Stuck on a concept">Stuck on a concept</button>
+        <button type="button" class="chat-chip-btn jarvis-quick-chip" data-reply="Quiz me on break">Quiz me on break</button>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <input type="text" id="jarvis-topic-input" class="form-input" placeholder="Topic (e.g. Organic Chem)..." style="flex:1; min-height:44px; font-size:0.8rem;">
+        <button type="button" id="jarvis-ptt-btn" class="mod-btn" style="min-height:44px; padding:0 12px;" title="Hold to speak (push-to-talk)">🎤 Hold</button>
+      </div>
+    `;
+    document.body.appendChild(card);
+
+    const saveTopic = (txt) => {
+      if (txt) {
+        try { sessionStorage.setItem('lockedin_jarvis_topic', txt); } catch (e) {}
+      }
+    };
+
+    card.querySelector('#jarvis-dismiss-btn')?.addEventListener('click', () => card.remove());
+    card.querySelectorAll('.jarvis-quick-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const reply = chip.getAttribute('data-reply') || '';
+        const topicVal = card.querySelector('#jarvis-topic-input')?.value?.trim() || sessionStorage.getItem('lockedin_jarvis_topic') || 'your current study topic';
+        saveTopic(topicVal);
+        if (reply === 'Stuck on a concept' && aiTutorQuestion) {
+          aiTutorQuestion.value = `I'm studying ${topicVal} and stuck on a concept. Help me break it down simply.`;
+          document.getElementById('btn-open-doubts')?.click();
+          document.querySelector('.doubt-tab-btn[data-tab="ai"]')?.click();
+        } else if (reply === 'Quiz me on break' && aiTutorQuestion) {
+          aiTutorQuestion.value = `Give me 2 quick quiz questions on ${topicVal} for my next break.`;
+          showToast(`🧠 Saved topic "${topicVal}" for your break quiz!`);
+        } else {
+          showToast(`✅ Noted — keep going on ${topicVal}!`);
+        }
+        card.remove();
+      });
+    });
+
+    // Push-to-Talk (only listens while held, never background listening)
+    const pttBtn = card.querySelector('#jarvis-ptt-btn');
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (pttBtn && SpeechRec) {
+      let rec = null;
+      const startPtt = () => {
+        try {
+          rec = new SpeechRec();
+          rec.lang = 'en-US';
+          rec.interimResults = false;
+          rec.onresult = (ev) => {
+            const said = ev.results?.[0]?.[0]?.transcript || '';
+            const inp = card.querySelector('#jarvis-topic-input');
+            if (inp && said) {
+              inp.value = said;
+              saveTopic(said);
+            }
+          };
+          rec.start();
+          pttBtn.textContent = '🔴 Listening...';
+        } catch (e) {}
+      };
+      const stopPtt = () => {
+        if (rec) {
+          try { rec.stop(); } catch (e) {}
+          rec = null;
+        }
+        pttBtn.textContent = '🎤 Hold';
+      };
+      pttBtn.addEventListener('pointerdown', startPtt);
+      pttBtn.addEventListener('pointerup', stopPtt);
+      pttBtn.addEventListener('pointerleave', stopPtt);
+    }
+  };
 
   if (copyAiResponseBtn && aiTutorOutput) {
     copyAiResponseBtn.addEventListener('click', () => {

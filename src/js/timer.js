@@ -304,9 +304,23 @@ class StudyTimerManager {
       while (this._lastAwardedMinute < completedMinutes) {
         this._lastAwardedMinute += 1;
         this.sessionFocusMinutes += 1;
-        this.sessionCoinsEarned += 1;
+        const coinMult = window.__LOCKEDIN_CAM_VERIFIED__ ? 2 : 1;
+        this.sessionCoinsEarned += coinMult;
         if (window.Leaderboard) {
-          window.Leaderboard.awardCleanStudyMinute();
+          for (let c = 0; c < coinMult; c++) {
+            window.Leaderboard.awardCleanStudyMinute();
+          }
+        }
+        // Camera-Off 25-minute gentle check-in
+        if (!window.__LOCKEDIN_CAM_VERIFIED__ && this._lastAwardedMinute > 0 && this._lastAwardedMinute % 25 === 0) {
+          this.triggerCamOffCheckIn();
+        }
+        // Jarvis Study Check-In (15m or 25m if enabled)
+        const jarvisMins = parseInt(localStorage.getItem('lockedin_jarvis_checkin_mins') || '0', 10);
+        if (jarvisMins > 0 && this._lastAwardedMinute > 0 && this._lastAwardedMinute % jarvisMins === 0) {
+          if (typeof window.triggerJarvisCheckIn === 'function') {
+            window.triggerJarvisCheckIn(this._lastAwardedMinute);
+          }
         }
       }
     }
@@ -367,6 +381,10 @@ class StudyTimerManager {
         blocks: this.sessionPomodorosCompleted,
         rescues: this.triggersInCurrentBlock
       };
+
+      // Offer 1-tap +15m Flow State alongside Start Break
+      const flowBar = document.getElementById('flow-overtime-bar');
+      if (flowBar) flowBar.classList.remove('hidden');
 
       this.stopAutoFocusMusic(900);
       if (window.LockedInNative) {
@@ -441,6 +459,7 @@ class StudyTimerManager {
   }
 
   syncFromRoomDoc(roomData) {
+    if (!this.isSyncedWithHost) return;
     if (!roomData || typeof roomData.isRunning !== 'boolean') return;
     const nextMode = String(roomData.timerMode || 'FOCUS').toUpperCase();
     const shouldRun = !!roomData.isRunning;
@@ -533,6 +552,69 @@ class StudyTimerManager {
     }
   }
 
+  triggerCamOffCheckIn() {
+    if (this._camOffCheckInTimeout) clearTimeout(this._camOffCheckInTimeout);
+    const existing = document.getElementById('cam-off-checkin-toast');
+    if (existing) existing.remove();
+
+    const card = document.createElement('div');
+    card.id = 'cam-off-checkin-toast';
+    card.className = 'jarvis-checkin-card';
+    card.innerHTML = `
+      <div style="font-weight:700; font-size:0.86rem; margin-bottom:6px;">Quick check-in: Still locked in?</div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="btn-checkin-yes" class="btn-primary-action" style="flex:1; min-height:44px; font-size:0.8rem;">Yes, on track</button>
+        <button type="button" id="btn-checkin-break" class="mod-btn" style="flex:1; min-height:44px; font-size:0.8rem;">Taking a break</button>
+      </div>
+    `;
+    document.body.appendChild(card);
+
+    const setTileStatus = (isIdle) => {
+      const pill = document.querySelector('#local-user-tile .status-pill');
+      if (!pill) return;
+      if (isIdle) {
+        pill.textContent = 'Away / Idle';
+        pill.className = 'status-pill status-idle';
+      } else {
+        this.updateModePill();
+      }
+    };
+
+    card.querySelector('#btn-checkin-yes')?.addEventListener('click', () => {
+      clearTimeout(this._camOffCheckInTimeout);
+      setTileStatus(false);
+      card.remove();
+      if (window.showToast) window.showToast('✅ Great — stay locked in!');
+    });
+
+    card.querySelector('#btn-checkin-break')?.addEventListener('click', () => {
+      clearTimeout(this._camOffCheckInTimeout);
+      setTileStatus(true);
+      this.pauseTimer(true);
+      card.remove();
+    });
+
+    // If unacknowledged for 3 minutes, shift tile badge to amber Away / Idle
+    this._camOffCheckInTimeout = setTimeout(() => {
+      setTileStatus(true);
+      if (document.body.contains(card)) card.remove();
+    }, 180000);
+  }
+
+  extendFlowState(extraMinutes = 15) {
+    const flowBar = document.getElementById('flow-overtime-bar');
+    if (flowBar) flowBar.classList.add('hidden');
+    if (window.BreakLoop && typeof window.BreakLoop.close === 'function') window.BreakLoop.close();
+    this.mode = 'FOCUS';
+    this.totalSeconds = extraMinutes * 60;
+    this.secondsLeft = this.totalSeconds;
+    this._lastAwardedMinute = 0;
+    this.updateModePill();
+    this.renderDisplay();
+    this.startTimer(false);
+    if (window.showToast) window.showToast(`🌊 +${extraMinutes}m Flow State started!`);
+  }
+
   showToast(msg) {
     if (window.TriggerEngine) {
       window.TriggerEngine.showShameToast(msg);
@@ -564,6 +646,53 @@ window.StudyTimer = new StudyTimerManager();
         if (window.showToast) window.showToast('🔇 Focus Music Auto-Start OFF');
       }
     });
+    const syncToggle = document.getElementById('sync-host-timer-toggle');
+    if (syncToggle) {
+      syncToggle.checked = !!window.StudyTimer.isSyncedWithHost;
+      syncToggle.addEventListener('change', () => {
+        window.StudyTimer.isSyncedWithHost = !!syncToggle.checked;
+        if (window.showToast) {
+          window.showToast(syncToggle.checked ? '🔗 Syncing timer with host' : '⏱️ Timer is now independent');
+        }
+      });
+    }
+
+    const customBtn = document.getElementById('btn-custom-timer-preset');
+    const customPop = document.getElementById('custom-timer-popover');
+    const closeCustomBtn = document.getElementById('btn-close-custom-timer');
+    const applyCustomBtn = document.getElementById('btn-apply-custom-timer');
+    if (customBtn && customPop) {
+      customBtn.addEventListener('click', () => customPop.classList.toggle('hidden'));
+    }
+    if (closeCustomBtn && customPop) {
+      closeCustomBtn.addEventListener('click', () => customPop.classList.add('hidden'));
+    }
+    if (applyCustomBtn && customPop) {
+      applyCustomBtn.addEventListener('click', () => {
+        const fInput = document.getElementById('custom-focus-mins');
+        const bInput = document.getElementById('custom-break-mins');
+        const focusM = Math.max(5, Math.min(180, parseInt(fInput?.value || '40', 10) || 40));
+        const breakM = Math.max(1, Math.min(45, parseInt(bInput?.value || '8', 10) || 8));
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        customBtn?.classList.add('active');
+        window.StudyTimer.setPreset(focusM, breakM);
+        customPop.classList.add('hidden');
+        if (window.showToast) window.showToast(`⏱️ Custom rhythm set: ${focusM}m focus / ${breakM}m break`);
+      });
+    }
+
+    const flowBtn = document.getElementById('btn-flow-extend');
+    const breakNowBtn = document.getElementById('btn-start-break-now');
+    if (flowBtn) {
+      flowBtn.addEventListener('click', () => window.StudyTimer.extendFlowState(15));
+    }
+    if (breakNowBtn) {
+      breakNowBtn.addEventListener('click', () => {
+        const flowBar = document.getElementById('flow-overtime-bar');
+        if (flowBar) flowBar.classList.add('hidden');
+        if (!window.StudyTimer.isRunning) window.StudyTimer.startTimer(false);
+      });
+    }
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', attach, { once: true });

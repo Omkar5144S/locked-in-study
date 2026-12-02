@@ -91,8 +91,17 @@ class StudyNoiseManager {
     if (except !== 'noise') {
       this.stopNoise();
     }
-    if (except !== 'youtube' && this.ytPlayer && typeof this.ytPlayer.pauseVideo === 'function') {
-      try { this.ytPlayer.pauseVideo(); } catch (e) {}
+    if (except !== 'youtube') {
+      if (this.ytPlayer && typeof this.ytPlayer.pauseVideo === 'function') {
+        try { this.ytPlayer.pauseVideo(); } catch (e) {}
+      }
+      const nocookieIframe = document.getElementById('study-tube-nocookie-iframe');
+      if (nocookieIframe && nocookieIframe.getAttribute('src') !== 'about:blank') {
+        nocookieIframe.setAttribute('src', 'about:blank');
+        nocookieIframe.classList.add('hidden');
+      }
+      const ytWrap = document.getElementById('yt-player-wrapper');
+      if (ytWrap) ytWrap.classList.add('hidden');
     }
     if (except !== 'spotify') {
       const iframe = document.getElementById('spotify-embed-iframe');
@@ -453,12 +462,15 @@ class StudyNoiseManager {
     try {
       if (clean.includes('youtube.com/') || clean.includes('youtu.be/')) {
         const u = new URL(clean.startsWith('http') ? clean : `https://${clean}`);
+        if (u.pathname.includes('/shorts/') || clean.toLowerCase().includes('/shorts/')) {
+          return { type: 'shorts_blocked', label: 'Shorts Blocked' };
+        }
         const listId = u.searchParams.get('list');
         const vidId = u.hostname.includes('youtu.be')
           ? u.pathname.replace('/', '').slice(0, 20)
           : u.searchParams.get('v');
-        if (listId) return { type: 'playlist', id: listId, label: 'YouTube Playlist' };
-        if (vidId) return { type: 'video', id: vidId, label: 'YouTube / YT Music' };
+        if (listId) return { type: 'playlist', id: listId, label: 'Study Tube Playlist' };
+        if (vidId) return { type: 'video', id: vidId, label: 'Study Tube Lecture' };
       }
     } catch (e) {}
     return { type: 'search', query: clean, label: clean };
@@ -467,11 +479,43 @@ class StudyNoiseManager {
   async searchStudyMusic(query) {
     const parsed = this._parseYouTubeInput(query);
     if (!parsed) return;
+    const shortsNotice = document.getElementById('study-tube-shorts-notice');
+    if (parsed.type === 'shorts_blocked') {
+      if (shortsNotice) shortsNotice.classList.remove('hidden');
+      if (window.showToast) {
+        window.showToast('YouTube Shorts are paused during focus sessions. Paste a full lecture or tutorial link instead.', 4500);
+      }
+      return;
+    }
+    if (shortsNotice) shortsNotice.classList.add('hidden');
+
     this.stopOtherSources('youtube');
     this.currentMode = 'youtube';
 
     const wrapper = document.getElementById('yt-player-wrapper');
+    const ytContainer = document.getElementById('yt-player-container');
+    const nocookieIframe = document.getElementById('study-tube-nocookie-iframe');
     if (wrapper) wrapper.classList.remove('hidden');
+
+    if ((parsed.type === 'video' || parsed.type === 'playlist') && nocookieIframe) {
+      if (this.ytPlayer && typeof this.ytPlayer.stopVideo === 'function') {
+        try { this.ytPlayer.stopVideo(); } catch (e) {}
+      }
+      if (ytContainer) ytContainer.classList.add('hidden');
+      nocookieIframe.classList.remove('hidden');
+      const embedSrc = parsed.type === 'video'
+        ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(parsed.id)}?rel=0&modestbranding=1`
+        : `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(parsed.id)}&rel=0&modestbranding=1`;
+      nocookieIframe.setAttribute('src', embedSrc);
+      this.setNowListening(parsed.label, true);
+      return;
+    }
+
+    if (nocookieIframe) {
+      nocookieIframe.setAttribute('src', 'about:blank');
+      nocookieIframe.classList.add('hidden');
+    }
+    if (ytContainer) ytContainer.classList.remove('hidden');
 
     const loadTarget = (player) => {
       if (parsed.type === 'video' && typeof player.loadVideoById === 'function') {
@@ -603,6 +647,11 @@ class StudyNoiseManager {
     this.stopNoise();
     if (this.ytPlayer && typeof this.ytPlayer.stopVideo === 'function') {
       try { this.ytPlayer.stopVideo(); } catch (e) {}
+    }
+    const nocookieIframe = document.getElementById('study-tube-nocookie-iframe');
+    if (nocookieIframe) {
+      nocookieIframe.setAttribute('src', 'about:blank');
+      nocookieIframe.classList.add('hidden');
     }
     const wrapper = document.getElementById('yt-player-wrapper');
     if (wrapper) wrapper.classList.add('hidden');

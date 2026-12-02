@@ -29,7 +29,9 @@ class WebRTCRoomManager {
     this.isDualFeedActive = false;
     this.isCamSwapped = false;
     this.isScreenSharing = false;
-    this.isCameraPrivacyActive = false;
+    this.isCameraPrivacyActive = true;
+    this.maxVideoPeers = 5; // Cap at 5 remote video streams (6 total visible tiles) for low-end stability
+    this.allRoomParticipants = new Map();
 
     // Live Video Background Filters
     this.activeVideoFilter = localStorage.getItem('lockedin_video_filter') || 'none';
@@ -153,33 +155,41 @@ class WebRTCRoomManager {
     });
   }
 
-  // Initialize Local Media Streams with Multi-Tier Fallback
-  async initLocalMedia({ mode, videoDeviceId, audioDeviceId }) {
+  // Initialize Local Media Streams — Camera-Off Default Join (no getUserMedia until user turns Cam/Mic on)
+  async initLocalMedia({ mode, videoDeviceId, audioDeviceId, requestCamera = false }) {
     const isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 768;
     const isBatterySaver = localStorage.getItem('lockedin_battery_saver') === 'true';
-    const maxFps = isBatterySaver ? 12 : 24;
+    const maxFps = isBatterySaver ? 12 : 20;
     this.isDualFeedActive = (mode === 'dual') && !isMobile;
 
     const camConstraints = {
-      video: videoDeviceId 
-        ? { deviceId: { exact: videoDeviceId }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: Math.min(20, maxFps), max: maxFps } } 
-        : { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: Math.min(20, maxFps), max: maxFps } },
+      video: videoDeviceId
+        ? { deviceId: { exact: videoDeviceId }, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: maxFps } }
+        : { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: maxFps } },
       audio: false // Do NOT lock OS mic hardware on join — keeps Spotify/YT Music in Hi-Fi stereo!
     };
 
-    // 1. Attempt video-only capture (mic is acquired on-demand only when unmuted)
-    this.isStandbyCam = false;
-    try {
-      this.localCamStream = await navigator.mediaDevices.getUserMedia(camConstraints);
-    } catch (e1) {
-      console.warn('[WebRTC] Exact getUserMedia failed. Trying basic video fallback...', e1);
+    const name = localStorage.getItem('lockedin_display_name') || 'Scholar';
+    if (!requestCamera) {
+      this.isStandbyCam = true;
+      this.isCameraPrivacyActive = true;
+      this.localCamStream = this.createFallbackAvatarStream(name);
+    } else {
+      this.isStandbyCam = false;
       try {
-        this.localCamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      } catch (e2) {
-        console.warn('[WebRTC] Camera unavailable. Starting in synthetic canvas standby mode...', e2);
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new DOMException('MediaDevices unavailable', 'NotFoundError');
+        }
+        this.localCamStream = await navigator.mediaDevices.getUserMedia(camConstraints);
+        this.isCameraPrivacyActive = false;
+      } catch (e1) {
+        console.warn('[WebRTC] getUserMedia failed:', e1);
         this.isStandbyCam = true;
-        const name = localStorage.getItem('lockedin_display_name') || 'Scholar';
+        this.isCameraPrivacyActive = true;
         this.localCamStream = this.createFallbackAvatarStream(name);
+        if (window.showToast) {
+          window.showToast('📷 No camera detected — joined in Desk-Less / Audio mode', 4000);
+        }
       }
     }
 
@@ -189,6 +199,7 @@ class WebRTCRoomManager {
     if (initVidTrack && 'contentHint' in initVidTrack) initVidTrack.contentHint = 'motion';
     this.rawCamStream = this.localCamStream;
     this._updateMicButtonUI(true);
+    this._syncCamVerifiedUI();
 
     // Apply saved camera background filter if enabled
     if (this.activeVideoFilter && this.activeVideoFilter !== 'none') {
@@ -358,12 +369,26 @@ class WebRTCRoomManager {
       await window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, presencePayload);
     }
 
-    // 2. Start 20s Room & Participant Heartbeat Ping
-    if (this.pingInterval) clearInterval(this.pingInterval);
-    this.pingInterval = setInterval(() => {
-      window.FirebaseSync.pingRoom(this.roomId, 1 + this.peers.size, this.cleanRoom === 'MAIN-STUDY-HALL');
-      window.FirebaseSync.updateParticipantHeartbeat(this.roomId, this.peerId);
-    }, 20000);
+    // 2. Start Room & Participant Heartbeat Ping (throttled to 60s when tab hidden or Battery Saver ON)
+    const scheduleHeartbeat = () => {
+      if (this.pingInterval) clearInterval(this.pingInterval);
+      const isBatterySaver = localStorage.getItem('lockedin_battery_saver') === 'true';
+      const intervalMs = (document.hidden || isBatterySaver) ? 60000 : 20000;
+      this.pingInterval = setInterval(() => {
+        if (!this.roomId || !this.peerId) return;
+        window.FirebaseSync.pingRoom(this.roomId, 1 + Math.max(this.peers.size, this.allRoomParticipants.size), this.cleanRoom === 'MAIN-STUDY-HALL');
+        window.FirebaseSync.updateParticipantHeartbeat(this.roomId, this.peerId);
+      }, intervalMs);
+    };
+    scheduleHeartbeat();
+    if (this._visibilityThrottleHandler) {
+      document.removeEventListener('visibilitychange', this._visibilityThrottleHandler);
+    }
+    this._visibilityThrottleHandler = () => {
+      document.body.classList.toggle('tab-hidden-paused', document.hidden);
+      if (this.roomId) scheduleHeartbeat();
+    };
+    document.addEventListener('visibilitychange', this._visibilityThrottleHandler);
     await window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL');
 
     // Clean up own participant presence if browser tab actually unloads (never on beforeunload/deep-link)
@@ -451,51 +476,63 @@ class WebRTCRoomManager {
       }
     });
 
-    dedupedByUser.forEach((p) => {
+    this.allRoomParticipants.clear();
+    const maxCap = (this.cleanRoom === 'MAIN-STUDY-HALL') ? 20 : 8;
+    const cappedEntries = Array.from(dedupedByUser.values()).slice(0, maxCap);
+    const overflowPresence = [];
+    let videoPeerSlots = 0;
+
+    cappedEntries.forEach((p) => {
       const remotePeerId = p.peerId;
-      activeRemoteIds.add(remotePeerId);
+      this.allRoomParticipants.set(remotePeerId, p);
 
       // Register remote participant on Leaderboard
       if (window.Leaderboard && window.Leaderboard.upsertPeer) {
         window.Leaderboard.upsertPeer({
           uid: p.userId || remotePeerId,
           displayName: p.callSign || p.displayName || 'Peer',
-          subject: 'Deep Work',
+          subject: p.deskStatus || 'Deep Work',
           points: 150
         });
       }
 
-      // Render remote tile immediately so both peers see each other even before video tracks arrive
-      const rTile = this.renderRemoteTile(remotePeerId, p);
-      if (rTile) {
-        const lBadge = rTile.querySelector('.listening-badge');
-        if (lBadge) {
-          if (p.nowPlaying) {
-            lBadge.textContent = `🎵 ${p.nowPlaying}`;
-            lBadge.classList.remove('hidden');
-          } else {
-            lBadge.classList.add('hidden');
+      const canNegotiateVideo = this.peers.has(remotePeerId) || videoPeerSlots < this.maxVideoPeers;
+      if (canNegotiateVideo) {
+        videoPeerSlots += 1;
+        activeRemoteIds.add(remotePeerId);
+
+        // Render remote tile immediately so both peers see each other even before video tracks arrive
+        const rTile = this.renderRemoteTile(remotePeerId, p);
+        if (rTile) {
+          const lBadge = rTile.querySelector('.listening-badge');
+          if (lBadge) {
+            if (p.nowPlaying) {
+              lBadge.textContent = `🎵 ${p.nowPlaying}`;
+              lBadge.classList.remove('hidden');
+            } else {
+              lBadge.classList.add('hidden');
+            }
           }
         }
-      }
 
-      // If we don't already have an active connection with this peer:
-      if (!this.peers.has(remotePeerId)) {
-        const smallerId = (this.peerId < remotePeerId) ? this.peerId : remotePeerId;
-        const largerId = (this.peerId < remotePeerId) ? remotePeerId : this.peerId;
-        const connectionId = `${smallerId}_${largerId}`;
+        // If we don't already have an active connection with this peer:
+        if (!this.peers.has(remotePeerId)) {
+          const smallerId = (this.peerId < remotePeerId) ? this.peerId : remotePeerId;
+          const largerId = (this.peerId < remotePeerId) ? remotePeerId : this.peerId;
+          const connectionId = `${smallerId}_${largerId}`;
 
-        if (this.peerId === smallerId) {
-          // We are CALLER
-          console.log(`[WebRTC] Enforcing rule: We (${this.peerId}) are CALLER to (${remotePeerId})`);
-          this.initiateCaller(connectionId, remotePeerId, p);
-        } else {
-          // We are CALLEE
-          console.log(`[WebRTC] Enforcing rule: We (${this.peerId}) are CALLEE for (${remotePeerId})`);
-          this.listenAsCallee(connectionId, remotePeerId, p);
+          if (this.peerId === smallerId) {
+            this.initiateCaller(connectionId, remotePeerId, p);
+          } else {
+            this.listenAsCallee(connectionId, remotePeerId, p);
+          }
         }
+      } else {
+        overflowPresence.push(p);
       }
     });
+
+    this.renderPresenceCardsStrip(overflowPresence);
 
     // Cleanup peers that left the room
     this.peers.forEach((peerObj, remoteId) => {
@@ -928,33 +965,104 @@ class WebRTCRoomManager {
     if (nameEl) nameEl.textContent = clean;
   }
 
-  toggleCamera() {
-    this.updateLocalAvatarDisplay();
-    this.isCameraPrivacyActive = !this.isCameraPrivacyActive;
+  _syncCamVerifiedUI() {
+    const camActive = !this.isCameraPrivacyActive && !this.isStandbyCam;
+    window.__LOCKEDIN_CAM_VERIFIED__ = camActive;
+    const verifiedBadge = document.getElementById('cam-verified-badge');
+    if (verifiedBadge) verifiedBadge.classList.toggle('hidden', !camActive);
     const camBtn = document.getElementById('toggle-cam-btn');
+    if (camBtn) {
+      camBtn.innerHTML = '<span>📹 <span class="dock-btn-label">Cam</span></span>';
+      camBtn.className = camActive ? 'control-btn cam-active' : 'control-btn cam-muted';
+    }
+    const avatarCard = document.getElementById('local-avatar-card');
+    if (avatarCard) avatarCard.classList.toggle('hidden', camActive);
+  }
+
+  renderPresenceCardsStrip(overflowParticipants) {
+    const grid = document.getElementById('study-grid');
+    if (!grid) return;
+    let strip = document.getElementById('presence-cards-strip');
+    if (!overflowParticipants || overflowParticipants.length === 0) {
+      if (strip) strip.remove();
+      return;
+    }
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'presence-cards-strip';
+      strip.className = 'presence-cards-strip';
+      grid.appendChild(strip);
+    }
+    strip.innerHTML = overflowParticipants.map((p) => {
+      const name = this.escapeHtml(p.callSign || p.displayName || 'Scholar');
+      const initial = name.charAt(0).toUpperCase() || 'S';
+      const status = this.escapeHtml(p.deskStatus || '📖 Studying');
+      return `<div class="presence-card-mini"><span class="avatar-circle" style="width:28px;height:28px;font-size:0.75rem;">${initial}</span><div style="min-width:0;"><strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</strong><span style="color:var(--text-muted);font-size:0.7rem;">${status}</span></div></div>`;
+    }).join('');
+  }
+
+  async toggleCamera() {
+    this.updateLocalAvatarDisplay();
+    const wantsCameraOn = this.isCameraPrivacyActive;
     const avatarCard = document.getElementById('local-avatar-card');
     const localScreenVideo = document.getElementById('local-screen-video');
 
-    if (this.localCamStream) {
-      const vidTrack = this.localCamStream.getVideoTracks()[0];
-      if (vidTrack) vidTrack.enabled = !this.isCameraPrivacyActive;
+    if (wantsCameraOn && (!this.localCamStream || this.isStandbyCam)) {
+      const isBatterySaver = localStorage.getItem('lockedin_battery_saver') === 'true';
+      const maxFps = isBatterySaver ? 12 : 20;
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new DOMException('MediaDevices unavailable', 'NotFoundError');
+        }
+        const liveStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: maxFps } },
+          audio: false
+        });
+        const newTrack = liveStream.getVideoTracks()[0];
+        if (newTrack) {
+          this.localCamStream = liveStream;
+          this.rawCamStream = liveStream;
+          this.isStandbyCam = false;
+          this.isCameraPrivacyActive = false;
+          this.ensureAudioTrack(this.localCamStream);
+          this.replaceOutgoingVideoTrack(newTrack);
+          const localCamVideo = document.getElementById('local-cam-video');
+          if (localCamVideo) {
+            localCamVideo.srcObject = liveStream;
+            localCamVideo.play().catch(() => {});
+          }
+          if (localScreenVideo && !this.isScreenSharing) {
+            localScreenVideo.srcObject = liveStream;
+            localScreenVideo.style.opacity = '1';
+            localScreenVideo.play().catch(() => {});
+          }
+        }
+      } catch (err) {
+        console.warn('[WebRTC] Camera toggle failed:', err);
+        this.isCameraPrivacyActive = true;
+        this.isStandbyCam = true;
+        if (window.showToast) {
+          window.showToast('📷 No camera detected — staying in Desk-Less / Audio mode', 4000);
+        }
+        this._syncCamVerifiedUI();
+        return;
+      }
+    } else {
+      this.isCameraPrivacyActive = !this.isCameraPrivacyActive;
+      if (this.localCamStream) {
+        const vidTrack = this.localCamStream.getVideoTracks()[0];
+        if (vidTrack) vidTrack.enabled = !this.isCameraPrivacyActive;
+      }
     }
 
     if (this.isCameraPrivacyActive) {
-      if (camBtn) {
-        camBtn.innerHTML = '<span>📹 <span class="dock-btn-label">Cam</span></span>';
-        camBtn.className = 'control-btn cam-muted';
-      }
       if (avatarCard) avatarCard.classList.remove('hidden');
       if (localScreenVideo && !this.isScreenSharing) localScreenVideo.style.opacity = '0';
     } else {
-      if (camBtn) {
-        camBtn.innerHTML = '<span>📹 <span class="dock-btn-label">Cam</span></span>';
-        camBtn.className = 'control-btn cam-active';
-      }
       if (avatarCard) avatarCard.classList.add('hidden');
       if (localScreenVideo) localScreenVideo.style.opacity = '1';
     }
+    this._syncCamVerifiedUI();
 
     this.broadcastData({
       type: 'CAMERA_PRIVACY_TOGGLED',

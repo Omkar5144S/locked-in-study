@@ -150,10 +150,10 @@
           <button id="btn-open-syllabus" class="btn-icon-label" title="📚 Syllabus &amp; Practice Questions" data-i18n-title="header.syllabusTitle" role="menuitem">
             <span>📚 <span data-i18n="header.syllabus">Syllabus</span></span>
           </button>
-          <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Wall of Shame" role="menuitem">
+          <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Recovery" role="menuitem">
             <span>🏆 Boards</span>
           </button>
-          <button id="btn-open-noise" class="btn-icon-label" title="Audio: 12 Soundscapes, YT Music &amp; Spotify" role="menuitem">
+          <button id="btn-open-noise" class="btn-icon-label" title="Audio: Soundscapes, Study Tube &amp; Spotify" role="menuitem">
             <span>🎧 Audio</span>
           </button>
           <button id="btn-open-settings" class="btn-icon-label" title="Settings" role="menuitem">
@@ -209,10 +209,10 @@
       <div>
         <p style="margin:0 0 4px; font-size:0.88rem; font-weight:700; color:#ffd60a;">Firestore rules need publishing</p>
         <p style="margin:0 0 6px; font-size:0.8rem; color:var(--text-secondary);">Cloud rooms, practice bank, and live presence are paused until rules are published (your local timer still works).</p>
-        <ol style="margin:0; padding-left:18px; font-size:0.78rem; color:var(--text-secondary); line-height:1.45;">
-          <li>Open Firebase Console → Firestore Database → <strong>Rules</strong>.</li>
-          <li>Paste the full contents of <code>firestore.rules</code> from this repo.</li>
-          <li>Click <strong>Publish</strong>, then refresh this page.</li>
+        <ol class="rules-steps-list">
+          <li><span class="rules-step-num">1.</span><span>Open Firebase Console → Firestore Database → <strong>Rules</strong>.</span></li>
+          <li><span class="rules-step-num">2.</span><span>Paste the full contents of <code>firestore.rules</code> from this repo.</span></li>
+          <li><span class="rules-step-num">3.</span><span>Click <strong>Publish</strong>, then refresh this page.</span></li>
         </ol>
       </div>
     </div>
@@ -466,11 +466,17 @@
           <!-- Main Feed (Screen share by default in dual-feed) -->
           <video id="local-screen-video" autoplay playsinline muted class="main-video"></video>
 
-          <!-- Privacy Avatar Card (shown when camera is stopped) -->
-          <div id="local-avatar-card" class="tile-avatar-card hidden">
+          <!-- Privacy / Live Desk Card (shown when camera is off) -->
+          <div id="local-avatar-card" class="tile-avatar-card">
             <div class="avatar-circle" id="local-avatar-initials">FS</div>
             <span class="avatar-title" id="local-avatar-name">FocusScholar</span>
-            <span class="avatar-status">🔒 Camera Off (Privacy Mode)</span>
+            <span class="avatar-status" id="local-desk-mode-label">🔒 Camera Off · Desk Mode</span>
+            <select id="local-desk-status-select" class="live-desk-status-select" aria-label="Current study activity">
+              <option value="📖 Reading / Notes">📖 Reading / Notes</option>
+              <option value="📺 Watching Lecture">📺 Watching Lecture</option>
+              <option value="✍️ Solving Problems">✍️ Solving Problems</option>
+              <option value="💻 Coding">💻 Coding</option>
+            </select>
           </div>
 
           <!-- Picture-in-Picture Feed (Face/Desk Camera) -->
@@ -485,6 +491,7 @@
           <div class="hud-top">
             <span id="local-user-name" class="user-badge">You</span>
             <span id="local-subject-goal" class="subject-badge" style="pointer-events:auto; cursor:pointer;" title="Tap to cycle status">Deep Focus</span>
+            <span id="cam-verified-badge" class="cam-verified-badge hidden" title="Active camera earns 2× Focus Coins">✓ Cam Verified · 2×</span>
             <span id="local-listening-badge" class="listening-badge hidden">🎧 Brown Noise</span>
             <span class="points-pill">Active</span>
             <button id="btn-cycle-filter" class="mod-btn" style="pointer-events:auto;" title="Cycle Camera Background / Privacy Filter">🎭 Filter: Off</button>
@@ -520,19 +527,45 @@
         <button class="preset-btn" data-focus="50" data-break="10">50 / 10m</button>
         <button class="preset-btn" data-focus="60" data-break="15">60 / 15m</button>
         <button class="preset-btn" data-focus="90" data-break="15">90 / 15m</button>
+        <button type="button" id="btn-custom-timer-preset" class="preset-btn" title="Custom focus and break duration">Custom</button>
+      </div>
+
+      <div id="custom-timer-popover" class="custom-timer-popover hidden" role="dialog" aria-label="Custom timer durations">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <strong style="font-size:0.84rem;">Custom Rhythm</strong>
+          <button type="button" id="btn-close-custom-timer" class="mod-btn" style="padding:2px 8px; font-size:0.74rem;">✕</button>
+        </div>
+        <p style="margin:0; font-size:0.75rem; color:var(--text-muted);">Pick whatever rhythm fits your energy today.</p>
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end;">
+          <label style="font-size:0.74rem; color:var(--text-secondary);">Focus (5–180m)
+            <input type="number" id="custom-focus-mins" class="form-input" min="5" max="180" value="40" style="margin-top:4px; min-height:44px;">
+          </label>
+          <label style="font-size:0.74rem; color:var(--text-secondary);">Break (1–45m)
+            <input type="number" id="custom-break-mins" class="form-input" min="1" max="45" value="8" style="margin-top:4px; min-height:44px;">
+          </label>
+          <button type="button" id="btn-apply-custom-timer" class="btn-primary-action" style="min-height:44px; padding:0 14px;">Apply</button>
+        </div>
       </div>
 
       <div class="timer-main-action">
         <button id="timer-start-btn" class="btn-timer btn-play">▶️ Start Focus</button>
         <button id="timer-reset-btn" class="btn-timer btn-reset">↺ Reset</button>
-        <button type="button" id="btn-focus-music-toggle" class="btn-timer btn-focus-music" aria-pressed="false" title="Auto-play Focus Soundscape when Focus session starts">🎵 <span class="focus-music-label">Focus Music</span></button>
+        <button type="button" id="btn-focus-music-toggle" class="btn-timer btn-focus-music" aria-pressed="false" title="Auto-play Focus Soundscape when Focus session starts">🎵 <span class="focus-music-label">Music</span></button>
       </div>
+      <div id="flow-overtime-bar" class="hidden" style="display:flex; gap:8px; align-items:center; justify-content:center; width:100%; margin-top:4px;">
+        <button type="button" id="btn-flow-extend" class="btn-timer btn-flow-extend" style="min-height:44px; flex:1;">+15m Flow State</button>
+        <button type="button" id="btn-start-break-now" class="btn-timer btn-play" style="min-height:44px; flex:1;">☕ Start Break</button>
+      </div>
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.74rem; color:var(--text-muted); cursor:pointer; margin-top:2px;">
+        <input type="checkbox" id="sync-host-timer-toggle" style="width:16px; height:16px; accent-color:#22c55e;">
+        <span>Sync Timer with Host</span>
+      </label>
 
       <div class="mic-voice-controls">
         <button id="toggle-mic-btn" class="control-btn mic-muted" title="Mute/Unmute Mic (M)" aria-label="Mute or unmute microphone">
           <span>🎤 <span class="dock-btn-label">Mic</span></span>
         </button>
-        <button id="toggle-cam-btn" class="control-btn cam-active" title="Camera Privacy (Stop/Start Video)" aria-label="Toggle camera">
+        <button id="toggle-cam-btn" class="control-btn cam-muted" title="Camera Privacy (Start/Stop Video)" aria-label="Toggle camera">
           <span>📹 <span class="dock-btn-label">Cam</span></span>
         </button>
         <button id="toggle-screen-btn" class="control-btn" title="Screen Share (Share/Stop Sharing Screen)" aria-label="Toggle screen share">
@@ -668,7 +701,7 @@
 
     <div class="board-tab-switcher">
       <button class="board-tab-btn active" data-target="grinders">🏆 Top Grinders</button>
-      <button class="board-tab-btn" data-target="shame">🤡 Wall of Shame</button>
+      <button class="board-tab-btn" data-target="shame">🧭 Recovery &amp; Leaks</button>
     </div>
 
     <div class="drawer-body">
@@ -689,15 +722,15 @@
         </table>
       </div>
 
-      <!-- Wall of Shame Board -->
+      <!-- Recovery & Leaks Board -->
       <div id="tab-shame" class="hidden">
         <table class="leaderboard-table">
           <thead>
             <tr>
               <th>Rank</th>
-              <th>Slacker</th>
-              <th>Shame Count</th>
-              <th>Penalty</th>
+              <th>Scholar</th>
+              <th>Check-Ins</th>
+              <th>Impact</th>
             </tr>
           </thead>
           <tbody id="shame-list-body">
@@ -719,98 +752,115 @@
       </div>
 
       <div class="modal-body">
-        <!-- App Settings Overview -->
-        <div class="settings-overview-box" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px 16px; margin-bottom:16px; display:flex; flex-direction:column; gap:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <div>
-              <strong style="font-size:0.95rem;">Account &amp; Cloud Sync</strong>
-              <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Cloud Sync Active • Persistent Login Enabled</div>
-            </div>
-            <span id="settings-cloud-status-pill" class="pill-online" style="font-size:0.75rem;">Cloud Ready</span>
+        <!-- Account Status Header -->
+        <div style="background:#131722; border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong style="font-size:0.95rem;">Account &amp; Cloud Sync</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Cloud Sync Active • Persistent Login Enabled</div>
           </div>
-          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <div>
-              <strong style="font-size:0.88rem;">🎭 Virtual Background &amp; Filter</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Blur or replace your background (green-screen AI)</div>
-            </div>
-            <select id="video-filter-select" class="form-input" style="width:auto; min-width:165px; padding:6px 10px; font-size:0.84rem;">
-              <option value="none" selected>Off (Raw Cam)</option>
-              <option value="bg-blur">🌫️ Background Blur</option>
-              <option value="bg-library">📚 Cozy Library</option>
-              <option value="bg-cafe">☕ Rainy Cafe</option>
-              <option value="bg-aurora">🌌 Nordic Aurora</option>
-              <option value="bg-minimal">🪨 Minimal Studio</option>
-              <option value="bg-custom">🖼️ Custom Photo</option>
-              <option value="privacy-blur">🫧 Soft Privacy Blur</option>
-              <option value="bg-dim">🌑 Dark Vignette</option>
-              <option value="bw">🎬 Monochrome</option>
-            </select>
-          </label>
-          <div id="custom-bg-upload-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:6px;">
-            <span style="font-size:0.76rem; color:var(--text-muted);">Custom Background Image:</span>
-            <label class="mod-btn" style="cursor:pointer; font-size:0.76rem; padding:5px 10px;">
-              📁 Upload Photo
-              <input type="file" id="custom-bg-file-input" accept="image/*" style="display:none;">
-            </label>
-          </div>
-          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <div>
-              <strong style="font-size:0.88rem;">🎥 Video Quality</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Applies live without reconnecting the call</div>
-            </div>
-            <select id="video-quality-select" class="form-input" style="width:auto; min-width:155px; padding:6px 10px; font-size:0.84rem;">
-              <option value="auto" selected>Auto (Adaptive · 540p Max)</option>
-              <option value="1080p60">1080p 60fps (High CPU)</option>
-              <option value="720p60">720p 60fps</option>
-              <option value="540p">540p</option>
-              <option value="480p">480p</option>
-              <option value="360p">360p</option>
-            </select>
-          </label>
-          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <div>
-              <strong style="font-size:0.88rem;">🔋 Battery Saver Mode</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Caps video at 480p @ 12fps to prevent phone overheating</div>
-            </div>
-            <input type="checkbox" id="battery-saver-toggle" style="width:18px; height:18px; accent-color:#30d158;">
-          </label>
-          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <div>
-              <strong style="font-size:0.88rem;">🤖 AI Camera Phone Detection (Optional)</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">TensorFlow camera scan every 10s; keep OFF for low CPU &amp; battery</div>
-            </div>
-            <input type="checkbox" id="ai-vision-toggle" style="width:18px; height:18px; accent-color:#30d158;">
-          </label>
-          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <div>
-              <strong style="font-size:0.88rem;">🔊 Tactile UI Sounds &amp; Haptics</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Subtle click chimes &amp; phone vibration feedback</div>
-            </div>
-            <input type="checkbox" id="ui-sfx-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
-          </label>
-          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <div>
-              <strong style="font-size:0.88rem;">🧠 Suggest Brain Gym During Breaks</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Show a gentle puzzle suggestion when Pomodoro break starts</div>
-            </div>
-            <input type="checkbox" id="brain-suggest-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
-          </label>
-          <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <div>
-              <strong style="font-size:0.88rem;">🔕 Quiet Hours (10 PM – 7 AM)</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Mute chimes, UI sounds &amp; notifications late at night</div>
-            </div>
-            <input type="checkbox" id="quiet-hours-toggle" style="width:18px; height:18px; accent-color:#30d158;">
-          </label>
-          <div id="focus-guard-settings-section" style="padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; gap:10px;">
-            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer;">
+          <span id="settings-cloud-status-pill" class="pill-online" style="font-size:0.75rem;">Cloud Ready</span>
+        </div>
+
+        <!-- 1. Focus & Timer (Expanded by default) -->
+        <details class="settings-accordion" open>
+          <summary>⏱️ Focus &amp; Timer</summary>
+          <div class="settings-accordion-body">
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:10px;">
               <div>
-                <strong style="font-size:0.88rem;">⚡ Strict tab/app switch shame (web)</strong>
-                <div style="font-size:0.75rem; color:var(--text-muted);">Off by default on Android so allowed study apps aren't penalized</div>
+                <strong style="font-size:0.88rem;">🧠 Suggest Brain Gym During Breaks</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Show a gentle puzzle suggestion when Pomodoro break starts</div>
+              </div>
+              <input type="checkbox" id="brain-suggest-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
+            </label>
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+              <div>
+                <strong style="font-size:0.88rem;">🔕 Quiet Hours (10 PM – 7 AM)</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Mute chimes, UI sounds &amp; notifications late at night</div>
+              </div>
+              <input type="checkbox" id="quiet-hours-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+            </label>
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+              <div>
+                <strong style="font-size:0.88rem;">🧭 Gentle Tab-Switch Reminder</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Optional nudge when leaving the study tab; off by default so study tools stay uninterrupted</div>
               </div>
               <input type="checkbox" id="strict-web-shame-toggle" style="width:18px; height:18px; accent-color:#30d158;">
             </label>
-            <div id="focus-guard-android-card" style="background:rgba(59,130,246,0.07); border:1px solid rgba(59,130,246,0.26); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+          </div>
+        </details>
+
+        <!-- 2. Audio, Video & Battery (Expanded by default) -->
+        <details class="settings-accordion" open>
+          <summary>🎥 Audio, Video &amp; Battery</summary>
+          <div class="settings-accordion-body">
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px;">
+              <div>
+                <strong style="font-size:0.88rem;">🎥 Video Quality</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Applies live without reconnecting the call</div>
+              </div>
+              <select id="video-quality-select" class="form-input" style="width:auto; min-width:155px; padding:6px 10px; font-size:0.84rem;">
+                <option value="auto" selected>Auto (Adaptive · 540p Max)</option>
+                <option value="1080p60">1080p 60fps (High CPU)</option>
+                <option value="720p60">720p 60fps</option>
+                <option value="540p">540p</option>
+                <option value="480p">480p</option>
+                <option value="360p">360p</option>
+              </select>
+            </label>
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+              <div>
+                <strong style="font-size:0.88rem;">🔋 Battery Saver Mode</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Disables blur/animations and caps video at 480p @ 12fps</div>
+              </div>
+              <input type="checkbox" id="battery-saver-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+            </label>
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+              <div>
+                <strong style="font-size:0.88rem;">🤖 AI Camera Phone Detection (Optional)</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">TensorFlow camera scan every 10s; keep OFF for low CPU &amp; battery</div>
+              </div>
+              <input type="checkbox" id="ai-vision-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+            </label>
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+              <div>
+                <strong style="font-size:0.88rem;">🔊 Tactile UI Sounds &amp; Haptics</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Subtle click chimes &amp; phone vibration feedback</div>
+              </div>
+              <input type="checkbox" id="ui-sfx-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
+            </label>
+            <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+              <div>
+                <strong style="font-size:0.88rem;">🎭 Virtual Background &amp; Filter</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Blur or replace your background (green-screen AI)</div>
+              </div>
+              <select id="video-filter-select" class="form-input" style="width:auto; min-width:165px; padding:6px 10px; font-size:0.84rem;">
+                <option value="none" selected>Off (Raw Cam)</option>
+                <option value="bg-blur">🌫️ Background Blur</option>
+                <option value="bg-library">📚 Cozy Library</option>
+                <option value="bg-cafe">☕ Rainy Cafe</option>
+                <option value="bg-aurora">🌌 Nordic Aurora</option>
+                <option value="bg-minimal">🪨 Minimal Studio</option>
+                <option value="bg-custom">🖼️ Custom Photo</option>
+                <option value="privacy-blur">🫧 Soft Privacy Blur</option>
+                <option value="bg-dim">🌑 Dark Vignette</option>
+                <option value="bw">🎬 Monochrome</option>
+              </select>
+            </label>
+            <div id="custom-bg-upload-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:4px;">
+              <span style="font-size:0.76rem; color:var(--text-muted);">Custom Background Image:</span>
+              <label class="mod-btn" style="cursor:pointer; font-size:0.76rem; padding:5px 10px;">
+                📁 Upload Photo
+                <input type="file" id="custom-bg-file-input" accept="image/*" style="display:none;">
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <!-- 3. Focus Guard & Study Tools -->
+        <details class="settings-accordion" id="focus-guard-settings-section">
+          <summary>🛡️ Focus Guard &amp; Study Tools</summary>
+          <div class="settings-accordion-body">
+            <div id="focus-guard-android-card" style="background:rgba(59,130,246,0.07); border:1px solid rgba(59,130,246,0.26); border-radius:10px; padding:10px 12px; margin-top:10px; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                 <strong style="font-size:0.88rem;">🛡️ Focus Guard (Android)</strong>
                 <input type="checkbox" id="native-guard-toggle" style="width:18px; height:18px; accent-color:#3b82f6;" aria-label="Enable Android Focus Guard">
@@ -864,78 +914,88 @@
               </div>
             </div>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); flex-wrap:wrap;">
-            <div>
-              <strong style="font-size:0.88rem;" data-i18n="settings.language">🌐 Language</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.languageDesc">Choose interface language (RTL supported for Arabic)</div>
-            </div>
-            <select id="settings-language-select" class="form-input" style="width:auto; min-width:170px; padding:6px 10px; font-size:0.82rem;" aria-label="Interface Language"></select>
-          </div>
-          <div id="settings-study-profile-box" style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
-            <div>
-              <strong style="font-size:0.88rem;" data-i18n="settings.studyProfile">🎓 Study Profile &amp; Subjects</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.studyProfileDesc">Customize your subjects for syllabus &amp; practice tracking</div>
-            </div>
-            <div id="settings-subjects-chips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-            <div style="display:flex; gap:6px;">
-              <input type="text" id="settings-subject-input" class="form-input" placeholder="Add a subject (e.g. Math, Biology, Spanish)..." data-i18n-placeholder="settings.addSubjectPlaceholder" maxlength="32" style="flex:1; padding:6px 10px; font-size:0.8rem;">
-              <button type="button" id="btn-settings-add-subject" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
-            </div>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <button type="button" id="btn-export-profile" class="mod-btn" style="font-size:0.76rem;">📤 Export Profile</button>
-            <label class="mod-btn" style="font-size:0.76rem; cursor:pointer; display:inline-flex; align-items:center;">
-              📥 Import Profile
-              <input type="file" id="input-import-profile" accept="application/json" style="display:none;">
-            </label>
-            <button type="button" id="btn-generate-og" class="mod-btn" style="font-size:0.76rem;">📸 OG Preview</button>
-          </div>
-        </div>
+        </details>
 
-        <!-- Community Content Section -->
-        <div class="settings-prefs-box" style="margin-top:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
-          <strong style="font-size:0.9rem;">🌍 Community Content &amp; Contributions</strong>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="btn-share-flashcards" class="mod-btn" style="font-size:0.76rem;">🔗 Share a Flashcard Deck</button>
-            <button type="button" id="btn-publish-community-deck" class="mod-btn" style="font-size:0.76rem;">📤 Publish Deck to Community</button>
-            <button type="button" id="btn-browse-community-decks" class="mod-btn" style="font-size:0.76rem;">📚 Browse Community Decks</button>
-            <button type="button" id="btn-toggle-puzzle-contrib" class="mod-btn" style="font-size:0.76rem;">🧩 Contribute a Brain Gym Puzzle</button>
-            <a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none; display:inline-flex; align-items:center;">🌐 Translate LOCKED-IN</a>
-          </div>
-          <div id="community-decks-list" class="hidden" style="display:flex; flex-direction:column; gap:6px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);"></div>
-          <div id="community-puzzle-form" class="hidden" style="display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-            <div style="display:flex; gap:6px;">
-              <select id="contrib-puzzle-type" class="form-input" style="width:140px; padding:6px 8px; font-size:0.78rem;">
-                <option value="sudoku">Sudoku</option>
-                <option value="nonogram">Nonogram</option>
-                <option value="wordsearch">Word Search</option>
-              </select>
-              <input type="text" id="contrib-puzzle-title" class="form-input" placeholder="Puzzle title / theme..." maxlength="48" style="flex:1; padding:6px 10px; font-size:0.78rem;">
+        <!-- 4. Study Profile & Backup -->
+        <details class="settings-accordion">
+          <summary>🎓 Study Profile &amp; Backup</summary>
+          <div class="settings-accordion-body">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:0.88rem;" data-i18n="settings.language">🌐 Language</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.languageDesc">Choose interface language (RTL supported for Arabic)</div>
+              </div>
+              <select id="settings-language-select" class="form-input" style="width:auto; min-width:170px; padding:6px 10px; font-size:0.82rem;" aria-label="Interface Language"></select>
             </div>
-            <textarea id="contrib-puzzle-data" class="form-input" style="height:64px; font-size:0.76rem; resize:vertical;" placeholder="Paste puzzle words, clues, or JSON grid..."></textarea>
-            <button type="button" id="btn-submit-puzzle-contrib" class="btn-timer btn-play" style="align-self:flex-start; padding:6px 12px; font-size:0.76rem;">Submit Puzzle</button>
+            <div id="settings-study-profile-box" style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
+              <div>
+                <strong style="font-size:0.88rem;" data-i18n="settings.studyProfile">🎓 Study Profile &amp; Subjects</strong>
+                <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.studyProfileDesc">Customize your subjects for syllabus &amp; practice tracking</div>
+              </div>
+              <div id="settings-subjects-chips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+              <div style="display:flex; gap:6px;">
+                <input type="text" id="settings-subject-input" class="form-input" placeholder="Add a subject (e.g. Math, Biology, Spanish)..." data-i18n-placeholder="settings.addSubjectPlaceholder" maxlength="32" style="flex:1; padding:6px 10px; font-size:0.8rem;">
+                <button type="button" id="btn-settings-add-subject" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+              <button type="button" id="btn-export-profile" class="mod-btn" style="font-size:0.76rem;">📤 Export Profile</button>
+              <label class="mod-btn" style="font-size:0.76rem; cursor:pointer; display:inline-flex; align-items:center;">
+                📥 Import Profile
+                <input type="file" id="input-import-profile" accept="application/json" style="display:none;">
+              </label>
+              <button type="button" id="btn-generate-og" class="mod-btn" style="font-size:0.76rem;">📸 OG Preview</button>
+            </div>
           </div>
-        </div>
+        </details>
 
-        <!-- About & Open Source Transparency Section -->
-        <div class="settings-prefs-box" id="settings-about-box" style="margin-top:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <div>
-              <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-              <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.3.1</span> · Built <span id="about-build-date">2026-12-02</span></div>
+        <!-- 5. Community & About -->
+        <details class="settings-accordion">
+          <summary>🌍 Community &amp; About</summary>
+          <div class="settings-accordion-body">
+            <div style="padding-top:10px; display:flex; flex-direction:column; gap:10px;">
+              <strong style="font-size:0.88rem;">Community Decks &amp; Puzzles</strong>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btn-share-flashcards" class="mod-btn" style="font-size:0.76rem;">🔗 Share a Flashcard Deck</button>
+                <button type="button" id="btn-publish-community-deck" class="mod-btn" style="font-size:0.76rem;">📤 Publish Deck to Community</button>
+                <button type="button" id="btn-browse-community-decks" class="mod-btn" style="font-size:0.76rem;">📚 Browse Community Decks</button>
+                <button type="button" id="btn-toggle-puzzle-contrib" class="mod-btn" style="font-size:0.76rem;">🧩 Contribute a Brain Gym Puzzle</button>
+                <a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none; display:inline-flex; align-items:center;">🌐 Translate LOCKED-IN</a>
+              </div>
+              <div id="community-decks-list" class="hidden" style="display:flex; flex-direction:column; gap:6px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);"></div>
+              <div id="community-puzzle-form" class="hidden" style="display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+                <div style="display:flex; gap:6px;">
+                  <select id="contrib-puzzle-type" class="form-input" style="width:140px; padding:6px 8px; font-size:0.78rem;">
+                    <option value="sudoku">Sudoku</option>
+                    <option value="nonogram">Nonogram</option>
+                    <option value="wordsearch">Word Search</option>
+                  </select>
+                  <input type="text" id="contrib-puzzle-title" class="form-input" placeholder="Puzzle title / theme..." maxlength="48" style="flex:1; padding:6px 10px; font-size:0.78rem;">
+                </div>
+                <textarea id="contrib-puzzle-data" class="form-input" style="height:64px; font-size:0.76rem; resize:vertical;" placeholder="Paste puzzle words, clues, or JSON grid..."></textarea>
+                <button type="button" id="btn-submit-puzzle-contrib" class="btn-timer btn-play" style="align-self:flex-start; padding:6px 12px; font-size:0.76rem;">Submit Puzzle</button>
+              </div>
             </div>
-            <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);">🔓 Open Source · MIT</a>
+            <div id="settings-about-box" style="padding-top:10px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.3.1</span> · Built <span id="about-build-date">2026-12-02</span></div>
+                </div>
+                <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);">🔓 Open Source · MIT</a>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="https://github.com/Omkar5144S/locked-in-study/releases" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">📋 Changelog</a>
+                <a href="https://github.com/Omkar5144S/locked-in-study/issues/new?template=bug_report.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">🐛 Report a Bug</a>
+                <a href="https://github.com/Omkar5144S/locked-in-study/discussions" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">💡 Feature Request</a>
+              </div>
+              <div>
+                <small style="color:var(--text-muted); display:block; margin-bottom:6px;">Contributors</small>
+                <div id="about-contributors-list" style="display:flex; gap:6px; flex-wrap:wrap; font-size:0.75rem; color:var(--text-secondary);">Open Settings to load GitHub contributors...</div>
+              </div>
+            </div>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a href="https://github.com/Omkar5144S/locked-in-study/releases" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">📋 Changelog</a>
-            <a href="https://github.com/Omkar5144S/locked-in-study/issues/new?template=bug_report.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">🐛 Report a Bug</a>
-            <a href="https://github.com/Omkar5144S/locked-in-study/discussions" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;">💡 Feature Request</a>
-          </div>
-          <div>
-            <small style="color:var(--text-muted); display:block; margin-bottom:6px;">Contributors</small>
-            <div id="about-contributors-list" style="display:flex; gap:6px; flex-wrap:wrap; font-size:0.75rem; color:var(--text-secondary);">Open Settings to load GitHub contributors...</div>
-          </div>
-        </div>
+        </details>
         <!-- Admin PIN Authentication (Hidden by default; revealed via ?admin=true or Ctrl+Shift+A) -->
         <div id="admin-auth-view" class="admin-auth-box hidden" style="display:none;">
           <h3>Admin Studio Access</h3>
@@ -999,9 +1059,9 @@
       </div>
 
       <div class="board-tab-switcher" style="margin:0 16px;">
-        <button type="button" class="audio-tab-btn active" data-audiotab="soundscapes">🎧 Soundscapes</button>
-        <button type="button" class="audio-tab-btn" data-audiotab="music">🎵 YT / YT Music</button>
-        <button type="button" class="audio-tab-btn" data-audiotab="spotify">🟢 Spotify</button>
+        <button type="button" class="audio-tab-btn active" data-audiotab="soundscapes">Soundscapes</button>
+        <button type="button" class="audio-tab-btn" data-audiotab="music">Study Tube</button>
+        <button type="button" class="audio-tab-btn" data-audiotab="spotify">Spotify</button>
       </div>
 
       <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
@@ -1051,15 +1111,18 @@
           </div>
         </div>
 
-        <!-- Tab 2: Zero-Key YouTube & YT Music Search / Direct URL -->
+        <!-- Tab 2: Distraction-Free Study Tube (No Shorts / No Feed) -->
         <div id="audio-tab-music" class="noise-panel-box hidden">
-          <h4 style="margin-bottom:4px;">🎵 YouTube &amp; YT Music</h4>
+          <h4 style="margin-bottom:4px;">📺 Study Tube (Distraction-Free)</h4>
           <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;">
-            Search any song/mix or paste a YouTube / YT Music link. Syncs <code>🎵 Now Playing</code> to your tile.
+            Paste a YouTube lecture/tutorial link or search a study mix. Zero home feed, zero sidebar, zero Shorts.
           </p>
-          <div style="display:flex; gap:6px; margin-bottom:8px;">
-            <input type="text" id="input-custom-track" class="form-input" placeholder="Search song/mix or paste YT Music link..." style="flex:1;">
-            <button type="button" id="btn-set-custom-track" class="btn-primary-action" style="padding:8px 14px; font-size:0.84rem;">Play</button>
+          <div class="audio-url-stack">
+            <input type="text" id="input-custom-track" class="form-input" placeholder="Paste YouTube lecture link or search study mix...">
+            <button type="button" id="btn-set-custom-track" class="btn-primary-action">Play</button>
+          </div>
+          <div id="study-tube-shorts-notice" class="hidden" style="margin-bottom:8px; padding:10px 12px; border-radius:10px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; font-size:0.78rem;">
+            YouTube Shorts are paused during focus sessions. Paste a full lecture or tutorial link instead.
           </div>
           <div class="chat-quick-chips" style="margin-bottom:10px;">
             <button type="button" class="chat-chip-btn yt-quick-chip" data-query="lofi hip hop radio beats to relax/study to">🎧 Lofi Girl</button>
@@ -1069,6 +1132,7 @@
           </div>
           <div id="yt-player-wrapper" class="hidden" style="margin-bottom:10px; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#000;">
             <div id="yt-player-container" style="width:100%; height:180px;"></div>
+            <iframe id="study-tube-nocookie-iframe" class="hidden" style="width:100%; height:200px; border:0; display:block;" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Study Tube lecture player"></iframe>
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; gap:6px;">
@@ -1089,9 +1153,9 @@
           <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;">
             Pick a curated study playlist or paste any Spotify track/playlist link.
           </p>
-          <div style="display:flex; gap:6px; margin-bottom:8px;">
-            <input type="text" id="input-spotify-url" class="form-input" placeholder="Paste open.spotify.com/playlist/... or track link" style="flex:1;">
-            <button type="button" id="btn-load-spotify" class="btn-primary-action" style="padding:8px 14px; font-size:0.84rem;">Load</button>
+          <div class="audio-url-stack">
+            <input type="text" id="input-spotify-url" class="form-input" placeholder="Paste open.spotify.com/playlist/... or track link">
+            <button type="button" id="btn-load-spotify" class="btn-primary-action">Load</button>
           </div>
           <div class="chat-quick-chips" style="margin-bottom:10px;">
             <button type="button" class="chat-chip-btn spotify-quick-chip" data-spotify="https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn" data-label="Spotify: Lofi Beats">☕ Lofi Beats</button>
@@ -1339,9 +1403,20 @@
           </div>
           <span id="gemini-key-status" class="chip-badge" style="font-size:0.72rem;">Not Set</span>
         </div>
-        <div style="display:flex; gap:6px; margin-top:8px;">
-          <input type="password" id="gemini-api-key-input" class="form-input" style="flex:1; font-size:0.8rem;" placeholder="Paste AI Studio Gemini Key (AIzaSy...)">
-          <button type="button" id="btn-save-gemini-key" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.8rem;">Save</button>
+        <div class="audio-url-stack" style="margin-top:8px;">
+          <input type="password" id="gemini-api-key-input" class="form-input" style="font-size:0.84rem;" placeholder="Paste Gemini API Key">
+          <button type="button" id="btn-save-gemini-key" class="btn-primary-action">Save Key</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:0.82rem;">🤖 Jarvis Study Check-Ins</strong>
+            <div style="font-size:0.72rem; color:var(--text-muted);">Gentle topic check-in + push-to-talk voice reply</div>
+          </div>
+          <select id="jarvis-checkin-interval" class="form-input" style="width:auto; min-width:130px; min-height:44px; font-size:0.8rem;" aria-label="Jarvis Study Check-Ins interval">
+            <option value="0" selected>Off</option>
+            <option value="15">Every 15m</option>
+            <option value="25">Every 25m</option>
+          </select>
         </div>
         <details id="byok-guide-details" open style="margin-top:10px; padding:10px 12px; border-radius:10px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.24);">
           <summary style="font-size:0.8rem; font-weight:700; cursor:pointer; color:var(--text-primary);">🔑 Need an API Key? Quick 30-Second Setup</summary>
