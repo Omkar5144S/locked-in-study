@@ -491,12 +491,50 @@ class FirebaseManager {
   // ROOM CREATION & LIVE LOBBY REFRESH
   // =========================================================
 
+  async hashPasscode(passcode) {
+    const text = String(passcode || '');
+    if (!text) return '';
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {
+      // Fallback for non-secure contexts; still avoids storing the raw passcode.
+      let hash = 0;
+      for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+      return `f${Math.abs(hash).toString(16)}`;
+    }
+  }
+
+  async roomExists(roomId) {
+    if (!roomId) return false;
+    await this.ensureAuth();
+    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    if (!cleanRoom) return false;
+    const snap = await this.db.collection('rooms').doc(cleanRoom).get();
+    return !!snap.exists;
+  }
+
+  async verifyRoomPasscode(roomId, passcode) {
+    if (!passcode) return false;
+    await this.ensureAuth();
+    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const snap = await this.db.collection('rooms').doc(cleanRoom).get();
+    if (!snap.exists) return false;
+    const data = snap.data() || {};
+    if (!data.isPrivate) return true;
+    if (!data.passcodeHash) return true; // legacy rooms without a hash stay accessible
+    const hash = await this.hashPasscode(passcode);
+    return hash === data.passcodeHash;
+  }
+
   async createRoom(roomData) {
     const hostUid = await this.ensureAuth();
     const roomId = String(roomData.roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) || 'STUDY-101';
     const title = String(roomData.title || roomId).trim().slice(0, 100) || roomId;
     const sector = String(roomData.sector || 'stem').trim().slice(0, 50) || 'stem';
     const durationSec = Math.max(60, Math.min(86400, (Number(roomData.focusMinutes) || 25) * 60));
+    const isPrivate = !!roomData.isPrivate;
+    const passcodeHash = isPrivate ? await this.hashPasscode(roomData.passcode) : '';
 
     const timerState = {
       mode: 'POMODORO',
@@ -519,6 +557,8 @@ class FirebaseManager {
         activeCount: 1,
         participantCount: 1,
         timerState,
+        isPrivate,
+        passcodeHash,
         createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
         lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
@@ -536,6 +576,8 @@ class FirebaseManager {
         timerState,
         activeCount: Math.min(100, Math.max(1, prevCount)),
         participantCount: Math.min(100, Math.max(1, prevCount)),
+        isPrivate,
+        passcodeHash,
         lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
       };
@@ -547,7 +589,7 @@ class FirebaseManager {
   }
 
   // Heartbeat ping room every 15s while active; creates room doc if joined directly by code/link
-  async pingRoom(roomId, activeCount = 1) {
+  async pingRoom(roomId, activeCount = 1, allowCreate = true) {
     if (!roomId) return;
     const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
     if (!cleanRoom) return;
@@ -560,6 +602,10 @@ class FirebaseManager {
       if (!this.knownRooms.has(cleanRoom)) {
         const snap = await roomRef.get();
         if (!snap.exists) {
+          if (!allowCreate) {
+            this.knownRooms.delete(cleanRoom);
+            return false;
+          }
           const defaultTitle = cleanRoom === 'MAIN-STUDY-HALL'
             ? '⚡ Main Study Hall (24/7 Community)'
             : `Study Lounge (${cleanRoom})`;
@@ -594,11 +640,13 @@ class FirebaseManager {
         activeCount: clampedCount,
         participantCount: clampedCount
       });
+      return true;
     } catch (e) {
       if (e && e.code === 'not-found') {
         this.knownRooms.delete(cleanRoom);
       }
       console.warn('[Firebase] pingRoom error:', e);
+      return false;
     }
   }
 

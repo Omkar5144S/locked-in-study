@@ -351,10 +351,10 @@ class WebRTCRoomManager {
     // 2. Start 20s Room & Participant Heartbeat Ping
     if (this.pingInterval) clearInterval(this.pingInterval);
     this.pingInterval = setInterval(() => {
-      window.FirebaseSync.pingRoom(this.roomId, 1 + this.peers.size);
+      window.FirebaseSync.pingRoom(this.roomId, 1 + this.peers.size, this.cleanRoom === 'MAIN-STUDY-HALL');
       window.FirebaseSync.updateParticipantHeartbeat(this.roomId, this.peerId);
     }, 20000);
-    await window.FirebaseSync.pingRoom(this.roomId, 1);
+    await window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL');
 
     // Clean up presence if browser tab closes abruptly
     if (this._unloadHandler) {

@@ -666,8 +666,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (createHostBtn) {
     createHostBtn.addEventListener('click', async () => {
       const titleInput = document.getElementById('input-host-room-title');
+      const passcodeInput = document.getElementById('input-host-passcode');
       const subjectSelect = document.getElementById('select-host-subject');
       const rawTitle = (titleInput && titleInput.value.trim()) || '';
+      const passcode = (passcodeInput && passcodeInput.value.trim()) || '';
       const sector = subjectSelect ? subjectSelect.value : 'stem';
 
       // Clean 6-character uppercase code e.g. STUDY-492 OR custom room name
@@ -694,11 +696,13 @@ document.addEventListener('DOMContentLoaded', () => {
           roomId: cleanId,
           title: displayTitle,
           sector: sector,
-          focusMinutes: hostFocus
+          focusMinutes: hostFocus,
+          isPrivate: !!passcode,
+          passcode
         });
 
         showToast(`🚀 Room ${cleanId} launched!`);
-        await startStudySession(cleanId, false, null);
+        await startStudySession(cleanId, !!passcode, passcode || null);
       } catch (err) {
         console.error('[App] Failed to launch host session:', err);
         showToast('❌ Room creation failed: ' + (err.message || 'Please try again.'), 4000);
@@ -727,12 +731,19 @@ document.addEventListener('DOMContentLoaded', () => {
   // 3. Centralized Study Session Starter (strictly single-flight to prevent duplicate joins on multi-tap)
   let isJoiningSession = false;
   async function startStudySession(roomId, isPrivate = false, passcode = null) {
-    if (isJoiningSession || (window.WebRTCRoom && window.WebRTCRoom.roomId)) {
-      return;
-    }
-    isJoiningSession = true;
+    if (isJoiningSession) return;
 
     const cleanRoom = roomId ? String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) : 'MAIN-STUDY-HALL';
+    if (window.WebRTCRoom && window.WebRTCRoom.roomId === cleanRoom) return;
+    if (window.WebRTCRoom && window.WebRTCRoom.roomId && window.WebRTCRoom.roomId !== cleanRoom) {
+      // Switching rooms: leave the old one first so you actually join the new code.
+      window.WebRTCRoom.leaveStudyRoom();
+      if (unsubscribeNativePresence) {
+        unsubscribeNativePresence();
+        unsubscribeNativePresence = null;
+      }
+    }
+    isJoiningSession = true;
     const displayName = (displayNameInput.value || '').trim() || 'FocusScholar';
     const subjectGoal = (subjectGoalInput.value || '').trim() || 'General Deep Study';
     let selectedMode = 'dual';
@@ -766,6 +777,37 @@ document.addEventListener('DOMContentLoaded', () => {
     if (joinPrivateBtn) joinPrivateBtn.textContent = '⏳ Entering...';
 
     try {
+      // 4.4 room-code reliability: never silently create a random room from a typed code.
+      if (cleanRoom !== 'MAIN-STUDY-HALL' && window.FirebaseSync) {
+        let exists = false;
+        try {
+          exists = await window.FirebaseSync.roomExists(cleanRoom);
+        } catch (err) {
+          const msg = String(err?.code || err?.message || '');
+          showToast(/permission/i.test(msg)
+            ? '☁️ Cloud sync is blocked — publish the Firestore rules.'
+            : `⚠️ Could not verify room: ${err?.message || 'network error'}`, 5200);
+          return;
+        }
+        if (!exists) {
+          showToast(`🚫 No room found for code ${cleanRoom}. Check the code or create a room.`, 5200);
+          return;
+        }
+        if (isPrivate) {
+          let allowed = false;
+          try {
+            allowed = await window.FirebaseSync.verifyRoomPasscode(cleanRoom, passcode);
+          } catch (err) {
+            showToast(`⚠️ Could not check room passcode: ${err?.message || 'network error'}`, 5000);
+            return;
+          }
+          if (!allowed) {
+            showToast('🔑 Wrong passcode for this room.', 4500);
+            return;
+          }
+        }
+      }
+
       // Initialize media with multi-tier fallback (never blocks joining!)
       await window.WebRTCRoom.initLocalMedia({ mode: selectedMode });
 

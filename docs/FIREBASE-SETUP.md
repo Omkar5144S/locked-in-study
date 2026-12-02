@@ -27,7 +27,8 @@ match /native_presence/{uid} {
 ```
 
 Also make sure `rooms/{roomId}/participants` allows `lastHeartbeat` and `nowPlaying`
-in `isValidParticipant()` — the web app writes both fields.
+in `isValidParticipant()` — the web app writes both fields. `isValidRoom()` must allow
+`passcodeHash` for hashed private-room codes.
 
 After publishing, refresh the site. The warning disappears, community questions sync,
 and roommates can see live "on YouTube" presence.
