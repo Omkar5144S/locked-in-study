@@ -816,6 +816,7 @@ class WebRTCRoomManager {
           <span class="user-badge">${this.escapeHtml(callSign)} ${isVerified ? '✓' : ''}</span>
           <span class="subject-badge">${isDeskCam ? '📱 Desk Cam' : '🖥️ Dual Feed'}</span>
           <span class="listening-badge hidden">🎧 Focus</span>
+          <span class="study-app-badge hidden" style="padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.35);color:#7dd3fc;font-size:0.7rem;font-weight:600;">📺 Studying</span>
           <button type="button" class="nudge-peer-btn" title="Send silent desk bell nudge">🔔 Nudge</button>
         </div>
         <div class="hud-bottom">

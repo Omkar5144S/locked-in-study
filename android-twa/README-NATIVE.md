@@ -73,6 +73,21 @@ This directory contains the Bubblewrap Trusted Web Activity (TWA) Gradle project
   - Triggered on `v*` tags or `workflow_dispatch`.
   - Enforces all 4 signing secrets (fails fast if missing) and attaches `locked-in-<versionName>.apk` + `locked-in-<versionName>.apk.sha256` to the GitHub Release using `GITHUB_TOKEN`.
 
+## Phase 4.2.2 Web Recovery (no APK)
+- Deadline-based timer snapshot (`lockedin_timer_snapshot_v2`) survives tab freeze/kill; returning computes `deadline - Date.now()` instead of restarting at 25:00.
+- `visibilitychange`/`pagehide` save state; `pageshow` catches up missed minutes.
+- Service-worker updates never reload during an active room/focus.
+
+## Phase 4.2.3 Live Background Presence (`versionCode 4`, `versionName "1.3.0"`)
+- **Native presence heartbeat (`PresenceAuth.java`, `PresenceReporter.java`, `FocusMonitorService.java`)**:
+  - APK signs in as its own anonymous Firebase user via the public web API key supplied at runtime by the web app; tokens are kept in app-private storage and never logged or committed.
+  - Every ~12s while focusing, the foreground service writes `native_presence/{uid}` with `roomId`, `peerId`, `displayName`, `appLabel`, `status` (`IN_ROOM`, `STUDYING`, `AWAY`), `updatedAt`, and `expiresAt`.
+  - Only the foreground **app label** is shared — no screen content, URLs, or keystrokes.
+- **Keep-alive**: partial wake lock during focus, `START_STICKY` service, ongoing notification, and `PresenceBootReceiver` restore after reboot.
+- **Deep links**: `lockedin://focus/presence-start` / `presence-stop` from `LockedInNative.startPresence()` / `stopPresence()`.
+- **Web display**: `listenToNativePresence()` shows a `📺 YouTube` badge on the matching participant tile; stale heartbeats (>90s) are hidden automatically.
+- **Firestore rules**: publish `docs/FIREBASE-SETUP.md` so `native_presence` is readable by signed-in roommates and `participants` accepts `lastHeartbeat`/`nowPlaying`.
+
 ## How to Build
 ```bash
 cd android-twa

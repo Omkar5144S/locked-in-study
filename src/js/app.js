@@ -710,6 +710,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let watermarkInterval = null;
+  let unsubscribeNativePresence = null;
   function updateWatermark(name) {
     const overlay = document.getElementById('study-watermark-overlay');
     if (!overlay) return;
@@ -851,6 +852,34 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof subscribeRoomChat === 'function') {
       subscribeRoomChat(cleanRoom);
     }
+
+    // 4.2.3: show native background presence ("on YouTube") on each tile.
+    if (window.FirebaseSync && typeof window.FirebaseSync.listenToNativePresence === 'function') {
+      if (unsubscribeNativePresence) unsubscribeNativePresence();
+      unsubscribeNativePresence = window.FirebaseSync.listenToNativePresence(cleanRoom, (items) => {
+        const nowTs = Date.now();
+        (items || []).forEach((p) => {
+          if (!p || !p.peerId) return;
+          const tile = document.getElementById('tile-' + p.peerId);
+          const badge = tile ? tile.querySelector('.study-app-badge') : null;
+          if (!badge) return;
+          const updatedAt = Number(p.updatedAt || 0);
+          const expiresAt = Number(p.expiresAt || 0);
+          if (expiresAt ? expiresAt < nowTs : (nowTs - updatedAt > 120000)) {
+            badge.classList.add('hidden');
+            return;
+          }
+          if (p.status === 'IN_ROOM') {
+            badge.textContent = '🟢 In room';
+          } else if (p.status === 'STUDYING') {
+            badge.textContent = `📺 ${p.appLabel || 'Studying'}`;
+          } else {
+            badge.textContent = `📱 ${p.appLabel || 'Away'}`;
+          }
+          badge.classList.remove('hidden');
+        });
+      });
+    }
   }
 
   // Leave Room Handlers (Header & Dock) + Shareable Session Recap ("Flex Card")
@@ -987,6 +1016,10 @@ document.addEventListener('DOMContentLoaded', () => {
           localStorage.removeItem('lockedin_timer_state');
           localStorage.removeItem('lockedin_timer_deadline');
           if (typeof cleanupRoomChat === 'function') cleanupRoomChat();
+          if (unsubscribeNativePresence) {
+            unsubscribeNativePresence();
+            unsubscribeNativePresence = null;
+          }
           window.WebRTCRoom.leaveStudyRoom();
           const lby = document.getElementById('lobby-view');
           if (lby) {

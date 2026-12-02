@@ -658,6 +658,29 @@ class FirebaseManager {
     };
   }
 
+  // 4.2.3: native background presence (connected / studying on YouTube).
+  listenToNativePresence(roomId, callback) {
+    if (!roomId || !this.isConfigured || !this.db) return () => {};
+    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    let innerUnsub = null;
+    let cancelled = false;
+    const attach = () => {
+      if (cancelled || innerUnsub || !this.auth?.currentUser) return;
+      innerUnsub = this.db.collection('native_presence')
+        .where('roomId', '==', cleanRoom)
+        .onSnapshot((snapshot) => {
+          const items = [];
+          snapshot.forEach((doc) => items.push({ id: doc.id, ...doc.data() }));
+          callback(items);
+        }, (err) => {
+          console.warn('[Firebase] listenToNativePresence error:', err);
+        });
+    };
+    this.waitForAuth().then(() => attach());
+    this.onAuth((user) => { if (user) attach(); });
+    return () => { cancelled = true; if (innerUnsub) innerUnsub(); innerUnsub = null; };
+  }
+
   // Instant get() fetch for manual refresh button
   async getActiveRoomsOnce() {
     await this.ensureAuth();

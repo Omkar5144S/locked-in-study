@@ -21,6 +21,9 @@ public final class FocusConfigStore {
     private static final String KEY_END_EPOCH = "session_end_epoch_ms";
     private static final String KEY_SNOOZE_UNTIL = "snooze_until_epoch_ms";
     private static final String KEY_ALLOWLIST = "allowlist_csv";
+    private static final String KEY_PRESENCE_ROOM = "presence_room";
+    private static final String KEY_PRESENCE_PEER = "presence_peer";
+    private static final String KEY_PRESENCE_NAME = "presence_name";
 
     private static final Set<String> PROTECTED_PACKAGES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "app.omkar.lockedin",
@@ -118,6 +121,40 @@ public final class FocusConfigStore {
                 .putLong(KEY_END_EPOCH, 0L)
                 .putLong(KEY_SNOOZE_UNTIL, 0L)
                 .apply();
+    }
+
+    public static void setPresenceTarget(Context ctx, String roomId, String peerId, String displayName) {
+        prefs(ctx).edit()
+                .putString(KEY_PRESENCE_ROOM, roomId == null ? "" : roomId.trim())
+                .putString(KEY_PRESENCE_PEER, peerId == null ? "" : peerId.trim())
+                .putString(KEY_PRESENCE_NAME, displayName == null ? "" : displayName.trim())
+                .apply();
+    }
+
+    public static void clearPresenceTarget(Context ctx) {
+        prefs(ctx).edit()
+                .remove(KEY_PRESENCE_ROOM)
+                .remove(KEY_PRESENCE_PEER)
+                .remove(KEY_PRESENCE_NAME)
+                .apply();
+    }
+
+    public static String getPresenceRoom(Context ctx) {
+        return prefs(ctx).getString(KEY_PRESENCE_ROOM, "");
+    }
+
+    public static String getPresencePeer(Context ctx) {
+        return prefs(ctx).getString(KEY_PRESENCE_PEER, "");
+    }
+
+    public static String getPresenceName(Context ctx) {
+        return prefs(ctx).getString(KEY_PRESENCE_NAME, "");
+    }
+
+    public static boolean hasPresenceTarget(Context ctx) {
+        String room = getPresenceRoom(ctx);
+        String peer = getPresencePeer(ctx);
+        return room != null && peer != null && !room.isEmpty() && !peer.isEmpty();
     }
 
     public static void snooze(Context ctx, long durationMs) {

@@ -1,0 +1,138 @@
+package app.omkar.lockedin;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONObject;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Minimal Firebase Auth helper for the native presence heartbeat.
+ *
+ * It signs in as a separate anonymous Firebase user owned by the APK, refreshes
+ * its own short-lived token, and never logs or stores credentials in source.
+ * The public Firebase Web API key is supplied by the web app at runtime.
+ */
+public final class PresenceAuth {
+    private static final String PREFS = "lockedin_presence_prefs";
+    private static final String KEY_API = "api_key";
+    private static final String KEY_UID = "uid";
+    private static final String KEY_ID_TOKEN = "id_token";
+    private static final String KEY_REFRESH_TOKEN = "refresh_token";
+    private static final String KEY_EXPIRES_AT = "expires_at_ms";
+
+    private PresenceAuth() {}
+
+    private static SharedPreferences prefs(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public static void configure(Context ctx, String apiKey) {
+        if (apiKey == null || apiKey.trim().isEmpty()) return;
+        prefs(ctx).edit().putString(KEY_API, apiKey.trim()).apply();
+    }
+
+    public static synchronized String getIdToken(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        String apiKey = p.getString(KEY_API, "");
+        if (apiKey == null || apiKey.isEmpty()) return null;
+
+        long now = System.currentTimeMillis();
+        String token = p.getString(KEY_ID_TOKEN, "");
+        long expiresAt = p.getLong(KEY_EXPIRES_AT, 0L);
+        if (token != null && !token.isEmpty() && expiresAt > now + 60_000L) {
+            return token;
+        }
+
+        String refresh = p.getString(KEY_REFRESH_TOKEN, "");
+        JSONObject result;
+        if (refresh != null && !refresh.isEmpty()) {
+            result = postForm(
+                    "https://securetoken.googleapis.com/v1/token?key=" + apiKey,
+                    "grant_type=refresh_token&refresh_token=" + refresh
+            );
+        } else {
+            result = postJson(
+                    "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + apiKey,
+                    "{\"returnSecureToken\":true}"
+            );
+        }
+        if (result == null) return null;
+
+        String newToken = result.optString("idToken", "");
+        String newRefresh = result.optString("refreshToken", "");
+        String uid = result.optString("localId", result.optString("user_id", ""));
+        long expiresIn = parseExpiresIn(result);
+        if (newToken.isEmpty() || uid.isEmpty()) return null;
+
+        p.edit()
+                .putString(KEY_UID, uid)
+                .putString(KEY_ID_TOKEN, newToken)
+                .putString(KEY_REFRESH_TOKEN, newRefresh.isEmpty() ? refresh : newRefresh)
+                .putLong(KEY_EXPIRES_AT, now + expiresIn)
+                .apply();
+        return newToken;
+    }
+
+    public static String getUid(Context ctx) {
+        String uid = prefs(ctx).getString(KEY_UID, "");
+        return uid == null ? "" : uid;
+    }
+
+    public static String getApiKey(Context ctx) {
+        String key = prefs(ctx).getString(KEY_API, "");
+        return key == null ? "" : key;
+    }
+
+    private static long parseExpiresIn(JSONObject obj) {
+        try {
+            String raw = obj.optString("expiresIn", obj.optString("expires_in", "3600"));
+            return Math.max(300L, Long.parseLong(raw) * 1000L);
+        } catch (Exception e) {
+            return 3600_000L;
+        }
+    }
+
+    private static JSONObject postJson(String urlString, String body) {
+        return post(urlString, body, "application/json");
+    }
+
+    private static JSONObject postForm(String urlString, String body) {
+        return post(urlString, body, "application/x-www-form-urlencoded");
+    }
+
+    private static JSONObject post(String urlString, String body, String contentType) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlString);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", contentType);
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            conn.setFixedLengthStreamingMode(bytes.length);
+            OutputStream os = conn.getOutputStream();
+            os.write(bytes);
+            os.close();
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            java.io.InputStream is = conn.getInputStream();
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+            is.close();
+            return new JSONObject(bos.toString("UTF-8"));
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+}

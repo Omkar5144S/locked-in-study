@@ -190,6 +190,7 @@ class StudyTimerManager {
         seconds: this.secondsLeft,
         allowlist: typeof native.getAllowlist === 'function' ? native.getAllowlist() : undefined
       });
+      if (typeof native.startPresence === 'function') native.startPresence();
     } catch (e) {}
   }
 
@@ -224,8 +225,11 @@ class StudyTimerManager {
     this.deadlineEpoch = 0;
     this.persistSnapshot();
     this.stopAutoFocusMusic(600);
-    if (window.LockedInNative && typeof window.LockedInNative.stopFocusSession === 'function') {
-      try { window.LockedInNative.stopFocusSession(); } catch (e) {}
+    if (window.LockedInNative) {
+      try {
+        if (typeof window.LockedInNative.stopFocusSession === 'function') window.LockedInNative.stopFocusSession();
+        if (typeof window.LockedInNative.stopPresence === 'function') window.LockedInNative.stopPresence();
+      } catch (e) {}
     }
     try {
       const saved = JSON.parse(localStorage.getItem('lockedin_resume_session') || 'null');
@@ -364,8 +368,11 @@ class StudyTimerManager {
 
       // Transition to Break Mode
       this.stopAutoFocusMusic(900);
-      if (window.LockedInNative && typeof window.LockedInNative.stopFocusSession === 'function') {
-        try { window.LockedInNative.stopFocusSession(); } catch (e) {}
+      if (window.LockedInNative) {
+        try {
+          if (typeof window.LockedInNative.stopFocusSession === 'function') window.LockedInNative.stopFocusSession();
+          if (typeof window.LockedInNative.stopPresence === 'function') window.LockedInNative.stopPresence();
+        } catch (e) {}
       }
       this.mode = 'BREAK';
       this.totalSeconds = this.breakDurationMinutes * 60;

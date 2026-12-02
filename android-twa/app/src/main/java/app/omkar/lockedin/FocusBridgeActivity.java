@@ -56,6 +56,27 @@ public class FocusBridgeActivity extends Activity {
             Intent svc = new Intent(this, FocusMonitorService.class);
             svc.setAction(FocusMonitorService.ACTION_STOP);
             startService(svc);
+        } else if ("/presence-start".equals(path)) {
+            PresenceAuth.configure(this, uri.getQueryParameter("key"));
+            FocusConfigStore.setPresenceTarget(
+                    this,
+                    uri.getQueryParameter("room"),
+                    uri.getQueryParameter("peer"),
+                    uri.getQueryParameter("name")
+            );
+            Intent svc = new Intent(this, FocusMonitorService.class);
+            svc.setAction(FocusMonitorService.ACTION_START);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(svc);
+            } else {
+                startService(svc);
+            }
+        } else if ("/presence-stop".equals(path)) {
+            FocusConfigStore.clearPresenceTarget(this);
+            PresenceReporter.clear(this);
+            Intent svc = new Intent(this, FocusMonitorService.class);
+            svc.setAction(FocusMonitorService.ACTION_STOP);
+            startService(svc);
         } else if ("/allowlist".equals(path)) {
             String pkgs = uri.getQueryParameter("packages");
             FocusConfigStore.setAllowlistJson(this, pkgs);

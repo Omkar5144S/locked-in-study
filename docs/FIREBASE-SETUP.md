@@ -10,7 +10,7 @@ LOCKED-IN works locally even if Firebase rules are not published, but the consol
 3. Paste it into the Firebase Console rule editor, replacing the old text.
 4. Click **Publish**.
 
-The important rule for the community practice bank is already in that file:
+The important rules for the community practice bank are already in that file:
 
 ```text
 match /pyq_bank/{pyqId} {
@@ -18,9 +18,19 @@ match /pyq_bank/{pyqId} {
   allow create: if isAuthenticated() && isValidPyq(request.resource.data);
   allow update, delete: if false;
 }
+
+// 4.2.3 live background presence
+match /native_presence/{uid} {
+  allow read: if isAuthenticated();
+  allow create, update, delete: if isAuthenticated() && request.auth.uid == uid;
+}
 ```
 
-After publishing, refresh the site. The warning disappears and community questions sync.
+Also make sure `rooms/{roomId}/participants` allows `lastHeartbeat` and `nowPlaying`
+in `isValidParticipant()` — the web app writes both fields.
+
+After publishing, refresh the site. The warning disappears, community questions sync,
+and roommates can see live "on YouTube" presence.
 
 ## Note
 

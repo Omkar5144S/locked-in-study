@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.Process;
 import android.provider.Settings;
 import java.util.Set;
@@ -34,6 +35,7 @@ public class FocusMonitorService extends Service {
     private static final long NUDGE_COOLDOWN_MS = 15000L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock presenceWakeLock;
     private long lastNudgeEpochMs = 0L;
     private boolean polling = false;
     private static volatile Set<String> activeAllowlistCache = null;
@@ -51,6 +53,7 @@ public class FocusMonitorService extends Service {
                 return;
             }
             checkForegroundApp();
+            reportPresence();
             handler.postDelayed(this, POLL_INTERVAL_MS);
         }
     };
@@ -64,6 +67,7 @@ public class FocusMonitorService extends Service {
             return START_NOT_STICKY;
         }
 
+        acquirePresenceWakeLock();
         ensureNotificationChannel();
         Notification notification = buildNotification();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -77,6 +81,7 @@ public class FocusMonitorService extends Service {
             polling = true;
             handler.post(pollTask);
         }
+        reportPresence();
         return START_STICKY;
     }
 
@@ -84,12 +89,45 @@ public class FocusMonitorService extends Service {
         polling = false;
         activeAllowlistCache = null;
         handler.removeCallbacks(pollTask);
+        FocusConfigStore.clearPresenceTarget(this);
+        PresenceReporter.clear(this);
+        releasePresenceWakeLock();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE);
         } else {
             stopForeground(true);
         }
         stopSelf();
+    }
+
+    private void reportPresence() {
+        if (!FocusConfigStore.hasPresenceTarget(this)) return;
+        acquirePresenceWakeLock();
+        String pkg = queryRecentForegroundPackage();
+        if (pkg == null || pkg.isEmpty()) return;
+        PresenceReporter.reportThrottled(this, pkg, resolveAppLabel(pkg));
+    }
+
+    private void acquirePresenceWakeLock() {
+        try {
+            if (presenceWakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    presenceWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lockedin:presence");
+                    presenceWakeLock.setReferenceCounted(false);
+                }
+            }
+            if (presenceWakeLock != null && !presenceWakeLock.isHeld()) {
+                presenceWakeLock.acquire(10 * 60 * 1000L);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void releasePresenceWakeLock() {
+        try {
+            if (presenceWakeLock != null && presenceWakeLock.isHeld()) presenceWakeLock.release();
+        } catch (Exception ignored) {}
+        presenceWakeLock = null;
     }
 
     private void checkForegroundApp() {
@@ -198,6 +236,7 @@ public class FocusMonitorService extends Service {
     public void onDestroy() {
         polling = false;
         handler.removeCallbacks(pollTask);
+        releasePresenceWakeLock();
         super.onDestroy();
     }
 

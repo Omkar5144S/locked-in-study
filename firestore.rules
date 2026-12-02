@@ -318,8 +318,8 @@ service cloud.firestore {
     function isValidParticipant(data) {
       let allowedFields = [
         'peerId', 'callSign', 'displayName', 'userId', 'cameraMode',
-        'joinedAt', 'lastSeen', 'isVerified', 'status', 'isHandRaised',
-        'shameReason', 'timerRemaining'
+        'joinedAt', 'lastSeen', 'lastHeartbeat', 'nowPlaying', 'isVerified',
+        'status', 'isHandRaised', 'shameReason', 'timerRemaining'
       ];
 
       return data.keys().hasOnly(allowedFields) &&
@@ -330,6 +330,8 @@ service cloud.firestore {
         (!('cameraMode' in data) || (data.cameraMode is string && data.cameraMode.size() <= 50)) &&
         (data.joinedAt is timestamp || data.joinedAt is number) &&
         (data.lastSeen is timestamp || data.lastSeen is number) &&
+        (!('lastHeartbeat' in data) || (data.lastHeartbeat is timestamp || data.lastHeartbeat is number)) &&
+        (!('nowPlaying' in data) || (data.nowPlaying is string && data.nowPlaying.size() <= 80)) &&
         (!('isVerified' in data) || data.isVerified is bool) &&
         (!('status' in data) || (data.status is string && data.status.size() >= 1 && data.status.size() <= 30)) &&
         (!('isHandRaised' in data) || data.isHandRaised is bool) &&
@@ -696,6 +698,14 @@ service cloud.firestore {
 
       // Only trusted system admin or Cloud Functions can update aggregate leaderboard records
       allow write: if isAdmin();
+    }
+
+    // 6a. Native background presence (4.2.3): one doc per APK-owned anonymous user.
+    // Web roommates read this to show "connected / studying on YouTube" while the
+    // app is in the background. Only app labels are stored, never screen content.
+    match /native_presence/{uid} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && request.auth.uid == uid;
     }
 
     // 6. PYQ Bank collection: Publicly readable previous-year / practice questions

@@ -239,6 +239,33 @@
       return dispatchDeepLink('lockedin://focus/stop');
     },
 
+    // 4.2.3: native presence heartbeat, so roommates can see
+    // "connected / studying on YouTube" while LOCKED-IN is backgrounded.
+    startPresence(info = {}) {
+      if (!isAndroidDevice() && !window.AndroidFocusBridge) return false;
+      const cfg = (window.FirebaseSync && typeof window.FirebaseSync.getSavedConfig === 'function')
+        ? window.FirebaseSync.getSavedConfig() : null;
+      const apiKey = cfg && cfg.apiKey ? String(cfg.apiKey) : '';
+      const room = String(info.roomId || (window.WebRTCRoom && window.WebRTCRoom.roomId) || '')
+        .trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+      const peer = String(info.peerId || (window.WebRTCRoom && window.WebRTCRoom.peerId) || '')
+        .trim().slice(0, 100);
+      const name = String(info.displayName || localStorage.getItem('lockedin_display_name') || 'Scholar')
+        .trim().slice(0, 50);
+      if (!room || !peer || !apiKey) return false;
+      return dispatchDeepLink(
+        'lockedin://focus/presence-start?room=' + encodeURIComponent(room) +
+        '&peer=' + encodeURIComponent(peer) +
+        '&name=' + encodeURIComponent(name) +
+        '&key=' + encodeURIComponent(apiKey)
+      );
+    },
+
+    stopPresence() {
+      if (!isAndroidDevice() && !window.AndroidFocusBridge) return false;
+      return dispatchDeepLink('lockedin://focus/presence-stop');
+    },
+
     setAllowlist(json, options = {}) {
       let list = [];
       try {
