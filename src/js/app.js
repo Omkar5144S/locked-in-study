@@ -116,7 +116,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const inviteRoomName = document.getElementById('invite-room-name');
     const acceptInviteBtn = document.getElementById('btn-accept-invite');
     const declineInviteBtn = document.getElementById('btn-decline-invite');
-    const cleanRoomParam = roomParam.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const cleanRoomParam = window.normalizeRoomCode
+      ? window.normalizeRoomCode(roomParam, '')
+      : roomParam.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
 
     if (inviteBanner && inviteRoomName) {
       inviteBanner.classList.remove('hidden');
@@ -160,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isAndroid && activeFlag && savedRoomId && (restoredTimer || savedTimerState === 'FOCUS' || savedTimerState === 'BREAK')) {
         (async () => {
           try {
-            await startStudySession(savedRoomId, !!savedSession?.isPrivate, savedSession?.passcode || null);
+            await startStudySession(savedRoomId, !!savedSession?.isPrivate, null);
             if (!restoredTimer && window.StudyTimer) {
               // Legacy fallback for sessions saved by older builds.
               window.StudyTimer.pauseTimer(true);
@@ -200,7 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
           resumeBanner.classList.remove('hidden');
           resumeBtn?.addEventListener('click', async () => {
             resumeBanner.classList.add('hidden');
-            await startStudySession(savedSession.roomId, !!savedSession.isPrivate, savedSession.passcode || null);
+            await startStudySession(savedSession.roomId, !!savedSession.isPrivate, null);
             if (window.StudyTimer && savedSession.secondsLeft > 0) {
               window.StudyTimer.pauseTimer(true);
               window.StudyTimer.mode = savedSession.timerMode || 'FOCUS';
@@ -758,6 +760,12 @@ document.addEventListener('DOMContentLoaded', () => {
           isPrivate: !!passcode,
           passcode
         });
+        const confirmed = window.FirebaseSync.getRoomInfo
+          ? await window.FirebaseSync.getRoomInfo(cleanId)
+          : { exists: await window.FirebaseSync.roomExists(cleanId) };
+        if (!confirmed || !confirmed.exists) {
+          throw new Error('Room could not be confirmed in Firestore.');
+        }
 
         showToast(`🚀 Room ${cleanId} launched!`);
         await startStudySession(cleanId, !!passcode, passcode || null);
@@ -796,12 +804,12 @@ document.addEventListener('DOMContentLoaded', () => {
       : (roomId ? String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) : 'MAIN-STUDY-HALL');
     if (window.WebRTCRoom && window.WebRTCRoom.roomId === cleanRoom) return;
     if (window.WebRTCRoom && window.WebRTCRoom.roomId && window.WebRTCRoom.roomId !== cleanRoom) {
-      // Switching rooms: leave the old one first so you actually join the new code.
-      window.WebRTCRoom.leaveStudyRoom();
+      // Switching rooms: await leaving the old one first so presence/listeners clean up before joining the new code.
       if (unsubscribeNativePresence) {
         unsubscribeNativePresence();
         unsubscribeNativePresence = null;
       }
+      await window.WebRTCRoom.leaveStudyRoom();
     }
     isJoiningSession = true;
     const displayName = (displayNameInput.value || '').trim() || 'FocusScholar';
@@ -844,6 +852,12 @@ document.addEventListener('DOMContentLoaded', () => {
           roomInfo = window.FirebaseSync.getRoomInfo
             ? await window.FirebaseSync.getRoomInfo(cleanRoom)
             : { exists: await window.FirebaseSync.roomExists(cleanRoom), isPrivate };
+          if (!roomInfo.exists) {
+            await new Promise((r) => setTimeout(r, 300));
+            roomInfo = window.FirebaseSync.getRoomInfo
+              ? await window.FirebaseSync.getRoomInfo(cleanRoom)
+              : { exists: await window.FirebaseSync.roomExists(cleanRoom), isPrivate };
+          }
         } catch (err) {
           const info = window.RoomHealth?.recordError('room-sync', err);
           showToast(info?.needsRulesPublish
@@ -857,6 +871,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (roomInfo.isPrivate || isPrivate) {
           if (!passcode) {
+            setRoomMode('private');
+            if (privateRoomInput) privateRoomInput.value = cleanRoom;
             showToast('🔑 This room is private. Enter the room passcode to join.', 4500);
             if (privatePasscodeInput) privatePasscodeInput.focus();
             return;
@@ -882,14 +898,18 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const joined = await window.WebRTCRoom.joinStudyRoom(cleanRoom, isPrivate, passcode);
         if (!joined) {
-          showToast(`⚠️ Could not join room ${cleanRoom}. It may have been left or a join is already in progress.`, 5000);
-          window.WebRTCRoom.leaveStudyRoom();
+          showToast(`⚠️ Could not join room ${cleanRoom} (already joining or leaving).`, 5000);
+          await window.WebRTCRoom.leaveStudyRoom();
           return;
         }
       } catch (joinErr) {
         console.error('[App] Failed to join cloud study room:', joinErr);
-        showToast('❌ ' + (joinErr.message || 'Could not join study room in Cloud Firestore.'), 5000);
-        window.WebRTCRoom.leaveStudyRoom();
+        const errInfo = window.RoomHealth?.recordError('participant-write', joinErr);
+        const msg = errInfo?.needsRulesPublish
+          ? '☁️ Cloud sync is blocked (permission-denied) — publish the Firestore rules.'
+          : (errInfo?.userMessage || joinErr?.message || 'Participant write failed.');
+        showToast(`❌ ${msg}`, 5000);
+        await window.WebRTCRoom.leaveStudyRoom();
         return;
       }
 
@@ -936,7 +956,6 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem('lockedin_resume_session', JSON.stringify({
         roomId: cleanRoom,
         isPrivate: !!isPrivate,
-        passcode: passcode || null,
         timerMode: window.StudyTimer?.mode || 'FOCUS',
         secondsLeft: window.StudyTimer?.secondsLeft || 25 * 60,
         ts: Date.now()
@@ -1135,7 +1154,7 @@ document.addEventListener('DOMContentLoaded', () => {
             unsubscribeNativePresence();
             unsubscribeNativePresence = null;
           }
-          window.WebRTCRoom.leaveStudyRoom();
+          await window.WebRTCRoom.leaveStudyRoom();
           const lby = document.getElementById('lobby-view');
           if (lby) {
             lby.classList.remove('view-transition-in');
@@ -1155,7 +1174,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnMobCopyCode = document.getElementById('btn-mobile-copy-code');
   if (btnCopyRoomCode) {
     btnCopyRoomCode.addEventListener('click', () => {
-      const code = window.WebRTCRoom.roomId || 'STUDY-101';
+      const code = window.WebRTCRoom.roomId || 'MAIN-STUDY-HALL';
       navigator.clipboard.writeText(code).then(() => {
         showToast('📋 Room Code copied: ' + code);
       }).catch(() => {
@@ -1170,7 +1189,7 @@ document.addEventListener('DOMContentLoaded', () => {
   btnMobCopyLink?.addEventListener('click', () => btnCopyRoomLink?.click());
   if (btnCopyRoomLink) {
     btnCopyRoomLink.addEventListener('click', async () => {
-      const code = window.WebRTCRoom.roomId || 'STUDY-101';
+      const code = window.WebRTCRoom.roomId || 'MAIN-STUDY-HALL';
       const inviteUrl = `https://omkar5144s.github.io/locked-in-study/?room=${encodeURIComponent(code)}`;
 
       if (navigator.share) {
@@ -1197,7 +1216,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const copyLinkBtn = document.getElementById('btn-copy-invite');
   if (copyLinkBtn) {
     copyLinkBtn.addEventListener('click', () => {
-      const currentRoom = window.WebRTCRoom.roomId || 'STUDY-101';
+      const currentRoom = window.WebRTCRoom.roomId || 'MAIN-STUDY-HALL';
       const isPrivate = window.WebRTCRoom.isPrivate;
       const passcode = window.WebRTCRoom.passcode;
 

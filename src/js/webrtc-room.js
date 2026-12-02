@@ -307,19 +307,19 @@ class WebRTCRoomManager {
   // =========================================================
 
   async joinStudyRoom(requestedRoomId, isPrivate = false, passcode = null) {
-    if (this._isJoining || this.roomId) {
-      console.warn('[WebRTC] Join already in progress or active; ignoring duplicate tap.');
+    if (this._isJoining || this._isLeaving || this.roomId) {
+      console.warn('[WebRTC] Join already in progress, leaving, or active; ignoring duplicate tap.');
       return false;
+    }
+    const cleanRoom = window.normalizeRoomCode
+      ? window.normalizeRoomCode(requestedRoomId, '')
+      : String(requestedRoomId || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    if (!cleanRoom) {
+      throw new Error('Missing or invalid room code.');
     }
     this._isJoining = true;
 
     try {
-      // Clean, uppercase 6+ char code
-      const rawCode = requestedRoomId || 'MAIN-STUDY-HALL';
-      const cleanRoom = window.normalizeRoomCode
-        ? window.normalizeRoomCode(rawCode, 'STUDY-101')
-        : (String(rawCode).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) || 'STUDY-101');
-      
       this.roomId = cleanRoom;
       this.cleanRoom = cleanRoom;
       this.isPrivate = isPrivate;
@@ -342,13 +342,21 @@ class WebRTCRoomManager {
     this.updateLocalAvatarDisplay(callSign);
     const isVerified = !!(window.FirebaseSync?.currentUser && !window.FirebaseSync.currentUser.isAnonymous && window.FirebaseSync.currentUser.isVerified);
 
-    // 1. Write Presence to rooms/{roomId}/participants/{peerId}
-    await window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, {
+    // 1. Write Presence to rooms/{roomId}/participants/{peerId} (brief 1x retry on transient error)
+    const presencePayload = {
       callSign: callSign,
       displayName: callSign,
       cameraMode: this.isDualFeedActive ? 'dual' : 'single',
       isVerified: isVerified
-    });
+    };
+    try {
+      await window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, presencePayload);
+    } catch (firstErr) {
+      const msg = String(firstErr?.code || firstErr?.message || '');
+      if (/permission/i.test(msg)) throw firstErr;
+      await new Promise((r) => setTimeout(r, 300));
+      await window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, presencePayload);
+    }
 
     // 2. Start 20s Room & Participant Heartbeat Ping
     if (this.pingInterval) clearInterval(this.pingInterval);
@@ -358,21 +366,18 @@ class WebRTCRoomManager {
     }, 20000);
     await window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL');
 
-    // Clean up presence if browser tab closes abruptly
+    // Clean up own participant presence if browser tab actually unloads (never on beforeunload/deep-link)
     if (this._unloadHandler) {
       window.removeEventListener('pagehide', this._unloadHandler);
-      window.removeEventListener('beforeunload', this._unloadHandler);
     }
-    this._unloadHandler = () => {
+    this._unloadHandler = (ev) => {
+      if (ev && ev.persisted) return;
+      if (Date.now() - (window.__LOCKEDIN_DEEPLINK_AT__ || 0) < 1500) return;
       if (this.roomId && this.peerId) {
-        window.FirebaseSync.removeParticipantPresence(this.roomId, this.peerId, this.peers.size === 0);
-        if (this.peers.size === 0 && this.roomId !== 'MAIN-STUDY-HALL') {
-          window.FirebaseSync.pingRoom(this.roomId, 0);
-        }
+        window.FirebaseSync.removeParticipantPresence(this.roomId, this.peerId, false);
       }
     };
     window.addEventListener('pagehide', this._unloadHandler);
-    window.addEventListener('beforeunload', this._unloadHandler);
 
     // 3. Listen to Participants & Negotiate Peer-Pairs
     this.unsubscribeParticipants = window.FirebaseSync.listenToParticipants(this.roomId, (participants) => {
@@ -1788,8 +1793,10 @@ class WebRTCRoomManager {
     }
   }
 
-  leaveStudyRoom() {
+  async leaveStudyRoom() {
     console.log('[WebRTC] Leaving study room:', this.roomId);
+    this._isLeaving = true;
+    this._isJoining = false;
     this.releaseWakeLock();
     this.stopAdaptiveQualityMonitor();
     this.stopVideoFilterLoop();
@@ -1814,22 +1821,16 @@ class WebRTCRoomManager {
     // Clean up Firestore presence & update room activeCount if empty
     if (this._unloadHandler) {
       window.removeEventListener('pagehide', this._unloadHandler);
-      window.removeEventListener('beforeunload', this._unloadHandler);
       this._unloadHandler = null;
     }
     const oldRoomId = this.roomId;
     const oldPeerId = this.peerId;
     const wasEmpty = this.peers.size === 0;
+    const pairIds = Array.from(this.peers.values()).map((p) => p.connectionId).filter(Boolean);
     this.roomId = null;
     this.cleanRoom = null;
     this.isPrivate = false;
     this.passcode = null;
-    if (oldRoomId && oldPeerId) {
-      window.FirebaseSync.removeParticipantPresence(oldRoomId, oldPeerId, wasEmpty);
-      if (wasEmpty && oldRoomId !== 'MAIN-STUDY-HALL') {
-        window.FirebaseSync.pingRoom(oldRoomId, 0);
-      }
-    }
 
     // Stop tracks (including rawCamStream & liveMicTrack)
     if (this._liveMicTrack) {
@@ -1890,6 +1891,31 @@ class WebRTCRoomManager {
     const lobbyView = document.getElementById('lobby-view');
     if (studyView) studyView.classList.add('hidden');
     if (lobbyView) lobbyView.classList.remove('hidden');
+
+    if (window.LockedInNative?.stopFocusSession) {
+      try { window.LockedInNative.stopFocusSession(); } catch (e) {}
+    }
+
+    try {
+      const cleanups = [];
+      if (oldRoomId && oldPeerId && window.FirebaseSync) {
+        cleanups.push(window.FirebaseSync.removeParticipantPresence(oldRoomId, oldPeerId, wasEmpty));
+        pairIds.forEach((pairId) => {
+          if (window.FirebaseSync.cleanupConnection) {
+            cleanups.push(window.FirebaseSync.cleanupConnection(oldRoomId, pairId));
+          }
+        });
+        if (wasEmpty && oldRoomId !== 'MAIN-STUDY-HALL') {
+          cleanups.push(window.FirebaseSync.pingRoom(oldRoomId, 0, false));
+        }
+      }
+      if (window.FirebaseSync?.clearOwnNativePresence) {
+        cleanups.push(window.FirebaseSync.clearOwnNativePresence());
+      }
+      await Promise.allSettled(cleanups);
+    } finally {
+      this._isLeaving = false;
+    }
   }
 
   escapeHtml(str) {

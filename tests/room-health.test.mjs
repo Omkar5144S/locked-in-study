@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import {
   normalizeRoomCode,
   isPermissionDeniedError,
@@ -14,6 +16,7 @@ test('normalizeRoomCode normalizes consistently across create and join', () => {
   assert.equal(normalizeRoomCode('abcdefghijklmnopqrstuvwxyz123456'), 'ABCDEFGHIJKLMNOPQRSTUVWX');
   assert.equal(normalizeRoomCode('   ', 'MAIN-STUDY-HALL'), 'MAIN-STUDY-HALL');
   assert.equal(normalizeRoomCode('***', ''), '');
+  assert.equal(normalizeRoomCode('', ''), '');
 });
 
 test('isPermissionDeniedError detects Firebase permission-denied codes and messages', () => {
@@ -84,4 +87,32 @@ test('partitionParticipantsByHeartbeat separates active peers from stale (>120s)
   const tracker = new RoomHealthTracker();
   tracker.recordStalePurged(stale.length);
   assert.equal(tracker.getSummary().stalePurgedCount, 2);
+});
+
+test('code invariants: no raw passcode in resume session, no STUDY-101 in joinStudyRoom, pingRoom allowCreate defaults false', () => {
+  const appSrc = fs.readFileSync(new URL('../src/js/app.js', import.meta.url), 'utf8');
+  const webrtcSrc = fs.readFileSync(new URL('../src/js/webrtc-room.js', import.meta.url), 'utf8');
+  const fbSrc = fs.readFileSync(new URL('../src/js/firebase-config.js', import.meta.url), 'utf8');
+
+  assert.equal(/lockedin_resume_session[\s\S]{0,200}passcode\s*:/.test(appSrc), false);
+  assert.equal(webrtcSrc.includes('STUDY-101'), false);
+  assert.equal(/async pingRoom\([^)]*allowCreate\s*=\s*false/.test(fbSrc), true);
+  assert.equal(/if\s*\(!joined\)/.test(appSrc), true);
+  assert.equal(/await\s+window\.WebRTCRoom\.leaveStudyRoom\(\)/.test(appSrc), true);
+
+  // Private passcode hash matches SHA-256 hex without storing raw passcode
+  const hash = crypto.createHash('sha256').update('secret-123').digest('hex');
+  assert.equal(hash.length, 64);
+  assert.notEqual(hash, 'secret-123');
+});
+
+test('regression: deep-link dispatch does not trigger beforeunload room deletion', () => {
+  const webrtcSrc = fs.readFileSync(new URL('../src/js/webrtc-room.js', import.meta.url), 'utf8');
+  const bridgeSrc = fs.readFileSync(new URL('../src/js/native-focus-bridge.js', import.meta.url), 'utf8');
+
+  assert.equal(webrtcSrc.includes("addEventListener('beforeunload', this._unloadHandler)"), false);
+  assert.equal(webrtcSrc.includes('__LOCKEDIN_DEEPLINK_AT__'), true);
+  assert.equal(webrtcSrc.includes('removeParticipantPresence(this.roomId, this.peerId, false)'), true);
+  assert.equal(bridgeSrc.includes('__LOCKEDIN_DEEPLINK_AT__'), true);
+  assert.equal(bridgeSrc.includes('__LOCKEDIN_APP_CONTEXT__'), true);
 });

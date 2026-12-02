@@ -182,7 +182,14 @@
 
   function dispatchDeepLink(url) {
     if (!isAndroidDevice()) return false;
+    const inApp = !!(
+      window.__LOCKEDIN_APP_CONTEXT__ ||
+      document.documentElement?.classList?.contains('app-context') ||
+      window.AndroidFocusBridge
+    );
+    if (!inApp) return false;
     try {
+      window.__LOCKEDIN_DEEPLINK_AT__ = Date.now();
       const a = document.createElement('a');
       a.href = url;
       a.style.display = 'none';
@@ -246,8 +253,10 @@
       const cfg = (window.FirebaseSync && typeof window.FirebaseSync.getSavedConfig === 'function')
         ? window.FirebaseSync.getSavedConfig() : null;
       const apiKey = cfg && cfg.apiKey ? String(cfg.apiKey) : '';
-      const room = String(info.roomId || (window.WebRTCRoom && window.WebRTCRoom.roomId) || '')
-        .trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+      const rawRoom = info.roomId || (window.WebRTCRoom && window.WebRTCRoom.roomId) || '';
+      const room = window.normalizeRoomCode
+        ? window.normalizeRoomCode(rawRoom, '')
+        : String(rawRoom).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
       const peer = String(info.peerId || (window.WebRTCRoom && window.WebRTCRoom.peerId) || '')
         .trim().slice(0, 100);
       const name = String(info.displayName || localStorage.getItem('lockedin_display_name') || 'Scholar')

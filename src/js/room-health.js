@@ -3,13 +3,18 @@
  * Pure helpers (testable in Node) + lightweight RoomHealth tracker for UI diagnostics.
  */
 
-export function normalizeRoomCode(rawCode, fallback = 'MAIN-STUDY-HALL') {
+export function normalizeRoomCode(rawCode, fallback = '') {
   const cleaned = String(rawCode ?? '')
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, '')
     .slice(0, 24);
-  return cleaned || fallback;
+  if (cleaned) return cleaned;
+  return String(fallback ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 24);
 }
 
 export function isPermissionDeniedError(err) {
