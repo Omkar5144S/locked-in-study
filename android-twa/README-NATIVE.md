@@ -113,3 +113,8 @@ cd android-twa
 14. Tap `Sync Allowed Apps`: web chips update with native labels.
 15. Enable battery protection: state persists.
 16. Install the new APK over the previous 4.1 build: update installs without uninstall.
+
+## No-Frequent-APK Release Policy
+- **Web-only fixes deploy silently** via GitHub Pages (`main`) — users do not need to reinstall the APK for web/room/timer/UI updates.
+- **Group native changes into rare releases:** Only cut a new GitHub Release when `android-twa/` Java, Manifest, or Gradle config changes.
+- Release builds use `./gradlew assembleRelease` (with R8 safe shrink via `proguard-rules.pro`), the same `app.omkar.lockedin` package ID, monotonic `versionCode`, and the stable GitHub Actions signing key.

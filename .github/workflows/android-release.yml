@@ -59,7 +59,7 @@ jobs:
           cd android-twa
           echo "sdk.dir=$SDK_ROOT" > local.properties
           chmod +x gradlew
-          if ! ./gradlew assembleDebug --no-daemon > gradle.log 2>&1; then
+          if ! ./gradlew assembleRelease --no-daemon > gradle.log 2>&1; then
             ERR_LINE=$(grep -E -A 4 'FAILURE:|What went wrong:|Execution failed|Exception|Error:' gradle.log | head -n 12 | tr '\n' ' ')
             echo "::error::Gradle failed: $ERR_LINE"
             cat gradle.log
@@ -68,7 +68,7 @@ jobs:
 
           VERSION_NAME=$(grep -E 'versionName "' app/build.gradle | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
           APK_NAME="locked-in-${VERSION_NAME}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "../${APK_NAME}"
+          cp app/build/outputs/apk/release/app-release.apk "../${APK_NAME}"
           cd ..
           sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
           # Stable, version-neutral links for the website/buttons:

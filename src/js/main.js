@@ -7,7 +7,8 @@
 import '../styles/main.css';
 import '../i18n/index.js';
 
-// Critical-path core (Auth, Leaderboard, Timer, WebRTC, Tab Guard, Core App)
+// Critical-path core (Room Health, Auth, Leaderboard, Timer, WebRTC, Tab Guard, Core App)
+import './room-health.js';
 import './firebase-config.js';
 import './leaderboard.js';
 import './timer.js';
@@ -31,16 +32,24 @@ function safeImport(loader, featureName) {
 
 function loadSecondaryChunks() {
   return Promise.all([
-    safeImport(() => import('./noise-generator.js'), 'Focus Audio'),
-    safeImport(() => import('./soundboard-admin.js'), 'Soundboard'),
     safeImport(() => import('./growth-features.js'), 'Growth Features'),
     safeImport(() => import('./study-suite.js'), 'Study Suite'),
-    safeImport(() => import('./study-hub.js'), 'Study Hub'),
-    safeImport(() => import('./premium-features.js'), 'Premium Features'),
     safeImport(() => import('./ui-feedback.js'), 'UI Feedback'),
-    safeImport(() => import('./games/brain-gym.js'), 'Brain Gym'),
     safeImport(() => import('./onboarding-tour.js'), 'Quick Tour')
   ]);
+}
+
+let optionalChunksPromise = null;
+function loadOptionalFeatureChunks() {
+  if (optionalChunksPromise) return optionalChunksPromise;
+  optionalChunksPromise = Promise.all([
+    safeImport(() => import('./noise-generator.js'), 'Focus Audio'),
+    safeImport(() => import('./soundboard-admin.js'), 'Soundboard'),
+    safeImport(() => import('./study-hub.js'), 'Study Hub'),
+    safeImport(() => import('./premium-features.js'), 'Premium Features'),
+    safeImport(() => import('./games/brain-gym.js'), 'Brain Gym')
+  ]);
+  return optionalChunksPromise;
 }
 
 // ---- Part D2: Minimal Custom Web Vitals Observer (LCP, FID/INP, CLS, FCP, TTFB) ----
@@ -93,14 +102,19 @@ function loadSecondaryChunks() {
 })();
 
 if ('requestIdleCallback' in window) {
-  window.requestIdleCallback(() => { loadSecondaryChunks(); }, { timeout: 1200 });
+  window.requestIdleCallback(() => { loadSecondaryChunks(); }, { timeout: 1500 });
+  if (!navigator.connection?.saveData) {
+    window.requestIdleCallback(() => { loadOptionalFeatureChunks(); }, { timeout: 6000 });
+  }
 } else {
-  setTimeout(() => { loadSecondaryChunks(); }, 150);
+  setTimeout(() => { loadSecondaryChunks(); }, 200);
+  setTimeout(() => { loadOptionalFeatureChunks(); }, 4000);
 }
 
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#btn-open-noise, #btn-open-syllabus, #btn-open-doubts, #btn-open-settings, #btn-open-breathe, #btn-find-study-buddy, [data-roomtab="brain"]')) {
+  if (e.target.closest('#btn-open-noise, #btn-open-syllabus, #btn-open-doubts, #btn-open-settings, #btn-open-breathe, #btn-find-study-buddy, [data-roomtab="brain"], #btn-join-private, #btn-quick-join-public, #btn-create-host-room')) {
     loadSecondaryChunks();
+    loadOptionalFeatureChunks();
   }
 }, { once: true, passive: true });
 

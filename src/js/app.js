@@ -17,6 +17,60 @@ document.addEventListener('DOMContentLoaded', () => {
   const subjectGoalInput = document.getElementById('input-subject-goal');
   const setupModeRadios = document.getElementsByName('setup-mode');
 
+  // Room Health diagnostic pill + Firestore rules publish banner
+  const rulesBanner = document.getElementById('firestore-rules-banner');
+  const rulesRefreshBtn = document.getElementById('btn-rules-refresh');
+  const rulesDismissBtn = document.getElementById('btn-rules-dismiss');
+  const roomHealthPill = document.getElementById('room-health-pill');
+  let rulesBannerDismissed = false;
+
+  if (rulesRefreshBtn) {
+    rulesRefreshBtn.addEventListener('click', () => window.location.reload());
+  }
+  if (rulesDismissBtn && rulesBanner) {
+    rulesDismissBtn.addEventListener('click', () => {
+      rulesBannerDismissed = true;
+      rulesBanner.classList.add('hidden');
+    });
+  }
+  if (roomHealthPill) {
+    roomHealthPill.addEventListener('click', () => {
+      const s = window.RoomHealth?.getSummary?.();
+      if (s && typeof showToast === 'function') {
+        showToast(`${s.label}: ${s.detail}`, 4200);
+      }
+    });
+  }
+  if (window.RoomHealth && typeof window.RoomHealth.subscribe === 'function') {
+    window.RoomHealth.subscribe((summary) => {
+      if (rulesBanner && !rulesBannerDismissed) {
+        rulesBanner.classList.toggle('hidden', !summary.rulesPublishNeeded);
+      }
+      if (roomHealthPill) {
+        const inRoom = !document.getElementById('study-room-view')?.classList.contains('hidden');
+        const showPill = inRoom || summary.status !== 'healthy';
+        roomHealthPill.classList.toggle('hidden', !showPill);
+        if (summary.status === 'blocked') {
+          roomHealthPill.textContent = `🔴 ${summary.label}`;
+          roomHealthPill.style.background = 'rgba(255,69,58,0.16)';
+          roomHealthPill.style.color = '#ff453a';
+          roomHealthPill.style.borderColor = 'rgba(255,69,58,0.4)';
+        } else if (summary.status === 'warning') {
+          roomHealthPill.textContent = `🟡 ${summary.label}`;
+          roomHealthPill.style.background = 'rgba(255,159,10,0.16)';
+          roomHealthPill.style.color = '#ffd60a';
+          roomHealthPill.style.borderColor = 'rgba(255,159,10,0.4)';
+        } else {
+          roomHealthPill.textContent = `🟢 ${summary.label}`;
+          roomHealthPill.style.background = 'rgba(48,209,88,0.14)';
+          roomHealthPill.style.color = '#30d158';
+          roomHealthPill.style.borderColor = 'rgba(48,209,88,0.35)';
+        }
+        roomHealthPill.title = summary.detail;
+      }
+    });
+  }
+
   // Load saved profile
   if (displayNameInput) {
     displayNameInput.value = localStorage.getItem('lockedin_display_name') || `Scholar_${Math.floor(1000 + Math.random() * 9000)}`;
@@ -638,7 +692,14 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const cleanCode = rawCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const cleanCode = window.normalizeRoomCode
+      ? window.normalizeRoomCode(rawCode, '')
+      : rawCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    if (!cleanCode) {
+      showToast('⚠️ Use letters, numbers, "-" or "_" for the room code.');
+      privateRoomInput.focus();
+      return;
+    }
     startStudySession(cleanCode, !!passcode, passcode || null);
   }
 
@@ -673,12 +734,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const sector = subjectSelect ? subjectSelect.value : 'stem';
 
       // Clean 6-character uppercase code e.g. STUDY-492 OR custom room name
-      let cleanId;
-      if (rawTitle) {
-        cleanId = rawTitle.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
-      } else {
-        cleanId = 'STUDY-' + Math.floor(100 + Math.random() * 900);
-      }
+      let cleanId = rawTitle
+        ? (window.normalizeRoomCode ? window.normalizeRoomCode(rawTitle, '') : rawTitle.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24))
+        : '';
       if (!cleanId) cleanId = 'STUDY-' + Math.floor(100 + Math.random() * 900);
 
       const displayTitle = rawTitle || `Study Lounge (${cleanId})`;
@@ -733,7 +791,9 @@ document.addEventListener('DOMContentLoaded', () => {
   async function startStudySession(roomId, isPrivate = false, passcode = null) {
     if (isJoiningSession) return;
 
-    const cleanRoom = roomId ? String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) : 'MAIN-STUDY-HALL';
+    const cleanRoom = window.normalizeRoomCode
+      ? window.normalizeRoomCode(roomId, 'MAIN-STUDY-HALL')
+      : (roomId ? String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) : 'MAIN-STUDY-HALL');
     if (window.WebRTCRoom && window.WebRTCRoom.roomId === cleanRoom) return;
     if (window.WebRTCRoom && window.WebRTCRoom.roomId && window.WebRTCRoom.roomId !== cleanRoom) {
       // Switching rooms: leave the old one first so you actually join the new code.
@@ -779,21 +839,28 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       // 4.4 room-code reliability: never silently create a random room from a typed code.
       if (cleanRoom !== 'MAIN-STUDY-HALL' && window.FirebaseSync) {
-        let exists = false;
+        let roomInfo = { exists: false, isPrivate: false };
         try {
-          exists = await window.FirebaseSync.roomExists(cleanRoom);
+          roomInfo = window.FirebaseSync.getRoomInfo
+            ? await window.FirebaseSync.getRoomInfo(cleanRoom)
+            : { exists: await window.FirebaseSync.roomExists(cleanRoom), isPrivate };
         } catch (err) {
-          const msg = String(err?.code || err?.message || '');
-          showToast(/permission/i.test(msg)
-            ? '☁️ Cloud sync is blocked — publish the Firestore rules.'
+          const info = window.RoomHealth?.recordError('room-sync', err);
+          showToast(info?.needsRulesPublish
+            ? '☁️ Cloud sync is blocked (permission-denied) — publish the Firestore rules.'
             : `⚠️ Could not verify room: ${err?.message || 'network error'}`, 5200);
           return;
         }
-        if (!exists) {
+        if (!roomInfo.exists) {
           showToast(`🚫 No room found for code ${cleanRoom}. Check the code or create a room.`, 5200);
           return;
         }
-        if (isPrivate) {
+        if (roomInfo.isPrivate || isPrivate) {
+          if (!passcode) {
+            showToast('🔑 This room is private. Enter the room passcode to join.', 4500);
+            if (privatePasscodeInput) privatePasscodeInput.focus();
+            return;
+          }
           let allowed = false;
           try {
             allowed = await window.FirebaseSync.verifyRoomPasscode(cleanRoom, passcode);
@@ -813,7 +880,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Join WebRTC room with normalized uppercase room ID
       try {
-        await window.WebRTCRoom.joinStudyRoom(cleanRoom, isPrivate, passcode);
+        const joined = await window.WebRTCRoom.joinStudyRoom(cleanRoom, isPrivate, passcode);
+        if (!joined) {
+          showToast(`⚠️ Could not join room ${cleanRoom}. It may have been left or a join is already in progress.`, 5000);
+          window.WebRTCRoom.leaveStudyRoom();
+          return;
+        }
       } catch (joinErr) {
         console.error('[App] Failed to join cloud study room:', joinErr);
         showToast('❌ ' + (joinErr.message || 'Could not join study room in Cloud Firestore.'), 5000);
@@ -844,6 +916,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // Switch from Lobby to Study Room
       document.getElementById('lobby-view').classList.add('hidden');
       document.getElementById('study-room-view').classList.remove('hidden');
+      if (roomHealthPill) roomHealthPill.classList.remove('hidden');
     } finally {
       isJoiningSession = false;
       allJoinBtns.forEach(b => { b.disabled = false; });

@@ -316,7 +316,9 @@ class WebRTCRoomManager {
     try {
       // Clean, uppercase 6+ char code
       const rawCode = requestedRoomId || 'MAIN-STUDY-HALL';
-      const cleanRoom = String(rawCode).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) || 'STUDY-101';
+      const cleanRoom = window.normalizeRoomCode
+        ? window.normalizeRoomCode(rawCode, 'STUDY-101')
+        : (String(rawCode).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) || 'STUDY-101');
       
       this.roomId = cleanRoom;
       this.cleanRoom = cleanRoom;
@@ -525,13 +527,17 @@ class WebRTCRoomManager {
       const statusEl = document.querySelector(`#tile-${remotePeerId} .peer-conn-status`);
       if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
         if (statusEl) statusEl.classList.add('hidden');
+        window.RoomHealth?.recordSuccess('peer-connection');
       } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
         if (statusEl) {
           statusEl.textContent = '🔄 Reconnecting video...';
           statusEl.classList.remove('hidden');
         }
-        if (pc.iceConnectionState === 'failed' && pc.restartIce) {
-          try { pc.restartIce(); } catch (e) {}
+        if (pc.iceConnectionState === 'failed') {
+          window.RoomHealth?.recordError('peer-connection', new Error('ICE connection failed'));
+          if (pc.restartIce) {
+            try { pc.restartIce(); } catch (e) {}
+          }
         }
       }
     };
@@ -597,6 +603,7 @@ class WebRTCRoomManager {
         }
       });
     } catch (err) {
+      window.RoomHealth?.recordError('peer-connection', err);
       console.error('[WebRTC Caller] Negotiation error:', err);
     }
   }
@@ -670,6 +677,7 @@ class WebRTCRoomManager {
             answer: { type: answer.type, sdp: answer.sdp }
           });
         } catch (err) {
+          window.RoomHealth?.recordError('peer-connection', err);
           console.error('[WebRTC Callee] Answer error:', err);
         }
       }
@@ -1809,10 +1817,17 @@ class WebRTCRoomManager {
       window.removeEventListener('beforeunload', this._unloadHandler);
       this._unloadHandler = null;
     }
-    if (this.roomId && this.peerId) {
-      window.FirebaseSync.removeParticipantPresence(this.roomId, this.peerId, this.peers.size === 0);
-      if (this.peers.size === 0 && this.roomId !== 'MAIN-STUDY-HALL') {
-        window.FirebaseSync.pingRoom(this.roomId, 0);
+    const oldRoomId = this.roomId;
+    const oldPeerId = this.peerId;
+    const wasEmpty = this.peers.size === 0;
+    this.roomId = null;
+    this.cleanRoom = null;
+    this.isPrivate = false;
+    this.passcode = null;
+    if (oldRoomId && oldPeerId) {
+      window.FirebaseSync.removeParticipantPresence(oldRoomId, oldPeerId, wasEmpty);
+      if (wasEmpty && oldRoomId !== 'MAIN-STUDY-HALL') {
+        window.FirebaseSync.pingRoom(oldRoomId, 0);
       }
     }
 

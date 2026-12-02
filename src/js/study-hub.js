@@ -640,7 +640,9 @@
             // Keep local questions working and only surface real sync errors.
             const msg = `${String(e?.code || '')} ${String(e?.message || '')}`;
             const denied = /permission[-_ ]?denied|insufficient permissions/i.test(msg);
-            if (!denied) {
+            if (denied) {
+              window.RoomHealth?.recordError('room-sync', e);
+            } else {
               console.warn('[PracticeBank] Firestore sync warning:', e);
             }
           }

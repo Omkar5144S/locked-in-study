@@ -3,6 +3,12 @@
  * Connects every visitor directly to Cloud Firestore & Firebase Auth (my-study-project-c37cd).
  */
 
+import {
+  normalizeRoomCode,
+  partitionParticipantsByHeartbeat,
+  roomHealth
+} from './room-health.js';
+
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0",
   authDomain: "my-study-project-c37cd.firebaseapp.com",
@@ -505,19 +511,37 @@ class FirebaseManager {
     }
   }
 
-  async roomExists(roomId) {
-    if (!roomId) return false;
+  async getRoomInfo(roomId) {
+    if (!roomId) return { exists: false, isPrivate: false, hasPasscodeHash: false };
     await this.ensureAuth();
-    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
-    if (!cleanRoom) return false;
-    const snap = await this.db.collection('rooms').doc(cleanRoom).get();
-    return !!snap.exists;
+    const cleanRoom = normalizeRoomCode(roomId, '');
+    if (!cleanRoom) return { exists: false, isPrivate: false, hasPasscodeHash: false };
+    try {
+      const snap = await this.db.collection('rooms').doc(cleanRoom).get();
+      roomHealth.recordSuccess('room-sync');
+      if (!snap.exists) return { exists: false, isPrivate: false, hasPasscodeHash: false };
+      const data = snap.data() || {};
+      return {
+        exists: true,
+        isPrivate: !!data.isPrivate,
+        hasPasscodeHash: !!data.passcodeHash
+      };
+    } catch (e) {
+      roomHealth.recordError('room-sync', e);
+      throw e;
+    }
+  }
+
+  async roomExists(roomId) {
+    const info = await this.getRoomInfo(roomId);
+    return info.exists;
   }
 
   async verifyRoomPasscode(roomId, passcode) {
     if (!passcode) return false;
     await this.ensureAuth();
-    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const cleanRoom = normalizeRoomCode(roomId, '');
+    if (!cleanRoom) return false;
     const snap = await this.db.collection('rooms').doc(cleanRoom).get();
     if (!snap.exists) return false;
     const data = snap.data() || {};
@@ -640,11 +664,13 @@ class FirebaseManager {
         activeCount: clampedCount,
         participantCount: clampedCount
       });
+      roomHealth.recordSuccess('room-sync');
       return true;
     } catch (e) {
       if (e && e.code === 'not-found') {
         this.knownRooms.delete(cleanRoom);
       }
+      roomHealth.recordError('room-sync', e);
       console.warn('[Firebase] pingRoom error:', e);
       return false;
     }
@@ -721,6 +747,7 @@ class FirebaseManager {
           snapshot.forEach((doc) => items.push({ id: doc.id, ...doc.data() }));
           callback(items);
         }, (err) => {
+          roomHealth.recordError('room-sync', err);
           console.warn('[Firebase] listenToNativePresence error:', err);
         });
     };
@@ -805,30 +832,42 @@ class FirebaseManager {
       lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp()
     };
 
-    await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).set(payload);
+    try {
+      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).set(payload);
+      roomHealth.recordSuccess('participant-write');
+    } catch (e) {
+      roomHealth.recordError('participant-write', e);
+      throw e;
+    }
   }
 
   async updateParticipantHeartbeat(roomId, peerId) {
     if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
-    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const cleanRoom = normalizeRoomCode(roomId, '');
+    if (!cleanRoom) return;
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update({
         lastSeen: window.firebase.firestore.FieldValue.serverTimestamp(),
         lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp()
       });
+      roomHealth.recordSuccess('participant-write');
     } catch (e) {
+      roomHealth.recordError('participant-write', e);
       console.warn('[Firebase] participant heartbeat error:', e);
     }
   }
 
   async updateParticipantNowPlaying(roomId, peerId, nowPlaying) {
     if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
-    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const cleanRoom = normalizeRoomCode(roomId, '');
+    if (!cleanRoom) return;
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update({
         nowPlaying: nowPlaying ? String(nowPlaying).slice(0, 80) : ''
       });
+      roomHealth.recordSuccess('participant-write');
     } catch (e) {
+      roomHealth.recordError('participant-write', e);
       console.warn('[Firebase] updateParticipantNowPlaying error:', e);
     }
   }
@@ -889,15 +928,9 @@ class FirebaseManager {
       await roomRef.collection('participants').doc(peerId).delete();
       if (checkDeleteRoom && cleanRoom !== 'MAIN-STUDY-HALL') {
         const remaining = await roomRef.collection('participants').get();
-        const now = Date.now();
-        const activeRemaining = remaining.docs.filter(d => {
-          const data = d.data();
-          const hbMs = data.lastHeartbeat?.toMillis
-            ? data.lastHeartbeat.toMillis()
-            : (data.lastSeen?.toMillis ? data.lastSeen.toMillis() : (data.joinedAt?.toMillis ? data.joinedAt.toMillis() : now));
-          return Math.abs(now - hbMs) <= 120000;
-        });
-        if (activeRemaining.length === 0) {
+        const docs = remaining.docs.map(d => ({ id: d.id, data: d.data(), ref: d.ref }));
+        const { active } = partitionParticipantsByHeartbeat(docs, Date.now(), 120000);
+        if (active.length === 0) {
           await roomRef.delete().catch(async () => {
             await roomRef.update({ activeCount: 0, participantCount: 0 }).catch(() => {});
           });
@@ -917,22 +950,19 @@ class FirebaseManager {
     const attach = () => {
       if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
       innerUnsub = this.db.collection('rooms').doc(cleanRoom).collection('participants').onSnapshot((snapshot) => {
-        const list = [];
-        const now = Date.now();
-        snapshot.forEach(doc => {
-          const data = doc.data();
-          const hbMs = data.lastHeartbeat?.toMillis
-            ? data.lastHeartbeat.toMillis()
-            : (data.lastSeen?.toMillis ? data.lastSeen.toMillis() : (data.joinedAt?.toMillis ? data.joinedAt.toMillis() : now));
-          // Ignore & purge disconnected/closed peers whose lastHeartbeat is older than 120 seconds (2 min)
-          if (Math.abs(now - hbMs) <= 120000) {
-            list.push(data);
-          } else if (doc.ref) {
-            doc.ref.delete().catch(() => {});
-          }
-        });
-        callback(list);
+        const docs = [];
+        snapshot.forEach(doc => docs.push({ id: doc.id, data: doc.data(), ref: doc.ref }));
+        const { active, stale } = partitionParticipantsByHeartbeat(docs, Date.now(), 120000);
+        if (stale.length > 0) {
+          roomHealth.recordStalePurged(stale.length);
+          stale.forEach((entry) => {
+            if (entry.ref) entry.ref.delete().catch(() => {});
+          });
+        }
+        roomHealth.recordSuccess('room-sync');
+        callback(active.map(e => e.data));
       }, (err) => {
+        roomHealth.recordError('room-sync', err);
         console.warn('[Firebase] listenToParticipants error:', err);
       });
     };
@@ -950,31 +980,43 @@ class FirebaseManager {
 
   // Peer-Pair Connections: rooms/{roomId}/connections/{smallerId}_{largerId}
   async writeConnectionOffer(roomId, connectionId, offerData) {
-    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const cleanRoom = normalizeRoomCode(roomId, '');
     await this.ensureAuth();
     const docRef = this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId);
     // Delete any stale connection doc from a prior session so createdAt & answer start fresh (avoids firestore.rules immutable createdAt rejection)
     try {
       await docRef.delete();
     } catch (e) {}
-    await docRef.set({
-      ...offerData,
-      createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
-    });
+    try {
+      await docRef.set({
+        ...offerData,
+        createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+      roomHealth.recordSuccess('peer-connection');
+    } catch (e) {
+      roomHealth.recordError('peer-connection', e);
+      throw e;
+    }
   }
 
   async writeConnectionAnswer(roomId, connectionId, answerData) {
-    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const cleanRoom = normalizeRoomCode(roomId, '');
     await this.ensureAuth();
-    await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).update({
-      ...answerData,
-      answeredAt: window.firebase.firestore.FieldValue.serverTimestamp()
-    });
+    try {
+      await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).update({
+        ...answerData,
+        answeredAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+      roomHealth.recordSuccess('peer-connection');
+    } catch (e) {
+      roomHealth.recordError('peer-connection', e);
+      throw e;
+    }
   }
 
   listenToConnection(roomId, connectionId, callback) {
     if (!roomId || !connectionId) return () => {};
-    const cleanRoom = String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const cleanRoom = normalizeRoomCode(roomId, '');
     let innerUnsub = null;
     let cancelled = false;
 
@@ -983,6 +1025,7 @@ class FirebaseManager {
       innerUnsub = this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).onSnapshot((doc) => {
         if (doc.exists) callback(doc.data());
       }, (err) => {
+        roomHealth.recordError('peer-connection', err);
         console.warn('[Firebase] listenToConnection error:', err);
       });
     });

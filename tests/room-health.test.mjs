@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalizeRoomCode,
+  isPermissionDeniedError,
+  classifyRoomError,
+  partitionParticipantsByHeartbeat,
+  RoomHealthTracker
+} from '../src/js/room-health.js';
+
+test('normalizeRoomCode normalizes consistently across create and join', () => {
+  assert.equal(normalizeRoomCode('  study-492!@# '), 'STUDY-492');
+  assert.equal(normalizeRoomCode('main_hall 123'), 'MAIN_HALL123');
+  assert.equal(normalizeRoomCode('abcdefghijklmnopqrstuvwxyz123456'), 'ABCDEFGHIJKLMNOPQRSTUVWX');
+  assert.equal(normalizeRoomCode('   ', 'MAIN-STUDY-HALL'), 'MAIN-STUDY-HALL');
+  assert.equal(normalizeRoomCode('***', ''), '');
+});
+
+test('isPermissionDeniedError detects Firebase permission-denied codes and messages', () => {
+  assert.equal(isPermissionDeniedError({ code: 'permission-denied' }), true);
+  assert.equal(isPermissionDeniedError({ code: 'firestore/permission-denied' }), true);
+  assert.equal(isPermissionDeniedError(new Error('Missing or insufficient permissions.')), true);
+  assert.equal(isPermissionDeniedError({ code: 'unavailable', message: 'offline' }), false);
+  assert.equal(isPermissionDeniedError(null), false);
+});
+
+test('classifyRoomError distinguishes permission-denied, participant write, peer connection, and room sync', () => {
+  const perm = classifyRoomError('room-sync', { code: 'permission-denied' });
+  assert.equal(perm.category, 'permission-denied');
+  assert.equal(perm.needsRulesPublish, true);
+  assert.match(perm.userMessage, /permission-denied/i);
+
+  const part = classifyRoomError('participant-write', new Error('network timeout'));
+  assert.equal(part.category, 'participant-write-failed');
+  assert.equal(part.needsRulesPublish, false);
+
+  const peer = classifyRoomError('peer-connection', new Error('ICE failed'));
+  assert.equal(peer.category, 'peer-connection-failed');
+  assert.equal(peer.needsRulesPublish, false);
+
+  const sync = classifyRoomError('room-sync', new Error('unavailable'));
+  assert.equal(sync.category, 'room-sync-failed');
+  assert.equal(sync.needsRulesPublish, false);
+});
+
+test('RoomHealthTracker surfaces rules banner on permission-denied and distinguishes peer vs room failures', () => {
+  const tracker = new RoomHealthTracker();
+  assert.equal(tracker.getSummary().status, 'healthy');
+
+  tracker.recordError('peer-connection', new Error('ICE failed'));
+  let summary = tracker.getSummary();
+  assert.equal(summary.status, 'warning');
+  assert.equal(summary.peerConnection, 'failed');
+  assert.equal(summary.roomSync, 'ok');
+  assert.equal(summary.rulesPublishNeeded, false);
+
+  tracker.recordSuccess('peer-connection');
+  assert.equal(tracker.getSummary().status, 'healthy');
+
+  tracker.recordError('participant-write', new Error('write timeout'));
+  summary = tracker.getSummary();
+  assert.equal(summary.status, 'warning');
+  assert.equal(summary.participantWrite, 'failed');
+
+  tracker.recordError('room-sync', { code: 'permission-denied' });
+  summary = tracker.getSummary();
+  assert.equal(summary.status, 'blocked');
+  assert.equal(summary.rulesPublishNeeded, true);
+});
+
+test('partitionParticipantsByHeartbeat separates active peers from stale (>120s) peers', () => {
+  const now = 1_700_000_000_000;
+  const docs = [
+    { id: 'fresh_hb', data: { lastHeartbeat: { toMillis: () => now - 15_000 } } },
+    { id: 'stale_hb', data: { lastHeartbeat: { toMillis: () => now - 180_000 } } },
+    { id: 'fallback_seen', data: { lastSeen: now - 30_000 } },
+    { id: 'stale_joined', data: { joinedAt: now - 240_000 } }
+  ];
+
+  const { active, stale } = partitionParticipantsByHeartbeat(docs, now, 120_000);
+  assert.deepEqual(active.map((d) => d.id), ['fresh_hb', 'fallback_seen']);
+  assert.deepEqual(stale.map((d) => d.id), ['stale_hb', 'stale_joined']);
+
+  const tracker = new RoomHealthTracker();
+  tracker.recordStalePurged(stale.length);
+  assert.equal(tracker.getSummary().stalePurgedCount, 2);
+});

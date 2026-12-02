@@ -93,6 +93,7 @@
       <span id="room-id-badge" class="chip-badge">Lobby</span>
       <span id="room-count-badge" class="chip-badge live-active-badge">🟢 1 Active</span>
       <span id="offline-header-badge" class="chip-badge hidden" style="background:rgba(255,69,58,0.16); color:#ff453a; border:1px solid rgba(255,69,58,0.4);" role="status" aria-live="polite" data-i18n="header.offline">Offline</span>
+      <button type="button" id="room-health-pill" class="chip-badge hidden" style="cursor:pointer; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);" title="Room Health status">🟢 Room healthy</button>
       <span class="chip-badge privacy-chip" style="display:none;" title="Hardware kill-switches & Anti-Leak Dynamic Watermark active">🛡️ Anti-Leak Protected</span>
       
       <!-- Prominent Room Code & Share Bar (Always visible inside active room) -->
@@ -201,6 +202,27 @@
   <!-- =========================================================
        1. LOBBY VIEW (WELCOME & CONFIGURATION)
        ========================================================= -->
+  <!-- Firestore Rules Publish Banner (shown only on permission-denied) -->
+  <div id="firestore-rules-banner" class="invite-banner hidden" role="status" aria-live="polite" style="margin:10px auto 0; max-width:980px; border-color:rgba(255,159,10,0.45); background:rgba(255,159,10,0.08);">
+    <div class="invite-banner-content" style="align-items:flex-start;">
+      <span class="invite-icon">☁️</span>
+      <div>
+        <p style="margin:0 0 4px; font-size:0.88rem; font-weight:700; color:#ffd60a;">Firestore rules need publishing</p>
+        <p style="margin:0 0 6px; font-size:0.8rem; color:var(--text-secondary);">Cloud rooms, practice bank, and live presence are paused until rules are published (your local timer still works).</p>
+        <ol style="margin:0; padding-left:18px; font-size:0.78rem; color:var(--text-secondary); line-height:1.45;">
+          <li>Open Firebase Console → Firestore Database → <strong>Rules</strong>.</li>
+          <li>Paste the full contents of <code>firestore.rules</code> from this repo.</li>
+          <li>Click <strong>Publish</strong>, then refresh this page.</li>
+        </ol>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a href="https://console.firebase.google.com/project/my-study-project-c37cd/firestore/rules" target="_blank" rel="noopener noreferrer" class="btn-primary-action" style="padding:7px 12px; font-size:0.78rem; text-decoration:none;">Open Rules</a>
+      <button type="button" id="btn-rules-refresh" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;">Refresh</button>
+      <button type="button" id="btn-rules-dismiss" class="mod-btn" style="padding:7px 10px; font-size:0.78rem;">Dismiss</button>
+    </div>
+  </div>
+
   <main id="lobby-view" class="lobby-container">
     <!-- PWA Install Banner (Shown after 1 Pomodoro or 5+ min in app) -->
     <div id="pwa-install-banner" class="invite-banner pwa-install-banner hidden hide-in-app">

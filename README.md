@@ -93,4 +93,9 @@ Contributions of code, translations, study puzzles, and bug reports are warmly w
 
 ## License
 
+## Release & Update Policy
+
+- **Web-only fixes deploy silently:** Changes in `src/` (UI, timer, room reliability, WebRTC, PWA) deploy automatically from `main` to GitHub Pages. Users receive updates on next load without reinstalling the APK.
+- **No-frequent-APK policy:** Native Android changes (`android-twa/`) are grouped into rare, batched releases using `assembleRelease` (R8 shrink + stable signing, same `app.omkar.lockedin` package ID, monotonic `versionCode`).
+
 Licensed under the [MIT License](LICENSE).

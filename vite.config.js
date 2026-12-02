@@ -22,7 +22,11 @@ function precacheSwPlugin() {
           const full = path.join(dir, entry.name);
           if (entry.isDirectory()) {
             walk(full);
-          } else if (/\.(js|css|html|ico|png|svg|json)$/.test(entry.name) && entry.name !== 'sw.js') {
+          } else if (
+            /\.(js|css|html|ico|png|svg|json)$/.test(entry.name) &&
+            entry.name !== 'sw.js' &&
+            !/-legacy-[^/]+\.js$/.test(entry.name)
+          ) {
             const rel = path.relative(distDir, full).replace(/\\/g, '/');
             urls.add(base + rel);
           }
