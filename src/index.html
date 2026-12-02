@@ -170,9 +170,18 @@
       <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode" aria-label="Toggle immersive fullscreen">
         <span>⛶ Immersive</span>
       </button>
-      <button id="btn-toggle-theme" class="btn-icon-label" title="Switch Theme" aria-label="Switch theme">
-        <span id="theme-icon">☀️</span> <span id="theme-label">Vibrant</span>
-      </button>
+      <div class="theme-picker-wrap" id="theme-picker-wrap">
+        <button id="btn-toggle-theme" class="btn-icon-label" title="Switch Theme (Click for options, double-click to cycle)" aria-label="Switch theme" aria-haspopup="true" aria-expanded="false">
+          <span id="theme-icon">🌙</span> <span id="theme-label">Dark</span>
+        </button>
+        <div id="theme-radial-menu" class="theme-radial-menu hidden" role="menu" aria-label="Choose theme">
+          <button type="button" class="theme-option-btn" data-theme-pick="dark" role="menuitem">🌑 Obsidian</button>
+          <button type="button" class="theme-option-btn" data-theme-pick="vibrant" role="menuitem">☀️ Paper</button>
+          <button type="button" class="theme-option-btn" data-theme-pick="midnight" role="menuitem">🌌 Midnight</button>
+          <button type="button" class="theme-option-btn" data-theme-pick="matcha" role="menuitem">🍵 Matcha</button>
+          <button type="button" class="theme-option-btn theme-option-cycle" id="btn-cycle-theme" role="menuitem">↻ Quick Cycle Theme</button>
+        </div>
+      </div>
       <button type="button" id="btn-mobile-menu" class="btn-icon-label mobile-menu-btn" title="Open Menu" aria-label="Open menu">
         <span>☰ Menu</span>
       </button>
@@ -274,7 +283,7 @@
 
     <div class="lobby-hero">
       <h1>LOCKED-IN STUDY</h1>
-      <p>2-person &amp; group focus rooms with live video, timers, and accountability.</p>
+      <p>Live study groups, Study Discord rooms, timers, and real-time accountability.</p>
       <div class="hide-in-app" style="display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;">
         <a id="hero-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" class="mod-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; font-size:0.78rem; background:rgba(48,209,88,0.14); border-color:rgba(48,209,88,0.35); color:#86efac;">📱 Download Android APK</a>
         <details style="font-size:0.74rem; color:var(--text-muted); display:inline-block;">
@@ -1748,6 +1757,19 @@
 
       <!-- Pane 1: User-Defined Syllabus Checklist -->
       <div id="hub-pane-syllabus" class="hub-tab-pane">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:8px 10px; border-radius:12px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.22);">
+          <input type="text" id="input-academic-preset" class="form-input" list="academic-preset-options" placeholder="Type level/exam (e.g. Class 11 JEE, NEET, SAT)..." style="flex:1; min-width:170px; padding:6px 10px; font-size:0.8rem;">
+          <datalist id="academic-preset-options">
+            <option value="Class 11 JEE"></option>
+            <option value="Class 12 JEE"></option>
+            <option value="NEET UG"></option>
+            <option value="Class 11 Boards"></option>
+            <option value="Class 12 Boards"></option>
+            <option value="SAT"></option>
+            <option value="CS / Coding"></option>
+          </datalist>
+          <button type="button" id="btn-apply-academic-preset" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem; white-space:nowrap;">⚡ Auto-Load Syllabus &amp; Practice</button>
+        </div>
         <div id="syllabus-subjects-row" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
         <div style="display:flex; gap:6px; margin-bottom:10px;">
           <input type="text" id="input-custom-chapter" class="form-input" placeholder="Add topic or chapter..." maxlength="48" style="flex:1; padding:7px 10px; font-size:0.82rem;">

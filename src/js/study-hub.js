@@ -16,7 +16,99 @@
   const DEFAULT_SUBJECTS = ['Math', 'Science', 'Language', 'Other'];
 
   const CHAPTER_TOPICS = {};
-  const STARTER_BANK = [];
+  const CURRICULUM_PRESETS = {
+    jee11: {
+      label: 'Class 11 JEE',
+      subjects: ['Physics', 'Chemistry', 'Mathematics'],
+      chapters: {
+        Physics: ['Units & Dimensions', 'Kinematics', 'Laws of Motion', 'Work, Energy & Power', 'Rotational Motion', 'Gravitation', 'Thermodynamics', 'Oscillations & Waves'],
+        Chemistry: ['Mole Concept', 'Atomic Structure', 'Chemical Bonding', 'Thermodynamics', 'Chemical Equilibrium', 'Ionic Equilibrium', 'General Organic Chemistry (GOC)', 'Hydrocarbons'],
+        Mathematics: ['Sets, Relations & Functions', 'Trigonometry', 'Quadratic Equations', 'Complex Numbers', 'Sequences & Series', 'Permutations & Combinations', 'Straight Lines & Circles', 'Conic Sections']
+      },
+      questions: [
+        { exam: 'Class 11 JEE', chapter: 'Physics', q: 'A projectile is fired at 45° with speed u. What is its speed at the highest point?', opts: ['u', 'u / √2', 'u / 2', '0'], ans: 1, trap: 'At peak, vertical velocity is 0; horizontal component u cos(45°) = u/√2 remains.' },
+        { exam: 'Class 11 JEE', chapter: 'Physics', q: 'For a body in pure rolling on a horizontal surface with center speed v, what is the speed of the topmost point?', opts: ['0', 'v', '√2 v', '2v'], ans: 3, trap: 'Topmost point has v_cm + ωR = v + v = 2v.' },
+        { exam: 'Class 11 JEE', chapter: 'Chemistry', q: 'Which quantum number determines the shape of an atomic orbital?', opts: ['Principal (n)', 'Azimuthal (l)', 'Magnetic (m)', 'Spin (s)'], ans: 1, trap: 'Azimuthal quantum number l gives orbital shape (s, p, d, f).' },
+        { exam: 'Class 11 JEE', chapter: 'Chemistry', q: 'What is the hybridization of the central carbon in ethyne (C2H2)?', opts: ['sp3', 'sp2', 'sp', 'dsp2'], ans: 2, trap: '2 sigma bonds + 0 lone pairs => sp hybridized (linear, 180°).' },
+        { exam: 'Class 11 JEE', chapter: 'Mathematics', q: 'If α, β are roots of x² - 5x + 6 = 0, what is α² + β²?', opts: ['13', '19', '25', '31'], ans: 0, trap: '(α+β)² - 2αβ = 25 - 12 = 13.' },
+        { exam: 'Class 11 JEE', chapter: 'Mathematics', q: 'The sum of an infinite GP with first term a = 4 and common ratio r = 1/2 is:', opts: ['4', '6', '8', '16'], ans: 2, trap: 'S∞ = a / (1 - r) = 4 / (1 - 0.5) = 8.' }
+      ]
+    },
+    jee12: {
+      label: 'Class 12 JEE',
+      subjects: ['Physics', 'Chemistry', 'Mathematics'],
+      chapters: {
+        Physics: ['Electrostatics', 'Current Electricity', 'Magnetism & EMI', 'Alternating Current', 'Ray & Wave Optics', 'Modern Physics', 'Semiconductors'],
+        Chemistry: ['Solutions', 'Electrochemistry', 'Chemical Kinetics', 'Coordination Compounds', 'Haloalkanes & Haloarenes', 'Aldehydes, Ketones & Acids', 'Amines'],
+        Mathematics: ['Relations & Functions', 'Matrices & Determinants', 'Continuity & Differentiability', 'Applications of Derivatives', 'Definite Integration', 'Differential Equations', 'Vectors & 3D Geometry', 'Probability']
+      },
+      questions: [
+        { exam: 'Class 12 JEE', chapter: 'Physics', q: 'The SI unit of magnetic flux is:', opts: ['Tesla', 'Weber', 'Henry', 'Gauss'], ans: 1, trap: 'Magnetic flux Φ = B·A is measured in Weber (Wb).' },
+        { exam: 'Class 12 JEE', chapter: 'Chemistry', q: 'For a first-order reaction, half-life t1/2 is:', opts: ['Proportional to [A]0', 'Independent of [A]0', 'Inversely proportional to [A]0', 'Proportional to [A]0²'], ans: 1, trap: 't1/2 = ln(2)/k, independent of initial concentration.' },
+        { exam: 'Class 12 JEE', chapter: 'Mathematics', q: 'What is the derivative of ln(x²) with respect to x (x > 0)?', opts: ['1/x', '2/x', '2x', '1/x²'], ans: 1, trap: 'd/dx (2 ln x) = 2/x.' }
+      ]
+    },
+    neet: {
+      label: 'NEET UG',
+      subjects: ['Physics', 'Chemistry', 'Biology'],
+      chapters: {
+        Physics: ['Kinematics', 'Laws of Motion', 'Thermodynamics', 'Electrostatics', 'Optics', 'Modern Physics'],
+        Chemistry: ['Mole Concept', 'Chemical Bonding', 'Equilibrium', 'GOC', 'Electrochemistry', 'Coordination Compounds'],
+        Biology: ['Cell: The Unit of Life', 'Biomolecules', 'Cell Cycle & Division', 'Plant Physiology', 'Human Physiology', 'Genetics & Evolution', 'Biotechnology', 'Ecology']
+      },
+      questions: [
+        { exam: 'NEET UG', chapter: 'Biology', q: 'Which organelle is known as the powerhouse of the cell for ATP synthesis?', opts: ['Golgi apparatus', 'Lysosome', 'Mitochondria', 'Ribosome'], ans: 2, trap: 'Mitochondria produce ATP via oxidative phosphorylation.' },
+        { exam: 'NEET UG', chapter: 'Biology', q: 'Okazaki fragments are formed during DNA replication on the:', opts: ['Leading strand', 'Lagging strand', 'Template RNA', 'Telomere only'], ans: 1, trap: 'DNA polymerase synthesizes 5′→3′, so the lagging strand is made discontinuously.' },
+        { exam: 'NEET UG', chapter: 'Physics', q: 'Escape velocity from Earth surface (approx.) is:', opts: ['7.9 km/s', '9.8 km/s', '11.2 km/s', '15.0 km/s'], ans: 2, trap: 've = √(2gR) ≈ 11.2 km/s.' }
+      ]
+    },
+    sat: {
+      label: 'SAT',
+      subjects: ['Math', 'Reading & Writing'],
+      chapters: {
+        Math: ['Linear Equations & Inequalities', 'Quadratic & Exponential Functions', 'Ratios, Rates & Percentages', 'Geometry & Trigonometry', 'Data Analysis & Probability'],
+        'Reading & Writing': ['Craft & Structure', 'Information & Ideas', 'Standard English Conventions', 'Expression of Ideas']
+      },
+      questions: [
+        { exam: 'SAT', chapter: 'Math', q: 'If 3x + 7 = 22, what is the value of 6x - 4?', opts: ['11', '26', '30', '34'], ans: 1, trap: '3x = 15 => x = 5 => 6(5) - 4 = 26.' },
+        { exam: 'SAT', chapter: 'Reading & Writing', q: 'Which punctuation correctly joins two independent clauses without a conjunction?', opts: ['Comma', 'Semicolon', 'Hyphen', 'Apostrophe'], ans: 1, trap: 'Use a semicolon (;) or period between two independent clauses.' }
+      ]
+    },
+    cs: {
+      label: 'CS / Coding',
+      subjects: ['DSA', 'Operating Systems', 'DBMS', 'System Design'],
+      chapters: {
+        DSA: ['Arrays & Hashing', 'Two Pointers & Sliding Window', 'Trees & Graphs', 'Dynamic Programming', 'Greedy & Backtracking'],
+        'Operating Systems': ['Processes & Threads', 'CPU Scheduling', 'Deadlocks', 'Virtual Memory & Paging'],
+        DBMS: ['Normalization', 'SQL & Indexing', 'ACID & Transactions', 'Concurrency Control'],
+        'System Design': ['Load Balancing & Caching', 'Sharding & Replication', 'Queues & Rate Limiting']
+      },
+      questions: [
+        { exam: 'CS / Coding', chapter: 'DSA', q: 'What is the worst-case time complexity of binary search on a sorted array of size n?', opts: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'], ans: 1, trap: 'Search space halves each step: O(log n).' },
+        { exam: 'CS / Coding', chapter: 'DBMS', q: 'Which ACID property ensures a committed transaction survives power loss?', opts: ['Atomicity', 'Consistency', 'Isolation', 'Durability'], ans: 3, trap: 'Durability persists committed state to non-volatile storage.' }
+      ]
+    }
+  };
+
+  function matchCurriculumPreset(rawText) {
+    const t = String(rawText || '').toLowerCase();
+    if (!t.trim()) return null;
+    if (t.includes('neet')) return CURRICULUM_PRESETS.neet;
+    if (t.includes('jee') && (t.includes('12') || t.includes('xii') || t.includes('drop'))) return CURRICULUM_PRESETS.jee12;
+    if (t.includes('jee') || t.includes('iit')) return CURRICULUM_PRESETS.jee11;
+    if (t.includes('sat')) return CURRICULUM_PRESETS.sat;
+    if (t.includes('cs') || t.includes('cod') || t.includes('dsa') || t.includes('program')) return CURRICULUM_PRESETS.cs;
+    if (t.includes('12') || t.includes('xii')) return CURRICULUM_PRESETS.jee12;
+    if (t.includes('11') || t.includes('xi') || t.includes('board')) return CURRICULUM_PRESETS.jee11;
+    return null;
+  }
+
+  const STARTER_BANK = [
+    ...CURRICULUM_PRESETS.jee11.questions,
+    ...CURRICULUM_PRESETS.neet.questions,
+    ...CURRICULUM_PRESETS.sat.questions,
+    ...CURRICULUM_PRESETS.cs.questions
+  ];
 
   let profile = loadJSON(KEY_PROFILE, null);
   let obStep = 1;
@@ -459,6 +551,62 @@
         if (obStep > 1) { obStep--; renderOnboardingStep(); }
       });
 
+      function applyCurriculumPreset(rawLabel, announce = true) {
+        const preset = matchCurriculumPreset(rawLabel);
+        if (!preset) {
+          if (announce) toast('⚠️ Try "Class 11 JEE", "Class 12 JEE", "NEET UG", "SAT", or "CS / Coding".');
+          return false;
+        }
+        const cur = loadJSON(KEY_PROFILE, { ...obDraft, subjects: [...preset.subjects], isCustom: true });
+        cur.subjects = [...preset.subjects];
+        cur.exam = preset.label;
+        cur.isCustom = true;
+        profile = cur;
+        saveJSON(KEY_PROFILE, cur);
+        applyProfileToApp(cur);
+
+        const syl = loadJSON('lockedin_syllabus_progress', {});
+        Object.entries(preset.chapters).forEach(([subj, chaps]) => {
+          const k = `custom::${subj}`;
+          const existing = Array.isArray(syl[k]) ? syl[k] : [];
+          syl[k] = Array.from(new Set([...existing, ...chaps]));
+        });
+        saveJSON('lockedin_syllabus_progress', syl);
+
+        const existingPyqs = loadJSON(KEY_LIVE_PYQS, []);
+        const seen = new Set(existingPyqs.map((q) => q.q));
+        const mergedPyqs = [...existingPyqs];
+        preset.questions.forEach((q) => {
+          if (!seen.has(q.q)) {
+            seen.add(q.q);
+            mergedPyqs.unshift(q);
+          }
+        });
+        livePyqs = mergedPyqs;
+        saveJSON(KEY_LIVE_PYQS, mergedPyqs);
+
+        renderSettingsSubjects();
+        window.StudySuite?.syncCustomSubjects?.();
+        syncTopicChapterOptions();
+        renderTopicWeightagePanel();
+        renderLivePyqs();
+        const presetInp = document.getElementById('input-academic-preset');
+        if (presetInp) presetInp.value = preset.label;
+        if (announce) toast(`⚡ Loaded ${preset.label} syllabus, topics & practice questions!`);
+        return true;
+      }
+
+      document.getElementById('btn-apply-academic-preset')?.addEventListener('click', () => {
+        const val = document.getElementById('input-academic-preset')?.value || '';
+        applyCurriculumPreset(val, true);
+      });
+      document.getElementById('input-academic-preset')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCurriculumPreset(e.target.value, true);
+        }
+      });
+
       document.getElementById('ob-finish-btn')?.addEventListener('click', () => {
         let finalExam = obDraft.exam || 'General Study';
         let customExam = null;
@@ -474,11 +622,15 @@
         profile = { ...obDraft, exam: finalExam, customExam, subjects, isCustom: true, updatedAt: Date.now() };
         saveJSON(KEY_PROFILE, profile);
         applyProfileToApp(profile);
-        renderSettingsSubjects();
-        if (window.StudySuite && window.StudySuite.syncCustomSubjects) {
-          window.StudySuite.syncCustomSubjects();
+        if (!rawSubs.length) {
+          applyCurriculumPreset(`${profile.grade || ''} ${finalExam}`, false);
+        } else {
+          renderSettingsSubjects();
+          if (window.StudySuite && window.StudySuite.syncCustomSubjects) {
+            window.StudySuite.syncCustomSubjects();
+          }
+          syncTopicChapterOptions();
         }
-        syncTopicChapterOptions();
         document.getElementById('onboarding-modal')?.classList.add('hidden');
         toast(`🚀 Personalized for ${profile.category || profile.grade} · ${profile.exam}!`);
       });

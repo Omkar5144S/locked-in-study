@@ -29,6 +29,9 @@
     if (!isEnabled()) return;
     try {
       if (navigator.vibrate) navigator.vibrate(pattern);
+      if (window.LockedInNative && typeof window.LockedInNative.haptic === 'function') {
+        window.LockedInNative.haptic();
+      }
     } catch (e) {}
   }
 
@@ -64,6 +67,10 @@
       vibrate(8);
       playTone(760, 420, 0.028, 0.025, 'sine');
     },
+    keyTap() {
+      vibrate(4);
+      playTone(1080, 620, 0.018, 0.016, 'triangle');
+    },
     toggle(on = true) {
       vibrate(12);
       if (on) playTone(520, 780, 0.045, 0.03, 'sine');
@@ -85,9 +92,9 @@
     }
   };
 
-  // Lightweight global delegation for instant tactile feel across all buttons & tabs
+  // Lightweight global delegation for instant tactile feel across all buttons, tabs & keys
   document.addEventListener('click', (e) => {
-    const target = e.target.closest('button, .mode-card, .shop-action-btn, .filter-chip, .preset-btn');
+    const target = e.target.closest('button, summary, .mode-card, .shop-action-btn, .filter-chip, .preset-btn, .theme-option-btn, .doubt-tab-btn, .shop-tab-btn, .hub-tab-btn, .room-drawer-tab-btn');
     if (!target || target.disabled) return;
 
     setTimeout(() => {
@@ -95,12 +102,22 @@
         UIFeedback.startFocus();
       } else if (target.classList.contains('buy-btn') || target.classList.contains('equip-btn') || target.classList.contains('btn-start-duel')) {
         UIFeedback.coin();
-      } else if (target.classList.contains('control-btn') || target.classList.contains('ob-choice-btn')) {
+      } else if (target.classList.contains('control-btn') || target.classList.contains('ob-choice-btn') || target.classList.contains('theme-option-btn')) {
         UIFeedback.toggle(true);
       } else {
         UIFeedback.tap();
       }
     }, 0);
+  }, { passive: true });
+
+  let lastKeySoundAt = 0;
+  document.addEventListener('keydown', (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!e.target || !e.target.matches('input, textarea, select')) return;
+    const now = Date.now();
+    if (now - lastKeySoundAt < 28) return;
+    lastKeySoundAt = now;
+    UIFeedback.keyTap();
   }, { passive: true });
 
   document.addEventListener('change', (e) => {

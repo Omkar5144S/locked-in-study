@@ -9,7 +9,7 @@ import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
 // One-time PWA Service Worker cache-bust on startup so stale cached CSS/JS (including scroll fixes) never persist.
 (function bustStaleServiceWorkerOnce() {
   const CACHE_BUST_KEY = 'lockedin_sw_bust_version';
-  const TARGET_BUST_VERSION = '2026-12-03-scroll-v3';
+  const TARGET_BUST_VERSION = '2026-12-03-ui-v4';
   try {
     if (localStorage.getItem(CACHE_BUST_KEY) === TARGET_BUST_VERSION) return;
     localStorage.setItem(CACHE_BUST_KEY, TARGET_BUST_VERSION);
@@ -2543,29 +2543,40 @@ document.addEventListener('DOMContentLoaded', () => {
   const toggleThemeBtn = document.getElementById('btn-toggle-theme');
   const themeIcon = document.getElementById('theme-icon');
   const themeLabel = document.getElementById('theme-label');
+  const themeMenu = document.getElementById('theme-radial-menu');
+  const themeCycleBtn = document.getElementById('btn-cycle-theme');
+  const THEME_LIST = [
+    { id: 'dark', icon: '🌙', label: 'Dark', scheme: 'dark', meta: '#070709' },
+    { id: 'vibrant', icon: '☀️', label: 'Paper', scheme: 'light', meta: '#f8fafc' },
+    { id: 'midnight', icon: '🌌', label: 'Midnight', scheme: 'dark', meta: '#050a18' },
+    { id: 'matcha', icon: '🍵', label: 'Matcha', scheme: 'dark', meta: '#09120d' }
+  ];
 
   function applyTheme(theme) {
+    const info = THEME_LIST.find((t) => t.id === theme) || THEME_LIST[0];
     document.documentElement.classList.add('theme-transitioning');
-    document.documentElement.setAttribute('data-theme', theme);
-    document.body.setAttribute('data-theme', theme);
-    localStorage.setItem('lockedin_theme', theme);
+    document.documentElement.setAttribute('data-theme', info.id);
+    document.body.setAttribute('data-theme', info.id);
+    localStorage.setItem('lockedin_theme', info.id);
     setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 220);
 
-    if (theme === 'vibrant') {
-      document.documentElement.style.colorScheme = 'light';
-      document.body.style.colorScheme = 'light';
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', '#f8fafc');
-      if (themeIcon) themeIcon.textContent = '☀️';
-      if (themeLabel) themeLabel.textContent = 'Vibrant';
-    } else {
-      document.documentElement.style.colorScheme = 'dark';
-      document.body.style.colorScheme = 'dark';
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', '#070709');
-      if (themeIcon) themeIcon.textContent = '🌙';
-      if (themeLabel) themeLabel.textContent = 'Dark';
-    }
+    document.documentElement.style.colorScheme = info.scheme;
+    document.body.style.colorScheme = info.scheme;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', info.meta);
+    if (themeIcon) themeIcon.textContent = info.icon;
+    if (themeLabel) themeLabel.textContent = info.label;
+
+    document.querySelectorAll('.theme-option-btn[data-theme-pick]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-theme-pick') === info.id);
+    });
+  }
+
+  function cycleTheme() {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    const idx = THEME_LIST.findIndex((t) => t.id === current);
+    const next = THEME_LIST[(idx + 1) % THEME_LIST.length].id;
+    applyTheme(next);
   }
 
   const savedTheme = localStorage.getItem('lockedin_theme') || 'dark';
@@ -2574,11 +2585,45 @@ document.addEventListener('DOMContentLoaded', () => {
   if (toggleThemeBtn) {
     toggleThemeBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      const current = document.documentElement.getAttribute('data-theme') || 'vibrant';
-      const next = (current === 'vibrant') ? 'dark' : 'vibrant';
-      applyTheme(next);
+      e.stopPropagation();
+      if (themeMenu) {
+        const isOpen = !themeMenu.classList.contains('hidden');
+        themeMenu.classList.toggle('hidden', isOpen);
+        toggleThemeBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+      } else {
+        cycleTheme();
+      }
+    });
+    toggleThemeBtn.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      cycleTheme();
+      themeMenu?.classList.add('hidden');
+      toggleThemeBtn.setAttribute('aria-expanded', 'false');
     });
   }
+
+  document.querySelectorAll('.theme-option-btn[data-theme-pick]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      applyTheme(btn.getAttribute('data-theme-pick'));
+      themeMenu?.classList.add('hidden');
+      toggleThemeBtn?.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  if (themeCycleBtn) {
+    themeCycleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      cycleTheme();
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (themeMenu && !themeMenu.classList.contains('hidden') && !e.target.closest('#theme-picker-wrap')) {
+      themeMenu.classList.add('hidden');
+      toggleThemeBtn?.setAttribute('aria-expanded', 'false');
+    }
+  });
 
   // 13. Fullscreen Immersive Study Mode
   const fullscreenBtn = document.getElementById('btn-toggle-fullscreen');
