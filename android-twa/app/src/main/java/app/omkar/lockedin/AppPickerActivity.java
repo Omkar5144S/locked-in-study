@@ -38,7 +38,7 @@ import java.util.Set;
  */
 public class AppPickerActivity extends Activity {
     public static final String EXTRA_SELECTED_CSV = "selected_csv";
-    private static final String PWA_BASE_URL = "https://omkar5144s.github.io/locked-in-study/";
+    private static final String PWA_BASE_URL = "https://localhost/locked-in-study/index.html";
 
     private static final class AppEntry {
         final String label;

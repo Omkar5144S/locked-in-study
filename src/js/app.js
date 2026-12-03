@@ -1679,6 +1679,15 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.fillText(new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }), 948, 1690);
       ctx.textAlign = 'left';
 
+      if (window.LockedInNative?.isNativeShell?.() && typeof window.LockedInNative.saveAndShareReceipt === 'function') {
+        try {
+          const dataUrl = canvas.toDataURL('image/png');
+          if (window.LockedInNative.saveAndShareReceipt(dataUrl, 'both')) {
+            return;
+          }
+        } catch (e) {}
+      }
+
       canvas.toBlob(async (blob) => {
         if (!blob) return;
         const file = new File([blob], 'locked-in-focus-receipt.png', { type: 'image/png' });
@@ -3257,6 +3266,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.style.colorScheme = info.scheme;
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', info.meta);
+    window.LockedInNative?.setSystemBarTheme?.(info.meta, info.scheme === 'light');
     if (themeIcon) themeIcon.innerHTML = window.iconSvg ? window.iconSvg(info.icon) : '';
     if (themeLabel) themeLabel.textContent = info.label;
     if (window.Leaderboard?.currentUser) {
@@ -3269,6 +3279,30 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   window.applyLockedInTheme = applyTheme;
+
+  window.__lockedInHandleBackButton = () => {
+    try {
+      if (themeMenu && !themeMenu.classList.contains('hidden')) {
+        themeMenu.classList.add('hidden');
+        toggleThemeBtn?.setAttribute('aria-expanded', 'false');
+        return true;
+      }
+      const openModals = Array.from(document.querySelectorAll('.modal:not(.hidden)'));
+      if (openModals.length > 0) {
+        const topModal = openModals[openModals.length - 1];
+        const closeBtn = topModal.querySelector('.modal-close-btn, [id^="btn-close-"], #confirm-cancel-btn');
+        if (closeBtn) closeBtn.click();
+        else topModal.classList.add('hidden');
+        return true;
+      }
+      const roomView = document.getElementById('study-room-view');
+      if (roomView && !roomView.classList.contains('hidden')) {
+        (leaveBtnHeader || leaveBtnDock)?.click();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  };
 
   function cycleTheme() {
     const current = document.documentElement.getAttribute('data-theme') || 'dark';

@@ -6,64 +6,84 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Message;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
+import androidx.core.content.FileProvider;
+import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONObject;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Standalone native Android WebView shell for LOCKED-IN Study.
- * Replaces Chrome TWA so pull-to-refresh is disabled, system bars stay dark (#0B0E14),
- * and native Focus Guard / GitHub Updater / WebRTC permissions integrate seamlessly.
+ * Serves bundled local assets from APK via WebViewAssetLoader on https://localhost/locked-in-study/index.html
+ * for instant offline-first boot, zero Chrome TWA bar, dynamic theme system bars,
+ * native Share/Gallery Receipt export, hardware back handling, and Focus Guard integration.
  */
 public class MainActivity extends Activity {
-    private static final String DEFAULT_LAUNCH_URL = "https://omkar5144s.github.io/locked-in-study/";
+    private static final String DEFAULT_LAUNCH_URL = "https://localhost/locked-in-study/index.html";
     private static final int REQ_MEDIA_PERMS = 4001;
     private static final int REQ_FILE_CHOOSER = 4002;
 
     private WebView webView;
     private WebView oauthPopupWebView;
     private FrameLayout rootContainer;
+    private WebViewAssetLoader assetLoader;
     private PermissionRequest pendingWebPermissionRequest;
     private ValueCallback<Uri[]> filePathCallback;
+    private long lastBackPressMs = 0L;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        Window w = getWindow();
-        w.setStatusBarColor(Color.parseColor("#0B0E14"));
-        w.setNavigationBarColor(Color.parseColor("#0B0E14"));
+        applySystemBarTheme("#090B10", false);
+
+        assetLoader = new WebViewAssetLoader.Builder()
+                .setDomain("localhost")
+                .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
 
         rootContainer = new FrameLayout(this);
-        rootContainer.setBackgroundColor(Color.parseColor("#0B0E14"));
+        rootContainer.setBackgroundColor(Color.parseColor("#090B10"));
 
         webView = new WebView(this);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setBackgroundColor(Color.parseColor("#0B0E14"));
+        webView.setBackgroundColor(Color.parseColor("#090B10"));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
         WebSettings s = webView.getSettings();
@@ -84,7 +104,25 @@ public class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request != null ? request.getUrl() : null;
+                if (uri != null && "localhost".equalsIgnoreCase(uri.getHost())) {
+                    String path = uri.getPath();
+                    if (path == null || path.isEmpty() || "/".equals(path)
+                            || "/locked-in-study".equals(path) || "/locked-in-study/".equals(path)) {
+                        uri = uri.buildUpon().path("/locked-in-study/index.html").build();
+                    }
+                    WebResourceResponse res = assetLoader.shouldInterceptRequest(uri);
+                    if (res != null) return res;
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request == null || !request.isForMainFrame()) {
+                    return false;
+                }
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme() != null ? uri.getScheme() : "";
                 if ("lockedin".equalsIgnoreCase(scheme)) {
@@ -95,8 +133,14 @@ public class MainActivity extends Activity {
                 }
                 if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
                     String host = uri.getHost() != null ? uri.getHost() : "";
-                    if (host.endsWith("github.io")
-                            || host.contains("accounts.google.com")
+                    if ("localhost".equalsIgnoreCase(host)) {
+                        return false;
+                    }
+                    if (host.endsWith("github.io") && uri.getPath() != null && uri.getPath().startsWith("/locked-in-study")) {
+                        view.loadUrl(mapToLocalUrl(uri));
+                        return true;
+                    }
+                    if (host.contains("accounts.google.com")
                             || host.contains("firebaseapp.com")
                             || host.contains("googleapis.com")) {
                         return false;
@@ -164,17 +208,78 @@ public class MainActivity extends Activity {
         ));
         setContentView(rootContainer);
 
-        String targetUrl = DEFAULT_LAUNCH_URL;
-        if (getIntent() != null && getIntent().getData() != null) {
-            String incoming = getIntent().getData().toString();
-            if (incoming.startsWith("https://omkar5144s.github.io/")) {
-                targetUrl = incoming;
-            }
-        }
-        webView.loadUrl(targetUrl);
+        webView.loadUrl(resolveLaunchUrl(getIntent()));
 
         // Non-blocking free GitHub Releases startup check
         GitHubReleaseUpdater.checkForUpdates(this, false);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (webView != null && intent != null && intent.getData() != null) {
+            webView.loadUrl(resolveLaunchUrl(intent));
+        }
+    }
+
+    private String resolveLaunchUrl(Intent intent) {
+        if (intent != null && intent.getData() != null) {
+            Uri data = intent.getData();
+            String host = data.getHost() != null ? data.getHost() : "";
+            if ("localhost".equalsIgnoreCase(host) || host.endsWith("github.io")) {
+                return mapToLocalUrl(data);
+            }
+        }
+        return DEFAULT_LAUNCH_URL;
+    }
+
+    private String mapToLocalUrl(Uri uri) {
+        Uri.Builder builder = Uri.parse(DEFAULT_LAUNCH_URL).buildUpon();
+        if (uri.getEncodedQuery() != null) {
+            builder.encodedQuery(uri.getEncodedQuery());
+        }
+        if (uri.getEncodedFragment() != null) {
+            builder.encodedFragment(uri.getEncodedFragment());
+        }
+        return builder.build().toString();
+    }
+
+    private void applySystemBarTheme(String hexColor, boolean isLight) {
+        runOnUiThread(() -> {
+            try {
+                int color = Color.parseColor(hexColor != null && !hexColor.isEmpty() ? hexColor : "#090B10");
+                Window w = getWindow();
+                w.setStatusBarColor(color);
+                w.setNavigationBarColor(color);
+                if (rootContainer != null) rootContainer.setBackgroundColor(color);
+                if (webView != null) webView.setBackgroundColor(color);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    WindowInsetsController controller = w.getInsetsController();
+                    if (controller != null) {
+                        int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                        controller.setSystemBarsAppearance(isLight ? mask : 0, mask);
+                    }
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    View decor = w.getDecorView();
+                    int flags = decor.getSystemUiVisibility();
+                    if (isLight) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                        }
+                    } else {
+                        flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                        }
+                    }
+                    decor.setSystemUiVisibility(flags);
+                }
+            } catch (Exception ignored) {}
+        });
     }
 
     private void closeOAuthPopup() {
@@ -244,8 +349,26 @@ public class MainActivity extends Activity {
             closeOAuthPopup();
             return;
         }
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "(function(){try{return !!(window.__lockedInHandleBackButton&&window.__lockedInHandleBackButton());}catch(e){return false;}})()",
+                    value -> {
+                        if ("true".equals(value)) {
+                            return;
+                        }
+                        if (webView != null && webView.canGoBack()) {
+                            webView.goBack();
+                            return;
+                        }
+                        long now = System.currentTimeMillis();
+                        if (now - lastBackPressMs < 2000L) {
+                            MainActivity.super.onBackPressed();
+                        } else {
+                            lastBackPressMs = now;
+                            Toast.makeText(MainActivity.this, "Press back again to exit LOCKED-IN", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+            );
             return;
         }
         super.onBackPressed();
@@ -292,7 +415,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.3.0");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.0");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -300,8 +423,94 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.3.0\",\"versionCode\":4,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.5.0\",\"versionCode\":150,\"packageName\":\"app.omkar.lockedin\"}";
             }
+        }
+
+        @JavascriptInterface
+        public void setSystemBarTheme(String hexColor, boolean isLight) {
+            applySystemBarTheme(hexColor, isLight);
+        }
+
+        @JavascriptInterface
+        public void setKeepScreenOn(boolean keepOn) {
+            runOnUiThread(() -> {
+                if (keepOn) {
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } else {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean saveAndShareReceipt(String base64Png, String mode) {
+            try {
+                if (base64Png == null || base64Png.isEmpty()) return false;
+                String clean = base64Png;
+                int comma = clean.indexOf(',');
+                if (comma >= 0) clean = clean.substring(comma + 1);
+                byte[] bytes = Base64.decode(clean, Base64.DEFAULT);
+                String actionMode = mode != null ? mode.trim().toLowerCase() : "both";
+                String fileName = "locked-in-focus-receipt-" + System.currentTimeMillis() + ".png";
+
+                if ("save".equals(actionMode) || "both".equals(actionMode)) {
+                    saveReceiptToGallery(bytes, fileName);
+                }
+
+                if ("share".equals(actionMode) || "both".equals(actionMode)) {
+                    File cacheDir = new File(getCacheDir(), "receipts");
+                    if (!cacheDir.exists()) cacheDir.mkdirs();
+                    File outFile = new File(cacheDir, "locked-in-focus-receipt.png");
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write(bytes);
+                    }
+                    Uri shareUri = FileProvider.getUriForFile(
+                            MainActivity.this,
+                            getPackageName() + ".fileprovider",
+                            outFile
+                    );
+                    Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                    shareIntent.setType("image/png");
+                    shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
+                    shareIntent.putExtra(Intent.EXTRA_SUBJECT, "My LOCKED-IN Focus Receipt");
+                    shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(shareIntent, "Share Focus Receipt"));
+                }
+                return true;
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not export Focus Receipt.", Toast.LENGTH_SHORT).show());
+                return false;
+            }
+        }
+
+        private void saveReceiptToGallery(byte[] bytes, String fileName) throws Exception {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/LOCKED-IN");
+                values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri != null) {
+                    try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                        if (os != null) os.write(bytes);
+                    }
+                    values.clear();
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    getContentResolver().update(uri, values, null, null);
+                }
+            } else {
+                File dir = new File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "LOCKED-IN");
+                if (!dir.exists()) dir.mkdirs();
+                File out = new File(dir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(out)) {
+                    fos.write(bytes);
+                }
+                MediaScannerConnection.scanFile(MainActivity.this, new String[]{out.getAbsolutePath()}, new String[]{"image/png"}, null);
+            }
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "Focus Receipt saved to Pictures/LOCKED-IN!", Toast.LENGTH_SHORT).show());
         }
 
         @JavascriptInterface
@@ -313,6 +522,7 @@ public class MainActivity extends Activity {
                 boolean blockShorts,
                 boolean blockAdultSites
         ) {
+            setKeepScreenOn(isFocusing);
             FocusConfigStore.syncFocusState(
                     MainActivity.this,
                     isFocusing,

@@ -222,9 +222,53 @@
     chapSel.value = chapters.includes(prev) ? prev : 'All';
   }
 
+  function bindFormulaListDelegation(listEl) {
+    if (!listEl || listEl.dataset.delegated === '1') return;
+    listEl.dataset.delegated = '1';
+    listEl.addEventListener('click', (e) => {
+      const vault = window.FormulaVault;
+      const pinBtn = e.target.closest('.formula-pin-btn');
+      if (pinBtn) {
+        const fId = pinBtn.getAttribute('data-formula-id');
+        const fTitle = pinBtn.getAttribute('data-formula-title') || 'Formula';
+        if (!vault?.togglePinnedFormula || !fId) return;
+        const next = vault.togglePinnedFormula(fId);
+        const nowPinned = next.includes(fId);
+        window.renderDeskPinnedFormulas?.();
+        window.showToast?.(nowPinned ? `Pinned "${fTitle}" to Study Desk` : `Unpinned "${fTitle}"`, 2200);
+        renderFormulas();
+        return;
+      }
+      const starBtn = e.target.closest('.syllabus-star-btn');
+      if (starBtn) {
+        const fId = starBtn.getAttribute('data-formula-id');
+        if (!fId) return;
+        let bookmarks = [];
+        try { bookmarks = JSON.parse(localStorage.getItem(KEY_FORMULA_BOOKMARKS) || '[]'); } catch (err) {}
+        const idx = bookmarks.indexOf(fId);
+        if (idx >= 0) bookmarks.splice(idx, 1);
+        else bookmarks.push(fId);
+        localStorage.setItem(KEY_FORMULA_BOOKMARKS, JSON.stringify(bookmarks));
+        renderFormulas();
+        return;
+      }
+      const delBtn = e.target.closest('.formula-del-btn');
+      if (delBtn) {
+        const fId = delBtn.getAttribute('data-formula-id');
+        if (!fId) return;
+        vault?.deleteCustomFormula?.(fId);
+        const pinnedIds = vault?.loadPinnedFormulaIds ? vault.loadPinnedFormulaIds() : [];
+        if (pinnedIds.includes(fId)) vault?.togglePinnedFormula?.(fId);
+        window.renderDeskPinnedFormulas?.();
+        renderFormulas();
+      }
+    });
+  }
+
   function renderFormulas() {
     const listEl = document.getElementById('formula-vault-list');
     if (!listEl) return;
+    bindFormulaListDelegation(listEl);
     const vault = window.FormulaVault;
     const allFormulas = vault?.getAllFormulas ? vault.getAllFormulas() : FORMULAS;
     syncChapterFilterOptions(allFormulas);
@@ -247,6 +291,7 @@
     }
 
     const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
+    const frag = document.createDocumentFragment();
     filtered.forEach((f) => {
       const fId = f.id || f.title;
       const starred = bookmarks.includes(fId) || bookmarks.includes(f.title);
@@ -260,44 +305,20 @@
             ${f.chapter ? `<span class="chip-badge" style="font-size:0.66rem; opacity:0.85;">${esc(f.chapter)}</span>` : ''}
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
-            <button type="button" class="formula-pin-btn ${isPinned ? 'pinned' : ''}" title="${isPinned ? 'Unpin from Desk' : 'Pin to Desk'}">
+            <button type="button" class="formula-pin-btn ${isPinned ? 'pinned' : ''}" data-formula-id="${esc(fId)}" data-formula-title="${esc(f.title)}" title="${isPinned ? 'Unpin from Desk' : 'Pin to Desk'}">
               <svg class="li-icon" aria-hidden="true"><use href="#icon-pin"/></svg> ${isPinned ? 'Pinned' : 'Pin to Desk'}
             </button>
-            <button type="button" class="syllabus-star-btn ${starred ? 'starred' : ''}" title="Bookmark formula">${starred ? '★' : '☆'}</button>
-            ${f.isCustom ? `<button type="button" class="mod-btn formula-del-btn" style="padding:2px 6px; font-size:0.68rem; color:#fb7185;" title="Delete custom formula">×</button>` : ''}
+            <button type="button" class="syllabus-star-btn ${starred ? 'starred' : ''}" data-formula-id="${esc(fId)}" title="Bookmark formula">${starred ? '★' : '☆'}</button>
+            ${f.isCustom ? `<button type="button" class="mod-btn formula-del-btn" data-formula-id="${esc(fId)}" style="padding:2px 6px; font-size:0.68rem; color:#fb7185;" title="Delete custom formula">×</button>` : ''}
           </div>
         </div>
         <div style="font-size:0.82rem; font-weight:700;">${esc(f.title)}</div>
         <div style="font-family:var(--font-mono); font-size:0.8rem; color:var(--accent); margin:4px 0; word-break:break-word;">${esc(f.eq)}</div>
         ${f.note ? `<div style="font-size:0.74rem; color:var(--text-muted);">${esc(f.note)}</div>` : ''}
       `;
-
-      card.querySelector('.formula-pin-btn').addEventListener('click', () => {
-        if (!vault?.togglePinnedFormula) return;
-        const next = vault.togglePinnedFormula(fId);
-        const nowPinned = next.includes(fId);
-        window.renderDeskPinnedFormulas?.();
-        window.showToast?.(nowPinned ? `Pinned "${f.title}" to Study Desk` : `Unpinned "${f.title}"`, 2200);
-        renderFormulas();
-      });
-
-      card.querySelector('.syllabus-star-btn').addEventListener('click', () => {
-        const idx = bookmarks.indexOf(fId);
-        if (idx >= 0) bookmarks.splice(idx, 1);
-        else bookmarks.push(fId);
-        localStorage.setItem(KEY_FORMULA_BOOKMARKS, JSON.stringify(bookmarks));
-        renderFormulas();
-      });
-
-      card.querySelector('.formula-del-btn')?.addEventListener('click', () => {
-        vault?.deleteCustomFormula?.(fId);
-        if (pinnedIds.includes(fId)) vault?.togglePinnedFormula?.(fId);
-        window.renderDeskPinnedFormulas?.();
-        renderFormulas();
-      });
-
-      listEl.appendChild(card);
+      frag.appendChild(card);
     });
+    listEl.appendChild(frag);
   }
 
   // ---- 5. Multi-Layer Soundscapes Mixer (Web Audio API) ----
@@ -393,7 +414,11 @@
         });
       });
 
-      document.getElementById('formula-search-input')?.addEventListener('input', renderFormulas);
+      let formulaSearchTimer = null;
+      document.getElementById('formula-search-input')?.addEventListener('input', () => {
+        clearTimeout(formulaSearchTimer);
+        formulaSearchTimer = setTimeout(renderFormulas, 120);
+      });
       document.getElementById('formula-subj-filter')?.addEventListener('change', () => {
         const chapSel = document.getElementById('formula-chapter-filter');
         if (chapSel) chapSel.value = 'All';

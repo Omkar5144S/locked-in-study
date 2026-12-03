@@ -234,12 +234,27 @@ import {
     syncTopicChapterOptions();
     const container = document.getElementById('topic-weightage-panel');
     if (!container) return;
+    if (container.dataset.delegated !== '1') {
+      container.dataset.delegated = '1';
+      container.addEventListener('click', (e) => {
+        const btn = e.target.closest('.topic-plus-btn');
+        if (!btn) return;
+        const k = btn.getAttribute('data-topic-key');
+        if (!k) return;
+        const topicCounts = loadJSON(KEY_TOPIC_PYQS, {});
+        topicCounts[k] = (topicCounts[k] || 0) + 1;
+        saveJSON(KEY_TOPIC_PYQS, topicCounts);
+        renderTopicWeightagePanel();
+      });
+    }
     const topicCounts = loadJSON(KEY_TOPIC_PYQS, {});
     const sel = document.getElementById('topic-chapter-select');
     const chapter = sel ? sel.value : 'General Practice';
     const topics = getDefaultTopics(chapter);
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
 
     container.innerHTML = '';
+    const frag = document.createDocumentFragment();
     topics.forEach((t) => {
       const k = `${chapter}::${t.name}`;
       const solved = topicCounts[k] || 0;
@@ -247,21 +262,17 @@ import {
       row.className = 'topic-weight-row';
       row.innerHTML = `
         <div style="flex:1; min-width:0;">
-          <div style="font-size:0.82rem; font-weight:600;">${t.name}</div>
-          <span class="weight-pill weight-${t.tier}">${t.weight}</span>
+          <div style="font-size:0.82rem; font-weight:600;">${esc(t.name)}</div>
+          <span class="weight-pill weight-${esc(t.tier)}">${esc(t.weight)}</span>
         </div>
         <div style="display:flex; align-items:center; gap:6px;">
           <span class="chip-badge" style="font-size:0.72rem;">${solved} Solved</span>
-          <button type="button" class="mod-btn topic-plus-btn" style="padding:4px 8px; font-size:0.74rem;">+1 Solved</button>
+          <button type="button" class="mod-btn topic-plus-btn" data-topic-key="${esc(k)}" style="padding:4px 8px; font-size:0.74rem;">+1 Solved</button>
         </div>
       `;
-      row.querySelector('.topic-plus-btn').addEventListener('click', () => {
-        topicCounts[k] = (topicCounts[k] || 0) + 1;
-        saveJSON(KEY_TOPIC_PYQS, topicCounts);
-        renderTopicWeightagePanel();
-      });
-      container.appendChild(row);
+      frag.appendChild(row);
     });
+    container.appendChild(frag);
   }
 
   // ---- 3. Timed JEE Mini-Test Runner ----

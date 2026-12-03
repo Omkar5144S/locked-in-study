@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/android-apk.yml'
       - 'android-twa/**'
+      - 'src/**'
+      - 'package.json'
 
 jobs:
   build-apk:
@@ -15,6 +17,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Build & Bundle Local Web Assets into APK
+        run: |
+          npm ci
+          npm test
+          npm run build
+          rm -rf android-twa/app/src/main/assets/locked-in-study
+          mkdir -p android-twa/app/src/main/assets/locked-in-study
+          cp -r dist/* android-twa/app/src/main/assets/locked-in-study/
 
       - name: Setup Java 17
         uses: actions/setup-java@v4

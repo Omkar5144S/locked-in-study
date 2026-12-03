@@ -213,6 +213,7 @@ class StudyTimerManager {
     this.persistSnapshot();
     this.startFocusMusicIfEnabled();
     this.syncNativeGuard();
+    window.LockedInNative?.setKeepScreenOn?.(true);
 
     if (this.timerInterval) clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
@@ -230,6 +231,7 @@ class StudyTimerManager {
     this.stopAutoFocusMusic(600);
     if (window.LockedInNative) {
       try {
+        if (typeof window.LockedInNative.setKeepScreenOn === 'function') window.LockedInNative.setKeepScreenOn(false);
         if (typeof window.LockedInNative.stopFocusSession === 'function') window.LockedInNative.stopFocusSession();
         if (typeof window.LockedInNative.stopPresence === 'function') window.LockedInNative.stopPresence();
       } catch (e) {}
@@ -420,6 +422,7 @@ class StudyTimerManager {
       this.stopAutoFocusMusic(900);
       if (window.LockedInNative) {
         try {
+          if (typeof window.LockedInNative.setKeepScreenOn === 'function') window.LockedInNative.setKeepScreenOn(false);
           if (typeof window.LockedInNative.stopFocusSession === 'function') window.LockedInNative.stopFocusSession();
           if (typeof window.LockedInNative.stopPresence === 'function') window.LockedInNative.stopPresence();
         } catch (e) {}

@@ -16,7 +16,7 @@ import java.util.Set;
  * Handles /start, /stop, /allowlist, /pick-apps, /sync-status, and /permissions.
  */
 public class FocusBridgeActivity extends Activity {
-    private static final String PWA_BASE_URL = "https://omkar5144s.github.io/locked-in-study/";
+    private static final String PWA_BASE_URL = "https://localhost/locked-in-study/index.html";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

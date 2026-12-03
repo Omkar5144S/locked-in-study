@@ -312,6 +312,35 @@
       return false;
     },
 
+    setSystemBarTheme(hexColor, isLight) {
+      if (nativeBridge && typeof nativeBridge.setSystemBarTheme === 'function') {
+        try {
+          nativeBridge.setSystemBarTheme(String(hexColor || '#090B10'), !!isLight);
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    },
+
+    setKeepScreenOn(keepOn) {
+      if (nativeBridge && typeof nativeBridge.setKeepScreenOn === 'function') {
+        try {
+          nativeBridge.setKeepScreenOn(!!keepOn);
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    },
+
+    saveAndShareReceipt(base64Png, mode = 'both') {
+      if (nativeBridge && typeof nativeBridge.saveAndShareReceipt === 'function') {
+        try {
+          return !!nativeBridge.saveAndShareReceipt(String(base64Png || ''), String(mode || 'both'));
+        } catch (e) {}
+      }
+      return false;
+    },
+
     startFocusSession(configJson) {
       let cfg = {};
       try {

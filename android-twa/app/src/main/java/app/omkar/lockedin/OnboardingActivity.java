@@ -194,7 +194,7 @@ public class OnboardingActivity extends Activity {
             return;
         }
 
-        Uri returnUri = Uri.parse("https://omkar5144s.github.io/locked-in-study/").buildUpon()
+        Uri returnUri = Uri.parse("https://localhost/locked-in-study/index.html").buildUpon()
                 .appendQueryParameter("fg_usage", "1")
                 .appendQueryParameter("fg_overlay", "1")
                 .appendQueryParameter("fg_battery", hasBattery ? "1" : "0")

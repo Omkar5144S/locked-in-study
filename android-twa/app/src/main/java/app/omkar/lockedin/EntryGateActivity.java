@@ -12,7 +12,7 @@ import android.provider.Settings;
  * Always checks real device permissions on launch (never relies on stale web localStorage).
  */
 public class EntryGateActivity extends Activity {
-    private static final String PWA_BASE_URL = "https://omkar5144s.github.io/locked-in-study/";
+    private static final String PWA_BASE_URL = "https://localhost/locked-in-study/index.html";
     private static boolean hasLaunchedThisProcess = false;
 
     @Override

@@ -113,14 +113,17 @@
           const ico = window.iconSvg ? window.iconSvg(subjectIconName(s)) : '';
           return `<button type="button" class="filter-chip syllabus-subj-btn ${s === activeSubject ? 'active' : ''}" data-subject="${esc(s)}">${ico} ${esc(s)}</button>`;
         }).join('');
-        subjRow.querySelectorAll('.syllabus-subj-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
+        if (subjRow.dataset.delegated !== '1') {
+          subjRow.dataset.delegated = '1';
+          subjRow.addEventListener('click', (e) => {
+            const btn = e.target.closest('.syllabus-subj-btn');
+            if (!btn) return;
             subjRow.querySelectorAll('.syllabus-subj-btn').forEach((b) => b.classList.remove('active'));
             btn.classList.add('active');
-            activeSubject = btn.getAttribute('data-subject') || subjects[0];
+            activeSubject = btn.getAttribute('data-subject') || getUserSubjects()[0];
             renderSyllabus();
           });
-        });
+        }
       }
     }
 
