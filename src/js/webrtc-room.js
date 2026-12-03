@@ -4,6 +4,8 @@
  * Full Android ↔ PC video & screen mesh with zero black-feed race conditions.
  */
 
+import { requestMediaStream } from './room-join-helpers.js';
+
 const VIDEO_QUALITY_PRESETS = {
   '1080p60': { width: 1920, height: 1080, fps: 60, maxBitrate: 3000000 },
   '720p60':  { width: 1280, height: 720,  fps: 60, maxBitrate: 1800000 },
@@ -20,6 +22,7 @@ class WebRTCRoomManager {
     this.cleanRoom = null;
     this.isHost = false;
     this.isPrivate = false;
+    this.localOnlyRoom = false;
     this.passcode = null;
 
     // Streams
@@ -157,7 +160,8 @@ class WebRTCRoomManager {
 
   // Initialize Local Media Streams — Camera-Off Default Join (no getUserMedia until user turns Cam/Mic on)
   async initLocalMedia({ mode, videoDeviceId, audioDeviceId, requestCamera = false }) {
-    const isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 768;
+    const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : null;
+    const isMobile = ('ontouchstart' in window) || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || window.innerWidth < 768;
     const isBatterySaver = localStorage.getItem('lockedin_battery_saver') === 'true';
     const maxFps = isBatterySaver ? 12 : 20;
     this.isDualFeedActive = (mode === 'dual') && !isMobile;
@@ -177,10 +181,9 @@ class WebRTCRoomManager {
     } else {
       this.isStandbyCam = false;
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          throw new DOMException('MediaDevices unavailable', 'NotFoundError');
-        }
-        this.localCamStream = await navigator.mediaDevices.getUserMedia(camConstraints);
+        const { stream, error } = await requestMediaStream(mediaDevices, camConstraints);
+        if (error) throw error;
+        this.localCamStream = stream;
         this.isCameraPrivacyActive = false;
       } catch (e1) {
         console.warn('[WebRTC] getUserMedia failed:', e1);
@@ -209,8 +212,8 @@ class WebRTCRoomManager {
     // 2. If Dual Feed requested on desktop, request Screen Share
     if (this.isDualFeedActive) {
       try {
-        if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
-          this.localScreenStream = await navigator.mediaDevices.getDisplayMedia({
+        if (mediaDevices && typeof mediaDevices.getDisplayMedia === 'function') {
+          this.localScreenStream = await mediaDevices.getDisplayMedia({
             video: { cursor: 'always' },
             audio: false
           });
@@ -278,10 +281,12 @@ class WebRTCRoomManager {
   }
 
   createFallbackAvatarStream(displayName) {
+    try {
     const canvas = document.createElement('canvas');
     canvas.width = 320;
     canvas.height = 240;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
 
     const draw = () => {
       ctx.fillStyle = '#0f172a';
@@ -311,13 +316,17 @@ class WebRTCRoomManager {
 
     draw();
     return canvas.captureStream ? canvas.captureStream(1) : null;
+    } catch (err) {
+      console.warn('[WebRTC] Standby avatar stream unavailable:', err);
+      return null;
+    }
   }
 
   // =========================================================
   // ROOM JOINING & PEER-PAIR ORCHESTRATION
   // =========================================================
 
-  async joinStudyRoom(requestedRoomId, isPrivate = false, passcode = null) {
+  async joinStudyRoom(requestedRoomId, isPrivate = false, passcode = null, options = {}) {
     if (this._isJoining || this._isLeaving || this.roomId) {
       console.warn('[WebRTC] Join already in progress, leaving, or active; ignoring duplicate tap.');
       return false;
@@ -334,6 +343,7 @@ class WebRTCRoomManager {
       this.roomId = cleanRoom;
       this.cleanRoom = cleanRoom;
       this.isPrivate = isPrivate;
+      this.localOnlyRoom = !!options.forceLocal;
       this.passcode = passcode ? String(passcode).trim() : null;
 
       // Stable per-tab Peer ID (prevents duplicate participant docs if re-triggered)
@@ -360,13 +370,21 @@ class WebRTCRoomManager {
       cameraMode: this.isDualFeedActive ? 'dual' : 'single',
       isVerified: isVerified
     };
-    try {
-      await window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, presencePayload);
-    } catch (firstErr) {
-      const msg = String(firstErr?.code || firstErr?.message || '');
-      if (/permission/i.test(msg)) throw firstErr;
-      await new Promise((r) => setTimeout(r, 300));
-      await window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, presencePayload);
+    if (!this.localOnlyRoom) {
+      try {
+        if (!window.FirebaseSync?.setParticipantPresence) throw new Error('Cloud presence unavailable');
+        await window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, presencePayload);
+      } catch (firstErr) {
+        console.warn('[WebRTC] Cloud presence unavailable; continuing locally:', firstErr);
+        this.localOnlyRoom = true;
+        window.RoomHealth?.recordError?.('participant-write', firstErr);
+      }
+    }
+
+    if (this.localOnlyRoom) {
+      this.allRoomParticipants = new Map([[this.peerId, presencePayload]]);
+      this.updateGridLayout();
+      return true;
     }
 
     // 2. Start Room & Participant Heartbeat Ping (throttled to 60s when tab hidden or Battery Saver ON)
@@ -376,8 +394,8 @@ class WebRTCRoomManager {
       const intervalMs = (document.hidden || isBatterySaver) ? 60000 : 20000;
       this.pingInterval = setInterval(() => {
         if (!this.roomId || !this.peerId) return;
-        window.FirebaseSync.pingRoom(this.roomId, 1 + Math.max(this.peers.size, this.allRoomParticipants.size), this.cleanRoom === 'MAIN-STUDY-HALL');
-        window.FirebaseSync.updateParticipantHeartbeat(this.roomId, this.peerId);
+        Promise.resolve().then(() => window.FirebaseSync.pingRoom(this.roomId, 1 + Math.max(this.peers.size, this.allRoomParticipants.size), this.cleanRoom === 'MAIN-STUDY-HALL')).then((ok) => { if (ok === false) this._handleRoomSyncFailure(new Error('Room heartbeat was rejected')); }).catch((err) => this._handleRoomSyncFailure(err));
+        Promise.resolve().then(() => window.FirebaseSync.updateParticipantHeartbeat(this.roomId, this.peerId)).then((ok) => { if (ok === false) this._handleRoomSyncFailure(new Error('Participant heartbeat was rejected')); }).catch((err) => this._handleRoomSyncFailure(err));
       }, intervalMs);
     };
     scheduleHeartbeat();
@@ -389,7 +407,15 @@ class WebRTCRoomManager {
       if (this.roomId) scheduleHeartbeat();
     };
     document.addEventListener('visibilitychange', this._visibilityThrottleHandler);
-    await window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL');
+    try {
+      const roomPingOk = await window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL');
+      if (roomPingOk === false) {
+        this._handleRoomSyncFailure(new Error('Room presence update was rejected'));
+        return true;
+      }
+    } catch (err) {
+      this._handleRoomSyncFailure(err);
+    }
 
     // Clean up own participant presence if browser tab actually unloads (never on beforeunload/deep-link)
     if (this._unloadHandler) {
@@ -399,7 +425,7 @@ class WebRTCRoomManager {
       if (ev && ev.persisted) return;
       if (Date.now() - (window.__LOCKEDIN_DEEPLINK_AT__ || 0) < 1500) return;
       if (this.roomId && this.peerId) {
-        window.FirebaseSync.removeParticipantPresence(this.roomId, this.peerId, false);
+        Promise.resolve(window.FirebaseSync.removeParticipantPresence(this.roomId, this.peerId, false)).catch((err) => this._handleRoomSyncFailure(err));
       }
     };
     window.addEventListener('pagehide', this._unloadHandler);
@@ -407,12 +433,12 @@ class WebRTCRoomManager {
     // 3. Listen to Participants & Negotiate Peer-Pairs
     this.unsubscribeParticipants = window.FirebaseSync.listenToParticipants(this.roomId, (participants) => {
       this.handleParticipantsUpdate(participants);
-    });
+    }, (err) => this._handleRoomSyncFailure(err));
 
     // 4. Listen to Room Events
     this.unsubscribeEvents = window.FirebaseSync.listenToRoomEvents(this.roomId, (event) => {
       if (event && event.type) this.handleIncomingData(event, event.payload?.senderPeerId || event.senderId);
-    });
+    }, (err) => this._handleRoomSyncFailure(err));
 
     // 5. Synchronized Room Pomodoro listener
     if (window.FirebaseSync.listenToRoom) {
@@ -420,7 +446,7 @@ class WebRTCRoomManager {
         if (window.StudyTimer && window.StudyTimer.syncFromRoomDoc) {
           window.StudyTimer.syncFromRoomDoc(roomData);
         }
-      });
+      }, (err) => this._handleRoomSyncFailure(err));
     }
 
       this.updateGridLayout();
@@ -449,6 +475,23 @@ class WebRTCRoomManager {
     if (badge) {
       badge.innerHTML = `ROOM: <strong>${this.escapeHtml(this.roomId)}</strong>`;
       badge.style.borderColor = 'rgba(59, 130, 246, 0.4)';
+    }
+  }
+
+  _handleRoomSyncFailure(err) {
+    const wasLocalOnly = this.localOnlyRoom;
+    console.warn('[WebRTC] Room sync failed; switching to local mode:', err);
+    this.localOnlyRoom = true;
+    window.RoomHealth?.recordError?.('room-sync', err);
+    this.unsubscribeParticipants?.();
+    this.unsubscribeEvents?.();
+    this.unsubscribeRoomDoc?.();
+    this.unsubscribeParticipants = this.unsubscribeEvents = this.unsubscribeRoomDoc = null;
+    this.allRoomParticipants = new Map(this.peerId ? [[this.peerId, { peerId: this.peerId }]] : []);
+    this.updateGridLayout();
+    if (!wasLocalOnly) {
+      window.showToast?.('Joined in local mode — publish Firestore rules for live multiplayer', 5000);
+      window.StudyGhost?.toggle?.(true);
     }
   }
 
@@ -1066,13 +1109,11 @@ class WebRTCRoomManager {
       const isBatterySaver = localStorage.getItem('lockedin_battery_saver') === 'true';
       const maxFps = isBatterySaver ? 12 : 20;
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          throw new DOMException('MediaDevices unavailable', 'NotFoundError');
-        }
-        const liveStream = await navigator.mediaDevices.getUserMedia({
+        const { stream: liveStream, error } = await requestMediaStream(typeof navigator !== 'undefined' ? navigator.mediaDevices : null, {
           video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: maxFps } },
           audio: false
         });
+        if (error) throw error;
         const newTrack = liveStream.getVideoTracks()[0];
         if (newTrack) {
           this.localCamStream = liveStream;
@@ -1306,10 +1347,11 @@ class WebRTCRoomManager {
       this._setAudioSessionMode('play-and-record');
       try {
         if (!this._liveMicTrack || this._liveMicTrack.readyState === 'ended') {
-          const micStream = await navigator.mediaDevices.getUserMedia({
+          const { stream: micStream, error } = await requestMediaStream(typeof navigator !== 'undefined' ? navigator.mediaDevices : null, {
             audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
             video: false
           });
+          if (error) throw error;
           this._liveMicTrack = micStream.getAudioTracks()[0] || null;
         }
         if (this._liveMicTrack) {

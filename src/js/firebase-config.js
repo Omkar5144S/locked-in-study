@@ -713,15 +713,21 @@ class FirebaseManager {
 
     const attach = () => {
       if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
-      innerUnsub = this.db.collection('rooms').onSnapshot((snapshot) => {
-        callback(this._filterActiveRooms(snapshot));
-      }, (err) => {
-        console.warn('[Firebase] listenToActiveRooms error:', err);
-        innerUnsub = null;
-      });
+      try {
+        innerUnsub = this.db.collection('rooms').onSnapshot((snapshot) => {
+          callback(this._filterActiveRooms(snapshot));
+        }, (err) => {
+          roomHealth.recordError('room-sync', err);
+          console.warn('[Firebase] listenToActiveRooms error:', err);
+          innerUnsub = null;
+        });
+      } catch (err) {
+        roomHealth.recordError('room-sync', err);
+        console.warn('[Firebase] listenToActiveRooms attach failed:', err);
+      }
     };
 
-    this.waitForAuth().then(() => attach());
+    this.waitForAuth().then(() => attach()).catch((err) => roomHealth.recordError('room-sync', err));
     this.onAuth((user) => {
       if (user) attach();
     });
@@ -744,6 +750,7 @@ class FirebaseManager {
     let cancelled = false;
     const attach = () => {
       if (cancelled || innerUnsub || !this.auth?.currentUser) return;
+      try {
       innerUnsub = this.db.collection('native_presence')
         .where('roomId', '==', cleanRoom)
         .onSnapshot((snapshot) => {
@@ -754,8 +761,12 @@ class FirebaseManager {
           roomHealth.recordError('room-sync', err);
           console.warn('[Firebase] listenToNativePresence error:', err);
         });
+      } catch (err) {
+        roomHealth.recordError('room-sync', err);
+        console.warn('[Firebase] listenToNativePresence attach failed:', err);
+      }
     };
-    this.waitForAuth().then(() => attach());
+    this.waitForAuth().then(() => attach()).catch((err) => roomHealth.recordError('room-sync', err));
     this.onAuth((user) => { if (user) attach(); });
     return () => { cancelled = true; if (innerUnsub) innerUnsub(); innerUnsub = null; };
   }
@@ -792,7 +803,7 @@ class FirebaseManager {
     }
   }
 
-  listenToRoom(roomId, callback) {
+  listenToRoom(roomId, callback, onError = () => {}) {
     if (!roomId) return () => {};
     const cleanRoom = normalizeRoomCode(roomId, '');
     if (!cleanRoom) return () => {};
@@ -801,14 +812,17 @@ class FirebaseManager {
 
     const attach = () => {
       if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
-      innerUnsub = this.db.collection('rooms').doc(cleanRoom).onSnapshot((doc) => {
-        if (doc.exists) callback(doc.data());
-      }, (err) => {
-        console.warn('[Firebase] listenToRoom error:', err);
-      });
+      try {
+        innerUnsub = this.db.collection('rooms').doc(cleanRoom).onSnapshot((doc) => {
+          if (doc.exists) callback(doc.data());
+        }, (err) => {
+          console.warn('[Firebase] listenToRoom error:', err);
+          onError(err);
+        });
+      } catch (err) { onError(err); }
     };
 
-    this.waitForAuth().then(() => attach());
+    this.waitForAuth().then(() => attach()).catch(onError);
     return () => {
       cancelled = true;
       if (innerUnsub) {
@@ -863,9 +877,11 @@ class FirebaseManager {
         lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp()
       });
       roomHealth.recordSuccess('participant-write');
+      return true;
     } catch (e) {
       roomHealth.recordError('participant-write', e);
       console.warn('[Firebase] participant heartbeat error:', e);
+      return false;
     }
   }
 
@@ -953,7 +969,7 @@ class FirebaseManager {
     }
   }
 
-  listenToParticipants(roomId, callback) {
+  listenToParticipants(roomId, callback, onError = () => {}) {
     if (!roomId) return () => {};
     const cleanRoom = normalizeRoomCode(roomId, '');
     let innerUnsub = null;
@@ -961,6 +977,7 @@ class FirebaseManager {
 
     const attach = () => {
       if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
+      try {
       innerUnsub = this.db.collection('rooms').doc(cleanRoom).collection('participants').onSnapshot((snapshot) => {
         const docs = [];
         snapshot.forEach(doc => docs.push({ id: doc.id, data: doc.data(), ref: doc.ref }));
@@ -976,10 +993,12 @@ class FirebaseManager {
       }, (err) => {
         roomHealth.recordError('room-sync', err);
         console.warn('[Firebase] listenToParticipants error:', err);
+        onError(err);
       });
+      } catch (err) { onError(err); }
     };
 
-    this.waitForAuth().then(() => attach());
+    this.waitForAuth().then(() => attach()).catch(onError);
 
     return () => {
       cancelled = true;
@@ -1144,7 +1163,7 @@ class FirebaseManager {
     }
   }
 
-  listenToRoomEvents(roomId, onEvent) {
+  listenToRoomEvents(roomId, onEvent, onError = () => {}) {
     if (!roomId) return () => {};
     const cleanRoom = normalizeRoomCode(roomId, '');
     let innerUnsub = null;
@@ -1153,6 +1172,7 @@ class FirebaseManager {
 
     const attach = () => {
       if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
+      try {
       innerUnsub = this.db.collection('rooms').doc(cleanRoom)
         .collection('events')
         .orderBy('timestamp', 'desc')
@@ -1169,10 +1189,12 @@ class FirebaseManager {
           });
         }, (err) => {
           console.warn('[Firebase] Event stream listener error:', err);
+          onError(err);
         });
+      } catch (err) { onError(err); }
     };
 
-    this.waitForAuth().then(() => attach());
+    this.waitForAuth().then(() => attach()).catch(onError);
 
     return () => {
       cancelled = true;

@@ -5,6 +5,7 @@
  */
 
 import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
+import { joinWithLocalFallback } from './room-join-helpers.js';
 
 // Keep a handle on recurring work so a real page exit cannot leave callbacks running.
 const activeIntervals = new Set();
@@ -953,16 +954,19 @@ document.addEventListener('DOMContentLoaded', () => {
       await window.WebRTCRoom.leaveStudyRoom();
     }
     isJoiningSession = true;
-    const displayName = (displayNameInput.value || '').trim() || 'FocusScholar';
-    const subjectGoal = (subjectGoalInput.value || '').trim() || 'General Deep Study';
+    let localFallbackRequested = false;
+    const displayName = (displayNameInput?.value || '').trim() || 'FocusScholar';
+    const subjectGoal = (subjectGoalInput?.value || '').trim() || 'General Deep Study';
     let selectedMode = 'dual';
     for (const radio of setupModeRadios) {
       if (radio.checked) selectedMode = radio.value;
     }
 
     // Save profile
-    localStorage.setItem('lockedin_display_name', displayName);
-    localStorage.setItem('lockedin_subject_goal', subjectGoal);
+    try {
+      localStorage.setItem('lockedin_display_name', displayName);
+      localStorage.setItem('lockedin_subject_goal', subjectGoal);
+    } catch (err) { console.warn('[App] Could not save room profile:', err); }
 
     if (window.Leaderboard) {
       window.Leaderboard.currentUser.displayName = displayName;
@@ -1001,16 +1005,18 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         } catch (err) {
           const info = window.RoomHealth?.recordError('room-sync', err);
-          showToast(info?.needsRulesPublish
-            ? '☁️ Cloud sync is blocked (permission-denied) — publish the Firestore rules.'
-            : `⚠️ Could not verify room: ${err?.message || 'network error'}`, 5200);
-          return;
+          if (info?.needsRulesPublish || !navigator.onLine) {
+            localFallbackRequested = true;
+          } else {
+            showToast(`⚠️ Could not verify room: ${err?.message || 'network error'}`, 5200);
+            return;
+          }
         }
-        if (!roomInfo.exists) {
+        if (!localFallbackRequested && !roomInfo.exists) {
           showToast(`🚫 No room found for code ${cleanRoom}. Check the code or create a room.`, 5200);
           return;
         }
-        if (roomInfo.isPrivate || isPrivate) {
+        if (!localFallbackRequested && (roomInfo.isPrivate || isPrivate)) {
           if (!passcode) {
             setRoomMode('private');
             if (privateRoomInput) privateRoomInput.value = cleanRoom;
@@ -1022,10 +1028,14 @@ document.addEventListener('DOMContentLoaded', () => {
           try {
             allowed = await window.FirebaseSync.verifyRoomPasscode(cleanRoom, passcode);
           } catch (err) {
-            showToast(`⚠️ Could not check room passcode: ${err?.message || 'network error'}`, 5000);
-            return;
+            const info = window.RoomHealth?.recordError('room-sync', err);
+            if (info?.needsRulesPublish || !navigator.onLine) localFallbackRequested = true;
+            else {
+              showToast(`⚠️ Could not check room passcode: ${err?.message || 'network error'}`, 5000);
+              return;
+            }
           }
-          if (!allowed) {
+          if (!localFallbackRequested && !allowed) {
             showToast('🔑 Wrong passcode for this room.', 4500);
             return;
           }
@@ -1037,7 +1047,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Join WebRTC room with normalized uppercase room ID
       try {
-        const joined = await window.WebRTCRoom.joinStudyRoom(cleanRoom, isPrivate, passcode);
+        const joined = await joinWithLocalFallback(
+          () => window.WebRTCRoom.joinStudyRoom(cleanRoom, isPrivate, passcode, { forceLocal: localFallbackRequested }),
+          async () => {
+            localFallbackRequested = true;
+            return window.WebRTCRoom.joinStudyRoom(cleanRoom, isPrivate, passcode, { forceLocal: true });
+          },
+          localFallbackRequested || !navigator.onLine
+        );
         if (!joined) {
           showToast(`⚠️ Could not join room ${cleanRoom} (already joining or leaving).`, 5000);
           await window.WebRTCRoom.leaveStudyRoom();
@@ -1046,12 +1063,21 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (joinErr) {
         console.error('[App] Failed to join cloud study room:', joinErr);
         const errInfo = window.RoomHealth?.recordError('participant-write', joinErr);
-        const msg = errInfo?.needsRulesPublish
-          ? '☁️ Cloud sync is blocked (permission-denied) — publish the Firestore rules.'
-          : (errInfo?.userMessage || joinErr?.message || 'Participant write failed.');
-        showToast(`❌ ${msg}`, 5000);
-        await window.WebRTCRoom.leaveStudyRoom();
-        return;
+        if (errInfo?.needsRulesPublish || !navigator.onLine) {
+          console.warn('[App] Room join failed after local fallback handling:', joinErr);
+          showToast('⚠️ Could not start this study room. Please try again.', 5000);
+          await window.WebRTCRoom.leaveStudyRoom();
+          return;
+        } else {
+          showToast(`❌ ${errInfo?.userMessage || joinErr?.message || 'Participant write failed.'}`, 5000);
+          await window.WebRTCRoom.leaveStudyRoom();
+          return;
+        }
+      }
+
+      if (localFallbackRequested || window.WebRTCRoom.localOnlyRoom) {
+        showToast('Joined in local mode — publish Firestore rules for live multiplayer', 5000);
+        window.StudyGhost?.toggle?.(true);
       }
 
       // Start Trigger Engine monitoring with active camera element
@@ -1059,7 +1085,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const localScreenVideo = document.getElementById('local-screen-video');
       const activeCam = (window.WebRTCRoom && window.WebRTCRoom.isDualFeedActive) ? localCamVideo : localScreenVideo;
 
-      window.TriggerEngine.startMonitoring({
+      window.TriggerEngine?.startMonitoring?.({
         localVideoEl: activeCam,
         screenVideoEl: localScreenVideo,
         localAudioStream: window.WebRTCRoom.localCamStream
@@ -1071,13 +1097,22 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // Update Local Tile HUD
-      document.getElementById('local-user-name').textContent = displayName;
-      document.getElementById('local-subject-goal').textContent = subjectGoal;
+      const localUserName = document.getElementById('local-user-name');
+      const localSubjectGoal = document.getElementById('local-subject-goal');
+      if (localUserName) localUserName.textContent = displayName;
+      if (localSubjectGoal) localSubjectGoal.textContent = subjectGoal;
 
       // Switch from Lobby to Study Room
-      document.getElementById('lobby-view').classList.add('hidden');
-      document.getElementById('study-room-view').classList.remove('hidden');
+      document.getElementById('lobby-view')?.classList.add('hidden');
+      document.getElementById('study-room-view')?.classList.remove('hidden');
       if (roomHealthPill) roomHealthPill.classList.remove('hidden');
+    } catch (err) {
+      console.error('[App] Room initialization failed safely:', err);
+      showToast('⚠️ Could not finish opening the study room. Please try again.', 4500);
+      if (window.WebRTCRoom?.roomId) {
+        try { await window.WebRTCRoom.leaveStudyRoom(); } catch (leaveErr) { console.warn('[App] Room cleanup failed:', leaveErr); }
+      }
+      return;
     } finally {
       isJoiningSession = false;
       allJoinBtns.forEach(b => { b.disabled = false; });
