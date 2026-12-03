@@ -2014,6 +2014,10 @@ class WebRTCRoomManager {
 
   shutdownForPageExit() {
     this.releaseWakeLock();
+    if (this._wakeLockListener) {
+      document.removeEventListener('visibilitychange', this._wakeLockListener);
+      this._wakeLockListener = null;
+    }
     this.stopAdaptiveQualityMonitor();
     this.stopVideoFilterLoop();
     if (this.pingInterval) {
