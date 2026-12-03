@@ -179,7 +179,9 @@ public class MainActivity extends Activity {
 
     private void closeOAuthPopup() {
         if (oauthPopupWebView != null) {
-            rootContainer.removeView(oauthPopupWebView);
+            if (rootContainer != null) rootContainer.removeView(oauthPopupWebView);
+            oauthPopupWebView.stopLoading();
+            oauthPopupWebView.onPause();
             oauthPopupWebView.destroy();
             oauthPopupWebView = null;
         }
@@ -250,9 +252,37 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        if (webView != null) webView.onPause();
+        if (oauthPopupWebView != null) oauthPopupWebView.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WebView.resumeTimers();
+        if (webView != null) webView.onResume();
+        if (oauthPopupWebView != null) oauthPopupWebView.onResume();
+    }
+
+    @Override
+    protected void onStop() {
+        WebView.pauseTimers();
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
         closeOAuthPopup();
-        if (webView != null) webView.destroy();
+        if (webView != null) {
+            WebView.pauseTimers();
+            webView.onPause();
+            if (rootContainer != null) rootContainer.removeView(webView);
+            webView.stopLoading();
+            webView.destroy();
+            webView = null;
+        }
         super.onDestroy();
     }
 

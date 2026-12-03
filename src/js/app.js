@@ -6,6 +6,32 @@
 
 import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
 
+// Keep a handle on recurring work so a real page exit cannot leave callbacks running.
+const activeIntervals = new Set();
+const nativeSetInterval = window.setInterval.bind(window);
+const nativeClearInterval = window.clearInterval.bind(window);
+window.setInterval = (handler, delay, ...args) => {
+  const id = nativeSetInterval(handler, delay, ...args);
+  activeIntervals.add(id);
+  return id;
+};
+window.clearInterval = (id) => {
+  activeIntervals.delete(id);
+  return nativeClearInterval(id);
+};
+let pageExitCleaned = false;
+function cleanupForPageExit(event) {
+  if (event?.type === 'pagehide' && event.persisted) return;
+  if (pageExitCleaned) return;
+  pageExitCleaned = true;
+  activeIntervals.forEach((id) => nativeClearInterval(id));
+  activeIntervals.clear();
+  try { window.StudyNoise?.shutdown?.(); } catch (e) {}
+  try { window.WebRTCRoom?.shutdownForPageExit?.(); } catch (e) {}
+}
+window.addEventListener('pagehide', cleanupForPageExit);
+window.addEventListener('beforeunload', cleanupForPageExit);
+
 // One-time PWA Service Worker cache-bust on startup so stale cached CSS/JS (including scroll fixes) never persist.
 (function bustStaleServiceWorkerOnce() {
   const CACHE_BUST_KEY = 'lockedin_sw_bust_version';
@@ -1809,6 +1835,15 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('lockedin_battery_saver', enabled ? 'true' : 'false');
       }
       showToast(enabled ? '🔋 Battery Saver ON (blur off, 480p @ 12fps)' : '⚡ Standard Video Quality (20fps)');
+    });
+  }
+
+  const pauseAudioHiddenToggle = document.getElementById('pause-audio-hidden-toggle');
+  if (pauseAudioHiddenToggle) {
+    pauseAudioHiddenToggle.checked = localStorage.getItem('lockedin_pause_audio_when_minimized') !== 'false';
+    pauseAudioHiddenToggle.addEventListener('change', () => {
+      localStorage.setItem('lockedin_pause_audio_when_minimized', pauseAudioHiddenToggle.checked ? 'true' : 'false');
+      window.StudyNoise?.setPauseWhenHidden?.(pauseAudioHiddenToggle.checked);
     });
   }
 

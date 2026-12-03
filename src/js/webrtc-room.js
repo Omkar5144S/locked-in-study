@@ -1970,6 +1970,46 @@ class WebRTCRoomManager {
     }
   }
 
+  shutdownForPageExit() {
+    this.releaseWakeLock();
+    this.stopAdaptiveQualityMonitor();
+    this.stopVideoFilterLoop();
+    if (this.pingInterval) {
+      clearInterval(this.pingInterval);
+      this.pingInterval = null;
+    }
+    if (this._visibilityThrottleHandler) {
+      document.removeEventListener('visibilitychange', this._visibilityThrottleHandler);
+      this._visibilityThrottleHandler = null;
+    }
+    [this._liveMicTrack, this._silentAudioTrack].forEach((track) => {
+      try { track?.stop(); } catch (e) {}
+    });
+    this._liveMicTrack = null;
+    this._silentAudioTrack = null;
+    [this.rawCamStream, this.localCamStream, this.localScreenStream, this._filterStream].forEach((stream) => {
+      try { stream?.getTracks().forEach((track) => track.stop()); } catch (e) {}
+    });
+    this.rawCamStream = null;
+    this.localCamStream = null;
+    this.localScreenStream = null;
+    this._filterStream = null;
+    this.peers.forEach((peer) => {
+      try { peer.unsubsConn?.(); } catch (e) {}
+      try { peer.unsubsCand?.(); } catch (e) {}
+      try { peer.pc?.close(); } catch (e) {}
+    });
+    this.peers.clear();
+    try { this.unsubscribeParticipants?.(); } catch (e) {}
+    try { this.unsubscribeEvents?.(); } catch (e) {}
+    try { this.unsubscribeRoomDoc?.(); } catch (e) {}
+    this.unsubscribeParticipants = null;
+    this.unsubscribeEvents = null;
+    this.unsubscribeRoomDoc = null;
+    try { this._silentAudioCtx?.close().catch(() => {}); } catch (e) {}
+    this._silentAudioCtx = null;
+  }
+
   async leaveStudyRoom() {
     console.log('[WebRTC] Leaving study room:', this.roomId);
     this._isLeaving = true;

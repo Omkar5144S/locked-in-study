@@ -18,6 +18,10 @@ class StudyNoiseManager {
     this.currentMode = 'none'; // 'brown', 'white', 'pink', 'binaural', 'youtube', 'custom'
     this.currentTrackTitle = 'None';
     this.volume = 0.5;
+    this.pauseWhenHidden = localStorage.getItem('lockedin_pause_audio_when_minimized') !== 'false';
+    this._resumeAfterHidden = false;
+    this._visibilityHandler = () => this.handleVisibilityChange();
+    document.addEventListener('visibilitychange', this._visibilityHandler);
 
     // Lazy: create AudioContext on first use (see ensureAudio) instead of at construction.
     this.setupIOSAudioUnlock();
@@ -52,6 +56,39 @@ class StudyNoiseManager {
     if (this.audioCtx && this.audioCtx.state === 'suspended') {
       this.audioCtx.resume();
     }
+  }
+
+  handleVisibilityChange() {
+    if (!this.pauseWhenHidden || !this.audioCtx) return;
+    if (document.hidden) {
+      this._resumeAfterHidden = this.isPlaying && this.audioCtx.state === 'running';
+      if (this._resumeAfterHidden) this.audioCtx.suspend().catch(() => {});
+    } else if (this._resumeAfterHidden && this.isPlaying) {
+      this._resumeAfterHidden = false;
+      this.audioCtx.resume().catch(() => {});
+    }
+  }
+
+  setPauseWhenHidden(enabled) {
+    this.pauseWhenHidden = !!enabled;
+    try { localStorage.setItem('lockedin_pause_audio_when_minimized', this.pauseWhenHidden ? 'true' : 'false'); } catch (e) {}
+    if (!this.pauseWhenHidden && this._resumeAfterHidden && this.audioCtx && this.isPlaying) {
+      this._resumeAfterHidden = false;
+      this.audioCtx.resume().catch(() => {});
+    }
+    if (this.pauseWhenHidden) this.handleVisibilityChange();
+  }
+
+  shutdown() {
+    this.stopNoise();
+    this.stopOtherSources();
+    if (this._visibilityHandler) document.removeEventListener('visibilitychange', this._visibilityHandler);
+    this._visibilityHandler = null;
+    if (this.audioCtx) {
+      try { this.audioCtx.close().catch(() => {}); } catch (e) {}
+      this.audioCtx = null;
+    }
+    this._resumeAfterHidden = false;
   }
 
   setVolume(vol) {
