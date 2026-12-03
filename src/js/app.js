@@ -3531,6 +3531,14 @@ document.addEventListener('DOMContentLoaded', () => {
       shopModal.classList.remove('hidden');
     });
   }
+  const openThemesBtn = document.getElementById('btn-open-themes');
+  if (openThemesBtn && shopModal) {
+    openThemesBtn.addEventListener('click', () => {
+      updateShopUI();
+      document.querySelector('.shop-tab-btn[data-tab="themes"]')?.click();
+      shopModal.classList.remove('hidden');
+    });
+  }
   if (closeShopBtn && shopModal) closeShopBtn.addEventListener('click', () => shopModal.classList.add('hidden'));
   if (shopBackdrop && shopModal) shopBackdrop.addEventListener('click', () => shopModal.classList.add('hidden'));
 

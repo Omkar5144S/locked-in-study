@@ -54,6 +54,8 @@ function syncGhostTile() {
   if (timerEl) timerEl.textContent = formatTimer(secondsLeft);
 
   const ringEl = tile.querySelector('.ghost-ring-progress');
+  const pctEl = tile.querySelector('.ghost-ring-percent');
+  if (pctEl) pctEl.textContent = `${pct}%`;
   if (ringEl) {
     const circ = 2 * Math.PI * 18;
     ringEl.style.strokeDasharray = String(circ);
@@ -103,6 +105,7 @@ function mountGhostTile() {
               <circle class="boss-ring-bg" cx="22" cy="22" r="18"></circle>
               <circle class="boss-ring-progress ghost-ring-progress" cx="22" cy="22" r="18"></circle>
             </svg>
+            <span class="ghost-ring-percent" aria-label="Remaining time percentage">100%</span>
           </div>
           <div class="timer-display ghost-timer-display">25:00</div>
         </div>

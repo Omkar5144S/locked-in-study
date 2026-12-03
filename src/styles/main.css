@@ -7483,3 +7483,39 @@ body.page-hidden .pet-speech-bubble {
   background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.25));
   border: 1.5px solid rgba(56, 189, 248, 0.5);
 }
+
+/* Mobile scrolling and v5.0 layout fixes */
+#doubt-board-drawer,
+#doubt-ai-panel,
+#doubt-tab-ai {
+  overflow-y: auto;
+  max-height: calc(100dvh - 140px);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-bottom: 32px;
+}
+
+#local-avatar-card #study-pet-hud {
+  top: calc(50% + 40px);
+  bottom: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.status-pill.status-locked { white-space: nowrap; }
+.boss-ring-box { position: relative; }
+.ghost-ring-percent {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-primary, #fff);
+}
+
+@media (max-width: 768px) {
+  .au-filter-chips { flex: 1 1 auto; min-width: 0; }
+  .au-filter-bar .au-refresh-btn { flex-shrink: 0 !important; }
+}
