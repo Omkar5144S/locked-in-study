@@ -150,6 +150,8 @@
     <symbol id="icon-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
     <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
     <symbol id="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
     <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
     <symbol id="icon-message-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
     <symbol id="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
@@ -197,6 +199,9 @@
         </button>
         <button type="button" id="btn-toggle-study-ghost" class="btn-share-action study-ghost-toggle-btn" title="Pair with a simulated top-grinder study partner when studying solo">
           <span><svg class="li-icon" aria-hidden="true"><use href="#icon-users"/></svg> + Add Study Ghost</span>
+        </button>
+        <button type="button" id="btn-vlog-privacy" class="btn-share-action vlog-privacy-btn" title="Vlog / Screen-Record Privacy Mask (hides room code &amp; account info)" aria-pressed="false">
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-eye-off"/></svg> Vlog Privacy</span>
         </button>
       </div>
 
@@ -295,6 +300,7 @@
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shortcuts"><svg class="li-icon" aria-hidden="true"><use href="#icon-keyboard"/></svg> Shortcuts</button>
       <button type="button" id="btn-mobile-tour" class="btn-icon-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Quick Tour</button>
       <button type="button" id="btn-mobile-focus-guard" class="btn-icon-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard</button>
+      <button type="button" id="btn-menu-vlog-privacy" class="btn-icon-label vlog-privacy-btn" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-eye-off"/></svg> Vlog Privacy</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings"><svg class="li-icon" aria-hidden="true"><use href="#icon-settings"/></svg> Settings</button>
     </div>
   </div>
@@ -486,7 +492,15 @@
             <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Create Study Room</h4>
             <p class="quick-lobby-sub">Generates a 6-char code (e.g. STUDY-492) &amp; shareable invite link.</p>
             <input type="text" id="input-host-room-title" class="form-input" placeholder="Optional name (blank = auto code)" maxlength="24" style="margin-bottom:8px;">
-            <input type="password" id="input-host-passcode" class="form-input" placeholder="Optional room passcode (private room)" maxlength="50" style="margin-bottom:8px;">
+            <div class="room-visibility-toggle" id="host-visibility-toggle" role="radiogroup" aria-label="Room visibility">
+              <button type="button" class="vis-toggle-btn active" data-visibility="public" aria-pressed="true">
+                <svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Public
+              </button>
+              <button type="button" class="vis-toggle-btn" data-visibility="private" aria-pressed="false">
+                <svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Private
+              </button>
+            </div>
+            <input type="password" id="input-host-passcode" class="form-input hidden" placeholder="Optional extra passcode (leave blank for code-only)" maxlength="50" style="margin-bottom:8px;">
             <div style="display:flex; gap:6px; margin-bottom:10px;">
               <select id="select-host-subject" class="form-input" style="flex:1;">
                 <option value="stem"> STEM</option>
@@ -570,8 +584,25 @@
         <button type="button" id="btn-mobile-copy-code" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy room code"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Code</button>
         <button type="button" id="btn-mobile-copy-link" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy invite link"><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Share</button>
         <button type="button" id="btn-mobile-study-ghost" class="mod-btn study-ghost-toggle-btn" style="padding:4px 8px; font-size:0.72rem;" title="Pair with a Study Ghost">+ Ghost</button>
+        <button type="button" id="btn-mobile-vlog-privacy" class="mod-btn vlog-privacy-btn" style="padding:4px 8px; font-size:0.72rem;" title="Vlog / Screen-Record Privacy Mask" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-eye-off"/></svg> Vlog</button>
       </div>
     </div>
+
+    <!-- Phase 7: Pinned Formula Desk Mini-Card (Collapsible) -->
+    <aside id="desk-formula-pin-dock" class="desk-formula-pin-dock hidden" aria-label="Pinned Formulas">
+      <div class="desk-pin-header">
+        <div class="desk-pin-title">
+          <svg class="li-icon" aria-hidden="true"><use href="#icon-pin"/></svg>
+          <span>Pinned Formulas</span>
+          <span id="desk-pin-count" class="chip-badge" style="font-size:0.68rem; padding:1px 6px;">0</span>
+        </div>
+        <div class="desk-pin-actions">
+          <button type="button" id="btn-desk-pin-vault" class="mod-btn" style="padding:3px 8px; font-size:0.7rem;" title="Open Formula Vault">Vault</button>
+          <button type="button" id="btn-desk-pin-collapse" class="mod-btn" style="padding:3px 8px; font-size:0.7rem;" aria-expanded="true" title="Collapse / Expand Pinned Formulas">Hide</button>
+        </div>
+      </div>
+      <div id="desk-formula-pin-body" class="desk-pin-body"></div>
+    </aside>
 
     <!-- 5-Second Grace Warning Banner -->
     <div id="grace-warning-banner" class="grace-warning-banner hidden">
@@ -1878,33 +1909,54 @@
         <button id="btn-close-recap" class="modal-close-btn">&times;</button>
       </div>
       <div style="padding:16px; display:flex; flex-direction:column; gap:12px;">
-        <div id="recap-stats-card" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:16px; box-shadow:inset 0 1px 0 0 rgba(255,255,255,0.07);">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-            <strong id="recap-user-name" style="font-size:1rem;">Scholar</strong>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span id="recap-streak-badge" class="chip-badge" style="font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1d</span>
-              <span id="recap-pet-badge" class="chip-badge" style="font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Pixel Cat</span>
+        <div id="recap-stats-card" class="recap-story-card">
+          <div class="recap-story-top">
+            <span class="recap-watermark-tag">LOCKED-IN</span>
+            <span id="recap-streak-badge" class="chip-badge" style="font-size:0.72rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1d</span>
+          </div>
+
+          <div class="recap-story-subject-row">
+            <span id="recap-subject-badge" class="recap-subject-badge">
+              <svg class="li-icon" aria-hidden="true"><use href="#icon-atom"/></svg>
+              <span id="recap-goal-text">Physics</span>
+            </span>
+          </div>
+
+          <div class="recap-story-hero">
+            <div class="recap-story-hero-label">SESSION FOCUS</div>
+            <div id="recap-mins-val" class="recap-story-hero-val">0m</div>
+            <div class="recap-story-today-pill">Today: <strong id="recap-today-mins-val">0m</strong> locked in</div>
+          </div>
+
+          <div id="recap-duel-badge" class="hidden" style="padding:6px 10px; border-radius:8px; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:#22c55e; font-size:0.76rem; font-weight:600; text-align:center;"></div>
+
+          <div class="recap-story-stats-grid">
+            <div class="recap-story-stat">
+              <div id="recap-pomos-val" class="recap-story-stat-val">0</div>
+              <div class="recap-story-stat-lbl">Blocks</div>
+            </div>
+            <div class="recap-story-stat">
+              <div id="recap-tasks-val" class="recap-story-stat-val" style="color:#38bdf8;">0</div>
+              <div class="recap-story-stat-lbl">Tasks</div>
+            </div>
+            <div class="recap-story-stat">
+              <div id="recap-coins-val" class="recap-story-stat-val" style="color:#f59e0b;">+0</div>
+              <div class="recap-story-stat-lbl">Coins</div>
             </div>
           </div>
-          <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">Subject / Desk: <strong id="recap-goal-text" style="color:var(--text-primary);">Deep Focus</strong></div>
-          <div id="recap-duel-badge" class="hidden" style="margin-bottom:10px; padding:6px 10px; border-radius:8px; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:#22c55e; font-size:0.76rem; font-weight:600;"></div>
-          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; text-align:center;">
-            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:9px 4px;">
-              <div id="recap-mins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700; color:var(--accent);">0m</div>
-              <div style="font-size:0.65rem; color:var(--text-muted);">Focus</div>
+
+          <div class="recap-story-pet-row">
+            <div id="recap-pet-sprite" class="recap-pet-sprite" aria-hidden="true"></div>
+            <div class="recap-pet-info">
+              <strong id="recap-user-name" style="font-size:0.88rem; display:block;">Scholar</strong>
+              <span id="recap-pet-badge" style="font-size:0.74rem; color:var(--text-secondary);">Pixel Cat</span>
             </div>
-            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:9px 4px;">
-              <div id="recap-pomos-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700;">0</div>
-              <div style="font-size:0.65rem; color:var(--text-muted);">Blocks</div>
-            </div>
-            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:9px 4px;">
-              <div id="recap-tasks-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700; color:#38bdf8;">0</div>
-              <div style="font-size:0.65rem; color:var(--text-muted);">Tasks</div>
-            </div>
-            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:9px 4px;">
-              <div id="recap-coins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700; color:#f59e0b;">+0</div>
-              <div style="font-size:0.65rem; color:var(--text-muted);">Coins</div>
-            </div>
+            <span id="recap-pet-level-pill" class="chip-badge recap-lvl-pill">Lvl 1</span>
+          </div>
+
+          <div class="recap-story-footer">
+            <span>LOCKED-IN • 9:16 FOCUS RECEIPT</span>
+            <span id="recap-date-label">Today</span>
           </div>
         </div>
         <div id="recap-recall-card" class="recap-recall-card hidden">
@@ -1922,7 +1974,7 @@
           </div>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <button type="button" id="btn-download-flex-card" class="btn-primary-action" style="width:100%; min-height:44px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-camera"/></svg> Share Receipt</button>
+          <button type="button" id="btn-download-flex-card" class="btn-primary-action" style="width:100%; min-height:44px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-camera"/></svg> Download / Share Card</button>
           <button type="button" id="btn-recap-continue" class="btn-timer btn-play" style="width:100%; min-height:44px; justify-content:center;"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Continue / Break</button>
         </div>
         <button type="button" id="btn-recap-flow" class="btn-timer btn-flow-extend hidden" style="width:100%; min-height:40px; justify-content:center;">+15m Flow State</button>
@@ -2101,18 +2153,37 @@
         <div id="timetable-blocks-list" class="syllabus-chapter-list"></div>
       </div>
 
-      <!-- Pane 6: Formula & Cheat-Sheet Vault -->
+      <!-- Pane 6: Formula & Cheat-Sheet Vault (Class 11 JEE) -->
       <div id="hub-pane-formulas" class="hub-tab-pane hidden">
-        <div style="display:flex; gap:6px; margin-bottom:10px;">
-          <select id="formula-subj-filter" class="form-input" style="width:120px; padding:6px 8px; font-size:0.78rem;">
+        <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+          <select id="formula-subj-filter" class="form-input" style="width:128px; padding:6px 8px; font-size:0.78rem;">
             <option value="All">All Subjects</option>
-            <option value="Math">Math</option>
-            <option value="Science">Science</option>
-            <option value="Language">Language</option>
-            <option value="Other">Other</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Mathematics">Mathematics</option>
           </select>
-          <input type="text" id="formula-search-input" class="form-input" placeholder="Search formulas (e.g. Nernst, Rolling, King)..." style="flex:1; padding:6px 10px; font-size:0.8rem;">
+          <select id="formula-chapter-filter" class="form-input" style="width:146px; padding:6px 8px; font-size:0.78rem;">
+            <option value="All">All Chapters</option>
+          </select>
+          <input type="text" id="formula-search-input" class="form-input" placeholder="Search JEE formulas (e.g. Bohr, Friction, Vieta)..." style="flex:1; min-width:160px; padding:6px 10px; font-size:0.8rem;">
+          <button type="button" id="btn-toggle-custom-formula" class="mod-btn" style="padding:6px 10px; font-size:0.76rem; white-space:nowrap;">+ Custom</button>
         </div>
+        <form id="custom-formula-form" class="syllabus-chapter-card hidden" style="margin-bottom:10px; display:flex; flex-direction:column; gap:6px;">
+          <div style="display:flex; gap:6px;">
+            <select id="custom-formula-subj" class="form-input" style="width:120px; padding:6px 8px; font-size:0.76rem;">
+              <option value="Physics">Physics</option>
+              <option value="Chemistry">Chemistry</option>
+              <option value="Mathematics">Mathematics</option>
+            </select>
+            <input type="text" id="custom-formula-chapter" class="form-input" placeholder="Chapter (e.g. Kinematics)" maxlength="40" style="flex:1; padding:6px 8px; font-size:0.76rem;">
+          </div>
+          <input type="text" id="custom-formula-title" class="form-input" placeholder="Formula name (e.g. Doppler Shift)" maxlength="60" style="padding:6px 8px; font-size:0.78rem;">
+          <input type="text" id="custom-formula-eq" class="form-input" placeholder="Equation (e.g. f' = f (v ± v₀)/(v ∓ vₛ))" maxlength="120" style="padding:6px 8px; font-size:0.78rem; font-family:var(--font-mono);">
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="custom-formula-note" class="form-input" placeholder="Quick tip / condition (optional)" maxlength="100" style="flex:1; padding:6px 8px; font-size:0.76rem;">
+            <button type="submit" class="btn-primary-action" style="padding:6px 12px; font-size:0.76rem;">Save</button>
+          </div>
+        </form>
         <div id="formula-vault-list" class="syllabus-chapter-list" style="max-height:48vh;"></div>
       </div>
 
@@ -2261,6 +2332,23 @@
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button type="button" id="app-confirm-cancel" class="mod-btn" style="padding:8px 14px;">Cancel</button>
         <button type="button" id="app-confirm-ok" class="btn-primary-action" style="padding:8px 16px;">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="private-room-prompt-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="private-prompt-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width:390px;">
+      <div class="modal-header">
+        <h3 id="private-prompt-title" style="margin:0; display:flex; align-items:center; gap:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Private Study Room</h3>
+        <button type="button" id="private-prompt-close" class="drawer-close-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <p id="private-prompt-desc" style="font-size:0.84rem; color:var(--text-secondary); margin:0 0 12px 0;">Enter the Room Code to join this private room.</p>
+      <input type="text" id="private-prompt-code-input" class="form-input au-code-input" placeholder="Enter Room Code (e.g. STUDY-492)" maxlength="24" style="margin-bottom:8px;">
+      <input type="password" id="private-prompt-passcode-input" class="form-input hidden" placeholder="Enter room passcode" maxlength="50" style="margin-bottom:12px;">
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" id="private-prompt-cancel" class="mod-btn" style="padding:8px 14px;">Cancel</button>
+        <button type="button" id="private-prompt-join" class="btn-primary-action" style="padding:8px 16px;">Join Room</button>
       </div>
     </div>
   </div>

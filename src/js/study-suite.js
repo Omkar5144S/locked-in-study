@@ -139,8 +139,9 @@
     }
     const fmSubj = document.getElementById('formula-subj-filter');
     if (fmSubj) {
+      const vaultSubjects = Array.from(new Set(['Physics', 'Chemistry', 'Mathematics', ...effective]));
       fmSubj.innerHTML = `<option value="All">All Subjects</option>` +
-        effective.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        vaultSubjects.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
     }
     const fcSubj = document.getElementById('fc-input-subj');
     if (fcSubj) {

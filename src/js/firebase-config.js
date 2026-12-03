@@ -512,18 +512,20 @@ class FirebaseManager {
   }
 
   async getRoomInfo(roomId) {
-    if (!roomId) return { exists: false, isPrivate: false, hasPasscodeHash: false };
+    if (!roomId) return { exists: false, isPrivate: false, visibility: 'public', hasPasscodeHash: false };
     await this.ensureAuth();
     const cleanRoom = normalizeRoomCode(roomId, '');
-    if (!cleanRoom) return { exists: false, isPrivate: false, hasPasscodeHash: false };
+    if (!cleanRoom) return { exists: false, isPrivate: false, visibility: 'public', hasPasscodeHash: false };
     try {
       const snap = await this.db.collection('rooms').doc(cleanRoom).get();
       roomHealth.recordSuccess('room-sync');
-      if (!snap.exists) return { exists: false, isPrivate: false, hasPasscodeHash: false };
+      if (!snap.exists) return { exists: false, isPrivate: false, visibility: 'public', hasPasscodeHash: false };
       const data = snap.data() || {};
+      const visibility = (data.visibility === 'private' || data.isPrivate) ? 'private' : 'public';
       return {
         exists: true,
-        isPrivate: !!data.isPrivate,
+        isPrivate: visibility === 'private',
+        visibility,
         hasPasscodeHash: !!data.passcodeHash
       };
     } catch (e) {
@@ -560,8 +562,9 @@ class FirebaseManager {
     const title = String(roomData.title || roomId).trim().slice(0, 100) || roomId;
     const sector = String(roomData.sector || 'stem').trim().slice(0, 50) || 'stem';
     const durationSec = Math.max(60, Math.min(86400, (Number(roomData.focusMinutes) || 25) * 60));
-    const isPrivate = !!roomData.isPrivate;
-    const passcodeHash = isPrivate ? await this.hashPasscode(roomData.passcode) : '';
+    const visibility = (roomData?.visibility === 'private' || roomData?.isPrivate) ? 'private' : 'public';
+    const isPrivate = visibility === 'private';
+    const passcodeHash = (isPrivate && roomData?.passcode) ? await this.hashPasscode(roomData.passcode) : '';
 
     const timerState = {
       mode: 'POMODORO',
@@ -584,6 +587,7 @@ class FirebaseManager {
         activeCount: 1,
         participantCount: 1,
         timerState,
+        visibility,
         isPrivate,
         passcodeHash,
         createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
@@ -603,6 +607,7 @@ class FirebaseManager {
         timerState,
         activeCount: Math.min(100, Math.max(1, prevCount)),
         participantCount: Math.min(100, Math.max(1, prevCount)),
+        visibility,
         isPrivate,
         passcodeHash,
         lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),

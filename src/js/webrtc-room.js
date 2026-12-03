@@ -22,6 +22,7 @@ class WebRTCRoomManager {
     this.cleanRoom = null;
     this.isHost = false;
     this.isPrivate = false;
+    this.visibility = 'public';
     this.localOnlyRoom = false;
     this.passcode = null;
 
@@ -342,7 +343,8 @@ class WebRTCRoomManager {
     try {
       this.roomId = cleanRoom;
       this.cleanRoom = cleanRoom;
-      this.isPrivate = isPrivate;
+      this.isPrivate = !!isPrivate;
+      this.visibility = this.isPrivate ? 'private' : 'public';
       this.localOnlyRoom = !!options.forceLocal;
       this.passcode = passcode ? String(passcode).trim() : null;
 
@@ -2093,6 +2095,7 @@ class WebRTCRoomManager {
     this.roomId = null;
     this.cleanRoom = null;
     this.isPrivate = false;
+    this.visibility = 'public';
     this.passcode = null;
 
     // Stop tracks (including rawCamStream & liveMicTrack)

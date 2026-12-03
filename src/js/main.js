@@ -11,6 +11,7 @@ import '../i18n/index.js';
 import './icons.js';
 import './pets.js';
 import './study-ghost.js';
+import './formula-vault.js';
 import './room-health.js';
 import './firebase-config.js';
 import './leaderboard.js';

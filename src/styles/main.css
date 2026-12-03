@@ -7822,3 +7822,317 @@ body.page-hidden .pet-speech-bubble {
   .au-filter-chips { flex: 1 1 auto; min-width: 0; }
   .au-filter-bar .au-refresh-btn { flex-shrink: 0 !important; }
 }
+
+/* =========================================================
+   VLOG & LAUNCH POLISH + PHASE 7 (FORMULA DESK PIN)
+   ========================================================= */
+.room-visibility-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+.vis-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.vis-toggle-btn.active[data-visibility="public"] {
+  background: rgba(48, 209, 88, 0.16);
+  color: #30d158;
+}
+
+.vis-toggle-btn.active[data-visibility="private"] {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+}
+
+.au-private-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.14);
+  color: #fb7185;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+/* Vlog / Screen-Record Privacy Mask */
+body.vlog-privacy-active #user-profile-chip .user-callsign,
+body.vlog-privacy-active #user-profile-chip .user-avatar-initial,
+body.vlog-privacy-active #study-watermark-overlay {
+  filter: blur(6px);
+  user-select: none;
+  pointer-events: none;
+}
+
+.vlog-privacy-btn[aria-pressed="true"] {
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #fbbf24 !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+
+/* 9:16 Aesthetic Focus Receipt Card */
+.recap-story-card {
+  width: 100%;
+  max-width: 290px;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  padding: 18px 16px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 18%, rgba(48, 209, 88, 0.18), transparent 58%),
+              linear-gradient(165deg, rgba(16, 19, 28, 0.96), rgba(9, 11, 16, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recap-story-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.recap-watermark-tag {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #30d158;
+}
+
+.recap-story-subject-row {
+  display: flex;
+  justify-content: center;
+}
+
+.recap-subject-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.recap-story-hero {
+  text-align: center;
+  padding: 12px 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.recap-story-hero-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.recap-story-hero-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 2.3rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #30d158;
+  margin: 4px 0;
+}
+
+.recap-story-today-pill {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.recap-story-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+
+.recap-story-stat {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 8px 4px;
+}
+
+.recap-story-stat-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.recap-story-stat-lbl {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+
+.recap-story-pet-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.recap-pet-sprite {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.recap-pet-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.recap-lvl-pill {
+  font-size: 0.7rem !important;
+  color: #fbbf24 !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  background: rgba(245, 158, 11, 0.12) !important;
+}
+
+.recap-story-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 8px;
+}
+
+/* Phase 7: Desk Formula Pin Mini-Card */
+.desk-formula-pin-dock {
+  margin: 0 auto 10px;
+  max-width: 960px;
+  width: 100%;
+  background: rgba(16, 19, 27, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 14px;
+  padding: 8px 12px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.desk-pin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.desk-pin-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.desk-pin-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.desk-pin-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.desk-pin-item {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.desk-pin-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.desk-pin-unpin-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0 3px;
+}
+
+.desk-pin-unpin-btn:hover {
+  color: #fb7185;
+}
+
+.formula-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.formula-pin-btn.pinned {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}

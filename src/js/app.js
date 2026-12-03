@@ -5,7 +5,13 @@
  */
 
 import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
-import { joinWithLocalFallback } from './room-join-helpers.js';
+import {
+  joinWithLocalFallback,
+  normalizeRoomVisibility,
+  filterDirectoryRooms,
+  canDirectJoinRoom,
+  validatePrivateRoomCodeEntry
+} from './room-join-helpers.js';
 
 // Keep a handle on recurring work so a real page exit cannot leave callbacks running.
 const activeIntervals = new Set();
@@ -705,18 +711,77 @@ document.addEventListener('DOMContentLoaded', () => {
     return list;
   }
 
+  // Private Room Prompt Modal helper
+  const privatePromptModal = document.getElementById('private-room-prompt-modal');
+  const privatePromptDesc = document.getElementById('private-prompt-desc');
+  const privatePromptCodeInput = document.getElementById('private-prompt-code-input');
+  const privatePromptPassInput = document.getElementById('private-prompt-passcode-input');
+  const privatePromptJoinBtn = document.getElementById('private-prompt-join');
+  const privatePromptCancelBtn = document.getElementById('private-prompt-cancel');
+  const privatePromptCloseBtn = document.getElementById('private-prompt-close');
+  let pendingPrivateRoom = null;
+
+  function closePrivateRoomPrompt() {
+    privatePromptModal?.classList.add('hidden');
+    pendingPrivateRoom = null;
+  }
+
+  function openPrivateRoomPrompt(room) {
+    if (!privatePromptModal || !room) return;
+    pendingPrivateRoom = room;
+    const rTitle = String(room.title || room.name || 'Private Room');
+    if (privatePromptDesc) {
+      privatePromptDesc.textContent = `Enter the Room Code to join "${rTitle}".`;
+    }
+    if (privatePromptCodeInput) privatePromptCodeInput.value = '';
+    if (privatePromptPassInput) {
+      privatePromptPassInput.value = '';
+      privatePromptPassInput.classList.toggle('hidden', !room.passcodeHash);
+    }
+    privatePromptModal.classList.remove('hidden');
+    setTimeout(() => privatePromptCodeInput?.focus(), 60);
+  }
+
+  function submitPrivateRoomPrompt() {
+    if (!pendingPrivateRoom) return;
+    const rId = String(pendingPrivateRoom.roomId || pendingPrivateRoom.id || '');
+    const enteredCode = privatePromptCodeInput?.value || '';
+    if (!validatePrivateRoomCodeEntry(rId, enteredCode)) {
+      showToast('Room Code does not match this private room.', 3200);
+      privatePromptCodeInput?.focus();
+      return;
+    }
+    const enteredPass = (privatePromptPassInput?.value || '').trim();
+    if (pendingPrivateRoom.passcodeHash && !enteredPass) {
+      showToast('Enter the room passcode to continue.', 3200);
+      privatePromptPassInput?.focus();
+      return;
+    }
+    closePrivateRoomPrompt();
+    startStudySession(rId, true, enteredPass || null);
+  }
+
+  privatePromptJoinBtn?.addEventListener('click', submitPrivateRoomPrompt);
+  privatePromptCancelBtn?.addEventListener('click', closePrivateRoomPrompt);
+  privatePromptCloseBtn?.addEventListener('click', closePrivateRoomPrompt);
+  privatePromptModal?.querySelector('.modal-backdrop')?.addEventListener('click', closePrivateRoomPrompt);
+  [privatePromptCodeInput, privatePromptPassInput].forEach((inp) => {
+    inp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitPrivateRoomPrompt(); });
+  });
+
   function renderPublicRooms(roomsList = activeRoomsCache) {
     const listEl = document.getElementById('public-room-list');
     if (!listEl) return;
     listEl.innerHTML = '';
 
-    const filtered = roomsList.filter(r => currentFilter === 'all' || (r.sector || r.category) === currentFilter);
+    // Show ALL active rooms (both Public and Private) filtered only by sector
+    const filtered = filterDirectoryRooms(roomsList, currentFilter);
 
     if (filtered.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
           <div class="empty-state-art">${window.iconSvg ? window.iconSvg('rocket', 'li-icon-lg') : ''}</div>
-          <p style="font-weight: 600; margin-bottom: 4px;">${window.t ? window.t('empty.rooms') : 'No active rooms. Be the first to start one!'} 🚀</p>
+          <p style="font-weight: 600; margin-bottom: 4px;">${window.t ? window.t('empty.rooms') : 'No active rooms. Be the first to start one!'}</p>
           <p style="font-size: 0.78rem; color: var(--text-tertiary);">Launch a room in <strong>HOST</strong> or enter the Main Study Hall!</p>
         </div>
       `;
@@ -733,6 +798,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const safeTag = escapeHtml(room.tag || (room.sector ? room.sector.toUpperCase() : (room.category ? String(room.category).toUpperCase() : 'FOCUS')));
       const safeTimer = escapeHtml(room.timer || '25m');
       const safeColor = escapeHtml(room.color || 'color-orange').replace(/[^a-zA-Z0-9_-]/g, '');
+      const isPrivateRoom = normalizeRoomVisibility(room) === 'private';
 
       const isMainHall = rId === 'MAIN-STUDY-HALL';
       const roomBadgeHtml = isMainHall
@@ -749,27 +815,36 @@ document.addEventListener('DOMContentLoaded', () => {
             </svg>
           </div>`;
 
+      const privateBadgeHtml = isPrivateRoom
+        ? `<span class="au-private-badge"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Private</span>`
+        : '';
+
       card.innerHTML = `
         <div class="au-room-left">
           ${roomBadgeHtml}
           <div class="au-room-details">
             <span class="au-room-title">${safeTitle}</span>
             <div class="au-room-tags">
+              ${privateBadgeHtml}
               <span class="au-tag-chip">${safeTag}</span>
               <span class="au-timer-chip">${safeTimer}</span>
-              <span class="au-timer-chip" style="color:#10b981; border-color:rgba(16,185,129,0.4);">🟢 ${count} Active</span>
+              <span class="au-timer-chip" style="color:#10b981; border-color:rgba(16,185,129,0.4);"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> ${count} Active</span>
             </div>
           </div>
         </div>
         <div class="au-room-right">
-          <button type="button" class="au-join-btn">JOIN</button>
+          <button type="button" class="au-join-btn">${isPrivateRoom ? 'UNLOCK' : 'JOIN'}</button>
         </div>
       `;
 
       const joinBtn = card.querySelector('.au-join-btn');
       if (joinBtn) {
         joinBtn.addEventListener('click', () => {
-          startStudySession(rId, false, null);
+          if (canDirectJoinRoom(room)) {
+            startStudySession(rId, false, null);
+          } else {
+            openPrivateRoomPrompt(room);
+          }
         });
       }
       listEl.appendChild(card);
@@ -853,6 +928,24 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inp) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') handlePrivateJoin(); });
   });
 
+  // Host / Create Room Visibility Toggle (Public vs Private)
+  let hostVisibility = 'public';
+  const hostVisBtns = document.querySelectorAll('#host-visibility-toggle .vis-toggle-btn');
+  const hostPasscodeInputEl = document.getElementById('input-host-passcode');
+  hostVisBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      hostVisibility = btn.getAttribute('data-visibility') === 'private' ? 'private' : 'public';
+      hostVisBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      if (hostPasscodeInputEl) {
+        hostPasscodeInputEl.classList.toggle('hidden', hostVisibility !== 'private');
+      }
+    });
+  });
+
   // Host / Create Room Button
   const hostTimerBtns = document.querySelectorAll('.host-timer-btn');
   let hostFocus = 25;
@@ -874,8 +967,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const passcodeInput = document.getElementById('input-host-passcode');
       const subjectSelect = document.getElementById('select-host-subject');
       const rawTitle = (titleInput && titleInput.value.trim()) || '';
-      const passcode = (passcodeInput && passcodeInput.value.trim()) || '';
+      const passcode = hostVisibility === 'private' ? ((passcodeInput && passcodeInput.value.trim()) || '') : '';
       const sector = subjectSelect ? subjectSelect.value : 'stem';
+      const visibility = (hostVisibility === 'private' || !!passcode) ? 'private' : 'public';
+      const isPrivateRoom = visibility === 'private';
 
       // Clean 6-character uppercase code e.g. STUDY-492 OR custom room name
       let cleanId = rawTitle
@@ -890,7 +985,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       createHostBtn.disabled = true;
-      createHostBtn.textContent = '⏳ Creating Room...';
+      createHostBtn.textContent = 'Creating Room...';
 
       try {
         // Immediately write rooms/{roomId} to Firestore & await confirmation before entering!
@@ -899,7 +994,8 @@ document.addEventListener('DOMContentLoaded', () => {
           title: displayTitle,
           sector: sector,
           focusMinutes: hostFocus,
-          isPrivate: !!passcode,
+          visibility,
+          isPrivate: isPrivateRoom,
           passcode
         });
         const confirmed = window.FirebaseSync.getRoomInfo
@@ -909,14 +1005,14 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error('Room could not be confirmed in Firestore.');
         }
 
-        showToast(`🚀 Room ${cleanId} launched!`);
-        await startStudySession(cleanId, !!passcode, passcode || null);
+        showToast(`Room ${cleanId} (${visibility}) launched!`);
+        await startStudySession(cleanId, isPrivateRoom, passcode || null);
       } catch (err) {
         console.error('[App] Failed to launch host session:', err);
-        showToast('❌ Room creation failed: ' + (err.message || 'Please try again.'), 4000);
+        showToast('Room creation failed: ' + (err.message || 'Please try again.'), 4000);
       } finally {
         createHostBtn.disabled = false;
-        createHostBtn.innerHTML = `${window.iconSvg ? window.iconSvg('rocket') : ''} Launch New Study Lobby`;
+        createHostBtn.innerHTML = `${window.iconSvg ? window.iconSvg('rocket') : ''} Create Study Room`;
       }
     });
   }
@@ -1016,7 +1112,7 @@ document.addEventListener('DOMContentLoaded', () => {
           showToast(`🚫 No room found for code ${cleanRoom}. Check the code or create a room.`, 5200);
           return;
         }
-        if (!localFallbackRequested && (roomInfo.isPrivate || isPrivate)) {
+        if (!localFallbackRequested && (roomInfo.isPrivate || isPrivate) && roomInfo.hasPasscodeHash) {
           if (!passcode) {
             setRoomMode('private');
             if (privateRoomInput) privateRoomInput.value = cleanRoom;
@@ -1106,6 +1202,8 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('lobby-view')?.classList.add('hidden');
       document.getElementById('study-room-view')?.classList.remove('hidden');
       if (roomHealthPill) roomHealthPill.classList.remove('hidden');
+      if (typeof applyVlogPrivacyUI === 'function') applyVlogPrivacyUI();
+      if (typeof window.renderDeskPinnedFormulas === 'function') window.renderDeskPinnedFormulas();
     } catch (err) {
       console.error('[App] Room initialization failed safely:', err);
       showToast('⚠️ Could not finish opening the study room. Please try again.', 4500);
@@ -1203,16 +1301,61 @@ document.addEventListener('DOMContentLoaded', () => {
   const recapFlowBtn = document.getElementById('btn-recap-flow');
   let lastSessionRecap = null;
 
+  const SUBJECT_BADGE_MAP = {
+    'Physics': { color: '#38bdf8', icon: 'atom' },
+    'Chemistry': { color: '#a855f7', icon: 'flask' },
+    'Mathematics': { color: '#f59e0b', icon: 'sigma' },
+    'Informatics Practices': { color: '#22c55e', icon: 'monitor' },
+    'English': { color: '#fb7185', icon: 'book-open' }
+  };
+
+  function resolveRecapSubjectMeta(rawGoal) {
+    const active = (localStorage.getItem('lockedin_active_subject') || rawGoal || 'Physics').trim();
+    const matchKey = Object.keys(SUBJECT_BADGE_MAP).find((k) => k.toLowerCase() === active.toLowerCase())
+      || Object.keys(SUBJECT_BADGE_MAP).find((k) => active.toLowerCase().includes(k.toLowerCase()));
+    if (matchKey) {
+      return { label: matchKey, ...SUBJECT_BADGE_MAP[matchKey] };
+    }
+    return { label: active || 'Deep Focus', color: '#30d158', icon: 'target' };
+  }
+
+  function getTodayLockedMinutes(sessionFallback = 0) {
+    try {
+      const map = JSON.parse(localStorage.getItem('lockedin_daily_heatmap') || '{}');
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const val = parseInt(map[todayKey] || '0', 10) || 0;
+      return Math.max(val, sessionFallback || 0);
+    } catch (e) {
+      return sessionFallback || 0;
+    }
+  }
+
   function showSessionRecap(stats) {
     if (!recapModal) return;
     lastSessionRecap = stats;
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const subjMeta = resolveRecapSubjectMeta(stats.goal);
+    const todayTotal = getTodayLockedMinutes(stats.cleanMinutes || 0);
+    lastSessionRecap._subjectMeta = subjMeta;
+    lastSessionRecap._todayTotal = todayTotal;
+
     setTxt('recap-user-name', stats.name || 'Scholar');
-    setTxt('recap-goal-text', stats.goal || 'Deep Focus');
+    setTxt('recap-goal-text', subjMeta.label);
     setTxt('recap-mins-val', `${stats.cleanMinutes || 0}m`);
+    setTxt('recap-today-mins-val', `${todayTotal}m`);
     setTxt('recap-pomos-val', `${stats.pomodoros || 0}`);
     setTxt('recap-tasks-val', `${stats.tasksDone ?? 0}`);
     setTxt('recap-coins-val', `+${stats.coins || 0}`);
+    setTxt('recap-date-label', new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+
+    const subjBadgeEl = document.getElementById('recap-subject-badge');
+    if (subjBadgeEl) {
+      subjBadgeEl.style.color = subjMeta.color;
+      subjBadgeEl.style.borderColor = `${subjMeta.color}55`;
+      subjBadgeEl.style.background = `${subjMeta.color}22`;
+      const iconEl = subjBadgeEl.querySelector('svg use');
+      if (iconEl) iconEl.setAttribute('href', `#icon-${subjMeta.icon}`);
+    }
 
     const streakEl = document.getElementById('recap-streak-badge');
     if (streakEl) {
@@ -1237,6 +1380,20 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (stats.petLabel) {
       setTxt('recap-pet-badge', stats.petLabel);
     }
+
+    // Render Pet Sprite & Level Pill in 9:16 Focus Receipt
+    const petSpriteEl = document.getElementById('recap-pet-sprite');
+    const petLvlEl = document.getElementById('recap-pet-level-pill');
+    const activePetId = window.Leaderboard?.currentUser?.equippedPet || localStorage.getItem('lockedin_active_pet') || 'cat';
+    const petEvo = window.StudyPets?.getPetEvolution ? window.StudyPets.getPetEvolution(activePetId) : { tier: 1, badge: 'Lvl 1' };
+    const userLvl = window.Leaderboard?.level || petEvo.tier || 1;
+    if (petSpriteEl && window.StudyPets?.getPetSvg) {
+      petSpriteEl.innerHTML = window.StudyPets.getPetSvg(activePetId, { size: 38, withHeadphones: false, tier: petEvo.tier });
+    }
+    if (petLvlEl) {
+      petLvlEl.textContent = `Lvl ${userLvl}`;
+    }
+
     recapModal.classList.remove('hidden');
   }
   function getBreakRecallItem() {
@@ -1354,87 +1511,190 @@ document.addEventListener('DOMContentLoaded', () => {
   if (downloadFlexBtn) {
     downloadFlexBtn.addEventListener('click', async () => {
       if (!lastSessionRecap) return;
+      const W = 1080;
+      const H = 1920;
       const canvas = document.createElement('canvas');
-      canvas.width = 1080;
-      canvas.height = 1350;
+      canvas.width = W;
+      canvas.height = H;
       const ctx = canvas.getContext('2d');
 
-      // Background gradient
-      const bg = ctx.createLinearGradient(0, 0, 1080, 1350);
-      bg.addColorStop(0, '#0B0C0F');
-      bg.addColorStop(1, '#141926');
+      const subjMeta = lastSessionRecap._subjectMeta || resolveRecapSubjectMeta(lastSessionRecap.goal);
+      const todayTotal = lastSessionRecap._todayTotal ?? getTodayLockedMinutes(lastSessionRecap.cleanMinutes || 0);
+      const streakNum = lastSessionRecap.streak || (window.GrowthFeatures?.getCurrentStreak ? window.GrowthFeatures.getCurrentStreak() : 1);
+      const activePetId = window.Leaderboard?.currentUser?.equippedPet || localStorage.getItem('lockedin_active_pet') || 'cat';
+      const petEvo = window.StudyPets?.getPetEvolution ? window.StudyPets.getPetEvolution(activePetId) : { tier: 1 };
+      const petMeta = window.StudyPets?.PET_META?.[activePetId] || { name: 'Pixel Cat' };
+      const userLvl = window.Leaderboard?.level || petEvo.tier || 1;
+
+      // 9:16 Dark-Glass Background
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#090B10');
+      bg.addColorStop(0.55, '#101522');
+      bg.addColorStop(1, '#080A0F');
       ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 1080, 1350);
+      ctx.fillRect(0, 0, W, H);
 
-      // Ambient glow
-      const glow = ctx.createRadialGradient(540, 380, 40, 540, 380, 520);
+      // Ambient Subject & Emerald Glow
+      const glow = ctx.createRadialGradient(540, 520, 40, 540, 520, 580);
       glow.addColorStop(0, 'rgba(48, 209, 88, 0.22)');
-      glow.addColorStop(1, 'rgba(48, 209, 88, 0)');
+      glow.addColorStop(0.55, `${subjMeta.color}18`);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, 1080, 1350);
+      ctx.fillRect(0, 0, W, H);
 
-      // Card container
-      ctx.fillStyle = 'rgba(20, 23, 31, 0.92)';
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      // Dark-Glass Story Card
+      ctx.fillStyle = 'rgba(18, 22, 32, 0.88)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(80, 160, 920, 1030, 40);
+      ctx.roundRect(72, 140, 936, 1640, 48);
       ctx.fill();
       ctx.stroke();
 
+      // Top Watermark & Streak
       ctx.fillStyle = '#30d158';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.fillText('LOCKED-IN • FOCUS RECEIPT', 140, 260);
+      ctx.font = 'bold 34px monospace';
+      ctx.fillText('LOCKED-IN', 132, 238);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 58px sans-serif';
-      ctx.fillText(lastSessionRecap.name || 'Scholar', 140, 360);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.beginPath();
+      ctx.roundRect(780, 194, 168, 60, 30);
+      ctx.fill();
+      ctx.fillStyle = '#fb923c';
+      ctx.font = 'bold 30px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${streakNum}d Streak`, 864, 234);
+
+      // Colored Subject Pill
+      ctx.font = 'bold 34px sans-serif';
+      const subjTextWidth = ctx.measureText(subjMeta.label).width;
+      const pillW = Math.min(760, Math.max(260, subjTextWidth + 96));
+      const pillX = (W - pillW) / 2;
+      ctx.fillStyle = `${subjMeta.color}28`;
+      ctx.strokeStyle = `${subjMeta.color}88`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(pillX, 330, pillW, 76, 38);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = subjMeta.color;
+      ctx.fillText(subjMeta.label, W / 2, 380);
+
+      // Hero Session Duration + Today's Total
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.beginPath();
+      ctx.roundRect(132, 470, 816, 400, 36);
+      ctx.fill();
+      ctx.stroke();
 
       ctx.fillStyle = '#94a3b8';
-      ctx.font = '32px sans-serif';
-      ctx.fillText(`Subject / Desk: ${(lastSessionRecap.goal || 'Deep Focus').slice(0, 34)}`, 140, 425);
-      const petName = document.getElementById('study-pet-hud')?.textContent?.trim() || lastSessionRecap.petLabel || 'Pixel Cat';
-      const streakNum = lastSessionRecap.streak || 1;
-      ctx.fillText(`Companion: ${petName} • ${streakNum}d Streak`, 140, 480);
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText('SESSION FOCUS', W / 2, 555);
 
-      // Stats rows
-      const drawStat = (label, val, y, color) => {
-        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fillStyle = '#30d158';
+      ctx.font = 'bold 172px monospace';
+      ctx.fillText(`${lastSessionRecap.cleanMinutes || 0}m`, W / 2, 745);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 32px sans-serif';
+      ctx.fillText(`Today: ${todayTotal}m locked in`, W / 2, 825);
+
+      // 3 Stat Tiles
+      const statTiles = [
+        { lbl: 'BLOCKS', val: `${lastSessionRecap.pomodoros || 0}`, col: '#ffffff' },
+        { lbl: 'TASKS', val: `${lastSessionRecap.tasksDone ?? 0}`, col: '#38bdf8' },
+        { lbl: 'COINS', val: `+${lastSessionRecap.coins || 0}`, col: '#f59e0b' }
+      ];
+      statTiles.forEach((st, idx) => {
+        const bx = 132 + idx * 282;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
         ctx.beginPath();
-        ctx.roundRect(140, y, 800, 130, 24);
+        ctx.roundRect(bx, 930, 252, 210, 28);
         ctx.fill();
+        ctx.fillStyle = st.col;
+        ctx.font = 'bold 58px monospace';
+        ctx.fillText(st.val, bx + 126, 1032);
         ctx.fillStyle = '#94a3b8';
-        ctx.font = '26px sans-serif';
-        ctx.fillText(label, 185, y + 52);
-        ctx.fillStyle = color;
-        ctx.font = 'bold 50px monospace';
-        ctx.fillText(val, 185, y + 105);
-      };
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText(st.lbl, bx + 126, 1096);
+      });
 
-      drawStat('DEEP FOCUS', `${lastSessionRecap.cleanMinutes || 0} min`, 540, '#30d158');
-      drawStat('BLOCKS & TASKS', `${lastSessionRecap.pomodoros || 0} blocks • ${lastSessionRecap.tasksDone ?? 0} tasks`, 695, '#ffffff');
-      drawStat('COINS EARNED', `+${lastSessionRecap.coins || 0}${lastSessionRecap.duelBonus ? ` (incl. +${lastSessionRecap.duelBonus} Duel)` : ''}`, 850, '#f59e0b');
+      // Study Pet & Level Pill Box
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.beginPath();
+      ctx.roundRect(132, 1210, 816, 220, 32);
+      ctx.fill();
+      ctx.stroke();
 
+      // Render Pet SVG onto Canvas
+      if (window.StudyPets?.getPetSvg) {
+        try {
+          const svgMarkup = window.StudyPets.getPetSvg(activePetId, { size: 120, withHeadphones: false, tier: petEvo.tier });
+          const img = new Image();
+          const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+          const svgUrl = URL.createObjectURL(svgBlob);
+          await new Promise((resolve) => {
+            img.onload = () => {
+              ctx.drawImage(img, 175, 1258, 124, 124);
+              URL.revokeObjectURL(svgUrl);
+              resolve();
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(svgUrl);
+              resolve();
+            };
+            img.src = svgUrl;
+          });
+        } catch (e) {}
+      }
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText(lastSessionRecap.name || 'Scholar', 330, 1308);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '30px sans-serif';
+      ctx.fillText(petMeta.name || 'Study Pet', 330, 1362);
+
+      // Level Pill
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
+      ctx.beginPath();
+      ctx.roundRect(770, 1282, 142, 68, 34);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 30px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Lvl ${userLvl}`, 841, 1326);
+
+      // Footer Watermark
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#64748b';
-      ctx.font = '26px sans-serif';
-      ctx.fillText('omkar5144s.github.io/locked-in-study', 140, 1135);
+      ctx.font = 'bold 26px monospace';
+      ctx.fillText('LOCKED-IN • FOCUS RECEIPT', 132, 1690);
+      ctx.textAlign = 'right';
+      ctx.fillText(new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }), 948, 1690);
+      ctx.textAlign = 'left';
 
       canvas.toBlob(async (blob) => {
         if (!blob) return;
-        const file = new File([blob], 'locked-in-recap.png', { type: 'image/png' });
+        const file = new File([blob], 'locked-in-focus-receipt.png', { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
-            await navigator.share({ files: [file], title: 'My LOCKED-IN Study Recap' });
+            await navigator.share({ files: [file], title: 'My LOCKED-IN Focus Receipt' });
             return;
           } catch (e) {}
         }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'locked-in-recap.png';
+        a.download = 'locked-in-focus-receipt.png';
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-        showToast('📸 Session Recap card downloaded!');
+        showToast('Focus Receipt (9:16) downloaded!');
       }, 'image/png');
     });
   }
@@ -1481,16 +1741,118 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 4. Prominent Room Code & Invite Link Actions
+  // 4. Vlog / Screen-Record Privacy Mask + Room Code & Invite Link Actions
+  let isVlogPrivacyActive = localStorage.getItem('lockedin_vlog_privacy') === '1';
+
+  function applyVlogPrivacyUI() {
+    document.body.classList.toggle('vlog-privacy-active', isVlogPrivacyActive);
+    document.querySelectorAll('.vlog-privacy-btn').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(isVlogPrivacyActive));
+    });
+    const realCode = window.WebRTCRoom?.roomId || '';
+    const desktopCodeEl = document.getElementById('active-room-code-text');
+    const mobileCodeEl = document.getElementById('mobile-room-code-text');
+    const roomBadgeEl = document.getElementById('room-id-badge');
+    if (desktopCodeEl && realCode) {
+      desktopCodeEl.textContent = isVlogPrivacyActive ? '••••••' : realCode;
+    }
+    if (mobileCodeEl && realCode) {
+      mobileCodeEl.textContent = isVlogPrivacyActive ? '••••••' : realCode;
+    }
+    if (roomBadgeEl && realCode) {
+      roomBadgeEl.textContent = isVlogPrivacyActive ? 'Room: ••••••' : `Room: ${realCode}`;
+    }
+  }
+
+  function toggleVlogPrivacy() {
+    isVlogPrivacyActive = !isVlogPrivacyActive;
+    try { localStorage.setItem('lockedin_vlog_privacy', isVlogPrivacyActive ? '1' : '0'); } catch (e) {}
+    applyVlogPrivacyUI();
+    showToast(
+      isVlogPrivacyActive
+        ? 'Vlog Privacy ON — room code & account details masked'
+        : 'Vlog Privacy OFF — room code visible',
+      2600
+    );
+  }
+
+  document.getElementById('btn-vlog-privacy')?.addEventListener('click', toggleVlogPrivacy);
+  document.getElementById('btn-mobile-vlog-privacy')?.addEventListener('click', toggleVlogPrivacy);
+  document.getElementById('btn-menu-vlog-privacy')?.addEventListener('click', () => {
+    toggleVlogPrivacy();
+    document.getElementById('mobile-menu-drawer')?.classList.add('hidden');
+  });
+  applyVlogPrivacyUI();
+
+  // Phase 7: Desk Formula Pin Mini-Card Renderer
+  let deskPinCollapsed = false;
+  function renderDeskPinnedFormulas() {
+    const dock = document.getElementById('desk-formula-pin-dock');
+    const body = document.getElementById('desk-formula-pin-body');
+    const countEl = document.getElementById('desk-pin-count');
+    if (!dock || !body) return;
+
+    const pinned = window.FormulaVault?.getPinnedFormulas ? window.FormulaVault.getPinnedFormulas() : [];
+    if (!pinned.length) {
+      dock.classList.add('hidden');
+      body.innerHTML = '';
+      if (countEl) countEl.textContent = '0';
+      return;
+    }
+
+    dock.classList.remove('hidden');
+    if (countEl) countEl.textContent = String(pinned.length);
+    body.classList.toggle('hidden', deskPinCollapsed);
+    body.innerHTML = '';
+
+    pinned.forEach((f) => {
+      const item = document.createElement('div');
+      item.className = 'desk-pin-item';
+      item.innerHTML = `
+        <div class="desk-pin-item-top">
+          <span>${escapeHtml(f.subj)}${f.chapter ? ` • ${escapeHtml(f.chapter)}` : ''}</span>
+          <button type="button" class="desk-pin-unpin-btn" title="Unpin formula" aria-label="Unpin ${escapeHtml(f.title)}">&times;</button>
+        </div>
+        <div style="font-size:0.76rem; font-weight:700; color:var(--text-primary);">${escapeHtml(f.title)}</div>
+        <div style="font-family:var(--font-mono); font-size:0.76rem; color:var(--accent); word-break:break-word;">${escapeHtml(f.eq)}</div>
+        ${f.note ? `<div style="font-size:0.68rem; color:var(--text-muted);">${escapeHtml(f.note)}</div>` : ''}
+      `;
+      item.querySelector('.desk-pin-unpin-btn')?.addEventListener('click', () => {
+        window.FormulaVault?.togglePinnedFormula?.(f.id);
+        renderDeskPinnedFormulas();
+      });
+      body.appendChild(item);
+    });
+  }
+  window.renderDeskPinnedFormulas = renderDeskPinnedFormulas;
+
+  const btnDeskPinCollapse = document.getElementById('btn-desk-pin-collapse');
+  btnDeskPinCollapse?.addEventListener('click', () => {
+    deskPinCollapsed = !deskPinCollapsed;
+    btnDeskPinCollapse.textContent = deskPinCollapsed ? 'Show' : 'Hide';
+    btnDeskPinCollapse.setAttribute('aria-expanded', String(!deskPinCollapsed));
+    document.getElementById('desk-formula-pin-body')?.classList.toggle('hidden', deskPinCollapsed);
+  });
+
+  document.getElementById('btn-desk-pin-vault')?.addEventListener('click', () => {
+    document.getElementById('syllabus-modal')?.classList.remove('hidden');
+    document.querySelector('.hub-tab-btn[data-hubtab="formulas"]')?.click();
+  });
+  renderDeskPinnedFormulas();
+
   const btnCopyRoomCode = document.getElementById('btn-copy-room-code');
   const btnMobCopyCode = document.getElementById('btn-mobile-copy-code');
   if (btnCopyRoomCode) {
     btnCopyRoomCode.addEventListener('click', () => {
       const code = window.WebRTCRoom.roomId || 'MAIN-STUDY-HALL';
       navigator.clipboard.writeText(code).then(() => {
-        showToast('📋 Room Code copied: ' + code);
+        showToast(isVlogPrivacyActive ? 'Room Code copied safely (hidden for Vlog Privacy)' : 'Room Code copied: ' + code);
       }).catch(() => {
-        showCopyModal(code, 'Copy Room Code');
+        if (isVlogPrivacyActive) {
+          showToast('Clipboard blocked — disable Vlog Privacy briefly to view code.', 3200);
+        } else {
+          showCopyModal(code, 'Copy Room Code');
+        }
       });
     });
   }
@@ -1504,7 +1866,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const code = window.WebRTCRoom.roomId || 'MAIN-STUDY-HALL';
       const inviteUrl = `https://omkar5144s.github.io/locked-in-study/?room=${encodeURIComponent(code)}`;
 
-      if (navigator.share) {
+      if (!isVlogPrivacyActive && navigator.share) {
         try {
           await navigator.share({
             title: 'LOCKED-IN Study Room',
@@ -1518,9 +1880,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       navigator.clipboard.writeText(inviteUrl).then(() => {
-        showToast('🔗 Invite Link copied!');
+        showToast(isVlogPrivacyActive ? 'Invite Link copied safely (hidden for Vlog Privacy)' : 'Invite Link copied!');
       }).catch(() => {
-        showCopyModal(inviteUrl, 'Copy Invite Link');
+        if (isVlogPrivacyActive) {
+          showToast('Clipboard blocked — disable Vlog Privacy briefly to view link.', 3200);
+        } else {
+          showCopyModal(inviteUrl, 'Copy Invite Link');
+        }
       });
     });
   }
@@ -1541,9 +1907,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       navigator.clipboard.writeText(inviteUrl).then(() => {
-        showToast('🔗 Invite Link copied!');
+        showToast(isVlogPrivacyActive ? 'Invite Link copied safely (hidden for Vlog Privacy)' : 'Invite Link copied!');
       }).catch(() => {
-        showCopyModal(inviteUrl, 'Copy Invite Link');
+        if (isVlogPrivacyActive) {
+          showToast('Clipboard blocked — disable Vlog Privacy briefly to view link.', 3200);
+        } else {
+          showCopyModal(inviteUrl, 'Copy Invite Link');
+        }
       });
     });
   }

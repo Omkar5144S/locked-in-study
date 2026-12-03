@@ -292,7 +292,8 @@ service cloud.firestore {
       let allowedFields = [
         'roomId', 'title', 'name', 'sector', 'hostUid', 'hostId',
         'createdAt', 'lastPing', 'updatedAt', 'activeCount',
-        'participantCount', 'timerState', 'isPrivate', 'passcode', 'passcodeHash'
+        'participantCount', 'timerState', 'isPrivate', 'passcode', 'passcodeHash',
+        'visibility'
       ];
 
       return data.keys().hasOnly(allowedFields) &&
@@ -312,7 +313,8 @@ service cloud.firestore {
         (!('timerState' in data) || isValidTimerState(data.timerState)) &&
         (!('isPrivate' in data) || data.isPrivate is bool) &&
         (!('passcode' in data) || (data.passcode is string && data.passcode.size() <= 50)) &&
-        (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 64));
+        (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 64)) &&
+        (!('visibility' in data) || (data.visibility in ['public', 'private']));
     }
 
     // Validator for rooms/{roomId}/participants/{participantId} documents

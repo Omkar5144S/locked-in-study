@@ -207,19 +207,38 @@
     }
   }
 
-  // ---- 4. Formula & Cheat-Sheet Vault ----
+  // ---- 4. Formula & Cheat-Sheet Vault (Class 11 JEE + Custom + Pin to Desk) ----
+  function syncChapterFilterOptions(allFormulas) {
+    const chapSel = document.getElementById('formula-chapter-filter');
+    if (!chapSel) return;
+    const subj = document.getElementById('formula-subj-filter')?.value || 'All';
+    const prev = chapSel.value || 'All';
+    const chapters = window.FormulaVault?.getFormulaChapters
+      ? window.FormulaVault.getFormulaChapters(allFormulas, subj)
+      : [];
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : s);
+    chapSel.innerHTML = `<option value="All">All Chapters</option>` +
+      chapters.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    chapSel.value = chapters.includes(prev) ? prev : 'All';
+  }
+
   function renderFormulas() {
     const listEl = document.getElementById('formula-vault-list');
     if (!listEl) return;
-    const q = (document.getElementById('formula-search-input')?.value || '').trim().toLowerCase();
+    const vault = window.FormulaVault;
+    const allFormulas = vault?.getAllFormulas ? vault.getAllFormulas() : FORMULAS;
+    syncChapterFilterOptions(allFormulas);
+
+    const q = (document.getElementById('formula-search-input')?.value || '').trim();
     const subj = document.getElementById('formula-subj-filter')?.value || 'All';
+    const chapter = document.getElementById('formula-chapter-filter')?.value || 'All';
     let bookmarks = [];
     try { bookmarks = JSON.parse(localStorage.getItem(KEY_FORMULA_BOOKMARKS) || '[]'); } catch (e) {}
+    const pinnedIds = vault?.loadPinnedFormulaIds ? vault.loadPinnedFormulaIds() : [];
 
-    const filtered = FORMULAS.filter((f) =>
-      (subj === 'All' || f.subj === subj) &&
-      (!q || f.title.toLowerCase().includes(q) || f.eq.toLowerCase().includes(q) || f.note.toLowerCase().includes(q))
-    );
+    const filtered = vault?.searchFormulas
+      ? vault.searchFormulas(allFormulas, { subject: subj, chapter, query: q })
+      : allFormulas.filter((f) => (subj === 'All' || f.subj === subj) && (!q || f.title.toLowerCase().includes(q.toLowerCase())));
 
     listEl.innerHTML = '';
     if (!filtered.length) {
@@ -227,26 +246,56 @@
       return;
     }
 
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
     filtered.forEach((f) => {
-      const starred = bookmarks.includes(f.title);
+      const fId = f.id || f.title;
+      const starred = bookmarks.includes(fId) || bookmarks.includes(f.title);
+      const isPinned = pinnedIds.includes(fId);
       const card = document.createElement('div');
       card.className = 'syllabus-chapter-card';
       card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-          <span class="chip-badge" style="font-size:0.68rem;">${f.subj}</span>
-          <button type="button" class="syllabus-star-btn ${starred ? 'starred' : ''}" title="Bookmark formula">${starred ? '⭐' : '☆'}</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+            <span class="chip-badge" style="font-size:0.68rem;">${esc(f.subj)}</span>
+            ${f.chapter ? `<span class="chip-badge" style="font-size:0.66rem; opacity:0.85;">${esc(f.chapter)}</span>` : ''}
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" class="formula-pin-btn ${isPinned ? 'pinned' : ''}" title="${isPinned ? 'Unpin from Desk' : 'Pin to Desk'}">
+              <svg class="li-icon" aria-hidden="true"><use href="#icon-pin"/></svg> ${isPinned ? 'Pinned' : 'Pin to Desk'}
+            </button>
+            <button type="button" class="syllabus-star-btn ${starred ? 'starred' : ''}" title="Bookmark formula">${starred ? '★' : '☆'}</button>
+            ${f.isCustom ? `<button type="button" class="mod-btn formula-del-btn" style="padding:2px 6px; font-size:0.68rem; color:#fb7185;" title="Delete custom formula">×</button>` : ''}
+          </div>
         </div>
-        <div style="font-size:0.82rem; font-weight:700;">${f.title}</div>
-        <div style="font-family:var(--font-mono); font-size:0.8rem; color:var(--accent); margin:4px 0;">${f.eq}</div>
-        <div style="font-size:0.74rem; color:var(--text-muted);">${f.note}</div>
+        <div style="font-size:0.82rem; font-weight:700;">${esc(f.title)}</div>
+        <div style="font-family:var(--font-mono); font-size:0.8rem; color:var(--accent); margin:4px 0; word-break:break-word;">${esc(f.eq)}</div>
+        ${f.note ? `<div style="font-size:0.74rem; color:var(--text-muted);">${esc(f.note)}</div>` : ''}
       `;
+
+      card.querySelector('.formula-pin-btn').addEventListener('click', () => {
+        if (!vault?.togglePinnedFormula) return;
+        const next = vault.togglePinnedFormula(fId);
+        const nowPinned = next.includes(fId);
+        window.renderDeskPinnedFormulas?.();
+        window.showToast?.(nowPinned ? `Pinned "${f.title}" to Study Desk` : `Unpinned "${f.title}"`, 2200);
+        renderFormulas();
+      });
+
       card.querySelector('.syllabus-star-btn').addEventListener('click', () => {
-        const idx = bookmarks.indexOf(f.title);
+        const idx = bookmarks.indexOf(fId);
         if (idx >= 0) bookmarks.splice(idx, 1);
-        else bookmarks.push(f.title);
+        else bookmarks.push(fId);
         localStorage.setItem(KEY_FORMULA_BOOKMARKS, JSON.stringify(bookmarks));
         renderFormulas();
       });
+
+      card.querySelector('.formula-del-btn')?.addEventListener('click', () => {
+        vault?.deleteCustomFormula?.(fId);
+        if (pinnedIds.includes(fId)) vault?.togglePinnedFormula?.(fId);
+        window.renderDeskPinnedFormulas?.();
+        renderFormulas();
+      });
+
       listEl.appendChild(card);
     });
   }
@@ -345,7 +394,34 @@
       });
 
       document.getElementById('formula-search-input')?.addEventListener('input', renderFormulas);
-      document.getElementById('formula-subj-filter')?.addEventListener('change', renderFormulas);
+      document.getElementById('formula-subj-filter')?.addEventListener('change', () => {
+        const chapSel = document.getElementById('formula-chapter-filter');
+        if (chapSel) chapSel.value = 'All';
+        renderFormulas();
+      });
+      document.getElementById('formula-chapter-filter')?.addEventListener('change', renderFormulas);
+
+      const customForm = document.getElementById('custom-formula-form');
+      document.getElementById('btn-toggle-custom-formula')?.addEventListener('click', () => {
+        customForm?.classList.toggle('hidden');
+      });
+      customForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const subj = document.getElementById('custom-formula-subj')?.value || 'Physics';
+        const chapter = document.getElementById('custom-formula-chapter')?.value || 'Custom';
+        const title = document.getElementById('custom-formula-title')?.value || '';
+        const eq = document.getElementById('custom-formula-eq')?.value || '';
+        const note = document.getElementById('custom-formula-note')?.value || '';
+        const added = window.FormulaVault?.addCustomFormula?.({ subj, chapter, title, eq, note });
+        if (!added) {
+          window.showToast?.('Enter both formula name and equation.', 2500);
+          return;
+        }
+        customForm.reset();
+        customForm.classList.add('hidden');
+        renderFormulas();
+        window.showToast?.(`Saved "${added.title}" to Formula Vault`, 2400);
+      });
 
       // Soundscapes Mixer Sliders
       document.querySelectorAll('.mixer-layer-slider').forEach((sl) => {
