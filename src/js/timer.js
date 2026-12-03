@@ -549,6 +549,7 @@ class StudyTimerManager {
     }
     const isFocusing = !!(this.isRunning && this.mode !== 'BREAK');
     document.body.classList.toggle('zen-focus-active', isFocusing);
+    window.StudyPets?.renderDeskPet?.();
     const studyView = document.getElementById('study-room-view');
     if (studyView) {
       const glowState = !this.isRunning ? 'idle' : (this.mode === 'BREAK' ? 'break' : 'focus');
@@ -640,6 +641,7 @@ window.StudyTimer = new StudyTimerManager();
       const next = !window.StudyTimer.isFocusMusicEnabled();
       try { localStorage.setItem('lockedin_focus_music_auto', next ? '1' : '0'); } catch (e) {}
       window.StudyTimer.syncFocusMusicButtonUI();
+      window.StudyPets?.renderDeskPet?.();
       if (next) {
         if (window.StudyTimer.isRunning && window.StudyTimer.mode === 'FOCUS') {
           window.StudyTimer.startFocusMusicIfEnabled();

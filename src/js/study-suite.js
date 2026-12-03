@@ -87,6 +87,7 @@
   }
 
   function syncCustomSubjects() {
+    syllabusState = loadJSON(KEY_SYLLABUS, {});
     const subjects = getUserSubjects();
     const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
 

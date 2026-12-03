@@ -9,7 +9,7 @@ import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
 // One-time PWA Service Worker cache-bust on startup so stale cached CSS/JS (including scroll fixes) never persist.
 (function bustStaleServiceWorkerOnce() {
   const CACHE_BUST_KEY = 'lockedin_sw_bust_version';
-  const TARGET_BUST_VERSION = '2026-12-03-ui-v5';
+  const TARGET_BUST_VERSION = '2026-12-03-ui-v6';
   try {
     if (localStorage.getItem(CACHE_BUST_KEY) === TARGET_BUST_VERSION) return;
     localStorage.setItem(CACHE_BUST_KEY, TARGET_BUST_VERSION);
@@ -1162,7 +1162,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const recapSnapshot = {
             name: (displayNameInput && displayNameInput.value.trim()) || 'Scholar',
             goal: (subjectGoalInput && subjectGoalInput.value.trim()) || 'Deep Focus',
-            petLabel: petHud ? petHud.textContent.trim() : '🐱 Pixel Cat',
+            petLabel: petHud ? petHud.textContent.trim() : 'Pixel Cat',
             cleanMinutes: window.StudyTimer ? window.StudyTimer.sessionFocusMinutes : 0,
             pomodoros: window.StudyTimer ? window.StudyTimer.sessionPomodorosCompleted : 0,
             coins: window.StudyTimer ? window.StudyTimer.sessionCoinsEarned : 0
@@ -2549,14 +2549,29 @@ document.addEventListener('DOMContentLoaded', () => {
   const themeMenu = document.getElementById('theme-radial-menu');
   const themeCycleBtn = document.getElementById('btn-cycle-theme');
   const THEME_LIST = [
-    { id: 'dark', icon: 'moon', label: 'Dark', scheme: 'dark', meta: '#090B10' },
-    { id: 'vibrant', icon: 'sun', label: 'Paper', scheme: 'light', meta: '#f8fafc' },
-    { id: 'midnight', icon: 'sparkles', label: 'Midnight', scheme: 'dark', meta: '#050a18' },
-    { id: 'matcha', icon: 'leaf', label: 'Matcha', scheme: 'dark', meta: '#09120d' }
+    { id: 'obsidian', icon: 'moon', label: 'Obsidian', scheme: 'dark', meta: '#090B10' },
+    { id: 'paper', icon: 'sun', label: 'Paper', scheme: 'light', meta: '#F8FAFC' },
+    { id: 'midnight', icon: 'cloud-rain', label: 'Midnight', scheme: 'dark', meta: '#070D19' },
+    { id: 'desklamp', icon: 'sparkles', label: 'Desk Lamp', scheme: 'dark', meta: '#120E0A' },
+    { id: 'matcha', icon: 'leaf', label: 'Matcha', scheme: 'dark', meta: '#0B120E' },
+    { id: 'cyber', icon: 'zap', label: 'Cyber', scheme: 'dark', meta: '#0B0816' },
+    { id: 'nord', icon: 'snowflake', label: 'Nordic', scheme: 'dark', meta: '#10141D' },
+    { id: 'amoled', icon: 'moon', label: 'AMOLED', scheme: 'dark', meta: '#000000' }
   ];
+  const THEME_ALIASES = {
+    dark: 'obsidian',
+    vibrant: 'paper',
+    'midnight-rain': 'midnight',
+    'warm-lamp': 'desklamp',
+    'matcha-zen': 'matcha',
+    'cyber-glass': 'cyber',
+    'nordic-frost': 'nord',
+    'crimson-night': 'amoled'
+  };
 
   function applyTheme(theme) {
-    const info = THEME_LIST.find((t) => t.id === theme) || THEME_LIST[0];
+    const normalized = THEME_ALIASES[theme] || theme || 'obsidian';
+    const info = THEME_LIST.find((t) => t.id === normalized) || THEME_LIST[0];
     document.documentElement.classList.add('theme-transitioning');
     document.documentElement.setAttribute('data-theme', info.id);
     document.body.setAttribute('data-theme', info.id);
@@ -2569,11 +2584,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (metaTheme) metaTheme.setAttribute('content', info.meta);
     if (themeIcon) themeIcon.innerHTML = window.iconSvg ? window.iconSvg(info.icon) : '';
     if (themeLabel) themeLabel.textContent = info.label;
+    if (window.Leaderboard?.currentUser) {
+      window.Leaderboard.currentUser.equippedTheme = info.id;
+    }
 
     document.querySelectorAll('.theme-option-btn[data-theme-pick]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-theme-pick') === info.id);
+      const pick = THEME_ALIASES[btn.getAttribute('data-theme-pick')] || btn.getAttribute('data-theme-pick');
+      btn.classList.toggle('active', pick === info.id);
     });
   }
+  window.applyLockedInTheme = applyTheme;
 
   function cycleTheme() {
     const current = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -3079,8 +3099,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!cu.inventory) cu.inventory = { pets: ['cat'], frames: [], themes: ['obsidian', 'paper'] };
     if (!cu.inventory.pets) cu.inventory.pets = ['cat'];
     if (!cu.inventory.themes) cu.inventory.themes = ['obsidian', 'paper'];
+    // Normalize legacy aliases in inventory
+    const themeAliases = {
+      dark: 'obsidian', vibrant: 'paper', 'midnight-rain': 'midnight',
+      'warm-lamp': 'desklamp', 'matcha-zen': 'matcha', 'cyber-glass': 'cyber',
+      'nordic-frost': 'nord', 'crimson-night': 'amoled'
+    };
+    cu.inventory.themes = Array.from(new Set(cu.inventory.themes.map((t) => themeAliases[t] || t)));
+    if (cu.inventory.pets.includes('bonsai') && !cu.inventory.pets.includes('panda')) {
+      cu.inventory.pets.push('panda');
+    }
     if (!cu.equippedPet) cu.equippedPet = cu.activePet || 'cat';
-    if (!cu.equippedTheme) cu.equippedTheme = localStorage.getItem('lockedin_theme') || 'obsidian';
+    if (cu.equippedPet === 'bonsai') cu.equippedPet = 'panda';
+    const rawTheme = cu.equippedTheme || localStorage.getItem('lockedin_theme') || 'obsidian';
+    cu.equippedTheme = themeAliases[rawTheme] || rawTheme;
     if (!cu.inventory.pets.includes('cat')) cu.inventory.pets.push('cat');
     if (!cu.inventory.themes.includes('obsidian')) cu.inventory.themes.push('obsidian');
     if (!cu.inventory.themes.includes('paper')) cu.inventory.themes.push('paper');
@@ -3092,20 +3124,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const activePet = cu.equippedPet || cu.activePet;
     const activeTheme = cu.equippedTheme;
 
-    // Update Pet buttons (5 Peaceful Desk Pets)
+    const setCardCostBadge = (card, owned) => {
+      const costEl = card.querySelector('.shop-cost');
+      if (!costEl) return;
+      if (owned) {
+        costEl.innerHTML = `<span class="shop-owned-badge">${window.iconSvg ? window.iconSvg('check') : '✓'} Owned</span>`;
+      } else {
+        const cost = parseInt(card.dataset.cost || '0', 10);
+        costEl.innerHTML = cost > 0
+          ? `${window.iconSvg ? window.iconSvg('coins') : ''} ${cost}c`
+          : 'Free';
+      }
+    };
+
+    // Update Pet buttons & SVG previews (5 Living Desk Pets)
     document.querySelectorAll('#shop-tab-pets .shop-card').forEach(card => {
       const id = card.dataset.item;
+      const previewEl = card.querySelector('.shop-pet-preview');
+      if (previewEl && window.StudyPets?.getPetSvg) {
+        previewEl.innerHTML = window.StudyPets.getPetSvg(id, { size: 68 });
+      }
       const btn = card.querySelector('.shop-action-btn');
       if (!btn) return;
-      if (id === activePet) {
-        btn.className = 'shop-action-btn equip-btn';
+      const isEquipped = id === activePet;
+      const isOwned = Boolean(inv.pets && inv.pets.includes(id));
+      setCardCostBadge(card, isOwned);
+      if (isEquipped) {
+        btn.className = 'shop-action-btn equipped-btn';
         btn.textContent = 'Equipped ✓';
         btn.onclick = null;
-      } else if (inv.pets && inv.pets.includes(id)) {
+      } else if (isOwned) {
         btn.className = 'shop-action-btn equip-btn';
         btn.textContent = 'Equip';
         btn.onclick = () => {
           window.Leaderboard.setActivePet(id);
+          window.StudyPets?.renderDeskPet?.();
           updateShopUI();
           showToast(`Equipped pet: ${card.querySelector('h4').textContent}`);
         };
@@ -3116,24 +3169,26 @@ document.addEventListener('DOMContentLoaded', () => {
           const cost = parseInt(card.dataset.cost, 10);
           if (window.Leaderboard.buyItem('pets', id, cost)) {
             window.Leaderboard.setActivePet(id);
+            window.StudyPets?.renderDeskPet?.();
             updateShopUI();
-            showToast(`Unlocked & equipped: ${card.querySelector('h4').textContent}! 🎉`);
+            showToast(`Unlocked & equipped: ${card.querySelector('h4').textContent}!`);
           } else {
-            showToast('⚠️ Not enough coins! Earn +1 coin/min during focus.');
+            showToast('Not enough coins! Earn +1 coin/min during focus.');
           }
         };
       }
     });
 
-    // Update Theme buttons (8 CSS-Variable Themes)
+    // Update Theme buttons (8 Atmospheric Themes)
     document.querySelectorAll('#shop-tab-themes .shop-card').forEach(card => {
       const id = card.dataset.item;
       const btn = card.querySelector('.shop-action-btn');
       if (!btn) return;
       const isEquipped = id === activeTheme;
-      const isOwned = inv.themes && inv.themes.includes(id);
+      const isOwned = Boolean(inv.themes && inv.themes.includes(id));
+      setCardCostBadge(card, isOwned);
       if (isEquipped) {
-        btn.className = 'shop-action-btn equip-btn';
+        btn.className = 'shop-action-btn equipped-btn';
         btn.textContent = 'Equipped ✓';
         btn.onclick = null;
       } else if (isOwned) {
@@ -3142,7 +3197,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.onclick = () => {
           window.Leaderboard.setActiveTheme(id);
           updateShopUI();
-          showToast(`Applied theme: ${card.querySelector('h4').textContent} 🎨`);
+          showToast(`Applied theme: ${card.querySelector('h4').textContent}`);
         };
       } else {
         btn.className = 'shop-action-btn buy-btn';
@@ -3152,9 +3207,9 @@ document.addEventListener('DOMContentLoaded', () => {
           if (window.Leaderboard.buyItem('themes', id, cost)) {
             window.Leaderboard.setActiveTheme(id);
             updateShopUI();
-            showToast(`Unlocked & applied: ${card.querySelector('h4').textContent}! 🎨`);
+            showToast(`Unlocked & applied: ${card.querySelector('h4').textContent}!`);
           } else {
-            showToast('⚠️ Not enough coins! Earn +1 coin/min during focus.');
+            showToast('Not enough coins! Earn +1 coin/min during focus.');
           }
         };
       }
@@ -3166,9 +3221,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const type = card.dataset.type || 'frames';
       const btn = card.querySelector('.shop-action-btn');
       if (!btn) return;
-      const isOwned = inv[type] && inv[type].includes(id);
+      const isOwned = Boolean(inv[type] && inv[type].includes(id));
+      setCardCostBadge(card, isOwned);
       if (isOwned) {
-        btn.className = 'shop-action-btn owned-btn';
+        btn.className = 'shop-action-btn equipped-btn';
         btn.textContent = 'Owned ✓';
         btn.onclick = null;
       } else {
@@ -3178,9 +3234,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const cost = parseInt(card.dataset.cost, 10);
           if (window.Leaderboard.buyItem(type, id, cost)) {
             updateShopUI();
-            showToast(`Unlocked: ${card.querySelector('h4').textContent}! ✨`);
+            showToast(`Unlocked: ${card.querySelector('h4').textContent}!`);
           } else {
-            showToast('⚠️ Not enough coins!');
+            showToast('Not enough coins!');
           }
         };
       }

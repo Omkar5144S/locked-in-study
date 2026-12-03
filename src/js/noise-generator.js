@@ -14,6 +14,7 @@ class StudyNoiseManager {
     this.binauralOsc2 = null;
 
     this.isPlaying = false;
+    window.StudyPets?.renderDeskPet?.();
     this.currentMode = 'none'; // 'brown', 'white', 'pink', 'binaural', 'youtube', 'custom'
     this.currentTrackTitle = 'None';
     this.volume = 0.5;
@@ -85,6 +86,7 @@ class StudyNoiseManager {
       this.binauralOsc2 = null;
     }
     this.isPlaying = false;
+    window.StudyPets?.renderDeskPet?.();
   }
 
   stopOtherSources(except = '') {

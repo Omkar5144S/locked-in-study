@@ -210,18 +210,8 @@ class LeaderboardManager {
         gamificationPill.innerHTML = `${window.iconSvg ? window.iconSvg('star') : ''} Lvl ${lvl} | ${window.iconSvg ? window.iconSvg('flame') : ''} ${stk}d | ${window.iconSvg ? window.iconSvg('coins') : ''} ${c}`;
       });
     }
-    const petEl = document.getElementById('study-pet-hud');
-    if (petEl) {
-      const petMap = {
-        cat: { icon: '🐱', name: 'Pixel Cat' },
-        shiba: { icon: '🐕', name: 'Study Shiba' },
-        owl: { icon: '🦉', name: 'Night Owl' },
-        bonsai: { icon: '🪴', name: 'Bonsai Spirit' },
-        fox: { icon: '🦊', name: 'Astro Fox' }
-      };
-      const p = petMap[this.currentUser.equippedPet || this.currentUser.activePet] || petMap.cat;
-      petEl.innerHTML = `<span class="pet-icon">${p.icon}</span> <span class="pet-name">${p.name}</span>`;
-      petEl.title = `Your Peaceful Desk Pet: ${p.name}`;
+    if (window.StudyPets?.renderDeskPet) {
+      window.StudyPets.renderDeskPet();
     }
   }
 
@@ -297,30 +287,57 @@ class LeaderboardManager {
   }
 
   applyTheme(themeId) {
-    const id = themeId || 'obsidian';
+    const aliases = {
+      dark: 'obsidian',
+      vibrant: 'paper',
+      'midnight-rain': 'midnight',
+      'warm-lamp': 'desklamp',
+      'matcha-zen': 'matcha',
+      'cyber-glass': 'cyber',
+      'nordic-frost': 'nord',
+      'crimson-night': 'amoled'
+    };
+    const id = aliases[themeId] || themeId || 'obsidian';
+    if (typeof window.applyLockedInTheme === 'function') {
+      window.applyLockedInTheme(id);
+      return;
+    }
     document.documentElement.classList.add('theme-transitioning');
     document.documentElement.setAttribute('data-theme', id);
+    document.body.setAttribute('data-theme', id);
     document.documentElement.style.colorScheme = (id === 'paper' || id === 'vibrant') ? 'light' : 'dark';
     localStorage.setItem('lockedin_theme', id);
     setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 220);
   }
 
   setActiveTheme(themeId) {
-    this.currentUser.equippedTheme = themeId || 'obsidian';
+    const aliases = {
+      dark: 'obsidian',
+      vibrant: 'paper',
+      'midnight-rain': 'midnight',
+      'warm-lamp': 'desklamp',
+      'matcha-zen': 'matcha',
+      'cyber-glass': 'cyber',
+      'nordic-frost': 'nord',
+      'crimson-night': 'amoled'
+    };
+    this.currentUser.equippedTheme = aliases[themeId] || themeId || 'obsidian';
     this.applyTheme(this.currentUser.equippedTheme);
     this.saveCurrentUser();
   }
 
   triggerPetCelebration() {
     const petEl = document.getElementById('study-pet-hud');
-    if (petEl) {
-      petEl.classList.remove('studying', 'idle');
-      petEl.classList.add('celebrating');
+    const stageEl = document.getElementById('local-desk-pet-stage');
+    [petEl, stageEl].forEach((el) => {
+      if (!el) return;
+      el.classList.remove('studying', 'idle');
+      el.classList.add('celebrating');
       setTimeout(() => {
-        petEl.classList.remove('celebrating');
-        petEl.classList.add('studying');
+        el.classList.remove('celebrating');
+        el.classList.add('studying');
       }, 4000);
-    }
+    });
   }
 
   // Register or update remote peer in the live leaderboard

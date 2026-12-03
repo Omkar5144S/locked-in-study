@@ -868,6 +868,11 @@ class WebRTCRoomManager {
           <span class="listening-badge hidden">${window.iconSvg ? window.iconSvg('headphones') : ''} Focus</span>
           <span class="study-app-badge hidden" style="padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.35);color:#7dd3fc;font-size:0.7rem;font-weight:600;">📺 Studying</span>
           <button type="button" class="nudge-peer-btn" title="Send silent desk bell nudge">${window.iconSvg ? window.iconSvg('bell') : ''} Nudge</button>
+          <div class="peer-react-strip" role="group" aria-label="Silent reactions">
+            <button type="button" class="peer-react-btn react-flame" data-react="flame" title="Send focus flame">${window.iconSvg ? window.iconSvg('flame') : ''}</button>
+            <button type="button" class="peer-react-btn react-clap" data-react="hand" title="Send applause">${window.iconSvg ? window.iconSvg('hand') : ''}</button>
+            <button type="button" class="peer-react-btn react-zap" data-react="zap" title="Send energy spark">${window.iconSvg ? window.iconSvg('zap') : ''}</button>
+          </div>
         </div>
         <div class="hud-bottom">
           <div class="timer-display">25:00</div>
@@ -890,7 +895,28 @@ class WebRTCRoomManager {
         setTimeout(() => { nudgeBtn.innerHTML = `${window.iconSvg ? window.iconSvg('bell') : ''} Nudge`; }, 2000);
       });
     }
+    tile.querySelectorAll('.peer-react-btn').forEach((rBtn) => {
+      rBtn.addEventListener('click', () => {
+        const reactKind = rBtn.dataset.react || 'flame';
+        this.spawnFloatingReaction(tile, reactKind);
+        this.broadcastData({
+          type: 'SILENT_REACTION',
+          targetPeerId: remotePeerId,
+          react: reactKind
+        });
+      });
+    });
     return tile;
+  }
+
+  spawnFloatingReaction(tile, reactKind = 'flame') {
+    if (!tile) return;
+    const badge = document.createElement('span');
+    badge.className = `floating-react-badge react-${reactKind}`;
+    badge.setAttribute('aria-hidden', 'true');
+    badge.innerHTML = window.iconSvg ? window.iconSvg(reactKind) : '';
+    tile.appendChild(badge);
+    setTimeout(() => badge.remove(), 950);
   }
 
   removeRemotePeer(remotePeerId) {
@@ -1360,8 +1386,11 @@ class WebRTCRoomManager {
         window.Soundboard.playSynthesizedTone('gentle_chime', 0.45);
       }
       if (window.TriggerEngine && window.TriggerEngine.showShameToast) {
-        window.TriggerEngine.showShameToast(`🔔 ${evt.senderName || 'Study partner'} sent you a gentle focus nudge!`);
+        window.TriggerEngine.showShameToast(`${evt.senderName || 'Study partner'} sent you a gentle focus nudge!`);
       }
+    } else if (evt.type === 'SILENT_REACTION' && evt.targetPeerId === this.peerId) {
+      const localTile = document.getElementById('local-user-tile');
+      this.spawnFloatingReaction(localTile, evt.react || 'flame');
     }
   }
 

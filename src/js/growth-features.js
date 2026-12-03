@@ -114,17 +114,25 @@
     const grid = document.getElementById('growth-heatmap-grid');
     if (grid) {
       grid.innerHTML = '';
-      // 84 days (12 weeks)
-      for (let i = 83; i >= 0; i--) {
+      // 30-day GitHub-style Focus Contribution Heatmap
+      for (let i = 29; i >= 0; i--) {
         const key = getTodayKey(i);
         const mins = map[key] || 0;
-        const cell = document.createElement('span');
+        const d = new Date(Date.now() - i * 86400000);
+        const niceDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const label = `${niceDate}: ${mins}m focused`;
+        const cell = document.createElement('button');
+        cell.type = 'button';
         cell.className = 'heatmap-cell';
         if (mins >= 120) cell.classList.add('lvl-4');
         else if (mins >= 60) cell.classList.add('lvl-3');
         else if (mins >= 25) cell.classList.add('lvl-2');
         else if (mins > 0) cell.classList.add('lvl-1');
-        cell.title = `${key}: ${mins} min focused`;
+        cell.title = label;
+        cell.setAttribute('aria-label', label);
+        cell.addEventListener('click', () => {
+          if (window.showToast) window.showToast(label, 1800);
+        });
         grid.appendChild(cell);
       }
     }

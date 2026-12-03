@@ -6520,3 +6520,495 @@ body.zen-focus-active .timer-dock .timer-preset-group {
 body.battery-saver button:active:not(:disabled) {
   transform: none !important;
 }
+
+
+/* ============================================================
+   Phase 4: Visual Vitality, 8 Atmospheric Themes, Duotone Icons,
+   Mini-UI Store Previews, Living Vector Pets & 30-Day Heatmap
+   ============================================================ */
+
+/* 1. Complete 8 Atmospheric Theme Palettes */
+[data-theme="obsidian"],
+[data-theme="obsidian"] body,
+[data-theme="dark"],
+[data-theme="dark"] body {
+  --bg-base: #090B10;
+  --bg-dark: #090B10;
+  --bg-card: #11151E;
+  --bg-surface: rgba(17, 21, 30, 0.94);
+  --bg-input: #181E2A;
+  --bg-card-hover: #202838;
+  --accent: #22C55E;
+  --apple-green: #22C55E;
+  --primary-emerald: #22C55E;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-tertiary: #64748B;
+  --border-color: rgba(255, 255, 255, 0.06);
+  --glass-border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #090B10;
+}
+
+[data-theme="paper"],
+[data-theme="paper"] body,
+[data-theme="vibrant"],
+[data-theme="vibrant"] body {
+  --bg-base: #F8FAFC;
+  --bg-dark: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --bg-surface: rgba(255, 255, 255, 0.96);
+  --bg-input: #F1F5F9;
+  --bg-card-hover: #E2E8F0;
+  --accent: #16A34A;
+  --apple-green: #16A34A;
+  --primary-emerald: #16A34A;
+  --text-primary: #0F172A;
+  --text-main: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --text-tertiary: #64748B;
+  --border-color: rgba(15, 23, 42, 0.1);
+  --glass-border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+[data-theme="paper"] .shop-card,
+[data-theme="paper"] .doubt-post-box,
+[data-theme="paper"] .doubt-card,
+[data-theme="paper"] .lobby-card,
+[data-theme="paper"] .modal-card,
+[data-theme="paper"] .side-drawer,
+[data-theme="paper"] .timer-dock {
+  background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #0F172A;
+}
+
+[data-theme="midnight"],
+[data-theme="midnight"] body,
+[data-theme="midnight-rain"],
+[data-theme="midnight-rain"] body {
+  --bg-base: #070D19;
+  --bg-dark: #070D19;
+  --bg-card: #0F192E;
+  --bg-surface: rgba(15, 25, 46, 0.94);
+  --bg-input: #16233F;
+  --bg-card-hover: #1D2D4F;
+  --accent: #38BDF8;
+  --apple-green: #38BDF8;
+  --primary-emerald: #38BDF8;
+  --text-primary: #F0F9FF;
+  --text-secondary: #93C5FD;
+  --text-tertiary: #64748B;
+  --border-color: rgba(56, 189, 248, 0.14);
+  --glass-border: 1px solid rgba(56, 189, 248, 0.14);
+  background: radial-gradient(circle at top, rgba(56, 189, 248, 0.12) 0%, #070D19 65%);
+}
+
+[data-theme="desklamp"],
+[data-theme="desklamp"] body,
+[data-theme="warm-lamp"],
+[data-theme="warm-lamp"] body {
+  --bg-base: #120E0A;
+  --bg-dark: #120E0A;
+  --bg-card: #1C1611;
+  --bg-surface: rgba(28, 22, 17, 0.95);
+  --bg-input: #271E17;
+  --bg-card-hover: #33271E;
+  --accent: #F59E0B;
+  --apple-green: #F59E0B;
+  --primary-emerald: #F59E0B;
+  --text-primary: #FEF3C7;
+  --text-secondary: #D6B88D;
+  --text-tertiary: #8C7355;
+  --border-color: rgba(245, 158, 11, 0.16);
+  --glass-border: 1px solid rgba(245, 158, 11, 0.16);
+  background: radial-gradient(circle at top, rgba(245, 158, 11, 0.11) 0%, #120E0A 68%);
+}
+
+[data-theme="matcha"],
+[data-theme="matcha"] body,
+[data-theme="matcha-zen"],
+[data-theme="matcha-zen"] body {
+  --bg-base: #0B120E;
+  --bg-dark: #0B120E;
+  --bg-card: #131E18;
+  --bg-surface: rgba(19, 30, 24, 0.94);
+  --bg-input: #1A2921;
+  --bg-card-hover: #22352B;
+  --accent: #84CC16;
+  --apple-green: #84CC16;
+  --primary-emerald: #84CC16;
+  --text-primary: #ECFCCB;
+  --text-secondary: #A7C4A0;
+  --text-tertiary: #6B8568;
+  --border-color: rgba(132, 204, 22, 0.15);
+  --glass-border: 1px solid rgba(132, 204, 22, 0.15);
+  background: radial-gradient(circle at top, rgba(132, 204, 22, 0.1) 0%, #0B120E 68%);
+}
+
+[data-theme="cyber"],
+[data-theme="cyber"] body,
+[data-theme="cyber-glass"],
+[data-theme="cyber-glass"] body {
+  --bg-base: #0B0816;
+  --bg-dark: #0B0816;
+  --bg-card: #151029;
+  --bg-surface: rgba(21, 16, 41, 0.94);
+  --bg-input: #1E173A;
+  --bg-card-hover: #29204E;
+  --accent: #E879F9;
+  --apple-green: #22D3EE;
+  --primary-emerald: #E879F9;
+  --text-primary: #FAE8FF;
+  --text-secondary: #C4B5FD;
+  --text-tertiary: #7C6FA6;
+  --border-color: rgba(232, 121, 249, 0.18);
+  --glass-border: 1px solid rgba(232, 121, 249, 0.18);
+  background: radial-gradient(circle at top, rgba(232, 121, 249, 0.12) 0%, #0B0816 68%);
+}
+
+[data-theme="nord"],
+[data-theme="nord"] body,
+[data-theme="nordic-frost"],
+[data-theme="nordic-frost"] body {
+  --bg-base: #10141D;
+  --bg-dark: #10141D;
+  --bg-card: #19202E;
+  --bg-surface: rgba(25, 32, 46, 0.94);
+  --bg-input: #222B3D;
+  --bg-card-hover: #2C374E;
+  --accent: #60A5FA;
+  --apple-green: #60A5FA;
+  --primary-emerald: #60A5FA;
+  --text-primary: #EFF6FF;
+  --text-secondary: #93C5FD;
+  --text-tertiary: #64748B;
+  --border-color: rgba(96, 165, 250, 0.15);
+  --glass-border: 1px solid rgba(96, 165, 250, 0.15);
+  background: radial-gradient(circle at top, rgba(96, 165, 250, 0.1) 0%, #10141D 68%);
+}
+
+[data-theme="amoled"],
+[data-theme="amoled"] body,
+[data-theme="crimson-night"],
+[data-theme="crimson-night"] body {
+  --bg-base: #000000;
+  --bg-dark: #000000;
+  --bg-card: #0A0A0C;
+  --bg-surface: rgba(10, 10, 12, 0.98);
+  --bg-input: #141418;
+  --bg-card-hover: #1C1C22;
+  --accent: #22C55E;
+  --apple-green: #22C55E;
+  --primary-emerald: #22C55E;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-tertiary: #64748B;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --glass-border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #000000;
+}
+
+/* 2. Duotone Semantic Icon Badges */
+#btn-open-shop .li-icon,
+#user-gamification-pill .li-icon,
+#shop-user-coins .li-icon,
+.mobile-menu-item[data-target="btn-open-shop"] .li-icon {
+  background: rgba(245, 158, 11, 0.14);
+  color: #FBBF24;
+  padding: 5px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+#btn-open-doubts .li-icon,
+#btn-open-syllabus .li-icon,
+.mobile-menu-item[data-target="btn-open-doubts"] .li-icon,
+.mobile-menu-item[data-target="btn-open-syllabus"] .li-icon {
+  background: rgba(168, 85, 247, 0.14);
+  color: #C084FC;
+  padding: 5px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+#btn-open-noise .li-icon,
+#btn-focus-music-toggle .li-icon,
+.mobile-menu-item[data-target="btn-open-noise"] .li-icon {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38BDF8;
+  padding: 5px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+#user-streak-badge .li-icon,
+#btn-open-leaderboard .li-icon,
+.mobile-menu-item[data-target="btn-open-leaderboard"] .li-icon {
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ADE80;
+  padding: 5px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.privacy-chip .li-icon,
+#btn-mobile-focus-guard .li-icon {
+  background: rgba(20, 184, 166, 0.14);
+  color: #2DD4BF;
+  padding: 5px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.modal-header h3 .li-icon {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--accent);
+}
+
+/* 3. Real Mini-UI Store Theme Cards & Owned Badges */
+.mini-ui-preview {
+  height: 110px;
+  border-radius: 10px;
+  background: var(--p-bg, #090B10);
+  border: 1px solid var(--p-border, rgba(255, 255, 255, 0.08));
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  overflow: hidden;
+  position: relative;
+}
+
+.mini-ui-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--p-card, #11151E);
+  border: 1px solid var(--p-border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.mini-ui-ring {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--p-text, #F8FAFC);
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--p-accent, #22C55E);
+}
+
+.mini-ui-cta {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--p-accent, #22C55E);
+  color: #052e16;
+}
+
+.mini-ui-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mini-ui-bars span {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--p-card, #11151E);
+  border: 1px solid var(--p-border, rgba(255, 255, 255, 0.06));
+}
+
+.mini-ui-bars span:first-child { width: 82%; }
+.mini-ui-bars span:last-child { width: 56%; }
+
+.shop-owned-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ADE80;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.shop-action-btn.equip-btn {
+  background: var(--bg-input, #181E2A);
+  color: var(--text-primary, #F8FAFC);
+  border: 1px solid var(--border-color);
+}
+
+.shop-action-btn.equipped-btn {
+  background: var(--accent, #22C55E);
+  color: #052e16;
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+/* 4. Living 2.5D Animated Vector Study Pets */
+.desk-pet-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.14) 0%, transparent 72%);
+}
+
+.desk-pet-stage.is-focusing {
+  animation: pet-aura-pulse 3.2s ease-in-out infinite;
+}
+
+.desk-pet-stage.is-focusing .pet-body-group {
+  transform-origin: 50% 80%;
+  animation: pet-breathe 3.2s ease-in-out infinite;
+}
+
+.desk-pet-stage:not(.is-focusing):not(.celebrating) .pet-body-group {
+  transform-origin: 50% 80%;
+  animation: pet-idle-bob 4.4s ease-in-out infinite;
+}
+
+.desk-pet-stage.celebrating .pet-body-group {
+  transform-origin: 50% 80%;
+  animation: pet-celebrate 0.65s cubic-bezier(0.22, 1, 0.36, 1) 4;
+}
+
+.shop-pet-preview {
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes pet-breathe {
+  0%, 100% { transform: scaleY(1) translateY(0); }
+  50% { transform: scaleY(1.03) translateY(-1.5px); }
+}
+
+@keyframes pet-idle-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-2px) rotate(-1.5deg); }
+  70% { transform: translateY(-1px) rotate(1.5deg); }
+}
+
+@keyframes pet-celebrate {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-10px) scale(1.05); }
+}
+
+@keyframes pet-aura-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.88; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+
+/* 5. Silent Peer Micro-Reactions */
+.peer-react-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.peer-react-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(24, 30, 42, 0.88);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.peer-react-btn.react-flame { color: #FB923C; }
+.peer-react-btn.react-clap { color: #FBBF24; }
+.peer-react-btn.react-zap { color: #38BDF8; }
+
+.floating-react-badge {
+  position: absolute;
+  right: 18px;
+  bottom: 54px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(17, 21, 30, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 30;
+  animation: float-react-up 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.floating-react-badge.react-flame { color: #FB923C; }
+.floating-react-badge.react-hand { color: #FBBF24; }
+.floating-react-badge.react-zap { color: #38BDF8; }
+
+@keyframes float-react-up {
+  0% { transform: translateY(0) scale(0.85); opacity: 0; }
+  20% { transform: translateY(-6px) scale(1.08); opacity: 1; }
+  100% { transform: translateY(-28px) scale(1); opacity: 0; }
+}
+
+/* 6. 30-Day Focus Contribution Heatmap */
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.heatmap-cell {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg-input, #181E2A);
+  padding: 0;
+  cursor: pointer;
+}
+
+.heatmap-cell.lvl-1 { background: color-mix(in srgb, var(--accent, #22C55E) 25%, transparent); }
+.heatmap-cell.lvl-2 { background: color-mix(in srgb, var(--accent, #22C55E) 50%, transparent); }
+.heatmap-cell.lvl-3 { background: color-mix(in srgb, var(--accent, #22C55E) 75%, transparent); }
+.heatmap-cell.lvl-4 { background: var(--accent, #22C55E); }
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-pet-stage.is-focusing,
+  .desk-pet-stage .pet-body-group,
+  .floating-react-badge {
+    animation: none !important;
+  }
+}
+
+body.battery-saver .desk-pet-stage.is-focusing,
+body.battery-saver .desk-pet-stage .pet-body-group {
+  animation: none !important;
+}

@@ -42,6 +42,7 @@
           mq('(display-mode: fullscreen)').matches ||
           mq('(display-mode: minimal-ui)').matches)) ||
           navigator.standalone === true ||
+          Boolean(window.LockedInNative) ||
           /app\.omkar\.lockedin/i.test(navigator.userAgent || '');
         if (installed) document.documentElement.classList.add('app-context');
         window.__LOCKEDIN_APP_CONTEXT__ = !!installed;
@@ -407,7 +408,7 @@
             <div id="growth-daily-fill" class="todo-progress-fill" style="width:0%;"></div>
           </div>
         </div>
-        <div id="growth-heatmap-grid" class="heatmap-grid" title="12-Week Study Consistency Heatmap"></div>
+        <div id="growth-heatmap-grid" class="heatmap-grid" title="30-Day Focus Contribution Heatmap"></div>
       </div>
 
       <div class="form-group">
@@ -495,7 +496,6 @@
             <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:50%;"></div><div class="skeleton skeleton-line" style="width:30%;"></div></div>
           </div>
         </div>
-        <button type="button" id="btn-quick-join-public" class="btn-icon-label" style="width:100%; justify-content:center; margin-top:10px; padding:10px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Enter Main Study Hall (24/7 Community)</button>
       </div>
     </div>
 
@@ -553,6 +553,7 @@
 
           <!-- Privacy / Live Desk Card (shown when camera is off) -->
           <div id="local-avatar-card" class="tile-avatar-card">
+            <div id="local-desk-pet-stage" class="desk-pet-stage" aria-hidden="true"></div>
             <div class="avatar-circle" id="local-avatar-initials">FS</div>
             <span class="avatar-title" id="local-avatar-name">FocusScholar</span>
             <span class="avatar-status" id="local-desk-mode-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Camera Off · Desk Mode</span>
@@ -883,7 +884,7 @@
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-video"/></svg> Video Quality</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Applies live without reconnecting the call</div>
               </div>
-              <select id="video-quality-select" class="form-input" style="width:auto; min-width:155px; padding:6px 10px; font-size:0.84rem;">
+              <select id="video-quality-select" class="form-input" style="width:auto; min-width:185px; max-width:100%; padding:6px 28px 6px 10px; font-size:0.84rem; text-overflow:ellipsis;">
                 <option value="auto" selected>Auto (Adaptive · 540p Max)</option>
                 <option value="1080p60">1080p 60fps (High CPU)</option>
                 <option value="720p60">720p 60fps</option>
@@ -1420,52 +1421,76 @@
       <div class="shop-tab-content active" id="shop-tab-themes">
         <div class="shop-grid">
           <div class="shop-card" data-item="obsidian" data-cost="0" data-type="themes">
-            <div class="shop-item-preview" style="background:#0B0C0F; color:#30d158; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-moon"/></svg> Obsidian</div>
+            <div class="mini-ui-preview" style="--p-bg:#090B10; --p-card:#11151E; --p-accent:#22C55E; --p-text:#F8FAFC; --p-border:rgba(255,255,255,0.08);">
+              <div class="mini-ui-top"><span class="mini-ui-ring">25:00</span><span class="mini-ui-cta">Start</span></div>
+              <div class="mini-ui-bars"><span></span><span></span></div>
+            </div>
             <h4>Obsidian Dark</h4>
             <p>Crisp dark slate workspace.</p>
-            <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="obsidian" data-type="themes">Equipped</button></div>
+            <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="obsidian" data-type="themes">Equipped ✓</button></div>
           </div>
           <div class="shop-card" data-item="paper" data-cost="0" data-type="themes">
-            <div class="shop-item-preview" style="background:#f8fafc; color:#059669; border:1px solid #cbd5e1; border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-folder"/></svg> Paper</div>
+            <div class="mini-ui-preview" style="--p-bg:#F8FAFC; --p-card:#FFFFFF; --p-accent:#16A34A; --p-text:#0F172A; --p-border:#CBD5E1;">
+              <div class="mini-ui-top"><span class="mini-ui-ring">25:00</span><span class="mini-ui-cta">Start</span></div>
+              <div class="mini-ui-bars"><span></span><span></span></div>
+            </div>
             <h4>Paper Light</h4>
-            <p>Clean daylight study paper.</p>
+            <p>Warm paper &amp; crisp ink.</p>
             <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="paper" data-type="themes">Equip</button></div>
           </div>
-          <div class="shop-card" data-item="midnight-rain" data-cost="100" data-type="themes">
-            <div class="shop-item-preview" style="background:#070b14; color:#38bdf8; border:1px solid rgba(56,189,248,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Midnight</div>
+          <div class="shop-card" data-item="midnight" data-cost="100" data-type="themes">
+            <div class="mini-ui-preview" style="--p-bg:#070D19; --p-card:#0F192E; --p-accent:#38BDF8; --p-text:#F0F9FF; --p-border:rgba(56,189,248,0.22);">
+              <div class="mini-ui-top"><span class="mini-ui-ring">25:00</span><span class="mini-ui-cta">Start</span></div>
+              <div class="mini-ui-bars"><span></span><span></span></div>
+            </div>
             <h4>Midnight Rain</h4>
-            <p>Deep slate &amp; rain cyan.</p>
-            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="midnight-rain" data-type="themes" data-cost="100">Buy</button></div>
+            <p>Deep ocean-slate &amp; cyan.</p>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 100c</span><button type="button" class="shop-action-btn buy-btn" data-id="midnight" data-type="themes" data-cost="100">Buy</button></div>
           </div>
-          <div class="shop-card" data-item="warm-lamp" data-cost="150" data-type="themes">
-            <div class="shop-item-preview" style="background:#120e0a; color:#f59e0b; border:1px solid rgba(245,158,11,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Desk Lamp</div>
+          <div class="shop-card" data-item="desklamp" data-cost="150" data-type="themes">
+            <div class="mini-ui-preview" style="--p-bg:#120E0A; --p-card:#1C1611; --p-accent:#F59E0B; --p-text:#FEF3C7; --p-border:rgba(245,158,11,0.22);">
+              <div class="mini-ui-top"><span class="mini-ui-ring">25:00</span><span class="mini-ui-cta">Start</span></div>
+              <div class="mini-ui-bars"><span></span><span></span></div>
+            </div>
             <h4>Warm Desk Lamp</h4>
-            <p>Cozy amber late-night glow.</p>
-            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="warm-lamp" data-type="themes" data-cost="150">Buy</button></div>
+            <p>Espresso wood &amp; amber.</p>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="desklamp" data-type="themes" data-cost="150">Buy</button></div>
           </div>
-          <div class="shop-card" data-item="matcha-zen" data-cost="200" data-type="themes">
-            <div class="shop-item-preview" style="background:#0b110d; color:#6ee7b7; border:1px solid rgba(110,231,183,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-leaf"/></svg> Matcha</div>
-            <h4>Matcha Zen</h4>
+          <div class="shop-card" data-item="matcha" data-cost="200" data-type="themes">
+            <div class="mini-ui-preview" style="--p-bg:#0B120E; --p-card:#131E18; --p-accent:#84CC16; --p-text:#ECFCCB; --p-border:rgba(132,204,22,0.22);">
+              <div class="mini-ui-top"><span class="mini-ui-ring">25:00</span><span class="mini-ui-cta">Start</span></div>
+              <div class="mini-ui-bars"><span></span><span></span></div>
+            </div>
+            <h4>Kyoto Matcha</h4>
             <p>Calm botanical green focus.</p>
-            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 200c</span><button type="button" class="shop-action-btn buy-btn" data-id="matcha-zen" data-type="themes" data-cost="200">Buy</button></div>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 200c</span><button type="button" class="shop-action-btn buy-btn" data-id="matcha" data-type="themes" data-cost="200">Buy</button></div>
           </div>
-          <div class="shop-card" data-item="cyber-glass" data-cost="300" data-type="themes">
-            <div class="shop-item-preview" style="background:#090614; color:#e879f9; border:1px solid rgba(232,121,249,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Cyber</div>
-            <h4>Cyber Glass</h4>
-            <p>Violet neon glass aesthetics.</p>
-            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="cyber-glass" data-type="themes" data-cost="300">Buy</button></div>
+          <div class="shop-card" data-item="cyber" data-cost="300" data-type="themes">
+            <div class="mini-ui-preview" style="--p-bg:#0B0816; --p-card:#151029; --p-accent:#E879F9; --p-text:#FAE8FF; --p-border:rgba(232,121,249,0.24);">
+              <div class="mini-ui-top"><span class="mini-ui-ring">25:00</span><span class="mini-ui-cta">Start</span></div>
+              <div class="mini-ui-bars"><span></span><span></span></div>
+            </div>
+            <h4>Cyber Tokyo</h4>
+            <p>Indigo synthwave aesthetics.</p>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="cyber" data-type="themes" data-cost="300">Buy</button></div>
           </div>
-          <div class="shop-card" data-item="nordic-frost" data-cost="350" data-type="themes">
-            <div class="shop-item-preview" style="background:#0c1319; color:#67e8f9; border:1px solid rgba(103,232,249,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-snowflake"/></svg> Nordic</div>
+          <div class="shop-card" data-item="nord" data-cost="350" data-type="themes">
+            <div class="mini-ui-preview" style="--p-bg:#10141D; --p-card:#19202E; --p-accent:#60A5FA; --p-text:#EFF6FF; --p-border:rgba(96,165,250,0.22);">
+              <div class="mini-ui-top"><span class="mini-ui-ring">25:00</span><span class="mini-ui-cta">Start</span></div>
+              <div class="mini-ui-bars"><span></span><span></span></div>
+            </div>
             <h4>Nordic Frost</h4>
-            <p>Crisp arctic slate palette.</p>
-            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 350c</span><button type="button" class="shop-action-btn buy-btn" data-id="nordic-frost" data-type="themes" data-cost="350">Buy</button></div>
+            <p>Cool arctic slate palette.</p>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 350c</span><button type="button" class="shop-action-btn buy-btn" data-id="nord" data-type="themes" data-cost="350">Buy</button></div>
           </div>
-          <div class="shop-card" data-item="crimson-night" data-cost="400" data-type="themes">
-            <div class="shop-item-preview" style="background:#12090b; color:#fb7185; border:1px solid rgba(251,113,133,0.3); border-radius:8px; padding:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Crimson</div>
-            <h4>Crimson Night</h4>
-            <p>High-contrast ruby focus.</p>
-            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 400c</span><button type="button" class="shop-action-btn buy-btn" data-id="crimson-night" data-type="themes" data-cost="400">Buy</button></div>
+          <div class="shop-card" data-item="amoled" data-cost="400" data-type="themes">
+            <div class="mini-ui-preview" style="--p-bg:#000000; --p-card:#0A0A0C; --p-accent:#22C55E; --p-text:#F8FAFC; --p-border:rgba(255,255,255,0.1);">
+              <div class="mini-ui-top"><span class="mini-ui-ring">25:00</span><span class="mini-ui-cta">Start</span></div>
+              <div class="mini-ui-bars"><span></span><span></span></div>
+            </div>
+            <h4>AMOLED Black</h4>
+            <p>Pure OLED pitch-black battery saver.</p>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 400c</span><button type="button" class="shop-action-btn buy-btn" data-id="amoled" data-type="themes" data-cost="400">Buy</button></div>
           </div>
         </div>
       </div>
@@ -1473,34 +1498,34 @@
       <div class="shop-tab-content hidden" id="shop-tab-pets">
         <div class="shop-grid">
           <div class="shop-card" data-item="cat" data-cost="0" data-type="pets">
-            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
+            <div class="shop-item-preview shop-pet-preview" data-pet-preview="cat"></div>
             <h4>Pixel Cat</h4>
             <p>Calm breathing desk companion.</p>
-            <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="cat" data-type="pets">Equipped</button></div>
+            <div class="shop-card-footer"><span class="shop-cost">Free</span><button type="button" class="shop-action-btn equip-btn" data-id="cat" data-type="pets">Equipped ✓</button></div>
           </div>
           <div class="shop-card" data-item="shiba" data-cost="150" data-type="pets">
-            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
-            <h4>Study Shiba</h4>
-            <p>Loyal focus buddy on your tile.</p>
+            <div class="shop-item-preview shop-pet-preview" data-pet-preview="shiba"></div>
+            <h4>Sleepy Shiba</h4>
+            <p>Loyal focus buddy on your desk.</p>
             <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 150c</span><button type="button" class="shop-action-btn buy-btn" data-id="shiba" data-type="pets" data-cost="150">Buy</button></div>
           </div>
           <div class="shop-card" data-item="owl" data-cost="300" data-type="pets">
-            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
-            <h4>Night Owl</h4>
+            <div class="shop-item-preview shop-pet-preview" data-pet-preview="owl"></div>
+            <h4>Study Owl</h4>
             <p>Steady nocturnal study guard.</p>
             <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 300c</span><button type="button" class="shop-action-btn buy-btn" data-id="owl" data-type="pets" data-cost="300">Buy</button></div>
           </div>
-          <div class="shop-card" data-item="bonsai" data-cost="500" data-type="pets">
-            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-leaf"/></svg></div>
-            <h4>Bonsai Spirit</h4>
-            <p>Serene zen desk spirit.</p>
-            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 500c</span><button type="button" class="shop-action-btn buy-btn" data-id="bonsai" data-type="pets" data-cost="500">Buy</button></div>
+          <div class="shop-card" data-item="fox" data-cost="500" data-type="pets">
+            <div class="shop-item-preview shop-pet-preview" data-pet-preview="fox"></div>
+            <h4>Desk Fox</h4>
+            <p>Alert deep-work companion.</p>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 500c</span><button type="button" class="shop-action-btn buy-btn" data-id="fox" data-type="pets" data-cost="500">Buy</button></div>
           </div>
-          <div class="shop-card" data-item="fox" data-cost="800" data-type="pets">
-            <div class="shop-item-preview"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
-            <h4>Astro Fox</h4>
-            <p>Cosmic deep-work companion.</p>
-            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 800c</span><button type="button" class="shop-action-btn buy-btn" data-id="fox" data-type="pets" data-cost="800">Buy</button></div>
+          <div class="shop-card" data-item="panda" data-cost="800" data-type="pets">
+            <div class="shop-item-preview shop-pet-preview" data-pet-preview="panda"></div>
+            <h4>Cyber Panda</h4>
+            <p>Neon-visored focus master.</p>
+            <div class="shop-card-footer"><span class="shop-cost"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 800c</span><button type="button" class="shop-action-btn buy-btn" data-id="panda" data-type="pets" data-cost="800">Buy</button></div>
           </div>
         </div>
       </div>
