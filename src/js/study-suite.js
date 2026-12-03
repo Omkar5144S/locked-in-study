@@ -128,8 +128,14 @@
     // Populate Test, Mistake, Formula & Flashcard subject dropdowns
     const testSubj = document.getElementById('test-subject-select');
     if (testSubj) {
-      testSubj.innerHTML = `<option value="Mixed">Mixed Subjects</option>` +
-        effective.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      const testSubjects = Array.from(new Set(['Physics', 'Chemistry', 'Mathematics', ...effective]));
+      const prevTestSubj = testSubj.value || 'Mixed';
+      testSubj.innerHTML = `<option value="Mixed">Mixed (PCM)</option>` +
+        testSubjects.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      if (prevTestSubj === 'Mixed' || testSubjects.includes(prevTestSubj)) {
+        testSubj.value = prevTestSubj;
+      }
+      testSubj.dispatchEvent(new Event('change'));
     }
     const mkSubj = document.getElementById('mistake-subj-input');
     if (mkSubj) {

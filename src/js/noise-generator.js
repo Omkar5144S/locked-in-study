@@ -5,6 +5,13 @@
  * and allows peers to call out non-study music.
  */
 
+import {
+  STUDY_TUBE_PRESETS,
+  parseYouTubeInput,
+  buildYouTubeEmbedUrl,
+  getYouTubeErrorMessage
+} from './youtube-helpers.js';
+
 class StudyNoiseManager {
   constructor() {
     this.audioCtx = null;
@@ -20,8 +27,13 @@ class StudyNoiseManager {
     this.volume = 0.5;
     this.pauseWhenHidden = localStorage.getItem('lockedin_pause_audio_when_minimized') !== 'false';
     this._resumeAfterHidden = false;
+    this._resumeYouTubeAfterHidden = false;
+    this._ytNocookiePlaying = false;
+    this._ytNocookieUrl = '';
     this._visibilityHandler = () => this.handleVisibilityChange();
     document.addEventListener('visibilitychange', this._visibilityHandler);
+    this._ytMessageHandler = (ev) => this._handleYouTubePostMessage(ev);
+    window.addEventListener('message', this._ytMessageHandler);
 
     // Lazy: create AudioContext on first use (see ensureAudio) instead of at construction.
     this.setupIOSAudioUnlock();
@@ -59,22 +71,40 @@ class StudyNoiseManager {
   }
 
   handleVisibilityChange() {
-    if (!this.pauseWhenHidden || !this.audioCtx) return;
+    if (!this.pauseWhenHidden) return;
     if (document.hidden) {
-      this._resumeAfterHidden = this.isPlaying && this.audioCtx.state === 'running';
-      if (this._resumeAfterHidden) this.audioCtx.suspend().catch(() => {});
-    } else if (this._resumeAfterHidden && this.isPlaying) {
-      this._resumeAfterHidden = false;
-      this.audioCtx.resume().catch(() => {});
+      if (this.audioCtx) {
+        this._resumeAfterHidden = this.isPlaying && this.audioCtx.state === 'running';
+        if (this._resumeAfterHidden) this.audioCtx.suspend().catch(() => {});
+      }
+      if (this.currentMode === 'youtube') {
+        this._resumeYouTubeAfterHidden = true;
+        this._pauseActiveYouTube();
+      }
+    } else {
+      if (this._resumeAfterHidden && this.audioCtx && this.isPlaying) {
+        this._resumeAfterHidden = false;
+        this.audioCtx.resume().catch(() => {});
+      }
+      if (this._resumeYouTubeAfterHidden && this.currentMode === 'youtube') {
+        this._resumeYouTubeAfterHidden = false;
+        this._playActiveYouTube();
+      }
     }
   }
 
   setPauseWhenHidden(enabled) {
     this.pauseWhenHidden = !!enabled;
     try { localStorage.setItem('lockedin_pause_audio_when_minimized', this.pauseWhenHidden ? 'true' : 'false'); } catch (e) {}
-    if (!this.pauseWhenHidden && this._resumeAfterHidden && this.audioCtx && this.isPlaying) {
-      this._resumeAfterHidden = false;
-      this.audioCtx.resume().catch(() => {});
+    if (!this.pauseWhenHidden) {
+      if (this._resumeAfterHidden && this.audioCtx && this.isPlaying) {
+        this._resumeAfterHidden = false;
+        this.audioCtx.resume().catch(() => {});
+      }
+      if (this._resumeYouTubeAfterHidden && this.currentMode === 'youtube') {
+        this._resumeYouTubeAfterHidden = false;
+        this._playActiveYouTube();
+      }
     }
     if (this.pauseWhenHidden) this.handleVisibilityChange();
   }
@@ -84,11 +114,14 @@ class StudyNoiseManager {
     this.stopOtherSources();
     if (this._visibilityHandler) document.removeEventListener('visibilitychange', this._visibilityHandler);
     this._visibilityHandler = null;
+    if (this._ytMessageHandler) window.removeEventListener('message', this._ytMessageHandler);
+    this._ytMessageHandler = null;
     if (this.audioCtx) {
       try { this.audioCtx.close().catch(() => {}); } catch (e) {}
       this.audioCtx = null;
     }
     this._resumeAfterHidden = false;
+    this._resumeYouTubeAfterHidden = false;
   }
 
   setVolume(vol) {
@@ -131,14 +164,18 @@ class StudyNoiseManager {
       this.stopNoise();
     }
     if (except !== 'youtube') {
-      if (this.ytPlayer && typeof this.ytPlayer.pauseVideo === 'function') {
-        try { this.ytPlayer.pauseVideo(); } catch (e) {}
+      this._pauseActiveYouTube();
+      if (this.ytPlayer && typeof this.ytPlayer.stopVideo === 'function') {
+        try { this.ytPlayer.stopVideo(); } catch (e) {}
       }
       const nocookieIframe = document.getElementById('study-tube-nocookie-iframe');
       if (nocookieIframe && nocookieIframe.getAttribute('src') !== 'about:blank') {
         nocookieIframe.setAttribute('src', 'about:blank');
         nocookieIframe.classList.add('hidden');
       }
+      this._ytNocookiePlaying = false;
+      this._ytNocookieUrl = '';
+      this._hideYouTubeError();
       const ytWrap = document.getElementById('yt-player-wrapper');
       if (ytWrap) ytWrap.classList.add('hidden');
     }
@@ -496,27 +533,78 @@ class StudyNoiseManager {
   }
 
   _parseYouTubeInput(input) {
-    const clean = String(input || '').trim();
-    if (!clean) return null;
-    try {
-      if (clean.includes('youtube.com/') || clean.includes('youtu.be/')) {
-        const u = new URL(clean.startsWith('http') ? clean : `https://${clean}`);
-        if (u.pathname.includes('/shorts/') || clean.toLowerCase().includes('/shorts/')) {
-          return { type: 'shorts_blocked', label: 'Shorts Blocked' };
-        }
-        const listId = u.searchParams.get('list');
-        const vidId = u.hostname.includes('youtu.be')
-          ? u.pathname.replace('/', '').slice(0, 20)
-          : u.searchParams.get('v');
-        if (listId) return { type: 'playlist', id: listId, label: 'Study Tube Playlist' };
-        if (vidId) return { type: 'video', id: vidId, label: 'Study Tube Lecture' };
-      }
-    } catch (e) {}
-    return { type: 'search', query: clean, label: clean };
+    return parseYouTubeInput(input);
   }
 
-  async searchStudyMusic(query) {
-    const parsed = this._parseYouTubeInput(query);
+  _postYouTubeIframeCommand(func, args = '') {
+    const nocookieIframe = document.getElementById('study-tube-nocookie-iframe');
+    if (!nocookieIframe || nocookieIframe.classList.contains('hidden') || !nocookieIframe.contentWindow) return false;
+    const src = nocookieIframe.getAttribute('src') || '';
+    if (!src || src === 'about:blank') return false;
+    try {
+      nocookieIframe.contentWindow.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        '*'
+      );
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  _pauseActiveYouTube() {
+    if (this.ytPlayer && typeof this.ytPlayer.pauseVideo === 'function') {
+      try { this.ytPlayer.pauseVideo(); } catch (e) {}
+    }
+    if (this._postYouTubeIframeCommand('pauseVideo')) {
+      this._ytNocookiePlaying = false;
+    }
+  }
+
+  _playActiveYouTube() {
+    if (this.ytPlayer && typeof this.ytPlayer.playVideo === 'function') {
+      try { this.ytPlayer.playVideo(); } catch (e) {}
+    }
+    if (this._postYouTubeIframeCommand('playVideo')) {
+      this._ytNocookiePlaying = true;
+    }
+  }
+
+  _showYouTubeError(message, externalUrl = 'https://www.youtube.com') {
+    const wrapper = document.getElementById('yt-player-wrapper');
+    const banner = document.getElementById('yt-player-error-banner');
+    const textEl = document.getElementById('yt-player-error-text');
+    const extLink = document.getElementById('yt-open-external-link');
+    if (wrapper) wrapper.classList.remove('hidden');
+    if (textEl) textEl.textContent = message;
+    if (extLink) extLink.setAttribute('href', externalUrl || 'https://www.youtube.com');
+    if (banner) banner.classList.remove('hidden');
+  }
+
+  _hideYouTubeError() {
+    const banner = document.getElementById('yt-player-error-banner');
+    if (banner) banner.classList.add('hidden');
+  }
+
+  _handleYouTubePostMessage(ev) {
+    if (!ev || !ev.origin || (!ev.origin.includes('youtube-nocookie.com') && !ev.origin.includes('youtube.com'))) {
+      return;
+    }
+    try {
+      const payload = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (!payload || typeof payload !== 'object') return;
+      if (payload.event === 'onError') {
+        const msg = getYouTubeErrorMessage(payload.info);
+        this._showYouTubeError(msg, this._ytNocookieUrl || 'https://www.youtube.com');
+        this._ytNocookiePlaying = false;
+      } else if (payload.event === 'infoDelivery' && payload.info && typeof payload.info.playerState === 'number') {
+        this._ytNocookiePlaying = payload.info.playerState === 1;
+      }
+    } catch (e) {}
+  }
+
+  async searchStudyMusic(query, labelOverride = '') {
+    let parsed = this._parseYouTubeInput(query);
     if (!parsed) return;
     const shortsNotice = document.getElementById('study-tube-shorts-notice');
     if (parsed.type === 'shorts_blocked') {
@@ -528,13 +616,50 @@ class StudyNoiseManager {
     }
     if (shortsNotice) shortsNotice.classList.add('hidden');
 
+    if (parsed.type === 'search') {
+      const qLower = parsed.query.toLowerCase();
+      const matchedPreset = STUDY_TUBE_PRESETS.find((p) =>
+        qLower.includes(p.label.toLowerCase()) ||
+        p.title.toLowerCase().includes(qLower) ||
+        (qLower.includes('lofi') && p.id === 'lofi-girl') ||
+        (qLower.includes('classical') && p.id === 'classical') ||
+        (qLower.includes('synth') && p.id === 'synthwave') ||
+        ((qLower.includes('ambient') || qLower.includes('rain') || qLower.includes('jazz')) && p.id === 'ambient-study')
+      );
+      if (matchedPreset) {
+        parsed = { type: 'video', id: matchedPreset.videoId, label: matchedPreset.label };
+      } else {
+        this.stopOtherSources('youtube');
+        const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(parsed.query)}`;
+        this._showYouTubeError(
+          'Paste a YouTube watch, live, or playlist URL above (or tap a curated Lo-Fi preset below).',
+          ytSearchUrl
+        );
+        return;
+      }
+    }
+
+    if (parsed.type === 'invalid_url') {
+      this.stopOtherSources('youtube');
+      this._showYouTubeError(
+        'Could not parse that YouTube link. Use a standard watch?v=, youtu.be/, live/, or playlist?list= URL.',
+        'https://www.youtube.com'
+      );
+      return;
+    }
+
     this.stopOtherSources('youtube');
     this.currentMode = 'youtube';
+    this._hideYouTubeError();
 
     const wrapper = document.getElementById('yt-player-wrapper');
     const ytContainer = document.getElementById('yt-player-container');
     const nocookieIframe = document.getElementById('study-tube-nocookie-iframe');
     if (wrapper) wrapper.classList.remove('hidden');
+
+    const safeOrigin = (typeof window !== 'undefined' && window.location && /^https?:\/\//i.test(window.location.origin))
+      ? window.location.origin
+      : '';
 
     if ((parsed.type === 'video' || parsed.type === 'playlist') && nocookieIframe) {
       if (this.ytPlayer && typeof this.ytPlayer.stopVideo === 'function') {
@@ -542,11 +667,14 @@ class StudyNoiseManager {
       }
       if (ytContainer) ytContainer.classList.add('hidden');
       nocookieIframe.classList.remove('hidden');
-      const embedSrc = parsed.type === 'video'
-        ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(parsed.id)}?rel=0&modestbranding=1`
-        : `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(parsed.id)}&rel=0&modestbranding=1`;
+      // Privacy-enhanced https://www.youtube-nocookie.com/embed/ URL with origin + enablejsapi=1
+      const embedSrc = buildYouTubeEmbedUrl(parsed, safeOrigin);
+      this._ytNocookieUrl = parsed.type === 'playlist'
+        ? `https://www.youtube.com/playlist?list=${encodeURIComponent(parsed.id)}`
+        : `https://www.youtube.com/watch?v=${encodeURIComponent(parsed.id)}`;
+      this._ytNocookiePlaying = true;
       nocookieIframe.setAttribute('src', embedSrc);
-      this.setNowListening(parsed.label, true);
+      this.setNowListening(labelOverride || parsed.label, true);
       return;
     }
 
@@ -561,8 +689,6 @@ class StudyNoiseManager {
         player.loadVideoById(parsed.id);
       } else if (parsed.type === 'playlist' && typeof player.loadPlaylist === 'function') {
         player.loadPlaylist({ listType: 'playlist', list: parsed.id });
-      } else if (typeof player.loadPlaylist === 'function') {
-        player.loadPlaylist({ listType: 'search', list: parsed.query });
       }
     };
 
@@ -571,11 +697,21 @@ class StudyNoiseManager {
       this.ytPlayer = new YT.Player('yt-player-container', {
         height: '180',
         width: '100%',
-        playerVars: { autoplay: 1, playsinline: 1 },
+        host: 'https://www.youtube-nocookie.com',
+        playerVars: {
+          autoplay: 1,
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          ...(safeOrigin ? { origin: safeOrigin } : {})
+        },
         events: {
           onReady: (e) => {
             e.target.setVolume(Math.round(this.volume * 100));
             loadTarget(e.target);
+          },
+          onError: (e) => {
+            this._showYouTubeError(getYouTubeErrorMessage(e?.data), this._ytNocookieUrl || 'https://www.youtube.com');
           }
         }
       });
@@ -583,7 +719,7 @@ class StudyNoiseManager {
       loadTarget(this.ytPlayer);
     }
 
-    this.setNowListening(parsed.label, true);
+    this.setNowListening(labelOverride || parsed.label, true);
   }
 
   // Free Official Spotify Embeds (Zero API Key)
@@ -637,15 +773,33 @@ class StudyNoiseManager {
   }
 
   toggleYouTubePlayPause() {
-    if (!this.ytPlayer || typeof this.ytPlayer.getPlayerState !== 'function') return;
-    const state = this.ytPlayer.getPlayerState();
-    if (state === 1) this.ytPlayer.pauseVideo();
-    else this.ytPlayer.playVideo();
+    if (this.ytPlayer && typeof this.ytPlayer.getPlayerState === 'function') {
+      const state = this.ytPlayer.getPlayerState();
+      if (state === 1) this.ytPlayer.pauseVideo();
+      else this.ytPlayer.playVideo();
+      return;
+    }
+    if (this._ytNocookiePlaying) {
+      if (this._postYouTubeIframeCommand('pauseVideo')) {
+        this._ytNocookiePlaying = false;
+      }
+    } else if (this._postYouTubeIframeCommand('playVideo')) {
+      this._ytNocookiePlaying = true;
+    }
   }
 
   nextYouTubeTrack() {
     if (this.ytPlayer && typeof this.ytPlayer.nextVideo === 'function') {
       this.ytPlayer.nextVideo();
+      return;
+    }
+    if (!this._postYouTubeIframeCommand('nextVideo')) {
+      // Cycle to next curated Lo-Fi / Ambient preset
+      const currentIdx = STUDY_TUBE_PRESETS.findIndex((p) => this._ytNocookieUrl.includes(p.videoId));
+      const nextPreset = STUDY_TUBE_PRESETS[(currentIdx + 1) % STUDY_TUBE_PRESETS.length];
+      if (nextPreset) {
+        this.searchStudyMusic(nextPreset.url, nextPreset.label);
+      }
     }
   }
 
@@ -654,6 +808,7 @@ class StudyNoiseManager {
     if (this.ytPlayer && typeof this.ytPlayer.setVolume === 'function') {
       this.ytPlayer.setVolume(v);
     }
+    this._postYouTubeIframeCommand('setVolume', [v]);
   }
 
   fadeOutAndStop(durationMs = 800) {
@@ -692,8 +847,12 @@ class StudyNoiseManager {
       nocookieIframe.setAttribute('src', 'about:blank');
       nocookieIframe.classList.add('hidden');
     }
+    this._ytNocookiePlaying = false;
+    this._ytNocookieUrl = '';
+    this._hideYouTubeError();
     const wrapper = document.getElementById('yt-player-wrapper');
     if (wrapper) wrapper.classList.add('hidden');
+    if (this.currentMode === 'youtube') this.currentMode = 'none';
     this.setNowListening('None', true);
   }
 

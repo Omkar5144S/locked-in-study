@@ -1430,14 +1430,21 @@
             YouTube Shorts are paused during focus sessions. Paste a full lecture or tutorial link instead.
           </div>
           <div class="chat-quick-chips" style="margin-bottom:10px;">
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="lofi hip hop radio beats to relax/study to"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Lofi Girl</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="classical music for studying concentration"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Classical</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="indian lofi study mix"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Indian Lofi</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="rainy jazz coffee shop ambience"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Jazz Cafe</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-url="https://www.youtube.com/watch?v=jfKfPfyJRdk" data-label="Lofi Girl"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Lofi Girl</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-url="https://www.youtube.com/watch?v=4xDzrJKXOOY" data-label="Synthwave Study"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Synthwave</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-url="https://www.youtube.com/watch?v=mIYzp5rcTvU" data-label="Classical Focus"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Classical</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-url="https://www.youtube.com/watch?v=lTRiuFIWV54" data-label="Ambient Study"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Ambient Study</button>
           </div>
           <div id="yt-player-wrapper" class="hidden" style="margin-bottom:10px; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#000;">
             <div id="yt-player-container" style="width:100%; height:180px;"></div>
-            <iframe id="study-tube-nocookie-iframe" class="hidden" style="width:100%; height:200px; border:0; display:block;" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Study Tube lecture player"></iframe>
+            <iframe id="study-tube-nocookie-iframe" class="hidden" style="width:100%; height:200px; border:0; display:block;" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allowfullscreen title="Study Tube lecture player"></iframe>
+            <div id="yt-player-error-banner" class="hidden" style="padding:10px 12px; background:rgba(239,68,68,0.12); border-top:1px solid rgba(239,68,68,0.3); font-size:0.78rem; color:#fca5a5; display:flex; flex-direction:column; gap:8px;">
+              <span id="yt-player-error-text">Unable to embed this video.</span>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btn-yt-fallback-preset" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;">Play Lofi Girl Preset</button>
+                <a id="yt-open-external-link" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="mod-btn" style="padding:4px 10px; font-size:0.74rem; text-decoration:none;">Open on YouTube ↗</a>
+              </div>
+            </div>
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; gap:6px;">
@@ -2077,61 +2084,71 @@
         </div>
       </div>
 
-      <!-- Pane 3: Custom Test Builder ("Make Your Own Test") -->
+      <!-- Pane 3: Timed JEE Mini-Test Runner ("Make Test") -->
       <div id="hub-pane-test" class="hub-tab-pane hidden">
         <div id="test-setup-area" class="syllabus-chapter-card" style="display:flex; flex-direction:column; gap:10px;">
-          <strong style="font-size:0.9rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Make Your Own Timed Test</strong>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.9rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Timed JEE Mini-Test</strong>
+            <span class="chip-badge" style="font-size:0.72rem; color:#30d158; border-color:rgba(48,209,88,0.35);">+4 Correct · -1 Wrong · 0 Skip</span>
+          </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <select id="test-subject-select" class="form-input" style="padding:7px 10px; font-size:0.82rem;">
-              <option value="Mixed">Mixed Subjects</option>
-              <option value="Math">Math</option>
-              <option value="Science">Science</option>
-              <option value="Language">Language</option>
-              <option value="Other">Other</option>
+              <option value="Mixed">Mixed (PCM)</option>
+              <option value="Physics">Physics</option>
+              <option value="Chemistry">Chemistry</option>
+              <option value="Mathematics">Mathematics</option>
             </select>
-            <input type="text" id="test-topic-input" class="form-input" placeholder="Topic (uses Gemini 3.8 if key set)" style="padding:7px 10px; font-size:0.82rem;">
+            <select id="test-chapter-select" class="form-input" style="padding:7px 10px; font-size:0.82rem;">
+              <option value="All">All Chapters</option>
+            </select>
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
-            <select id="test-diff-select" class="form-input" style="padding:7px 10px; font-size:0.8rem;">
-              <option value="Foundation">Foundation</option>
-              <option value="Standard" selected>Standard</option>
-              <option value="Advanced">Advanced</option>
-            </select>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <select id="test-count-select" class="form-input" style="padding:7px 10px; font-size:0.8rem;">
-              <option value="5" selected>5 Questions</option>
-              <option value="8">8 Questions</option>
-              <option value="10">10 Questions</option>
-              <option value="15">15 Questions</option>
+              <option value="5" selected>5 Questions (20 Marks)</option>
+              <option value="10">10 Questions (40 Marks)</option>
+              <option value="15">15 Questions (60 Marks)</option>
             </select>
             <select id="test-time-select" class="form-input" style="padding:7px 10px; font-size:0.8rem;">
               <option value="10" selected>10 Mins</option>
-              <option value="20">20 Mins</option>
-              <option value="30">30 Mins</option>
-              <option value="45">45 Mins</option>
+              <option value="15">15 Mins</option>
+              <option value="25">25 Mins</option>
             </select>
           </div>
-          <button type="button" id="btn-start-custom-test" class="btn-primary-action" style="padding:9px; font-size:0.85rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Start Custom Test</button>
+          <button type="button" id="btn-start-custom-test" class="btn-primary-action" style="padding:9px; font-size:0.85rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Start Timed Mini-Test</button>
         </div>
 
         <div id="test-runner-area" class="hidden">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span id="test-countdown-pill" class="chip-badge" style="font-family:var(--font-mono); font-size:0.82rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clock"/></svg> 10:00</span>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span id="test-countdown-pill" class="chip-badge" style="font-family:var(--font-mono); font-size:0.82rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clock"/></svg> 10:00</span>
+              <span id="test-marking-pill" class="chip-badge" style="font-size:0.72rem;">+4 / -1</span>
+            </div>
             <button type="button" id="btn-submit-custom-test" class="btn-timer btn-play" style="padding:6px 14px; font-size:0.8rem;">Submit Test <svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg></button>
           </div>
+          <div id="test-question-palette" class="test-palette-bar" aria-label="Question Palette"></div>
           <div id="test-scorecard" class="syllabus-chapter-card hidden" style="margin-bottom:8px; border-color:rgba(48,209,88,0.4);"></div>
-          <div id="test-questions-list" class="syllabus-chapter-list" style="max-height:46vh;"></div>
+          <div id="test-questions-list" class="syllabus-chapter-list" style="max-height:44vh;"></div>
         </div>
       </div>
 
-      <!-- Pane 4: Mistake Book -->
+      <!-- Pane 4: Mistake Book & Auto-Mistake Re-Drill -->
       <div id="hub-pane-mistakes" class="hub-tab-pane hidden">
+        <div class="syllabus-chapter-card" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-alert-triangle"/></svg> Mistake Loop</strong>
+            <span id="mistakes-stats-pill" class="chip-badge" style="font-size:0.72rem;">0 Active · 0 Mastered</span>
+          </div>
+          <button type="button" id="btn-redrill-mistakes" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Re-Drill Mistakes</button>
+        </div>
+
+        <div id="mistake-redrill-area" class="syllabus-chapter-card hidden" style="margin-bottom:10px; border-color:rgba(99,102,241,0.45);"></div>
+
         <div class="syllabus-chapter-card" style="margin-bottom:10px; display:flex; flex-direction:column; gap:6px;">
           <div style="display:flex; gap:6px;">
             <select id="mistake-subj-input" class="form-input" style="width:120px; padding:6px 8px; font-size:0.78rem;">
-              <option value="Math">Math</option>
-              <option value="Science">Science</option>
-              <option value="Language">Language</option>
-              <option value="Other">Other</option>
+              <option value="Physics">Physics</option>
+              <option value="Chemistry">Chemistry</option>
+              <option value="Mathematics">Mathematics</option>
               <option value="General">General</option>
             </select>
             <input type="text" id="mistake-q-input" class="form-input" placeholder="Wrong question or concept..." style="flex:1; padding:6px 10px; font-size:0.8rem;">
@@ -2141,7 +2158,7 @@
             <button type="button" id="btn-add-mistake" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Log Trap</button>
           </div>
         </div>
-        <div id="mistake-book-list" class="syllabus-chapter-list" style="max-height:44vh;"></div>
+        <div id="mistake-book-list" class="syllabus-chapter-list" style="max-height:42vh;"></div>
       </div>
 
       <!-- Pane 5: Smart Daily Timetable -->

@@ -8,6 +8,16 @@
  * 5. Smart Daily Timetable Generator
  */
 
+import {
+  CLASS11_JEE_QUESTION_BANK,
+  getMiniTestChapters,
+  selectMiniTestQuestions,
+  scoreMiniTest,
+  logMistakesFromTest,
+  getActiveMistakesForRedrill,
+  recordRedrillAttempt
+} from './mini-test-engine.js';
+
 (function () {
   const KEY_PROFILE = 'lockedin_student_profile';
   const KEY_MISTAKES = 'lockedin_mistake_book';
@@ -254,76 +264,107 @@
     });
   }
 
-  // ---- 3. Custom Test Builder ----
+  // ---- 3. Timed JEE Mini-Test Runner ----
+  function syncTestChapterOptions() {
+    const subjSel = document.getElementById('test-subject-select');
+    const chapSel = document.getElementById('test-chapter-select');
+    if (!chapSel) return;
+    const subj = subjSel ? subjSel.value : 'Mixed';
+    const userBank = loadJSON('lockedin_live_pyq_cache', []);
+    const combined = [...CLASS11_JEE_QUESTION_BANK, ...(Array.isArray(userBank) ? userBank : [])];
+    const chapters = getMiniTestChapters(subj, combined);
+    const prev = chapSel.value || 'All';
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
+    chapSel.innerHTML = `<option value="All">All Chapters</option>` +
+      chapters.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (prev === 'All' || chapters.includes(prev)) chapSel.value = prev;
+  }
+
+  function formatDurationMMSS(totalSeconds) {
+    const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function renderTestPalette() {
+    const palEl = document.getElementById('test-question-palette');
+    if (!palEl || !activeTest) return;
+    palEl.innerHTML = activeTest.questions.map((_, idx) => {
+      const answered = activeTest.answers[idx] >= 0;
+      const marked = !!activeTest.marked[idx];
+      let cls = 'palette-pill';
+      if (marked) cls += ' palette-marked';
+      else if (answered) cls += ' palette-answered';
+      return `<button type="button" class="${cls}" data-qidx="${idx}" title="Question ${idx + 1}">${idx + 1}${marked ? '⚑' : ''}</button>`;
+    }).join('');
+    palEl.querySelectorAll('.palette-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-qidx'), 10);
+        const target = document.getElementById(`mini-test-q-${idx}`);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
+  }
+
   async function startCustomTest() {
     const subj = document.getElementById('test-subject-select')?.value || 'Mixed';
-    const topic = (document.getElementById('test-topic-input')?.value || '').trim();
-    const diff = document.getElementById('test-diff-select')?.value || 'Standard';
-    const count = Math.max(3, Math.min(20, parseInt(document.getElementById('test-count-select')?.value || '5', 10)));
-    const mins = Math.max(5, Math.min(90, parseInt(document.getElementById('test-time-select')?.value || '10', 10)));
+    const chapter = document.getElementById('test-chapter-select')?.value || 'All';
+    const count = Math.max(5, Math.min(15, parseInt(document.getElementById('test-count-select')?.value || '5', 10)));
+    const mins = Math.max(5, Math.min(45, parseInt(document.getElementById('test-time-select')?.value || '10', 10)));
 
     const runner = document.getElementById('test-runner-area');
     const setup = document.getElementById('test-setup-area');
     const qBox = document.getElementById('test-questions-list');
     const scoreBox = document.getElementById('test-scorecard');
+    const submitBtn = document.getElementById('btn-submit-custom-test');
     if (!runner || !qBox) return;
 
     if (setup) setup.classList.add('hidden');
     runner.classList.remove('hidden');
     if (scoreBox) scoreBox.classList.add('hidden');
-    qBox.innerHTML = '<div style="padding:14px; text-align:center; color:var(--text-secondary);">Generating your custom test...</div>';
+    if (submitBtn) submitBtn.disabled = false;
 
-    let questions = [];
-    const apiKey = localStorage.getItem('lockedin_gemini_api_key');
-
-    if (apiKey && topic) {
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const prompt = `Generate ${count} multiple-choice practice questions for ${subj} on topic "${topic}" at "${diff}" difficulty. Return ONLY valid JSON array of objects with keys: "q" (string), "opts" (array of 4 short strings), "ans" (integer 0-3), "trap" (short 1-line explanation). No markdown fences.`;
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const raw = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length) questions = parsed.slice(0, count);
-        }
-      } catch (e) {
-        console.warn('[TestBuilder] Gemini fallback to starter bank:', e);
-      }
-    }
+    const userBank = loadJSON('lockedin_live_pyq_cache', []);
+    const questions = selectMiniTestQuestions({
+      subject: subj,
+      chapter,
+      count,
+      userBank,
+      builtinBank: CLASS11_JEE_QUESTION_BANK,
+      shuffle: true
+    });
 
     if (!questions.length) {
-      const userBank = loadJSON('lockedin_live_pyq_cache', []);
-      const filteredBank = subj === 'Mixed' ? userBank : userBank.filter((q) => !q.chapter || q.chapter.toLowerCase().includes(subj.toLowerCase()));
-      const sourcePool = filteredBank.length ? filteredBank : (userBank.length ? userBank : STARTER_BANK);
-      if (sourcePool.length) {
-        const shuffled = [...sourcePool].sort(() => Math.random() - 0.5);
-        while (questions.length < count) {
-          questions.push(shuffled[questions.length % shuffled.length]);
-        }
-        questions = questions.slice(0, count);
-      } else {
-        if (runner) runner.classList.add('hidden');
-        if (setup) setup.classList.remove('hidden');
-        toast('📝 Add questions in Practice Questions tab OR set a Gemini API key + Topic to generate a test!');
-        return;
-      }
+      if (runner) runner.classList.add('hidden');
+      if (setup) setup.classList.remove('hidden');
+      toast('📝 No questions found for that selection.');
+      return;
     }
 
-    activeTest = { subj, topic: topic || subj, questions, answers: new Array(questions.length).fill(-1), secondsLeft: mins * 60 };
+    const durationSeconds = mins * 60;
+    activeTest = {
+      subj,
+      chapter,
+      questions,
+      answers: new Array(questions.length).fill(-1),
+      marked: new Array(questions.length).fill(false),
+      durationSeconds,
+      secondsLeft: durationSeconds,
+      submitted: false
+    };
+
+    renderTestPalette();
     renderTestQuestions();
 
     if (testTimerId) clearInterval(testTimerId);
     const timerEl = document.getElementById('test-countdown-pill');
     const tick = () => {
-      if (!activeTest) return;
-      const m = String(Math.floor(activeTest.secondsLeft / 60)).padStart(2, '0');
-      const s = String(activeTest.secondsLeft % 60).padStart(2, '0');
-      if (timerEl) timerEl.innerHTML = `${window.iconSvg ? window.iconSvg('clock') : ''} ${m}:${s}`;
+      if (!activeTest || activeTest.submitted) return;
+      if (timerEl) {
+        timerEl.innerHTML = `${window.iconSvg ? window.iconSvg('clock') : ''} ${formatDurationMMSS(activeTest.secondsLeft)}`;
+        timerEl.style.color = activeTest.secondsLeft <= 60 ? '#fbbf24' : '';
+      }
       if (activeTest.secondsLeft <= 0) {
         submitCustomTest();
         return;
@@ -337,102 +378,297 @@
   function renderTestQuestions() {
     const qBox = document.getElementById('test-questions-list');
     if (!qBox || !activeTest) return;
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
     qBox.innerHTML = '';
     activeTest.questions.forEach((item, qi) => {
       const card = document.createElement('div');
       card.className = 'syllabus-chapter-card';
+      card.id = `mini-test-q-${qi}`;
+      const isSubmitted = !!activeTest.submitted;
+      const userAns = activeTest.answers[qi];
       card.innerHTML = `
-        <div style="font-size:0.84rem; font-weight:600; margin-bottom:8px;">Q${qi + 1}. ${item.q}</div>
-        <div class="test-opts-grid">
-          ${item.opts.map((opt, oi) => `<button type="button" class="mod-btn test-opt-btn" data-qi="${qi}" data-oi="${oi}" style="text-align:left; padding:6px 10px; font-size:0.78rem;">${String.fromCharCode(65 + oi)}. ${opt}</button>`).join('')}
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+          <span class="chip-badge" style="font-size:0.68rem;">${esc(item.subject)} · ${esc(item.chapter)}</span>
+          ${!isSubmitted ? `<button type="button" class="mod-btn test-mark-btn" style="font-size:0.7rem; padding:2px 8px;">${activeTest.marked[qi] ? '⚑ Marked' : 'Mark Review'}</button>` : ''}
         </div>
+        <div style="font-size:0.84rem; font-weight:600; margin-bottom:8px;">Q${qi + 1}. ${esc(item.q)}</div>
+        <div class="test-opts-grid">
+          ${item.opts.map((opt, oi) => {
+            let extraCls = '';
+            if (userAns === oi) extraCls += ' selected-opt';
+            if (isSubmitted) {
+              if (oi === item.ans) extraCls += ' correct-opt';
+              else if (userAns === oi && userAns !== item.ans) extraCls += ' wrong-opt';
+            }
+            return `<button type="button" class="mod-btn test-opt-btn${extraCls}" data-qi="${qi}" data-oi="${oi}" ${isSubmitted ? 'disabled' : ''} style="text-align:left; padding:6px 10px; font-size:0.78rem;">${String.fromCharCode(65 + oi)}. ${esc(opt)}</button>`;
+          }).join('')}
+        </div>
+        ${isSubmitted ? `<div style="margin-top:8px; font-size:0.76rem; color:var(--accent);">💡 ${esc(item.explanation || item.trap)}</div>` : ''}
       `;
-      card.querySelectorAll('.test-opt-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const idx = parseInt(btn.getAttribute('data-oi'), 10);
-          activeTest.answers[qi] = idx;
-          card.querySelectorAll('.test-opt-btn').forEach((b) => b.classList.remove('selected-opt'));
-          btn.classList.add('selected-opt');
+      if (!isSubmitted) {
+        card.querySelectorAll('.test-opt-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.getAttribute('data-oi'), 10);
+            activeTest.answers[qi] = idx;
+            card.querySelectorAll('.test-opt-btn').forEach((b) => b.classList.remove('selected-opt'));
+            btn.classList.add('selected-opt');
+            renderTestPalette();
+          });
         });
-      });
+        card.querySelector('.test-mark-btn')?.addEventListener('click', (e) => {
+          activeTest.marked[qi] = !activeTest.marked[qi];
+          e.currentTarget.textContent = activeTest.marked[qi] ? '⚑ Marked' : 'Mark Review';
+          renderTestPalette();
+        });
+      }
       qBox.appendChild(card);
     });
   }
 
   function submitCustomTest() {
     if (testTimerId) { clearInterval(testTimerId); testTimerId = null; }
-    if (!activeTest) return;
+    if (!activeTest || activeTest.submitted) return;
+    activeTest.submitted = true;
 
-    let correct = 0;
-    let wrongItems = [];
-    activeTest.questions.forEach((q, i) => {
-      if (activeTest.answers[i] === q.ans) {
-        correct++;
-      } else {
-        wrongItems.push({ subject: activeTest.subj, topic: activeTest.topic, q: q.q, trap: q.trap || `Correct: ${q.opts[q.ans]}` });
-      }
+    const submitBtn = document.getElementById('btn-submit-custom-test');
+    if (submitBtn) submitBtn.disabled = true;
+
+    const result = scoreMiniTest({
+      questions: activeTest.questions,
+      answers: activeTest.answers,
+      durationSeconds: activeTest.durationSeconds,
+      secondsLeft: activeTest.secondsLeft
     });
 
-    const total = activeTest.questions.length;
-    const acc = Math.round((correct / total) * 100);
+    // Auto-Mistake Loop: automatically log every incorrectly answered question to Mistakes
+    const { logged } = logMistakesFromTest({
+      questions: activeTest.questions,
+      answers: activeTest.answers,
+      storage: localStorage,
+      key: KEY_MISTAKES
+    });
+
     try {
       const hist = loadJSON('lockedin_test_history', []);
-      hist.push({ acc, date: new Date().toISOString().slice(0, 10) });
+      hist.push({
+        acc: result.accuracy,
+        score: result.score,
+        maxMarks: result.maxMarks,
+        date: new Date().toISOString().slice(0, 10)
+      });
       saveJSON('lockedin_test_history', hist.slice(-20));
     } catch (e) {}
+
+    renderTestQuestions();
+    renderMistakeBook();
+
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
     const scoreBox = document.getElementById('test-scorecard');
     if (scoreBox) {
       scoreBox.classList.remove('hidden');
+      const breakdownHtml = result.subjectBreakdown.map((b) =>
+        `<span class="chip-badge" style="font-size:0.72rem;">${esc(b.subject)}: ${b.score}/${b.maxMarks} (${b.correct}✓ ${b.incorrect}✕)</span>`
+      ).join('');
       scoreBox.innerHTML = `
-        <div style="font-size:0.95rem; font-weight:700; color:#30d158;">Score: ${correct} / ${total} (${acc}% Accuracy)</div>
-        <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px;">${wrongItems.length} question(s) missed or skipped.</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <div style="font-size:1rem; font-weight:700; color:#30d158;">Score: ${result.score} / ${result.maxMarks}</div>
+          <span class="chip-badge" style="font-size:0.75rem;">Accuracy: ${result.accuracy}% · Time: ${formatDurationMMSS(result.timeTakenSeconds)}</span>
+        </div>
+        <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px;">
+          ✓ ${result.correct} Correct (+${result.correct * 4}) · ✕ ${result.incorrect} Wrong (-${result.incorrect}) · ○ ${result.unattempted} Skipped (0)
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">${breakdownHtml}</div>
+        ${logged.length ? `<div style="font-size:0.76rem; color:#fbbf24; margin-top:6px;">⚡ Auto-logged ${logged.length} wrong question(s) to Mistakes for Re-Drill.</div>` : ''}
         <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
-          ${wrongItems.length ? '<button type="button" id="btn-save-wrong-mistakes" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.76rem;">📓 Save Missed to Mistake Book</button>' : ''}
+          ${logged.length ? '<button type="button" id="btn-goto-redrill" class="btn-timer btn-play" style="padding:5px 12px; font-size:0.76rem;">⚡ Re-Drill Mistakes</button>' : ''}
           <button type="button" id="btn-new-custom-test" class="mod-btn" style="padding:5px 10px; font-size:0.76rem;">↺ New Test</button>
         </div>
       `;
-      document.getElementById('btn-save-wrong-mistakes')?.addEventListener('click', () => {
-        const list = loadJSON(KEY_MISTAKES, []);
-        wrongItems.forEach((w) => list.unshift({ ...w, mastered: false, date: new Date().toISOString().slice(0, 10) }));
-        saveJSON(KEY_MISTAKES, list.slice(0, 100));
-        renderMistakeBook();
-        toast(`📓 Saved ${wrongItems.length} question(s) to Mistake Book!`);
+      document.getElementById('btn-goto-redrill')?.addEventListener('click', () => {
+        document.querySelector('.hub-tab-btn[data-hubtab="mistakes"]')?.click();
+        startMistakeRedrill();
       });
       document.getElementById('btn-new-custom-test')?.addEventListener('click', () => {
+        activeTest = null;
         document.getElementById('test-runner-area')?.classList.add('hidden');
         document.getElementById('test-setup-area')?.classList.remove('hidden');
       });
     }
+
+    if (logged.length) {
+      toast(`⚡ ${logged.length} wrong answer(s) auto-logged to Mistakes!`);
+    }
   }
 
-  // ---- 4. Mistake Book ----
+  // ---- 4. Mistake Book & Re-Drill Loop ----
+  let redrillSession = null;
+
+  function renderRedrillCard() {
+    const area = document.getElementById('mistake-redrill-area');
+    if (!area) return;
+    if (!redrillSession || !redrillSession.queue.length) {
+      area.classList.add('hidden');
+      area.innerHTML = '';
+      redrillSession = null;
+      return;
+    }
+
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
+    const current = redrillSession.queue[redrillSession.index];
+    if (!current) {
+      area.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="color:#30d158; font-size:0.9rem;">✓ Re-Drill Complete!</strong>
+          <button type="button" id="btn-close-redrill" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;">Close</button>
+        </div>
+        <p style="font-size:0.78rem; color:var(--text-secondary); margin:6px 0 0;">
+          Mastered this session: ${redrillSession.masteredCount}. Answer any mistake correctly twice in a row to master it.
+        </p>
+      `;
+      document.getElementById('btn-close-redrill')?.addEventListener('click', () => {
+        redrillSession = null;
+        area.classList.add('hidden');
+      });
+      return;
+    }
+
+    const hasMcq = Array.isArray(current.opts) && current.opts.length >= 2 && Number.isInteger(current.ans);
+    const streakLabel = `${current.streak || 0}/2 to Master`;
+
+    area.classList.remove('hidden');
+    area.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+        <span class="chip-badge" style="font-size:0.7rem;">Re-Drill ${redrillSession.index + 1}/${redrillSession.queue.length} · ${esc(current.subject || 'General')}</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span class="chip-badge" style="font-size:0.7rem; color:#818cf8;">Streak: ${streakLabel}</span>
+          <button type="button" id="btn-close-redrill" class="mod-btn" style="padding:2px 8px; font-size:0.7rem;">✕</button>
+        </div>
+      </div>
+      <div style="font-size:0.86rem; font-weight:600; margin-bottom:8px;">${esc(current.q)}</div>
+      ${hasMcq ? `
+        <div class="test-opts-grid">
+          ${current.opts.map((opt, oi) => `<button type="button" class="mod-btn redrill-opt-btn" data-oi="${oi}" style="text-align:left; padding:6px 10px; font-size:0.78rem;">${String.fromCharCode(65 + oi)}. ${esc(opt)}</button>`).join('')}
+        </div>
+      ` : `
+        <div id="redrill-selfcheck-answer" class="hidden" style="font-size:0.78rem; color:var(--accent); margin-bottom:8px;">💡 ${esc(current.explanation || current.trap)}</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btn-redrill-reveal" class="mod-btn" style="padding:5px 10px; font-size:0.76rem;">Show Fix</button>
+          <button type="button" id="btn-redrill-gotit" class="btn-timer btn-play" style="padding:5px 10px; font-size:0.76rem;">✓ Got It</button>
+          <button type="button" id="btn-redrill-missed" class="mod-btn" style="padding:5px 10px; font-size:0.76rem; color:var(--apple-red);">✕ Missed</button>
+        </div>
+      `}
+      <div id="redrill-feedback" class="hidden" style="margin-top:8px; font-size:0.78rem;"></div>
+    `;
+
+    document.getElementById('btn-close-redrill')?.addEventListener('click', () => {
+      redrillSession = null;
+      area.classList.add('hidden');
+    });
+
+    const handleOutcome = (isCorrect) => {
+      const all = loadJSON(KEY_MISTAKES, []);
+      const res = recordRedrillAttempt({
+        mistakes: all,
+        mistakeId: current.id || current.q,
+        isCorrect
+      });
+      saveJSON(KEY_MISTAKES, res.mistakes);
+      if (res.justMastered) redrillSession.masteredCount += 1;
+      renderMistakeBook();
+
+      const fb = document.getElementById('redrill-feedback');
+      if (fb) {
+        fb.classList.remove('hidden');
+        fb.innerHTML = isCorrect
+          ? `<span style="color:#30d158; font-weight:600;">${res.justMastered ? '🎉 Mastered (2/2 in a row)!' : '✓ Correct! Streak 1/2 — one more to Master.'}</span> <div style="color:var(--text-secondary); margin-top:4px;">${esc(current.explanation || current.trap)}</div>`
+          : `<span style="color:#f87171; font-weight:600;">✕ Missed — streak reset to 0.</span> <div style="color:var(--text-secondary); margin-top:4px;">💡 ${esc(current.explanation || current.trap)}</div>`;
+      }
+      setTimeout(() => {
+        if (!redrillSession) return;
+        redrillSession.index += 1;
+        renderRedrillCard();
+      }, 1250);
+    };
+
+    if (hasMcq) {
+      area.querySelectorAll('.redrill-opt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const oi = parseInt(btn.getAttribute('data-oi'), 10);
+          const isCorrect = oi === current.ans;
+          area.querySelectorAll('.redrill-opt-btn').forEach((b) => { b.disabled = true; });
+          btn.classList.add(isCorrect ? 'correct-opt' : 'wrong-opt');
+          handleOutcome(isCorrect);
+        });
+      });
+    } else {
+      document.getElementById('btn-redrill-reveal')?.addEventListener('click', () => {
+        document.getElementById('redrill-selfcheck-answer')?.classList.remove('hidden');
+      });
+      document.getElementById('btn-redrill-gotit')?.addEventListener('click', () => handleOutcome(true));
+      document.getElementById('btn-redrill-missed')?.addEventListener('click', () => handleOutcome(false));
+    }
+  }
+
+  function startMistakeRedrill() {
+    const items = loadJSON(KEY_MISTAKES, []);
+    const active = getActiveMistakesForRedrill(items);
+    if (!active.length) {
+      toast('✓ All mistakes are mastered! Take a Mini-Test or log a trap to drill.');
+      return;
+    }
+    redrillSession = {
+      queue: [...active].sort(() => Math.random() - 0.5),
+      index: 0,
+      masteredCount: 0
+    };
+    renderRedrillCard();
+  }
+
   function renderMistakeBook() {
     const listEl = document.getElementById('mistake-book-list');
-    if (!listEl) return;
+    const statsPill = document.getElementById('mistakes-stats-pill');
+    const redrillBtn = document.getElementById('btn-redrill-mistakes');
     const items = loadJSON(KEY_MISTAKES, []);
+    const activeCount = items.filter((m) => !m.mastered).length;
+    const masteredCount = items.length - activeCount;
+
+    if (statsPill) statsPill.textContent = `${activeCount} Active · ${masteredCount} Mastered`;
+    if (redrillBtn) redrillBtn.disabled = activeCount === 0;
+
+    if (!listEl) return;
     if (!items.length) {
-      listEl.innerHTML = `<div class="empty-state"><div class="empty-state-art">${window.iconSvg ? window.iconSvg('book-open', 'li-icon-lg') : ''}</div><p>No mistakes yet. That's either great or you haven't started!</p></div>`;
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-state-art">${window.iconSvg ? window.iconSvg('book-open', 'li-icon-lg') : ''}</div><p>No mistakes yet. Wrong answers from Timed Mini-Tests appear here automatically!</p></div>`;
       return;
     }
     listEl.innerHTML = '';
     items.forEach((m, idx) => {
       const card = document.createElement('div');
       card.className = 'syllabus-chapter-card';
-      card.style.opacity = m.mastered ? '0.55' : '1';
+      card.style.opacity = m.mastered ? '0.62' : '1';
       const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s || ''));
+      const missCount = Number(m.missCount) || 1;
+      const streak = Number(m.streak) || 0;
+      const lastDate = (m.lastMissedAt || m.date || '').slice(0, 10);
       card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-          <span class="chip-badge" style="font-size:0.7rem;">${esc(m.subject || 'General')} · ${esc(m.topic || 'Trap')}</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <span class="chip-badge" style="font-size:0.7rem;">${esc(m.subject || 'General')} · ${esc(m.chapter || m.topic || 'Trap')}</span>
+            <span class="chip-badge" style="font-size:0.68rem; color:#f87171;">Missed ×${missCount}</span>
+            <span class="chip-badge" style="font-size:0.68rem; color:${m.mastered ? '#30d158' : '#818cf8'};">${m.mastered ? '✓ Mastered' : `Streak ${streak}/2`}</span>
+          </div>
           <div style="display:flex; gap:6px;">
             <button type="button" class="mod-btn mk-toggle" style="font-size:0.7rem; padding:2px 7px;">${m.mastered ? '✓ Mastered' : 'Mark Done'}</button>
             <button type="button" class="mod-btn mk-del" style="font-size:0.7rem; padding:2px 7px; color:var(--apple-red);">✕</button>
           </div>
         </div>
         <div style="font-size:0.82rem; font-weight:600; margin-bottom:4px;">${esc(m.q)}</div>
-        <div style="font-size:0.76rem; color:var(--accent);">💡 Trap/Fix: ${esc(m.trap)}</div>
+        ${m.userAnswer ? `<div style="font-size:0.74rem; color:#fca5a5;">Your Answer: ${esc(m.userAnswer)} · Correct: ${esc(m.correctAnswer || '')}</div>` : ''}
+        <div style="font-size:0.76rem; color:var(--accent); margin-top:2px;">💡 ${esc(m.explanation || m.trap)}${lastDate ? ` <span style="color:var(--text-muted);">(${esc(lastDate)})</span>` : ''}</div>
       `;
       card.querySelector('.mk-toggle').addEventListener('click', () => {
         items[idx].mastered = !items[idx].mastered;
+        if (items[idx].mastered) items[idx].streak = 2;
+        else items[idx].streak = 0;
         saveJSON(KEY_MISTAKES, items);
         renderMistakeBook();
       });
@@ -698,14 +934,18 @@
           const tab = btn.getAttribute('data-hubtab');
           document.querySelectorAll('.hub-tab-pane').forEach((p) => p.classList.toggle('hidden', p.id !== `hub-pane-${tab}`));
           if (tab === 'topics') renderTopicWeightagePanel();
+          if (tab === 'test') syncTestChapterOptions();
           if (tab === 'mistakes') renderMistakeBook();
           if (tab === 'timetable') renderTimetable();
         });
       });
 
       document.getElementById('topic-chapter-select')?.addEventListener('change', renderTopicWeightagePanel);
+      document.getElementById('test-subject-select')?.addEventListener('change', syncTestChapterOptions);
+      syncTestChapterOptions();
       document.getElementById('btn-start-custom-test')?.addEventListener('click', startCustomTest);
       document.getElementById('btn-submit-custom-test')?.addEventListener('click', submitCustomTest);
+      document.getElementById('btn-redrill-mistakes')?.addEventListener('click', startMistakeRedrill);
 
       document.getElementById('btn-add-mistake')?.addEventListener('click', () => {
         const q = (document.getElementById('mistake-q-input')?.value || '').trim();
@@ -713,8 +953,21 @@
         const subj = document.getElementById('mistake-subj-input')?.value || 'General';
         if (!q || !trap) { toast('⚠️ Enter both question/concept and trap/fix.'); return; }
         const list = loadJSON(KEY_MISTAKES, []);
-        list.unshift({ subject: subj, topic: 'Manual Log', q, trap, mastered: false, date: new Date().toISOString().slice(0, 10) });
-        saveJSON(KEY_MISTAKES, list.slice(0, 100));
+        list.unshift({
+          id: `manual-${Date.now()}`,
+          subject: subj,
+          chapter: 'Manual Log',
+          topic: 'Manual Log',
+          q,
+          explanation: trap,
+          trap,
+          missCount: 1,
+          streak: 0,
+          mastered: false,
+          lastMissedAt: new Date().toISOString(),
+          date: new Date().toISOString().slice(0, 10)
+        });
+        saveJSON(KEY_MISTAKES, list.slice(0, 150));
         document.getElementById('mistake-q-input').value = '';
         document.getElementById('mistake-trap-input').value = '';
         renderMistakeBook();

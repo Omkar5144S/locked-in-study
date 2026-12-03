@@ -4324,6 +4324,52 @@ button:active,
   color: #fff !important;
 }
 
+.test-opt-btn.correct-opt,
+.redrill-opt-btn.correct-opt {
+  border-color: #22c55e !important;
+  background: rgba(34, 197, 94, 0.22) !important;
+  color: #bbf7d0 !important;
+}
+
+.test-opt-btn.wrong-opt,
+.redrill-opt-btn.wrong-opt {
+  border-color: #ef4444 !important;
+  background: rgba(239, 68, 68, 0.22) !important;
+  color: #fecaca !important;
+}
+
+.test-palette-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.palette-pill {
+  min-width: 32px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.palette-pill.palette-answered {
+  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+
+.palette-pill.palette-marked {
+  border-color: rgba(245, 158, 11, 0.6);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
 /* =========================================================
    MOBILE FLUIDITY, AUDIO TABS & PHONE 60FPS OPTIMIZATION
    ========================================================= */

@@ -3150,13 +3150,21 @@ document.addEventListener('DOMContentLoaded', () => {
   // YT / YT Music Quick Chips
   document.querySelectorAll('.yt-quick-chip').forEach(chip => {
     chip.addEventListener('click', () => {
-      const q = chip.getAttribute('data-query');
-      if (q && window.StudyNoise && window.StudyNoise.searchStudyMusic) {
-        if (customTrackInput) customTrackInput.value = q;
-        window.StudyNoise.searchStudyMusic(q);
-        showToast(`🎵 Playing: ${chip.textContent.trim()}`);
+      const target = chip.getAttribute('data-url') || chip.getAttribute('data-query');
+      const label = chip.getAttribute('data-label') || chip.textContent.trim();
+      if (target && window.StudyNoise && window.StudyNoise.searchStudyMusic) {
+        if (customTrackInput) customTrackInput.value = target;
+        window.StudyNoise.searchStudyMusic(target, label);
+        showToast(`🎵 Loading: ${label}`);
       }
     });
+  });
+
+  document.getElementById('btn-yt-fallback-preset')?.addEventListener('click', () => {
+    const lofiUrl = 'https://www.youtube.com/watch?v=jfKfPfyJRdk';
+    if (customTrackInput) customTrackInput.value = lofiUrl;
+    window.StudyNoise?.searchStudyMusic?.(lofiUrl, 'Lofi Girl');
+    showToast('🎵 Switched to Lofi Girl preset');
   });
 
   // Free Spotify Embeds Wiring
