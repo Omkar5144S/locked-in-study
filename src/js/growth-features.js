@@ -14,6 +14,14 @@
   const KEY_FREEZES = 'lockedin_streak_freezes';
   const KEY_DUEL = 'lockedin_active_duel';
   const KEY_REF_CLAIMED = 'lockedin_ref_claimed';
+  const KEY_DAILY_QUESTS = 'lockedin_daily_quests';
+
+  function getLocalDateKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
 
   function getTodayKey(offsetDays = 0) {
     const d = new Date();
@@ -142,19 +150,101 @@
     const statusBox = document.getElementById('duel-active-box');
     const setupBox = document.getElementById('duel-setup-box');
     const wagerLabel = document.getElementById('duel-active-wager');
+    const strikeLabel = document.getElementById('duel-strike-status');
     let duel = null;
     try {
       duel = JSON.parse(localStorage.getItem(KEY_DUEL) || 'null');
     } catch (e) {}
 
-    if (duel && duel.wager > 0) {
+    const isActive = Boolean(duel && duel.wager > 0);
+    document.querySelectorAll('.btn-start-duel').forEach((btn) => {
+      btn.disabled = isActive;
+      btn.style.opacity = isActive ? '0.45' : '';
+      btn.style.pointerEvents = isActive ? 'none' : '';
+    });
+
+    if (isActive) {
       if (statusBox) statusBox.classList.remove('hidden');
       if (setupBox) setupBox.classList.add('hidden');
-      if (wagerLabel) wagerLabel.innerHTML = `${duel.wager} ${window.iconSvg ? window.iconSvg('coins') : ''} → Win ${duel.wager * 2} ${window.iconSvg ? window.iconSvg('coins') : ''}`;
+      if (wagerLabel) wagerLabel.textContent = `Active Duel: ${duel.wager} Coins Wagered • Win ${duel.wager * 2} Coins`;
+      const strikes = window.StudyTimer ? (window.StudyTimer.triggersInCurrentBlock || 0) : (duel.strikes || 0);
+      if (strikeLabel) {
+        strikeLabel.textContent = strikes === 0
+          ? '0 Tab Guard Strikes — Clean Streak'
+          : `${strikes} Tab Guard Strike${strikes === 1 ? '' : 's'} Recorded`;
+      }
     } else {
       if (statusBox) statusBox.classList.add('hidden');
       if (setupBox) setupBox.classList.remove('hidden');
     }
+  }
+
+  function getDailyQuestState() {
+    const today = getLocalDateKey();
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY_DAILY_QUESTS) || 'null');
+      if (saved && saved.date === today) return saved;
+    } catch (e) {}
+    return {
+      date: today,
+      sessions: 0,
+      tasks: 0,
+      cleanBlocks: 0,
+      claimed: {}
+    };
+  }
+
+  function saveDailyQuestState(state) {
+    try {
+      localStorage.setItem(KEY_DAILY_QUESTS, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function renderDailyQuests() {
+    const listEl = document.getElementById('daily-quests-list');
+    const summaryEl = document.getElementById('daily-quests-summary');
+    if (!listEl) return;
+
+    const st = getDailyQuestState();
+    const quests = [
+      { id: 'first_spark', title: 'First Spark', desc: 'Complete 1 focus session', progress: Math.min(1, st.sessions), target: 1, reward: 15 },
+      { id: 'task_finisher', title: 'Task Finisher', desc: 'Check off 2 study tasks', progress: Math.min(2, st.tasks), target: 2, reward: 15 },
+      { id: 'clean_streak', title: 'Clean Streak', desc: 'Finish a block or Duel with 0 distractions', progress: Math.min(1, st.cleanBlocks), target: 1, reward: 25 }
+    ];
+
+    const claimedCount = quests.filter(q => st.claimed[q.id]).length;
+    if (summaryEl) summaryEl.textContent = `${claimedCount} / 3`;
+
+    listEl.innerHTML = '';
+    quests.forEach((q) => {
+      const isDone = q.progress >= q.target;
+      const isClaimed = Boolean(st.claimed[q.id]);
+      const row = document.createElement('div');
+      row.className = `daily-quest-row${isDone ? ' is-ready' : ''}${isClaimed ? ' is-claimed' : ''}`;
+      row.innerHTML = `
+        <div class="daily-quest-info">
+          <div class="daily-quest-title">${q.title} <span class="daily-quest-progress">(${q.progress}/${q.target})</span></div>
+          <div class="daily-quest-desc">${q.desc}</div>
+        </div>
+        <button type="button" class="daily-quest-btn${isClaimed ? ' claimed' : (isDone ? ' claimable' : '')}" ${(!isDone || isClaimed) ? 'disabled' : ''}>
+          ${isClaimed ? 'Claimed ✓' : (isDone ? `Claim +${q.reward}c` : `+${q.reward}c`)}
+        </button>
+      `;
+      const btn = row.querySelector('.daily-quest-btn');
+      if (btn && isDone && !isClaimed) {
+        btn.addEventListener('click', () => {
+          const latest = getDailyQuestState();
+          if (latest.claimed[q.id]) return;
+          latest.claimed[q.id] = true;
+          saveDailyQuestState(latest);
+          addCoins(q.reward);
+          try { navigator.vibrate?.(18); } catch (e) {}
+          toast(`🎯 Quest "${q.title}" claimed! +${q.reward} Coins`);
+          renderDailyQuests();
+        });
+      }
+      listEl.appendChild(row);
+    });
   }
 
   function getOrCreateMyRefCode() {
@@ -228,6 +318,7 @@
   const GrowthFeatures = {
     init() {
       renderExamAndHeatmap();
+      renderDailyQuests();
       renderDuelUI();
       checkReferralOnLoad();
 
@@ -389,21 +480,57 @@
 
       if (window.checkPwaInstallEligibility) window.checkPwaInstallEligibility();
 
+      // Update pet cumulative focus minutes & re-render pet evolution
+      if (window.StudyPets?.addPetFocusMinutes) {
+        window.StudyPets.addPetFocusMinutes(mins);
+        window.StudyPets.renderDeskPet?.();
+      }
+
+      // Update Today's Focus Quests
+      try {
+        const q = getDailyQuestState();
+        q.sessions += 1;
+        if (isClean) q.cleanBlocks += 1;
+        saveDailyQuestState(q);
+        renderDailyQuests();
+      } catch (e) {}
+
       // Settle active Focus Duel
+      let duelBonus = 0;
       try {
         const duel = JSON.parse(localStorage.getItem(KEY_DUEL) || 'null');
         if (duel && duel.wager > 0) {
           localStorage.removeItem(KEY_DUEL);
           if (isClean) {
-            const payout = duel.wager * 2;
-            addCoins(payout);
-            toast(`🏆 DUEL WON! +${payout} 🪙 Coins credited!`);
+            duelBonus = duel.wager * 2;
+            addCoins(duelBonus);
+            toast(`🏆 DUEL WON! +${duelBonus} 🪙 Coins credited!`);
           } else {
             toast('💥 Duel lost due to distraction strike.');
           }
           renderDuelUI();
         }
       } catch (e) {}
+      this.lastDuelBonus = duelBonus;
+    },
+
+    onTaskCompleted() {
+      try {
+        const q = getDailyQuestState();
+        q.tasks += 1;
+        saveDailyQuestState(q);
+        renderDailyQuests();
+      } catch (e) {}
+    },
+
+    getCurrentStreak() {
+      const map = getHeatmap();
+      let streak = 0;
+      for (let i = 0; i < 365; i++) {
+        if ((map[getTodayKey(i)] || 0) > 0) streak++;
+        else break;
+      }
+      return Math.max(1, streak);
     },
 
     onDuelStrike() {

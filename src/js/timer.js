@@ -369,9 +369,14 @@ class StudyTimerManager {
       }
 
       // Record daily heatmap & settle Focus Duel
+      let blockCoins = 0;
+      if (cleanBlock && window.Leaderboard && window.Leaderboard.awardPomodoroComplete) {
+        blockCoins = Math.max(25, this.focusDurationMinutes);
+      }
       if (window.GrowthFeatures && window.GrowthFeatures.onFocusComplete) {
         window.GrowthFeatures.onFocusComplete(this.focusDurationMinutes, cleanBlock);
       }
+      const duelBonus = (window.GrowthFeatures && window.GrowthFeatures.lastDuelBonus) || 0;
       if (window.TriggerEngine && window.TriggerEngine.clearLocalShame) {
         window.TriggerEngine.clearLocalShame('Focus block completed');
       }
@@ -381,6 +386,32 @@ class StudyTimerManager {
         blocks: this.sessionPomodorosCompleted,
         rescues: this.triggersInCurrentBlock
       };
+
+      // Show End-of-Session Shareable Focus Receipt Card
+      if (typeof window.showSessionRecap === 'function') {
+        const subjectEl = document.getElementById('local-subject-goal') || document.getElementById('input-subject-goal');
+        const deskSel = document.getElementById('local-desk-status-select');
+        const subjectVal = (subjectEl?.value || subjectEl?.textContent || '').trim();
+        const deskVal = (deskSel?.value || '').trim();
+        const goalDisplay = subjectVal || deskVal || 'Deep Focus';
+        const nameVal = (document.getElementById('input-display-name')?.value || localStorage.getItem('lockedin_display_name') || 'Scholar').trim();
+        let doneTasks = 0;
+        try {
+          const todos = JSON.parse(localStorage.getItem('lockedin_session_todos') || '[]');
+          doneTasks = todos.filter(t => t && t.done).length;
+        } catch (e) {}
+        window.showSessionRecap({
+          name: nameVal,
+          goal: goalDisplay,
+          cleanMinutes: this.focusDurationMinutes,
+          pomodoros: this.sessionPomodorosCompleted,
+          tasksDone: doneTasks,
+          coins: blockCoins + duelBonus,
+          duelBonus,
+          streak: window.GrowthFeatures?.getCurrentStreak ? window.GrowthFeatures.getCurrentStreak() : 1,
+          fromTimerCompletion: true
+        });
+      }
 
       // Offer 1-tap +15m Flow State alongside Start Break
       const flowBar = document.getElementById('flow-overtime-bar');

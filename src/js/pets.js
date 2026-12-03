@@ -17,6 +17,90 @@ export const PET_META = {
   bonsai: { id: 'panda', name: 'Cyber Panda', accent: '#22D3EE' }
 };
 
+const KEY_PET_FOCUS_MINS = 'lockedin_pet_focus_mins';
+const KEY_TOTAL_FOCUS_MINS = 'lockedin_total_focus_mins';
+
+function getPetFocusMap() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY_PET_FOCUS_MINS) || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
+export function getPetFocusMinutes(petId) {
+  const id = (PET_META[petId] || PET_META.cat).id;
+  const map = getPetFocusMap();
+  const perPet = parseInt(map[id] || '0', 10) || 0;
+  const globalMins = parseInt(localStorage.getItem(KEY_TOTAL_FOCUS_MINS) || '0', 10) || 0;
+  return Math.max(perPet, globalMins);
+}
+
+export function addPetFocusMinutes(mins, petId) {
+  const add = Math.max(0, parseInt(mins, 10) || 0);
+  if (!add) return;
+  const cu = window.Leaderboard?.currentUser;
+  const rawId = petId || (cu && (cu.equippedPet || cu.activePet)) || localStorage.getItem('lockedin_active_pet') || 'cat';
+  const id = (PET_META[rawId] || PET_META.cat).id;
+  try {
+    const map = getPetFocusMap();
+    map[id] = (parseInt(map[id] || '0', 10) || 0) + add;
+    localStorage.setItem(KEY_PET_FOCUS_MINS, JSON.stringify(map));
+    const total = (parseInt(localStorage.getItem(KEY_TOTAL_FOCUS_MINS) || '0', 10) || 0) + add;
+    localStorage.setItem(KEY_TOTAL_FOCUS_MINS, String(total));
+  } catch (e) {}
+}
+
+export function getPetEvolution(petId) {
+  const mins = getPetFocusMinutes(petId);
+  if (mins >= 1200) {
+    return {
+      tier: 3,
+      title: 'Grandmaster',
+      badge: 'Lvl 3 Master',
+      mins,
+      nextMins: 1200,
+      progressPct: 100
+    };
+  }
+  if (mins >= 300) {
+    return {
+      tier: 2,
+      title: 'Scholar',
+      badge: 'Lvl 2 Scholar',
+      mins,
+      nextMins: 1200,
+      progressPct: Math.min(100, Math.round(((mins - 300) / 900) * 100))
+    };
+  }
+  return {
+    tier: 1,
+    title: 'Apprentice',
+    badge: 'Lvl 1 Apprentice',
+    mins,
+    nextMins: 300,
+    progressPct: Math.min(100, Math.round((mins / 300) * 100))
+  };
+}
+
+function glassesOverlay() {
+  return `
+    <g class="pet-glasses" aria-hidden="true">
+      <circle cx="38" cy="50" r="8.2" fill="rgba(255,255,255,0.08)" stroke="#E2E8F0" stroke-width="2"/>
+      <circle cx="62" cy="50" r="8.2" fill="rgba(255,255,255,0.08)" stroke="#E2E8F0" stroke-width="2"/>
+      <path d="M46.2 50 L53.8 50" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  `;
+}
+
+function goldenAuraOverlay() {
+  return `
+    <g class="pet-gold-aura" aria-hidden="true">
+      <circle cx="50" cy="54" r="44" fill="none" stroke="#FBBF24" stroke-width="1.6" stroke-dasharray="6 5" opacity="0.72"/>
+    </g>
+  `;
+}
+
 function headphonesOverlay() {
   return `
     <g class="pet-headphones" aria-hidden="true">
@@ -134,20 +218,72 @@ function renderPetBody(id) {
   }
 }
 
-export function getPetSvg(petId, { size = 84, withHeadphones = false } = {}) {
+export function getPetSvg(petId, { size = 84, withHeadphones = false, tier = 1 } = {}) {
   const meta = PET_META[petId] || PET_META.cat;
+  const showGlasses = tier >= 2;
+  const showHeadphones = withHeadphones || tier >= 3;
+  const showAura = tier >= 3;
   return `
     <svg class="study-pet-svg" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
+      ${showAura ? goldenAuraOverlay() : ''}
       ${renderPetBody(meta.id)}
-      ${withHeadphones ? headphonesOverlay() : ''}
+      ${showGlasses ? glassesOverlay() : ''}
+      ${showHeadphones ? headphonesOverlay() : ''}
     </svg>
   `;
+}
+
+let _speechTimer = null;
+let _tapTimer = null;
+
+function getContextualPetMessage() {
+  const timer = window.StudyTimer;
+  if (timer && timer.isRunning && timer.mode !== 'BREAK') {
+    const minsLeft = Math.max(1, Math.ceil((timer.secondsLeft || 0) / 60));
+    const runningMsgs = [
+      `${minsLeft}m left — stay locked in!`,
+      'You are building serious momentum.',
+      'Deep breath. One problem at a time.'
+    ];
+    return runningMsgs[Math.floor(Math.random() * runningMsgs.length)];
+  }
+  const idleMsgs = [
+    'Need a quick Jarvis check-in?',
+    'Ready for a clean 25m focus sprint?',
+    'Every focused minute compounds.'
+  ];
+  return idleMsgs[Math.floor(Math.random() * idleMsgs.length)];
+}
+
+export function triggerPetTapReaction() {
+  const stage = document.getElementById('local-desk-pet-stage');
+  const speech = document.getElementById('local-pet-speech');
+  if (!stage) return;
+
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const batterySaver = document.body.classList.contains('battery-saver');
+
+  if (!document.hidden && !reducedMotion && !batterySaver) {
+    stage.classList.remove('is-tapped');
+    void stage.offsetWidth;
+    stage.classList.add('is-tapped');
+    clearTimeout(_tapTimer);
+    _tapTimer = setTimeout(() => stage.classList.remove('is-tapped'), 240);
+  }
+
+  if (speech) {
+    speech.textContent = getContextualPetMessage();
+    speech.classList.remove('hidden');
+    clearTimeout(_speechTimer);
+    _speechTimer = setTimeout(() => speech.classList.add('hidden'), 3500);
+  }
 }
 
 export function renderDeskPet() {
   const cu = window.Leaderboard?.currentUser;
   const rawId = (cu && (cu.equippedPet || cu.activePet)) || localStorage.getItem('lockedin_active_pet') || 'cat';
   const meta = PET_META[rawId] || PET_META.cat;
+  const evo = getPetEvolution(meta.id);
   const isFocusing = !!(window.StudyTimer?.isRunning && window.StudyTimer?.mode !== 'BREAK');
   const isAudioPlaying = Boolean(
     window.NoiseGenerator?.isPlaying ||
@@ -158,27 +294,48 @@ export function renderDeskPet() {
   const stage = document.getElementById('local-desk-pet-stage');
   if (stage) {
     stage.classList.toggle('is-focusing', isFocusing);
-    stage.innerHTML = getPetSvg(meta.id, { size: 78, withHeadphones: isAudioPlaying });
+    stage.classList.toggle('is-master-tier', evo.tier >= 3);
+    stage.innerHTML = getPetSvg(meta.id, { size: 78, withHeadphones: isAudioPlaying, tier: evo.tier });
+    if (!stage.dataset.petBound) {
+      stage.dataset.petBound = '1';
+      stage.addEventListener('click', triggerPetTapReaction);
+      stage.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          triggerPetTapReaction();
+        }
+      });
+    }
   }
 
-  // 2. Update Desk Pill HUD (#study-pet-hud) with crisp custom SVG pet icon (zero yellow emoji)
+  // 2. Update Desk Pill HUD (#study-pet-hud) with crisp custom SVG pet icon
   const petHud = document.getElementById('study-pet-hud');
   if (petHud) {
-    petHud.innerHTML = `<span class="pet-icon">${getPetSvg(meta.id, { size: 18, withHeadphones: false })}</span> <span class="pet-name">${meta.name}</span>`;
-    petHud.title = `Your Peaceful Desk Pet: ${meta.name}`;
+    petHud.innerHTML = `<span class="pet-icon">${getPetSvg(meta.id, { size: 18, withHeadphones: false, tier: evo.tier })}</span> <span class="pet-name">${meta.name}</span> <span class="pet-lvl-tag">${evo.badge}</span>`;
+    petHud.title = `${meta.name} • ${evo.badge} (${Math.floor(evo.mins / 60)}h ${evo.mins % 60}m focused)`;
   }
 
   // 3. Update Recap badge if present
   const recapPet = document.getElementById('recap-pet-badge');
   if (recapPet) {
-    recapPet.innerHTML = `${getPetSvg(meta.id, { size: 16, withHeadphones: false })} <span>${meta.name}</span>`;
+    recapPet.innerHTML = `${getPetSvg(meta.id, { size: 16, withHeadphones: false, tier: evo.tier })} <span>${meta.name}</span>`;
   }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    document.body.classList.toggle('page-hidden', document.hidden);
+  });
 }
 
 if (typeof window !== 'undefined') {
   window.StudyPets = {
     PET_META,
     getPetSvg,
+    getPetEvolution,
+    getPetFocusMinutes,
+    addPetFocusMinutes,
+    triggerPetTapReaction,
     renderDeskPet
   };
 }

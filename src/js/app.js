@@ -1050,23 +1050,63 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeRecapBtn = document.getElementById('btn-close-recap');
   const recapBackdrop = document.getElementById('recap-backdrop');
   const downloadFlexBtn = document.getElementById('btn-download-flex-card');
+  const recapContinueBtn = document.getElementById('btn-recap-continue');
+  const recapFlowBtn = document.getElementById('btn-recap-flow');
   let lastSessionRecap = null;
 
   function showSessionRecap(stats) {
     if (!recapModal) return;
     lastSessionRecap = stats;
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setTxt('recap-user-name', stats.name);
-    setTxt('recap-pet-badge', stats.petLabel);
-    setTxt('recap-goal-text', stats.goal);
-    setTxt('recap-mins-val', `${stats.cleanMinutes}m`);
-    setTxt('recap-pomos-val', `${stats.pomodoros}`);
-    setTxt('recap-coins-val', `+${stats.coins}`);
+    setTxt('recap-user-name', stats.name || 'Scholar');
+    setTxt('recap-goal-text', stats.goal || 'Deep Focus');
+    setTxt('recap-mins-val', `${stats.cleanMinutes || 0}m`);
+    setTxt('recap-pomos-val', `${stats.pomodoros || 0}`);
+    setTxt('recap-tasks-val', `${stats.tasksDone ?? 0}`);
+    setTxt('recap-coins-val', `+${stats.coins || 0}`);
+
+    const streakEl = document.getElementById('recap-streak-badge');
+    if (streakEl) {
+      const s = stats.streak || (window.GrowthFeatures?.getCurrentStreak ? window.GrowthFeatures.getCurrentStreak() : 1);
+      streakEl.innerHTML = `${window.iconSvg ? window.iconSvg('flame') : ''} ${s}d`;
+    }
+    const duelBadge = document.getElementById('recap-duel-badge');
+    if (duelBadge) {
+      if (stats.duelBonus && stats.duelBonus > 0) {
+        duelBadge.textContent = `Focus Duel Won! +${stats.duelBonus} Bonus Coins`;
+        duelBadge.classList.remove('hidden');
+      } else {
+        duelBadge.classList.add('hidden');
+      }
+    }
+    if (recapFlowBtn) {
+      recapFlowBtn.classList.toggle('hidden', !stats.fromTimerCompletion);
+    }
+    if (window.StudyPets?.renderDeskPet) {
+      window.StudyPets.renderDeskPet();
+    } else if (stats.petLabel) {
+      setTxt('recap-pet-badge', stats.petLabel);
+    }
     recapModal.classList.remove('hidden');
   }
+  window.showSessionRecap = showSessionRecap;
 
   if (closeRecapBtn && recapModal) closeRecapBtn.addEventListener('click', () => recapModal.classList.add('hidden'));
   if (recapBackdrop && recapModal) recapBackdrop.addEventListener('click', () => recapModal.classList.add('hidden'));
+  if (recapContinueBtn && recapModal) {
+    recapContinueBtn.addEventListener('click', () => {
+      recapModal.classList.add('hidden');
+      if (lastSessionRecap?.fromTimerCompletion) {
+        document.getElementById('btn-start-break-now')?.click();
+      }
+    });
+  }
+  if (recapFlowBtn && recapModal) {
+    recapFlowBtn.addEventListener('click', () => {
+      recapModal.classList.add('hidden');
+      document.getElementById('btn-flow-extend')?.click();
+    });
+  }
 
   if (downloadFlexBtn) {
     downloadFlexBtn.addEventListener('click', async () => {
@@ -1101,34 +1141,36 @@ document.addEventListener('DOMContentLoaded', () => {
 
       ctx.fillStyle = '#30d158';
       ctx.font = 'bold 34px sans-serif';
-      ctx.fillText('🔒 LOCKED-IN STUDY RECAP', 140, 260);
+      ctx.fillText('LOCKED-IN • FOCUS RECEIPT', 140, 260);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 58px sans-serif';
-      ctx.fillText(lastSessionRecap.name, 140, 360);
+      ctx.fillText(lastSessionRecap.name || 'Scholar', 140, 360);
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = '32px sans-serif';
-      ctx.fillText(`Goal: ${lastSessionRecap.goal.slice(0, 38)}`, 140, 425);
-      ctx.fillText(`Companion: ${lastSessionRecap.petLabel}`, 140, 480);
+      ctx.fillText(`Subject / Desk: ${(lastSessionRecap.goal || 'Deep Focus').slice(0, 34)}`, 140, 425);
+      const petName = document.getElementById('study-pet-hud')?.textContent?.trim() || lastSessionRecap.petLabel || 'Pixel Cat';
+      const streakNum = lastSessionRecap.streak || 1;
+      ctx.fillText(`Companion: ${petName} • ${streakNum}d Streak`, 140, 480);
 
       // Stats rows
       const drawStat = (label, val, y, color) => {
         ctx.fillStyle = 'rgba(255,255,255,0.05)';
         ctx.beginPath();
-        ctx.roundRect(140, y, 800, 145, 24);
+        ctx.roundRect(140, y, 800, 130, 24);
         ctx.fill();
         ctx.fillStyle = '#94a3b8';
-        ctx.font = '28px sans-serif';
-        ctx.fillText(label, 185, y + 60);
+        ctx.font = '26px sans-serif';
+        ctx.fillText(label, 185, y + 52);
         ctx.fillStyle = color;
-        ctx.font = 'bold 56px monospace';
-        ctx.fillText(val, 185, y + 118);
+        ctx.font = 'bold 50px monospace';
+        ctx.fillText(val, 185, y + 105);
       };
 
-      drawStat('TOTAL CLEAN FOCUS', `${lastSessionRecap.cleanMinutes} min`, 560, '#30d158');
-      drawStat('POMODOROS COMPLETED', `${lastSessionRecap.pomodoros}`, 740, '#ffffff');
-      drawStat('COINS EARNED', `+${lastSessionRecap.coins} 🪙`, 920, '#f59e0b');
+      drawStat('DEEP FOCUS', `${lastSessionRecap.cleanMinutes || 0} min`, 540, '#30d158');
+      drawStat('BLOCKS & TASKS', `${lastSessionRecap.pomodoros || 0} blocks • ${lastSessionRecap.tasksDone ?? 0} tasks`, 695, '#ffffff');
+      drawStat('COINS EARNED', `+${lastSessionRecap.coins || 0}${lastSessionRecap.duelBonus ? ` (incl. +${lastSessionRecap.duelBonus} Duel)` : ''}`, 850, '#f59e0b');
 
       ctx.fillStyle = '#64748b';
       ctx.font = '26px sans-serif';
@@ -1637,11 +1679,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const dockNoiseBtn = document.getElementById('dock-noise-btn');
-  if (dockNoiseBtn) {
-    dockNoiseBtn.addEventListener('click', () => {
-      const modal = document.getElementById('study-noise-modal');
-      if (modal) modal.classList.remove('hidden');
+  const dockJarvisBtn = document.getElementById('dock-jarvis-btn');
+  if (dockJarvisBtn) {
+    dockJarvisBtn.addEventListener('click', () => {
+      document.getElementById('btn-open-doubts')?.click();
+      document.querySelector('.doubt-tab-btn[data-tab="ai"]')?.click();
     });
   }
 
@@ -2755,8 +2797,9 @@ document.addEventListener('DOMContentLoaded', () => {
           sessionTodos[i].done = e.target.checked;
           saveTodos();
           renderTodos();
-          if (sessionTodos[i].done && window.Leaderboard) {
-            window.Leaderboard.awardCleanStudyMinute();
+          if (sessionTodos[i].done) {
+            if (window.Leaderboard) window.Leaderboard.awardCleanStudyMinute();
+            window.GrowthFeatures?.onTaskCompleted?.();
             showToast('✅ Task completed (+2 study points!)');
           }
         }
@@ -3137,12 +3180,32 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
-    // Update Pet buttons & SVG previews (5 Living Desk Pets)
+    // Update Pet Evolution Banner & SVG previews (5 Living Desk Pets)
+    const evoBanner = document.getElementById('shop-pet-evolution-banner');
+    if (evoBanner && window.StudyPets?.getPetEvolution) {
+      const activeEvo = window.StudyPets.getPetEvolution(activePet);
+      const hrs = (activeEvo.mins / 60).toFixed(1);
+      const nextLabel = activeEvo.tier >= 3
+        ? 'Max Evolution Reached (Golden Aura + Headphones)'
+        : `${activeEvo.mins} / ${activeEvo.nextMins}m to Lvl ${activeEvo.tier + 1}`;
+      evoBanner.innerHTML = `
+        <div class="shop-pet-evo-top">
+          <strong>${window.StudyPets.PET_META[activePet]?.name || 'Study Pet'} • ${activeEvo.badge}</strong>
+          <span style="font-family:var(--font-mono); font-size:0.74rem; color:var(--text-muted);">${hrs}h focused</span>
+        </div>
+        <div class="todo-progress-track" style="margin:6px 0 4px; height:6px;">
+          <div class="todo-progress-fill" style="width:${activeEvo.progressPct}%;"></div>
+        </div>
+        <div style="font-size:0.72rem; color:var(--text-muted);">${nextLabel}</div>
+      `;
+    }
+
     document.querySelectorAll('#shop-tab-pets .shop-card').forEach(card => {
       const id = card.dataset.item;
       const previewEl = card.querySelector('.shop-pet-preview');
+      const cardEvo = window.StudyPets?.getPetEvolution ? window.StudyPets.getPetEvolution(id) : { tier: 1 };
       if (previewEl && window.StudyPets?.getPetSvg) {
-        previewEl.innerHTML = window.StudyPets.getPetSvg(id, { size: 68 });
+        previewEl.innerHTML = window.StudyPets.getPetSvg(id, { size: 68, tier: cardEvo.tier });
       }
       const btn = card.querySelector('.shop-action-btn');
       if (!btn) return;

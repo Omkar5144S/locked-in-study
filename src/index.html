@@ -411,6 +411,18 @@
         <div id="growth-heatmap-grid" class="heatmap-grid" title="30-Day Focus Contribution Heatmap"></div>
       </div>
 
+      <!-- Today's Focus Quests (Daily 3-Step Micro-Quests) -->
+      <div id="daily-quests-card" class="growth-card daily-quests-card" aria-label="Today's Focus Quests">
+        <div class="growth-header">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <strong style="font-size:0.84rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg> Today's Focus Quests</strong>
+            <span id="daily-quests-reset-note" class="chip-badge" style="font-size:0.68rem;">Resets midnight</span>
+          </div>
+          <span id="daily-quests-summary" style="font-size:0.72rem; color:var(--text-muted); font-family:var(--font-mono); font-variant-numeric:tabular-nums;">0 / 3</span>
+        </div>
+        <div id="daily-quests-list" class="daily-quests-list"></div>
+      </div>
+
       <div class="form-group">
         <label>Camera Mode</label>
         <div class="mode-selector-grid">
@@ -553,7 +565,10 @@
 
           <!-- Privacy / Live Desk Card (shown when camera is off) -->
           <div id="local-avatar-card" class="tile-avatar-card">
-            <div id="local-desk-pet-stage" class="desk-pet-stage" aria-hidden="true"></div>
+            <div class="desk-pet-wrapper">
+              <div id="local-pet-speech" class="pet-speech-bubble hidden" role="status" aria-live="polite"></div>
+              <div id="local-desk-pet-stage" class="desk-pet-stage" role="button" tabindex="0" aria-label="Tap your study pet for encouragement"></div>
+            </div>
             <div class="avatar-circle" id="local-avatar-initials">FS</div>
             <span class="avatar-title" id="local-avatar-name">FocusScholar</span>
             <span class="avatar-status" id="local-desk-mode-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Camera Off · Desk Mode</span>
@@ -657,8 +672,8 @@
         <button id="toggle-screen-btn" class="control-btn" title="Screen Share (Share/Stop Sharing Screen)" aria-label="Toggle screen share">
           <span><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> <span class="dock-btn-label">Share Screen</span></span>
         </button>
-        <button id="dock-noise-btn" class="control-btn" title="Audio: 12 Soundscapes &amp; Study Music" aria-label="Study audio and soundscapes">
-          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> <span class="dock-btn-label">Audio</span></span>
+        <button id="dock-jarvis-btn" class="control-btn" title="Jarvis AI Study Companion &amp; Tutor" aria-label="Open Jarvis AI Study Companion">
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> <span class="dock-btn-label">Jarvis</span></span>
         </button>
         <button id="dock-room-btn" class="control-btn" title="Open Room Chat &amp; To-Do" aria-label="Open room chat, notes, and brain gym">
           <span aria-live="polite"><svg class="li-icon" aria-hidden="true"><use href="#icon-message-square"/></svg> <span class="dock-btn-label">Room</span><span id="room-unread-dot" class="room-unread-dot hidden"></span></span>
@@ -735,8 +750,9 @@
             <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="50" style="flex:1; padding:8px 10px; font-size:0.8rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Wager 50 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
             <button type="button" class="btn-timer btn-play btn-start-duel" data-wager="100" style="flex:1; padding:8px 10px; font-size:0.8rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> Wager 100 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
           </div>
-          <div id="duel-active-box" class="hidden" style="margin-top:10px; padding:10px; border-radius:10px; background:rgba(48,209,88,0.1); border:1px solid rgba(48,209,88,0.35);">
-            <div style="font-size:0.82rem; font-weight:700; color:#30d158;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Duel Active: <span id="duel-active-wager">25 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> → Win 50 <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></span></div>
+          <div id="duel-active-box" class="hidden duel-active-status-card" style="margin-top:10px; padding:12px; border-radius:12px; background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.35);">
+            <div style="font-size:0.84rem; font-weight:700; color:#22c55e; display:flex; align-items:center; gap:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> <span id="duel-active-wager">Active Duel: 25 Coins Wagered • Win 50 Coins</span></div>
+            <div id="duel-strike-status" style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px; font-family:var(--font-mono); font-variant-numeric:tabular-nums;">0 Tab Guard Strikes — Clean Streak</div>
             <button type="button" id="btn-forfeit-duel" class="mod-btn" style="margin-top:8px; font-size:0.74rem; padding:4px 10px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Forfeit Duel</button>
           </div>
         </div>
@@ -1298,12 +1314,12 @@
             <button type="button" class="btn-noise-preset" data-noise="wind"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg> Midnight Wind</button>
           </div>
 
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:0.75rem;">Volume:</span>
-              <input type="range" id="noise-volume-slider" min="0" max="100" value="50" style="width:110px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px;">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+              <span style="font-size:0.75rem; flex-shrink:0;">Volume:</span>
+              <input type="range" id="noise-volume-slider" min="0" max="100" value="50" style="flex:1; min-width:0; max-width:140px;">
             </div>
-            <button type="button" id="btn-stop-noise" class="btn-timer btn-reset" style="padding:4px 12px; font-size:0.75rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-square"/></svg> Stop Soundscape</button>
+            <button type="button" id="btn-stop-noise" class="btn-timer btn-reset" style="padding:4px 12px; font-size:0.75rem; flex-shrink:0;"><svg class="li-icon" aria-hidden="true"><use href="#icon-square"/></svg> Stop Soundscape</button>
           </div>
           <!-- Multi-Layer Soundscapes Mixer -->
           <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
@@ -1332,7 +1348,7 @@
           <div class="chat-quick-chips" style="margin-bottom:10px;">
             <button type="button" class="chat-chip-btn yt-quick-chip" data-query="lofi hip hop radio beats to relax/study to"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Lofi Girl</button>
             <button type="button" class="chat-chip-btn yt-quick-chip" data-query="classical music for studying concentration"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Classical</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="indian lofi study mix">🇮🇳 Indian Lofi</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-query="indian lofi study mix"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Indian Lofi</button>
             <button type="button" class="chat-chip-btn yt-quick-chip" data-query="rainy jazz coffee shop ambience"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Jazz Cafe</button>
           </div>
           <div id="yt-player-wrapper" class="hidden" style="margin-bottom:10px; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#000;">
@@ -1496,6 +1512,7 @@
       </div>
 
       <div class="shop-tab-content hidden" id="shop-tab-pets">
+        <div id="shop-pet-evolution-banner" class="shop-pet-evo-banner"></div>
         <div class="shop-grid">
           <div class="shop-card" data-item="cat" data-cost="0" data-type="pets">
             <div class="shop-item-preview shop-pet-preview" data-pet-preview="cat"></div>
@@ -1801,35 +1818,47 @@
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="font-size:1.3rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-trophy"/></svg></span>
           <div>
-            <h3>Session Recap</h3>
-            <small style="color:var(--text-muted);">Share your study grind on Stories or WhatsApp</small>
+            <h3>Session Complete — Focus Receipt</h3>
+            <small style="color:var(--text-muted);">Your verified deep-work proof</small>
           </div>
         </div>
         <button id="btn-close-recap" class="modal-close-btn">&times;</button>
       </div>
       <div style="padding:16px; display:flex; flex-direction:column; gap:12px;">
         <div id="recap-stats-card" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:16px; box-shadow:inset 0 1px 0 0 rgba(255,255,255,0.07);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
             <strong id="recap-user-name" style="font-size:1rem;">Scholar</strong>
-            <span id="recap-pet-badge" class="chip-badge" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Pixel Cat</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span id="recap-streak-badge" class="chip-badge" style="font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1d</span>
+              <span id="recap-pet-badge" class="chip-badge" style="font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Pixel Cat</span>
+            </div>
           </div>
-          <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Goal: <strong id="recap-goal-text" style="color:var(--text-primary);">Deep Focus</strong></div>
-          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; text-align:center;">
-            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:10px 6px;">
-              <div id="recap-mins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.2rem; font-weight:700; color:var(--accent);">0m</div>
-              <div style="font-size:0.68rem; color:var(--text-muted);">Clean Focus</div>
+          <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">Subject / Desk: <strong id="recap-goal-text" style="color:var(--text-primary);">Deep Focus</strong></div>
+          <div id="recap-duel-badge" class="hidden" style="margin-bottom:10px; padding:6px 10px; border-radius:8px; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:#22c55e; font-size:0.76rem; font-weight:600;"></div>
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; text-align:center;">
+            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:9px 4px;">
+              <div id="recap-mins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700; color:var(--accent);">0m</div>
+              <div style="font-size:0.65rem; color:var(--text-muted);">Focus</div>
             </div>
-            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:10px 6px;">
-              <div id="recap-pomos-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.2rem; font-weight:700;">0</div>
-              <div style="font-size:0.68rem; color:var(--text-muted);">Pomodoros</div>
+            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:9px 4px;">
+              <div id="recap-pomos-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700;">0</div>
+              <div style="font-size:0.65rem; color:var(--text-muted);">Blocks</div>
             </div>
-            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:10px 6px;">
-              <div id="recap-coins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.2rem; font-weight:700; color:#f59e0b;">+0</div>
-              <div style="font-size:0.68rem; color:var(--text-muted);">Coins</div>
+            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:9px 4px;">
+              <div id="recap-tasks-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700; color:#38bdf8;">0</div>
+              <div style="font-size:0.65rem; color:var(--text-muted);">Tasks</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:9px 4px;">
+              <div id="recap-coins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700; color:#f59e0b;">+0</div>
+              <div style="font-size:0.65rem; color:var(--text-muted);">Coins</div>
             </div>
           </div>
         </div>
-        <button type="button" id="btn-download-flex-card" class="btn-primary-action" style="width:100%;"><svg class="li-icon" aria-hidden="true"><use href="#icon-camera"/></svg> Download / Share Card</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button type="button" id="btn-download-flex-card" class="btn-primary-action" style="width:100%; min-height:44px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-camera"/></svg> Share Receipt</button>
+          <button type="button" id="btn-recap-continue" class="btn-timer btn-play" style="width:100%; min-height:44px; justify-content:center;"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Continue / Break</button>
+        </div>
+        <button type="button" id="btn-recap-flow" class="btn-timer btn-flow-extend hidden" style="width:100%; min-height:40px; justify-content:center;">+15m Flow State</button>
       </div>
     </div>
   </div>

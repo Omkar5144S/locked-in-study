@@ -868,6 +868,7 @@ class WebRTCRoomManager {
           <span class="listening-badge hidden">${window.iconSvg ? window.iconSvg('headphones') : ''} Focus</span>
           <span class="study-app-badge hidden" style="padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.35);color:#7dd3fc;font-size:0.7rem;font-weight:600;">📺 Studying</span>
           <button type="button" class="nudge-peer-btn" title="Send silent desk bell nudge">${window.iconSvg ? window.iconSvg('bell') : ''} Nudge</button>
+          <button type="button" class="peer-cheer-btn" title="Send focus boost (once per 60s)" aria-label="Send focus boost">${window.iconSvg ? window.iconSvg('sparkles') : ''} Cheer</button>
           <div class="peer-react-strip" role="group" aria-label="Silent reactions">
             <button type="button" class="peer-react-btn react-flame" data-react="flame" title="Send focus flame">${window.iconSvg ? window.iconSvg('flame') : ''}</button>
             <button type="button" class="peer-react-btn react-clap" data-react="hand" title="Send applause">${window.iconSvg ? window.iconSvg('hand') : ''}</button>
@@ -893,6 +894,33 @@ class WebRTCRoomManager {
         });
         nudgeBtn.innerHTML = `${window.iconSvg ? window.iconSvg('check') : ''} Nudged`;
         setTimeout(() => { nudgeBtn.innerHTML = `${window.iconSvg ? window.iconSvg('bell') : ''} Nudge`; }, 2000);
+      });
+    }
+    const cheerBtn = tile.querySelector('.peer-cheer-btn');
+    if (cheerBtn) {
+      this._cheerCooldowns = this._cheerCooldowns || new Map();
+      cheerBtn.addEventListener('click', () => {
+        const now = Date.now();
+        const lastSent = this._cheerCooldowns.get(remotePeerId) || 0;
+        const remainingSec = Math.ceil((60000 - (now - lastSent)) / 1000);
+        if (now - lastSent < 60000) {
+          if (window.showToast) window.showToast(`Wait ${remainingSec}s before cheering ${callSign} again`, 1800);
+          return;
+        }
+        this._cheerCooldowns.set(remotePeerId, now);
+        const myName = (localStorage.getItem('lockedin_display_name') || 'Scholar').trim() || 'Scholar';
+        this.broadcastData({
+          type: 'CO_PRESENCE_CHEER',
+          targetPeerId: remotePeerId,
+          senderName: myName
+        });
+        this.spawnFloatingReaction(tile, 'zap');
+        cheerBtn.disabled = true;
+        cheerBtn.innerHTML = `${window.iconSvg ? window.iconSvg('check') : ''} Sent`;
+        setTimeout(() => {
+          cheerBtn.disabled = false;
+          cheerBtn.innerHTML = `${window.iconSvg ? window.iconSvg('sparkles') : ''} Cheer`;
+        }, 60000);
       });
     }
     tile.querySelectorAll('.peer-react-btn').forEach((rBtn) => {
@@ -1391,6 +1419,17 @@ class WebRTCRoomManager {
     } else if (evt.type === 'SILENT_REACTION' && evt.targetPeerId === this.peerId) {
       const localTile = document.getElementById('local-user-tile');
       this.spawnFloatingReaction(localTile, evt.react || 'flame');
+    } else if (evt.type === 'CO_PRESENCE_CHEER' && evt.targetPeerId === this.peerId) {
+      const localTile = document.getElementById('local-user-tile');
+      const sender = evt.senderName || 'Study partner';
+      if (window.showToast) window.showToast(`${sender} sent a focus boost ⚡`, 3200);
+      if (localTile) {
+        localTile.classList.remove('cheer-ring-pulse');
+        void localTile.offsetWidth;
+        localTile.classList.add('cheer-ring-pulse');
+        this.spawnFloatingReaction(localTile, 'zap');
+        setTimeout(() => localTile.classList.remove('cheer-ring-pulse'), 1600);
+      }
     }
   }
 
