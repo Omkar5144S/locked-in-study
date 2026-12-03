@@ -384,14 +384,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        WebView.resumeTimers();
-        if (webView != null) webView.onResume();
+        if (webView != null) {
+            webView.resumeTimers();
+            webView.onResume();
+        }
         if (oauthPopupWebView != null) oauthPopupWebView.onResume();
     }
 
     @Override
     protected void onStop() {
-        WebView.pauseTimers();
+        if (webView != null) webView.pauseTimers();
         super.onStop();
     }
 
@@ -399,7 +401,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         closeOAuthPopup();
         if (webView != null) {
-            WebView.pauseTimers();
+            webView.pauseTimers();
             webView.onPause();
             if (rootContainer != null) rootContainer.removeView(webView);
             webView.stopLoading();
