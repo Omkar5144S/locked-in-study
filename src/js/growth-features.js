@@ -232,15 +232,43 @@
       `;
       const btn = row.querySelector('.daily-quest-btn');
       if (btn && isDone && !isClaimed) {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
           const latest = getDailyQuestState();
           if (latest.claimed[q.id]) return;
           latest.claimed[q.id] = true;
           saveDailyQuestState(latest);
           addCoins(q.reward);
-          try { navigator.vibrate?.(18); } catch (e) {}
+          try { navigator.vibrate?.(18); } catch (err) {}
           toast(`🎯 Quest "${q.title}" claimed! +${q.reward} Coins`);
           renderDailyQuests();
+        });
+      }
+      if (!isDone) {
+        row.classList.add('is-tappable');
+        row.setAttribute('role', 'button');
+        row.setAttribute('tabindex', '0');
+        const handleQuestTap = async () => {
+          if (q.id === 'first_spark') {
+            document.getElementById('btn-quick-start-focus')?.click();
+            return;
+          }
+          const inRoom = !document.getElementById('study-room-view')?.classList.contains('hidden');
+          if (!inRoom) {
+            document.getElementById('btn-quick-start-focus')?.click();
+          }
+          setTimeout(() => {
+            document.getElementById('dock-room-btn')?.click();
+            const targetTab = q.id === 'task_finisher' ? 'todo' : 'duel';
+            document.querySelector(`.drawer-tab-btn[data-tab="${targetTab}"]`)?.click();
+          }, inRoom ? 0 : 450);
+        };
+        row.addEventListener('click', handleQuestTap);
+        row.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleQuestTap();
+          }
         });
       }
       listEl.appendChild(row);

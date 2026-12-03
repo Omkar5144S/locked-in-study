@@ -11,6 +11,7 @@
   --bg-surface: rgba(17, 21, 30, 0.94);
   --bg-card: #11151E;
   --accent: #22C55E;
+  --accent-primary: var(--accent);
 
   /* Mapped Legacy Tokens */
   --bg-dark: var(--bg-base);
@@ -571,13 +572,23 @@ img {
 
 .au-filter-chips {
   display: flex;
-  gap: var(--space-1);
+  flex-wrap: nowrap;
+  gap: 8px;
   flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.au-filter-chips::-webkit-scrollbar {
+  display: none;
 }
 
 .filter-chip {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--text-secondary);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
@@ -589,17 +600,23 @@ img {
 }
 
 .filter-chip.active, .filter-chip:hover {
-  background: rgba(48, 209, 88, 0.16);
-  border-color: rgba(48, 209, 88, 0.4);
+  background: color-mix(in srgb, var(--accent-primary, var(--accent)) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent-primary, var(--accent)) 45%, transparent);
   color: #fff;
 }
 
 .au-refresh-btn {
-  border: none;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
+  border-radius: 999px;
   cursor: pointer;
   transition: transform 0.3s ease;
 }
@@ -737,15 +754,15 @@ img {
 }
 
 .au-join-btn {
-  background: linear-gradient(180deg, #34c759 0%, #28a745 100%);
-  color: #fff;
+  background: var(--accent-primary, var(--accent));
+  color: #052e16;
   border: none;
   padding: var(--space-1) var(--space-4);
   border-radius: var(--radius-pill);
   font-weight: 700;
   font-size: var(--text-xs);
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(48, 209, 88, 0.3);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent-primary, var(--accent)) 30%, transparent);
   transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
 }
 
@@ -1608,9 +1625,9 @@ img {
 }
 
 .preset-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary, #CBD5E1);
   font-size: var(--text-xs);
   font-weight: 600;
   padding: var(--space-2) var(--space-3);
@@ -1620,9 +1637,9 @@ img {
 }
 
 .preset-btn.active, .preset-btn:hover {
-  background: rgba(48, 209, 88, 0.16);
-  border-color: rgba(48, 209, 88, 0.4);
-  color: var(--apple-mint);
+  background: color-mix(in srgb, var(--accent-primary, var(--accent)) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent-primary, var(--accent)) 45%, transparent);
+  color: var(--accent-primary, var(--accent));
 }
 
 .timer-main-action {
@@ -6440,7 +6457,7 @@ h1, h2, h3, h4,
 
 .btn-primary-action,
 .btn-timer.btn-play {
-  background: var(--accent);
+  background: var(--accent-primary, var(--accent));
   color: #052e16;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
@@ -7203,4 +7220,86 @@ body.page-hidden .desk-pet-stage .pet-body-group,
 body.battery-saver .pet-speech-bubble,
 body.page-hidden .pet-speech-bubble {
   animation: none !important;
+}
+
+/* 8. Final Polish: Duotone Study Hall Badge, Quick Start Bar & Tappable Quests */
+.study-hall-badge {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-primary, var(--accent));
+  background: color-mix(in srgb, var(--accent-primary, var(--accent)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-primary, var(--accent)) 32%, transparent);
+}
+
+.study-hall-badge-alt {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.quick-start-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent-primary, var(--accent)) 35%, transparent);
+  background: color-mix(in srgb, var(--accent-primary, var(--accent)) 12%, var(--bg-input, #181E2A));
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  min-height: 44px;
+}
+
+.quick-start-bar:hover {
+  border-color: var(--accent-primary, var(--accent));
+}
+
+.quick-start-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-primary, var(--accent));
+  color: #052e16;
+  flex-shrink: 0;
+}
+
+.quick-start-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-start-cta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-primary, var(--accent));
+  flex-shrink: 0;
+}
+
+.daily-quest-row.is-tappable {
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease;
+}
+
+.daily-quest-row.is-tappable:hover {
+  border-color: color-mix(in srgb, var(--accent-primary, var(--accent)) 45%, transparent);
+}
+
+.daily-quest-row.is-tappable:active {
+  transform: scale(0.985);
 }

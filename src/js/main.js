@@ -130,7 +130,7 @@ window.checkPwaInstallEligibility = function () {
   if (window.__LOCKEDIN_APP_CONTEXT__ || Boolean(window.LockedInNative) ||
       window.matchMedia?.('(display-mode: standalone)').matches ||
       document.documentElement.classList.contains('app-context')) {
-    document.getElementById('pwa-install-banner')?.classList.add('hidden');
+    document.getElementById('pwa-install-banner')?.remove();
     return;
   }
   if (!deferredInstallPrompt) return;

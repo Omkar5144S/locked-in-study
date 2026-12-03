@@ -580,6 +580,57 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // 2b. Dynamic App Version Footer & Quick Start Bar
+  (function initVersionAndQuickStart() {
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '5.0.0');
+    try {
+      if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
+        const nativeVer = window.LockedInNative.getAppVersion();
+        if (nativeVer) rawVer = String(nativeVer);
+      }
+    } catch (e) {}
+    const displayVer = rawVer.startsWith('v') ? rawVer : `v${rawVer}`;
+    const vMarker = document.getElementById('app-version-marker');
+    const vAbout = document.getElementById('about-version-text');
+    if (vMarker) vMarker.textContent = displayVer;
+    if (vAbout) vAbout.textContent = displayVer;
+
+    const quickBtn = document.getElementById('btn-quick-start-focus');
+    const quickLabel = document.getElementById('quick-start-label');
+    const refreshQuickLabel = () => {
+      const mins = parseInt(localStorage.getItem('lockedin_last_focus_mins') || '50', 10) || 50;
+      const subj = (subjectGoalInput?.value?.trim() || localStorage.getItem('lockedin_last_subject') || 'Deep Focus').slice(0, 26);
+      if (quickLabel) quickLabel.textContent = `Quick Start: ${mins}m ${subj}`;
+    };
+    refreshQuickLabel();
+    subjectGoalInput?.addEventListener('input', () => {
+      const v = subjectGoalInput.value.trim();
+      if (v) localStorage.setItem('lockedin_last_subject', v);
+      refreshQuickLabel();
+    });
+    document.querySelectorAll('.host-timer-btn, .timer-preset-group .preset-btn[data-focus]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const f = parseInt(btn.getAttribute('data-focus') || '50', 10);
+        if (f > 0) {
+          localStorage.setItem('lockedin_last_focus_mins', String(f));
+          refreshQuickLabel();
+        }
+      });
+    });
+
+    if (quickBtn) {
+      quickBtn.addEventListener('click', async () => {
+        const mins = parseInt(localStorage.getItem('lockedin_last_focus_mins') || '50', 10) || 50;
+        const brk = mins >= 60 ? 15 : (mins >= 45 ? 10 : 5);
+        await startStudySession('MAIN-STUDY-HALL', false, null);
+        if (window.StudyTimer) {
+          window.StudyTimer.setPreset(mins, brk);
+          if (!window.StudyTimer.isRunning) window.StudyTimer.start();
+        }
+      });
+    }
+  })();
+
   // 2. Real Active Public Rooms (Synced with Firestore)
   let currentFilter = 'all';
   const DEFAULT_MAIN_HALL = {
@@ -634,9 +685,24 @@ document.addEventListener('DOMContentLoaded', () => {
       const safeTimer = escapeHtml(room.timer || '25m');
       const safeColor = escapeHtml(room.color || 'color-orange').replace(/[^a-zA-Z0-9_-]/g, '');
 
+      const isMainHall = rId === 'MAIN-STUDY-HALL';
+      const roomBadgeHtml = isMainHall
+        ? `<div class="study-hall-badge" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M3 10h18L12 3 3 10Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+              <path d="M6 10v7M10 10v7M14 10v7M18 10v7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+              <path d="M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>`
+        : `<div class="study-hall-badge study-hall-badge-alt ${safeColor}" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>`;
+
       card.innerHTML = `
         <div class="au-room-left">
-          <div class="au-crewmate-icon ${safeColor}"></div>
+          ${roomBadgeHtml}
           <div class="au-room-details">
             <span class="au-room-title">${safeTitle}</span>
             <div class="au-room-tags">

@@ -49,7 +49,13 @@
       } catch (e) {}
     })();
   </script>
-  <style>.app-context .hide-in-app { display: none !important; }</style>
+  <style>
+    .app-context .hide-in-app,
+    .app-context #pwa-install-banner { display: none !important; }
+    @media (display-mode: standalone) {
+      .hide-in-app, #pwa-install-banner { display: none !important; }
+    }
+  </style>
   <style>
     @keyframes lockedin-breathe { 0%, 100% { transform: scale(0.86); opacity: 0.72; } 50% { transform: scale(1.08); opacity: 1; } }
     #break-breath-circle {
@@ -371,6 +377,12 @@
     </div>
 
     <div class="lobby-form">
+      <button type="button" id="btn-quick-start-focus" class="quick-start-bar" aria-label="Quick Start Focus Session">
+        <span class="quick-start-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg></span>
+        <span id="quick-start-label" class="quick-start-label">Quick Start: 50m Deep Focus</span>
+        <span class="quick-start-cta">Start ➔</span>
+      </button>
+
       <div class="lobby-profile-row">
         <div class="form-group">
           <label for="input-display-name">Call-Sign</label>

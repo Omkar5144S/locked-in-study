@@ -137,12 +137,15 @@ self.addEventListener('fetch', (event) => {
   };
 }
 
+const pkgJson = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'package.json'), 'utf8'));
+
 export default defineConfig({
   root: 'src',
   base: '/locked-in-study/',
   publicDir: '../public',
   define: {
-    __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10))
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+    __APP_VERSION__: JSON.stringify(pkgJson.version || '5.0.0')
   },
   server: {
     port: 5173,
