@@ -10,6 +10,7 @@ import '../i18n/index.js';
 // Critical-path core (Icons, Pets, Room Health, Auth, Leaderboard, Timer, WebRTC, Tab Guard, Core App)
 import './icons.js';
 import './pets.js';
+import './study-ghost.js';
 import './room-health.js';
 import './firebase-config.js';
 import './leaderboard.js';

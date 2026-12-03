@@ -595,12 +595,33 @@ document.addEventListener('DOMContentLoaded', () => {
     if (vMarker) vMarker.textContent = displayVer;
     if (vAbout) vAbout.textContent = displayVer;
 
+    const quickSubjSel = document.getElementById('quick-start-subject-select');
+    const deskSubjSel = document.getElementById('desk-subject-select');
+    const syncActiveSubject = (val) => {
+      const clean = (val || 'General').trim() || 'General';
+      localStorage.setItem('lockedin_active_subject', clean);
+      if (quickSubjSel && quickSubjSel.value !== clean) quickSubjSel.value = clean;
+      if (deskSubjSel && deskSubjSel.value !== clean) deskSubjSel.value = clean;
+    };
+    const savedActiveSubj = localStorage.getItem('lockedin_active_subject') || 'General';
+    syncActiveSubject(savedActiveSubj);
+    quickSubjSel?.addEventListener('change', () => {
+      syncActiveSubject(quickSubjSel.value);
+      refreshQuickLabel();
+    });
+    deskSubjSel?.addEventListener('change', () => {
+      syncActiveSubject(deskSubjSel.value);
+      refreshQuickLabel();
+    });
+
     const quickBtn = document.getElementById('btn-quick-start-focus');
     const quickLabel = document.getElementById('quick-start-label');
     const refreshQuickLabel = () => {
       const mins = parseInt(localStorage.getItem('lockedin_last_focus_mins') || '50', 10) || 50;
-      const subj = (subjectGoalInput?.value?.trim() || localStorage.getItem('lockedin_last_subject') || 'Deep Focus').slice(0, 26);
-      if (quickLabel) quickLabel.textContent = `Quick Start: ${mins}m ${subj}`;
+      const activeSubj = localStorage.getItem('lockedin_active_subject') || 'General';
+      const customGoal = subjectGoalInput?.value?.trim() || localStorage.getItem('lockedin_last_subject') || '';
+      const labelTarget = (customGoal || (activeSubj !== 'General' ? activeSubj : 'Deep Focus')).slice(0, 24);
+      if (quickLabel) quickLabel.textContent = `Quick Start: ${mins}m ${labelTarget}`;
     };
     refreshQuickLabel();
     subjectGoalInput?.addEventListener('input', () => {
@@ -636,8 +657,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const DEFAULT_MAIN_HALL = {
     id: 'MAIN-STUDY-HALL',
     roomId: 'MAIN-STUDY-HALL',
-    name: '⚡ Main Study Hall (24/7 Community)',
-    title: '⚡ Main Study Hall (24/7 Community)',
+    name: 'Main Study Hall (24/7 Community)',
+    title: 'Main Study Hall (24/7 Community)',
     host: 'Community',
     category: 'all',
     sector: 'all',
@@ -680,7 +701,8 @@ document.addEventListener('DOMContentLoaded', () => {
       card.className = 'au-room-card';
       const rId = String(room.roomId || room.id || '');
       const count = parseInt(room.activeCount || room.participantCount || 1, 10) || 1;
-      const safeTitle = escapeHtml(room.title || room.name || rId);
+      const rawTitle = String(room.title || room.name || rId).replace(/^⚡\s*/, '');
+      const safeTitle = escapeHtml(rawTitle);
       const safeTag = escapeHtml(room.tag || (room.sector ? room.sector.toUpperCase() : (room.category ? String(room.category).toUpperCase() : 'FOCUS')));
       const safeTimer = escapeHtml(room.timer || '25m');
       const safeColor = escapeHtml(room.color || 'color-orange').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -1148,6 +1170,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (recapFlowBtn) {
       recapFlowBtn.classList.toggle('hidden', !stats.fromTimerCompletion);
     }
+    setupBreakRecallDrill(stats);
     if (window.StudyPets?.renderDeskPet) {
       window.StudyPets.renderDeskPet();
     } else if (stats.petLabel) {
@@ -1155,6 +1178,99 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     recapModal.classList.remove('hidden');
   }
+  function getBreakRecallItem() {
+    const activeSubj = (localStorage.getItem('lockedin_active_subject') || 'General').toLowerCase();
+    try {
+      const mistakes = JSON.parse(localStorage.getItem('lockedin_mistake_book') || '[]');
+      if (Array.isArray(mistakes) && mistakes.length) {
+        const match = mistakes.find(m => !m.mastered && String(m.subject || '').toLowerCase().includes(activeSubj)) || mistakes.find(m => !m.mastered) || mistakes[0];
+        if (match && match.q) {
+          return { subject: match.subject || 'Mistake Book', q: match.q, a: match.trap || 'Review in Mistake Book' };
+        }
+      }
+      const pyqs = JSON.parse(localStorage.getItem('lockedin_live_pyq_cache') || '[]');
+      if (Array.isArray(pyqs) && pyqs.length) {
+        const match = pyqs.find(p => String(p.chapter || '').toLowerCase().includes(activeSubj)) || pyqs[0];
+        if (match && match.q) {
+          const ansText = Array.isArray(match.opts) && typeof match.ans === 'number'
+            ? `${match.opts[match.ans] || ''} ${match.trap ? `— ${match.trap}` : ''}`.trim()
+            : (match.trap || 'Check Practice Questions');
+          return { subject: match.chapter || 'Practice', q: match.q, a: ansText };
+        }
+      }
+      const syllabus = JSON.parse(localStorage.getItem('lockedin_syllabus_progress') || '{}');
+      const hasSyllabus = syllabus && typeof syllabus === 'object' && Object.keys(syllabus).length > 0;
+      if (hasSyllabus) {
+        return {
+          subject: localStorage.getItem('lockedin_active_subject') || 'Study Hub',
+          q: 'Quick Recall: State one key formula or core definition from the topic you just studied without looking at notes.',
+          a: 'Self-check: Verify every variable, sign, and unit against your Study Hub notes.'
+        };
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function setupBreakRecallDrill(stats) {
+    const card = document.getElementById('recap-recall-card');
+    if (!card) return;
+    const item = stats?.fromTimerCompletion ? getBreakRecallItem() : null;
+    if (!item) {
+      card.classList.add('hidden');
+      return;
+    }
+    const subjEl = document.getElementById('recap-recall-subject');
+    const qEl = document.getElementById('recap-recall-question');
+    const aEl = document.getElementById('recap-recall-answer');
+    const revealBtn = document.getElementById('btn-recall-reveal');
+    const gotItBtn = document.getElementById('btn-recall-got-it');
+    const againBtn = document.getElementById('btn-recall-again');
+    const skipBtn = document.getElementById('btn-recall-skip');
+
+    if (subjEl) subjEl.textContent = item.subject;
+    if (qEl) qEl.textContent = item.q;
+    if (aEl) {
+      aEl.textContent = item.a;
+      aEl.classList.add('hidden');
+    }
+    revealBtn?.classList.remove('hidden');
+    gotItBtn?.classList.add('hidden');
+    againBtn?.classList.add('hidden');
+    card.classList.remove('hidden');
+
+    if (revealBtn) {
+      revealBtn.onclick = () => {
+        aEl?.classList.remove('hidden');
+        revealBtn.classList.add('hidden');
+        gotItBtn?.classList.remove('hidden');
+        againBtn?.classList.remove('hidden');
+      };
+    }
+    if (gotItBtn) {
+      gotItBtn.onclick = () => {
+        if (window.Leaderboard) {
+          window.Leaderboard.coins = (window.Leaderboard.coins || 0) + 5;
+          window.Leaderboard.saveLocalState?.();
+          window.Leaderboard.renderHUD?.();
+        }
+        showToast('🧠 Active Recall nailed! +5 Coins');
+        card.classList.add('hidden');
+      };
+    }
+    if (againBtn) {
+      againBtn.onclick = () => {
+        showToast('📌 Flagged for your next session review!');
+        card.classList.add('hidden');
+      };
+    }
+    if (skipBtn) {
+      skipBtn.onclick = () => {
+        card.classList.add('hidden');
+        recapContinueBtn?.click();
+      };
+    }
+  }
+
   window.showSessionRecap = showSessionRecap;
 
   if (closeRecapBtn && recapModal) closeRecapBtn.addEventListener('click', () => recapModal.classList.add('hidden'));

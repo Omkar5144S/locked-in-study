@@ -126,24 +126,34 @@
       `;
     }
 
-    // Subject Breakdown Bars
+    // Subject Balance Bar & Breakdown
     const subjBox = document.getElementById('analytics-subject-bars');
     if (subjBox) {
       const subjMap = JSON.parse(localStorage.getItem('lockedin_subject_minutes') || '{}');
-      const entries = Object.entries(subjMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      if (!entries.length) {
-        subjBox.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted);">Complete a focus block to see subject breakdown.</div>';
+      const entries = Object.entries(subjMap).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const totalMins = entries.reduce((sum, [, m]) => sum + m, 0);
+      if (!entries.length || !totalMins) {
+        subjBox.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted);">Complete a focus block to see subject balance.</div>';
       } else {
-        const maxS = Math.max(...entries.map((e) => e[1]), 1);
+        const colors = ['#22C55E', '#38BDF8', '#A855F7', '#F59E0B', '#F97316', '#94A3B8'];
         const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : s);
-        subjBox.innerHTML = entries.map(([name, m]) => `
-          <div style="margin-bottom:6px;">
-            <div style="display:flex; justify-content:space-between; font-size:0.74rem; margin-bottom:2px;">
-              <span>${esc(name)}</span><span>${m}m</span>
+        const segBar = entries.map(([name, m], idx) => {
+          const pct = Math.max(4, Math.round((m / totalMins) * 100));
+          return `<span class="subject-balance-seg" style="width:${pct}%; background:${colors[idx % colors.length]};" title="${esc(name)}: ${m}m"></span>`;
+        }).join('');
+        const rows = entries.map(([name, m], idx) => {
+          const pct = Math.round((m / totalMins) * 100);
+          return `
+            <div style="margin-bottom:6px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.74rem; margin-bottom:2px;">
+                <span style="display:inline-flex; align-items:center; gap:6px;"><i style="width:8px; height:8px; border-radius:999px; background:${colors[idx % colors.length]}; display:inline-block;"></i>${esc(name)}</span>
+                <span style="font-family:var(--font-mono); font-variant-numeric:tabular-nums;">${m}m (${pct}%)</span>
+              </div>
+              <div class="todo-progress-track" style="height:5px; margin:0;"><div class="todo-progress-fill" style="width:${pct}%; background:${colors[idx % colors.length]};"></div></div>
             </div>
-            <div class="todo-progress-track" style="height:5px; margin:0;"><div class="todo-progress-fill" style="width:${Math.round((m / maxS) * 100)}%;"></div></div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
+        subjBox.innerHTML = `<div class="subject-balance-bar" style="margin-bottom:10px;">${segBar}</div>${rows}`;
       }
     }
 

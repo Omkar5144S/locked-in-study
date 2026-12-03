@@ -634,7 +634,7 @@ class FirebaseManager {
             return false;
           }
           const defaultTitle = cleanRoom === 'MAIN-STUDY-HALL'
-            ? '⚡ Main Study Hall (24/7 Community)'
+            ? 'Main Study Hall (24/7 Community)'
             : `Study Lounge (${cleanRoom})`;
           await roomRef.set({
             roomId: cleanRoom,

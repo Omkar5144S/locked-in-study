@@ -128,10 +128,11 @@
         const mins = map[key] || 0;
         const d = new Date(Date.now() - i * 86400000);
         const niceDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const label = `${niceDate}: ${mins}m focused`;
+        const label = i === 0 ? `Today: ${mins}m focused` : `${niceDate}: ${mins}m focused`;
         const cell = document.createElement('button');
         cell.type = 'button';
         cell.className = 'heatmap-cell';
+        if (i === 0) cell.classList.add('is-today');
         if (mins >= 120) cell.classList.add('lvl-4');
         else if (mins >= 60) cell.classList.add('lvl-3');
         else if (mins >= 25) cell.classList.add('lvl-2');
@@ -144,6 +145,36 @@
         grid.appendChild(cell);
       }
     }
+    renderHomeSubjectBalance();
+  }
+
+  const SUBJECT_COLORS = ['#22C55E', '#38BDF8', '#A855F7', '#F59E0B', '#F97316', '#94A3B8'];
+
+  function renderHomeSubjectBalance() {
+    const box = document.getElementById('home-subject-balance');
+    if (!box) return;
+    let subjMap = {};
+    try {
+      subjMap = JSON.parse(localStorage.getItem('lockedin_subject_minutes') || '{}');
+    } catch (e) {}
+    const entries = Object.entries(subjMap).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const total = entries.reduce((sum, [, m]) => sum + m, 0);
+    if (!total) {
+      box.innerHTML = '<div class="subject-balance-empty">Subject Balance: Log a focus block to track subject distribution.</div>';
+      return;
+    }
+    const segs = entries.map(([name, m], idx) => {
+      const pct = Math.max(4, Math.round((m / total) * 100));
+      return `<span class="subject-balance-seg" style="width:${pct}%; background:${SUBJECT_COLORS[idx % SUBJECT_COLORS.length]};" title="${name}: ${m}m (${Math.round((m / total) * 100)}%)"></span>`;
+    }).join('');
+    const labels = entries.slice(0, 3).map(([name, m], idx) => {
+      const pct = Math.round((m / total) * 100);
+      return `<span class="subject-balance-item"><i style="background:${SUBJECT_COLORS[idx % SUBJECT_COLORS.length]};"></i>${name} ${pct}%</span>`;
+    }).join(' · ');
+    box.innerHTML = `
+      <div class="subject-balance-bar" aria-label="Subject focus balance">${segs}</div>
+      <div class="subject-balance-legend">${labels}</div>
+    `;
   }
 
   function renderDuelUI() {
@@ -471,10 +502,23 @@
 
       // Track Analytics metrics (subject breakdown, productive hour, completed pomodoros, streak milestones)
       try {
-        const subj = (document.getElementById('input-subject-goal')?.value || document.getElementById('local-subject-goal')?.textContent || 'General').trim().slice(0, 28) || 'General';
+        const activeSubj = (
+          localStorage.getItem('lockedin_active_subject') ||
+          document.getElementById('desk-subject-select')?.value ||
+          document.getElementById('quick-start-subject-select')?.value ||
+          document.getElementById('input-subject-goal')?.value ||
+          'General'
+        ).trim().slice(0, 28) || 'General';
         const subjMap = JSON.parse(localStorage.getItem('lockedin_subject_minutes') || '{}');
-        subjMap[subj] = (subjMap[subj] || 0) + mins;
+        subjMap[activeSubj] = (subjMap[activeSubj] || 0) + mins;
         localStorage.setItem('lockedin_subject_minutes', JSON.stringify(subjMap));
+        renderHomeSubjectBalance();
+        if (window.Leaderboard?.currentUser) {
+          window.Leaderboard.currentUser.subjectMinutes = subjMap;
+          if (window.FirebaseSync?.saveUserEconomy && window.Leaderboard.getEconomyState) {
+            window.FirebaseSync.saveUserEconomy(window.Leaderboard.getEconomyState());
+          }
+        }
 
         const hr = new Date().getHours();
         const hrMap = JSON.parse(localStorage.getItem('lockedin_hour_buckets') || '{}');

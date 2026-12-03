@@ -995,6 +995,7 @@ class WebRTCRoomManager {
     if (mobPill) {
       mobPill.innerHTML = `${window.iconSvg ? window.iconSvg('dot') : '●'} ${total}`;
     }
+    window.StudyGhost?.updateSoloVisibility?.(total);
   }
 
   // =========================================================

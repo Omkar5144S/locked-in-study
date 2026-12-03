@@ -190,6 +190,9 @@
         <button type="button" id="btn-copy-room-link" class="btn-share-action" title="Copy full invite link">
           <span><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Copy Link</span>
         </button>
+        <button type="button" id="btn-toggle-study-ghost" class="btn-share-action study-ghost-toggle-btn" title="Pair with a simulated top-grinder study partner when studying solo">
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-users"/></svg> + Add Study Ghost</span>
+        </button>
       </div>
 
       <button id="btn-copy-invite" class="btn-icon-label" style="display:none;" title="Copy shareable room link">
@@ -377,11 +380,21 @@
     </div>
 
     <div class="lobby-form">
-      <button type="button" id="btn-quick-start-focus" class="quick-start-bar" aria-label="Quick Start Focus Session">
-        <span class="quick-start-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg></span>
-        <span id="quick-start-label" class="quick-start-label">Quick Start: 50m Deep Focus</span>
-        <span class="quick-start-cta">Start ➔</span>
-      </button>
+      <div class="quick-start-row">
+        <button type="button" id="btn-quick-start-focus" class="quick-start-bar" aria-label="Quick Start Focus Session">
+          <span class="quick-start-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg></span>
+          <span id="quick-start-label" class="quick-start-label">Quick Start: 50m Deep Focus</span>
+          <span class="quick-start-cta">Start ➔</span>
+        </button>
+        <select id="quick-start-subject-select" class="form-input quick-subject-select" aria-label="Active study subject">
+          <option value="Physics">Physics</option>
+          <option value="Chemistry">Chemistry</option>
+          <option value="Mathematics">Mathematics</option>
+          <option value="IP / Coding">IP / Coding</option>
+          <option value="English">English</option>
+          <option value="General" selected>General</option>
+        </select>
+      </div>
 
       <div class="lobby-profile-row">
         <div class="form-group">
@@ -421,6 +434,11 @@
           </div>
         </div>
         <div id="growth-heatmap-grid" class="heatmap-grid" title="30-Day Focus Contribution Heatmap"></div>
+        <div id="growth-heatmap-legend" class="heatmap-legend" aria-hidden="true">
+          <span class="heatmap-weekdays"><span>M</span><span>W</span><span>F</span></span>
+          <span class="heatmap-today-tag"><span class="heatmap-today-dot"></span> Today</span>
+        </div>
+        <div id="home-subject-balance" class="home-subject-balance"></div>
       </div>
 
       <!-- Today's Focus Quests (Daily 3-Step Micro-Quests) -->
@@ -546,6 +564,7 @@
         <span id="mobile-room-count-pill" class="chip-badge live-active-badge" style="padding:2px 7px; font-size:0.72rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> 1</span>
         <button type="button" id="btn-mobile-copy-code" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy room code"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Code</button>
         <button type="button" id="btn-mobile-copy-link" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy invite link"><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Share</button>
+        <button type="button" id="btn-mobile-study-ghost" class="mod-btn study-ghost-toggle-btn" style="padding:4px 8px; font-size:0.72rem;" title="Pair with a Study Ghost">+ Ghost</button>
       </div>
     </div>
 
@@ -581,15 +600,28 @@
               <div id="local-pet-speech" class="pet-speech-bubble hidden" role="status" aria-live="polite"></div>
               <div id="local-desk-pet-stage" class="desk-pet-stage" role="button" tabindex="0" aria-label="Tap your study pet for encouragement"></div>
             </div>
+            <div id="study-pet-hud" class="study-pet-hud desk-pet-pill studying" title="Your Peaceful Desk Pet">
+              <span class="pet-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></span> <span class="pet-name">Pixel Cat</span>
+            </div>
             <div class="avatar-circle" id="local-avatar-initials">FS</div>
             <span class="avatar-title" id="local-avatar-name">FocusScholar</span>
             <span class="avatar-status" id="local-desk-mode-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Camera Off · Desk Mode</span>
-            <select id="local-desk-status-select" class="live-desk-status-select" aria-label="Current study activity">
-              <option value=" Reading / Notes"> Reading / Notes</option>
-              <option value=" Watching Lecture"> Watching Lecture</option>
-              <option value=" Solving Problems"> Solving Problems</option>
-              <option value=" Coding"> Coding</option>
-            </select>
+            <div class="desk-controls-row">
+              <select id="local-desk-status-select" class="live-desk-status-select" aria-label="Current study activity">
+                <option value=" Reading / Notes"> Reading / Notes</option>
+                <option value=" Watching Lecture"> Watching Lecture</option>
+                <option value=" Solving Problems"> Solving Problems</option>
+                <option value=" Coding"> Coding</option>
+              </select>
+              <select id="desk-subject-select" class="live-desk-status-select desk-subject-select" aria-label="Active study subject">
+                <option value="Physics">Physics</option>
+                <option value="Chemistry">Chemistry</option>
+                <option value="Mathematics">Mathematics</option>
+                <option value="IP / Coding">IP / Coding</option>
+                <option value="English">English</option>
+                <option value="General" selected>General</option>
+              </select>
+            </div>
           </div>
 
           <!-- Picture-in-Picture Feed (Face/Desk Camera) -->
@@ -623,9 +655,6 @@
             </div>
             <span class="status-pill status-locked">LOCKED IN</span>
             <span id="local-hand-indicator" class="hand-indicator hidden"><svg class="li-icon" aria-hidden="true"><use href="#icon-hand"/></svg> Hand Raised</span>
-          </div>
-          <div id="study-pet-hud" class="study-pet-hud studying" title="Your Peaceful Desk Pet">
-            <span class="pet-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></span> <span class="pet-name">Pixel Cat</span>
           </div>
         </div>
       </div>
@@ -1615,7 +1644,7 @@
           <span class="chip-badge" style="font-size:0.75rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> Cost: 20 Coins</span>
         </div>
         <div class="form-group" style="margin-bottom:8px;">
-          <input type="text" id="doubt-subject-input" class="form-input" placeholder="Subject / Topic (e.g. Calculus, History, Python)" maxlength="50">
+          <input type="text" id="doubt-subject-input" class="form-input" placeholder="Subject / Topic (e.g. Physics, Calculus, Python)" maxlength="50">
         </div>
         <div class="form-group" style="margin-bottom:8px;">
           <textarea id="doubt-question-input" class="form-input" style="height:70px; resize:vertical;" placeholder="Describe your doubt or problem in detail..."></textarea>
@@ -1864,6 +1893,20 @@
               <div id="recap-coins-val" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.1rem; font-weight:700; color:#f59e0b;">+0</div>
               <div style="font-size:0.65rem; color:var(--text-muted);">Coins</div>
             </div>
+          </div>
+        </div>
+        <div id="recap-recall-card" class="recap-recall-card hidden">
+          <div class="recap-recall-header">
+            <span class="chip-badge" style="font-size:0.7rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> 15-Sec Active Recall</span>
+            <span id="recap-recall-subject" style="font-size:0.72rem; color:var(--text-muted);"></span>
+          </div>
+          <div id="recap-recall-question" class="recap-recall-question"></div>
+          <div id="recap-recall-answer" class="recap-recall-answer hidden"></div>
+          <div class="recap-recall-actions">
+            <button type="button" id="btn-recall-reveal" class="mod-btn" style="flex:1; min-height:36px; font-size:0.76rem;">Tap to Reveal Answer</button>
+            <button type="button" id="btn-recall-got-it" class="btn-primary-action hidden" style="flex:1; min-height:36px; font-size:0.76rem; padding:6px 10px;">Got It (+5 Coins)</button>
+            <button type="button" id="btn-recall-again" class="mod-btn hidden" style="min-height:36px; font-size:0.76rem; padding:6px 10px;">Review Again</button>
+            <button type="button" id="btn-recall-skip" class="mod-btn" style="min-height:36px; font-size:0.74rem; padding:6px 10px;">Skip to Break</button>
           </div>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">

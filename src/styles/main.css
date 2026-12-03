@@ -1389,10 +1389,18 @@ img {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.boss-timer-wrap {
+  flex-shrink: 0;
 }
 
 .timer-display {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: var(--text-md);
   font-weight: 800;
   color: #fff;
@@ -7302,4 +7310,176 @@ body.page-hidden .pet-speech-bubble {
 
 .daily-quest-row.is-tappable:active {
   transform: scale(0.985);
+}
+
+/* 9. Phase 6: Desk Pet Pill Placement, Subject Balance, Heatmap Today, Break Recall & Study Ghost */
+.desk-pet-pill {
+  position: static !important;
+  margin: 0 0 8px 0 !important;
+  pointer-events: none;
+}
+
+.desk-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.quick-start-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.quick-start-row .quick-start-bar {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.quick-subject-select {
+  width: auto !important;
+  min-width: 110px;
+  max-width: 138px;
+  min-height: 44px;
+  font-size: 0.78rem !important;
+  font-weight: 600;
+  padding: 6px 10px !important;
+  border-radius: 12px !important;
+}
+
+.heatmap-cell.is-today {
+  border: 1.5px solid var(--accent-primary, var(--accent));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-primary, var(--accent)) 25%, transparent);
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.heatmap-weekdays {
+  display: inline-flex;
+  gap: 14px;
+  opacity: 0.75;
+  font-family: var(--font-mono);
+}
+
+.heatmap-today-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.heatmap-today-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1.5px solid var(--accent-primary, var(--accent));
+  display: inline-block;
+}
+
+.home-subject-balance {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.subject-balance-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-input, #181E2A);
+  gap: 2px;
+}
+
+.subject-balance-seg {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.subject-balance-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.subject-balance-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.subject-balance-item i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.subject-balance-empty {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.recap-recall-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg-input, #181E2A);
+  border: 1px solid color-mix(in srgb, var(--accent-primary, var(--accent)) 30%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recap-recall-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.recap-recall-question {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.recap-recall-answer {
+  font-size: 0.76rem;
+  color: var(--accent-primary, var(--accent));
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.22);
+}
+
+.recap-recall-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.study-ghost-toggle-btn.is-active {
+  background: color-mix(in srgb, var(--accent-primary, var(--accent)) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent-primary, var(--accent)) 45%, transparent);
+  color: var(--accent-primary, var(--accent));
+}
+
+.ghost-avatar-circle {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.25));
+  border: 1.5px solid rgba(56, 189, 248, 0.5);
 }
