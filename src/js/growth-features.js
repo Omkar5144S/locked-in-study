@@ -148,7 +148,16 @@
     renderHomeSubjectBalance();
   }
 
-  const SUBJECT_COLORS = ['#22C55E', '#38BDF8', '#A855F7', '#F59E0B', '#F97316', '#94A3B8'];
+  const SUBJECT_COLORS = ['#38BDF8', '#34D399', '#FBBF24', '#A855F7', '#F97316', '#94A3B8'];
+  function getSubjectColor(name, idx) {
+    const low = String(name || '').toLowerCase();
+    if (low.includes('phys')) return '#38BDF8';
+    if (low.includes('chem')) return '#34D399';
+    if (low.includes('math')) return '#FBBF24';
+    if (low.includes('bio')) return '#2DD4BF';
+    if (low.includes('code') || low.includes('ip')) return '#C084FC';
+    return SUBJECT_COLORS[idx % SUBJECT_COLORS.length];
+  }
 
   function renderHomeSubjectBalance() {
     const box = document.getElementById('home-subject-balance');
@@ -165,11 +174,11 @@
     }
     const segs = entries.map(([name, m], idx) => {
       const pct = Math.max(4, Math.round((m / total) * 100));
-      return `<span class="subject-balance-seg" style="width:${pct}%; background:${SUBJECT_COLORS[idx % SUBJECT_COLORS.length]};" title="${name}: ${m}m (${Math.round((m / total) * 100)}%)"></span>`;
+      return `<span class="subject-balance-seg" style="width:${pct}%; background:${getSubjectColor(name, idx)};" title="${name}: ${m}m (${Math.round((m / total) * 100)}%)"></span>`;
     }).join('');
     const labels = entries.slice(0, 3).map(([name, m], idx) => {
       const pct = Math.round((m / total) * 100);
-      return `<span class="subject-balance-item"><i style="background:${SUBJECT_COLORS[idx % SUBJECT_COLORS.length]};"></i>${name} ${pct}%</span>`;
+      return `<span class="subject-balance-item"><i style="background:${getSubjectColor(name, idx)};"></i>${name} ${pct}%</span>`;
     }).join(' · ');
     box.innerHTML = `
       <div class="subject-balance-bar" aria-label="Subject focus balance">${segs}</div>

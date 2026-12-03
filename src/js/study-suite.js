@@ -99,9 +99,20 @@
         activeSubject = '';
       } else {
         if (!activeSubject || !subjects.includes(activeSubject)) activeSubject = subjects[0];
-        subjRow.innerHTML = subjects.map((s) =>
-          `<button type="button" class="filter-chip syllabus-subj-btn ${s === activeSubject ? 'active' : ''}" data-subject="${esc(s)}">${esc(s)}</button>`
-        ).join('');
+        const subjectIconName = (subj) => {
+          const low = String(subj || '').toLowerCase();
+          if (low.includes('phys')) return 'atom';
+          if (low.includes('chem')) return 'flask';
+          if (low.includes('math') || low.includes('calc') || low.includes('alg')) return 'sigma';
+          if (low.includes('bio') || low.includes('botany') || low.includes('zoology')) return 'leaf';
+          if (low.includes('code') || low.includes('cs') || low.includes('python') || low.includes('ip')) return 'monitor';
+          if (low.includes('eng') || low.includes('lang') || low.includes('lit')) return 'book-open';
+          return 'sparkles';
+        };
+        subjRow.innerHTML = subjects.map((s) => {
+          const ico = window.iconSvg ? window.iconSvg(subjectIconName(s)) : '';
+          return `<button type="button" class="filter-chip syllabus-subj-btn ${s === activeSubject ? 'active' : ''}" data-subject="${esc(s)}">${ico} ${esc(s)}</button>`;
+        }).join('');
         subjRow.querySelectorAll('.syllabus-subj-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             subjRow.querySelectorAll('.syllabus-subj-btn').forEach((b) => b.classList.remove('active'));

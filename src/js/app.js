@@ -2786,8 +2786,11 @@ document.addEventListener('DOMContentLoaded', () => {
     dark: 'obsidian',
     vibrant: 'paper',
     'midnight-rain': 'midnight',
+    'ocean-deep': 'midnight',
     'warm-lamp': 'desklamp',
+    'warm-sepia': 'desklamp',
     'matcha-zen': 'matcha',
+    'sage-forest': 'matcha',
     'cyber-glass': 'cyber',
     'nordic-frost': 'nord',
     'crimson-night': 'amoled'
