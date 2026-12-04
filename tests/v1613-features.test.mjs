@@ -40,10 +40,10 @@ test('v1.6.1.3 web and Android release versions align', () => {
   const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const gradle = read('android-twa/app/build.gradle');
   const pkg = JSON.parse(read('package.json'));
-  assert.match(html, /id="app-version-marker">v1\.6\.1\.6/);
-  assert.match(js, /const displayVer = 'v1\.6\.1\.6'/);
-  assert.match(native, /"1\.6\.1\.6"/);
-  assert.match(gradle, /versionCode 166/);
-  assert.match(gradle, /versionName "1\.6\.1\.6"/);
-  assert.equal(pkg.version, '1.6.1.6');
+  assert.match(html, /id="app-version-marker">v1\.6\.1\.7/);
+  assert.match(js, /const displayVer = 'v1\.6\.1\.7'/);
+  assert.match(native, /"1\.6\.1\.7"/);
+  assert.match(gradle, /versionCode 167/);
+  assert.match(gradle, /versionName "1\.6\.1\.7"/);
+  assert.equal(pkg.version, '1.6.1.7');
 });

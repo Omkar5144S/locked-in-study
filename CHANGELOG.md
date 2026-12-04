@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.6.1.7 — Obsidian Native UI & Android App Icons (2026-12-05)
+
+- **Three-Anchor Header**: Replace the crowded top bar with a profile and streak pill, centered LOCKED-IN brand with sync status, and a single settings gear while preserving existing action IDs.
+- **Native Settings Screen**: Present settings in a full-screen, scrollable Material-style surface with grouped cards, compact controls, and clear release actions.
+- **Android Launcher Icons**: Add an LRU-cached Android bridge that returns 64×64 PNG app icons for screen-time rows, with styled initials as the web fallback.
+- **Obsidian Palette**: Set deep obsidian, indigo accents, emerald active status, amber streaks, and subtle hairline borders.
+- **Release Alignment**: Align web and Android at `1.6.1.7` (`versionCode 167`).
+
+### Post-Release Continuous Improvement
+- Verify header spacing, avatar/streak visibility, settings navigation, and system-bar contrast on the iQOO 15 and Vivo Y33s.
+- Check launcher-icon lookup for installed and removed packages on Android 11+ and confirm the initials fallback on desktop web.
+- Review the settings screen with large text and a narrow viewport to ensure every setting and action remains reachable.
+
 ## v1.6.1.6 — Version Display, Stable Rooms & Lumi, Timeline and Native Smoothness (2026-12-05)
 
 - **Version Labels**: Normalize native version objects before rendering; footer and Settings About now show clean `v1.6.1.6` and `v1.6.1.6 (APK #166)` labels.

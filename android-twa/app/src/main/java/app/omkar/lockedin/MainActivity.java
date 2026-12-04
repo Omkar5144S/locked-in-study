@@ -16,6 +16,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -50,6 +52,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
@@ -58,6 +61,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,6 +75,12 @@ import java.util.Map;
 public class MainActivity extends Activity {
     private static final String DEFAULT_LAUNCH_URL = "https://localhost/locked-in-study/index.html";
     private static final int REQ_MEDIA_PERMS = 4001;
+    private static final int APP_ICON_CACHE_LIMIT = 96;
+    private final Map<String, String> appIconCache = new LinkedHashMap<String, String>(32, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > APP_ICON_CACHE_LIMIT;
+        }
+    };
     private static final int REQ_FILE_CHOOSER = 4002;
 
     private WebView webView;
@@ -458,7 +468,7 @@ public class MainActivity extends Activity {
             state.put("isNativeShell", true);
             state.put("packageName", getPackageName());
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.6");
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.7");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? pi.getLongVersionCode()
                     : pi.versionCode;
@@ -539,11 +549,34 @@ public class MainActivity extends Activity {
 
     private final class LockedInNativeBridge {
         @JavascriptInterface
+        public String getAppIconBase64(String packageName) {
+            if (packageName == null || packageName.trim().isEmpty()) return "";
+            synchronized (appIconCache) {
+                String cached = appIconCache.get(packageName);
+                if (cached != null) return cached;
+            }
+            try {
+                Drawable icon = getPackageManager().getApplicationIcon(packageName);
+                Bitmap bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(bitmap);
+                icon.setBounds(0, 0, 64, 64);
+                icon.draw(canvas);
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes);
+                bitmap.recycle();
+                String result = "data:image/png;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+                synchronized (appIconCache) { appIconCache.put(packageName, result); }
+                return result;
+            } catch (Exception ignored) {
+                return "";
+            }
+        }
+        @JavascriptInterface
         public String getAppVersion() {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.6");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.7");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -551,7 +584,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.6.1.6\",\"versionCode\":166,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.6.1.7\",\"versionCode\":167,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 

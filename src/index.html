@@ -173,6 +173,9 @@
 
   <!-- App Header -->
   <header class="app-header">
+    <button type="button" id="btn-header-profile" class="header-profile-anchor" aria-label="Open profile and sign in"><span class="header-profile-avatar" id="header-profile-initial">S</span><span class="header-profile-streak">🔥 <span id="header-profile-streak-count">1</span></span></button>
+    <div class="header-brand-anchor"><h2>LOCKED-IN</h2><span class="header-sync-dot" title="Sync and shield status" aria-label="Sync and shield status"></span></div>
+    <button type="button" id="btn-header-settings" class="header-settings-anchor" aria-label="Settings" title="Settings"><svg class="li-icon" aria-hidden="true"><use href="#icon-settings"/></svg></button>
     <div class="logo-area">
       <span class="logo-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg></span>
       <div>
@@ -790,7 +793,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.6.1.6</span>
+        <span id="app-version-marker">v1.6.1.7</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -1198,7 +1201,7 @@
     <div class="modal-window" role="dialog" aria-modal="true">
       <div class="modal-header">
         <h3 id="settings-modal-title" style="user-select:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-settings"/></svg> Settings</h3>
-        <button id="btn-close-admin" class="drawer-close-btn" aria-label="Close">&times;</button>
+        <button id="btn-close-admin" class="drawer-close-btn" aria-label="Back to app">←</button>
       </div>
 
       <div class="modal-body">
@@ -1507,14 +1510,14 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.6 (APK #166)</span> · Built <span id="about-build-date">2026-12-05</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.7 (APK #167)</span> · Built <span id="about-build-date">2026-12-05</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" id="btn-check-app-updates" class="btn-primary-action" style="font-size:0.76rem; padding:6px 12px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Check for Updates</button>
                 <button type="button" id="btn-replay-welcome-setup" class="mod-btn" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Replay Welcome Setup</button>
-                <a href="https://github.com/Omkar5144S/locked-in-study/releases" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Changelog</a>
+                <a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CHANGELOG.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Changelog</a>
                 <a href="https://github.com/Omkar5144S/locked-in-study/issues/new?template=bug_report.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-alert-triangle"/></svg> Report a Bug</a>
                 <a href="https://github.com/Omkar5144S/locked-in-study/discussions" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-lightbulb"/></svg> Feature Request</a>
               </div>

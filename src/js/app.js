@@ -604,6 +604,57 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Three-anchor header proxies retain the established profile and settings actions.
+  document.getElementById('btn-header-profile')?.addEventListener('click', () => {
+    const profileInitial = document.getElementById('header-profile-initial');
+    const existingInitial = document.getElementById('header-avatar-initial');
+    const streakCount = document.getElementById('home-streak-count');
+    if (profileInitial && existingInitial) {
+      const avatarImage = existingInitial.querySelector('img');
+      if (avatarImage) profileInitial.replaceChildren(avatarImage.cloneNode(true));
+      else profileInitial.textContent = existingInitial.textContent || 'S';
+    }
+    const streakTarget = document.getElementById('header-profile-streak-count');
+    if (streakTarget && streakCount) streakTarget.textContent = streakCount.textContent || '1';
+    document.getElementById('btn-google-auth')?.click();
+  });
+  document.getElementById('btn-header-settings')?.addEventListener('click', () => {
+    document.getElementById('btn-open-settings')?.click();
+  });
+  const headerStreakObserver = new MutationObserver(() => {
+    const source = document.getElementById('home-streak-count');
+    const target = document.getElementById('header-profile-streak-count');
+    if (source && target) target.textContent = source.textContent || '1';
+  });
+  const homeStreakCount = document.getElementById('home-streak-count');
+  if (homeStreakCount) headerStreakObserver.observe(homeStreakCount, { childList: true, characterData: true, subtree: true });
+  const profileAvatarSource = document.getElementById('header-avatar-initial');
+  const headerAvatar = document.getElementById('header-profile-initial');
+  const syncHeaderAvatar = () => {
+    if (!profileAvatarSource || !headerAvatar) return;
+    const image = profileAvatarSource.querySelector('img');
+    if (image) headerAvatar.replaceChildren(image.cloneNode(true));
+    else headerAvatar.textContent = profileAvatarSource.textContent || 'S';
+  };
+  if (profileAvatarSource && headerAvatar) {
+    syncHeaderAvatar();
+    new MutationObserver(syncHeaderAvatar).observe(profileAvatarSource, { childList: true, characterData: true, subtree: true });
+  }
+  const syncDot = document.querySelector('.header-sync-dot');
+  const offlineStatus = document.getElementById('offline-header-badge');
+  const updateSyncDot = () => {
+    const offline = offlineStatus && !offlineStatus.classList.contains('hidden');
+    if (syncDot) {
+      syncDot.style.background = offline ? '#F59E0B' : '#22C55E';
+      syncDot.style.boxShadow = offline ? '0 0 10px rgba(245,158,11,.6)' : '0 0 10px rgba(34,197,94,.65)';
+      syncDot.title = offline ? 'Offline: local data is safe and will sync later' : 'Sync and shield active';
+    }
+  };
+  if (offlineStatus) {
+    updateSyncDot();
+    new MutationObserver(updateSyncDot).observe(offlineStatus, { attributes: true, attributeFilter: ['class'] });
+  }
+
   // Header "More (⋯)" Dropdown Toggle
   const headerMoreBtn = document.getElementById('btn-header-more');
   const headerMoreDrop = document.getElementById('header-more-dropdown');
@@ -629,11 +680,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
     // Native bridges may return an object; keep the visible release label canonical.
-    const displayVer = 'v1.6.1.6';
+    const displayVer = 'v1.6.1.7';
     const vMarker = document.getElementById('app-version-marker');
     const vAbout = document.getElementById('about-version-text');
     if (vMarker) vMarker.textContent = displayVer;
-    if (vAbout) vAbout.textContent = 'v1.6.1.6 (APK #166)';
+    if (vAbout) vAbout.textContent = 'v1.6.1.7 (APK #167)';
 
     const quickSubjSel = document.getElementById('quick-start-subject-select');
     const deskSubjSel = document.getElementById('desk-subject-select');
@@ -2791,7 +2842,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nativeVer = native.getNativeAppVersion?.();
     if (nativeVer && nativeVer.versionName) {
       const verEl = document.getElementById('about-version-text');
-      if (verEl) verEl.textContent = `v1.6.1.6 (APK #166)`;
+      if (verEl) verEl.textContent = `v1.6.1.7 (APK #167)`;
     }
 
     const renderAllowlistUI = () => {

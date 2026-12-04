@@ -395,6 +395,14 @@
       return api.getNativeAppVersion();
     },
 
+    getAppIconBase64(packageName) {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.getAppIconBase64 === 'function') {
+        try { return bridge.getAppIconBase64(String(packageName || '')) || ''; } catch (e) {}
+      }
+      return '';
+    },
+
     getDailyUsageStats(days = 1) {
       const bridge = getRawNativeBridge();
       if (bridge && typeof bridge.getDailyUsageStats === 'function') {

@@ -622,7 +622,7 @@ function initCalendarAndWellbeing() {
 
       row.innerHTML = `
         <div class="dw-app-left">
-          <span class="dw-app-avatar cat-${item.category}">${initial}</span>
+          <span class="dw-app-avatar cat-${item.category}"><span class="dw-app-initial">${initial}</span><img class="dw-app-icon hidden" alt="" aria-hidden="true"></span>
           <div class="dw-app-meta">
             <span class="dw-app-name"></span>
             <span class="dw-app-cat">${catLabel}</span>
@@ -634,6 +634,13 @@ function initCalendarAndWellbeing() {
         </div>
       `;
       row.querySelector('.dw-app-name').textContent = item.appName;
+      const iconSrc = native.getAppIconBase64?.(item.packageName);
+      const iconEl = row.querySelector('.dw-app-icon');
+      if (iconSrc && iconEl) {
+        iconEl.onload = () => { iconEl.classList.remove('hidden'); row.querySelector('.dw-app-initial')?.classList.add('hidden'); };
+        iconEl.onerror = () => { iconEl.removeAttribute('src'); };
+        iconEl.src = iconSrc;
+      }
       const toggleBtn = row.querySelector('.dw-toggle-btn');
       if (toggleBtn) {
         toggleBtn.addEventListener('click', () => {
