@@ -5,12 +5,16 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.app.admin.DevicePolicyManager;
+import android.app.usage.UsageStats;
+import android.app.usage.UsageStatsManager;
 import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -40,13 +44,21 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Standalone native Android WebView shell for LOCKED-IN Study.
@@ -101,9 +113,15 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
-        webView.addJavascriptInterface(new LockedInNativeBridge(), "LockedInNative");
+        webView.addJavascriptInterface(new LockedInNativeBridge(), "LockedInAndroid");
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                injectNativeBridgeState(view);
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request != null ? request.getUrl() : null;
@@ -392,15 +410,74 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.resumeTimers();
             webView.onResume();
-            webView.post(() -> {
-                if (webView != null) {
-                    webView.evaluateJavascript(
-                            "window.dispatchEvent(new Event('lockedin:native-sync'));",
-                            null);
-                }
-            });
+            webView.post(() -> injectNativeBridgeState(webView));
         }
         if (oauthPopupWebView != null) oauthPopupWebView.onResume();
+    }
+
+    private JSONObject buildNativeStateJson() {
+        JSONObject state = new JSONObject();
+        try {
+            state.put("isNativeShell", true);
+            state.put("packageName", getPackageName());
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.0");
+            long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? pi.getLongVersionCode()
+                    : pi.versionCode;
+            state.put("versionCode", code);
+
+            JSONObject perms = new JSONObject();
+            perms.put("usageAccess", FocusMonitorService.hasUsageStatsPermission(this));
+            perms.put("overlay", Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this));
+            perms.put("accessibility", FocusAccessibilityService.isServiceEnabled(this));
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName admin = new ComponentName(this, FocusDeviceAdminReceiver.class);
+            perms.put("deviceAdmin", dpm != null && dpm.isAdminActive(admin));
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            boolean notifOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.N || nm == null || nm.areNotificationsEnabled();
+            perms.put("notifications", notifOk);
+            perms.put("battery", FocusBridgeActivity.isIgnoringBatteryOptimizations(this));
+            state.put("permissions", perms);
+
+            JSONObject shield = new JSONObject();
+            shield.put("blockShorts", FocusConfigStore.isBlockShorts(this));
+            shield.put("youtubeStudyOnly", FocusConfigStore.isYoutubeStudyOnly(this));
+            shield.put("silentShortsAutoBack", FocusConfigStore.isSilentShortsAutoBack(this));
+            shield.put("blockAdultSites", FocusConfigStore.isBlockAdultSites(this));
+            state.put("shieldPrefs", shield);
+        } catch (Exception ignored) {}
+        return state;
+    }
+
+    private void injectNativeBridgeState(WebView view) {
+        if (view == null) return;
+        String json = buildNativeStateJson().toString();
+        String js = "window.__LOCKEDIN_APP_CONTEXT__=true;"
+                + "window.__LOCKEDIN_NATIVE_STATE__=" + json + ";"
+                + "window.dispatchEvent(new CustomEvent('lockedin:native-sync',{detail:window.__LOCKEDIN_NATIVE_STATE__}));";
+        view.evaluateJavascript(js, null);
+    }
+
+    private String resolveFriendlyAppName(String pkg) {
+        if (pkg == null || pkg.trim().isEmpty()) return "";
+        String clean = pkg.trim();
+        if ("app.omkar.lockedin".equals(clean)) return "LOCKED-IN";
+        if ("com.android.permissioncontroller".equals(clean)
+                || "com.google.android.permissioncontroller".equals(clean)) {
+            return "Permissions";
+        }
+        try {
+            PackageManager pm = getPackageManager();
+            ApplicationInfo ai = pm.getApplicationInfo(clean, 0);
+            CharSequence label = pm.getApplicationLabel(ai);
+            if (label != null && label.length() > 0) {
+                return label.toString().trim();
+            }
+        } catch (Exception ignored) {}
+        int dot = clean.lastIndexOf('.');
+        String tail = dot >= 0 && dot < clean.length() - 1 ? clean.substring(dot + 1) : clean;
+        return tail.isEmpty() ? clean : Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
     }
 
     @Override
@@ -429,7 +506,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.9");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.0");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -437,7 +514,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.5.9\",\"versionCode\":159,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.6.0\",\"versionCode\":160,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 
@@ -651,6 +728,101 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void startAppUpdateDownload() {
             GitHubReleaseUpdater.startPendingDownload(MainActivity.this, webView);
+        }
+
+        @JavascriptInterface
+        public String getAppLabel(String packageName) {
+            return resolveFriendlyAppName(packageName);
+        }
+
+        @JavascriptInterface
+        public String getAppLabelsJson(String packagesJson) {
+            JSONObject out = new JSONObject();
+            try {
+                JSONArray arr = new JSONArray(packagesJson != null ? packagesJson : "[]");
+                for (int i = 0; i < arr.length(); i++) {
+                    String pkg = arr.optString(i, "").trim();
+                    if (!pkg.isEmpty()) {
+                        out.put(pkg, resolveFriendlyAppName(pkg));
+                    }
+                }
+            } catch (Exception ignored) {}
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public String getDailyUsageStats(int days) {
+            JSONObject result = new JSONObject();
+            boolean granted = FocusMonitorService.hasUsageStatsPermission(MainActivity.this);
+            try {
+                result.put("granted", granted);
+                result.put("date", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
+                JSONArray appsArr = new JSONArray();
+                if (!granted) {
+                    result.put("totalMinutes", 0);
+                    result.put("apps", appsArr);
+                    return result.toString();
+                }
+
+                UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+                if (usm == null) {
+                    result.put("totalMinutes", 0);
+                    result.put("apps", appsArr);
+                    return result.toString();
+                }
+
+                Calendar cal = Calendar.getInstance();
+                long endMs = cal.getTimeInMillis();
+                int spanDays = Math.max(1, Math.min(7, days));
+                if (spanDays > 1) {
+                    cal.add(Calendar.DAY_OF_YEAR, -(spanDays - 1));
+                }
+                cal.set(Calendar.HOUR_OF_DAY, 0);
+                cal.set(Calendar.MINUTE, 0);
+                cal.set(Calendar.SECOND, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                long startMs = cal.getTimeInMillis();
+
+                List<UsageStats> stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startMs, endMs);
+                Map<String, Long> totals = new HashMap<>();
+                if (stats != null) {
+                    for (UsageStats u : stats) {
+                        if (u == null || u.getPackageName() == null) continue;
+                        long fg = u.getTotalTimeInForeground();
+                        if (fg < 30000L) continue;
+                        String pkg = u.getPackageName();
+                        Long prev = totals.get(pkg);
+                        totals.put(pkg, (prev != null ? prev : 0L) + fg);
+                    }
+                }
+
+                List<Map.Entry<String, Long>> sorted = new ArrayList<>(totals.entrySet());
+                Collections.sort(sorted, (a, b) -> Long.compare(b.getValue(), a.getValue()));
+
+                int totalMins = 0;
+                int limit = Math.min(sorted.size(), 25);
+                for (int i = 0; i < limit; i++) {
+                    Map.Entry<String, Long> entry = sorted.get(i);
+                    String pkg = entry.getKey();
+                    int mins = (int) Math.round(entry.getValue() / 60000.0);
+                    if (mins <= 0) continue;
+                    totalMins += mins;
+                    JSONObject item = new JSONObject();
+                    item.put("packageName", pkg);
+                    item.put("appName", resolveFriendlyAppName(pkg));
+                    item.put("minutes", mins);
+                    appsArr.put(item);
+                }
+                result.put("totalMinutes", totalMins);
+                result.put("apps", appsArr);
+            } catch (Exception e) {
+                try {
+                    result.put("granted", granted);
+                    result.put("totalMinutes", 0);
+                    result.put("apps", new JSONArray());
+                } catch (Exception ignored) {}
+            }
+            return result.toString();
         }
     }
 }

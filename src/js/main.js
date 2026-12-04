@@ -21,6 +21,7 @@ import './webrtc-room.js';
 import './trigger-engine.js';
 import './native-focus-bridge.js';
 import './app.js';
+import './calendar-wellbeing.js';
 
 // Lazy-loaded feature chunks with error boundaries (code-split by Vite)
 function safeImport(loader, featureName) {

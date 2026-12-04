@@ -42,7 +42,9 @@
           mq('(display-mode: fullscreen)').matches ||
           mq('(display-mode: minimal-ui)').matches)) ||
           navigator.standalone === true ||
+          Boolean(window.LockedInAndroid) ||
           Boolean(window.LockedInNative) ||
+          Boolean(window.__LOCKEDIN_NATIVE_STATE__ && window.__LOCKEDIN_NATIVE_STATE__.isNativeShell) ||
           /app\.omkar\.lockedin/i.test(navigator.userAgent || '');
         if (installed) document.documentElement.classList.add('app-context');
         window.__LOCKEDIN_APP_CONTEXT__ = !!installed;
@@ -218,6 +220,11 @@
         <span id="user-streak-badge" class="chip-badge" style="display:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1 Day</span>
       </div>
 
+      <!-- Top-bar Calendar & Digital Wellbeing quick-open button -->
+      <button type="button" id="btn-open-calendar-wellbeing" class="btn-icon-label btn-calendar-quick" title="Study Calendar &amp; Phone Usage">
+        <span><svg class="li-icon" aria-hidden="true"><use href="#icon-calendar"/></svg> <span class="calendar-btn-label">Calendar</span></span>
+      </button>
+
       <!-- Google Auth Button & Verified Profile Chip -->
       <button type="button" id="btn-google-auth" class="btn-icon-label btn-auth" title="Sign in with Google to sync stats & verified badge">
         <span id="auth-btn-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg></span> <span id="auth-btn-label">Sign in</span>
@@ -389,8 +396,8 @@
         <select id="quick-start-subject-select" class="form-input quick-subject-select" aria-label="Active study subject">
           <option value="Physics">Physics</option>
           <option value="Chemistry">Chemistry</option>
-          <option value="Mathematics">Mathematics</option>
-          <option value="IP / Coding">IP / Coding</option>
+          <option value="Mathematics">Maths</option>
+          <option value="IP / Other">IP / Other</option>
           <option value="English">English</option>
           <option value="General" selected>General</option>
         </select>
@@ -463,6 +470,66 @@
         </div>
         <div id="home-subject-balance" class="home-subject-balance"></div>
       </div>
+
+      <!-- Calendar & Digital Wellbeing Screen-Time Tracker -->
+      <section id="calendar-wellbeing-section" class="growth-card cw-card" aria-label="Study Calendar and Phone Usage">
+        <div class="cw-header">
+          <div class="cw-tabs" role="tablist" aria-label="Calendar and Phone Usage">
+            <button type="button" id="tab-cw-calendar" class="cw-tab is-active" role="tab" aria-selected="true" aria-controls="panel-cw-calendar">📅 Study Calendar</button>
+            <button type="button" id="tab-cw-wellbeing" class="cw-tab" role="tab" aria-selected="false" aria-controls="panel-cw-wellbeing">📱 Phone Usage</button>
+          </div>
+        </div>
+
+        <!-- Monthly Study Calendar Panel -->
+        <div id="panel-cw-calendar" class="cw-panel" role="tabpanel" aria-labelledby="tab-cw-calendar">
+          <div class="cal-nav-row">
+            <button type="button" id="btn-cal-prev" class="mod-btn cal-nav-btn" aria-label="Previous month">‹ Prev</button>
+            <strong id="cal-month-label" class="cal-month-label">December 2026</strong>
+            <button type="button" id="btn-cal-next" class="mod-btn cal-nav-btn" aria-label="Next month">Next ›</button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+          <div id="cal-month-grid" class="cal-month-grid" role="grid" aria-label="Monthly study calendar"></div>
+          <div id="cal-day-breakdown" class="cal-day-breakdown hidden">
+            <div class="cal-breakdown-head">
+              <div>
+                <strong id="cal-selected-date-label">Today</strong>
+                <span id="cal-selected-streak-tag" class="cal-streak-tag hidden">🔥 Streak Day</span>
+              </div>
+              <span id="cal-selected-total-mins" class="study-stamp-total">0m</span>
+            </div>
+            <div id="cal-selected-subjects" class="study-stamp-subjects"></div>
+            <div id="cal-selected-tasks" class="cal-selected-tasks"></div>
+            <button type="button" id="btn-cal-share-receipt" class="btn-primary-action study-stamp-share-btn">Share 9:16 Receipt</button>
+          </div>
+        </div>
+
+        <!-- Digital Wellbeing Screen-Time Panel -->
+        <div id="panel-cw-wellbeing" class="cw-panel hidden" role="tabpanel" aria-labelledby="tab-cw-wellbeing">
+          <div class="dw-top-row">
+            <div>
+              <strong class="dw-title">Today's Screen Time</strong>
+              <div id="dw-summary-subtitle" class="dw-subtitle">Productive vs. Distracting apps</div>
+            </div>
+            <div class="dw-actions">
+              <button type="button" id="btn-dw-grant-usage" class="mod-btn dw-grant-btn hidden">Grant Access</button>
+              <button type="button" id="btn-dw-refresh" class="mod-btn" title="Refresh phone usage">↻ Refresh</button>
+            </div>
+          </div>
+          <div id="dw-usage-bar" class="dw-usage-bar" aria-label="Daily usage breakdown">
+            <div id="dw-bar-study" class="dw-bar-seg dw-seg-study" style="width:0%"></div>
+            <div id="dw-bar-distracting" class="dw-bar-seg dw-seg-distracting" style="width:0%"></div>
+            <div id="dw-bar-other" class="dw-bar-seg dw-seg-other" style="width:0%"></div>
+          </div>
+          <div class="dw-legend">
+            <span><i class="dw-dot dw-seg-study"></i>Study <b id="dw-study-mins">0m</b></span>
+            <span><i class="dw-dot dw-seg-distracting"></i>Distracting <b id="dw-distracting-mins">0m</b></span>
+            <span><i class="dw-dot dw-seg-other"></i>Other <b id="dw-other-mins">0m</b></span>
+          </div>
+          <div id="dw-apps-list" class="dw-apps-list"></div>
+        </div>
+      </section>
 
       <!-- Today's Focus Quests (Daily 3-Step Micro-Quests) -->
       <div id="daily-quests-card" class="growth-card daily-quests-card" aria-label="Today's Focus Quests">
@@ -578,7 +645,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.5.9</span>
+        <span id="app-version-marker">v1.6.0</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -1254,7 +1321,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.9</span> · Built <span id="about-build-date">2026-12-04</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.0</span> · Built <span id="about-build-date">2026-12-04</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>

@@ -221,8 +221,9 @@
   function saveAllowedChannels(list) {
     const clean = Array.from(new Set((Array.isArray(list) ? list : []).map(x => String(x || '').trim()).filter(Boolean)));
     try { localStorage.setItem(ALLOWED_CHANNELS_KEY, JSON.stringify(clean)); } catch (e) {}
-    if (nativeBridge && typeof nativeBridge.setAllowedChannels === 'function') {
-      try { nativeBridge.setAllowedChannels(JSON.stringify(clean)); } catch (e) {}
+    const bridge = getRawNativeBridge();
+    if (bridge && typeof bridge.setAllowedChannels === 'function') {
+      try { bridge.setAllowedChannels(JSON.stringify(clean)); } catch (e) {}
     }
     return clean;
   }
@@ -247,21 +248,54 @@
     const prefs = getShieldPrefs();
     prefs[key] = !!val;
     try { localStorage.setItem(SHIELD_PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
-    if (key === 'youtubeStudyOnly' && nativeBridge && typeof nativeBridge.setYoutubeStudyOnly === 'function') {
-      try { nativeBridge.setYoutubeStudyOnly(!!val); } catch (e) {}
-    } else if (key === 'blockShorts' && nativeBridge && typeof nativeBridge.setBlockShorts === 'function') {
-      try { nativeBridge.setBlockShorts(!!val); } catch (e) {}
-    } else if (key === 'silentShortsAutoBack' && nativeBridge && typeof nativeBridge.setSilentShortsAutoBack === 'function') {
-      try { nativeBridge.setSilentShortsAutoBack(!!val); } catch (e) {}
+    const bridge = getRawNativeBridge();
+    if (key === 'youtubeStudyOnly' && bridge && typeof bridge.setYoutubeStudyOnly === 'function') {
+      try { bridge.setYoutubeStudyOnly(!!val); } catch (e) {}
+    } else if (key === 'blockShorts' && bridge && typeof bridge.setBlockShorts === 'function') {
+      try { bridge.setBlockShorts(!!val); } catch (e) {}
+    } else if (key === 'silentShortsAutoBack' && bridge && typeof bridge.setSilentShortsAutoBack === 'function') {
+      try { bridge.setSilentShortsAutoBack(!!val); } catch (e) {}
     }
     return prefs;
   }
 
-  const nativeBridge = (typeof window !== 'undefined'
-    && window.LockedInNative
-    && typeof window.LockedInNative.syncFocusState === 'function')
-    ? window.LockedInNative
-    : null;
+  function getRawNativeBridge() {
+    if (typeof window === 'undefined') return null;
+    if (window.LockedInAndroid && typeof window.LockedInAndroid.syncFocusState === 'function') {
+      return window.LockedInAndroid;
+    }
+    if (window.LockedInNative
+      && window.LockedInNative !== api
+      && typeof window.LockedInNative.syncFocusState === 'function') {
+      return window.LockedInNative;
+    }
+    return null;
+  }
+
+  const nativeBridge = getRawNativeBridge();
+  const USAGE_CATEGORIES_KEY = 'lockedin_usage_app_categories';
+
+  function getUsageCategoryOverrides() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(USAGE_CATEGORIES_KEY) || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function setUsageCategoryOverride(pkg, category) {
+    const cleanPkg = String(pkg || '').trim();
+    if (!cleanPkg) return getUsageCategoryOverrides();
+    const map = getUsageCategoryOverrides();
+    if (category === 'study' || category === 'distracting' || category === 'other') {
+      map[cleanPkg] = category;
+    } else {
+      delete map[cleanPkg];
+    }
+    try { localStorage.setItem(USAGE_CATEGORIES_KEY, JSON.stringify(map)); } catch (e) {}
+    return map;
+  }
 
   const api = {
     OWN_PACKAGE,
@@ -269,7 +303,7 @@
     PRESETS,
     isAndroid: isAndroidDevice,
     isNativeShell() {
-      return !!nativeBridge;
+      return !!(getRawNativeBridge() || window.__LOCKEDIN_NATIVE_STATE__?.isNativeShell);
     },
     isProtectedPackage,
     isGuardEnabled,
@@ -278,25 +312,63 @@
     setStrictWebShameEnabled,
     getAllowlist,
     getAllowlistLabels,
-    getFriendlyAppName,
+    getFriendlyAppName(pkg) {
+      const bridge = getRawNativeBridge();
+      const labels = getAllowlistLabels();
+      if (labels[pkg]) return labels[pkg];
+      if (bridge && typeof bridge.getAppLabel === 'function') {
+        try {
+          const resolved = String(bridge.getAppLabel(String(pkg || '')) || '').trim();
+          if (resolved) {
+            saveAllowlistLabels({ [pkg]: resolved });
+            return resolved;
+          }
+        } catch (e) {}
+      }
+      return getFriendlyAppName(pkg);
+    },
+    resolveAllowlistLabels() {
+      const bridge = getRawNativeBridge();
+      const list = getAllowlist();
+      if (bridge && typeof bridge.getAppLabelsJson === 'function') {
+        try {
+          const parsed = JSON.parse(bridge.getAppLabelsJson(JSON.stringify(list)) || '{}');
+          if (parsed && typeof parsed === 'object') {
+            saveAllowlistLabels(parsed);
+            return parsed;
+          }
+        } catch (e) {}
+      }
+      return getAllowlistLabels();
+    },
     getConfirmedPerms,
     setConfirmedPerm,
     getAllowedChannels,
     saveAllowedChannels,
-    getShieldPrefs,
+    getShieldPrefs() {
+      const base = getShieldPrefs();
+      const injected = typeof window !== 'undefined' ? window.__LOCKEDIN_NATIVE_STATE__?.shieldPrefs : null;
+      if (injected && typeof injected === 'object' && !localStorage.getItem(SHIELD_PREFS_KEY)) {
+        return { ...base, ...injected };
+      }
+      return base;
+    },
     setShieldPref,
 
     getNativePermissionStatuses() {
-      if (nativeBridge && typeof nativeBridge.getPermissionStatuses === 'function') {
-        try { return JSON.parse(nativeBridge.getPermissionStatuses()); } catch (e) {}
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.getPermissionStatuses === 'function') {
+        try { return JSON.parse(bridge.getPermissionStatuses()); } catch (e) {}
       }
-      return null;
+      const injected = typeof window !== 'undefined' ? window.__LOCKEDIN_NATIVE_STATE__?.permissions : null;
+      return injected && typeof injected === 'object' ? injected : null;
     },
 
     openNativeSystemSettings(screen) {
-      if (nativeBridge && typeof nativeBridge.openSystemSettings === 'function') {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.openSystemSettings === 'function') {
         try {
-          nativeBridge.openSystemSettings(String(screen || ''));
+          bridge.openSystemSettings(String(screen || ''));
           return true;
         } catch (e) {}
       }
@@ -304,16 +376,41 @@
     },
 
     getNativeAppVersion() {
-      if (nativeBridge && typeof nativeBridge.getAppVersion === 'function') {
-        try { return JSON.parse(nativeBridge.getAppVersion()); } catch (e) {}
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.getAppVersion === 'function') {
+        try { return JSON.parse(bridge.getAppVersion()); } catch (e) {}
+      }
+      const injected = typeof window !== 'undefined' ? window.__LOCKEDIN_NATIVE_STATE__ : null;
+      if (injected && injected.versionName) {
+        return {
+          versionName: injected.versionName,
+          versionCode: injected.versionCode,
+          packageName: injected.packageName || OWN_PACKAGE
+        };
       }
       return null;
     },
 
+    getAppVersion() {
+      return api.getNativeAppVersion();
+    },
+
+    getDailyUsageStats(days = 1) {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.getDailyUsageStats === 'function') {
+        try { return JSON.parse(bridge.getDailyUsageStats(Math.max(1, Math.min(7, Number(days) || 1)))); } catch (e) {}
+      }
+      return null;
+    },
+
+    getUsageCategoryOverrides,
+    setUsageCategoryOverride,
+
     checkForAppUpdate() {
-      if (nativeBridge && typeof nativeBridge.checkForAppUpdate === 'function') {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.checkForAppUpdate === 'function') {
         try {
-          nativeBridge.checkForAppUpdate();
+          bridge.checkForAppUpdate();
           return true;
         } catch (e) {}
       }
@@ -321,9 +418,10 @@
     },
 
     startAppUpdateDownload() {
-      if (nativeBridge && typeof nativeBridge.startAppUpdateDownload === 'function') {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.startAppUpdateDownload === 'function') {
         try {
-          nativeBridge.startAppUpdateDownload();
+          bridge.startAppUpdateDownload();
           return true;
         } catch (e) {}
       }
@@ -331,9 +429,10 @@
     },
 
     setSystemBarTheme(hexColor, isLight) {
-      if (nativeBridge && typeof nativeBridge.setSystemBarTheme === 'function') {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.setSystemBarTheme === 'function') {
         try {
-          nativeBridge.setSystemBarTheme(String(hexColor || '#090B10'), !!isLight);
+          bridge.setSystemBarTheme(String(hexColor || '#090B10'), !!isLight);
           return true;
         } catch (e) {}
       }
@@ -341,9 +440,10 @@
     },
 
     setKeepScreenOn(keepOn) {
-      if (nativeBridge && typeof nativeBridge.setKeepScreenOn === 'function') {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.setKeepScreenOn === 'function') {
         try {
-          nativeBridge.setKeepScreenOn(!!keepOn);
+          bridge.setKeepScreenOn(!!keepOn);
           return true;
         } catch (e) {}
       }
@@ -351,9 +451,10 @@
     },
 
     saveAndShareReceipt(base64Png, mode = 'both') {
-      if (nativeBridge && typeof nativeBridge.saveAndShareReceipt === 'function') {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.saveAndShareReceipt === 'function') {
         try {
-          return !!nativeBridge.saveAndShareReceipt(String(base64Png || ''), String(mode || 'both'));
+          return !!bridge.saveAndShareReceipt(String(base64Png || ''), String(mode || 'both'));
         } catch (e) {}
       }
       return false;
@@ -372,12 +473,13 @@
       const channels = getAllowedChannels();
       writeLocalState({ isFocusing: true, minutes, seconds, allowlist, startedAt: Date.now() });
 
-      if (nativeBridge && typeof nativeBridge.syncFocusState === 'function') {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.syncFocusState === 'function') {
         try {
-          if (typeof nativeBridge.setYoutubeStudyOnly === 'function') {
-            nativeBridge.setYoutubeStudyOnly(!!shield.youtubeStudyOnly);
+          if (typeof bridge.setYoutubeStudyOnly === 'function') {
+            bridge.setYoutubeStudyOnly(!!shield.youtubeStudyOnly);
           }
-          nativeBridge.syncFocusState(
+          bridge.syncFocusState(
             true,
             seconds,
             JSON.stringify(allowlist),
@@ -400,9 +502,10 @@
       writeLocalState({ ...cur, isFocusing: false });
       const shield = getShieldPrefs();
 
-      if (nativeBridge && typeof nativeBridge.syncFocusState === 'function') {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.syncFocusState === 'function') {
         try {
-          nativeBridge.syncFocusState(
+          bridge.syncFocusState(
             false,
             0,
             JSON.stringify(getAllowlist()),

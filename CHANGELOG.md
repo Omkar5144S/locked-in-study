@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.0 — Stable Floating Lumi, True Native Accessibility Sync, Calendar & Digital Wellbeing Analytics (2026-12-04)
+
+- **Floating Lumi ("Luna") Stability**: Decoupled SVG bobbing animation from pointer-drag & active press transforms to eliminate bottom-right corner jitter, clamped drag coordinates within viewport safe-area insets, and docked Lumi safely above `.timer-dock` in Study Rooms.
+- **True Native Android Bridge (`LockedInAndroid`)**: Registered `@JavascriptInterface` as `LockedInAndroid` before `webView.loadUrl(...)` in `MainActivity.java`, injected synchronous `window.__LOCKEDIN_NATIVE_STATE__` on `onPageStarted` and `onResume`, and resolved human-readable app labels via `PackageManager.getApplicationLabel()`.
+- **Typography & Mobile `< 400px` Polish**: Added `Inter` + tabular numeral (`tabular-nums`) alignment across timers, counters, and badges; refined the `🔥 Day X` header pill, subject selector, Subject Balance donut ring, and Study Room participant cards.
+- **Interactive Study Calendar & Digital Wellbeing**: Added a dedicated Home **Calendar & Phone Usage** section with a top-bar quick-open button, full monthly Study Stamps calendar with tap-any-date breakdown & 1-tap `Share 9:16 Receipt`, and live `UsageStatsManager` screen-time analytics (Productive Study vs. Distracting vs. Other) with 1-tap `Block App` / `Mark as Study App` toggles.
+- **Release Alignment**: Aligned web and Android versions at `1.6.0` (`versionCode 160`).
+
+### Post-Release Continuous Improvement
+- Monitor APK startup bridge telemetry and expand per-day task completion history in the Study Calendar breakdown.
+- Add weekly Digital Wellbeing trend comparisons and automated focus-score badges.
+
 ## v1.5.9 — Room Layout Fixes, In-Place YouTube Shield & Handle Detection (2026-12-04)
 
 - Keep Lumi clear of room controls, allow vertical edge dragging, space the timer ring from desk selectors, and make the screen-share dock control fit narrow phones.

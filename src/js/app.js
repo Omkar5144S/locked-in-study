@@ -628,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.9');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.0');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -2757,11 +2757,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.getElementById('btn-grant-usage')?.addEventListener('click', () => {
-      native.openAndroidPermissions('usage');
+      if (!native.openNativeSystemSettings?.('usage')) {
+        native.openAndroidPermissions('usage');
+      }
       showToast('Opening Android Usage Access settings...');
     });
     document.getElementById('btn-grant-overlay')?.addEventListener('click', () => {
-      native.openAndroidPermissions('overlay');
+      if (!native.openNativeSystemSettings?.('overlay')) {
+        native.openAndroidPermissions('overlay');
+      }
       showToast('Opening Display over other apps settings...');
     });
     document.getElementById('btn-grant-battery')?.addEventListener('click', () => {
@@ -2769,17 +2773,20 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Opening Battery Optimization settings...');
     });
     document.getElementById('btn-run-native-setup')?.addEventListener('click', () => {
-      if (!native.isAndroid() && !window.AndroidFocusBridge) {
+      if (!native.isNativeShell?.() && !native.isAndroid() && !window.AndroidFocusBridge) {
         showToast('ℹ️ Guided native permission setup runs inside the Android APK.');
         return;
       }
       native.openSetupGuide();
     });
     document.getElementById('btn-sync-native-status')?.addEventListener('click', () => {
-      if (!native.isAndroid() && !window.AndroidFocusBridge) {
+      if (!native.isNativeShell?.() && !native.isAndroid() && !window.AndroidFocusBridge) {
         showToast('ℹ️ Native Android permissions can only be synced inside the Android APK.');
         return;
       }
+      native.resolveAllowlistLabels?.();
+      renderPermStatus();
+      renderAllowlistUI();
       native.syncPermissionStatus();
     });
     document.getElementById('btn-pick-installed-apps')?.addEventListener('click', () => {
@@ -2830,16 +2837,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     window.addEventListener('lockedin:native-sync', () => {
+      native.resolveAllowlistLabels?.();
       renderPermStatus();
       renderAllowlistUI();
     });
     window.addEventListener('lockedin:timer-state', renderPermStatus);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
+        native.resolveAllowlistLabels?.();
         renderPermStatus();
       }
     });
 
+    native.resolveAllowlistLabels?.();
     renderPermStatus();
     renderAllowlistUI();
   })();
@@ -3398,6 +3408,11 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const initialStreak = readLocalStreakState(localStorage).streak;
   renderStreakDisplay(initialStreak);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      renderStreakDisplay(readLocalStreakState(localStorage).streak);
+    }
+  });
   window.recordFocusStreak = () => {
     const res = recordCompletedStudyStreak(localStorage);
     renderStreakDisplay(res.streak);
@@ -3510,22 +3525,86 @@ document.addEventListener('DOMContentLoaded', () => {
   let breakFlashItems = [];
   let breakFlashIndex = 0;
 
+  let lumiJustDragged = false;
   if (lumi) {
+    let dragStartX = 0;
     let dragStartY = 0;
+    let leftStart = 0;
     let topStart = 0;
+    let hasMoved = false;
+
+    const resetLumiPosition = () => {
+      lumi.style.removeProperty('top');
+      lumi.style.removeProperty('left');
+      lumi.style.removeProperty('right');
+      lumi.style.removeProperty('bottom');
+      lumi.classList.remove('is-dragging');
+    };
+
+    const getLumiBounds = () => {
+      const inRoom = document.body.classList.contains('in-study-room');
+      const dock = inRoom ? document.querySelector('.timer-dock') : null;
+      const dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+      const maxBottomOffset = inRoom ? Math.max(96, window.innerHeight - dockTop + 10) : 12;
+      const minX = 8;
+      const maxX = Math.max(minX, window.innerWidth - lumi.offsetWidth - 8);
+      const minY = inRoom ? 64 : 12;
+      const maxY = Math.max(minY, window.innerHeight - lumi.offsetHeight - maxBottomOffset);
+      return { minX, maxX, minY, maxY };
+    };
+
     lumiOrbBtn?.addEventListener('pointerdown', (event) => {
-      if (!document.body.classList.contains('in-study-room')) return;
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      dragStartX = event.clientX;
       dragStartY = event.clientY;
-      topStart = lumi.getBoundingClientRect().top;
+      const rect = lumi.getBoundingClientRect();
+      leftStart = rect.left;
+      topStart = rect.top;
+      hasMoved = false;
       lumiOrbBtn.setPointerCapture?.(event.pointerId);
     });
     lumiOrbBtn?.addEventListener('pointermove', (event) => {
-      if (!document.body.classList.contains('in-study-room') || !lumiOrbBtn.hasPointerCapture?.(event.pointerId)) return;
-      const top = Math.max(8, Math.min(window.innerHeight - lumi.offsetHeight - 140, topStart + event.clientY - dragStartY));
-      lumi.style.top = `${top}px`;
+      if (!lumiOrbBtn.hasPointerCapture?.(event.pointerId)) return;
+      const dx = event.clientX - dragStartX;
+      const dy = event.clientY - dragStartY;
+      if (!hasMoved && Math.hypot(dx, dy) < 6) return;
+      hasMoved = true;
+      lumi.classList.add('is-dragging');
+      const { minX, maxX, minY, maxY } = getLumiBounds();
+      const nextLeft = Math.max(minX, Math.min(maxX, leftStart + dx));
+      const nextTop = Math.max(minY, Math.min(maxY, topStart + dy));
+      lumi.style.left = `${nextLeft}px`;
+      lumi.style.top = `${nextTop}px`;
+      lumi.style.right = 'auto';
+      lumi.style.bottom = 'auto';
     });
+    const endLumiDrag = (event) => {
+      if (hasMoved) {
+        lumiJustDragged = true;
+        setTimeout(() => { lumiJustDragged = false; }, 60);
+      }
+      hasMoved = false;
+      lumi.classList.remove('is-dragging');
+      if (event?.pointerId != null && lumiOrbBtn?.hasPointerCapture?.(event.pointerId)) {
+        try { lumiOrbBtn.releasePointerCapture(event.pointerId); } catch (e) {}
+      }
+    };
+    lumiOrbBtn?.addEventListener('pointerup', endLumiDrag);
+    lumiOrbBtn?.addEventListener('pointercancel', endLumiDrag);
+    window.addEventListener('resize', () => {
+      if (!lumi.style.left && !lumi.style.top) return;
+      const rect = lumi.getBoundingClientRect();
+      const { minX, maxX, minY, maxY } = getLumiBounds();
+      lumi.style.left = `${Math.max(minX, Math.min(maxX, rect.left))}px`;
+      lumi.style.top = `${Math.max(minY, Math.min(maxY, rect.top))}px`;
+    });
+    let wasInRoom = document.body.classList.contains('in-study-room');
     new MutationObserver(() => {
-      if (!document.body.classList.contains('in-study-room')) lumi.style.removeProperty('top');
+      const nowInRoom = document.body.classList.contains('in-study-room');
+      if (nowInRoom !== wasInRoom) {
+        wasInRoom = nowInRoom;
+        resetLumiPosition();
+      }
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
 
@@ -3608,7 +3687,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   lumiOrbBtn?.addEventListener('click', () => {
-    if (!lumiBubble) return;
+    if (lumiJustDragged || !lumiBubble) return;
     if (!lumiBubble.classList.contains('hidden') && lumiBreakOffer?.classList.contains('hidden') && lumiFlashCard?.classList.contains('hidden')) {
       hideLumiBubble();
       return;
