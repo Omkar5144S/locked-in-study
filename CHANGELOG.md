@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.6.1.9 — Stage C: Student Profile, Peer Cards & Seamless In-App APK Updates (2026-12-05)
+
+- **Seamless Streaming APK Updater**: Replaced Android `DownloadManager` with a manual `HttpURLConnection` streaming downloader that follows GitHub's cross-domain `301/302/307/308` redirects up to 5 hops, sends `LOCKED-IN-Android/<version>` and `Accept: application/octet-stream` on every hop, reports throttled `0% → 100%` progress through `window.onNativeUpdateProgress`, and launches the APK through `FileProvider` without ever opening Chrome or an external browser.
+- **Native Release Check Bridge**: Added `checkLatestReleaseNative()` and `downloadAndInstallUpdate(apkUrl, versionLabel)` to the Android bridge, parsing `tag_name`, release notes, and the `.apk` asset URL from GitHub Releases and delivering them to `window.onNativeReleaseChecked`.
+- **LinkedIn-Style Student Profile**: Added the full-screen `#student-profile-modal` with avatar initials, target exam badge, institution, verified streak/focus-hours/efficiency/pet metric cards, About bio, academic-interest chips, hobbies chips, and an inline edit pane backed by `lockedin_student_profile`.
+- **Tappable Peer Profile Cards**: Study-room tiles and overflow presence cards now expose `data-peer-uid` and open a compact read-only `#peer-profile-sheet` with peer avatar, exam badge, bio, interest/hobby chips, streak, and pet label; presence payloads include a `profileSummary` with graceful defaults for older clients.
+- **Release Alignment**: Aligned web and Android versions at `1.6.1.9` (`versionCode 169`) and added `tests/v1619-features.test.mjs` covering the streaming updater, profile helpers, peer cards, and version alignment.
+
+### Post-Release Continuous Improvement
+- Verify GitHub Release redirect handling and 0% → 100% progress on Android 11–16 devices (`iQOO 15` and `Vivo Y33s`) across Wi-Fi, 5G, and interrupted downloads.
+- Confirm the student profile sheet and peer bottom sheet on compact 320–420px viewports, with large text and keyboard open.
+- Audit `profileSummary` payload size and older-client fallbacks during mixed-version study-room sessions.
+
 ## v1.6.1.8 — Borderless Physics-Enabled Fireball Mascot & Visible In-Room Study Pet (2026-12-05)
 
 - **Borderless Swept-Flame Lumi**: Replaced the circular container around `.floating-lumi-orb` with a borderless, free-floating spiky fireball silhouette with swept-back flame wisps, warm amber-orange-crimson gradients, glowing ember drop-shadow, expressive eyes, and glowing ember trail particles.

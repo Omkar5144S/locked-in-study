@@ -173,7 +173,7 @@
 
   <!-- App Header -->
   <header class="app-header">
-    <button type="button" id="btn-header-profile" class="header-profile-anchor" aria-label="Open profile and sign in"><span class="header-profile-avatar" id="header-profile-initial">S</span><span class="header-profile-streak">🔥 <span id="header-profile-streak-count">1</span></span></button>
+    <button type="button" id="btn-header-profile" class="header-profile-anchor" aria-label="Open student profile"><span class="header-profile-avatar" id="header-avatar-initials">S</span><span class="header-profile-streak">🔥 <span id="header-profile-streak-count">1</span></span></button>
     <div class="header-brand-anchor"><h2>LOCKED-IN</h2><span class="header-sync-dot" title="Sync and shield status" aria-label="Sync and shield status"></span></div>
     <button type="button" id="btn-header-settings" class="header-settings-anchor" aria-label="Settings" title="Settings"><svg class="li-icon" aria-hidden="true"><use href="#icon-settings"/></svg></button>
     <div class="logo-area">
@@ -523,6 +523,7 @@
               <span id="growth-exam-days" class="chip-badge" style="font-size:0.7rem; padding:2px 7px;">45d left</span>
               <button type="button" id="btn-edit-exam-target" class="mod-btn" style="font-size:0.7rem; padding:2px 7px;" title="Edit Exam & Daily Goal"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Goal</button>
               <button type="button" id="student-profile-pill" class="mod-btn hidden" style="font-size:0.7rem; padding:2px 7px;" title="Change Class, Stream or Exam"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Profile</button>
+              <button type="button" id="btn-open-student-profile-hub" class="mod-btn" style="font-size:0.7rem; padding:2px 7px;" title="View and edit your student profile"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> View Profile</button>
             </div>
             <div class="growth-actions-meta">
               <button type="button" id="btn-buy-streak-freeze" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Buy Streak Freeze (100 Coins)"><span id="growth-freeze-count">0 <svg class="li-icon" aria-hidden="true"><use href="#icon-snowflake"/></svg></span> Freeze</button>
@@ -793,7 +794,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.6.1.8</span>
+        <span id="app-version-marker">v1.6.1.9</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -1465,6 +1466,7 @@
               <select id="settings-language-select" class="form-input" style="width:auto; min-width:170px; padding:6px 10px; font-size:0.82rem;" aria-label="Interface Language"></select>
             </div>
             <div id="settings-study-profile-box" style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
+              <button type="button" id="btn-open-student-profile" class="btn-primary-action" style="font-size:0.82rem; padding:9px 12px; align-self:flex-start;"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> View &amp; Edit Student Profile</button>
               <div>
                 <strong style="font-size:0.88rem;" data-i18n="settings.studyProfile"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Study Profile &amp; Subjects</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.studyProfileDesc">Customize your subjects for syllabus &amp; practice tracking</div>
@@ -1517,7 +1519,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.8 (APK #168)</span> · Built <span id="about-build-date">2026-12-05</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.9 (APK #169)</span> · Built <span id="about-build-date">2026-12-05</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>
@@ -2840,6 +2842,133 @@
         </g>
       </svg>
     </button>
+  </div>
+
+  <!-- v1.6.1.9: Full-screen Obsidian Student Profile Sheet -->
+  <div id="student-profile-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-window student-profile-window" role="dialog" aria-modal="true" aria-labelledby="student-profile-title">
+      <div class="modal-header student-profile-header">
+        <button type="button" id="btn-close-student-profile" class="student-profile-back-btn" aria-label="Back to app">← Student Profile</button>
+        <h3 id="student-profile-title" class="sr-only">Student Profile</h3>
+        <button type="button" id="btn-toggle-edit-profile" class="mod-btn student-profile-edit-btn">Edit Profile</button>
+        <button type="button" id="btn-close-student-profile-x" class="drawer-close-btn" aria-label="Close student profile">×</button>
+      </div>
+      <div class="modal-body student-profile-body">
+        <div id="profile-view-pane">
+          <div class="student-profile-banner">
+            <div class="student-profile-banner-glow" aria-hidden="true"></div>
+            <div id="profile-avatar-large" class="profile-avatar-large">S</div>
+            <h2 id="profile-display-name">Scholar</h2>
+            <span id="profile-exam-badge" class="profile-exam-badge">Class 11 · JEE 2027</span>
+            <div id="profile-institution" class="profile-institution">Self-Study &amp; Coaching Track</div>
+          </div>
+
+          <div class="profile-metrics-grid" aria-label="Verified study metrics">
+            <div class="profile-metric-card">
+              <span class="profile-metric-icon" aria-hidden="true">🔥</span>
+              <strong id="profile-stat-streak">🔥 0</strong>
+              <span>Current Streak</span>
+            </div>
+            <div class="profile-metric-card">
+              <span class="profile-metric-icon" aria-hidden="true">⏳</span>
+              <strong id="profile-stat-hours">0h</strong>
+              <span>Total Focus Hours</span>
+            </div>
+            <div class="profile-metric-card">
+              <span class="profile-metric-icon" aria-hidden="true">⚡</span>
+              <strong id="profile-stat-efficiency">—%</strong>
+              <span>Focus Efficiency</span>
+            </div>
+            <div class="profile-metric-card">
+              <span class="profile-metric-icon" aria-hidden="true">🐾</span>
+              <strong id="profile-stat-pet">Pixel Cat</strong>
+              <span id="profile-stat-pet-level">Lvl 1 Apprentice</span>
+            </div>
+          </div>
+
+          <section class="profile-section-card">
+            <h3>About</h3>
+            <p id="profile-bio-text">Focused on deep problem-solving and daily consistency.</p>
+          </section>
+          <section class="profile-section-card">
+            <h3>Academic Interests</h3>
+            <div id="profile-interests-chips" class="profile-chip-row"></div>
+          </section>
+          <section class="profile-section-card">
+            <h3>Hobbies &amp; Recharge</h3>
+            <div id="profile-hobbies-chips" class="profile-chip-row"></div>
+          </section>
+        </div>
+
+        <form id="profile-edit-pane" class="profile-edit-pane hidden">
+          <label class="profile-field">
+            <span>Display Name</span>
+            <input type="text" id="profile-input-name" class="form-input" maxlength="40" autocomplete="name">
+          </label>
+          <label class="profile-field">
+            <span>Target Exam / Class</span>
+            <input type="text" id="profile-input-exam" class="form-input" maxlength="48" placeholder="Class 11 · JEE 2027">
+          </label>
+          <label class="profile-field">
+            <span>School / Coaching Track</span>
+            <input type="text" id="profile-input-institution" class="form-input" maxlength="64" placeholder="Self-Study & Coaching Track">
+          </label>
+          <label class="profile-field">
+            <span>Bio <small id="profile-bio-count">220 characters max</small></span>
+            <textarea id="profile-input-bio" class="form-input" maxlength="220" rows="4" placeholder="What are you focused on?"></textarea>
+          </label>
+          <label class="profile-field">
+            <span>Academic Interests <small>comma-separated</small></span>
+            <input type="text" id="profile-input-interests" class="form-input" placeholder="Physics, Mathematics, Python & SQL">
+          </label>
+          <label class="profile-field">
+            <span>Hobbies &amp; Recharge <small>comma-separated</small></span>
+            <input type="text" id="profile-input-hobbies" class="form-input" placeholder="Chess, Coding">
+          </label>
+          <button type="submit" id="btn-save-student-profile" class="btn-primary-action profile-save-btn">Save Student Profile</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- v1.6.1.9: Compact read-only peer profile bottom sheet -->
+  <div id="peer-profile-sheet" class="peer-profile-sheet hidden" aria-hidden="true">
+    <div id="peer-profile-backdrop" class="peer-profile-backdrop"></div>
+    <div class="peer-profile-panel" role="dialog" aria-modal="true" aria-labelledby="peer-profile-name">
+      <button type="button" id="btn-close-peer-profile" class="peer-profile-close" aria-label="Close peer profile">×</button>
+      <div id="peer-profile-avatar" class="peer-profile-avatar">S</div>
+      <h3 id="peer-profile-name">Scholar</h3>
+      <span id="peer-profile-exam" class="profile-exam-badge">Focused Study Track</span>
+      <div id="peer-profile-institution" class="profile-institution">Self-Study &amp; Coaching Track</div>
+      <p id="peer-profile-bio" class="peer-profile-bio">Focused on deep problem-solving and daily consistency.</p>
+      <div class="peer-profile-stats">
+        <span id="peer-profile-streak">🔥 0 days streak</span>
+        <span id="peer-profile-pet">Pixel Cat</span>
+      </div>
+      <div class="profile-section-card peer-profile-section">
+        <h4>Academic Interests</h4>
+        <div id="peer-profile-interests" class="profile-chip-row"></div>
+      </div>
+      <div class="profile-section-card peer-profile-section">
+        <h4>Hobbies &amp; Recharge</h4>
+        <div id="peer-profile-hobbies" class="profile-chip-row"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- v1.6.1.9: Dismissible in-app update banner (Install Now / Later) -->
+  <div id="update-available-banner" class="update-available-banner hidden" role="status" aria-live="polite" aria-hidden="true">
+    <button type="button" id="btn-update-banner-close" class="update-banner-close" aria-label="Dismiss update">×</button>
+    <div class="update-banner-copy">
+      <strong>Update Available: <span id="update-available-version">v1.6.1.9</span></strong>
+      <span id="update-available-notes">Performance, reliability, and focus shield improvements.</span>
+      <span id="update-progress-text" class="update-progress-text"></span>
+    </div>
+    <div class="update-progress-track" aria-hidden="true"><span id="update-progress-fill" class="update-progress-fill"></span></div>
+    <div class="update-banner-actions">
+      <button type="button" id="btn-update-install-now" class="btn-primary-action">Install Now</button>
+      <button type="button" id="btn-update-later" class="mod-btn">Later</button>
+    </div>
   </div>
 
   <!-- Floating Toast Notification -->

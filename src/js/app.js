@@ -18,6 +18,15 @@ import {
   MAX_ROOM_CAPACITY,
   isRoomAtCapacity
 } from './room-join-helpers.js';
+import {
+  STUDENT_PROFILE_KEY,
+  DEFAULT_STUDENT_PROFILE,
+  normalizeStudentProfile,
+  initialsFromName,
+  buildProfileSummary,
+  computeFocusEfficiencyPct,
+  isNewerVersion
+} from './student-profile.js';
 
 // Keep a handle on recurring work so a real page exit cannot leave callbacks running.
 const activeIntervals = new Set();
@@ -44,6 +53,150 @@ function cleanupForPageExit(event) {
 }
 window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
+
+// v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
+const APP_VERSION = '1.6.1.9';
+const APP_VERSION_CODE = 169;
+const UPDATE_SESSION_KEY = 'lockedin_update_checked_session';
+let pendingUpdateInfo = null;
+let manualUpdateRequested = false;
+
+function getNativeUpdateBridge() {
+  if (typeof window === 'undefined') return null;
+  const bridge = window.LockedInNative;
+  if (bridge && typeof bridge.checkLatestReleaseNative === 'function') return bridge;
+  const raw = window.LockedInAndroid || window.AndroidBridge || window.NativeFocus;
+  if (raw && typeof raw.checkLatestReleaseNative === 'function') return raw;
+  return null;
+}
+
+function setUpdateBannerVisible(visible) {
+  const banner = document.getElementById('update-available-banner');
+  if (!banner) return;
+  banner.classList.toggle('hidden', !visible);
+  banner.setAttribute('aria-hidden', visible ? 'false' : 'true');
+}
+
+function showUpdateBanner(version, notes, apkUrl) {
+  pendingUpdateInfo = { version, notes, apkUrl };
+  const banner = document.getElementById('update-available-banner');
+  if (!banner) return;
+  const versionEl = document.getElementById('update-available-version');
+  const notesEl = document.getElementById('update-available-notes');
+  const progressText = document.getElementById('update-progress-text');
+  const progressFill = document.getElementById('update-progress-fill');
+  if (versionEl) versionEl.textContent = `v${version}`;
+  if (notesEl) notesEl.textContent = notes || 'Performance, reliability, and focus shield improvements.';
+  if (progressText) progressText.textContent = '';
+  if (progressFill) progressFill.style.width = '0%';
+  setUpdateBannerVisible(true);
+}
+
+function requestNativeUpdateCheck(manual = false) {
+  manualUpdateRequested = !!manual;
+  const bridge = getNativeUpdateBridge();
+  if (!bridge) {
+    if (manual && window.showToast) {
+      window.showToast(`Update checks run inside the Android APK. This build is v${APP_VERSION}.`, 3400);
+    }
+    return false;
+  }
+  try {
+    if (typeof bridge.checkLatestReleaseNative === 'function') {
+      bridge.checkLatestReleaseNative();
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+window.onNativeUpdateProgress = function onNativeUpdateProgress(pct, status) {
+  const banner = document.getElementById('update-available-banner');
+  const textEl = document.getElementById('update-progress-text');
+  const fillEl = document.getElementById('update-progress-fill');
+  const rawPct = Number(pct);
+  const safePct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, Math.round(rawPct))) : -1;
+  const safeStatus = String(status || 'downloading');
+  if (banner) banner.classList.remove('hidden');
+  if (fillEl) fillEl.style.width = `${safePct >= 0 ? safePct : 0}%`;
+  if (textEl) {
+    if (safeStatus === 'completed') textEl.textContent = 'Download complete — opening installer…';
+    else if (safeStatus === 'failed') textEl.textContent = 'Update failed — tap Install Now to retry.';
+    else textEl.textContent = safePct >= 0 ? `Downloading update… ${safePct}%` : 'Downloading update…';
+  }
+};
+
+window.onNativeUpdateError = function onNativeUpdateError(message) {
+  const textEl = document.getElementById('update-progress-text');
+  const fillEl = document.getElementById('update-progress-fill');
+  if (fillEl) fillEl.style.width = '0%';
+  if (textEl) textEl.textContent = `Update failed: ${String(message || 'unknown error')}`;
+  setUpdateBannerVisible(true);
+  if (window.showToast) window.showToast(`⚠️ Update failed: ${String(message || 'unknown error')}`, 4200);
+};
+
+window.onNativeReleaseChecked = function onNativeReleaseChecked(payload) {
+  let data = payload;
+  if (typeof payload === 'string') {
+    try { data = JSON.parse(payload); } catch (e) { data = null; }
+  }
+  if (!data || typeof data !== 'object') {
+    if (window.showToast) window.showToast('Could not read the latest release information.', 3000);
+    return;
+  }
+  if (data.error) {
+    if (manualUpdateRequested && window.showToast) {
+      window.showToast(`⚠️ ${String(data.error)}`, 4200);
+    }
+    manualUpdateRequested = false;
+    return;
+  }
+  const version = String(data.version || data.tag_name || '').replace(/^[vV]/, '').trim();
+  const apkUrl = String(data.apkUrl || data.apk_url || '').trim();
+  const notes = String(data.body || '').trim();
+  if (!version || !apkUrl) {
+    if (window.showToast) window.showToast('No installable APK was found in the latest release.', 3200);
+    return;
+  }
+  if (!isNewerVersion(version, APP_VERSION)) {
+    if (manualUpdateRequested && window.showToast) {
+      window.showToast(`You're on the latest version (v${APP_VERSION}).`, 3000);
+    }
+    manualUpdateRequested = false;
+    return;
+  }
+  showUpdateBanner(version, notes, apkUrl);
+  if (manualUpdateRequested) {
+    manualUpdateRequested = false;
+    const bridge = getNativeUpdateBridge();
+    if (bridge && typeof bridge.downloadAndInstallUpdate === 'function') {
+      bridge.downloadAndInstallUpdate(apkUrl, version);
+    }
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btn-update-install-now')?.addEventListener('click', () => {
+    const bridge = getNativeUpdateBridge();
+    const info = pendingUpdateInfo;
+    if (bridge && info && info.apkUrl) {
+      bridge.downloadAndInstallUpdate(info.apkUrl, info.version);
+    } else {
+      requestNativeUpdateCheck(true);
+    }
+  });
+  document.getElementById('btn-update-later')?.addEventListener('click', () => setUpdateBannerVisible(false));
+  document.getElementById('btn-update-banner-close')?.addEventListener('click', () => setUpdateBannerVisible(false));
+
+  // Silently check GitHub Releases once per app session inside the Android shell.
+  const bridge = getNativeUpdateBridge();
+  if (bridge && !sessionStorage.getItem(UPDATE_SESSION_KEY)) {
+    sessionStorage.setItem(UPDATE_SESSION_KEY, '1');
+    requestAnimationFrame(() => {
+      setTimeout(() => requestNativeUpdateCheck(false), 1500);
+    });
+  }
+});
 
 // One-time PWA Service Worker cache-bust on startup so stale cached CSS/JS (including scroll fixes) never persist.
 (function bustStaleServiceWorkerOnce() {
@@ -403,6 +556,319 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   window.showToast = showToast;
 
+  // v1.6.1.9: LinkedIn-style student profile & tappable peer profile cards.
+  function getTodayStudyMinutes() {
+    try {
+      const map = JSON.parse(localStorage.getItem('lockedin_daily_heatmap') || '{}');
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      return Math.max(0, Number(map[todayKey]) || 0);
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function getTotalFocusMinutes() {
+    const direct = parseInt(localStorage.getItem('lockedin_total_focus_mins') || '0', 10) || 0;
+    if (direct > 0) return direct;
+    try {
+      const map = JSON.parse(localStorage.getItem('lockedin_daily_heatmap') || '{}');
+      return Object.values(map).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function getTodayDistractingMinutes() {
+    const bridge = window.LockedInNative;
+    let stats = null;
+    try { stats = bridge?.getDailyUsageStats?.(1) || null; } catch (e) { stats = null; }
+    if (!stats || !Array.isArray(stats.apps)) return null;
+    const allowlist = new Set((bridge?.getAllowlist?.() || []).map(String));
+    return stats.apps.reduce((sum, app) => {
+      const pkg = String(app?.packageName || '');
+      const label = `${pkg} ${app?.appName || ''}`.toLowerCase();
+      if (!pkg || pkg === 'app.omkar.lockedin') return sum;
+      const isStudy = allowlist.has(pkg)
+        || /study|learn|course|khan|byju|unacademy|vedantu|physics|chem|math|code|github|notion|anki|pdf|docs|classroom|duolingo|wolfram|desmos/.test(label);
+      return isStudy ? sum : sum + (Number(app?.minutes) || 0);
+    }, 0);
+  }
+
+  function getStudentProfileMetrics() {
+    let streak = 0;
+    try {
+      streak = readLocalStreakState(localStorage).streak || 0;
+    } catch (e) {
+      streak = parseInt(localStorage.getItem('lockedin_study_streak') || '0', 10) || 0;
+    }
+    const totalMins = getTotalFocusMinutes();
+    const todayMins = getTodayStudyMinutes();
+    const distractingMins = getTodayDistractingMinutes();
+    const efficiencyPct = distractingMins == null
+      ? null
+      : computeFocusEfficiencyPct(todayMins, distractingMins);
+    const petId = window.Leaderboard?.currentUser?.equippedPet
+      || window.Leaderboard?.currentUser?.activePet
+      || localStorage.getItem('lockedin_active_pet')
+      || 'cat';
+    const petMeta = window.StudyPets?.PET_META?.[petId] || { name: 'Pixel Cat' };
+    const petEvolution = window.StudyPets?.getPetEvolution?.(petId) || { badge: 'Lvl 1 Apprentice' };
+    return {
+      streak,
+      totalMins,
+      focusHours: Math.round((totalMins / 60) * 10) / 10,
+      todayMins,
+      efficiencyPct,
+      petName: petMeta.name,
+      petLevel: petEvolution.badge,
+      petLabel: `${petMeta.name} · ${petEvolution.badge}`
+    };
+  }
+
+  function loadStudentProfile() {
+    try {
+      return normalizeStudentProfile(JSON.parse(localStorage.getItem(STUDENT_PROFILE_KEY) || 'null'));
+    } catch (e) {
+      return normalizeStudentProfile(null);
+    }
+  }
+
+  function syncProfileInitials(name) {
+    const initials = initialsFromName(name);
+    ['header-avatar-initials', 'header-avatar-initial', 'header-profile-initial'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = initials;
+    });
+  }
+
+  function renderProfileChips(element, list) {
+    if (!element) return;
+    const items = Array.isArray(list) && list.length ? list : [];
+    element.innerHTML = items.length
+      ? items.map((item) => `<span class="profile-chip">${escapeHtml(item)}</span>`).join('')
+      : '<span class="profile-chip profile-chip-empty">Not added yet</span>';
+  }
+
+  function renderStudentProfile() {
+    const profile = loadStudentProfile();
+    const metrics = getStudentProfileMetrics();
+
+    const avatar = document.getElementById('profile-avatar-large');
+    if (avatar) avatar.textContent = initialsFromName(profile.displayName);
+    const nameEl = document.getElementById('profile-display-name');
+    if (nameEl) nameEl.textContent = profile.displayName;
+    const examEl = document.getElementById('profile-exam-badge');
+    if (examEl) examEl.textContent = profile.targetExam;
+    const institutionEl = document.getElementById('profile-institution');
+    if (institutionEl) institutionEl.textContent = profile.institution;
+    const bioEl = document.getElementById('profile-bio-text');
+    if (bioEl) bioEl.textContent = profile.bio;
+    renderProfileChips(document.getElementById('profile-interests-chips'), profile.interests);
+    renderProfileChips(document.getElementById('profile-hobbies-chips'), profile.hobbies);
+
+    const streakEl = document.getElementById('profile-stat-streak');
+    if (streakEl) streakEl.textContent = `🔥 ${metrics.streak}`;
+    const hoursEl = document.getElementById('profile-stat-hours');
+    if (hoursEl) hoursEl.textContent = `${metrics.focusHours}h`;
+    const efficiencyEl = document.getElementById('profile-stat-efficiency');
+    if (efficiencyEl) efficiencyEl.textContent = metrics.efficiencyPct == null ? '—%' : `${metrics.efficiencyPct}%`;
+    const petEl = document.getElementById('profile-stat-pet');
+    if (petEl) petEl.textContent = metrics.petName;
+    const petLevelEl = document.getElementById('profile-stat-pet-level');
+    if (petLevelEl) petLevelEl.textContent = metrics.petLevel;
+
+    const editName = document.getElementById('profile-input-name');
+    if (editName) editName.value = profile.displayName;
+    const editExam = document.getElementById('profile-input-exam');
+    if (editExam) editExam.value = profile.targetExam;
+    const editInstitution = document.getElementById('profile-input-institution');
+    if (editInstitution) editInstitution.value = profile.institution;
+    const editBio = document.getElementById('profile-input-bio');
+    if (editBio) editBio.value = profile.bio;
+    const editInterests = document.getElementById('profile-input-interests');
+    if (editInterests) editInterests.value = profile.interests.join(', ');
+    const editHobbies = document.getElementById('profile-input-hobbies');
+    if (editHobbies) editHobbies.value = profile.hobbies.join(', ');
+
+    syncProfileInitials(profile.displayName);
+  }
+
+  function setProfileEditMode(editing) {
+    const viewPane = document.getElementById('profile-view-pane');
+    const editPane = document.getElementById('profile-edit-pane');
+    const toggleBtn = document.getElementById('btn-toggle-edit-profile');
+    viewPane?.classList.toggle('hidden', !!editing);
+    editPane?.classList.toggle('hidden', !editing);
+    if (toggleBtn) toggleBtn.textContent = editing ? 'Cancel Edit' : 'Edit Profile';
+    if (editing) document.getElementById('profile-input-name')?.focus();
+  }
+
+  function openStudentProfileModal() {
+    const modal = document.getElementById('student-profile-modal');
+    if (!modal) return;
+    renderStudentProfile();
+    setProfileEditMode(false);
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('student-profile-open');
+  }
+
+  function closeStudentProfileModal() {
+    const modal = document.getElementById('student-profile-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('student-profile-open');
+  }
+
+  function saveStudentProfileFromForm() {
+    const previous = loadStudentProfile();
+    const displayName = (document.getElementById('profile-input-name')?.value || '').trim().slice(0, 40)
+      || DEFAULT_STUDENT_PROFILE.displayName;
+    const targetExam = (document.getElementById('profile-input-exam')?.value || '').trim().slice(0, 48)
+      || DEFAULT_STUDENT_PROFILE.targetExam;
+    const institution = (document.getElementById('profile-input-institution')?.value || '').trim().slice(0, 64)
+      || DEFAULT_STUDENT_PROFILE.institution;
+    const bio = (document.getElementById('profile-input-bio')?.value || '').trim().slice(0, 220)
+      || DEFAULT_STUDENT_PROFILE.bio;
+    const interests = (document.getElementById('profile-input-interests')?.value || '')
+      .split(',').map((item) => item.trim()).filter(Boolean);
+    const hobbies = (document.getElementById('profile-input-hobbies')?.value || '')
+      .split(',').map((item) => item.trim()).filter(Boolean);
+    const next = normalizeStudentProfile({
+      ...previous,
+      displayName,
+      targetExam,
+      institution,
+      bio,
+      interests,
+      hobbies
+    });
+
+    try {
+      localStorage.setItem(STUDENT_PROFILE_KEY, JSON.stringify(next));
+      localStorage.setItem('lockedin_callsign', next.displayName);
+      localStorage.setItem('lockedin_display_name', next.displayName);
+    } catch (e) {
+      showToast('⚠️ Could not save your profile on this device.', 3200);
+      return;
+    }
+
+    if (window.FirebaseSync?.currentUser) {
+      window.FirebaseSync.currentUser.callSign = next.displayName;
+    }
+    const lobbyNameInput = document.getElementById('input-display-name');
+    if (lobbyNameInput) lobbyNameInput.value = next.displayName;
+    const localAvatarName = document.getElementById('local-avatar-name');
+    if (localAvatarName) localAvatarName.textContent = next.displayName;
+    const callsignEl = document.getElementById('header-user-callsign');
+    if (callsignEl) callsignEl.textContent = next.displayName;
+    syncProfileInitials(next.displayName);
+
+    if (window.WebRTCRoom?.roomId && window.WebRTCRoom?.peerId && window.FirebaseSync?.updateParticipantProfile) {
+      const summary = buildProfileSummary(next, getStudentProfileMetrics());
+      window.FirebaseSync.updateParticipantProfile(
+        window.WebRTCRoom.roomId,
+        window.WebRTCRoom.peerId,
+        summary
+      ).catch(() => {});
+    }
+
+    renderStudentProfile();
+    setProfileEditMode(false);
+    showToast('✅ Student profile saved and synced.');
+  }
+
+  function openPeerProfile(participant, peerUid) {
+    const sheet = document.getElementById('peer-profile-sheet');
+    if (!sheet) return;
+    const summary = participant?.profileSummary && typeof participant.profileSummary === 'object'
+      ? participant.profileSummary
+      : {};
+    const name = String(participant?.callSign || participant?.displayName || 'Scholar').trim() || 'Scholar';
+    const profile = normalizeStudentProfile({ ...summary, displayName: name });
+    const streak = Math.max(0, Math.round(Number(summary.streak) || 0));
+
+    const avatar = document.getElementById('peer-profile-avatar');
+    if (avatar) avatar.textContent = initialsFromName(name);
+    const nameEl = document.getElementById('peer-profile-name');
+    if (nameEl) nameEl.textContent = name;
+    const examEl = document.getElementById('peer-profile-exam');
+    if (examEl) examEl.textContent = profile.targetExam;
+    const institutionEl = document.getElementById('peer-profile-institution');
+    if (institutionEl) institutionEl.textContent = profile.institution;
+    const bioEl = document.getElementById('peer-profile-bio');
+    if (bioEl) bioEl.textContent = profile.bio;
+    const streakEl = document.getElementById('peer-profile-streak');
+    if (streakEl) streakEl.textContent = `🔥 ${streak} day${streak === 1 ? '' : 's'} streak`;
+    const petEl = document.getElementById('peer-profile-pet');
+    if (petEl) petEl.textContent = summary.petLabel || 'Pixel Cat';
+    renderProfileChips(document.getElementById('peer-profile-interests'), profile.interests);
+    renderProfileChips(document.getElementById('peer-profile-hobbies'), profile.hobbies);
+
+    sheet.dataset.peerUid = String(peerUid || participant?.peerId || '');
+    sheet.classList.remove('hidden');
+    sheet.setAttribute('aria-hidden', 'false');
+  }
+
+  function closePeerProfile() {
+    const sheet = document.getElementById('peer-profile-sheet');
+    if (!sheet) return;
+    sheet.classList.add('hidden');
+    sheet.setAttribute('aria-hidden', 'true');
+  }
+
+  window.LockedInProfile = {
+    getProfile: loadStudentProfile,
+    getMetrics: getStudentProfileMetrics,
+    getProfileSummary() {
+      return buildProfileSummary(loadStudentProfile(), getStudentProfileMetrics());
+    },
+    saveProfile: saveStudentProfileFromForm,
+    render: renderStudentProfile,
+    open: openStudentProfileModal,
+    close: closeStudentProfileModal,
+    openPeerProfile,
+    closePeerProfile
+  };
+
+  document.getElementById('btn-close-student-profile')?.addEventListener('click', closeStudentProfileModal);
+  document.getElementById('btn-close-student-profile-x')?.addEventListener('click', closeStudentProfileModal);
+  document.getElementById('student-profile-modal')?.addEventListener('click', (event) => {
+    if (event.target?.id === 'student-profile-modal') closeStudentProfileModal();
+  });
+  document.getElementById('profile-input-bio')?.addEventListener('input', (event) => {
+    const count = document.getElementById('profile-bio-count');
+    if (count) count.textContent = `${event.target.value.length}/220 characters`;
+  });
+  document.getElementById('btn-toggle-edit-profile')?.addEventListener('click', () => {
+    const editPane = document.getElementById('profile-edit-pane');
+    setProfileEditMode(!!editPane?.classList.contains('hidden'));
+  });
+  document.getElementById('btn-save-student-profile')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    saveStudentProfileFromForm();
+  });
+  document.getElementById('profile-edit-pane')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveStudentProfileFromForm();
+  });
+  document.getElementById('btn-open-student-profile')?.addEventListener('click', openStudentProfileModal);
+  document.getElementById('btn-open-student-profile-hub')?.addEventListener('click', openStudentProfileModal);
+  document.getElementById('btn-close-peer-profile')?.addEventListener('click', closePeerProfile);
+  document.getElementById('peer-profile-backdrop')?.addEventListener('click', closePeerProfile);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const peerSheet = document.getElementById('peer-profile-sheet');
+    if (peerSheet && !peerSheet.classList.contains('hidden')) {
+      closePeerProfile();
+      return;
+    }
+    const profileModal = document.getElementById('student-profile-modal');
+    if (profileModal && !profileModal.classList.contains('hidden')) closeStudentProfileModal();
+  });
+
   function showConfirmModal(message, title = 'Confirm Action') {
     return new Promise((resolve) => {
       const modal = document.getElementById('app-confirm-modal');
@@ -608,17 +1074,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Three-anchor header proxies retain the established profile and settings actions.
   document.getElementById('btn-header-profile')?.addEventListener('click', () => {
-    const profileInitial = document.getElementById('header-profile-initial');
-    const existingInitial = document.getElementById('header-avatar-initial');
-    const streakCount = document.getElementById('home-streak-count');
-    if (profileInitial && existingInitial) {
-      const avatarImage = existingInitial.querySelector('img');
-      if (avatarImage) profileInitial.replaceChildren(avatarImage.cloneNode(true));
-      else profileInitial.textContent = existingInitial.textContent || 'S';
-    }
-    const streakTarget = document.getElementById('header-profile-streak-count');
-    if (streakTarget && streakCount) streakTarget.textContent = streakCount.textContent || '1';
-    document.getElementById('btn-google-auth')?.click();
+    window.LockedInProfile?.open?.();
   });
   document.getElementById('btn-header-settings')?.addEventListener('click', () => {
     document.getElementById('btn-open-settings')?.click();
@@ -631,12 +1087,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const homeStreakCount = document.getElementById('home-streak-count');
   if (homeStreakCount) headerStreakObserver.observe(homeStreakCount, { childList: true, characterData: true, subtree: true });
   const profileAvatarSource = document.getElementById('header-avatar-initial');
-  const headerAvatar = document.getElementById('header-profile-initial');
+  const headerAvatar = document.getElementById('header-avatar-initials');
   const syncHeaderAvatar = () => {
     if (!profileAvatarSource || !headerAvatar) return;
     const image = profileAvatarSource.querySelector('img');
     if (image) headerAvatar.replaceChildren(image.cloneNode(true));
-    else headerAvatar.textContent = profileAvatarSource.textContent || 'S';
+    else {
+      const savedName = (() => {
+        try { return loadStudentProfile().displayName; } catch (e) { return ''; }
+      })();
+      headerAvatar.textContent = savedName ? initialsFromName(savedName) : (profileAvatarSource.textContent || 'S');
+    }
   };
   if (profileAvatarSource && headerAvatar) {
     syncHeaderAvatar();
@@ -682,11 +1143,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
     // Native bridges may return an object; keep the visible release label canonical.
-    const displayVer = 'v1.6.1.8';
+    const displayVer = 'v1.6.1.9';
     const vMarker = document.getElementById('app-version-marker');
     const vAbout = document.getElementById('about-version-text');
     if (vMarker) vMarker.textContent = displayVer;
-    if (vAbout) vAbout.textContent = 'v1.6.1.8 (APK #168)';
+    if (vAbout) vAbout.textContent = 'v1.6.1.9 (APK #169)';
 
     const quickSubjSel = document.getElementById('quick-start-subject-select');
     const deskSubjSel = document.getElementById('desk-subject-select');
@@ -2848,14 +3309,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     document.getElementById('btn-check-app-updates')?.addEventListener('click', () => {
-      if (!native.checkForAppUpdate?.()) {
-        window.open('https://github.com/Omkar5144S/locked-in-study/releases/latest', '_blank', 'noopener');
+      if (!requestNativeUpdateCheck(true)) {
+        showToast('ℹ️ In-app APK updates run inside the Android build. This web build is v1.6.1.9.');
       }
     });
     const nativeVer = native.getNativeAppVersion?.();
     if (nativeVer && nativeVer.versionName) {
       const verEl = document.getElementById('about-version-text');
-      if (verEl) verEl.textContent = `v1.6.1.8 (APK #168)`;
+      if (verEl) verEl.textContent = `v1.6.1.9 (APK #169)`;
     }
 
     const renderAllowlistUI = () => {
@@ -3683,9 +4144,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (updateDownloading) return;
       updateDownloading = true;
       if (updatePillText) updatePillText.textContent = 'Starting download...';
-      if (!native.startAppUpdateDownload?.()) {
+      const info = pendingUpdateInfo;
+      if (info && info.apkUrl) {
+        const bridge = getNativeUpdateBridge();
+        if (!bridge || !bridge.downloadAndInstallUpdate(info.apkUrl, info.version)) {
+          updateDownloading = false;
+          requestNativeUpdateCheck(true);
+        }
+      } else {
         updateDownloading = false;
-        native.checkForAppUpdate?.();
+        requestNativeUpdateCheck(true);
       }
     });
   }

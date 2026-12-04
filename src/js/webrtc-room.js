@@ -377,7 +377,8 @@ class WebRTCRoomManager {
       callSign: callSign,
       displayName: callSign,
       cameraMode: this.isDualFeedActive ? 'dual' : 'single',
-      isVerified: isVerified
+      isVerified: isVerified,
+      profileSummary: window.LockedInProfile?.getProfileSummary?.() || null
     };
     if (!this.localOnlyRoom) {
       try {
@@ -534,6 +535,8 @@ class WebRTCRoomManager {
     cappedEntries.forEach((p) => {
       const remotePeerId = p.peerId;
       this.allRoomParticipants.set(remotePeerId, p);
+      const existingTile = document.getElementById(`tile-${remotePeerId}`);
+      if (existingTile) existingTile.__participant = p;
 
       // Register remote participant on Leaderboard
       if (window.Leaderboard && window.Leaderboard.upsertPeer) {
@@ -902,7 +905,10 @@ class WebRTCRoomManager {
     if (!grid) return null;
 
     let tile = document.getElementById(`tile-${remotePeerId}`);
-    if (tile) return tile;
+    if (tile) {
+      tile.__participant = participantData;
+      return tile;
+    }
 
     const callSign = participantData?.callSign || participantData?.displayName || 'Scholar';
     const isVerified = !!participantData?.isVerified;
@@ -910,7 +916,10 @@ class WebRTCRoomManager {
 
     tile = document.createElement('div');
     tile.id = `tile-${remotePeerId}`;
-    tile.className = 'study-tile remote-tile';
+    tile.className = 'study-tile remote-tile peer-profile-card';
+    tile.dataset.peerUid = remotePeerId;
+    tile.setAttribute('data-peer-uid', remotePeerId);
+    tile.__participant = participantData;
 
     tile.innerHTML = `
       <div class="video-container">
@@ -995,6 +1004,10 @@ class WebRTCRoomManager {
           react: reactKind
         });
       });
+    });
+    tile.addEventListener('click', (event) => {
+      if (event.target.closest('button, a, input, select, textarea')) return;
+      window.LockedInProfile?.openPeerProfile?.(tile.__participant || participantData, remotePeerId);
     });
     return tile;
   }
@@ -1122,8 +1135,21 @@ class WebRTCRoomManager {
       const name = this.escapeHtml(p.callSign || p.displayName || 'Scholar');
       const initial = name.charAt(0).toUpperCase() || 'S';
       const status = this.escapeHtml(p.deskStatus || '📖 Studying');
-      return `<div class="presence-card-mini"><span class="avatar-circle" style="width:28px;height:28px;font-size:0.75rem;">${initial}</span><div style="min-width:0;"><strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</strong><span style="color:var(--text-muted);font-size:0.7rem;">${status}</span></div></div>`;
+      const peerUid = this.escapeHtml(p.peerId || p.userId || '');
+      return `<div class="presence-card-mini peer-profile-card" data-peer-uid="${peerUid}" role="button" tabindex="0"><span class="avatar-circle" style="width:28px;height:28px;font-size:0.75rem;">${initial}</span><div style="min-width:0;"><strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</strong><span style="color:var(--text-muted);font-size:0.7rem;">${status}</span></div></div>`;
     }).join('');
+    strip.querySelectorAll('.presence-card-mini[data-peer-uid]').forEach((card) => {
+      const peerUid = card.getAttribute('data-peer-uid');
+      const participant = overflowParticipants.find((p) => (p.peerId || p.userId) === peerUid);
+      const open = () => window.LockedInProfile?.openPeerProfile?.(participant, peerUid);
+      card.addEventListener('click', open);
+      card.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open();
+        }
+      });
+    });
   }
 
   async toggleCamera() {

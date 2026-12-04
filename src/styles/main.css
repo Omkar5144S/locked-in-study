@@ -11160,3 +11160,249 @@ body.silent-library-mode #grace-warning-banner {
 @media(max-width:520px){.app-header{height:58px;min-height:58px;padding:0 12px;} .header-brand-anchor h2{font-size:.88rem;letter-spacing:.12em;} .header-profile-anchor,.header-settings-anchor{height:38px;} .header-profile-avatar{width:28px;height:28px;} .header-settings-anchor{width:38px;}}
 .dw-app-avatar { position:relative; overflow:hidden; }
 .dw-app-avatar .dw-app-icon { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit; }
+
+/* =========================================================
+   v1.6.1.9: Student Profile, Peer Cards & In-App APK Update Banner
+   ========================================================= */
+#student-profile-modal {
+  padding: 0 !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  background: #090B10 !important;
+  z-index: 260;
+}
+#student-profile-modal .modal-window.student-profile-window {
+  width: 100% !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #090B10 !important;
+  display: flex;
+  flex-direction: column;
+  box-shadow: none !important;
+}
+.student-profile-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  flex: 0 0 60px;
+  min-height: 60px;
+  margin: 0 !important;
+  padding: 0 14px !important;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #090B10 !important;
+  border-bottom: 1px solid rgba(255,255,255,0.07) !important;
+}
+.student-profile-back-btn {
+  background: transparent;
+  border: 0;
+  color: #f4f5fb;
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+.student-profile-edit-btn { margin-left: auto; font-size: 0.8rem; }
+#btn-close-student-profile-x { margin-left: 2px; }
+.student-profile-body {
+  flex: 1;
+  overflow: auto;
+  padding: 18px max(16px, calc((100vw - 760px) / 2)) 48px !important;
+}
+.student-profile-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 26px 18px 20px;
+  text-align: center;
+  background: linear-gradient(145deg, #171D2B 0%, #111520 58%, #0E1220 100%);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.student-profile-banner-glow {
+  position: absolute;
+  inset: -40% 25% auto;
+  height: 180px;
+  background: radial-gradient(circle, rgba(99,102,241,0.38), transparent 70%);
+  pointer-events: none;
+}
+.profile-avatar-large,
+.peer-profile-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 10px;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366F1, #22D3EE);
+  color: #fff;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  border: 3px solid rgba(255,255,255,0.16);
+  box-shadow: 0 10px 30px rgba(34,211,238,0.22);
+}
+.student-profile-banner h2 {
+  position: relative;
+  margin: 0 0 6px;
+  color: #f7f7fb;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.profile-exam-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 4px 11px;
+  background: rgba(99,102,241,0.16);
+  border: 1px solid rgba(99,102,241,0.42);
+  color: #c7d2fe;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.profile-institution {
+  margin-top: 7px;
+  color: #9ba3b5;
+  font-size: 0.78rem;
+}
+.profile-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.profile-metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: #111520;
+  border: 1px solid rgba(255,255,255,0.07);
+}
+.profile-metric-card strong { color: #f4f5fb; font-size: 1.12rem; font-variant-numeric: tabular-nums; }
+.profile-metric-card > span:last-child { color: #9ba3b5; font-size: 0.72rem; }
+.profile-metric-icon { font-size: 0.95rem; }
+.profile-section-card {
+  margin: 12px 0;
+  padding: 14px 15px;
+  border-radius: 16px;
+  background: #111520;
+  border: 1px solid rgba(255,255,255,0.07);
+}
+.profile-section-card h3,
+.profile-section-card h4 { margin: 0 0 8px; color: #f4f5fb; font-size: 0.86rem; }
+.profile-section-card p { margin: 0; color: #b8bfd0; font-size: 0.82rem; line-height: 1.55; }
+.profile-chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.profile-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 5px 11px;
+  background: rgba(34,211,238,0.1);
+  border: 1px solid rgba(34,211,238,0.3);
+  color: #a5f3fc;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.profile-chip-empty { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.1); color: #8b93a7; }
+.profile-edit-pane { display: flex; flex-direction: column; gap: 13px; padding: 2px 0 24px; }
+.profile-field { display: flex; flex-direction: column; gap: 6px; }
+.profile-field > span { color: #d7dbe7; font-size: 0.8rem; font-weight: 700; }
+.profile-field > span small { color: #8b93a7; font-weight: 500; }
+.profile-field .form-input { width: 100%; padding: 10px 12px; font-size: 0.86rem; }
+.profile-field textarea.form-input { resize: vertical; min-height: 92px; }
+.profile-save-btn { margin-top: 4px; padding: 12px 16px; font-size: 0.9rem; }
+
+.peer-profile-sheet { position: fixed; inset: 0; z-index: 270; display: flex; align-items: flex-end; justify-content: center; }
+.peer-profile-sheet.hidden { display: none !important; }
+.peer-profile-backdrop { position: absolute; inset: 0; background: rgba(5,8,15,0.7); }
+.peer-profile-panel {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 560px);
+  max-height: 82dvh;
+  overflow: auto;
+  padding: 22px 18px 30px;
+  border-radius: 22px 22px 0 0;
+  background: #0E1220;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 -18px 44px rgba(0,0,0,0.45);
+  text-align: center;
+}
+.peer-profile-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: #171D2B;
+  color: #f4f5fb;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.peer-profile-panel h3 { margin: 0 0 6px; color: #f7f7fb; font-size: 1.2rem; }
+.peer-profile-bio { margin: 10px 0; color: #b8bfd0; font-size: 0.82rem; line-height: 1.55; }
+.peer-profile-stats { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.peer-profile-stats span {
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: rgba(245,158,11,0.1);
+  border: 1px solid rgba(245,158,11,0.28);
+  color: #fcd34d;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+.peer-profile-section { text-align: left; margin: 10px 0 0; }
+.peer-profile-card { cursor: pointer; }
+.presence-card-mini.peer-profile-card { cursor: pointer; }
+.presence-card-mini.peer-profile-card:hover { border-color: rgba(99,102,241,0.45); }
+
+.update-available-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  z-index: 320;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: #111520;
+  border: 1px solid rgba(99,102,241,0.4);
+  box-shadow: 0 14px 38px rgba(0,0,0,0.45);
+}
+.update-available-banner.hidden { display: none !important; }
+.update-banner-copy { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.update-banner-copy strong { color: #f4f5fb; font-size: 0.84rem; }
+.update-banner-copy span { color: #9ba3b5; font-size: 0.73rem; line-height: 1.35; }
+.update-progress-track { flex: 1 1 100%; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.update-progress-fill { display: block; width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #6366F1, #22D3EE); transition: width 0.2s ease; }
+.update-banner-actions { display: flex; gap: 7px; margin-left: auto; }
+.update-banner-actions button { padding: 7px 12px; font-size: 0.76rem; border-radius: 10px; }
+.update-banner-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  background: transparent;
+  border: 0;
+  color: #8b93a7;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.update-progress-text { color: #c7d2fe !important; font-weight: 600; }
+@media (max-width: 420px) {
+  .profile-metrics-grid { grid-template-columns: 1fr; }
+  .update-banner-actions { width: 100%; margin-left: 0; }
+  .update-banner-actions button { flex: 1; }
+}

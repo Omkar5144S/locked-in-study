@@ -261,18 +261,23 @@
 
   function getRawNativeBridge() {
     if (typeof window === 'undefined') return null;
-    if (window.LockedInAndroid && typeof window.LockedInAndroid.syncFocusState === 'function') {
-      return window.LockedInAndroid;
-    }
-    if (window.LockedInNative
-      && window.LockedInNative !== api
-      && typeof window.LockedInNative.syncFocusState === 'function') {
-      return window.LockedInNative;
+    const candidates = [
+      window.LockedInAndroid,
+      window.AndroidBridge,
+      window.NativeFocus,
+      window.LockedInNative
+    ];
+    for (const candidate of candidates) {
+      if (!candidate || candidate.__isLockedInApi) continue;
+      if (typeof candidate.syncFocusState === 'function'
+        || typeof candidate.checkLatestReleaseNative === 'function'
+        || typeof candidate.getAppVersion === 'function') {
+        return candidate;
+      }
     }
     return null;
   }
 
-  const nativeBridge = getRawNativeBridge();
   const USAGE_CATEGORIES_KEY = 'lockedin_usage_app_categories';
 
   function getUsageCategoryOverrides() {
@@ -430,6 +435,28 @@
       if (bridge && typeof bridge.startAppUpdateDownload === 'function') {
         try {
           bridge.startAppUpdateDownload();
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    },
+
+    checkLatestReleaseNative() {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.checkLatestReleaseNative === 'function') {
+        try {
+          bridge.checkLatestReleaseNative();
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    },
+
+    downloadAndInstallUpdate(apkUrl, versionLabel) {
+      const bridge = getRawNativeBridge();
+      if (bridge && typeof bridge.downloadAndInstallUpdate === 'function') {
+        try {
+          bridge.downloadAndInstallUpdate(String(apkUrl || ''), String(versionLabel || ''));
           return true;
         } catch (e) {}
       }
@@ -646,5 +673,6 @@
   };
 
   window.LockedInNative = api;
+  api.__isLockedInApi = true;
   api.parseAndApplyReturnUrlParams();
 })();

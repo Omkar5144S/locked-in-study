@@ -9,6 +9,7 @@ import {
   roomHealth
 } from './room-health.js';
 import { MAX_ROOM_CAPACITY } from './room-join-helpers.js';
+import { buildProfileSummary, normalizeStudentProfile } from './student-profile.js';
 
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0",
@@ -19,6 +20,19 @@ const DEFAULT_FIREBASE_CONFIG = {
   appId: "1:449695129957:web:aba918c9ca70729104c18c",
   measurementId: "G-YDKTBLK1FK"
 };
+
+function readLocalProfileSummary() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('lockedin_student_profile') || 'null');
+    const profile = normalizeStudentProfile(raw);
+    const streak = parseInt(localStorage.getItem('lockedin_study_streak') || '0', 10) || 0;
+    const activePet = localStorage.getItem('lockedin_active_pet') || 'cat';
+    const petLabel = (window.StudyPets?.PET_META?.[activePet]?.name) || 'Pixel Cat';
+    return buildProfileSummary(profile, { streak, petLabel });
+  } catch (e) {
+    return buildProfileSummary(null, { streak: 0, petLabel: 'Pixel Cat' });
+  }
+}
 
 class FirebaseManager {
   constructor() {
@@ -870,7 +884,8 @@ class FirebaseManager {
       timerRemaining: 1500,
       joinedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
       lastSeen: window.firebase.firestore.FieldValue.serverTimestamp(),
-      lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp()
+      lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp(),
+      profileSummary: data.profileSummary || readLocalProfileSummary()
     };
 
     try {
@@ -912,6 +927,26 @@ class FirebaseManager {
     } catch (e) {
       roomHealth.recordError('participant-write', e);
       console.warn('[Firebase] updateParticipantNowPlaying error:', e);
+    }
+  }
+
+  async updateParticipantProfile(roomId, peerId, profileSummary) {
+    if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
+    const cleanRoom = normalizeRoomCode(roomId, '');
+    if (!cleanRoom) return;
+    const summary = profileSummary && typeof profileSummary === 'object'
+      ? profileSummary
+      : readLocalProfileSummary();
+    try {
+      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update({
+        profileSummary: summary,
+        lastSeen: window.firebase.firestore.FieldValue.serverTimestamp(),
+        lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+      roomHealth.recordSuccess('participant-write');
+    } catch (e) {
+      roomHealth.recordError('participant-write', e);
+      console.warn('[Firebase] updateParticipantProfile error:', e);
     }
   }
 
