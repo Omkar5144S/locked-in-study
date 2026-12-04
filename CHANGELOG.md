@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.1.4 — Midnight Usage Edge-Case Hardening, Live Subject Headcounts & Camera-Ready Polish (2026-12-05)
+
+- **Hardened `UsageStatsManager` Midnight Rollover & Overlapping Sessions**: Extracted `UsageStatsCalculator` with a 24-hour pre-midnight lookback window so apps already in the foreground before `00:00` local midnight are accurately credited from `00:00` up to their pause timestamp or `nowMillis`, and deduplicated overlapping `ACTIVITY_RESUMED` events across multi-window, split-screen, and PiP transitions.
+- **Live Per-Subject Headcount Pills**: Enhanced `#silent-library-pill` to display color-coded live per-subject active headcount badges (`Physics · 12`, `Maths · 8`, `Chemistry · 6`) when multiple subject rooms are active.
+- **Tactile Micro-Feedback**: Added native Android `LockedInNative.haptic()` bridge support (`HapticFeedbackConstants.KEYBOARD_TAP`) and subtle `navigator.vibrate?.(12)` / native haptic feedback on Pomodoro start/complete, Exam Lockdown toggle, and bottom-nav tab switches.
+- **Release Alignment**: Aligned web and Android versions at `1.6.1.4` (`versionCode 164`).
+
+### Post-Release Continuous Improvement
+- Validate pre-midnight rollover and split-screen deduplication against Android Digital Wellbeing on physical Android 14/15 devices (`iQOO 15` and `Vivo Y33s`).
+- Monitor live Silent Library subject pill wrapping and contrast across compact (`360px`) and tablet viewports.
+- Measure haptic latency and user preference adoption for quiet-hours / reduced-haptics settings.
+
 ## v1.6.1.3 — Mobile Header Fit, Stable Layout & Exact Screen-Time Math (2026-12-04)
 
 - **Universal Mobile Header Fit**: Contained the header within the viewport and safe area, compacted header actions on narrow screens, and restored the More menu button on mobile.

@@ -628,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.3');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.4');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -786,27 +786,57 @@ document.addEventListener('DOMContentLoaded', () => {
     inp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitPrivateRoomPrompt(); });
   });
 
+  function triggerHapticFeedback(pattern = 12) {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+      if (window.LockedInNative && typeof window.LockedInNative.haptic === 'function') {
+        window.LockedInNative.haptic();
+      }
+    } catch (e) {}
+  }
+  window.triggerHapticFeedback = triggerHapticFeedback;
+
+  function resolveRoomSubjectMeta(room = {}) {
+    const raw = `${room.subject || ''} ${room.topic || ''} ${room.title || ''} ${room.sector || ''} ${room.category || ''}`.toLowerCase();
+    if (/\bphysics\b|\bphy\b/.test(raw)) return { key: 'physics', label: 'Physics' };
+    if (/\bmaths?\b|\bmathematics\b/.test(raw)) return { key: 'maths', label: 'Maths' };
+    if (/\bchem(istry)?\b/.test(raw)) return { key: 'chemistry', label: 'Chemistry' };
+    if (/\bbio(logy)?\b|\bmed(icine)?\b/.test(raw)) return { key: 'med', label: 'Biology / Med' };
+    if (/\bcode\b|\bcoding\b|\bcs\b|\bcomputer\b/.test(raw)) return { key: 'code', label: 'Code / CS' };
+    if (/\blaw\b/.test(raw)) return { key: 'law', label: 'Law' };
+    if (/\bsilent\b/.test(raw)) return { key: 'silent', label: 'Silent Focus' };
+    if (/\bstem\b/.test(raw)) return { key: 'stem', label: 'STEM' };
+    return null;
+  }
+
   function updateSilentLibraryPill(roomsList = activeRoomsCache) {
     const textEl = document.getElementById('silent-library-status-text');
     if (!textEl) return;
     const list = Array.isArray(roomsList) ? roomsList : [];
     const totalActive = list.reduce((sum, r) => sum + (parseInt(r.activeCount || r.participantCount || 1, 10) || 1), 0);
-    const subjectMap = { stem: 'STEM', code: 'Code / CS', med: 'Biology / Med', law: 'Law', silent: 'Silent Focus' };
-    const foundSubjects = [];
-    list.forEach((r) => {
-      const key = String(r.sector || r.category || '').toLowerCase();
-      if (subjectMap[key] && !foundSubjects.includes(subjectMap[key])) {
-        foundSubjects.push(subjectMap[key]);
-      }
-    });
-    const subjectsLabel = foundSubjects.length ? foundSubjects.slice(0, 2).join(' · ') : 'STEM';
     const perSubject = new Map();
     list.forEach((r) => {
-      const key = String(r.sector || r.category || '').toLowerCase();
-      const label = subjectMap[key];
-      if (label) perSubject.set(label, (perSubject.get(label) || 0) + (parseInt(r.activeCount || r.participantCount || 1, 10) || 1));
+      const meta = resolveRoomSubjectMeta(r);
+      if (!meta) return;
+      const count = parseInt(r.activeCount || r.participantCount || 1, 10) || 1;
+      const prev = perSubject.get(meta.key);
+      perSubject.set(meta.key, {
+        key: meta.key,
+        label: meta.label,
+        count: (prev ? prev.count : 0) + count
+      });
     });
-    const subjectPills = [...perSubject].map(([label, count]) => `<span class="silent-library-subject-pill">${label} ${count}</span>`).join('');
+    const subjectEntries = [...perSubject.values()].sort((a, b) => b.count - a.count);
+    const subjectsLabel = subjectEntries.length
+      ? subjectEntries.slice(0, 3).map((s) => s.label).join(' · ')
+      : 'Physics · Maths · Chemistry';
+    const subjectPills = subjectEntries.length > 1
+      ? subjectEntries.map((s) => `<span class="silent-library-subject-pill silent-subject-${s.key}" data-subject="${s.key}">${s.label} · ${s.count}</span>`).join('')
+      : (subjectEntries.length === 1
+        ? `<span class="silent-library-subject-pill silent-subject-${subjectEntries[0].key}" data-subject="${subjectEntries[0].key}">${subjectEntries[0].label} · ${subjectEntries[0].count}</span>`
+        : '');
     textEl.innerHTML = `<span>${totalActive > 1 ? `${totalActive} Active Squad` : 'Active Squad'} · ${subjectsLabel}</span>${subjectPills}`;
   }
 
@@ -4096,6 +4126,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   lockdownToggleBtn?.addEventListener('click', () => {
     const next = !document.body.classList.contains('exam-lockdown-mode');
+    triggerHapticFeedback(12);
     setExamLockdownMode(next);
     showToast(next ? '🛡️ Pre-Exam Lockdown Mode ON — Zero Clutter' : 'Lockdown Mode exited');
   });
@@ -4163,7 +4194,10 @@ document.addEventListener('DOMContentLoaded', () => {
   window.switchLobbyNavTab = switchLobbyNavTab;
 
   document.querySelectorAll('#bottom-nav-dock .bottom-nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => switchLobbyNavTab(btn.dataset.navTarget || 'focus'));
+    btn.addEventListener('click', () => {
+      triggerHapticFeedback(12);
+      switchLobbyNavTab(btn.dataset.navTarget || 'focus');
+    });
   });
   switchLobbyNavTab(localStorage.getItem('lockedin_active_nav_tab') || 'focus');
 

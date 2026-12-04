@@ -214,6 +214,7 @@ class StudyTimerManager {
     this.startFocusMusicIfEnabled();
     this.syncNativeGuard();
     window.LockedInNative?.setKeepScreenOn?.(true);
+    window.triggerHapticFeedback?.(12);
 
     if (this.timerInterval) clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
@@ -356,6 +357,7 @@ class StudyTimerManager {
     }
     if (this.mode === 'FOCUS') {
       this.sessionPomodorosCompleted += 1;
+      window.triggerHapticFeedback?.([12, 28, 16]);
       const cleanBlock = this.triggersInCurrentBlock === 0;
       let rewardMsg = '+25 bonus points!';
       if (cleanBlock) {

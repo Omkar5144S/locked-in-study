@@ -20,14 +20,15 @@ test('v1.6.1.3 mobile header and stable lobby layout invariants', () => {
 
 test('v1.6.1.3 usage accounting uses event sessions, clamps and caches', () => {
   const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
+  const calc = read('android-twa/app/src/main/java/app/omkar/lockedin/UsageStatsCalculator.java');
   const wellbeing = read('src/js/calendar-wellbeing.js');
 
-  assert.match(native, /queryEvents\(startMs, endMs\)/);
+  assert.match(native, /queryEvents\(queryStartMs, endMs\)/);
   assert.match(native, /UsageEvents\.Event\.ACTIVITY_RESUMED/);
   assert.match(native, /UsageEvents\.Event\.MOVE_TO_FOREGROUND/);
   assert.match(native, /UsageEvents\.Event\.ACTIVITY_PAUSED/);
   assert.match(native, /UsageEvents\.Event\.MOVE_TO_BACKGROUND/);
-  assert.match(native, /Math\.min\(twentyFourHours, Math\.max\(0L, endMs - todayStartMs\)\)/);
+  assert.match(calc, /Math\.min\(twentyFourHours, Math\.max\(0L, endMs - todayStartMs\)\)/);
   assert.match(native, /requestNow - cachedUsageAtMs < 45000L/);
   assert.match(wellbeing, /Date\.now\(\) - cachedUsageAt >= 45000/);
   assert.match(wellbeing, /!cachedUsageSnapshot\?\.granted/);
@@ -39,10 +40,10 @@ test('v1.6.1.3 web and Android release versions align', () => {
   const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const gradle = read('android-twa/app/build.gradle');
   const pkg = JSON.parse(read('package.json'));
-  assert.match(html, /id="app-version-marker">v1\.6\.1\.3/);
-  assert.match(js, /: '1\.6\.1\.3'/);
-  assert.match(native, /"1\.6\.1\.3"/);
-  assert.match(gradle, /versionCode 163/);
-  assert.match(gradle, /versionName "1\.6\.1\.3"/);
-  assert.equal(pkg.version, '1.6.1.3');
+  assert.match(html, /id="app-version-marker">v1\.6\.1\.4/);
+  assert.match(js, /: '1\.6\.1\.4'/);
+  assert.match(native, /"1\.6\.1\.4"/);
+  assert.match(gradle, /versionCode 164/);
+  assert.match(gradle, /versionName "1\.6\.1\.4"/);
+  assert.equal(pkg.version, '1.6.1.4');
 });

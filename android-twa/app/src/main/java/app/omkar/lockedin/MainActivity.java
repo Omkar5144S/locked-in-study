@@ -25,6 +25,7 @@ import android.os.Message;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -425,7 +426,7 @@ public class MainActivity extends Activity {
             state.put("isNativeShell", true);
             state.put("packageName", getPackageName());
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.3");
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.4");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? pi.getLongVersionCode()
                     : pi.versionCode;
@@ -510,7 +511,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.3");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.4");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -518,8 +519,20 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.6.1.3\",\"versionCode\":163,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.6.1.4\",\"versionCode\":164,\"packageName\":\"app.omkar.lockedin\"}";
             }
+        }
+
+        @JavascriptInterface
+        public void haptic() {
+            runOnUiThread(() -> {
+                if (webView != null) {
+                    webView.performHapticFeedback(
+                            HapticFeedbackConstants.KEYBOARD_TAP,
+                            HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+                    );
+                }
+            });
         }
 
         @JavascriptInterface
@@ -791,10 +804,9 @@ public class MainActivity extends Activity {
                 long startMs = dayStart.getTimeInMillis();
                 long endMs = System.currentTimeMillis();
                 long elapsedRange = Math.max(0L, endMs - startMs);
-                UsageEvents events = usm.queryEvents(startMs, endMs);
-                Map<String, Long> totals = new HashMap<>();
-                Map<String, Long> foregroundSince = new HashMap<>();
-                Map<String, Long> perAppDay = new HashMap<>();
+                long queryStartMs = UsageStatsCalculator.lookbackStartMs(startMs);
+                UsageEvents events = usm.queryEvents(queryStartMs, endMs);
+                List<UsageStatsCalculator.UsageEventRecord> records = new ArrayList<>();
                 if (events != null) {
                     UsageEvents.Event event = new UsageEvents.Event();
                     while (events.hasNextEvent()) {
@@ -806,31 +818,19 @@ public class MainActivity extends Activity {
                                 || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type == UsageEvents.Event.ACTIVITY_RESUMED);
                         boolean paused = type == UsageEvents.Event.MOVE_TO_BACKGROUND
                                 || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type == UsageEvents.Event.ACTIVITY_PAUSED);
-                        long stamp = event.getTimeStamp();
                         if (resumed) {
-                            foregroundSince.put(pkg, stamp);
-                        } else if (paused && foregroundSince.containsKey(pkg)) {
-                            long from = foregroundSince.remove(pkg);
-                            addUsageSession(perAppDay, pkg, from, stamp, startMs, endMs);
+                            records.add(new UsageStatsCalculator.UsageEventRecord(
+                                    pkg, UsageStatsCalculator.EVENT_RESUMED, event.getTimeStamp()));
+                        } else if (paused) {
+                            records.add(new UsageStatsCalculator.UsageEventRecord(
+                                    pkg, UsageStatsCalculator.EVENT_PAUSED, event.getTimeStamp()));
                         }
                     }
                 }
-                for (Map.Entry<String, Long> open : foregroundSince.entrySet()) {
-                    addUsageSession(perAppDay, open.getKey(), open.getValue(), endMs, startMs, endMs);
-                }
+                Map<String, Long> totals = UsageStatsCalculator.computeDailyTotals(
+                        records, startMs, endMs, todayStartMs, spanDays);
                 long twentyFourHours = 24L * 60L * 60L * 1000L;
                 long overallCap = Math.min(elapsedRange, spanDays * twentyFourHours);
-                long todayCap = Math.min(twentyFourHours, Math.max(0L, endMs - todayStartMs));
-                for (Map.Entry<String, Long> entry : perAppDay.entrySet()) {
-                    String key = entry.getKey();
-                    int split = key.indexOf('\u0000');
-                    String pkg = split >= 0 ? key.substring(0, split) : key;
-                    String dateKey = split >= 0 ? key.substring(split + 1) : "";
-                    long dailyCap = dateKey.equals(new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(endMs)))
-                            ? todayCap : 24L * 60L * 60L * 1000L;
-                    long clipped = Math.min(entry.getValue(), dailyCap);
-                    totals.put(pkg, Math.min(overallCap, totals.getOrDefault(pkg, 0L) + clipped));
-                }
 
                 List<Map.Entry<String, Long>> sorted = new ArrayList<>(totals.entrySet());
                 Collections.sort(sorted, (a, b) -> Long.compare(b.getValue(), a.getValue()));
@@ -868,24 +868,6 @@ public class MainActivity extends Activity {
                 cachedUsageDate = requestDate;
             }
             return output;
-        }
-
-        private void addUsageSession(Map<String, Long> totals, String pkg, long from, long to, long rangeStart, long rangeEnd) {
-            long cursor = Math.max(from, rangeStart);
-            long end = Math.min(to, rangeEnd);
-            while (cursor < end) {
-                Calendar boundary = Calendar.getInstance();
-                boundary.setTimeInMillis(cursor);
-                boundary.set(Calendar.HOUR_OF_DAY, 0);
-                boundary.set(Calendar.MINUTE, 0);
-                boundary.set(Calendar.SECOND, 0);
-                boundary.set(Calendar.MILLISECOND, 0);
-                boundary.add(Calendar.DAY_OF_YEAR, 1);
-                long segmentEnd = Math.min(end, boundary.getTimeInMillis());
-                String key = pkg + "\u0000" + new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(cursor));
-                totals.put(key, totals.getOrDefault(key, 0L) + (segmentEnd - cursor));
-                cursor = segmentEnd;
-            }
         }
     }
 }
