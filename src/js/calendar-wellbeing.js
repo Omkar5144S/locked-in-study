@@ -3,7 +3,12 @@
  * Interactive Monthly Study Calendar & Digital Wellbeing Screen-Time Tracker.
  */
 
-import { getLocalDateKey, readLocalStreakState } from './streak-utils.js';
+import {
+  getLocalDateKey,
+  readLocalStreakState,
+  countActiveDaysLast7,
+  computeStreakVelocity
+} from './streak-utils.js';
 
 const KEY_HEATMAP = 'lockedin_daily_heatmap';
 const KEY_DAILY_SUBJECTS = 'lockedin_daily_subjects';
@@ -80,6 +85,21 @@ export function summarizeUsageBuckets(apps = [], overrides = {}, allowlist = [])
   }
   const total = buckets.study + buckets.distracting + buckets.other;
   return { buckets, total, items };
+}
+
+/**
+ * Computes Focus Efficiency % = Deep Study Time / (Deep Study + Distracting App Time).
+ */
+export function computeFocusEfficiencyScore(studyMinutes, distractingMinutes) {
+  const study = Math.max(0, Math.round(Number(studyMinutes) || 0));
+  const distracting = Math.max(0, Math.round(Number(distractingMinutes) || 0));
+  const denom = study + distracting;
+  if (denom <= 0) {
+    return { pct: null, study, distracting, hasData: false, tier: 'emerald' };
+  }
+  const pct = Math.round((study / denom) * 100);
+  const tier = pct >= 75 ? 'emerald' : (pct >= 50 ? 'gold' : 'crimson');
+  return { pct, study, distracting, hasData: true, tier };
 }
 
 export function buildCalendarMonthGrid(year, monthIndex, heatmap = {}, dailySubjects = {}, streakDaysSet = new Set()) {
@@ -176,6 +196,40 @@ function initCalendarAndWellbeing() {
   const dwDistractingMins = document.getElementById('dw-distracting-mins');
   const dwOtherMins = document.getElementById('dw-other-mins');
   const dwAppsList = document.getElementById('dw-apps-list');
+  const dwEfficiencyBadge = document.getElementById('dw-efficiency-badge');
+  const headerVelocityFill = document.getElementById('streak-velocity-bar-fill');
+  const cwVelocityFill = document.getElementById('cw-streak-velocity-fill');
+  const cwVelocityLabel = document.getElementById('cw-streak-velocity-label');
+
+  const renderStreakVelocity = () => {
+    const heatmap = safeJsonParse(KEY_HEATMAP, {});
+    const todayKey = getLocalDateKey(new Date(), 0);
+    const todayMins = Math.max(0, Number(heatmap[todayKey]) || 0);
+    const dailyGoalMins = parseInt(localStorage.getItem('lockedin_daily_goal') || '120', 10) || 120;
+    const streakInfo = readLocalStreakState(localStorage);
+    const activeDaysLast7 = countActiveDaysLast7(heatmap, new Date());
+    const vel = computeStreakVelocity({
+      todayMins,
+      dailyGoalMins,
+      streakDays: streakInfo.streak,
+      activeDaysLast7
+    });
+
+    [headerVelocityFill, cwVelocityFill].forEach((el) => {
+      if (!el) return;
+      el.style.width = `${vel.fillPct}%`;
+      el.classList.remove('tier-emerald', 'tier-gold', 'tier-crimson');
+      el.classList.add(`tier-${vel.tier}`);
+    });
+    if (cwVelocityLabel) {
+      const statusText = vel.tier === 'emerald'
+        ? 'On Pace'
+        : (vel.tier === 'gold' ? 'Building' : 'At Risk');
+      cwVelocityLabel.textContent = `Velocity ${vel.pct}% · ${statusText}`;
+      cwVelocityLabel.classList.remove('tier-emerald', 'tier-gold', 'tier-crimson');
+      cwVelocityLabel.classList.add(`tier-${vel.tier}`);
+    }
+  };
 
   const now = new Date();
   let viewYear = now.getFullYear();
@@ -284,12 +338,25 @@ function initCalendarAndWellbeing() {
     if (selectedCellObj) renderSelectedDayBreakdown(selectedCellObj);
   };
 
+  const updateEfficiencyBadge = (studyMins, distractingMins) => {
+    if (!dwEfficiencyBadge) return;
+    const score = computeFocusEfficiencyScore(studyMins, distractingMins);
+    dwEfficiencyBadge.classList.remove('tier-emerald', 'tier-gold', 'tier-crimson');
+    dwEfficiencyBadge.classList.add(`tier-${score.tier}`);
+    dwEfficiencyBadge.textContent = score.hasData
+      ? `⚡ ${score.pct}% Focus Efficiency`
+      : '⚡ —% Focus Efficiency';
+  };
+
   const renderWellbeing = () => {
     const native = window.LockedInNative;
     const stats = native?.getDailyUsageStats ? native.getDailyUsageStats(1) : null;
     const isNative = !!(native?.isNativeShell?.());
+    const heatmap = safeJsonParse(KEY_HEATMAP, {});
+    const todayLoggedMins = Math.max(0, Number(heatmap[getLocalDateKey(new Date(), 0)]) || 0);
 
     if (!stats || !stats.granted) {
+      updateEfficiencyBadge(todayLoggedMins, 0);
       if (dwGrantBtn) dwGrantBtn.classList.toggle('hidden', !isNative);
       if (dwSubtitle) {
         dwSubtitle.textContent = isNative
@@ -299,7 +366,7 @@ function initCalendarAndWellbeing() {
       if (dwBarStudy) dwBarStudy.style.width = '0%';
       if (dwBarDistracting) dwBarDistracting.style.width = '0%';
       if (dwBarOther) dwBarOther.style.width = '0%';
-      if (dwStudyMins) dwStudyMins.textContent = '0m';
+      if (dwStudyMins) dwStudyMins.textContent = formatMins(todayLoggedMins);
       if (dwDistractingMins) dwDistractingMins.textContent = '0m';
       if (dwOtherMins) dwOtherMins.textContent = '0m';
       if (dwAppsList) {
@@ -316,6 +383,8 @@ function initCalendarAndWellbeing() {
     const overrides = native.getUsageCategoryOverrides ? native.getUsageCategoryOverrides() : {};
     const allowlist = native.getAllowlist ? native.getAllowlist() : [];
     const { buckets, total, items } = summarizeUsageBuckets(stats.apps || [], overrides, allowlist);
+    const deepStudyMins = Math.max(buckets.study, todayLoggedMins);
+    updateEfficiencyBadge(deepStudyMins, buckets.distracting);
 
     const studyPct = total ? Math.round((buckets.study / total) * 100) : 0;
     const distPct = total ? Math.round((buckets.distracting / total) * 100) : 0;
@@ -424,11 +493,17 @@ function initCalendarAndWellbeing() {
   });
 
   window.addEventListener('lockedin:native-sync', () => {
+    renderStreakVelocity();
     if (!panelDw?.classList.contains('hidden')) renderWellbeing();
   });
-  window.addEventListener('lockedin:focus-logged', renderCalendar);
+  window.addEventListener('lockedin:focus-logged', () => {
+    renderCalendar();
+    renderStreakVelocity();
+    if (!panelDw?.classList.contains('hidden')) renderWellbeing();
+  });
 
   renderCalendar();
+  renderStreakVelocity();
 }
 
 if (typeof document !== 'undefined') {

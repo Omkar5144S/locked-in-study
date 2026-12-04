@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.6.1.1 — Pre-Exam Lockdown Mode, Focus Efficiency Score & Break Recall Trigger (2026-12-04)
+
+- **1-Tap "Pre-Exam Lockdown Mode" (`body.exam-lockdown-mode`)**: Added a prominent **Exam Lockdown** toggle pill in the Home header that strips away secondary dashboard widgets, quests, and extra panels, leaving only the **Circular Focus Timer**, **Active Distraction Shield status**, and **Top 3 Focus Tasks / Error Bank items** on a high-contrast zero-clutter canvas.
+- **Focus Efficiency Score & Streak Velocity Bar**: Upgraded Digital Wellbeing with a prominent **Focus Efficiency %** badge (`Deep Study Time ÷ (Deep Study + Distracting App Time)`) alongside the daily usage bar, and added a **Streak Velocity Bar** beneath the streak counter and in the Calendar & Phone Usage header that shifts `emerald` → `gold` → `crimson` based on daily target completion and 7-day consistency.
+- **3-Option Break "Recall Trigger" & Knowledge-Linked `9:16` Receipt**: Upgraded Floating Lumi's break prompt into a 3-pill Recall Trigger (`⚡ Formula Drill`, `✏️ 30s Scratchpad` with 30s timer & pointer/touch canvas, `🎯 Last Error Check` from Error Bank) and embedded a **Key Concept / Formula Reviewed** badge onto both the Focus Receipt modal and the exported `1080×1920` `9:16` PNG card.
+- **Release Alignment**: Aligned web and Android versions at `1.6.1.1` (`versionCode 161`).
+
+### Post-Release Continuous Improvement
+- Gather student feedback on Pre-Exam Lockdown Mode ergonomics and add optional keyboard/shortcut toggles for desktop focus sessions.
+- Expand Break Recall Trigger analytics to track how many Formula Drills and Error Checks are completed per week.
+
 ## v1.6.0 — Stable Floating Lumi, True Native Accessibility Sync, Calendar & Digital Wellbeing Analytics (2026-12-04)
 
 - **Floating Lumi ("Luna") Stability**: Decoupled SVG bobbing animation from pointer-drag & active press transforms to eliminate bottom-right corner jitter, clamped drag coordinates within viewport safe-area insets, and docked Lumi safely above `.timer-dock` in Study Rooms.

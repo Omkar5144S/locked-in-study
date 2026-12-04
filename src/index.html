@@ -215,10 +215,20 @@
       <!-- User Stats Pill (Points, Level, Streak, Coins) -->
       <div class="header-stats-group">
         <span id="user-points-badge" class="user-points-badge">150 pts</span>
-        <span id="home-streak-pill" class="home-streak-pill" aria-label="Study streak"><span aria-hidden="true">🔥</span> Day <span id="home-streak-count">1</span></span>
+        <div class="streak-pill-wrap">
+          <span id="home-streak-pill" class="home-streak-pill" aria-label="Study streak"><span aria-hidden="true">🔥</span> Day <span id="home-streak-count">1</span></span>
+          <div id="streak-velocity-bar-track" class="streak-velocity-track" title="Streak Velocity (daily target &amp; 7-day consistency)">
+            <div id="streak-velocity-bar-fill" class="streak-velocity-fill tier-crimson" style="width:12%;"></div>
+          </div>
+        </div>
         <span id="user-gamification-pill" class="chip-badge gamification-pill" title="Level, Streak &amp; Coins"><svg class="li-icon" aria-hidden="true"><use href="#icon-star"/></svg> Lvl 1 | <svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1d | <svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> 50</span>
         <span id="user-streak-badge" class="chip-badge" style="display:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> 1 Day</span>
       </div>
+
+      <!-- 1-Tap Pre-Exam Lockdown Mode Toggle Pill -->
+      <button type="button" id="btn-exam-lockdown-toggle" class="btn-icon-label exam-lockdown-pill" aria-pressed="false" title="1-Tap Pre-Exam Lockdown Mode: Zero-Clutter Focus UI">
+        <span><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> <span class="exam-lockdown-label">Exam Lockdown</span></span>
+      </button>
 
       <!-- Top-bar Calendar & Digital Wellbeing quick-open button -->
       <button type="button" id="btn-open-calendar-wellbeing" class="btn-icon-label btn-calendar-quick" title="Study Calendar &amp; Phone Usage">
@@ -387,6 +397,37 @@
     </div>
 
     <div class="lobby-form">
+      <!-- 1-Tap Pre-Exam Lockdown Mode Zero-Clutter Canvas -->
+      <section id="exam-lockdown-panel" class="exam-lockdown-panel hidden" aria-label="Pre-Exam Lockdown Focus Canvas">
+        <div class="lockdown-header-row">
+          <span class="lockdown-mode-badge">🛡️ EXAM LOCKDOWN ACTIVE</span>
+          <div id="lockdown-shield-status" class="lockdown-shield-status">Shields: Checking…</div>
+        </div>
+        <div class="lockdown-timer-card">
+          <div class="focus-arc-wrap lockdown-arc-wrap">
+            <svg class="focus-arc-svg" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="focus-arc-track" cx="60" cy="60" r="54"></circle>
+              <circle id="lockdown-arc-progress" class="focus-arc-progress" cx="60" cy="60" r="54"></circle>
+            </svg>
+            <div id="lockdown-timer-display" class="timer-display" aria-live="polite">50:00</div>
+          </div>
+          <div class="lockdown-timer-controls">
+            <button type="button" id="btn-lockdown-timer-toggle" class="btn-primary-action lockdown-start-btn">▶ Start Focus</button>
+            <button type="button" id="btn-lockdown-timer-reset" class="mod-btn">Reset</button>
+          </div>
+        </div>
+        <div class="lockdown-lists-grid">
+          <div class="lockdown-list-card">
+            <div class="lockdown-list-title">✅ Top 3 Focus Tasks</div>
+            <ul id="lockdown-tasks-list" class="lockdown-items-list"></ul>
+          </div>
+          <div class="lockdown-list-card">
+            <div class="lockdown-list-title">🎯 Top 3 Error Bank Traps</div>
+            <ul id="lockdown-errors-list" class="lockdown-items-list"></ul>
+          </div>
+        </div>
+      </section>
+
       <div class="quick-start-row">
         <button type="button" id="btn-quick-start-focus" class="quick-start-bar" aria-label="Quick Start Focus Session">
           <span class="quick-start-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg></span>
@@ -478,6 +519,12 @@
             <button type="button" id="tab-cw-calendar" class="cw-tab is-active" role="tab" aria-selected="true" aria-controls="panel-cw-calendar">📅 Study Calendar</button>
             <button type="button" id="tab-cw-wellbeing" class="cw-tab" role="tab" aria-selected="false" aria-controls="panel-cw-wellbeing">📱 Phone Usage</button>
           </div>
+          <div class="cw-velocity-wrap" aria-label="Streak velocity">
+            <span id="cw-streak-velocity-label" class="cw-velocity-label tier-crimson">Velocity 0%</span>
+            <div class="streak-velocity-track cw-velocity-track">
+              <div id="cw-streak-velocity-fill" class="streak-velocity-fill tier-crimson" style="width:12%;"></div>
+            </div>
+          </div>
         </div>
 
         <!-- Monthly Study Calendar Panel -->
@@ -513,6 +560,7 @@
               <div id="dw-summary-subtitle" class="dw-subtitle">Productive vs. Distracting apps</div>
             </div>
             <div class="dw-actions">
+              <span id="dw-efficiency-badge" class="dw-efficiency-badge tier-emerald" title="Deep Study Time ÷ (Deep Study + Distracting App Time)">⚡ —% Focus Efficiency</span>
               <button type="button" id="btn-dw-grant-usage" class="mod-btn dw-grant-btn hidden">Grant Access</button>
               <button type="button" id="btn-dw-refresh" class="mod-btn" title="Refresh phone usage">↻ Refresh</button>
             </div>
@@ -645,7 +693,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.6.0</span>
+        <span id="app-version-marker">v1.6.1.1</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -1321,7 +1369,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.0</span> · Built <span id="about-build-date">2026-12-04</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.1</span> · Built <span id="about-build-date">2026-12-04</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>
@@ -2001,6 +2049,11 @@
             </div>
           </div>
 
+          <div id="recap-concept-badge" class="recap-concept-badge">
+            <span class="recap-concept-kicker">KEY CONCEPT / FORMULA REVIEWED</span>
+            <strong id="recap-concept-text" class="recap-concept-text">Core Concept</strong>
+          </div>
+
           <div class="recap-story-pet-row">
             <div id="recap-pet-sprite" class="recap-pet-sprite" aria-hidden="true"></div>
             <div class="recap-pet-info">
@@ -2561,7 +2614,9 @@
     <div id="lumi-bubble" class="lumi-bubble hidden" role="status">
       <div id="lumi-bubble-text" class="lumi-bubble-text">Ready when you are ✨</div>
       <div id="lumi-break-flash-offer" class="lumi-break-flash-offer hidden">
-        <button type="button" id="btn-lumi-flash-start" class="lumi-flash-btn">⚡ Quick 3-Formula Flash</button>
+        <button type="button" id="btn-lumi-flash-start" class="lumi-flash-btn">⚡ Formula Drill</button>
+        <button type="button" id="btn-lumi-scratchpad" class="lumi-flash-btn">✏️ 30s Scratchpad</button>
+        <button type="button" id="btn-lumi-error-check" class="lumi-flash-btn">🎯 Last Error Check</button>
         <button type="button" id="btn-lumi-flash-skip" class="lumi-skip-btn">Skip &amp; Chill</button>
       </div>
       <div id="lumi-break-flash-card" class="lumi-break-flash-card hidden">
@@ -2574,6 +2629,28 @@
         <div class="lumi-flash-actions">
           <button type="button" id="btn-lumi-flash-next" class="lumi-flash-btn">Next →</button>
           <button type="button" id="btn-lumi-flash-done" class="lumi-skip-btn">Done</button>
+        </div>
+      </div>
+      <div id="lumi-break-scratchpad-card" class="lumi-break-scratchpad-card hidden">
+        <div class="lumi-flash-meta">
+          <strong>✏️ 30s Scratchpad</strong>
+          <span id="lumi-scratchpad-timer" class="lumi-flash-subj">30s</span>
+        </div>
+        <canvas id="lumi-scratchpad-canvas" class="lumi-scratchpad-canvas" width="248" height="132"></canvas>
+        <div class="lumi-flash-actions">
+          <button type="button" id="btn-lumi-scratchpad-clear" class="lumi-skip-btn">Clear</button>
+          <button type="button" id="btn-lumi-scratchpad-done" class="lumi-flash-btn">Done ✓</button>
+        </div>
+      </div>
+      <div id="lumi-break-error-card" class="lumi-break-error-card hidden">
+        <div class="lumi-flash-meta">
+          <strong>🎯 Last Error Check</strong>
+          <span id="lumi-error-subj" class="lumi-flash-subj">Error Bank</span>
+        </div>
+        <div id="lumi-error-question" class="lumi-flash-title"></div>
+        <div id="lumi-error-trap" class="lumi-flash-eq"></div>
+        <div class="lumi-flash-actions">
+          <button type="button" id="btn-lumi-error-done" class="lumi-flash-btn">Got It ✓</button>
         </div>
       </div>
     </div>

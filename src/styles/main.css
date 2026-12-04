@@ -9839,3 +9839,308 @@ body.in-study-room #lumi-break-flash-card {
   color: var(--text-secondary);
   text-align: center;
 }
+
+/* =========================================================
+   v1.6.1.1: Pre-Exam Lockdown Mode, Focus Efficiency,
+   Streak Velocity Bar, 3-Option Break Recall & Receipt
+   ========================================================= */
+.exam-lockdown-pill {
+  border-color: rgba(239, 68, 68, 0.38);
+  background: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.exam-lockdown-pill.is-active {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  border-color: #f87171;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.35);
+}
+
+body.exam-lockdown-mode {
+  background: #05070b !important;
+}
+
+body.exam-lockdown-mode #lobby-view .quick-start-row,
+body.exam-lockdown-mode #lobby-view .home-feature-panel,
+body.exam-lockdown-mode #lobby-view .lobby-profile-row,
+body.exam-lockdown-mode #lobby-view .growth-bar,
+body.exam-lockdown-mode #lobby-view #calendar-wellbeing-section,
+body.exam-lockdown-mode #lobby-view #daily-quests-card,
+body.exam-lockdown-mode #lobby-view .form-group,
+body.exam-lockdown-mode #lobby-view .lobby-actions-row,
+body.exam-lockdown-mode #lobby-view #room-directory-section,
+body.exam-lockdown-mode #lobby-view #lobby-footer,
+body.exam-lockdown-mode #lobby-view .lobby-install-card,
+body.exam-lockdown-mode #study-room-view #desk-formula-pin-dock,
+body.exam-lockdown-mode #study-room-view .study-ghost-toggle-btn,
+body.exam-lockdown-mode #study-room-view #btn-cycle-filter,
+body.exam-lockdown-mode #study-room-view #btn-pip-swap,
+body.exam-lockdown-mode #study-room-view .remote-tile {
+  display: none !important;
+}
+
+.exam-lockdown-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #0b0f17;
+  border: 1.5px solid rgba(48, 209, 88, 0.35);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.lockdown-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lockdown-mode-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.lockdown-shield-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.lockdown-shield-status.is-armed {
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.lockdown-timer-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lockdown-arc-wrap {
+  width: 136px;
+  height: 136px;
+}
+
+.lockdown-timer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lockdown-start-btn {
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+
+.lockdown-lists-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.lockdown-list-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lockdown-list-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 8px;
+}
+
+.lockdown-items-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lockdown-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.lockdown-task-check {
+  background: transparent;
+  border: none;
+  color: #38bdf8;
+  font-size: 0.88rem;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.lockdown-error-subj {
+  flex-shrink: 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+.lockdown-empty {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Streak Velocity Bar */
+.streak-pill-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: stretch;
+}
+
+.streak-velocity-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.streak-velocity-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 260ms ease, background 260ms ease;
+}
+
+.streak-velocity-fill.tier-emerald { background: #10b981; }
+.streak-velocity-fill.tier-gold { background: #f59e0b; }
+.streak-velocity-fill.tier-crimson { background: #ef4444; }
+
+.cw-velocity-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.cw-velocity-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cw-velocity-label.tier-emerald { color: #34d399; }
+.cw-velocity-label.tier-gold { color: #fbbf24; }
+.cw-velocity-label.tier-crimson { color: #f87171; }
+
+.cw-velocity-track {
+  height: 5px;
+}
+
+/* Focus Efficiency Score Badge */
+.dw-efficiency-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
+}
+
+.dw-efficiency-badge.tier-emerald {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+}
+
+.dw-efficiency-badge.tier-gold {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+}
+
+.dw-efficiency-badge.tier-crimson {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+/* 3-Option Break Recall Trigger & Scratchpad */
+.lumi-break-scratchpad-card,
+.lumi-break-error-card {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lumi-scratchpad-canvas {
+  width: 100%;
+  height: 120px;
+  border-radius: 8px;
+  background: #090d16;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Key Concept / Formula Reviewed Badge in 9:16 Receipt */
+.recap-concept-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  text-align: center;
+}
+
+.recap-concept-kicker {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.recap-concept-text {
+  font-size: 0.78rem;
+  color: #f8fafc;
+}

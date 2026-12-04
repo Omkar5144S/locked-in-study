@@ -88,3 +88,33 @@ export function groupSubjectMinutes(subjMap) {
   });
   return buckets;
 }
+
+/**
+ * Counts how many of the last 7 local calendar days (including today) have > 0 study minutes.
+ */
+export function countActiveDaysLast7(heatmap = {}, now = new Date()) {
+  if (!heatmap || typeof heatmap !== 'object') return 0;
+  let active = 0;
+  for (let i = 0; i < 7; i++) {
+    const key = getLocalDateKey(now, i);
+    if ((Number(heatmap[key]) || 0) > 0) active += 1;
+  }
+  return active;
+}
+
+/**
+ * Computes Streak Velocity percentage (0-100) and color tier ('emerald' | 'gold' | 'crimson')
+ * based on today's target completion and 7-day consistency.
+ */
+export function computeStreakVelocity({ todayMins = 0, dailyGoalMins = 120, streakDays = 0, activeDaysLast7 = 0 } = {}) {
+  const safeGoal = Math.max(15, Number(dailyGoalMins) || 120);
+  const safeToday = Math.max(0, Number(todayMins) || 0);
+  const safeActive = Math.max(0, Math.min(7, Number(activeDaysLast7) || 0));
+  const targetRatio = Math.min(1, safeToday / safeGoal);
+  const consistencyRatio = Math.min(1, safeActive / 7);
+  const rawPct = Math.round((targetRatio * 0.65 + consistencyRatio * 0.35) * 100);
+  const pct = Math.max(0, Math.min(100, rawPct));
+  const fillPct = (Number(streakDays) || 0) > 0 ? Math.max(12, pct) : pct;
+  const tier = pct >= 70 ? 'emerald' : (pct >= 35 ? 'gold' : 'crimson');
+  return { pct, fillPct, tier, targetRatio, consistencyRatio };
+}

@@ -628,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.0');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.1');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -1352,17 +1352,45 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function resolveRecapKeyConcept(subjectLabel, stats) {
+    if (stats?.keyConcept && String(stats.keyConcept).trim()) {
+      return String(stats.keyConcept).trim().slice(0, 64);
+    }
+    const subjLower = String(subjectLabel || localStorage.getItem('lockedin_active_subject') || 'General').toLowerCase();
+    try {
+      const vault = window.FormulaVault;
+      const pinned = vault?.getPinnedFormulas ? vault.getPinnedFormulas() : [];
+      const all = vault?.getAllFormulas ? vault.getAllFormulas() : [];
+      const matchPinned = pinned.find((f) => String(f.subj || '').toLowerCase().includes(subjLower)) || pinned[0];
+      const matchAll = all.find((f) => String(f.subj || '').toLowerCase().includes(subjLower)) || all[0];
+      const chosen = matchPinned || matchAll;
+      if (chosen) {
+        const text = chosen.eq ? `${chosen.title}: ${chosen.eq}` : chosen.title;
+        return String(text).trim().slice(0, 64);
+      }
+      const mistakes = JSON.parse(localStorage.getItem('lockedin_mistake_book') || '[]');
+      if (Array.isArray(mistakes) && mistakes.length) {
+        const m = mistakes.find((x) => !x.mastered && String(x.subject || '').toLowerCase().includes(subjLower)) || mistakes[0];
+        if (m?.q) return String(m.q).trim().slice(0, 64);
+      }
+    } catch (e) {}
+    return `${subjectLabel || 'Deep Focus'} Core Concept`;
+  }
+
   function showSessionRecap(stats) {
     if (!recapModal) return;
     lastSessionRecap = stats;
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     const subjMeta = resolveRecapSubjectMeta(stats.goal);
     const todayTotal = getTodayLockedMinutes(stats.cleanMinutes || 0);
+    const keyConcept = resolveRecapKeyConcept(subjMeta.label, stats);
     lastSessionRecap._subjectMeta = subjMeta;
     lastSessionRecap._todayTotal = todayTotal;
+    lastSessionRecap._keyConcept = keyConcept;
 
     setTxt('recap-user-name', stats.name || 'Scholar');
     setTxt('recap-goal-text', subjMeta.label);
+    setTxt('recap-concept-text', keyConcept);
     setTxt('recap-mins-val', `${stats.cleanMinutes || 0}m`);
     setTxt('recap-today-mins-val', `${todayTotal}m`);
     setTxt('recap-pomos-val', `${stats.pomodoros || 0}`);
@@ -1642,11 +1670,30 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.fillText(st.lbl, bx + 126, 1096);
       });
 
+      // Key Concept / Formula Reviewed Badge
+      const conceptLabel = lastSessionRecap._keyConcept || resolveRecapKeyConcept(subjMeta.label, lastSessionRecap);
+      ctx.fillStyle = `${subjMeta.color}18`;
+      ctx.strokeStyle = `${subjMeta.color}55`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(132, 1175, 816, 128, 26);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 21px sans-serif';
+      ctx.fillText('KEY CONCEPT / FORMULA REVIEWED', W / 2, 1222);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 28px sans-serif';
+      const trimmedConcept = conceptLabel.length > 46 ? `${conceptLabel.slice(0, 44)}…` : conceptLabel;
+      ctx.fillText(trimmedConcept, W / 2, 1270);
+
       // Study Pet & Level Pill Box
       ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
       ctx.beginPath();
-      ctx.roundRect(132, 1210, 816, 220, 32);
+      ctx.roundRect(132, 1340, 816, 220, 32);
       ctx.fill();
       ctx.stroke();
 
@@ -1659,7 +1706,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const svgUrl = URL.createObjectURL(svgBlob);
           await new Promise((resolve) => {
             img.onload = () => {
-              ctx.drawImage(img, 175, 1258, 124, 124);
+              ctx.drawImage(img, 175, 1388, 124, 124);
               URL.revokeObjectURL(svgUrl);
               resolve();
             };
@@ -1675,22 +1722,22 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 42px sans-serif';
-      ctx.fillText(lastSessionRecap.name || 'Scholar', 330, 1308);
+      ctx.fillText(lastSessionRecap.name || 'Scholar', 330, 1438);
       ctx.fillStyle = '#94a3b8';
       ctx.font = '30px sans-serif';
-      ctx.fillText(petMeta.name || 'Study Pet', 330, 1362);
+      ctx.fillText(petMeta.name || 'Study Pet', 330, 1492);
 
       // Level Pill
       ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
       ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
       ctx.beginPath();
-      ctx.roundRect(770, 1282, 142, 68, 34);
+      ctx.roundRect(770, 1412, 142, 68, 34);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#fbbf24';
       ctx.font = 'bold 30px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`Lvl ${userLvl}`, 841, 1326);
+      ctx.fillText(`Lvl ${userLvl}`, 841, 1456);
 
       // Footer Watermark
       ctx.textAlign = 'left';
@@ -3513,10 +3560,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const lumiBubbleText = document.getElementById('lumi-bubble-text');
   const lumiBreakOffer = document.getElementById('lumi-break-flash-offer');
   const lumiFlashCard = document.getElementById('lumi-break-flash-card');
+  const lumiScratchpadCard = document.getElementById('lumi-break-scratchpad-card');
+  const lumiErrorCard = document.getElementById('lumi-break-error-card');
   const btnLumiFlashStart = document.getElementById('btn-lumi-flash-start');
+  const btnLumiScratchpad = document.getElementById('btn-lumi-scratchpad');
+  const btnLumiErrorCheck = document.getElementById('btn-lumi-error-check');
   const btnLumiFlashSkip = document.getElementById('btn-lumi-flash-skip');
   const btnLumiFlashNext = document.getElementById('btn-lumi-flash-next');
   const btnLumiFlashDone = document.getElementById('btn-lumi-flash-done');
+  const btnLumiScratchpadClear = document.getElementById('btn-lumi-scratchpad-clear');
+  const btnLumiScratchpadDone = document.getElementById('btn-lumi-scratchpad-done');
+  const btnLumiErrorDone = document.getElementById('btn-lumi-error-done');
+  const lumiScratchpadCanvas = document.getElementById('lumi-scratchpad-canvas');
+  const lumiScratchpadTimerEl = document.getElementById('lumi-scratchpad-timer');
+  let scratchpadCountdownTimer = null;
+  let scratchpadDrawingBound = false;
 
   let wasFocusing = false;
   let celebrateUntil = 0;
@@ -3608,18 +3666,31 @@ document.addEventListener('DOMContentLoaded', () => {
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
 
+  const stopScratchpadTimer = () => {
+    if (scratchpadCountdownTimer) {
+      clearInterval(scratchpadCountdownTimer);
+      scratchpadCountdownTimer = null;
+    }
+  };
+
   const hideLumiBubble = () => {
     if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    stopScratchpadTimer();
     lumiBubble?.classList.add('hidden');
     lumiBreakOffer?.classList.add('hidden');
     lumiFlashCard?.classList.add('hidden');
+    lumiScratchpadCard?.classList.add('hidden');
+    lumiErrorCard?.classList.add('hidden');
   };
 
   const showLumiSpeech = (msg, durationMs = 3500) => {
     if (!lumiBubble || !lumiBubbleText) return;
     if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    stopScratchpadTimer();
     lumiBreakOffer?.classList.add('hidden');
     lumiFlashCard?.classList.add('hidden');
+    lumiScratchpadCard?.classList.add('hidden');
+    lumiErrorCard?.classList.add('hidden');
     lumiBubbleText.textContent = msg;
     lumiBubble.classList.remove('hidden');
     if (durationMs > 0) {
@@ -3643,21 +3714,30 @@ document.addEventListener('DOMContentLoaded', () => {
     return 'Tap Quick 50m whenever you’re ready to lock in ✨';
   };
 
+  const shuffleArray = (arr) => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
   const getBreakFlashFormulas = () => {
     const vault = window.FormulaVault;
     if (!vault) return [];
     const pinned = vault.getPinnedFormulas ? vault.getPinnedFormulas() : [];
     const all = vault.getAllFormulas ? vault.getAllFormulas() : [];
     const activeSubj = localStorage.getItem('lockedin_active_subject') || '';
-    const pool = [...pinned];
+    const pool = [...shuffleArray(pinned)];
     const seen = new Set(pool.map((f) => f.id));
-    const subjectMatches = all.filter((f) => activeSubj && f.subj === activeSubj && !seen.has(f.id));
+    const subjectMatches = shuffleArray(all.filter((f) => activeSubj && f.subj === activeSubj && !seen.has(f.id)));
     for (const f of subjectMatches) {
       pool.push(f);
       seen.add(f.id);
       if (pool.length >= 3) break;
     }
-    for (const f of all) {
+    for (const f of shuffleArray(all)) {
       if (pool.length >= 3) break;
       if (!seen.has(f.id)) {
         pool.push(f);
@@ -3688,7 +3768,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   lumiOrbBtn?.addEventListener('click', () => {
     if (lumiJustDragged || !lumiBubble) return;
-    if (!lumiBubble.classList.contains('hidden') && lumiBreakOffer?.classList.contains('hidden') && lumiFlashCard?.classList.contains('hidden')) {
+    const subPanelOpen = !lumiBreakOffer?.classList.contains('hidden') ||
+      !lumiFlashCard?.classList.contains('hidden') ||
+      !lumiScratchpadCard?.classList.contains('hidden') ||
+      !lumiErrorCard?.classList.contains('hidden');
+    if (!lumiBubble.classList.contains('hidden') && !subPanelOpen) {
       hideLumiBubble();
       return;
     }
@@ -3700,13 +3784,120 @@ document.addEventListener('DOMContentLoaded', () => {
     breakFlashItems = getBreakFlashFormulas();
     breakFlashIndex = 0;
     if (!breakFlashItems.length) {
-      showLumiSpeech('Save formulas in Formula Vault to unlock Break Flash!', 3500);
+      showLumiSpeech('Save formulas in Formula Vault to unlock Formula Drill!', 3500);
       return;
     }
     lumiBreakOffer?.classList.add('hidden');
+    lumiScratchpadCard?.classList.add('hidden');
+    lumiErrorCard?.classList.add('hidden');
     lumiFlashCard?.classList.remove('hidden');
-    if (lumiBubbleText) lumiBubbleText.textContent = 'Quick 3-Formula Recall ⚡';
+    if (lumiBubbleText) lumiBubbleText.textContent = '⚡ Formula Drill';
     renderBreakFlashCard();
+  });
+
+  const clearLumiScratchpad = () => {
+    if (!lumiScratchpadCanvas) return;
+    const ctx = lumiScratchpadCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, lumiScratchpadCanvas.width, lumiScratchpadCanvas.height);
+  };
+
+  const bindScratchpadDrawing = () => {
+    if (scratchpadDrawingBound || !lumiScratchpadCanvas) return;
+    scratchpadDrawingBound = true;
+    const ctx = lumiScratchpadCanvas.getContext('2d');
+    if (!ctx) return;
+    let drawing = false;
+    const getPos = (e) => {
+      const r = lumiScratchpadCanvas.getBoundingClientRect();
+      const sx = lumiScratchpadCanvas.width / Math.max(1, r.width);
+      const sy = lumiScratchpadCanvas.height / Math.max(1, r.height);
+      return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
+    };
+    lumiScratchpadCanvas.addEventListener('pointerdown', (e) => {
+      drawing = true;
+      lumiScratchpadCanvas.setPointerCapture?.(e.pointerId);
+      const { x, y } = getPos(e);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    });
+    lumiScratchpadCanvas.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      const { x, y } = getPos(e);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    });
+    const endDraw = (e) => {
+      drawing = false;
+      if (e?.pointerId != null && lumiScratchpadCanvas.hasPointerCapture?.(e.pointerId)) {
+        try { lumiScratchpadCanvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+    };
+    lumiScratchpadCanvas.addEventListener('pointerup', endDraw);
+    lumiScratchpadCanvas.addEventListener('pointercancel', endDraw);
+  };
+
+  btnLumiScratchpad?.addEventListener('click', () => {
+    if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    stopScratchpadTimer();
+    clearLumiScratchpad();
+    bindScratchpadDrawing();
+    lumiBreakOffer?.classList.add('hidden');
+    lumiFlashCard?.classList.add('hidden');
+    lumiErrorCard?.classList.add('hidden');
+    lumiScratchpadCard?.classList.remove('hidden');
+    if (lumiBubbleText) lumiBubbleText.textContent = 'Sketch rough steps or formulas below:';
+    let secLeft = 30;
+    if (lumiScratchpadTimerEl) lumiScratchpadTimerEl.textContent = `${secLeft}s`;
+    scratchpadCountdownTimer = setInterval(() => {
+      secLeft -= 1;
+      if (lumiScratchpadTimerEl) lumiScratchpadTimerEl.textContent = `${Math.max(0, secLeft)}s`;
+      if (secLeft <= 0) {
+        stopScratchpadTimer();
+        showLumiSpeech('30s scratchpad done! Enjoy your break ☕', 3500);
+      }
+    }, 1000);
+  });
+
+  btnLumiScratchpadClear?.addEventListener('click', clearLumiScratchpad);
+  btnLumiScratchpadDone?.addEventListener('click', () => {
+    stopScratchpadTimer();
+    showLumiSpeech('Nice rough work! Enjoy your break ☕', 3000);
+  });
+
+  btnLumiErrorCheck?.addEventListener('click', () => {
+    if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    stopScratchpadTimer();
+    let latestError = null;
+    try {
+      const mistakes = JSON.parse(localStorage.getItem('lockedin_mistake_book') || '[]');
+      if (Array.isArray(mistakes) && mistakes.length) {
+        latestError = mistakes.find((m) => !m.mastered) || mistakes[0];
+      }
+    } catch (e) {}
+    if (!latestError) {
+      showLumiSpeech('No Error Bank traps logged yet — keep your streak clean! 🎯', 3500);
+      return;
+    }
+    lumiBreakOffer?.classList.add('hidden');
+    lumiFlashCard?.classList.add('hidden');
+    lumiScratchpadCard?.classList.add('hidden');
+    lumiErrorCard?.classList.remove('hidden');
+    if (lumiBubbleText) lumiBubbleText.textContent = '🎯 Last Error Check';
+    const subjEl = document.getElementById('lumi-error-subj');
+    const qEl = document.getElementById('lumi-error-question');
+    const trapEl = document.getElementById('lumi-error-trap');
+    if (subjEl) subjEl.textContent = latestError.subject || 'Error Bank';
+    if (qEl) qEl.textContent = latestError.q || 'Recent Mistake';
+    if (trapEl) trapEl.textContent = latestError.trap ? `Fix: ${latestError.trap}` : 'Review this trap before your next block.';
+  });
+
+  btnLumiErrorDone?.addEventListener('click', () => {
+    showLumiSpeech('Trap reviewed! +0 mistakes next block 💪', 3000);
   });
 
   btnLumiFlashNext?.addEventListener('click', () => {
@@ -3725,19 +3916,202 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('lockedin:minitest-complete', celebrateLumi);
   window.addEventListener('lockedin:break-start', () => {
     celebrateLumi();
-    const items = getBreakFlashFormulas();
-    if (!items.length || !lumiBubble || !lumiBubbleText) return;
+    if (!lumiBubble || !lumiBubbleText) return;
     if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    stopScratchpadTimer();
     lumiFlashCard?.classList.add('hidden');
-    lumiBubbleText.textContent = 'Break time! Want a 20s 3-Formula Flash before you chill?';
+    lumiScratchpadCard?.classList.add('hidden');
+    lumiErrorCard?.classList.add('hidden');
+    lumiBubbleText.textContent = 'Break time! Pick a 30s Recall Trigger:';
     lumiBreakOffer?.classList.remove('hidden');
     lumiBubble.classList.remove('hidden');
-    lumiBubbleTimer = setTimeout(hideLumiBubble, 25000);
+    lumiBubbleTimer = setTimeout(hideLumiBubble, 28000);
   });
+
+  // 14d. 1-Tap Pre-Exam Lockdown Mode (Zero-Clutter Focus UI)
+  const lockdownToggleBtn = document.getElementById('btn-exam-lockdown-toggle');
+  const lockdownPanel = document.getElementById('exam-lockdown-panel');
+  const lockdownTimerDisplay = document.getElementById('lockdown-timer-display');
+  const lockdownArcProgress = document.getElementById('lockdown-arc-progress');
+  const lockdownTimerToggleBtn = document.getElementById('btn-lockdown-timer-toggle');
+  const lockdownTimerResetBtn = document.getElementById('btn-lockdown-timer-reset');
+  const lockdownShieldStatusEl = document.getElementById('lockdown-shield-status');
+  const lockdownTasksListEl = document.getElementById('lockdown-tasks-list');
+  const lockdownErrorsListEl = document.getElementById('lockdown-errors-list');
+
+  const LOCKDOWN_ARC_CIRC = 2 * Math.PI * 54;
+  let lockdownSoloTotalSec = (parseInt(localStorage.getItem('lockedin_last_focus_mins') || '50', 10) || 50) * 60;
+  let lockdownSoloLeftSec = lockdownSoloTotalSec;
+  let lockdownSoloInterval = null;
+
+  const formatMmSs = (sec) => {
+    const s = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const rem = String(s % 60).padStart(2, '0');
+    return `${m}:${rem}`;
+  };
+
+  const renderLockdownTimer = () => {
+    const timer = window.StudyTimer;
+    const useRoomTimer = !!(timer && (timer.isRunning || document.body.classList.contains('in-study-room')));
+    const total = useRoomTimer ? Math.max(1, (timer.totalSeconds || lockdownSoloTotalSec)) : lockdownSoloTotalSec;
+    const left = useRoomTimer ? Math.max(0, timer.secondsLeft ?? total) : lockdownSoloLeftSec;
+    if (lockdownTimerDisplay) lockdownTimerDisplay.textContent = formatMmSs(left);
+    if (lockdownArcProgress) {
+      const pct = Math.max(0, Math.min(1, left / total));
+      lockdownArcProgress.style.strokeDasharray = `${LOCKDOWN_ARC_CIRC}`;
+      lockdownArcProgress.style.strokeDashoffset = `${LOCKDOWN_ARC_CIRC * (1 - pct)}`;
+    }
+    if (lockdownTimerToggleBtn) {
+      const running = useRoomTimer ? !!timer.isRunning : !!lockdownSoloInterval;
+      lockdownTimerToggleBtn.textContent = running ? '⏸ Pause Focus' : '▶ Start Focus';
+    }
+  };
+
+  const renderExamLockdownData = () => {
+    if (lockdownShieldStatusEl) {
+      const ytOn = !!(document.getElementById('yt-study-only-toggle')?.checked || document.getElementById('yt-block-shorts-toggle')?.checked);
+      const tabOn = !!window.TriggerEngine?.isTabBlockerEnabled;
+      const appLockOn = !!homeAppLockCard?.classList.contains('is-active');
+      const activeList = [
+        ytOn ? 'YT Study' : null,
+        tabOn ? 'Tab Guard' : null,
+        appLockOn ? 'App Lock' : null
+      ].filter(Boolean);
+      lockdownShieldStatusEl.textContent = activeList.length
+        ? `🛡️ Active: ${activeList.join(' · ')}`
+        : '🛡️ Shields: Standby';
+      lockdownShieldStatusEl.classList.toggle('is-armed', activeList.length > 0);
+    }
+
+    if (lockdownTasksListEl) {
+      let todos = [];
+      try {
+        todos = JSON.parse(localStorage.getItem('lockedin_todos') || '[]');
+      } catch (e) {}
+      const topTasks = Array.isArray(todos) ? todos.filter((t) => t && !t.done).slice(0, 3) : [];
+      lockdownTasksListEl.innerHTML = '';
+      if (!topTasks.length) {
+        lockdownTasksListEl.innerHTML = '<li class="lockdown-empty">No pending tasks — stay locked in!</li>';
+      } else {
+        topTasks.forEach((task) => {
+          const li = document.createElement('li');
+          li.className = 'lockdown-item';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lockdown-task-check';
+          btn.textContent = '○';
+          btn.title = 'Mark task complete';
+          btn.addEventListener('click', () => {
+            task.done = true;
+            localStorage.setItem('lockedin_todos', JSON.stringify(todos));
+            renderExamLockdownData();
+            showToast('✅ Task completed!');
+          });
+          const span = document.createElement('span');
+          span.textContent = task.text || task.title || 'Focus Task';
+          li.append(btn, span);
+          lockdownTasksListEl.appendChild(li);
+        });
+      }
+    }
+
+    if (lockdownErrorsListEl) {
+      let mistakes = [];
+      try {
+        mistakes = JSON.parse(localStorage.getItem('lockedin_mistake_book') || '[]');
+      } catch (e) {}
+      const topErrors = Array.isArray(mistakes) ? mistakes.filter((m) => m && !m.mastered).slice(0, 3) : [];
+      lockdownErrorsListEl.innerHTML = '';
+      if (!topErrors.length) {
+        lockdownErrorsListEl.innerHTML = '<li class="lockdown-empty">Error Bank clear — zero active traps.</li>';
+      } else {
+        topErrors.forEach((err) => {
+          const li = document.createElement('li');
+          li.className = 'lockdown-item lockdown-error-item';
+          const badge = document.createElement('span');
+          badge.className = 'lockdown-error-subj';
+          badge.textContent = err.subject || 'Trap';
+          const txt = document.createElement('span');
+          txt.textContent = err.trap ? `${err.q} → ${err.trap}` : (err.q || 'Review trap');
+          li.append(badge, txt);
+          lockdownErrorsListEl.appendChild(li);
+        });
+      }
+    }
+
+    renderLockdownTimer();
+  };
+
+  const setExamLockdownMode = (enabled) => {
+    const on = !!enabled;
+    document.body.classList.toggle('exam-lockdown-mode', on);
+    localStorage.setItem('lockedin_exam_lockdown', on ? '1' : '0');
+    if (lockdownToggleBtn) {
+      lockdownToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      lockdownToggleBtn.classList.toggle('is-active', on);
+      const lbl = lockdownToggleBtn.querySelector('.exam-lockdown-label');
+      if (lbl) lbl.textContent = on ? 'Exit Lockdown' : 'Exam Lockdown';
+    }
+    if (lockdownPanel) lockdownPanel.classList.toggle('hidden', !on);
+    if (on) renderExamLockdownData();
+  };
+
+  lockdownToggleBtn?.addEventListener('click', () => {
+    const next = !document.body.classList.contains('exam-lockdown-mode');
+    setExamLockdownMode(next);
+    showToast(next ? '🛡️ Pre-Exam Lockdown Mode ON — Zero Clutter' : 'Lockdown Mode exited');
+  });
+
+  lockdownTimerToggleBtn?.addEventListener('click', () => {
+    const timer = window.StudyTimer;
+    if (timer && document.body.classList.contains('in-study-room')) {
+      if (timer.isRunning) timer.pause?.();
+      else timer.start?.();
+      renderLockdownTimer();
+      return;
+    }
+    if (lockdownSoloInterval) {
+      clearInterval(lockdownSoloInterval);
+      lockdownSoloInterval = null;
+      renderLockdownTimer();
+      return;
+    }
+    lockdownSoloInterval = setInterval(() => {
+      lockdownSoloLeftSec -= 1;
+      if (lockdownSoloLeftSec <= 0) {
+        clearInterval(lockdownSoloInterval);
+        lockdownSoloInterval = null;
+        lockdownSoloLeftSec = lockdownSoloTotalSec;
+        showToast('🏆 Lockdown Focus Block Complete!');
+        window.recordFocusStreak?.();
+        window.dispatchEvent(new CustomEvent('lockedin:break-start'));
+      }
+      renderLockdownTimer();
+    }, 1000);
+    renderLockdownTimer();
+  });
+
+  lockdownTimerResetBtn?.addEventListener('click', () => {
+    if (lockdownSoloInterval) {
+      clearInterval(lockdownSoloInterval);
+      lockdownSoloInterval = null;
+    }
+    lockdownSoloTotalSec = (parseInt(localStorage.getItem('lockedin_last_focus_mins') || '50', 10) || 50) * 60;
+    lockdownSoloLeftSec = lockdownSoloTotalSec;
+    renderLockdownTimer();
+  });
+
+  if (localStorage.getItem('lockedin_exam_lockdown') === '1') {
+    setExamLockdownMode(true);
+  }
 
   window.setInterval(() => {
     const roomEl = document.getElementById('room-screen');
     document.body.classList.toggle('in-study-room', !!(roomEl && !roomEl.classList.contains('hidden')));
+    if (document.body.classList.contains('exam-lockdown-mode')) {
+      renderLockdownTimer();
+    }
     if (!lumi) return;
     const timer = window.StudyTimer;
     const focusing = !!(timer?.isRunning && String(timer.mode).toUpperCase() === 'FOCUS');
