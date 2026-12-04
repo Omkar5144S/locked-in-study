@@ -624,7 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.3');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.4');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -2499,6 +2499,24 @@ document.addEventListener('DOMContentLoaded', () => {
       el.className = `fg-perm-badge ${ok ? 'fg-perm-granted' : 'fg-perm-required'}`;
     };
 
+    const updateShieldsProgress = () => {
+      const liveNative = native.getNativePermissionStatuses?.();
+      const guardOn = !!(nativeGuardToggle?.checked || (native.isGuardEnabled && native.isGuardEnabled()));
+      const shortsOn = !!document.getElementById('yt-block-shorts-toggle')?.checked;
+      const adultOn = !!document.getElementById('adult-shield-toggle')?.checked;
+      const adminOn = !!(liveNative && liveNative.deviceAdmin);
+      const activeCount = [guardOn, shortsOn, adultOn, adminOn].filter(Boolean).length;
+      const pct = Math.round((activeCount / 4) * 100);
+      const countEl = document.getElementById('fg-shields-count-text');
+      const pctEl = document.getElementById('fg-shields-pct-badge');
+      const fillEl = document.getElementById('fg-shields-progress-fill');
+      const barEl = fillEl?.parentElement;
+      if (countEl) countEl.textContent = `${activeCount} / 4 Shields Active`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (fillEl) fillEl.style.width = `${pct}%`;
+      if (barEl) barEl.setAttribute('aria-valuenow', String(activeCount));
+    };
+
     const renderPermStatus = () => {
       const liveNative = native.getNativePermissionStatuses?.();
       const perms = liveNative || native.getConfirmedPerms();
@@ -2514,6 +2532,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? liveNative.notifications
         : (notifPerm === 'granted');
       setBadge(notifStatusEl, notifOk, 'Granted', notifPerm === 'denied' ? 'Denied' : 'Required');
+      updateShieldsProgress();
     };
 
     // Phase 2 Focus Shield UI bindings (YouTube Study Mode, Adult Shield, Private DNS, Anti-Uninstall, App Updates)
@@ -2521,11 +2540,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const ytShortsToggle = document.getElementById('yt-block-shorts-toggle');
     const ytStudyOnlyToggle = document.getElementById('yt-study-only-toggle');
     const adultShieldToggle = document.getElementById('adult-shield-toggle');
+    if (nativeGuardToggle) {
+      nativeGuardToggle.addEventListener('change', updateShieldsProgress);
+    }
     if (ytShortsToggle) {
       ytShortsToggle.checked = !!shieldPrefs.blockShorts;
       ytShortsToggle.addEventListener('change', () => {
         native.setShieldPref?.('blockShorts', ytShortsToggle.checked);
         syncNativeSessionIfRunning();
+        updateShieldsProgress();
       });
     }
     if (ytStudyOnlyToggle) {
@@ -2540,8 +2563,10 @@ document.addEventListener('DOMContentLoaded', () => {
       adultShieldToggle.addEventListener('change', () => {
         native.setShieldPref?.('blockAdultSites', adultShieldToggle.checked);
         syncNativeSessionIfRunning();
+        updateShieldsProgress();
       });
     }
+    updateShieldsProgress();
 
     const renderAllowedChannels = () => {
       const box = document.getElementById('yt-allowed-channels-chips');
@@ -2550,13 +2575,13 @@ document.addEventListener('DOMContentLoaded', () => {
       box.innerHTML = '';
       list.forEach((ch) => {
         const chip = document.createElement('span');
-        chip.className = 'chip-badge';
-        chip.style.cssText = 'display:inline-flex; align-items:center; gap:6px; font-size:0.74rem;';
-        chip.textContent = ch + ' ';
+        chip.className = 'yt-channel-chip';
+        chip.textContent = ch;
         const rm = document.createElement('button');
         rm.type = 'button';
+        rm.className = 'yt-channel-chip-rm';
+        rm.setAttribute('aria-label', `Remove ${ch}`);
         rm.textContent = '×';
-        rm.style.cssText = 'background:none; border:none; color:inherit; cursor:pointer; font-weight:700;';
         rm.addEventListener('click', () => {
           native.saveAllowedChannels(list.filter((x) => x !== ch));
           renderAllowedChannels();
@@ -3123,7 +3148,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btn-yt-fallback-preset')?.addEventListener('click', () => {
-    const lofiUrl = 'https://www.youtube.com/watch?v=jfKfPfyJRdk';
+    const lofiUrl = 'https://www.youtube.com/playlist?list=PL6NdkXsPL07KN01gH2vucrHCEyyNmVEx4';
     if (customTrackInput) customTrackInput.value = lofiUrl;
     window.StudyNoise?.searchStudyMusic?.(lofiUrl, 'Lofi Girl');
     showToast('🎵 Switched to Lofi Girl preset');

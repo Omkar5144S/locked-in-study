@@ -8,16 +8,18 @@ export const STUDY_TUBE_PRESETS = [
   {
     id: 'lofi-girl',
     label: 'Lofi Girl',
-    title: 'Lofi Girl — beats to relax/study to',
-    url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
-    videoId: 'jfKfPfyJRdk'
+    title: 'Lofi Girl — Compilations & Mixes',
+    url: 'https://www.youtube.com/playlist?list=PL6NdkXsPL07KN01gH2vucrHCEyyNmVEx4',
+    playlistId: 'PL6NdkXsPL07KN01gH2vucrHCEyyNmVEx4',
+    videoId: 'n61ULEU7CO0'
   },
   {
     id: 'synthwave',
     label: 'Synthwave',
-    title: 'Lofi Girl — synthwave radio',
-    url: 'https://www.youtube.com/watch?v=4xDzrJKXOOY',
-    videoId: '4xDzrJKXOOY'
+    title: 'Lofi Girl — Synthwave & Focus Radios',
+    url: 'https://www.youtube.com/playlist?list=PL6NdkXsPL07Il2hEQGcLI4dg_LTg7xA2L',
+    playlistId: 'PL6NdkXsPL07Il2hEQGcLI4dg_LTg7xA2L',
+    videoId: '-FlxM_0S2lA'
   },
   {
     id: 'classical',
@@ -34,6 +36,26 @@ export const STUDY_TUBE_PRESETS = [
     videoId: 'lTRiuFIWV54'
   }
 ];
+
+/**
+ * Pick the next untried preset when an embed fails to load.
+ */
+export function getNextFallbackPreset(currentIdOrUrl = '', triedIds = new Set()) {
+  const needle = String(currentIdOrUrl || '').toLowerCase();
+  const currentIdx = STUDY_TUBE_PRESETS.findIndex((p) =>
+    p.id === needle ||
+    (p.playlistId && needle.includes(p.playlistId.toLowerCase())) ||
+    (p.videoId && needle.includes(p.videoId.toLowerCase()))
+  );
+  const start = currentIdx >= 0 ? currentIdx + 1 : 0;
+  for (let offset = 0; offset < STUDY_TUBE_PRESETS.length; offset++) {
+    const candidate = STUDY_TUBE_PRESETS[(start + offset) % STUDY_TUBE_PRESETS.length];
+    if (!triedIds.has(candidate.id)) {
+      return candidate;
+    }
+  }
+  return null;
+}
 
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const PLAYLIST_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;

@@ -5,7 +5,8 @@ import {
   STUDY_TUBE_PRESETS,
   parseYouTubeInput,
   buildYouTubeEmbedUrl,
-  getYouTubeErrorMessage
+  getYouTubeErrorMessage,
+  getNextFallbackPreset
 } from '../src/js/youtube-helpers.js';
 
 import {
@@ -70,6 +71,15 @@ test('YouTube URL and playlist ID parsing handles watch, youtu.be, live, shorts,
   assert.equal(plEmbed.includes('list=PL8dPuuaLjXtN0ge7yDk_UA0ldZJdhwkoV'), true);
 
   assert.equal(STUDY_TUBE_PRESETS.length >= 4, true);
+  for (const preset of STUDY_TUBE_PRESETS) {
+    const parsedPreset = parseYouTubeInput(preset.url);
+    assert.equal(parsedPreset.type === 'video' || parsedPreset.type === 'playlist', true);
+    assert.match(buildYouTubeEmbedUrl(parsedPreset, 'https://omkar5144s.github.io'), /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+  }
+  const tried = new Set(['lofi-girl']);
+  const nextPreset = getNextFallbackPreset('lofi-girl', tried);
+  assert.equal(nextPreset?.id, 'synthwave');
+  assert.equal(getNextFallbackPreset('lofi-girl', new Set(STUDY_TUBE_PRESETS.map((p) => p.id))), null);
   assert.match(getYouTubeErrorMessage(150), /101\/150/);
 });
 

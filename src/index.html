@@ -930,43 +930,43 @@
 
         <!-- 1. Focus & Timer (Expanded by default) -->
         <details class="settings-accordion" open>
-          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-clock"/></svg> Focus &amp; Timer</summary>
+          <summary><span class="settings-acc-head"><span class="settings-acc-icon settings-acc-icon--emerald" aria-hidden="true"><svg class="li-icon"><use href="#icon-clock"/></svg></span><span>Focus &amp; Timer</span></span></summary>
           <div class="settings-accordion-body">
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:10px;">
               <div>
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Suggest Brain Gym During Breaks</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Show a gentle puzzle suggestion when Pomodoro break starts</div>
               </div>
-              <input type="checkbox" id="brain-suggest-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
+              <input type="checkbox" id="brain-suggest-toggle" class="toggle-switch" checked>
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-volume-x"/></svg> Quiet Hours (10 PM – 7 AM)</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Mute chimes, UI sounds &amp; notifications late at night</div>
               </div>
-              <input type="checkbox" id="quiet-hours-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+              <input type="checkbox" id="quiet-hours-toggle" class="toggle-switch">
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Gentle Tab-Switch Reminder</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Optional nudge when leaving the study tab; off by default so study tools stay uninterrupted</div>
               </div>
-              <input type="checkbox" id="strict-web-shame-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+              <input type="checkbox" id="strict-web-shame-toggle" class="toggle-switch">
             </label>
           </div>
         </details>
 
         <!-- 2. Audio, Video & Battery (Expanded by default) -->
         <details class="settings-accordion" open>
-          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-video"/></svg> Audio, Video &amp; Battery</summary>
+          <summary><span class="settings-acc-head"><span class="settings-acc-icon settings-acc-icon--cyan" aria-hidden="true"><svg class="li-icon"><use href="#icon-video"/></svg></span><span>Audio, Video &amp; Battery</span></span></summary>
           <div class="settings-accordion-body">
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px;">
               <div>
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-video"/></svg> Video Quality</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Applies live without reconnecting the call</div>
               </div>
-              <select id="video-quality-select" class="form-input" style="width:auto; min-width:185px; max-width:100%; padding:6px 28px 6px 10px; font-size:0.84rem; text-overflow:ellipsis;">
-                <option value="auto" selected>Auto (Adaptive · 540p Max)</option>
+              <select id="video-quality-select" class="form-input" style="width:auto; min-width:170px; max-width:100%; padding:6px 26px 6px 10px; font-size:0.84rem; flex-shrink:0;">
+                <option value="auto" selected>Auto (Adaptive)</option>
                 <option value="1080p60">1080p 60fps (High CPU)</option>
                 <option value="720p60">720p 60fps</option>
                 <option value="540p">540p</option>
@@ -979,21 +979,21 @@
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Battery Saver Mode</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Disables blur/animations and caps video at 480p @ 12fps</div>
               </div>
-              <input type="checkbox" id="battery-saver-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+              <input type="checkbox" id="battery-saver-toggle" class="toggle-switch">
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> AI Camera Phone Detection (Optional)</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">TensorFlow camera scan every 10s; keep OFF for low CPU &amp; battery</div>
               </div>
-              <input type="checkbox" id="ai-vision-toggle" style="width:18px; height:18px; accent-color:#30d158;">
+              <input type="checkbox" id="ai-vision-toggle" class="toggle-switch">
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-volume-2"/></svg> Tactile UI Sounds &amp; Haptics</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);">Subtle click chimes &amp; phone vibration feedback</div>
               </div>
-              <input type="checkbox" id="ui-sfx-toggle" checked style="width:18px; height:18px; accent-color:#30d158;">
+              <input type="checkbox" id="ui-sfx-toggle" class="toggle-switch" checked>
             </label>
             <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
               <div>
@@ -1025,12 +1025,21 @@
 
         <!-- 3. Focus Guard & Study Tools -->
         <details class="settings-accordion" id="focus-guard-settings-section">
-          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard &amp; Study Tools</summary>
+          <summary><span class="settings-acc-head"><span class="settings-acc-icon settings-acc-icon--amber" aria-hidden="true"><svg class="li-icon"><use href="#icon-shield"/></svg></span><span>Focus Guard &amp; Study Tools</span></span></summary>
           <div class="settings-accordion-body">
-            <div id="focus-guard-android-card" style="background:rgba(59,130,246,0.07); border:1px solid rgba(59,130,246,0.26); border-radius:10px; padding:10px 12px; margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+            <div id="fg-shields-progress-card" class="fg-shields-progress-card">
+              <div class="fg-shields-progress-top">
+                <span id="fg-shields-count-text" class="fg-shields-count-text">2 / 4 Shields Active</span>
+                <span id="fg-shields-pct-badge" class="fg-shields-pct-badge">50%</span>
+              </div>
+              <div class="fg-shields-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2" aria-labelledby="fg-shields-count-text">
+                <div id="fg-shields-progress-fill" class="fg-shields-progress-fill" style="width:50%;"></div>
+              </div>
+            </div>
+            <div id="focus-guard-android-card" style="background:rgba(59,130,246,0.07); border:1px solid rgba(59,130,246,0.26); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                 <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard (Android)</strong>
-                <input type="checkbox" id="native-guard-toggle" style="width:18px; height:18px; accent-color:#3b82f6;" aria-label="Enable Android Focus Guard">
+                <input type="checkbox" id="native-guard-toggle" class="toggle-switch" aria-label="Enable Android Focus Guard">
               </div>
               <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">We can detect which app you opened, not what's inside it. Allow apps you use for studying.</p>
               <div style="display:flex; flex-direction:column; gap:6px; font-size:0.78rem;">
@@ -1091,21 +1100,21 @@
                 <span id="perm-accessibility-status" class="fg-perm-badge fg-perm-required">Off</span>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
-                  <input type="checkbox" id="yt-block-shorts-toggle" checked style="width:16px; height:16px; accent-color:#22c55e;">
+                <label style="display:inline-flex; align-items:center; gap:8px; font-size:0.78rem; cursor:pointer;">
+                  <input type="checkbox" id="yt-block-shorts-toggle" class="toggle-switch" checked>
                   <span>Block YouTube Shorts</span>
                 </label>
-                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
-                  <input type="checkbox" id="yt-study-only-toggle" style="width:16px; height:16px; accent-color:#22c55e;">
+                <label style="display:inline-flex; align-items:center; gap:8px; font-size:0.78rem; cursor:pointer;">
+                  <input type="checkbox" id="yt-study-only-toggle" class="toggle-switch">
                   <span>Study-Only Channels</span>
                 </label>
                 <button type="button" id="btn-enable-accessibility" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">Enable Shield Service</button>
               </div>
               <div style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
                 <span style="font-size:0.75rem; font-weight:600; display:block; margin-bottom:6px;">Approved Study Channels</span>
-                <div id="yt-allowed-channels-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
+                <div id="yt-allowed-channels-chips" class="yt-channels-cloud"></div>
                 <div style="display:flex; gap:6px;">
-                  <input type="text" id="yt-allowed-channel-input" class="form-input" placeholder="Add channel (e.g. 3Blue1Brown)..." style="flex:1; padding:6px 10px; font-size:0.78rem;">
+                  <input type="text" id="yt-allowed-channel-input" class="form-input" placeholder="e.g. Physics Wallah" style="flex:1; padding:6px 10px; font-size:0.78rem;">
                   <button type="button" id="btn-add-yt-channel" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
                 </div>
               </div>
@@ -1118,7 +1127,7 @@
                   <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Adult Website Shield</strong>
                   <div style="font-size:0.74rem; color:var(--text-muted);">100% on-device URL domain check during focus + optional 24/7 Cloudflare Clean DNS</div>
                 </div>
-                <input type="checkbox" id="adult-shield-toggle" checked style="width:18px; height:18px; accent-color:#38bdf8;" aria-label="Enable Adult Website Shield">
+                <input type="checkbox" id="adult-shield-toggle" class="toggle-switch" checked aria-label="Enable Adult Website Shield">
               </div>
               <div style="background:rgba(255,255,255,0.03); border-radius:8px; padding:8px 10px; font-size:0.74rem; color:var(--text-secondary);">
                 <strong style="display:block; margin-bottom:4px;">24/7 Adult Site &amp; Malware Shield (Free Cloudflare Clean DNS)</strong>
@@ -1144,7 +1153,7 @@
 
         <!-- 4. Study Profile & Backup -->
         <details class="settings-accordion">
-          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Study Profile &amp; Backup</summary>
+          <summary><span class="settings-acc-head"><span class="settings-acc-icon settings-acc-icon--violet" aria-hidden="true"><svg class="li-icon"><use href="#icon-award"/></svg></span><span>Study Profile &amp; Backup</span></span></summary>
           <div class="settings-accordion-body">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; flex-wrap:wrap;">
               <div>
@@ -1177,7 +1186,7 @@
 
         <!-- 5. Community & About -->
         <details class="settings-accordion">
-          <summary><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Community &amp; About</summary>
+          <summary><span class="settings-acc-head"><span class="settings-acc-icon settings-acc-icon--indigo" aria-hidden="true"><svg class="li-icon"><use href="#icon-globe"/></svg></span><span>Community &amp; About</span></span></summary>
           <div class="settings-accordion-body">
             <div style="padding-top:10px; display:flex; flex-direction:column; gap:10px;">
               <strong style="font-size:0.88rem;">Community Decks &amp; Puzzles</strong>
@@ -1206,7 +1215,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.2</span> · Built <span id="about-build-date">2026-12-04</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.4</span> · Built <span id="about-build-date">2026-12-04</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>
@@ -1219,65 +1228,6 @@
               <div>
                 <small style="color:var(--text-muted); display:block; margin-bottom:6px;">Contributors</small>
                 <div id="about-contributors-list" style="display:flex; gap:6px; flex-wrap:wrap; font-size:0.75rem; color:var(--text-secondary);">Open Settings to load GitHub contributors...</div>
-              </div>
-            </div>
-
-            <!-- 1. YouTube Study Mode & Shorts Blocker -->
-            <div style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <div>
-                  <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-tv"/></svg> YouTube Study Mode &amp; Shorts Blocker</strong>
-                  <div style="font-size:0.74rem; color:var(--text-muted);">Pauses YouTube Shorts &amp; optionally limits watch pages to study channels during focus</div>
-                </div>
-                <span id="perm-accessibility-status" class="fg-perm-badge fg-perm-required">Off</span>
-              </div>
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
-                  <input type="checkbox" id="yt-block-shorts-toggle" checked style="width:16px; height:16px; accent-color:#22c55e;">
-                  <span>Block YouTube Shorts</span>
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
-                  <input type="checkbox" id="yt-study-only-toggle" style="width:16px; height:16px; accent-color:#22c55e;">
-                  <span>Study-Only Channels</span>
-                </label>
-                <button type="button" id="btn-enable-accessibility" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">Enable Shield Service</button>
-              </div>
-              <div style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
-                <span style="font-size:0.75rem; font-weight:600; display:block; margin-bottom:6px;">Approved Study Channels</span>
-                <div id="yt-allowed-channels-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
-                <div style="display:flex; gap:6px;">
-                  <input type="text" id="yt-allowed-channel-input" class="form-input" placeholder="Add channel (e.g. 3Blue1Brown)..." style="flex:1; padding:6px 10px; font-size:0.78rem;">
-                  <button type="button" id="btn-add-yt-channel" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 2. Adult Website Shield & 1-Tap Clean DNS -->
-            <div style="background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.24); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <div>
-                  <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Adult Website Shield</strong>
-                  <div style="font-size:0.74rem; color:var(--text-muted);">100% on-device URL domain check during focus + optional 24/7 Cloudflare Clean DNS</div>
-                </div>
-                <input type="checkbox" id="adult-shield-toggle" checked style="width:18px; height:18px; accent-color:#38bdf8;" aria-label="Enable Adult Website Shield">
-              </div>
-              <div style="background:rgba(255,255,255,0.03); border-radius:8px; padding:8px 10px; font-size:0.74rem; color:var(--text-secondary);">
-                <strong style="display:block; margin-bottom:4px;">24/7 Adult Site &amp; Malware Shield (Free Cloudflare Clean DNS)</strong>
-                <div>1. Tap <strong>Open Private DNS Settings</strong> → Private DNS → Private DNS provider hostname.</div>
-                <div>2. Paste <code>family.cloudflare-dns.com</code> and tap Save.</div>
-                <button type="button" id="btn-open-private-dns" class="mod-btn" style="margin-top:6px; padding:5px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Open Private DNS Settings</button>
-              </div>
-            </div>
-
-            <!-- 3. Anti-Uninstall Lock (During Focus) -->
-            <div style="background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.24); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <div>
-                <strong style="font-size:0.86rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Anti-Uninstall Lock (During Focus)</strong>
-                <div style="font-size:0.74rem; color:var(--text-muted);">Optional Device Admin guard while your focus timer is active; relaxes automatically when stopped</div>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span id="perm-device-admin-status" class="fg-perm-badge fg-perm-required">Off</span>
-                <button type="button" id="btn-enable-device-admin" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">Configure Lock</button>
               </div>
             </div>
           </div>
@@ -1359,7 +1309,7 @@
               <strong style="font-size:0.82rem;">Pause Audio When Minimized</strong>
               <span style="display:block; font-size:0.72rem; color:var(--text-muted);">Pause soundscapes while this tab or app is in the background</span>
             </span>
-            <input type="checkbox" id="pause-audio-hidden-toggle" style="width:18px; height:18px; accent-color:#30d158; flex:none;">
+            <input type="checkbox" id="pause-audio-hidden-toggle" class="toggle-switch">
           </label>
 
           <div class="soundscape-group-label">Noise</div>
@@ -1418,10 +1368,14 @@
             YouTube Shorts are paused during focus sessions. Paste a full lecture or tutorial link instead.
           </div>
           <div class="chat-quick-chips" style="margin-bottom:10px;">
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-url="https://www.youtube.com/watch?v=jfKfPfyJRdk" data-label="Lofi Girl"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Lofi Girl</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-url="https://www.youtube.com/watch?v=4xDzrJKXOOY" data-label="Synthwave Study"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Synthwave</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-url="https://www.youtube.com/watch?v=mIYzp5rcTvU" data-label="Classical Focus"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Classical</button>
-            <button type="button" class="chat-chip-btn yt-quick-chip" data-url="https://www.youtube.com/watch?v=lTRiuFIWV54" data-label="Ambient Study"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Ambient Study</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-preset-id="lofi-girl" data-url="https://www.youtube.com/playlist?list=PL6NdkXsPL07KN01gH2vucrHCEyyNmVEx4" data-label="Lofi Girl" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Lofi Girl</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-preset-id="synthwave" data-url="https://www.youtube.com/playlist?list=PL6NdkXsPL07Il2hEQGcLI4dg_LTg7xA2L" data-label="Synthwave" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Synthwave</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-preset-id="classical" data-url="https://www.youtube.com/watch?v=mIYzp5rcTvU" data-label="Classical" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-music"/></svg> Classical</button>
+            <button type="button" class="chat-chip-btn yt-quick-chip" data-preset-id="ambient-study" data-url="https://www.youtube.com/watch?v=lTRiuFIWV54" data-label="Ambient Study" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Ambient Study</button>
+          </div>
+          <div id="yt-now-playing-bar" class="yt-now-playing-bar hidden">
+            <span class="yt-eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+            <span id="yt-now-playing-label" class="yt-now-playing-label">Ready</span>
           </div>
           <div id="yt-player-wrapper" class="hidden" style="margin-bottom:10px; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#000;">
             <div id="yt-player-container" style="width:100%; height:180px;"></div>

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.4 — Lively UI & Settings Polish (2026-12-04)
+
+- Replace rotated Study Tube live-stream IDs with embeddable YouTube study playlists/videos and automatic preset fallback on embed errors.
+- Move floating status toasts (`Loading: ...`) to the top safe area and add a Study Tube now-playing bar with an active preset highlight and 4-bar animated equalizer.
+- Remove the duplicate YouTube Study Mode, Adult Shield, and Anti-Uninstall Lock block from **Community & About**, convert Approved Study Channels into a compact horizontal pill tag cloud, fix the channel input placeholder (`e.g. Physics Wallah`), and prevent `Auto (Adaptive)` clipping in Video Quality.
+- Add semantic tinted `32×32px` icon badges to Settings accordion headers, animated pill toggle switches, a live `X / 4 Shields Active` Focus Guard progress bar, and subtle card surface elevation with press micro-transitions.
+- Align web and Android versions at `1.5.4` (`versionCode 154`).
+
 ## v1.5.3 — Stability, native bridge, and mobile performance (2026-12-04)
 
 - Compare three- and four-part Android update versions component by component, including prerelease tags.
