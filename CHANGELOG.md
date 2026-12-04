@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.9 — Room Layout Fixes, In-Place YouTube Shield & Handle Detection (2026-12-04)
+
+- Keep Lumi clear of room controls, allow vertical edge dragging, space the timer ring from desk selectors, and make the screen-share dock control fit narrow phones.
+- Suppress tab-switch grace triggers during room creation and joining, and require the document to be hidden before treating a visibility event as a switch.
+- Show the YouTube shield inside the current app with study search and channel whitelist actions; match channel handles, pause inline feed autoplay, and add silent Shorts auto-back.
+- Show the accessibility badge as **Armed · Focus Only** while a focus timer is idle and **Blocking Now** during focus.
+- Align web and Android versions at `1.5.9` (`versionCode 159`).
+
 ## v1.5.8 — Floating Lumi, Smooth 1-Tap Updates & Interactive Study Stamps (2026-12-04)
 
 - Replace the static Home Lumi card with a `position: fixed` **Floating Interactive Lumi Companion** featuring smooth CSS bobbing physics, synchronized `idle` / `focus` / `celebrate` states, and a tap-to-open `3.5s` auto-dismissing contextual speech bubble.

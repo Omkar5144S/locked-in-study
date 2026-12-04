@@ -604,6 +604,7 @@ class StudyTimerManager {
       const glowState = !this.isRunning ? 'idle' : (this.mode === 'BREAK' ? 'break' : 'focus');
       studyView.setAttribute('data-timer-state', glowState);
     }
+    window.dispatchEvent(new Event('lockedin:timer-state'));
   }
 
   triggerCamOffCheckIn() {

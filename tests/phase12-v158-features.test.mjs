@@ -17,8 +17,8 @@ test('v1.5.8 HTML invariants: Floating Lumi, Update Pill, Circular Focus Arc, St
   assert.match(html, /id="study-stamp-popover"/);
   assert.match(html, /id="btn-share-stamp-receipt"/);
   assert.match(html, /id="quick-start-label"[^>]*>Quick 50m</);
-  assert.match(html, /id="app-version-marker">v1\.5\.8</);
-  assert.match(html, /id="about-version-text">v1\.5\.8</);
+  assert.match(html, /id="app-version-marker">v1\.5\.9</);
+  assert.match(html, /id="about-version-text">v1\.5\.9</);
 });
 
 test('v1.5.8 CSS invariants: fixed Lumi bobbing, spring-curve motion, focus arc & study stamps', () => {
@@ -41,8 +41,26 @@ test('v1.5.8 Android updater & version alignment invariants', () => {
   assert.match(updater, /startPendingDownload/);
   assert.match(mainAct, /3000L/);
   assert.match(mainAct, /startAppUpdateDownload/);
-  assert.match(mainAct, /"1\.5\.8"/);
-  assert.match(gradle, /versionCode 158/);
-  assert.match(gradle, /versionName "1\.5\.8"/);
-  assert.equal(pkg.version, '1.5.8');
+  assert.match(mainAct, /"1\.5\.9"/);
+  assert.match(gradle, /versionCode 159/);
+  assert.match(gradle, /versionName "1\.5\.9"/);
+  assert.equal(pkg.version, '1.5.9');
+});
+
+test('v1.5.9 room and YouTube shield regressions', () => {
+  const html = read('src/index.html');
+  const app = read('src/js/app.js');
+  const trigger = read('src/js/trigger-engine.js');
+  const native = read('android-twa/app/src/main/java/app/omkar/lockedin/FocusAccessibilityService.java');
+  const config = read('android-twa/app/src/main/java/app/omkar/lockedin/FocusConfigStore.java');
+
+  assert.match(html, /yt-silent-shorts-toggle/);
+  assert.match(app, /Armed · Focus Only/);
+  assert.match(app, /roomInitializationInProgress = true/);
+  assert.match(trigger, /document\.visibilityState === 'hidden'/);
+  assert.match(native, /TYPE_ACCESSIBILITY_OVERLAY/);
+  assert.match(native, /Search Study Video/);
+  assert.match(native, /Whitelist Channel/);
+  assert.match(native, /matchesNormalizedHandle/);
+  assert.match(config, /isSilentShortsAutoBack/);
 });

@@ -628,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.8');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.9');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -1003,6 +1003,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       createHostBtn.disabled = true;
       createHostBtn.textContent = 'Creating Room...';
+      if (window.TriggerEngine) window.TriggerEngine.suppressTabSwitchUntil = Date.now() + 20000;
+      if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = true;
 
       try {
         // Immediately write rooms/{roomId} to Firestore & await confirmation before entering!
@@ -1028,6 +1030,7 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error('[App] Failed to launch host session:', err);
         showToast('Room creation failed: ' + (err.message || 'Please try again.'), 4000);
       } finally {
+        if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = false;
         createHostBtn.disabled = false;
         createHostBtn.innerHTML = `${window.iconSvg ? window.iconSvg('rocket') : ''} Create Study Room`;
       }
@@ -1053,6 +1056,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let isJoiningSession = false;
   async function startStudySession(roomId, isPrivate = false, passcode = null) {
     if (isJoiningSession) return;
+    if (window.TriggerEngine) window.TriggerEngine.suppressTabSwitchUntil = Date.now() + 20000;
+    if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = true;
 
     const cleanRoom = window.normalizeRoomCode
       ? window.normalizeRoomCode(roomId, 'MAIN-STUDY-HALL')
@@ -1229,6 +1234,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     } finally {
       isJoiningSession = false;
+      if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = false;
       allJoinBtns.forEach(b => { b.disabled = false; });
       if (quickJoinPublicBtn) quickJoinPublicBtn.innerHTML = `${window.iconSvg ? window.iconSvg('zap') : ''} Enter Main Study Hall (24/7 Community)`;
       if (joinPrivateBtn) joinPrivateBtn.textContent = 'Join Room ➔';
@@ -2544,7 +2550,9 @@ document.addEventListener('DOMContentLoaded', () => {
       setBadge(batteryStatusEl, batteryOk);
       const a11yEl = document.getElementById('perm-accessibility-status');
       const adminEl = document.getElementById('perm-device-admin-status');
-      setBadge(a11yEl, a11yOk, 'Active', 'Off');
+      const focusRunning = !!(window.StudyTimer?.isRunning && String(window.StudyTimer.mode).toUpperCase() === 'FOCUS');
+      setBadge(a11yEl, a11yOk, focusRunning ? 'Blocking Now' : 'Armed · Focus Only', 'Off');
+      if (a11yEl && a11yOk && !focusRunning) a11yEl.classList.add('fg-perm-armed');
       setBadge(adminEl, adminOk, 'Active', 'Off');
       const notifPerm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
       const notifOk = (liveNative && typeof liveNative.notifications === 'boolean')
@@ -2564,6 +2572,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const shieldPrefs = native.getShieldPrefs ? native.getShieldPrefs() : { blockShorts: true, youtubeStudyOnly: false, blockAdultSites: true };
     const ytShortsToggle = document.getElementById('yt-block-shorts-toggle');
     const ytStudyOnlyToggle = document.getElementById('yt-study-only-toggle');
+    const ytSilentShortsToggle = document.getElementById('yt-silent-shorts-toggle');
     const adultShieldToggle = document.getElementById('adult-shield-toggle');
     if (nativeGuardToggle) {
       nativeGuardToggle.addEventListener('change', updateShieldsProgress);
@@ -2582,6 +2591,10 @@ document.addEventListener('DOMContentLoaded', () => {
         native.setShieldPref?.('youtubeStudyOnly', ytStudyOnlyToggle.checked);
         syncNativeSessionIfRunning();
       });
+    }
+    if (ytSilentShortsToggle) {
+      ytSilentShortsToggle.checked = !!shieldPrefs.silentShortsAutoBack;
+      ytSilentShortsToggle.addEventListener('change', () => native.setShieldPref?.('silentShortsAutoBack', ytSilentShortsToggle.checked));
     }
     if (adultShieldToggle) {
       adultShieldToggle.checked = !!shieldPrefs.blockAdultSites;
@@ -2820,6 +2833,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderPermStatus();
       renderAllowlistUI();
     });
+    window.addEventListener('lockedin:timer-state', renderPermStatus);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         renderPermStatus();
@@ -3495,6 +3509,25 @@ document.addEventListener('DOMContentLoaded', () => {
   let lumiBubbleTimer = null;
   let breakFlashItems = [];
   let breakFlashIndex = 0;
+
+  if (lumi) {
+    let dragStartY = 0;
+    let topStart = 0;
+    lumiOrbBtn?.addEventListener('pointerdown', (event) => {
+      if (!document.body.classList.contains('in-study-room')) return;
+      dragStartY = event.clientY;
+      topStart = lumi.getBoundingClientRect().top;
+      lumiOrbBtn.setPointerCapture?.(event.pointerId);
+    });
+    lumiOrbBtn?.addEventListener('pointermove', (event) => {
+      if (!document.body.classList.contains('in-study-room') || !lumiOrbBtn.hasPointerCapture?.(event.pointerId)) return;
+      const top = Math.max(8, Math.min(window.innerHeight - lumi.offsetHeight - 140, topStart + event.clientY - dragStartY));
+      lumi.style.top = `${top}px`;
+    });
+    new MutationObserver(() => {
+      if (!document.body.classList.contains('in-study-room')) lumi.style.removeProperty('top');
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
 
   const hideLumiBubble = () => {
     if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }

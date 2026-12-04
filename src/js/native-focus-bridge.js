@@ -234,12 +234,13 @@
         return {
           blockShorts: raw.blockShorts !== false,
           youtubeStudyOnly: !!raw.youtubeStudyOnly,
+          silentShortsAutoBack: !!raw.silentShortsAutoBack,
           blockAdultSites: raw.blockAdultSites !== false,
           antiUninstall: !!raw.antiUninstall
         };
       }
     } catch (e) {}
-    return { blockShorts: true, youtubeStudyOnly: false, blockAdultSites: true, antiUninstall: false };
+    return { blockShorts: true, youtubeStudyOnly: false, silentShortsAutoBack: false, blockAdultSites: true, antiUninstall: false };
   }
 
   function setShieldPref(key, val) {
@@ -250,6 +251,8 @@
       try { nativeBridge.setYoutubeStudyOnly(!!val); } catch (e) {}
     } else if (key === 'blockShorts' && nativeBridge && typeof nativeBridge.setBlockShorts === 'function') {
       try { nativeBridge.setBlockShorts(!!val); } catch (e) {}
+    } else if (key === 'silentShortsAutoBack' && nativeBridge && typeof nativeBridge.setSilentShortsAutoBack === 'function') {
+      try { nativeBridge.setSilentShortsAutoBack(!!val); } catch (e) {}
     }
     return prefs;
   }

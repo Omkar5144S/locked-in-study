@@ -82,7 +82,9 @@ class TriggerEngine {
 
   initEventListeners() {
     let lastGentleSwitchToastMs = 0;
+    this.suppressTabSwitchUntil = 0;
     const handleBackgroundSwitch = (reasonMsg) => {
+      if (this.roomInitializationInProgress || Date.now() < this.suppressTabSwitchUntil) return;
       if (!this.isFocusActive()) return;
       if (!this.isTabBlockerEnabled) return;
       const native = window.LockedInNative;
@@ -106,13 +108,13 @@ class TriggerEngine {
 
     // 1. Tab visibility change & window blur (TAB_SWITCH_HIDDEN)
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
+      if (document.visibilityState === 'hidden') {
         handleBackgroundSwitch('You switched browser tabs or minimized the app!');
       }
     });
 
     window.addEventListener('blur', () => {
-      if (document.hidden) {
+      if (document.visibilityState === 'hidden') {
         handleBackgroundSwitch('Browser window lost focus!');
       }
     });

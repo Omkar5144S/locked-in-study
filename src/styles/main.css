@@ -6326,6 +6326,11 @@ body.tab-hidden-paused *::after {
   color: #f59e0b;
   border: 1px solid rgba(245, 158, 11, 0.45);
 }
+.fg-perm-armed {
+  background: linear-gradient(110deg, rgba(245, 158, 11, 0.2), rgba(20, 184, 166, 0.16));
+  color: #fbbf24;
+  border: 1px solid rgba(45, 212, 191, 0.48);
+}
 
 /* Pop-out Radial Theme Picker */
 .theme-picker-wrap {
@@ -9013,7 +9018,66 @@ dialog::backdrop {
 }
 
 body.in-study-room .floating-lumi {
-  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  top: calc(72px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  right: max(8px, env(safe-area-inset-right, 0px));
+  z-index: 39;
+  touch-action: none;
+}
+
+body.in-study-room .floating-lumi-orb {
+  width: 44px;
+  height: 44px;
+}
+
+body.in-study-room .floating-lumi-orb .lumi-svg {
+  width: 36px;
+  height: 36px;
+}
+
+body.in-study-room .lumi-bubble,
+body.in-study-room #lumi-break-flash-offer,
+body.in-study-room #lumi-break-flash-card {
+  pointer-events: none;
+  max-width: min(220px, calc(100vw - 72px));
+}
+
+.desk-controls-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.tile-avatar-card .desk-controls-row {
+  margin-top: 18px;
+  margin-bottom: 136px;
+}
+
+.local-tile .focus-arc-wrap {
+  margin-bottom: 0;
+}
+
+.timer-dock .control-btn,
+.timer-dock #toggle-screen-btn {
+  min-width: 0;
+  white-space: nowrap;
+  padding-inline: clamp(5px, 1vw, 12px);
+  font-size: clamp(0.66rem, 1.8vw, 0.82rem);
+}
+
+.timer-dock #toggle-screen-btn > span {
+  white-space: nowrap;
+  gap: 4px;
+}
+
+@media (max-width: 399px) {
+  .timer-dock #toggle-screen-btn .dock-btn-label { font-size: 0; }
+  .timer-dock #toggle-screen-btn .dock-btn-label::after {
+    content: "Share";
+    font-size: 0.68rem;
+  }
 }
 
 .floating-lumi-orb {

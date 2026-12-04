@@ -28,6 +28,7 @@ public final class FocusConfigStore {
     private static final String KEY_BLOCK_SHORTS = "block_shorts";
     private static final String KEY_BLOCK_ADULT = "block_adult_sites";
     private static final String KEY_YT_STUDY_ONLY = "youtube_study_only";
+    private static final String KEY_SILENT_SHORTS = "silent_shorts_auto_back";
     private static final String KEY_ANTI_UNINSTALL = "anti_uninstall_enabled";
 
     private static final String DEFAULT_ALLOWED_CHANNELS =
@@ -291,6 +292,14 @@ public final class FocusConfigStore {
 
     public static void setYoutubeStudyOnly(Context ctx, boolean enabled) {
         prefs(ctx).edit().putBoolean(KEY_YT_STUDY_ONLY, enabled).commit();
+    }
+
+    public static boolean isSilentShortsAutoBack(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_SILENT_SHORTS, false);
+    }
+
+    public static void setSilentShortsAutoBack(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_SILENT_SHORTS, enabled).commit();
     }
 
     public static boolean isAntiUninstallEnabled(Context ctx) {

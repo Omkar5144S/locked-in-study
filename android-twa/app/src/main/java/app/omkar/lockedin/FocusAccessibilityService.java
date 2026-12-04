@@ -5,12 +5,21 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.ServiceInfo;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.PixelFormat;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.ArrayDeque;
@@ -51,6 +60,9 @@ public class FocusAccessibilityService extends AccessibilityService {
     private long lastOverlayMs = 0L;
     private long nonStudyDetectedAtMs = 0L;
     private String lastNonStudyKey = "";
+    private boolean shortsScreenWasOpen = false;
+    private WindowManager youtubeOverlayManager;
+    private android.view.View youtubeOverlay;
 
     @Override
     protected void onServiceConnected() {
@@ -73,7 +85,11 @@ public class FocusAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (!FocusConfigStore.isFocusing(this)) return;
+        if (!FocusConfigStore.isFocusing(this)) {
+            shortsScreenWasOpen = false;
+            removeYouTubeOverlay();
+            return;
+        }
         if (FocusConfigStore.isSnoozed(this)) return;
         if (event == null || event.getPackageName() == null) return;
 
@@ -82,6 +98,7 @@ public class FocusAccessibilityService extends AccessibilityService {
         lastScanMs = now;
 
         String pkg = event.getPackageName().toString().trim();
+        if (!YOUTUBE_PACKAGES.contains(pkg)) removeYouTubeOverlay();
         AccessibilityNodeInfo root = null;
         try {
             root = getRootInActiveWindow();
@@ -114,6 +131,7 @@ public class FocusAccessibilityService extends AccessibilityService {
         boolean isSearch;
         boolean isWatchPage;
         boolean isDistractingFeed;
+        boolean isInlineAutoplay;
         boolean matchedAllowedChannel;
         String titleText = "";
         String channelText = "";
@@ -124,21 +142,32 @@ public class FocusAccessibilityService extends AccessibilityService {
         if (!FocusConfigStore.isFocusing(this)) return;
 
         YouTubeWindowSignals signals = scanYouTubeWindow(root);
+        if (!signals.isShorts) shortsScreenWasOpen = false;
 
-        if ((FocusConfigStore.isBlockShorts(this) || FocusConfigStore.isYoutubeStudyOnly(this)) && signals.isShorts) {
+        if ((FocusConfigStore.isBlockShorts(this) || FocusConfigStore.isYoutubeStudyOnly(this)
+                || FocusConfigStore.isSilentShortsAutoBack(this)) && signals.isShorts) {
             nonStudyDetectedAtMs = 0L;
             lastNonStudyKey = "";
-            performGlobalAction(GLOBAL_ACTION_BACK);
-            launchShieldOverlay(
-                    now,
-                    "YouTube Shorts Paused",
-                    "YouTube Shorts are paused during your focus block.",
-                    null
-            );
+            if (!shortsScreenWasOpen) {
+                shortsScreenWasOpen = true;
+                performGlobalAction(GLOBAL_ACTION_BACK);
+            }
+            if (!FocusConfigStore.isSilentShortsAutoBack(this)) {
+                showYouTubeShieldOverlay("YouTube Shorts Paused", "Shorts are paused during your focus block.", null);
+            } else {
+                removeYouTubeOverlay();
+            }
+            return;
+        }
+
+        if (signals.isInlineAutoplay) {
+            pauseInlinePreview(root);
+            showYouTubeShieldOverlay("Video Preview Paused", "Inline video previews are paused during focus.", null);
             return;
         }
 
         if (!FocusConfigStore.isYoutubeStudyOnly(this)) {
+            removeYouTubeOverlay();
             nonStudyDetectedAtMs = 0L;
             lastNonStudyKey = "";
             return;
@@ -146,6 +175,7 @@ public class FocusAccessibilityService extends AccessibilityService {
 
         if (signals.isWatchPage) {
             if (signals.matchedAllowedChannel) {
+                removeYouTubeOverlay();
                 nonStudyDetectedAtMs = 0L;
                 lastNonStudyKey = "";
                 return;
@@ -167,13 +197,13 @@ public class FocusAccessibilityService extends AccessibilityService {
                 String msg = minsLeft > 0
                         ? "This video is not from an approved study channel. " + minsLeft + "m left in your focus session."
                         : "This video is not from an approved study channel.";
-                performGlobalAction(GLOBAL_ACTION_BACK);
-                launchShieldOverlay(now, "Study-Only YouTube Filter", msg, signals.channelText);
+                showYouTubeShieldOverlay("Study-Only YouTube Filter", msg, signals.channelText);
             }
             return;
         }
 
         if (signals.isSearch || signals.matchedAllowedChannel) {
+            removeYouTubeOverlay();
             nonStudyDetectedAtMs = 0L;
             lastNonStudyKey = "";
             return;
@@ -182,13 +212,8 @@ public class FocusAccessibilityService extends AccessibilityService {
         if (signals.isDistractingFeed) {
             nonStudyDetectedAtMs = 0L;
             lastNonStudyKey = "";
-            performGlobalAction(GLOBAL_ACTION_BACK);
-            launchShieldOverlay(
-                    now,
-                    "YouTube Feed Paused",
-                    "YouTube Home & Explore feeds are paused during focus. Use Search or an approved study channel.",
-                    null
-            );
+            showYouTubeShieldOverlay("YouTube Feed Paused",
+                    "YouTube feeds are paused during focus. Search for a lesson or add its channel.", null);
         }
     }
 
@@ -269,13 +294,22 @@ public class FocusAccessibilityService extends AccessibilityService {
                 if (viewId.contains("home_feed") || viewId.contains("browse_recycler_view")) {
                     signals.isDistractingFeed = true;
                 }
+                if ((signals.isDistractingFeed || viewId.contains("home_feed") || viewId.contains("browse_recycler_view"))
+                        && (descLower.contains("preview playing") || descLower.contains("autoplay")
+                        || descLower.contains("pause video") || viewId.contains("autoplay")
+                        || viewId.contains("inline_player") || viewId.contains("video_preview")
+                        || viewId.contains("inline_video"))) {
+                    signals.isInlineAutoplay = true;
+                }
 
                 if (!signals.matchedAllowedChannel) {
                     String candText = normalizeChannelCandidate(rawText).toLowerCase(Locale.US);
                     String candDesc = normalizeChannelCandidate(rawDesc).toLowerCase(Locale.US);
                     for (String allowed : allowedNormalized) {
                         if ((!candText.isEmpty() && candText.contains(allowed))
-                                || (!candDesc.isEmpty() && candDesc.contains(allowed))) {
+                                || (!candDesc.isEmpty() && candDesc.contains(allowed))
+                                || matchesNormalizedHandle(candText, allowed)
+                                || matchesNormalizedHandle(candDesc, allowed)) {
                             signals.matchedAllowedChannel = true;
                             break;
                         }
@@ -331,6 +365,110 @@ public class FocusAccessibilityService extends AccessibilityService {
             s = s.substring("channel ".length()).trim();
         }
         return s;
+    }
+
+    private static boolean matchesNormalizedHandle(String candidate, String allowed) {
+        if (candidate == null || allowed == null) return false;
+        String compactCandidate = candidate.replaceAll("[^a-z0-9]", "");
+        String compactAllowed = allowed.replaceAll("[^a-z0-9]", "");
+        return compactCandidate.length() >= 5 && compactAllowed.length() >= 5
+                && (compactCandidate.contains(compactAllowed) || compactAllowed.contains(compactCandidate));
+    }
+
+    private static void pauseInlinePreview(AccessibilityNodeInfo root) {
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        int visited = 0;
+        boolean paused = false;
+        while (!queue.isEmpty() && visited++ < 180) {
+            AccessibilityNodeInfo node = queue.poll();
+            if (node == null) continue;
+            try {
+                String desc = node.getContentDescription() == null ? "" : node.getContentDescription().toString().toLowerCase(Locale.US);
+                String id = safeLower(node.getViewIdResourceName());
+                if ((desc.contains("pause video") || desc.equals("pause"))
+                        && (id.contains("preview") || id.contains("inline") || id.contains("player"))) {
+                    if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) paused = true;
+                }
+                if (!paused) for (int i = 0; i < node.getChildCount(); i++) {
+                    AccessibilityNodeInfo child = node.getChild(i);
+                    if (child != null) queue.add(child);
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (node != root) try { node.recycle(); } catch (Exception ignored) {}
+            }
+            if (paused) break;
+        }
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo leftover = queue.poll();
+            if (leftover != null && leftover != root) try { leftover.recycle(); } catch (Exception ignored) {}
+        }
+    }
+
+    private void showYouTubeShieldOverlay(String title, String body, String channel) {
+        try {
+            if (youtubeOverlayManager == null) youtubeOverlayManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+            if (youtubeOverlayManager == null) return;
+            removeYouTubeOverlay();
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(18, 16, 18, 14);
+            card.setBackgroundColor(Color.rgb(20, 29, 43));
+            TextView heading = new TextView(this);
+            heading.setText(title);
+            heading.setTextColor(Color.WHITE);
+            heading.setTextSize(17);
+            heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            TextView message = new TextView(this);
+            message.setText(body);
+            message.setTextColor(Color.rgb(210, 220, 235));
+            message.setTextSize(14);
+            message.setPadding(0, 8, 0, 10);
+            card.addView(heading);
+            card.addView(message);
+            Button search = new Button(this);
+            search.setText("Search Study Video");
+            search.setOnClickListener(v -> {
+                removeYouTubeOverlay();
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=study+lesson"));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { startActivity(intent); } catch (Exception ignored) {}
+            });
+            card.addView(search);
+            if (channel != null && !channel.trim().isEmpty()) {
+                Button whitelist = new Button(this);
+                whitelist.setText("+ Whitelist Channel");
+                whitelist.setOnClickListener(v -> {
+                    Set<String> allowed = FocusConfigStore.getAllowedChannels(this);
+                    allowed.add(channel.trim());
+                    org.json.JSONArray json = new org.json.JSONArray();
+                    for (String item : allowed) json.put(item);
+                    FocusConfigStore.setAllowedChannelsJson(this, json.toString());
+                    removeYouTubeOverlay();
+                });
+                card.addView(whitelist);
+            }
+            youtubeOverlay = card;
+            WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT);
+            params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            params.y = 72;
+            youtubeOverlayManager.addView(youtubeOverlay, params);
+        } catch (Exception ignored) {
+            removeYouTubeOverlay();
+        }
+    }
+
+    private void removeYouTubeOverlay() {
+        if (youtubeOverlay != null && youtubeOverlayManager != null) {
+            try { youtubeOverlayManager.removeView(youtubeOverlay); } catch (Exception ignored) {}
+        }
+        youtubeOverlay = null;
     }
 
     private void handleBrowserUrlBar(AccessibilityNodeInfo root, long now) {
@@ -467,4 +605,10 @@ public class FocusAccessibilityService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {}
+
+    @Override
+    public void onDestroy() {
+        removeYouTubeOverlay();
+        super.onDestroy();
+    }
 }
