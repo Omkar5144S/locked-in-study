@@ -44,6 +44,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowCompat;
 import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -89,7 +90,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        applySystemBarTheme("#090B10", false);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        applySystemBarTheme("#090d16", false);
+        requestHighestRefreshRate();
 
         assetLoader = new WebViewAssetLoader.Builder()
                 .setDomain("localhost")
@@ -97,11 +100,11 @@ public class MainActivity extends Activity {
                 .build();
 
         rootContainer = new FrameLayout(this);
-        rootContainer.setBackgroundColor(Color.parseColor("#090B10"));
+        rootContainer.setBackgroundColor(Color.parseColor("#090d16"));
 
         webView = new WebView(this);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setBackgroundColor(Color.parseColor("#090B10"));
+        webView.setBackgroundColor(Color.parseColor("#090d16"));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
         WebSettings s = webView.getSettings();
@@ -125,6 +128,12 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 injectNativeBridgeState(view);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                view.evaluateJavascript("(function(){document.addEventListener('contextmenu',function(e){var t=e.target;if(!t.closest('input,textarea,[contenteditable=\\\"true\\\"]'))e.preventDefault();},true);document.documentElement.style.webkitTapHighlightColor='transparent';})();", null);
             }
 
             @Override
@@ -242,6 +251,29 @@ public class MainActivity extends Activity {
         }, 3000L);
     }
 
+    private void requestHighestRefreshRate() {
+        try {
+            Window window = getWindow();
+            WindowManager.LayoutParams params = window.getAttributes();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                android.view.Display display = getWindowManager().getDefaultDisplay();
+                android.view.Display.Mode best = null;
+                for (android.view.Display.Mode mode : display.getSupportedModes()) {
+                    if (best == null || mode.getRefreshRate() > best.getRefreshRate()) best = mode;
+                }
+                if (best != null) {
+                    params.preferredRefreshRate = best.getRefreshRate();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) params.preferredDisplayModeId = best.getModeId();
+                }
+            }
+            window.setAttributes(params);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.setStatusBarContrastEnforced(false);
+                window.setNavigationBarContrastEnforced(false);
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -276,7 +308,7 @@ public class MainActivity extends Activity {
     private void applySystemBarTheme(String hexColor, boolean isLight) {
         runOnUiThread(() -> {
             try {
-                int color = Color.parseColor(hexColor != null && !hexColor.isEmpty() ? hexColor : "#090B10");
+                int color = Color.parseColor(hexColor != null && !hexColor.isEmpty() ? hexColor : "#090d16");
                 Window w = getWindow();
                 w.setStatusBarColor(color);
                 w.setNavigationBarColor(color);
@@ -426,7 +458,7 @@ public class MainActivity extends Activity {
             state.put("isNativeShell", true);
             state.put("packageName", getPackageName());
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.5");
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.6");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? pi.getLongVersionCode()
                     : pi.versionCode;
@@ -511,7 +543,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.5");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.6");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -519,7 +551,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.6.1.5\",\"versionCode\":165,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.6.1.6\",\"versionCode\":166,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 

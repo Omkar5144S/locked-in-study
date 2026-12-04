@@ -336,6 +336,11 @@ function initCalendarAndWellbeing() {
     const todayKey = getLocalDateKey(new Date(), 0);
     const blocks = build24HourTimelineBlocks(sessions, todayKey);
     timelineTrack.innerHTML = '';
+    const nowLine = document.createElement('span');
+    nowLine.className = 'cw-timeline-now';
+    nowLine.setAttribute('aria-label', 'Current time');
+    nowLine.style.left = `${(new Date().getHours() * 60 + new Date().getMinutes()) / 1440 * 100}%`;
+    timelineTrack.appendChild(nowLine);
     if (timelineTooltip) {
       timelineTooltip.classList.add('hidden');
       timelineTooltip.textContent = '';
@@ -357,8 +362,16 @@ function initCalendarAndWellbeing() {
     const showTip = (block, btn) => {
       if (!timelineTooltip) return;
       timelineTooltip.textContent = `${block.subject} · ${block.startTimeLabel} – ${block.endTimeLabel} (${block.minutes}m)`;
-      timelineTooltip.style.left = `${Math.min(82, Math.max(18, block.leftPct + block.widthPct / 2))}%`;
+      timelineTooltip.style.left = `${block.leftPct + block.widthPct / 2}%`;
+      timelineTooltip.style.transform = 'translateX(-50%)';
       timelineTooltip.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        const trackRect = timelineTrack.getBoundingClientRect();
+        const tipRect = timelineTooltip.getBoundingClientRect();
+        const center = Math.max(tipRect.width / 2 + 4, Math.min(window.innerWidth - tipRect.width / 2 - 4, trackRect.left + (block.leftPct + block.widthPct / 2) / 100 * trackRect.width));
+        timelineTooltip.style.left = `${center - trackRect.left}px`;
+        timelineTooltip.style.transform = 'translateX(0)';
+      });
       timelineTrack.querySelectorAll('.cw-timeline-block.is-active').forEach((el) => el.classList.remove('is-active'));
       btn.classList.add('is-active');
     };
@@ -701,6 +714,12 @@ function initCalendarAndWellbeing() {
   renderCalendar();
   renderStreakVelocity();
   render24HourTimeline();
+  setInterval(() => {
+    const line = document.querySelector('#cw-timeline-track .cw-timeline-now');
+    if (!line) return;
+    const now = new Date();
+    line.style.left = `${(now.getHours() * 60 + now.getMinutes()) / 1440 * 100}%`;
+  }, 60_000);
   renderGhostDuel();
 }
 

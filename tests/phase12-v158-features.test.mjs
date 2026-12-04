@@ -17,15 +17,15 @@ test('v1.5.8 HTML invariants: Floating Lumi, Update Pill, Circular Focus Arc, St
   assert.match(html, /id="study-stamp-popover"/);
   assert.match(html, /id="btn-share-stamp-receipt"/);
   assert.match(html, /id="quick-start-label"[^>]*>Quick 50m</);
-  assert.match(html, /id="app-version-marker">v1\.6\.1\.5</);
-  assert.match(html, /id="about-version-text">v1\.6\.1\.5</);
+  assert.match(html, /id="app-version-marker">v1\.6\.1\.6</);
+  assert.match(html, /id="about-version-text">v1\.6\.1\.6 \(APK #166\)/);
 });
 
 test('v1.5.8 CSS invariants: fixed Lumi bobbing, spring-curve motion, focus arc & study stamps', () => {
   const css = read('src/styles/main.css');
   assert.match(css, /--spring-curve:\s*cubic-bezier\(0\.34,\s*1\.56,\s*0\.64,\s*1\)/);
   assert.match(css, /\.floating-lumi\s*\{[\s\S]*position:\s*fixed;/);
-  assert.match(css, /@keyframes lumi-float-bob/);
+  assert.doesNotMatch(css, /@keyframes lumi-float-(?:bob|focus)/);
   assert.match(css, /\.focus-arc-progress\s*\{/);
   assert.match(css, /\.heatmap-cell\.has-stamp\s*\{/);
 });
@@ -41,10 +41,10 @@ test('v1.5.8 Android updater & version alignment invariants', () => {
   assert.match(updater, /startPendingDownload/);
   assert.match(mainAct, /3000L/);
   assert.match(mainAct, /startAppUpdateDownload/);
-  assert.match(mainAct, /"1\.6\.1\.5"/);
-  assert.match(gradle, /versionCode 165/);
-  assert.match(gradle, /versionName "1\.6\.1\.5"/);
-  assert.equal(pkg.version, '1.6.1.5');
+  assert.match(mainAct, /"1\.6\.1\.6"/);
+  assert.match(gradle, /versionCode 166/);
+  assert.match(gradle, /versionName "1\.6\.1\.6"/);
+  assert.equal(pkg.version, '1.6.1.6');
 });
 
 test('v1.5.9 room and YouTube shield regressions', () => {

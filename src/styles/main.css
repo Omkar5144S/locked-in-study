@@ -5148,10 +5148,7 @@ html {
     font-size: 0;
   }
 
-  #btn-header-more span::before {
-    content: '⋮';
-    font-size: var(--text-base);
-  }
+  #btn-header-more .li-icon { width: 18px; height: 18px; }
 
   .study-grid:has(.remote-tile) {
     grid-template-columns: 1fr 1fr !important;
@@ -6109,7 +6106,7 @@ body.tab-hidden-paused *::after {
 .contextual-feature-tooltip {
   position: fixed;
   right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px));
   width: min(360px, calc(100vw - 24px));
   background: var(--bg-elevated, #151822);
   color: var(--text-primary, #f8fafc);
@@ -6117,7 +6114,7 @@ body.tab-hidden-paused *::after {
   border-radius: 14px;
   padding: 12px 14px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
-  z-index: 980;
+  z-index: 9800;
   pointer-events: auto;
   animation: tourSlideUp 0.2s ease-out;
 }
@@ -9117,8 +9114,6 @@ body.in-study-room #lumi-break-flash-card {
 .floating-lumi-orb .lumi-svg {
   width: 50px;
   height: 50px;
-  will-change: transform;
-  animation: lumi-float-bob 3.6s ease-in-out infinite;
 }
 
 .floating-lumi[data-state="focus"] .floating-lumi-orb {
@@ -9127,7 +9122,7 @@ body.in-study-room #lumi-break-flash-card {
 }
 
 .floating-lumi[data-state="focus"] .floating-lumi-orb .lumi-svg {
-  animation: lumi-float-focus 1.8s ease-in-out infinite;
+  animation: none;
 }
 
 .floating-lumi[data-state="focus"] .lumi-aura {
@@ -9150,17 +9145,6 @@ body.in-study-room #lumi-break-flash-card {
 
 .floating-lumi[data-state="celebrate"] .lumi-aura {
   opacity: 0.9;
-}
-
-@keyframes lumi-float-bob {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  35% { transform: translateY(-6px) rotate(-2.5deg); }
-  70% { transform: translateY(-3px) rotate(2deg); }
-}
-
-@keyframes lumi-float-focus {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-5px) scale(1.04) rotate(-2deg); }
 }
 
 .lumi-bubble {
@@ -10648,6 +10632,27 @@ body.silent-library-mode #btn-cycle-filter {
   align-items: center;
 }
 
+.cw-timeline-track::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(to right, transparent 0, transparent calc(25% - 1px), rgba(255,255,255,.16) calc(25% - 1px), rgba(255,255,255,.16) 25%);
+}
+.cw-timeline-now {
+  position: absolute;
+  z-index: 4;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 7px 2px rgba(96, 165, 250, .9);
+  pointer-events: none;
+  animation: timeline-now-glow 1.8s ease-in-out infinite alternate;
+}
+@keyframes timeline-now-glow { to { box-shadow: 0 0 12px 4px rgba(96, 165, 250, .95); } }
+
 .cw-timeline-empty {
   width: 100%;
   text-align: center;
@@ -10689,7 +10694,8 @@ body.silent-library-mode #btn-cycle-filter {
   color: #f8fafc;
   font-size: 0.72rem;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: min(280px, calc(100vw - 24px));
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
   z-index: 10;
   pointer-events: none;
@@ -10724,6 +10730,45 @@ body.silent-library-mode #btn-cycle-filter {
   height: 8px;
   border-radius: 999px;
   display: inline-block;
+}
+
+/* v1.6.1.6: fixed companion anchor and stable mobile interaction surfaces */
+.floating-lumi {
+  position: fixed !important;
+  right: 16px !important;
+  bottom: 86px !important;
+  top: auto;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+.floating-lumi.is-dragging {
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate3d(0, 0, 0);
+}
+.au-room-list,
+#active-rooms-list,
+#public-room-list {
+  min-height: 176px;
+  overflow-anchor: none;
+}
+html, body { overscroll-behavior-y: none; }
+button, [role="button"], .btn-icon-label, .nav-tab-panel, .modal-card {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+input, textarea, [contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.nav-tab-panel, .modal-card, .modal-window {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+.onboarding-tour-card, .contextual-feature-tooltip {
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  z-index: 9800;
 }
 
 /* Ghost Duel Pacer */

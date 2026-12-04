@@ -85,7 +85,7 @@ test('v1.6.1.5 HTML, CSS & JS invariants for Timeline, Ghost Duel & Problem Spri
   assert.match(html, /id="cw-timeline-card"/);
   assert.match(html, /id="cw-timeline-track"/);
   assert.match(html, /id="cw-timeline-tooltip"/);
-  assert.match(html, /12 AM[\s\S]*12 PM[\s\S]*11 PM/);
+  assert.match(html, /12a[\s\S]*6a[\s\S]*12p[\s\S]*6p[\s\S]*11p/);
   assert.match(html, /id="ghost-duel-bar"/);
   assert.match(html, /id="cw-ghost-duel-bar"/);
   assert.match(html, /id="btn-quick-problem-sprint"/);
@@ -114,13 +114,13 @@ test('v1.6.1.5 release alignment across web, Android and changelog', () => {
   const pkg = JSON.parse(read('package.json'));
   const changelog = read('CHANGELOG.md');
 
-  assert.match(html, /id="app-version-marker">v1\.6\.1\.5/);
-  assert.match(html, /id="about-version-text">v1\.6\.1\.5/);
-  assert.match(js, /: '1\.6\.1\.5'/);
-  assert.match(native, /"1\.6\.1\.5"/);
-  assert.match(gradle, /versionCode 165/);
-  assert.match(gradle, /versionName "1\.6\.1\.5"/);
-  assert.equal(pkg.version, '1.6.1.5');
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.1\.5/m);
+  assert.match(html, /id="app-version-marker">v1\.6\.1\.6/);
+  assert.match(html, /id="about-version-text">v1\.6\.1\.6 \(APK #166\)/);
+  assert.match(js, /const displayVer = 'v1\.6\.1\.6'/);
+  assert.match(native, /"1\.6\.1\.6"/);
+  assert.match(gradle, /versionCode 166/);
+  assert.match(gradle, /versionName "1\.6\.1\.6"/);
+  assert.equal(pkg.version, '1.6.1.6');
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.1\.6/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

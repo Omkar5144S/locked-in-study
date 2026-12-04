@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.6.1.6 — Version Display, Stable Rooms & Lumi, Timeline and Native Smoothness (2026-12-05)
+
+- **Version Labels**: Normalize native version objects before rendering; footer and Settings About now show clean `v1.6.1.6` and `v1.6.1.6 (APK #166)` labels.
+- **Stable Lobby and Lumi**: Keep Lumi anchored at the lower right unless dragged, remove resize repositioning, reserve room-list height, and skip room-card rebuilds when visible data has not changed.
+- **Header and Walkthrough Polish**: Give the More button a clear menu icon and keep walkthrough cards above the bottom dock while hiding them during modal dialogs.
+- **Offline Sign-In Handling**: Treat Firebase network failures and timeouts as Offline Local Mode without raw red error toasts.
+- **24-Hour Timeline**: Add hourly grid marks, a live glowing current-time line, and viewport-clamped session tooltips.
+- **Native Smoothness**: Request the fastest supported display mode, use hardware WebView compositing, disable overscroll and non-input context menus, and use dark `#090d16` system bars. Persist Problem Sprint state with timer snapshots.
+- **Release Alignment**: Align web and Android versions at `1.6.1.6` (`versionCode 166`).
+
+### Post-Release Continuous Improvement
+- Validate 60–120 Hz presentation and edge-to-edge system bar contrast on high-refresh Android phones across gesture and three-button navigation.
+- Confirm the anchored Lumi drag behavior and room directory layout at 320–480px viewport widths.
+- Observe the live timeline marker and tooltip clamping on narrow screens, including at the start and end of the day.
+
 ## v1.6.1.5 — 24-Hour Study Timeline Bar, Ghost Duel Pacer & 2-Min/Question Problem Sprint (2026-12-05)
 
 - **24-Hour Color-Coded Study Timeline Bar**: Added a horizontal `12 AM` → `12 PM` → `11 PM` daily timeline inside `#calendar-wellbeing-section` painted with color-coded blocks for each focus session logged today (`Physics` indigo, `Chemistry` emerald, `Maths` amber, `IP/Other` sky-blue) and an interactive hover/tap tooltip showing exact start–end times and minutes.

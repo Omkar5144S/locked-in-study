@@ -9,7 +9,7 @@ test('v1.6.1.3 mobile header and stable lobby layout invariants', () => {
   const css = read('src/styles/main.css');
   const app = read('src/js/app.js');
 
-  assert.match(html, /id="btn-header-more"[^>]*>[\s\S]*?<span>⋮ More<\/span>/);
+  assert.match(html, /id="btn-header-more"[^>]*>[\s\S]*?<svg class="li-icon"[^>]*>[\s\S]*?More<\/span>/);
   assert.match(css, /\.app-header,[\s\S]*?width:\s*100%;[\s\S]*?max-width:\s*100vw;[\s\S]*?overflow:\s*hidden;/);
   assert.match(css, /@media \(max-width:\s*430px\)[\s\S]*?exam-lockdown-label[\s\S]*?display:\s*none/);
   assert.match(css, /#lobby-view,[\s\S]*?overflow-anchor:\s*none/);
@@ -40,10 +40,10 @@ test('v1.6.1.3 web and Android release versions align', () => {
   const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const gradle = read('android-twa/app/build.gradle');
   const pkg = JSON.parse(read('package.json'));
-  assert.match(html, /id="app-version-marker">v1\.6\.1\.5/);
-  assert.match(js, /: '1\.6\.1\.5'/);
-  assert.match(native, /"1\.6\.1\.5"/);
-  assert.match(gradle, /versionCode 165/);
-  assert.match(gradle, /versionName "1\.6\.1\.5"/);
-  assert.equal(pkg.version, '1.6.1.5');
+  assert.match(html, /id="app-version-marker">v1\.6\.1\.6/);
+  assert.match(js, /const displayVer = 'v1\.6\.1\.6'/);
+  assert.match(native, /"1\.6\.1\.6"/);
+  assert.match(gradle, /versionCode 166/);
+  assert.match(gradle, /versionName "1\.6\.1\.6"/);
+  assert.equal(pkg.version, '1.6.1.6');
 });

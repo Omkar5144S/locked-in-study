@@ -25,8 +25,8 @@ test('v1.6.0 Native Android bridge & UsageStatsManager invariants', () => {
 
 test('v1.6.0 Floating Lumi CSS decoupling and study room docking', () => {
   const css = read('src/styles/main.css');
-  assert.match(css, /\.floating-lumi-orb \.lumi-svg\s*\{[\s\S]*animation:\s*lumi-float-bob/);
-  assert.match(css, /body\.in-study-room \.floating-lumi\s*\{[\s\S]*bottom:\s*calc\(96px/);
+  assert.doesNotMatch(css, /animation:\s*lumi-float-(?:bob|focus)/);
+  assert.match(css, /\.floating-lumi\s*\{[\s\S]*?position:\s*fixed\s*!important;[\s\S]*?right:\s*16px\s*!important;[\s\S]*?bottom:\s*86px\s*!important/);
   assert.match(css, /font-variant-numeric:\s*tabular-nums/);
 });
 

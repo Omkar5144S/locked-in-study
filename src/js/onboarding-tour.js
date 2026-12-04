@@ -71,6 +71,10 @@
   let activeIntent = null;
   let tooltipTimer = null;
 
+  function hasOpenModal() {
+    return !!document.querySelector('.modal:not(.hidden), .modal-backdrop:not(.hidden), [role="dialog"]:not(.hidden)');
+  }
+
   function getSeenTooltips() {
     try {
       return JSON.parse(localStorage.getItem(TOOLTIPS_SEEN_KEY) || '{}') || {};
@@ -138,6 +142,11 @@
   }
 
   function renderStepView() {
+    if (hasOpenModal()) {
+      const card = document.getElementById('onboarding-tour-card');
+      if (card) card.classList.add('hidden');
+      return;
+    }
     const card = ensureTourCard();
     const path = INTENT_PATHS[activeIntent] || INTENT_PATHS.focus;
     const step = path.steps[activeStepIndex];
@@ -227,7 +236,7 @@
   }
 
   function triggerTooltip(key) {
-    if (!key || !CONTEXTUAL_TOOLTIPS[key]) return;
+    if (!key || !CONTEXTUAL_TOOLTIPS[key] || hasOpenModal()) return;
     if (localStorage.getItem(TOOLTIPS_DISABLED_KEY) === '1') return;
     const seen = getSeenTooltips();
     if (seen[key]) return;
@@ -260,6 +269,24 @@
     if (tooltipTimer) clearTimeout(tooltipTimer);
     tooltipTimer = setTimeout(dismissTooltip, 7500);
   }
+
+  const modalObserver = new MutationObserver(() => {
+    const open = hasOpenModal();
+    if (open === observedModalOpen) return;
+    observedModalOpen = open;
+    const tourCard = document.getElementById('onboarding-tour-card');
+    const tip = document.getElementById('contextual-feature-tooltip');
+    if (hasOpenModal()) {
+      tourCard?.classList.add('hidden');
+      tip?.classList.add('hidden');
+    } else if (activeIntent) {
+      renderStepView();
+    }
+  });
+  let observedModalOpen = hasOpenModal();
+  document.addEventListener('DOMContentLoaded', () => {
+    modalObserver.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-hidden'] });
+  }, { once: true });
 
   function bindContextualTriggers() {
     document.addEventListener('click', (e) => {

@@ -137,7 +137,12 @@ class StudyTimerManager {
         sessionPomodorosCompleted: this.sessionPomodorosCompleted,
         sessionFocusMinutes: this.sessionFocusMinutes,
         sessionCoinsEarned: this.sessionCoinsEarned,
-        triggersInCurrentBlock: this.triggersInCurrentBlock
+        triggersInCurrentBlock: this.triggersInCurrentBlock,
+        problemSprintMode: this.problemSprintMode,
+        sprintQuestionNum: this.sprintQuestionNum,
+        sprintLapSeconds: this.sprintLapSeconds,
+        sprintLapLimitSeconds: this.sprintLapLimitSeconds,
+        sprintOvertimePulsed: this.sprintOvertimePulsed
       }));
       // Legacy keys kept so older restore code still understands the state.
       localStorage.setItem('lockedin_timer_state', this.isRunning ? this.mode : 'PAUSED');
@@ -147,6 +152,13 @@ class StudyTimerManager {
 
   restoreSnapshot() {
     const s = this.readSnapshot();
+    if (s) {
+      this.problemSprintMode = !!s.problemSprintMode;
+      this.sprintQuestionNum = Math.max(1, Number(s.sprintQuestionNum) || 1);
+      this.sprintLapSeconds = Math.max(0, Number(s.sprintLapSeconds) || 0);
+      this.sprintLapLimitSeconds = Math.max(1, Number(s.sprintLapLimitSeconds) || 120);
+      this.sprintOvertimePulsed = !!s.sprintOvertimePulsed;
+    }
     if (!s || !s.isRunning || !(Number(s.deadline) > 0)) return false;
 
     const deadline = Number(s.deadline);

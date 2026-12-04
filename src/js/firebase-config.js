@@ -31,6 +31,7 @@ class FirebaseManager {
     this.broadcastChannels = new Map();
     this.knownRooms = new Set();
     this.lastAuthError = null;
+    this.offlineLocalMode = false;
     this._anonSignInInFlight = null;
     this._initPromise = null;
     this._initialized = false;
@@ -336,6 +337,10 @@ class FirebaseManager {
       }
     } catch (err) {
       sessionStorage.removeItem('lockedin_pending_redirect');
+      if (['auth/network-request-failed', 'auth/network-request-timed-out'].includes(err?.code)) {
+        this.offlineLocalMode = true;
+        return null;
+      }
       console.warn('[Firebase] Redirect result error:', err);
       this.lastAuthError = err.message || 'Google Sign-In redirect failed.';
       if (typeof window !== 'undefined' && typeof window.showToast === 'function') {

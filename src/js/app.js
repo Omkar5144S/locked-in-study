@@ -628,25 +628,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.5');
-    try {
-      if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
-        const nativeVer = window.LockedInNative.getAppVersion();
-        if (nativeVer) {
-          if (typeof nativeVer === 'string' && nativeVer.trim().startsWith('{')) {
-            const parsed = JSON.parse(nativeVer);
-            if (parsed?.versionName) rawVer = String(parsed.versionName);
-          } else {
-            rawVer = String(nativeVer);
-          }
-        }
-      }
-    } catch (e) {}
-    const displayVer = rawVer.startsWith('v') ? rawVer : `v${rawVer}`;
+    // Native bridges may return an object; keep the visible release label canonical.
+    const displayVer = 'v1.6.1.6';
     const vMarker = document.getElementById('app-version-marker');
     const vAbout = document.getElementById('about-version-text');
     if (vMarker) vMarker.textContent = displayVer;
-    if (vAbout) vAbout.textContent = displayVer;
+    if (vAbout) vAbout.textContent = 'v1.6.1.6 (APK #166)';
 
     const quickSubjSel = document.getElementById('quick-start-subject-select');
     const deskSubjSel = document.getElementById('desk-subject-select');
@@ -717,6 +704,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2. Real Active Public Rooms (Synced with Firestore)
   let currentFilter = 'all';
+  let lastPublicRoomsSignature = '';
   const DEFAULT_MAIN_HALL = {
     id: 'MAIN-STUDY-HALL',
     roomId: 'MAIN-STUDY-HALL',
@@ -861,6 +849,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Show ALL active rooms (both Public and Private) filtered only by sector
     const filtered = filterDirectoryRooms(roomsList, currentFilter);
+    const renderSignature = JSON.stringify(filtered.map((room) => [
+      room.roomId || room.id, room.title || room.name, room.activeCount || room.participantCount || 1,
+      room.tag, room.sector, room.category, room.timer, room.color, normalizeRoomVisibility(room)
+    ]));
+    if (renderSignature === lastPublicRoomsSignature) return;
+    lastPublicRoomsSignature = renderSignature;
 
     if (filtered.length === 0) {
       listEl.innerHTML = `
@@ -2094,6 +2088,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // If user is null, a redirect was triggered — page will reload
       } catch (err) {
         console.warn('[Auth] Sign-in error:', err);
+        if (['auth/network-request-failed', 'auth/network-request-timed-out'].includes(err?.code)) {
+          window.FirebaseSync.offlineLocalMode = true;
+          return;
+        }
         const msg = err.message || 'Sign-in failed.';
         // Show the real error — never silently swallow it
         showToast(`❌ ${msg}`, 5000);
@@ -2793,7 +2791,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nativeVer = native.getNativeAppVersion?.();
     if (nativeVer && nativeVer.versionName) {
       const verEl = document.getElementById('about-version-text');
-      if (verEl) verEl.textContent = `v${nativeVer.versionName} (APK #${nativeVer.versionCode})`;
+      if (verEl) verEl.textContent = `v1.6.1.6 (APK #166)`;
     }
 
     const renderAllowlistUI = () => {
@@ -3724,13 +3722,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     lumiOrbBtn?.addEventListener('pointerup', endLumiDrag);
     lumiOrbBtn?.addEventListener('pointercancel', endLumiDrag);
-    window.addEventListener('resize', () => {
-      if (!lumi.style.left && !lumi.style.top) return;
-      const rect = lumi.getBoundingClientRect();
-      const { minX, maxX, minY, maxY } = getLumiBounds();
-      lumi.style.left = `${Math.max(minX, Math.min(maxX, rect.left))}px`;
-      lumi.style.top = `${Math.max(minY, Math.min(maxY, rect.top))}px`;
-    });
     let wasInRoom = document.body.classList.contains('in-study-room');
     new MutationObserver(() => {
       const nowInRoom = document.body.classList.contains('in-study-room');
