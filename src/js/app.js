@@ -141,7 +141,10 @@ window.onNativeReleaseChecked = function onNativeReleaseChecked(payload) {
     try { data = JSON.parse(payload); } catch (e) { data = null; }
   }
   if (!data || typeof data !== 'object') {
-    if (window.showToast) window.showToast('Could not read the latest release information.', 3000);
+    if (manualUpdateRequested && window.showToast) {
+      window.showToast('Could not read the latest release information.', 3000);
+    }
+    manualUpdateRequested = false;
     return;
   }
   if (data.error) {
@@ -155,7 +158,10 @@ window.onNativeReleaseChecked = function onNativeReleaseChecked(payload) {
   const apkUrl = String(data.apkUrl || data.apk_url || '').trim();
   const notes = String(data.body || '').trim();
   if (!version || !apkUrl) {
-    if (window.showToast) window.showToast('No installable APK was found in the latest release.', 3200);
+    if (manualUpdateRequested && window.showToast) {
+      window.showToast('No installable APK was found in the latest release.', 3200);
+    }
+    manualUpdateRequested = false;
     return;
   }
   if (!isNewerVersion(version, APP_VERSION)) {

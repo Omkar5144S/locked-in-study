@@ -180,6 +180,32 @@ test('v1.6.1.9 in-app update callbacks and banner wiring remove external release
   assert.doesNotMatch(appJs, /window\.open\('https:\/\/github\.com\/Omkar5144S\/locked-in-study\/releases/);
 });
 
+test('v1.6.1.9 silent startup release-check errors stay quiet unless manual', () => {
+  const releaseCheckedStart = appJs.indexOf('window.onNativeReleaseChecked');
+  const releaseCheckedEnd = appJs.indexOf("document.addEventListener('DOMContentLoaded'");
+  assert.ok(releaseCheckedStart > -1 && releaseCheckedEnd > releaseCheckedStart);
+  const releaseCheckedFn = appJs.slice(releaseCheckedStart, releaseCheckedEnd);
+
+  // Every failure branch must be gated by manualUpdateRequested and must never open the update banner.
+  assert.match(releaseCheckedFn, /if \(!data \|\| typeof data !== 'object'\) \{\s*if \(manualUpdateRequested && window\.showToast\)/);
+  assert.match(releaseCheckedFn, /if \(data\.error\) \{\s*if \(manualUpdateRequested && window\.showToast\)/);
+  assert.match(releaseCheckedFn, /if \(!version \|\| !apkUrl\) \{\s*if \(manualUpdateRequested && window\.showToast\)/);
+
+  const errorBlock = releaseCheckedFn.slice(
+    releaseCheckedFn.indexOf('if (data.error)'),
+    releaseCheckedFn.indexOf('const version =')
+  );
+  assert.doesNotMatch(errorBlock, /setUpdateBannerVisible/);
+
+  // The native release check reports failures through onNativeReleaseChecked, not the download error banner.
+  const nativeCheckStart = mainActivity.indexOf('private void checkLatestReleaseNative()');
+  const nativeCheckEnd = mainActivity.indexOf('private final class LockedInNativeBridge');
+  assert.ok(nativeCheckStart > -1 && nativeCheckEnd > nativeCheckStart);
+  const nativeCheck = mainActivity.slice(nativeCheckStart, nativeCheckEnd);
+  assert.match(nativeCheck, /dispatchReleaseChecked\(err\.toString\(\)\)/);
+  assert.doesNotMatch(nativeCheck, /dispatchUpdateError/);
+});
+
 test('v1.6.1.9 release alignment across web, Android and changelog', () => {
   assert.equal(pkg.version, '1.6.1.9');
   assert.match(html, /id="app-version-marker">v1\.6\.1\.9</);
