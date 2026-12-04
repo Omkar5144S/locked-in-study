@@ -628,11 +628,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.7');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.8');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
-        if (nativeVer) rawVer = String(nativeVer);
+        if (nativeVer) {
+          if (typeof nativeVer === 'string' && nativeVer.trim().startsWith('{')) {
+            const parsed = JSON.parse(nativeVer);
+            if (parsed?.versionName) rawVer = String(parsed.versionName);
+          } else {
+            rawVer = String(nativeVer);
+          }
+        }
       }
     } catch (e) {}
     const displayVer = rawVer.startsWith('v') ? rawVer : `v${rawVer}`;
@@ -664,10 +671,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const quickLabel = document.getElementById('quick-start-label');
     const refreshQuickLabel = () => {
       const mins = parseInt(localStorage.getItem('lockedin_last_focus_mins') || '50', 10) || 50;
-      const activeSubj = localStorage.getItem('lockedin_active_subject') || 'General';
-      const customGoal = subjectGoalInput?.value?.trim() || localStorage.getItem('lockedin_last_subject') || '';
-      const labelTarget = (customGoal || (activeSubj !== 'General' ? activeSubj : 'Deep Focus')).slice(0, 24);
-      if (quickLabel) quickLabel.textContent = `Quick Start: ${mins}m ${labelTarget}`;
+      if (quickLabel) quickLabel.textContent = `Quick ${mins}m`;
     };
     refreshQuickLabel();
     subjectGoalInput?.addEventListener('input', () => {
@@ -3424,14 +3428,204 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('yt-study-only-toggle')?.addEventListener('change', updateHomeShieldCards);
   document.getElementById('yt-block-shorts-toggle')?.addEventListener('change', updateHomeShieldCards);
 
+  // 14b. Non-Intrusive Top Update Pill Banner
+  const updatePill = document.getElementById('update-pill-banner');
+  const updatePillFill = document.getElementById('update-pill-fill');
+  const updatePillText = document.getElementById('update-pill-text');
+  let updateDownloading = false;
+  let updateHideTimer = null;
+
+  if (updatePill) {
+    window.addEventListener('lockedin:update-available', (ev) => {
+      if (updateDownloading) return;
+      const ver = ev?.detail?.version ? `v${ev.detail.version}` : '';
+      if (updatePillFill) updatePillFill.style.width = '0%';
+      if (updatePillText) updatePillText.textContent = ver ? `✨ Update ${ver} ready — Tap to install` : '✨ Update ready — Tap to install';
+      updatePill.classList.remove('hidden');
+    });
+
+    window.addEventListener('lockedin:update-progress', (ev) => {
+      const { version = '', percent = 0, status = 'downloading' } = ev?.detail || {};
+      const verLabel = version ? `v${version}` : 'update';
+      if (updateHideTimer) { clearTimeout(updateHideTimer); updateHideTimer = null; }
+      updatePill.classList.remove('hidden');
+      if (status === 'downloading') {
+        updateDownloading = true;
+        const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+        if (updatePillFill) updatePillFill.style.width = `${pct}%`;
+        if (updatePillText) updatePillText.textContent = `Downloading ${verLabel}... ${pct}%`;
+      } else if (status === 'completed') {
+        updateDownloading = false;
+        if (updatePillFill) updatePillFill.style.width = '100%';
+        if (updatePillText) updatePillText.textContent = `Installing ${verLabel}...`;
+        updateHideTimer = setTimeout(() => updatePill.classList.add('hidden'), 4000);
+      } else if (status === 'failed') {
+        updateDownloading = false;
+        if (updatePillFill) updatePillFill.style.width = '0%';
+        if (updatePillText) updatePillText.textContent = 'Update failed — Tap to retry';
+      }
+    });
+
+    updatePill.addEventListener('click', () => {
+      if (updateDownloading) return;
+      updateDownloading = true;
+      if (updatePillText) updatePillText.textContent = 'Starting download...';
+      if (!native.startAppUpdateDownload?.()) {
+        updateDownloading = false;
+        native.checkForAppUpdate?.();
+      }
+    });
+  }
+
+  // 14c. Floating Interactive Lumi Companion & Break Formula Flash
   const lumi = document.getElementById('lumi-companion');
-  const lumiStatus = document.getElementById('lumi-status');
+  const lumiOrbBtn = document.getElementById('lumi-orb-btn');
+  const lumiBubble = document.getElementById('lumi-bubble');
+  const lumiBubbleText = document.getElementById('lumi-bubble-text');
+  const lumiBreakOffer = document.getElementById('lumi-break-flash-offer');
+  const lumiFlashCard = document.getElementById('lumi-break-flash-card');
+  const btnLumiFlashStart = document.getElementById('btn-lumi-flash-start');
+  const btnLumiFlashSkip = document.getElementById('btn-lumi-flash-skip');
+  const btnLumiFlashNext = document.getElementById('btn-lumi-flash-next');
+  const btnLumiFlashDone = document.getElementById('btn-lumi-flash-done');
+
   let wasFocusing = false;
   let celebrateUntil = 0;
   let lastShieldCardRefresh = 0;
+  let lumiBubbleTimer = null;
+  let breakFlashItems = [];
+  let breakFlashIndex = 0;
+
+  const hideLumiBubble = () => {
+    if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    lumiBubble?.classList.add('hidden');
+    lumiBreakOffer?.classList.add('hidden');
+    lumiFlashCard?.classList.add('hidden');
+  };
+
+  const showLumiSpeech = (msg, durationMs = 3500) => {
+    if (!lumiBubble || !lumiBubbleText) return;
+    if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    lumiBreakOffer?.classList.add('hidden');
+    lumiFlashCard?.classList.add('hidden');
+    lumiBubbleText.textContent = msg;
+    lumiBubble.classList.remove('hidden');
+    if (durationMs > 0) {
+      lumiBubbleTimer = setTimeout(hideLumiBubble, durationMs);
+    }
+  };
+
+  const getContextualLumiLine = () => {
+    const timer = window.StudyTimer;
+    if (timer?.isRunning && String(timer.mode).toUpperCase() === 'FOCUS') {
+      const minsLeft = Math.max(1, Math.ceil((timer.secondsLeft || 0) / 60));
+      return `Locked in! ${minsLeft}m left in this block 🔥`;
+    }
+    if (Date.now() < celebrateUntil) {
+      return 'Brilliant work! Keep that streak glowing ✨';
+    }
+    const ytOn = !!(document.getElementById('yt-study-only-toggle')?.checked || document.getElementById('yt-block-shorts-toggle')?.checked);
+    const appLockOn = !!homeAppLockCard?.classList.contains('is-active');
+    if (ytOn && appLockOn) return 'All shields armed. Ready when you are!';
+    if (!ytOn) return 'Tip: Turn on YouTube Study Mode to block Shorts!';
+    return 'Tap Quick 50m whenever you’re ready to lock in ✨';
+  };
+
+  const getBreakFlashFormulas = () => {
+    const vault = window.FormulaVault;
+    if (!vault) return [];
+    const pinned = vault.getPinnedFormulas ? vault.getPinnedFormulas() : [];
+    const all = vault.getAllFormulas ? vault.getAllFormulas() : [];
+    const activeSubj = localStorage.getItem('lockedin_active_subject') || '';
+    const pool = [...pinned];
+    const seen = new Set(pool.map((f) => f.id));
+    const subjectMatches = all.filter((f) => activeSubj && f.subj === activeSubj && !seen.has(f.id));
+    for (const f of subjectMatches) {
+      pool.push(f);
+      seen.add(f.id);
+      if (pool.length >= 3) break;
+    }
+    for (const f of all) {
+      if (pool.length >= 3) break;
+      if (!seen.has(f.id)) {
+        pool.push(f);
+        seen.add(f.id);
+      }
+    }
+    return pool.slice(0, 3);
+  };
+
+  const renderBreakFlashCard = () => {
+    const item = breakFlashItems[breakFlashIndex];
+    if (!item) {
+      hideLumiBubble();
+      return;
+    }
+    const counterEl = document.getElementById('lumi-flash-counter');
+    const subjEl = document.getElementById('lumi-flash-subj');
+    const titleEl = document.getElementById('lumi-flash-title');
+    const eqEl = document.getElementById('lumi-flash-eq');
+    if (counterEl) counterEl.textContent = `${breakFlashIndex + 1} / ${breakFlashItems.length}`;
+    if (subjEl) subjEl.textContent = item.subj || 'Formula';
+    if (titleEl) titleEl.textContent = item.title || 'Saved Formula';
+    if (eqEl) eqEl.textContent = item.eq || item.note || '';
+    if (btnLumiFlashNext) {
+      btnLumiFlashNext.textContent = breakFlashIndex < breakFlashItems.length - 1 ? 'Next →' : 'Finish ✨';
+    }
+  };
+
+  lumiOrbBtn?.addEventListener('click', () => {
+    if (!lumiBubble) return;
+    if (!lumiBubble.classList.contains('hidden') && lumiBreakOffer?.classList.contains('hidden') && lumiFlashCard?.classList.contains('hidden')) {
+      hideLumiBubble();
+      return;
+    }
+    showLumiSpeech(getContextualLumiLine(), 3500);
+  });
+
+  btnLumiFlashStart?.addEventListener('click', () => {
+    if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    breakFlashItems = getBreakFlashFormulas();
+    breakFlashIndex = 0;
+    if (!breakFlashItems.length) {
+      showLumiSpeech('Save formulas in Formula Vault to unlock Break Flash!', 3500);
+      return;
+    }
+    lumiBreakOffer?.classList.add('hidden');
+    lumiFlashCard?.classList.remove('hidden');
+    if (lumiBubbleText) lumiBubbleText.textContent = 'Quick 3-Formula Recall ⚡';
+    renderBreakFlashCard();
+  });
+
+  btnLumiFlashNext?.addEventListener('click', () => {
+    if (breakFlashIndex < breakFlashItems.length - 1) {
+      breakFlashIndex += 1;
+      renderBreakFlashCard();
+    } else {
+      showLumiSpeech('3/3 recalled! Enjoy your break ☕', 3500);
+    }
+  });
+
+  btnLumiFlashSkip?.addEventListener('click', hideLumiBubble);
+  btnLumiFlashDone?.addEventListener('click', hideLumiBubble);
+
   const celebrateLumi = () => { celebrateUntil = Date.now() + 2400; };
   window.addEventListener('lockedin:minitest-complete', celebrateLumi);
+  window.addEventListener('lockedin:break-start', () => {
+    celebrateLumi();
+    const items = getBreakFlashFormulas();
+    if (!items.length || !lumiBubble || !lumiBubbleText) return;
+    if (lumiBubbleTimer) { clearTimeout(lumiBubbleTimer); lumiBubbleTimer = null; }
+    lumiFlashCard?.classList.add('hidden');
+    lumiBubbleText.textContent = 'Break time! Want a 20s 3-Formula Flash before you chill?';
+    lumiBreakOffer?.classList.remove('hidden');
+    lumiBubble.classList.remove('hidden');
+    lumiBubbleTimer = setTimeout(hideLumiBubble, 25000);
+  });
+
   window.setInterval(() => {
+    const roomEl = document.getElementById('room-screen');
+    document.body.classList.toggle('in-study-room', !!(roomEl && !roomEl.classList.contains('hidden')));
     if (!lumi) return;
     const timer = window.StudyTimer;
     const focusing = !!(timer?.isRunning && String(timer.mode).toUpperCase() === 'FOCUS');
@@ -3439,7 +3633,6 @@ document.addEventListener('DOMContentLoaded', () => {
     wasFocusing = focusing;
     const state = Date.now() < celebrateUntil ? 'celebrate' : focusing ? 'focus' : 'idle';
     lumi.dataset.state = state;
-    if (lumiStatus) lumiStatus.textContent = state === 'celebrate' ? 'Brilliant work! ✨' : state === 'focus' ? 'You’re in the zone' : 'Ready when you are';
     if (Date.now() - lastShieldCardRefresh > 3500) {
       updateHomeShieldCards();
       lastShieldCardRefresh = Date.now();

@@ -13,7 +13,10 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
+import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
 import org.json.JSONArray;
@@ -23,6 +26,7 @@ import java.io.File;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Free, zero-cost startup updater using the public unauthenticated GitHub Releases API.
@@ -35,10 +39,18 @@ public final class GitHubReleaseUpdater {
     private static final String KEY_LAST_CHECK_MS = "last_update_check_ms";
     private static final String KEY_SKIPPED_TAG = "skipped_version_tag";
     private static final long THROTTLE_MS = 6L * 60L * 60L * 1000L; // 6 hours
+    private static volatile String pendingVersion = "";
+    private static volatile String pendingApkUrl = "";
+    private static volatile String pendingTag = "";
+    private static volatile String pendingNotes = "";
 
     private GitHubReleaseUpdater() {}
 
     public static void checkForUpdates(final Activity activity, final boolean manual) {
+        checkForUpdates(activity, manual, null);
+    }
+
+    public static void checkForUpdates(final Activity activity, final boolean manual, final WebView webView) {
         if (activity == null || activity.isFinishing()) return;
         if (!manual && FocusConfigStore.isFocusing(activity)) {
             return; // Never interrupt an active focus timer
@@ -118,10 +130,28 @@ public final class GitHubReleaseUpdater {
                         : notes;
                 final String finalApkUrl = apkUrl;
 
+                pendingTag = finalTag;
+                pendingVersion = finalVersion;
+                pendingNotes = finalNotes;
+                pendingApkUrl = finalApkUrl;
+
                 activity.runOnUiThread(() -> {
                     if (activity.isFinishing()) return;
                     if (!manual && FocusConfigStore.isFocusing(activity)) return;
-                    showUpdateDialog(activity, prefs, finalTag, finalVersion, finalNotes, finalApkUrl);
+                    if (!manual && webView != null) {
+                        try {
+                            JSONObject detail = new JSONObject();
+                            detail.put("tag", finalTag);
+                            detail.put("version", finalVersion);
+                            detail.put("notes", finalNotes);
+                            detail.put("apkUrl", finalApkUrl);
+                            dispatchJsEvent(webView, "lockedin:update-available", detail);
+                        } catch (Exception ignored) {
+                            showUpdateDialog(activity, prefs, finalTag, finalVersion, finalNotes, finalApkUrl, webView);
+                        }
+                    } else {
+                        showUpdateDialog(activity, prefs, finalTag, finalVersion, finalNotes, finalApkUrl, webView);
+                    }
                 });
             } catch (Exception ignored) {
                 if (manual) showToastOnUi(activity, "Unable to reach GitHub Releases right now.");
@@ -131,18 +161,30 @@ public final class GitHubReleaseUpdater {
         }).start();
     }
 
+    public static void startPendingDownload(final Activity activity, final WebView webView) {
+        if (activity == null || activity.isFinishing()) return;
+        String ver = pendingVersion;
+        String url = pendingApkUrl;
+        if (ver == null || ver.isEmpty() || url == null || url.isEmpty()) {
+            checkForUpdates(activity, true, webView);
+            return;
+        }
+        startApkDownloadAndInstall(activity, ver, url, webView);
+    }
+
     private static void showUpdateDialog(
             final Activity activity,
             final SharedPreferences prefs,
             final String rawTag,
             final String version,
             final String notes,
-            final String apkUrl
+            final String apkUrl,
+            final WebView webView
     ) {
         new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Update Available (v" + version + ")")
                 .setMessage(notes + "\n\nYour study timer & data stay safe.")
-                .setPositiveButton("Update Now", (d, w) -> startApkDownloadAndInstall(activity, version, apkUrl))
+                .setPositiveButton("Update Now", (d, w) -> startApkDownloadAndInstall(activity, version, apkUrl, webView))
                 .setNegativeButton("Later", (d, w) -> d.dismiss())
                 .setNeutralButton("Skip " + rawTag, (d, w) -> {
                     prefs.edit().putString(KEY_SKIPPED_TAG, rawTag).apply();
@@ -151,7 +193,12 @@ public final class GitHubReleaseUpdater {
                 .show();
     }
 
-    private static void startApkDownloadAndInstall(final Activity activity, String version, String apkUrl) {
+    private static void startApkDownloadAndInstall(
+            final Activity activity,
+            final String version,
+            final String apkUrl,
+            final WebView webView
+    ) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                     && !activity.getPackageManager().canRequestPackageInstalls()) {
@@ -169,7 +216,7 @@ public final class GitHubReleaseUpdater {
                 if (oldFile.exists()) oldFile.delete();
             }
 
-            DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+            final DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm == null) return;
 
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(apkUrl))
@@ -181,8 +228,59 @@ public final class GitHubReleaseUpdater {
 
             final long downloadId = dm.enqueue(req);
             Toast.makeText(activity, "Downloading v" + version + "...", Toast.LENGTH_SHORT).show();
+            dispatchProgress(webView, version, 0, "downloading");
 
             final Context appCtx = activity.getApplicationContext();
+            final AtomicBoolean installLaunched = new AtomicBoolean(false);
+            final Handler pollHandler = new Handler(Looper.getMainLooper());
+
+            final Runnable launchInstaller = () -> {
+                if (!installLaunched.compareAndSet(false, true)) return;
+                dispatchProgress(webView, version, 100, "completed");
+                try {
+                    File apkFile = new File(appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName);
+                    if (apkFile.exists()) {
+                        Uri apkUri = FileProvider.getUriForFile(
+                                appCtx,
+                                appCtx.getPackageName() + ".fileprovider",
+                                apkFile
+                        );
+                        Intent install = new Intent(Intent.ACTION_VIEW);
+                        install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                        install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        appCtx.startActivity(install);
+                    }
+                } catch (Exception ignored) {}
+            };
+
+            final Runnable pollRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    if (installLaunched.get()) return;
+                    DownloadManager.Query q = new DownloadManager.Query().setFilterById(downloadId);
+                    try (Cursor c = dm.query(q)) {
+                        if (c != null && c.moveToFirst()) {
+                            int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                            long downloaded = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                            long total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                            int percent = total > 0 ? (int) Math.min(99, Math.max(0, (downloaded * 100L) / total)) : 0;
+
+                            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                                launchInstaller.run();
+                                return;
+                            } else if (status == DownloadManager.STATUS_FAILED) {
+                                dispatchProgress(webView, version, 0, "failed");
+                                return;
+                            } else {
+                                dispatchProgress(webView, version, percent, "downloading");
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                    pollHandler.postDelayed(this, 400L);
+                }
+            };
+            pollHandler.postDelayed(pollRunnable, 400L);
+
             BroadcastReceiver receiver = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
@@ -195,18 +293,9 @@ public final class GitHubReleaseUpdater {
                         if (c != null && c.moveToFirst()) {
                             int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
                             if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                                File apkFile = new File(appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName);
-                                if (apkFile.exists()) {
-                                    Uri apkUri = FileProvider.getUriForFile(
-                                            appCtx,
-                                            appCtx.getPackageName() + ".fileprovider",
-                                            apkFile
-                                    );
-                                    Intent install = new Intent(Intent.ACTION_VIEW);
-                                    install.setDataAndType(apkUri, "application/vnd.android.package-archive");
-                                    install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                                    appCtx.startActivity(install);
-                                }
+                                launchInstaller.run();
+                            } else if (status == DownloadManager.STATUS_FAILED) {
+                                dispatchProgress(webView, version, 0, "failed");
                             }
                         }
                     } catch (Exception ignored) {}
@@ -220,8 +309,27 @@ public final class GitHubReleaseUpdater {
                 appCtx.registerReceiver(receiver, filter);
             }
         } catch (Exception e) {
+            dispatchProgress(webView, version, 0, "failed");
             Toast.makeText(activity, "Could not start update download.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private static void dispatchProgress(WebView webView, String version, int percent, String status) {
+        if (webView == null) return;
+        try {
+            JSONObject detail = new JSONObject();
+            detail.put("version", version != null ? version : "");
+            detail.put("percent", percent);
+            detail.put("status", status);
+            dispatchJsEvent(webView, "lockedin:update-progress", detail);
+        } catch (Exception ignored) {}
+    }
+
+    private static void dispatchJsEvent(final WebView webView, final String eventName, final JSONObject detail) {
+        if (webView == null || eventName == null) return;
+        final String js = "window.dispatchEvent(new CustomEvent(" + JSONObject.quote(eventName)
+                + ",{detail:" + (detail != null ? detail.toString() : "{}") + "}));";
+        webView.post(() -> webView.evaluateJavascript(js, null));
     }
 
     private static String getInstalledVersionName(Context ctx) {

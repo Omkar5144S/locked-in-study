@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.8 — Floating Lumi, Smooth 1-Tap Updates & Interactive Study Stamps (2026-12-04)
+
+- Replace the static Home Lumi card with a `position: fixed` **Floating Interactive Lumi Companion** featuring smooth CSS bobbing physics, synchronized `idle` / `focus` / `celebrate` states, and a tap-to-open `3.5s` auto-dismissing contextual speech bubble.
+- Upgrade `GitHubReleaseUpdater.java` and the WebView bridge with a 3-second delayed idle startup check, a non-intrusive top update pill banner (`✨ Update ready — Tap to install`), live `DownloadManager` progress polling (`lockedin:update-progress`), and automatic package installer launch upon completion.
+- Add a glowing **SVG Circular Focus Arc** around `#local-timer-display`, tactile spring-curve transitions (`cubic-bezier(0.34, 1.56, 0.64, 1)`) for modals and buttons, and fix mobile Quick Start truncation using a concise `Quick 50m` label.
+- Turn the 30-day Home heatmap into tappable **Study Stamps** with subject-colored glows, a compact day summary popover, and 1-tap **Share 9:16 Receipt**, plus Lumi's break-transition **Quick 3-Formula Flash** (`Skip & Chill` dismissable) from Formula Vault.
+- Align web and Android versions at `1.5.8` (`versionCode 158`).
+
 ## v1.5.7 — Focus-Only YouTube Shield Fix, 3-Step Onboarding & Local Streak Engine (2026-12-04)
 
 - Fix `FocusAccessibilityService` YouTube Study Mode during active focus sessions: traverse `getRootInActiveWindow()` inspecting both `getText()` and `getContentDescription()` (stripping `"Go to channel "` / `"Channel "` prefixes and normalizing case/whitespace) for modern Litho/Compose watch pages, intercept distracting Shorts/Home/Explore feeds while allowing Search and approved study channels, and enforce `GLOBAL_ACTION_BACK` + Focus Shield overlay on non-approved watch pages.

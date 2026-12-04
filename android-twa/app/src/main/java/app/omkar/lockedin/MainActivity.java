@@ -211,8 +211,12 @@ public class MainActivity extends Activity {
 
         webView.loadUrl(resolveLaunchUrl(getIntent()));
 
-        // Non-blocking free GitHub Releases startup check
-        GitHubReleaseUpdater.checkForUpdates(this, false);
+        // Non-blocking free GitHub Releases startup check (3s after startup, strictly when idle)
+        webView.postDelayed(() -> {
+            if (!isFinishing() && !FocusConfigStore.isFocusing(MainActivity.this)) {
+                GitHubReleaseUpdater.checkForUpdates(MainActivity.this, false, webView);
+            }
+        }, 3000L);
     }
 
     @Override
@@ -425,7 +429,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.7");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.8");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -433,7 +437,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.5.7\",\"versionCode\":157,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.5.8\",\"versionCode\":158,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 
@@ -636,7 +640,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void checkForAppUpdate() {
-            GitHubReleaseUpdater.checkForUpdates(MainActivity.this, true);
+            GitHubReleaseUpdater.checkForUpdates(MainActivity.this, true, webView);
+        }
+
+        @JavascriptInterface
+        public void startAppUpdateDownload() {
+            GitHubReleaseUpdater.startPendingDownload(MainActivity.this, webView);
         }
     }
 }

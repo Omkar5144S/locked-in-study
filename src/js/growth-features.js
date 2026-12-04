@@ -12,11 +12,79 @@ import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
 
 (function () {
   const KEY_HEATMAP = 'lockedin_daily_heatmap';
+  const KEY_DAILY_SUBJECTS = 'lockedin_daily_subjects';
   const KEY_EXAM = 'lockedin_exam_target';
   const KEY_FREEZES = 'lockedin_streak_freezes';
   const KEY_DUEL = 'lockedin_active_duel';
   const KEY_REF_CLAIMED = 'lockedin_ref_claimed';
   const KEY_DAILY_QUESTS = 'lockedin_daily_quests';
+
+  const SUBJECT_STAMP_COLORS = {
+    Physics: '#38bdf8',
+    Chemistry: '#10b981',
+    Mathematics: '#f59e0b',
+    'IP / Coding': '#a855f7',
+    English: '#ec4899',
+    General: '#22c55e'
+  };
+
+  function getSubjectStampColor(subj) {
+    const s = String(subj || '').trim();
+    if (SUBJECT_STAMP_COLORS[s]) return SUBJECT_STAMP_COLORS[s];
+    const lower = s.toLowerCase();
+    if (lower.includes('phys')) return '#38bdf8';
+    if (lower.includes('chem')) return '#10b981';
+    if (lower.includes('math')) return '#f59e0b';
+    if (lower.includes('cod') || lower.includes('ip')) return '#a855f7';
+    if (lower.includes('eng')) return '#ec4899';
+    return '#22c55e';
+  }
+
+  function getDailySubjects() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(KEY_DAILY_SUBJECTS) || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveDailySubjects(map) {
+    try {
+      localStorage.setItem(KEY_DAILY_SUBJECTS, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  let activeStampData = null;
+
+  function openStudyStampPopover(dateLabel, mins, subjectsObj) {
+    const popover = document.getElementById('study-stamp-popover');
+    if (!popover) return;
+    const dateEl = document.getElementById('study-stamp-date');
+    const totalEl = document.getElementById('study-stamp-total');
+    const subjEl = document.getElementById('study-stamp-subjects');
+
+    const entries = Object.entries(subjectsObj || {}).filter(([, m]) => Number(m) > 0);
+    if (!entries.length && mins > 0) {
+      entries.push(['Deep Focus', mins]);
+    }
+    entries.sort((a, b) => b[1] - a[1]);
+
+    if (dateEl) dateEl.textContent = dateLabel;
+    if (totalEl) totalEl.textContent = `${mins}m`;
+    if (subjEl) {
+      subjEl.innerHTML = entries.map(([name, m]) => {
+        const color = getSubjectStampColor(name);
+        return `<span class="study-stamp-chip"><i class="study-stamp-dot" style="background:${color};"></i>${name} <b>${m}m</b></span>`;
+      }).join('');
+    }
+    activeStampData = {
+      dateLabel,
+      mins,
+      topSubject: entries[0] ? entries[0][0] : 'Deep Focus'
+    };
+    popover.classList.remove('hidden');
+  }
 
   function getTodayKey(offsetDays = 0) {
     return getLocalDateKey(new Date(), offsetDays);
@@ -115,13 +183,15 @@ import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
     const grid = document.getElementById('growth-heatmap-grid');
     if (grid) {
       grid.innerHTML = '';
-      // 30-day GitHub-style Focus Contribution Heatmap
+      const dailySubjMap = getDailySubjects();
+      // 30-day Study Stamps Calendar
       for (let i = 29; i >= 0; i--) {
         const key = getTodayKey(i);
         const mins = map[key] || 0;
+        const daySubjects = dailySubjMap[key] || {};
         const d = new Date(Date.now() - i * 86400000);
-        const niceDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const label = i === 0 ? `Today: ${mins}m focused` : `${niceDate}: ${mins}m focused`;
+        const niceDate = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const label = `${niceDate}: ${mins}m focused`;
         const cell = document.createElement('button');
         cell.type = 'button';
         cell.className = 'heatmap-cell';
@@ -130,13 +200,50 @@ import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
         else if (mins >= 60) cell.classList.add('lvl-3');
         else if (mins >= 25) cell.classList.add('lvl-2');
         else if (mins > 0) cell.classList.add('lvl-1');
+        if (mins > 0) {
+          const topEntry = Object.entries(daySubjects).sort((a, b) => b[1] - a[1])[0];
+          const stampColor = getSubjectStampColor(topEntry ? topEntry[0] : 'General');
+          cell.classList.add('has-stamp');
+          cell.style.setProperty('--stamp-color', stampColor);
+        }
         cell.title = label;
         cell.setAttribute('aria-label', label);
         cell.addEventListener('click', () => {
-          if (window.showToast) window.showToast(label, 1800);
+          if (mins > 0) {
+            openStudyStampPopover(niceDate, mins, daySubjects);
+          } else {
+            document.getElementById('study-stamp-popover')?.classList.add('hidden');
+            if (window.showToast) window.showToast(`${niceDate}: No sessions yet`, 1800);
+          }
         });
         grid.appendChild(cell);
       }
+    }
+
+    const closeStampBtn = document.getElementById('btn-close-study-stamp');
+    if (closeStampBtn && !closeStampBtn.dataset.bound) {
+      closeStampBtn.dataset.bound = '1';
+      closeStampBtn.addEventListener('click', () => {
+        document.getElementById('study-stamp-popover')?.classList.add('hidden');
+      });
+    }
+    const shareStampBtn = document.getElementById('btn-share-stamp-receipt');
+    if (shareStampBtn && !shareStampBtn.dataset.bound) {
+      shareStampBtn.dataset.bound = '1';
+      shareStampBtn.addEventListener('click', () => {
+        if (!activeStampData || typeof window.showSessionRecap !== 'function') return;
+        const nameVal = (document.getElementById('input-display-name')?.value || localStorage.getItem('lockedin_display_name') || 'Scholar').trim();
+        window.showSessionRecap({
+          name: nameVal,
+          goal: activeStampData.topSubject || 'Deep Focus',
+          cleanMinutes: activeStampData.mins,
+          pomodoros: Math.max(1, Math.round(activeStampData.mins / 25)),
+          tasksDone: 0,
+          coins: activeStampData.mins,
+          streak: window.GrowthFeatures?.getCurrentStreak ? window.GrowthFeatures.getCurrentStreak() : 1,
+          fromTimerCompletion: false
+        });
+      });
     }
     renderHomeSubjectBalance();
   }
@@ -519,6 +626,12 @@ import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
         const subjMap = JSON.parse(localStorage.getItem('lockedin_subject_minutes') || '{}');
         subjMap[activeSubj] = (subjMap[activeSubj] || 0) + mins;
         localStorage.setItem('lockedin_subject_minutes', JSON.stringify(subjMap));
+
+        const dailySubjMap = getDailySubjects();
+        if (!dailySubjMap[today] || typeof dailySubjMap[today] !== 'object') dailySubjMap[today] = {};
+        dailySubjMap[today][activeSubj] = (dailySubjMap[today][activeSubj] || 0) + mins;
+        saveDailySubjects(dailySubjMap);
+        renderExamAndHeatmap();
         renderHomeSubjectBalance();
         if (window.Leaderboard?.currentUser) {
           window.Leaderboard.currentUser.subjectMinutes = subjMap;

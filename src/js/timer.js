@@ -439,6 +439,12 @@ class StudyTimerManager {
 
       if (window.WebRTCRoom) window.WebRTCRoom.muteMic(false);
 
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('lockedin:break-start', {
+          detail: { focusMinutes: this.focusDurationMinutes, breakMinutes: this.breakDurationMinutes }
+        }));
+      }
+
       if (window.BreakLoop && typeof window.BreakLoop.startBlockComplete === 'function') {
         window.BreakLoop.startBlockComplete(recap);
       } else {
@@ -546,17 +552,23 @@ class StudyTimerManager {
       timerDisplay.textContent = formatted;
     }
 
-    // Update Circular Boss-Battle Focus Ring (Boss HP drains 100% -> 0%)
+    // Update Circular Boss-Battle Focus Ring & Main Circular Focus Arc
+    const total = Math.max(1, this.totalSeconds || (this.focusDurationMinutes * 60));
+    const ratio = Math.max(0, Math.min(1, this.secondsLeft / total));
     const ringEl = document.getElementById('boss-ring-progress');
     const hpEl = document.getElementById('boss-ring-hp');
     if (ringEl && hpEl) {
-      const total = Math.max(1, this.totalSeconds || (this.focusDurationMinutes * 60));
-      const ratio = Math.max(0, Math.min(1, this.secondsLeft / total));
       const circumference = 113.1; // 2 * Math.PI * 18
       ringEl.style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(2);
       const hpPct = Math.round(ratio * 100);
       hpEl.innerHTML = this.mode === 'BREAK' ? (window.iconSvg ? window.iconSvg('coffee') : 'Break') : `${hpPct}%`;
       ringEl.style.stroke = this.mode === 'BREAK' ? '#38bdf8' : 'var(--accent)';
+    }
+    const focusArcEl = document.getElementById('focus-arc-progress');
+    if (focusArcEl) {
+      const arcCircumference = 339.29; // 2 * Math.PI * 54
+      focusArcEl.style.strokeDashoffset = (arcCircumference * (1 - ratio)).toFixed(2);
+      focusArcEl.style.stroke = this.mode === 'BREAK' ? '#38bdf8' : 'var(--accent)';
     }
 
     // Update document title for background visibility

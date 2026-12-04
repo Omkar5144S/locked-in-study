@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+test('v1.5.8 HTML invariants: Floating Lumi, Update Pill, Circular Focus Arc, Study Stamps & Quick 50m', () => {
+  const html = read('src/index.html');
+  assert.match(html, /id="lumi-companion"\s+class="floating-lumi"/);
+  assert.match(html, /id="lumi-bubble"/);
+  assert.match(html, /id="btn-lumi-flash-start"/);
+  assert.match(html, /id="btn-lumi-flash-skip"/);
+  assert.match(html, /id="update-pill-banner"/);
+  assert.match(html, /id="focus-arc-progress"/);
+  assert.match(html, /id="study-stamp-popover"/);
+  assert.match(html, /id="btn-share-stamp-receipt"/);
+  assert.match(html, /id="quick-start-label"[^>]*>Quick 50m</);
+  assert.match(html, /id="app-version-marker">v1\.5\.8</);
+  assert.match(html, /id="about-version-text">v1\.5\.8</);
+});
+
+test('v1.5.8 CSS invariants: fixed Lumi bobbing, spring-curve motion, focus arc & study stamps', () => {
+  const css = read('src/styles/main.css');
+  assert.match(css, /--spring-curve:\s*cubic-bezier\(0\.34,\s*1\.56,\s*0\.64,\s*1\)/);
+  assert.match(css, /\.floating-lumi\s*\{[\s\S]*position:\s*fixed;/);
+  assert.match(css, /@keyframes lumi-float-bob/);
+  assert.match(css, /\.focus-arc-progress\s*\{/);
+  assert.match(css, /\.heatmap-cell\.has-stamp\s*\{/);
+});
+
+test('v1.5.8 Android updater & version alignment invariants', () => {
+  const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/GitHubReleaseUpdater.java');
+  const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
+  const gradle = read('android-twa/app/build.gradle');
+  const pkg = JSON.parse(read('package.json'));
+
+  assert.match(updater, /lockedin:update-available/);
+  assert.match(updater, /lockedin:update-progress/);
+  assert.match(updater, /startPendingDownload/);
+  assert.match(mainAct, /3000L/);
+  assert.match(mainAct, /startAppUpdateDownload/);
+  assert.match(mainAct, /"1\.5\.8"/);
+  assert.match(gradle, /versionCode 158/);
+  assert.match(gradle, /versionName "1\.5\.8"/);
+  assert.equal(pkg.version, '1.5.8');
+});

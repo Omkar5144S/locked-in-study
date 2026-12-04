@@ -317,6 +317,16 @@
       return false;
     },
 
+    startAppUpdateDownload() {
+      if (nativeBridge && typeof nativeBridge.startAppUpdateDownload === 'function') {
+        try {
+          nativeBridge.startAppUpdateDownload();
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    },
+
     setSystemBarTheme(hexColor, isLight) {
       if (nativeBridge && typeof nativeBridge.setSystemBarTheme === 'function') {
         try {

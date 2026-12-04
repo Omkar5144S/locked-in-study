@@ -15,6 +15,7 @@
   --accent: #22C55E;
   --accent-primary: var(--accent);
   --border-subtle: rgba(255, 255, 255, 0.08);
+  --spring-curve: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Mapped Legacy Tokens */
   --bg-dark: var(--bg-base);
@@ -7874,7 +7875,7 @@ body.page-hidden .pet-speech-bubble {
   background: linear-gradient(115deg, #fb4f68, #ff9f43);
   box-shadow: 0 3px 14px rgba(251, 79, 104, .25);
 }
-.home-feature-panel { display: grid; grid-template-columns: minmax(150px, .7fr) 2fr; gap: 12px; margin: 4px 0 16px; }
+.home-feature-panel { display: block; margin: 4px 0 16px; }
 .home-lumi-card { min-height: 112px; display:flex; align-items:center; justify-content:center; gap:8px; padding:10px; border:1px solid rgba(255,190,92,.22); border-radius:18px; background:radial-gradient(ellipse at 50% 15%, rgba(255,174,72,.13), transparent 70%), var(--bg-card); }
 .home-lumi-card > div { display:flex; flex-direction:column; gap:3px; }
 .home-lumi-card strong { font-size:.82rem; color:#ffd28a; }
@@ -8911,4 +8912,412 @@ dialog::backdrop {
   align-items: center;
   gap: 10px;
   margin-top: 16px;
+}
+
+/* ==========================================================================
+   v1.5.8: Floating Lumi, Update Pill, Circular Focus Arc, Spring Motion & Study Stamps
+   ========================================================================== */
+
+/* Tactile spring-curve motion for modals & buttons */
+.modal-content,
+.ws-card,
+.study-stamp-popover,
+.lumi-bubble {
+  transition: transform 300ms var(--spring-curve), opacity 220ms ease;
+}
+
+.btn-timer,
+.btn-primary-action,
+.quick-start-bar,
+.home-discovery-card,
+.preset-btn,
+.mod-btn,
+.floating-lumi-orb,
+.update-pill-banner {
+  transition: transform 240ms var(--spring-curve), filter 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 220ms ease;
+}
+
+.btn-timer:active,
+.btn-primary-action:active,
+.quick-start-bar:active,
+.home-discovery-card:active,
+.preset-btn:active,
+.mod-btn:active,
+.floating-lumi-orb:active,
+.update-pill-banner:active {
+  transform: scale(0.95);
+}
+
+/* Non-intrusive Top Update Pill Banner */
+.update-pill-banner {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  max-width: calc(100vw - 32px);
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  background: rgba(15, 23, 42, 0.92);
+  color: #e0f2fe;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.55), 0 0 18px rgba(56, 189, 248, 0.22);
+  animation: update-pill-drop 320ms var(--spring-curve) both;
+}
+
+.update-pill-banner:active {
+  transform: translateX(-50%) scale(0.96);
+}
+
+.update-pill-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.34), rgba(56, 189, 248, 0.38));
+  pointer-events: none;
+  transition: width 260ms ease;
+}
+
+.update-pill-text {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes update-pill-drop {
+  from { opacity: 0; transform: translate(-50%, -18px) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* Floating Interactive Lumi Companion */
+.floating-lumi {
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 9100;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+body.in-study-room .floating-lumi {
+  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+}
+
+.floating-lumi-orb {
+  pointer-events: auto;
+  width: 62px;
+  height: 62px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 190, 92, 0.34);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 180, 74, 0.26), rgba(17, 21, 30, 0.92) 72%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 159, 67, 0.24);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  animation: lumi-float-bob 3.6s ease-in-out infinite;
+}
+
+.floating-lumi-orb .lumi-svg {
+  width: 50px;
+  height: 50px;
+}
+
+.floating-lumi[data-state="focus"] .floating-lumi-orb {
+  border-color: rgba(255, 138, 60, 0.65);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 26px rgba(255, 122, 47, 0.46);
+  animation: lumi-float-focus 1.8s ease-in-out infinite;
+}
+
+.floating-lumi[data-state="focus"] .lumi-aura {
+  opacity: 0.72;
+  animation: lumi-focus-glow 1.4s ease-in-out infinite;
+}
+
+.floating-lumi[data-state="focus"] .lumi-flame {
+  animation: lumi-focus-bob 1.4s ease-in-out infinite;
+}
+
+.floating-lumi[data-state="celebrate"] .floating-lumi-orb {
+  border-color: rgba(253, 224, 71, 0.85);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 32px rgba(250, 204, 21, 0.62);
+}
+
+.floating-lumi[data-state="celebrate"] .lumi-flame {
+  animation: lumi-celebrate 0.42s ease-in-out 5;
+}
+
+.floating-lumi[data-state="celebrate"] .lumi-aura {
+  opacity: 0.9;
+}
+
+@keyframes lumi-float-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-6px) rotate(-2.5deg); }
+  70% { transform: translateY(-3px) rotate(2deg); }
+}
+
+@keyframes lumi-float-focus {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.04) rotate(-2deg); }
+}
+
+.lumi-bubble {
+  pointer-events: auto;
+  width: min(280px, calc(100vw - 32px));
+  padding: 11px 13px;
+  border-radius: 16px 16px 4px 16px;
+  border: 1px solid rgba(255, 200, 110, 0.3);
+  background: rgba(17, 21, 30, 0.96);
+  color: var(--text-primary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  transform-origin: bottom right;
+  animation: lumi-bubble-pop 240ms var(--spring-curve) both;
+}
+
+@keyframes lumi-bubble-pop {
+  from { opacity: 0; transform: scale(0.84) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.lumi-bubble-text {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #fef3c7;
+}
+
+.lumi-break-flash-offer,
+.lumi-flash-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  flex-wrap: wrap;
+}
+
+.lumi-flash-btn {
+  flex: 1;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.18);
+  color: #e0f2fe;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lumi-skip-btn {
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lumi-break-flash-card {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.lumi-flash-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.lumi-flash-subj {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  font-weight: 700;
+}
+
+.lumi-flash-title {
+  display: block;
+  font-size: 0.8rem;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.lumi-flash-eq {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #fde68a;
+  background: rgba(0, 0, 0, 0.28);
+  padding: 6px 8px;
+  border-radius: 8px;
+  word-break: break-word;
+}
+
+/* Glowing SVG Circular Focus Arc around Countdown Timer */
+.focus-arc-wrap {
+  position: relative;
+  width: 94px;
+  height: 94px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.focus-arc-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.focus-arc-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 5.5;
+}
+
+.focus-arc-progress {
+  fill: none;
+  stroke: var(--accent, #22c55e);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-dasharray: 339.29;
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent, #22c55e) 70%, transparent));
+  transition: stroke-dashoffset 0.85s linear, stroke 0.3s ease;
+}
+
+.focus-arc-wrap .timer-display {
+  position: relative;
+  z-index: 1;
+  font-size: 1.08rem !important;
+  line-height: 1;
+}
+
+/* Interactive Study Stamps Calendar & Popover */
+.heatmap-cell.has-stamp {
+  background: var(--stamp-color, var(--accent, #22c55e)) !important;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--stamp-color, var(--accent, #22c55e)) 62%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+}
+
+.heatmap-cell.has-stamp:hover {
+  transform: scale(1.16);
+}
+
+.study-stamp-popover {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+.study-stamp-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.study-stamp-header strong {
+  font-size: 0.82rem;
+  flex: 1;
+}
+
+.study-stamp-total {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #86efac;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.16);
+}
+
+.study-stamp-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.study-stamp-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.study-stamp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.study-stamp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.study-stamp-share-btn {
+  width: 100%;
+  min-height: 36px;
+  font-size: 0.76rem;
+  padding: 6px 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-lumi-orb,
+  .update-pill-banner,
+  .lumi-bubble {
+    animation: none !important;
+  }
+  .modal-content,
+  .btn-timer,
+  .btn-primary-action,
+  .quick-start-bar,
+  .home-discovery-card,
+  .preset-btn,
+  .mod-btn,
+  .floating-lumi-orb,
+  .update-pill-banner,
+  .focus-arc-progress {
+    transition: none !important;
+  }
 }
