@@ -11410,3 +11410,31 @@ body.silent-library-mode #grace-warning-banner {
   .update-banner-actions { width: 100%; margin-left: 0; }
   .update-banner-actions button { flex: 1; }
 }
+.room-create-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.room-create-spinner {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: room-create-spin 700ms linear infinite;
+}
+
+@keyframes room-create-spin {
+  to { transform: rotate(360deg); }
+}
+
+.active-room-title {
+  padding: 0.55rem 1rem;
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+}

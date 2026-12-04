@@ -5,6 +5,7 @@
  */
 
 import { requestMediaStream, updateParentRoomMetadataSafely } from './room-join-helpers.js';
+import { promiseWithTimeout, CREATE_ROOM_TIMEOUT_MS } from './create-room-flow.js';
 
 const VIDEO_QUALITY_PRESETS = {
   '1080p60': { width: 1920, height: 1080, fps: 60, maxBitrate: 3000000 },
@@ -375,9 +376,14 @@ class WebRTCRoomManager {
     // v1.6.1.11: Auth must resolve to a uid before any room/participant read or write.
     if (!this.localOnlyRoom && window.FirebaseSync?.ensureAuth) {
       try {
-        await window.FirebaseSync.ensureAuth();
+        await promiseWithTimeout(
+          window.FirebaseSync.ensureAuth(),
+          CREATE_ROOM_TIMEOUT_MS,
+          'Firebase Auth timed out while joining the room.'
+        );
       } catch (authErr) {
         console.warn('[WebRTC] Auth not ready before room join:', authErr?.code || authErr?.message || authErr);
+        this.localOnlyRoom = true;
       }
     }
 
@@ -392,7 +398,11 @@ class WebRTCRoomManager {
     if (!this.localOnlyRoom) {
       try {
         if (!window.FirebaseSync?.setParticipantPresence) throw new Error('Cloud presence unavailable');
-        await window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, presencePayload);
+        await promiseWithTimeout(
+          window.FirebaseSync.setParticipantPresence(this.roomId, this.peerId, presencePayload),
+          CREATE_ROOM_TIMEOUT_MS,
+          'Firebase room presence timed out.'
+        );
       } catch (firstErr) {
         console.warn('[WebRTC] Cloud presence unavailable; continuing locally:', firstErr);
         this.localOnlyRoom = true;
@@ -430,7 +440,11 @@ class WebRTCRoomManager {
     };
     document.addEventListener('visibilitychange', this._visibilityThrottleHandler);
     await updateParentRoomMetadataSafely(
-      () => window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL'),
+      () => promiseWithTimeout(
+        window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL'),
+        CREATE_ROOM_TIMEOUT_MS,
+        'Firebase room metadata timed out.'
+      ),
       (err) => console.warn('[WebRTC] Parent room metadata update skipped (non-fatal):', err?.code || err?.message || err)
     );
 

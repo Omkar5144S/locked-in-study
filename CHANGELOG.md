@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.1.12 — Web Hotfix: Reliable Create Study Room (2026-12-05)
+
+- **Immediate Create Feedback**: Create Room buttons show a spinner and `Creating room…` immediately, with a setup toast; delegated click and submit listeners cover dynamically rendered controls.
+- **Four-Second Cloud Deadline**: Firebase Auth and Firestore room creation share a 4-second deadline. Timeouts, offline state, or cloud errors fall back to a local WebRTC room and show `Room ready (syncing in background…)`.
+- **Room Entry Recovery**: Auth and participant-presence waits during WebRTC joins are bounded, and local fallback creates the host tile, room code badge, title, timer, and desk pet while activating the study-room view.
+- **Web-Only Version**: The web version is `1.6.1.12`; Android remains `versionCode 170` / `1.6.1.10`. No APK tag is created.
+
+### Post-Release Continuous Improvement
+- Confirm cloud room creation eventually syncs after a local fallback on slow cellular connections (Device-Verification Needed).
+- Add an accessibility announcement for room-creation timeout details while keeping the loading state concise (Code-Verifiable).
+- Verify the active room title and host tile remain visible at 320px width in the smallest supported Android WebView (Device-Verification Needed).
+
 ## v1.6.1.11 — Web Hotfix: Joining Existing Study Rooms (2026-12-05)
 
 - **Join Auth Ordering**: Room joins now resolve Firebase Auth to a valid `uid` before touching any room or participant document, so anonymous/Google sign-in races can no longer fail the participant presence write.

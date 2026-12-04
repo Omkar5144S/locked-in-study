@@ -182,26 +182,26 @@ test('v1.6.1.10 room capacity never blocks a brand-new room or an existing seat'
   assert.equal(isRoomAtCapacity({ activeCount: 10, maxCapacity: 10 }), true);
 });
 
-test('v1.6.1.10 Create a Room reports offline errors and skips stale capacity checks', () => {
-  assert.match(appJs, /You are offline\. Connect to the internet to create a study room\./);
-  assert.match(appJs, /Create Room failed: you are offline\./);
-  assert.match(appJs, /await startStudySession\(cleanId, isPrivateRoom, passcode \|\| null, \{ createdRoom: true \}\);/);
+test('v1.6.1.12 Create a Room gives immediate feedback and has a local fallback', () => {
+  assert.match(appJs, /createRoomWithFallback/);
+  assert.match(appJs, /await window\.FirebaseSync\.ensureAuth\(\)/);
+  assert.match(appJs, /window\.FirebaseSync\.createRoom/);
+  assert.match(appJs, /forceLocal,\s*roomTitle: displayTitle/);
   assert.match(appJs, /!options\?\.createdRoom/);
   assert.match(appJs, /isRoomAtCapacity\(cachedRoom, MAX_ROOM_CAPACITY, selfPeerId\)/);
-  assert.match(appJs, /document\.getElementById\('study-room-view'\)\?\.classList\.remove\('hidden'\)/);
 });
 
 test('v1.6.1.10 release alignment across web, Android and changelog', () => {
-  assert.equal(pkg.version, '1.6.1.11');
-  assert.match(html, /id="app-version-marker">v1\.6\.1\.11</);
-  assert.match(html, /id="about-version-text">v1\.6\.1\.11 \(APK #170\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.1\.11';/);
+  assert.equal(pkg.version, '1.6.1.12');
+  assert.match(html, /id="app-version-marker">v1\.6\.1\.12</);
+  assert.match(html, /id="about-version-text">v1\.6\.1\.12 \(APK #170\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.1\.12';/);
   assert.match(appJs, /const APP_VERSION_CODE = 170;/);
-  assert.match(appJs, /const displayVer = 'v1\.6\.1\.11';/);
+  assert.match(appJs, /const displayVer = 'v1\.6\.1\.12';/);
   assert.match(mainActivity, /"1\.6\.1\.10"/);
   assert.match(mainActivity, /\\"versionCode\\":170/);
   assert.match(buildGradle, /versionCode 170/);
   assert.match(buildGradle, /versionName "1\.6\.1\.10"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.1\.11/m);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.1\.12/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

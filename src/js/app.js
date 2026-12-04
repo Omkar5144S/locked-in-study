@@ -33,6 +33,7 @@ import {
   computeLumiVelocity,
   sanitizeLumiState
 } from './lumi-physics.js';
+import { createRoomWithFallback } from './create-room-flow.js';
 
 // Keep a handle on recurring work so a real page exit cannot leave callbacks running.
 const activeIntervals = new Set();
@@ -61,7 +62,7 @@ window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
 
 // v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
-const APP_VERSION = '1.6.1.11';
+const APP_VERSION = '1.6.1.12';
 const APP_VERSION_CODE = 170;
 const UPDATE_SESSION_KEY = 'lockedin_update_checked_session';
 let pendingUpdateInfo = null;
@@ -1164,11 +1165,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
     // Native bridges may return an object; keep the visible release label canonical.
-    const displayVer = 'v1.6.1.11';
+    const displayVer = 'v1.6.1.12';
     const vMarker = document.getElementById('app-version-marker');
     const vAbout = document.getElementById('about-version-text');
     if (vMarker) vMarker.textContent = displayVer;
-    if (vAbout) vAbout.textContent = 'v1.6.1.11 (APK #170)';
+    if (vAbout) vAbout.textContent = 'v1.6.1.12 (APK #170)';
 
     const quickSubjSel = document.getElementById('quick-start-subject-select');
     const deskSubjSel = document.getElementById('desk-subject-select');
@@ -1581,8 +1582,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const createHostBtn = document.getElementById('btn-create-host-room');
-  if (createHostBtn) {
-    createHostBtn.addEventListener('click', async () => {
+  const createRoomHandledEvents = new WeakSet();
+  const createRoomButtonSelector = '#btn-create-host-room, #btn-create-room, #btn-quick-create-room, [data-action="create-room"]';
+  const handleCreateRoom = async (event, triggerButton = null) => {
+      event?.preventDefault?.();
+      if (event && createRoomHandledEvents.has(event)) return;
+      if (event) createRoomHandledEvents.add(event);
+      const button = triggerButton || event?.currentTarget || event?.target?.closest?.(createRoomButtonSelector) || createHostBtn;
+      if (!button || button.disabled) return;
+
       const titleInput = document.getElementById('input-host-room-title');
       const passcodeInput = document.getElementById('input-host-passcode');
       const subjectSelect = document.getElementById('select-host-subject');
@@ -1591,12 +1599,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const sector = subjectSelect ? subjectSelect.value : 'stem';
       const visibility = (hostVisibility === 'private' || !!passcode) ? 'private' : 'public';
       const isPrivateRoom = visibility === 'private';
-
-      // v1.6.1.10: fail loudly instead of silently when there is no network.
-      if (!navigator.onLine) {
-        showToast('📴 You are offline. Connect to the internet to create a study room.', 4800);
-        return;
-      }
 
       // Clean 6-character uppercase code e.g. STUDY-492 OR custom room name
       let cleanId = rawTitle
@@ -1610,49 +1612,81 @@ document.addEventListener('DOMContentLoaded', () => {
         window.StudyTimer.setPreset(hostFocus, hostBreak);
       }
 
-      createHostBtn.disabled = true;
-      createHostBtn.textContent = 'Creating Room...';
       if (window.TriggerEngine) window.TriggerEngine.suppressTabSwitchUntil = Date.now() + 20000;
       if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = true;
 
       try {
-        // Immediately write rooms/{roomId} to Firestore & await confirmation before entering!
-        await window.FirebaseSync.createRoom({
-          roomId: cleanId,
-          title: displayTitle,
-          sector: sector,
-          focusMinutes: hostFocus,
-          visibility,
-          isPrivate: isPrivateRoom,
-          passcode
+        await createRoomWithFallback({
+          button,
+          showToast,
+          createCloudRoom: async () => {
+            if (!navigator.onLine) throw new Error('Device is offline.');
+            if (!window.FirebaseSync?.ensureAuth || !window.FirebaseSync?.createRoom) {
+              throw new Error('Cloud room sync is unavailable.');
+            }
+            const authUid = await window.FirebaseSync.ensureAuth();
+            return window.FirebaseSync.createRoom({
+              roomId: cleanId,
+              authUid,
+              title: displayTitle,
+              sector,
+              focusMinutes: hostFocus,
+              visibility,
+              isPrivate: isPrivateRoom,
+              passcode
+            });
+          },
+          enterRoom: async ({ forceLocal }) => {
+            await startStudySession(cleanId, isPrivateRoom, passcode || null, {
+              createdRoom: true,
+              forceLocal,
+              roomTitle: displayTitle
+            });
+            const studyView = document.getElementById('study-room-view');
+            if (!studyView || studyView.classList.contains('hidden')) {
+              if (window.WebRTCRoom?.roomId !== cleanId) {
+                throw new Error('The study room did not finish opening.');
+              }
+              console.warn('[App] Room joined but its view was still hidden; completing room activation.');
+              document.body.classList.add('in-study-room');
+              document.querySelectorAll('#create-room-modal, #create-room-dialog, [data-create-room-modal]').forEach((modal) => modal.classList.add('hidden'));
+              document.getElementById('lobby-view')?.classList.add('hidden');
+              studyView.classList.remove('hidden', 'hidden-view');
+              studyView.classList.add('active');
+              const title = document.getElementById('active-room-title');
+              if (title) title.textContent = displayTitle;
+              window.WebRTCRoom.renderRoomCodeBar?.();
+              window.WebRTCRoom.updateGridLayout?.();
+              window.StudyPets?.renderDeskPet?.();
+              const leaveButton = document.getElementById('btn-leave-room-header');
+              if (leaveButton) leaveButton.style.display = 'inline-flex';
+              if (!window.StudyTimer?.isRunning) {
+                window.StudyTimer?.resetTimer?.();
+                window.StudyTimer?.startTimer?.();
+              }
+            }
+            if (!forceLocal) showToast(`Room ${cleanId} (${visibility}) launched!`);
+          },
+          logError: (err) => console.warn('[App] Cloud room setup failed; continuing locally:', err?.code || err?.message || err)
         });
-        const confirmed = window.FirebaseSync.getRoomInfo
-          ? await window.FirebaseSync.getRoomInfo(cleanId)
-          : { exists: await window.FirebaseSync.roomExists(cleanId) };
-        if (!confirmed || !confirmed.exists) {
-          throw new Error('Room could not be confirmed in Firestore.');
-        }
-
-        showToast(`Room ${cleanId} (${visibility}) launched!`);
-        // createdRoom skips the stale-directory capacity/existence re-checks:
-        // we just created this room, so it can never be "full" for its host.
-        await startStudySession(cleanId, isPrivateRoom, passcode || null, { createdRoom: true });
       } catch (err) {
         console.error('[App] Failed to launch host session:', err);
-        const offline = !navigator.onLine;
-        showToast(
-          offline
-            ? '📴 Create Room failed: you are offline. Reconnect and try again.'
-            : 'Room creation failed: ' + (err.message || 'Please try again.'),
-          offline ? 5200 : 4000
-        );
       } finally {
         if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = false;
-        createHostBtn.disabled = false;
-        createHostBtn.innerHTML = `${window.iconSvg ? window.iconSvg('rocket') : ''} Create Study Room`;
       }
-    });
-  }
+  };
+  if (createHostBtn) createHostBtn.addEventListener('click', (event) => handleCreateRoom(event, createHostBtn));
+  document.addEventListener('click', (event) => {
+    const button = event.target?.closest?.(createRoomButtonSelector);
+    if (button && button !== createHostBtn) handleCreateRoom(event, button);
+  });
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !/create.*room|room.*create/i.test(`${form.id} ${form.dataset?.action || ''}`)) return;
+    event.preventDefault();
+    const button = form.querySelector(createRoomButtonSelector) || createHostBtn;
+    handleCreateRoom(event, button);
+  });
 
   let watermarkInterval = null;
   let unsubscribeNativePresence = null;
@@ -1708,7 +1742,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = true;
     isJoiningSession = true;
     isJoiningSessionSince = Date.now();
-    let localFallbackRequested = false;
+    let localFallbackRequested = !!options?.forceLocal;
     const displayName = (displayNameInput?.value || '').trim() || 'FocusScholar';
     const subjectGoal = (subjectGoalInput?.value || '').trim() || 'General Deep Study';
     let selectedMode = 'dual';
@@ -1753,7 +1787,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       // 4.4 room-code reliability: never silently create a random room from a typed code.
       // v1.6.1.10: a room we just created is already confirmed; don't re-check a stale directory.
-      if (cleanRoom !== 'MAIN-STUDY-HALL' && window.FirebaseSync && !options?.createdRoom) {
+      if (!localFallbackRequested && cleanRoom !== 'MAIN-STUDY-HALL' && window.FirebaseSync && !options?.createdRoom) {
         let roomInfo = { exists: false, isPrivate: false };
         try {
           roomInfo = window.FirebaseSync.getRoomInfo
@@ -1868,8 +1902,14 @@ document.addEventListener('DOMContentLoaded', () => {
       // Switch from Lobby to Study Room
       document.body.classList.toggle('silent-library-mode', !!options?.silentLibrary);
       document.body.classList.add('in-study-room');
+      document.querySelectorAll('#create-room-modal, #create-room-dialog, [data-create-room-modal]').forEach((modal) => modal.classList.add('hidden'));
       document.getElementById('lobby-view')?.classList.add('hidden');
-      document.getElementById('study-room-view')?.classList.remove('hidden');
+      const studyView = document.getElementById('study-room-view');
+      studyView?.classList.remove('hidden', 'hidden-view');
+      studyView?.classList.add('active');
+      const roomTitle = document.getElementById('active-room-title');
+      if (roomTitle) roomTitle.textContent = options?.roomTitle || `Study Room ${cleanRoom}`;
+      window.StudyPets?.renderDeskPet?.();
       if (roomHealthPill) roomHealthPill.classList.remove('hidden');
       if (typeof window.renderDeskPinnedFormulas === 'function') window.renderDeskPinnedFormulas();
       if (options?.silentLibrary) {
@@ -3370,7 +3410,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('btn-check-app-updates')?.addEventListener('click', () => {
       if (!requestNativeUpdateCheck(true)) {
-        showToast('ℹ️ In-app APK updates run inside the Android build. This web build is v1.6.1.10.');
+        showToast('ℹ️ In-app APK updates run inside the Android build. This web build is v1.6.1.12.');
       }
     });
     const nativeVer = native.getNativeAppVersion?.();

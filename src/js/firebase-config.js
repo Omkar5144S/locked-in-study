@@ -707,7 +707,12 @@ class FirebaseManager {
   }
 
   async createRoom(roomData) {
-    const hostUid = await this.ensureAuth();
+    // The create flow already resolves Auth under its 4s deadline. Reuse that uid
+    // instead of starting a second Auth wait before the first Firestore write.
+    const hostUid = roomData?.authUid || await this.ensureAuth();
+    if (!hostUid || (this.auth?.currentUser?.uid && hostUid !== this.auth.currentUser.uid)) {
+      throw new Error('Authentication changed before the room could be created.');
+    }
     const roomId = normalizeRoomCode(roomData?.roomId, '');
     if (!roomId) {
       throw new Error('Please enter a valid room code.');
