@@ -5652,7 +5652,7 @@ button:active:not(:disabled),
     min-width: 0;
   }
   .mobile-room-topbar-actions .mod-btn {
-    min-height: 36px !important;
+    min-height: 44px !important;
     min-width: 0 !important;
     padding: 5px 9px !important;
     font-size: 0.75rem !important;
@@ -5685,7 +5685,7 @@ button:active:not(:disabled),
     gap: 4px !important;
   }
   .hud-top .mod-btn {
-    min-height: 34px !important;
+    min-height: 44px !important;
     min-width: 44px !important;
     padding: 4px 8px !important;
     font-size: 0.75rem !important;

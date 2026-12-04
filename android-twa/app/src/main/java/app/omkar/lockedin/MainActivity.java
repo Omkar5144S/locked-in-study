@@ -43,6 +43,7 @@ import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -495,13 +496,18 @@ public class MainActivity extends Activity {
                 values.put(MediaStore.Images.Media.IS_PENDING, 1);
 
                 Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-                if (uri != null) {
+                if (uri == null) throw new IOException("Could not create Focus Receipt media entry");
+                try {
                     try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                        if (os != null) os.write(bytes);
+                        if (os == null) throw new IOException("Could not open Focus Receipt output stream");
+                        os.write(bytes);
                     }
                     values.clear();
                     values.put(MediaStore.Images.Media.IS_PENDING, 0);
                     getContentResolver().update(uri, values, null, null);
+                } catch (Exception e) {
+                    try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+                    throw e;
                 }
             } else {
                 File dir = new File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "LOCKED-IN");

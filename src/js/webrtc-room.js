@@ -15,6 +15,13 @@ const VIDEO_QUALITY_PRESETS = {
 };
 const AUTO_QUALITY_TIERS = ['540p', '480p', '360p'];
 
+export function teardownFailedPeer(peers, remotePeerId, peerObj) {
+  try { peerObj?.unsubsConn?.(); } catch (e) {}
+  try { peerObj?.unsubsCand?.(); } catch (e) {}
+  try { peerObj?.pc?.close(); } catch (e) {}
+  if (peers.get(remotePeerId) === peerObj) peers.delete(remotePeerId);
+}
+
 class WebRTCRoomManager {
   constructor() {
     this.peerId = null;
@@ -606,6 +613,7 @@ class WebRTCRoomManager {
     };
     this.peers.set(remotePeerId, peerObj);
 
+    try {
     pc.oniceconnectionstatechange = () => {
       console.log(`[WebRTC Caller] ICE state (${remotePeerId}):`, pc.iceConnectionState);
       const statusEl = document.querySelector(`#tile-${remotePeerId} .peer-conn-status`);
@@ -664,7 +672,6 @@ class WebRTCRoomManager {
     });
 
     // Create & set local offer
-    try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
@@ -682,13 +689,19 @@ class WebRTCRoomManager {
         if (data && data.answer && !peerObj.answerApplied && pc.signalingState !== 'stable') {
           peerObj.answerApplied = true;
           console.log(`[WebRTC Caller] Answer received from ${remotePeerId}`);
-          await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
-          this.drainCandidateQueue(remotePeerId);
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+            this.drainCandidateQueue(remotePeerId);
+          } catch (err) {
+            window.RoomHealth?.recordError('peer-connection', err);
+            this.teardownFailedPeer(remotePeerId, peerObj);
+          }
         }
       });
     } catch (err) {
       window.RoomHealth?.recordError('peer-connection', err);
       console.error('[WebRTC Caller] Negotiation error:', err);
+      this.teardownFailedPeer(remotePeerId, peerObj);
     }
   }
 
@@ -709,6 +722,7 @@ class WebRTCRoomManager {
 
     peerObj.unsubsConn = window.FirebaseSync.listenToConnection(this.roomId, connectionId, async (data) => {
       if (data && data.offer && (!peerObj.pc || (data.offer.sdp && data.offer.sdp !== peerObj.lastOfferSdp && peerObj.pc.iceConnectionState === 'failed'))) {
+        try {
         if (peerObj.pc) {
           try { peerObj.pc.close(); } catch (e) {}
           peerObj.pc = null;
@@ -763,6 +777,12 @@ class WebRTCRoomManager {
         } catch (err) {
           window.RoomHealth?.recordError('peer-connection', err);
           console.error('[WebRTC Callee] Answer error:', err);
+          this.teardownFailedPeer(remotePeerId, peerObj);
+        }
+        } catch (err) {
+          window.RoomHealth?.recordError('peer-connection', err);
+          console.error('[WebRTC Callee] Peer setup error:', err);
+          this.teardownFailedPeer(remotePeerId, peerObj);
         }
       }
     });
@@ -987,6 +1007,14 @@ class WebRTCRoomManager {
     badge.innerHTML = window.iconSvg ? window.iconSvg(reactKind) : '';
     tile.appendChild(badge);
     setTimeout(() => badge.remove(), 950);
+  }
+
+  teardownFailedPeer(remotePeerId, peerObj) {
+    teardownFailedPeer(this.peers, remotePeerId, peerObj);
+    const tile = document.getElementById(`tile-${remotePeerId}`);
+    if (tile) tile.remove();
+    this.updateGridLayout();
+    this.updateRoomParticipantCount();
   }
 
   removeRemotePeer(remotePeerId) {
@@ -2187,4 +2215,4 @@ class WebRTCRoomManager {
   }
 }
 
-window.WebRTCRoom = new WebRTCRoomManager();
+if (typeof window !== 'undefined') window.WebRTCRoom = new WebRTCRoomManager();

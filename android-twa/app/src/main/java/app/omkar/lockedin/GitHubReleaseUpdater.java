@@ -234,26 +234,65 @@ public final class GitHubReleaseUpdater {
     }
 
     static boolean isNewerVersion(String remote, String installed) {
-        int[] r = parseSemver(remote);
-        int[] i = parseSemver(installed);
-        for (int k = 0; k < 3; k++) {
-            if (r[k] > i[k]) return true;
-            if (r[k] < i[k]) return false;
+        Semver r = parseSemver(remote);
+        Semver i = parseSemver(installed);
+        int count = Math.max(r.components.length, i.components.length);
+        for (int k = 0; k < count; k++) {
+            long rv = k < r.components.length ? r.components[k] : 0;
+            long iv = k < i.components.length ? i.components[k] : 0;
+            if (rv > iv) return true;
+            if (rv < iv) return false;
+        }
+        if (r.prerelease.isEmpty() != i.prerelease.isEmpty()) return i.prerelease.isEmpty();
+        if (r.prerelease.isEmpty()) return false;
+        String[] rp = r.prerelease.split("\\.");
+        String[] ip = i.prerelease.split("\\.");
+        for (int k = 0; k < Math.max(rp.length, ip.length); k++) {
+            if (k >= rp.length) return false;
+            if (k >= ip.length) return true;
+            boolean rn = rp[k].matches("\\d+");
+            boolean in = ip[k].matches("\\d+");
+            if (rn && in) {
+                try {
+                    int cmp = new java.math.BigInteger(rp[k]).compareTo(new java.math.BigInteger(ip[k]));
+                    if (cmp != 0) return cmp > 0;
+                } catch (NumberFormatException ignored) {}
+            } else if (rn != in) {
+                return !rn;
+            } else {
+                int cmp = rp[k].compareTo(ip[k]);
+                if (cmp != 0) return cmp > 0;
+            }
         }
         return false;
     }
 
-    private static int[] parseSemver(String v) {
-        int[] out = new int[]{0, 0, 0};
-        if (v == null) return out;
-        String clean = v.replaceFirst("^[vV]", "").split("[-+]")[0];
-        String[] parts = clean.split("\\.");
-        for (int k = 0; k < Math.min(3, parts.length); k++) {
-            try {
-                out[k] = Integer.parseInt(parts[k].replaceAll("[^0-9]", ""));
-            } catch (Exception ignored) {}
+    private static final class Semver {
+        final long[] components;
+        final String prerelease;
+        Semver(long[] components, String prerelease) {
+            this.components = components;
+            this.prerelease = prerelease;
         }
-        return out;
+    }
+
+    private static Semver parseSemver(String version) {
+        if (version == null) return new Semver(new long[]{0, 0, 0}, "");
+        String clean = version.trim().replaceFirst("^[vV]", "");
+        int build = clean.indexOf('+');
+        if (build >= 0) clean = clean.substring(0, build);
+        int suffix = clean.indexOf('-');
+        String prerelease = suffix >= 0 ? clean.substring(suffix + 1) : "";
+        if (suffix >= 0) clean = clean.substring(0, suffix);
+        String[] parts = clean.split("\\.", -1);
+        long[] out = new long[Math.max(3, parts.length)];
+        for (int k = 0; k < parts.length; k++) {
+            try {
+                if (!parts[k].matches("\\d+")) break;
+                out[k] = Long.parseLong(parts[k]);
+            } catch (NumberFormatException ignored) { break; }
+        }
+        return new Semver(out, prerelease);
     }
 
     private static void showToastOnUi(Activity activity, String msg) {

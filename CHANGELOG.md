@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.3 — Stability, native bridge, and mobile performance (2026-12-04)
+
+- Compare three- and four-part Android update versions component by component, including prerelease tags.
+- Remove failed WebRTC peer entries and their signaling listeners after setup or negotiation errors so a fresh participant snapshot can retry.
+- Delete incomplete MediaStore Focus Receipt entries and report save failures to JavaScript.
+- Remove the unused legacy browser bundles from Vite builds and raise mobile room toolbar and HUD touch targets to at least `44px` without wrapping the toolbar.
+- Align web and Android versions at `1.5.3` (`versionCode 153`).
+
 ## v1.5.2 — Cleaner student UI and v1.5.x polish gate (2026-12-04)
 
 - Remove the Vlog Privacy masking mode and its controls; room codes and invite sharing now follow one standard copy/share flow.

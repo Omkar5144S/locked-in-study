@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite';
-import legacy from '@vitejs/plugin-legacy';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -163,9 +162,6 @@ export default defineConfig({
     minify: 'esbuild'
   },
   plugins: [
-    legacy({
-      targets: ['defaults', 'not IE 11']
-    }),
     precacheSwPlugin()
   ]
 });
