@@ -100,6 +100,23 @@ test('v1.6.1.11 join paths use the isolated metadata helper and specific error r
   assert.match(firebaseJs, /findMatchingRoomByCode/);
 });
 
+test('v1.6.1.11 room writes stay compatible with the deployed Firestore rules', () => {
+  const firebaseJs = read('src/js/firebase-config.js');
+  // maxCapacity is client-side only: older deployed rules reject unknown room fields.
+  assert.doesNotMatch(firebaseJs, /maxCapacity:/);
+  assert.match(firebaseJs, /activeCount: 1,\n\s+participantCount: 1,/);
+});
+
+test('v1.6.1.11 a stuck join can never leave every button silently disabled', () => {
+  const appJs = read('src/js/app.js');
+  assert.match(appJs, /JOIN_LOCK_TIMEOUT_MS/);
+  assert.match(appJs, /Recovering stale room-join lock/);
+  assert.match(appJs, /A room join is already in progress/);
+  assert.match(appJs, /Could not update leaderboard profile/);
+  assert.match(appJs, /isJoiningSessionSince = 0/);
+  assert.match(appJs, /unhandledrejection/);
+});
+
 test('v1.6.1.11 web hotfix version does not bump the Android APK', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('src/index.html');

@@ -7,6 +7,8 @@
 - **Participant Write Isolated From Parent Room Metadata**: The caller's own `rooms/{roomId}/participants/{uid}` presence is the only required write. Parent room `activeCount`/participant metadata updates are wrapped in a non-fatal helper, so a `permission-denied` on `rooms/{roomId}` no longer aborts entering `#study-room-view` or tears down peer listeners.
 - **Capacity False Positives**: `isRoomAtCapacity` ignores participant entries whose `lastSeen`/`lastHeartbeat` is older than 10 minutes, ignores null/malformed entries, and never blocks a peer/uid that already holds a seat.
 - **Clear Join Errors**: Genuine join failures now surface `Could not join room: <reason>` (permission-denied, not-found, unavailable, unauthenticated, …) instead of a generic or silent failure.
+- **Create Room Permission Fix**: Room documents no longer write the client-only `maxCapacity` field, so the currently deployed Firestore rules accept `Create Study Room` instead of rejecting it with `Missing or insufficient permissions`. Capacity still defaults to 25 in the client.
+- **No More Silent Clicks**: A stuck join lock now recovers after 45s, a second tap explains that a join is already running, a slow-join notice appears after 7s, leaderboard/profile errors can no longer leave every entry button disabled, and unhandled room/cloud rejections surface as a toast.
 - **Rules Friction**: `firestore.rules` now accepts the `maxCapacity` and `roomCode` room fields that older room documents already carry, preventing every room update from being rejected by `isValidRoom`.
 - **Web-Only Release**: Web version bumped to `1.6.1.11`; the Android APK stays at `versionCode 170` / `1.6.1.10` and no new GitHub release tag is created, so pushing `main` deploys the web bundle only.
 

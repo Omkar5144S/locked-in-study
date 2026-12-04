@@ -568,6 +568,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   window.showToast = showToast;
 
+  // v1.6.1.11: a failed room/cloud click must never look like "nothing happened".
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event?.reason;
+    const message = String(reason?.message || reason || '').trim();
+    if (!message) return;
+    if (!/room|join|firestore|permission|auth|network|offline/i.test(message)) return;
+    showToast(`⚠️ ${message.slice(0, 160)}`, 5200);
+  });
+
   // v1.6.1.9: LinkedIn-style student profile & tappable peer profile cards.
   function getTodayStudyMinutes() {
     try {
@@ -1662,24 +1671,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 3. Centralized Study Session Starter (strictly single-flight to prevent duplicate joins on multi-tap)
   let isJoiningSession = false;
+  let isJoiningSessionSince = 0;
+  const JOIN_LOCK_TIMEOUT_MS = 45000;
   async function startStudySession(roomId, isPrivate = false, passcode = null, options = {}) {
-    if (isJoiningSession) return;
-    if (window.TriggerEngine) window.TriggerEngine.suppressTabSwitchUntil = Date.now() + 20000;
-    if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = true;
+    if (isJoiningSession) {
+      if (Date.now() - isJoiningSessionSince < JOIN_LOCK_TIMEOUT_MS) {
+        showToast('⏳ A room join is already in progress…', 2500);
+        return;
+      }
+      // Never leave a failed join blocking every later tap forever.
+      console.warn('[App] Recovering stale room-join lock');
+      isJoiningSession = false;
+      isJoiningSessionSince = 0;
+    }
 
     const cleanRoom = window.normalizeRoomCode
       ? window.normalizeRoomCode(roomId, 'MAIN-STUDY-HALL')
       : (roomId ? String(roomId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) : 'MAIN-STUDY-HALL');
-    if (window.WebRTCRoom && window.WebRTCRoom.roomId === cleanRoom) return;
+    if (window.WebRTCRoom && window.WebRTCRoom.roomId === cleanRoom) {
+      showToast(`You're already in room ${cleanRoom}.`, 2500);
+      return;
+    }
     if (window.WebRTCRoom && window.WebRTCRoom.roomId && window.WebRTCRoom.roomId !== cleanRoom) {
       // Switching rooms: await leaving the old one first so presence/listeners clean up before joining the new code.
       if (unsubscribeNativePresence) {
         unsubscribeNativePresence();
         unsubscribeNativePresence = null;
       }
-      await window.WebRTCRoom.leaveStudyRoom();
+      try {
+        await window.WebRTCRoom.leaveStudyRoom();
+      } catch (leaveErr) {
+        console.warn('[App] Could not leave previous room cleanly:', leaveErr);
+      }
     }
+    if (window.TriggerEngine) window.TriggerEngine.suppressTabSwitchUntil = Date.now() + 20000;
+    if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = true;
     isJoiningSession = true;
+    isJoiningSessionSince = Date.now();
     let localFallbackRequested = false;
     const displayName = (displayNameInput?.value || '').trim() || 'FocusScholar';
     const subjectGoal = (subjectGoalInput?.value || '').trim() || 'General Deep Study';
@@ -1695,10 +1723,14 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) { console.warn('[App] Could not save room profile:', err); }
 
     if (window.Leaderboard) {
-      window.Leaderboard.currentUser.displayName = displayName;
-      window.Leaderboard.currentUser.subjectGoal = subjectGoal;
-      window.Leaderboard.saveCurrentUser();
-      window.Leaderboard.renderHUD();
+      try {
+        window.Leaderboard.currentUser.displayName = displayName;
+        window.Leaderboard.currentUser.subjectGoal = subjectGoal;
+        window.Leaderboard.saveCurrentUser();
+        window.Leaderboard.renderHUD();
+      } catch (err) {
+        console.warn('[App] Could not update leaderboard profile:', err);
+      }
     }
 
     // Lock ALL entry buttons immediately so rapid multi-taps cannot queue duplicate joins
@@ -1714,6 +1746,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (quickJoinPublicBtn) quickJoinPublicBtn.textContent = '⏳ Connecting...';
     if (joinPrivateBtn) joinPrivateBtn.textContent = '⏳ Entering...';
+    const slowJoinNotice = setTimeout(() => {
+      showToast('Still connecting to the room… check your internet if this takes long.', 4200);
+    }, 7000);
 
     try {
       // 4.4 room-code reliability: never silently create a random room from a typed code.
@@ -1848,7 +1883,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return;
     } finally {
+      clearTimeout(slowJoinNotice);
       isJoiningSession = false;
+      isJoiningSessionSince = 0;
       if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = false;
       allJoinBtns.forEach(b => { b.disabled = false; });
       if (quickJoinPublicBtn) quickJoinPublicBtn.innerHTML = `${window.iconSvg ? window.iconSvg('zap') : ''} Enter Main Study Hall (24/7 Community)`;

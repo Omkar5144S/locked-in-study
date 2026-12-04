@@ -739,7 +739,6 @@ class FirebaseManager {
         hostId: hostUid,
         activeCount: 1,
         participantCount: 1,
-        maxCapacity: MAX_ROOM_CAPACITY,
         timerState,
         visibility,
         isPrivate,
@@ -761,7 +760,6 @@ class FirebaseManager {
         timerState,
         activeCount: Math.min(MAX_ROOM_CAPACITY, Math.max(1, prevCount)),
         participantCount: Math.min(MAX_ROOM_CAPACITY, Math.max(1, prevCount)),
-        maxCapacity: MAX_ROOM_CAPACITY,
         visibility,
         isPrivate,
         passcodeHash,
@@ -805,7 +803,6 @@ class FirebaseManager {
             hostId: uid,
             activeCount: Math.max(1, clampedCount),
             participantCount: Math.max(1, clampedCount),
-            maxCapacity: MAX_ROOM_CAPACITY,
             timerState: {
               mode: 'POMODORO',
               duration: 1500,
