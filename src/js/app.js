@@ -628,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.4');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.5');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -695,8 +695,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const brk = mins >= 60 ? 15 : (mins >= 45 ? 10 : 5);
         await startStudySession('MAIN-STUDY-HALL', false, null);
         if (window.StudyTimer) {
+          window.StudyTimer.stopProblemSprint?.();
           window.StudyTimer.setPreset(mins, brk);
           if (!window.StudyTimer.isRunning) window.StudyTimer.start();
+        }
+      });
+    }
+
+    const quickSprintBtn = document.getElementById('btn-quick-problem-sprint');
+    if (quickSprintBtn) {
+      quickSprintBtn.addEventListener('click', async () => {
+        await startStudySession('MAIN-STUDY-HALL', false, null);
+        if (window.StudyTimer?.startProblemSprint) {
+          document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+          document.getElementById('btn-sprint-preset')?.classList.add('active');
+          window.StudyTimer.startProblemSprint(30);
         }
       });
     }

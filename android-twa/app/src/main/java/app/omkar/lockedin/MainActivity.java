@@ -426,7 +426,7 @@ public class MainActivity extends Activity {
             state.put("isNativeShell", true);
             state.put("packageName", getPackageName());
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.4");
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.5");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? pi.getLongVersionCode()
                     : pi.versionCode;
@@ -511,7 +511,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.4");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.5");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -519,7 +519,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.6.1.4\",\"versionCode\":164,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.6.1.5\",\"versionCode\":165,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 

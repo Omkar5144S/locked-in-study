@@ -13,6 +13,7 @@ import {
 const KEY_HEATMAP = 'lockedin_daily_heatmap';
 const KEY_DAILY_SUBJECTS = 'lockedin_daily_subjects';
 const KEY_TODOS = 'lockedin_todos';
+const KEY_SESSION_LOG = 'lockedin_session_log';
 let cachedUsageSnapshot = null;
 let cachedUsageAt = 0;
 let cachedUsageDate = '';
@@ -136,6 +137,106 @@ export function buildCalendarMonthGrid(year, monthIndex, heatmap = {}, dailySubj
   return cells;
 }
 
+export function getTimelineSubjectColor(subj) {
+  const lower = String(subj || '').trim().toLowerCase();
+  if (lower.includes('phys')) return '#6366f1'; // Indigo
+  if (lower.includes('chem')) return '#10b981'; // Emerald
+  if (lower.includes('math')) return '#f59e0b'; // Amber
+  return '#38bdf8'; // Sky-blue (IP/Other & General)
+}
+
+function formatClockMinutes(totalMinutes) {
+  const clamped = Math.max(0, Math.min(1439, Math.round(Number(totalMinutes) || 0)));
+  const h24 = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : (h24 % 12);
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+export function build24HourTimelineBlocks(sessions = [], dateKey = getLocalDateKey(new Date(), 0)) {
+  if (!Array.isArray(sessions) || !dateKey) return [];
+  const dayStart = new Date(`${dateKey}T00:00:00`);
+  const dayStartMs = dayStart.getTime();
+  if (Number.isNaN(dayStartMs)) return [];
+  const dayEndMs = dayStartMs + 24 * 60 * 60 * 1000;
+
+  const blocks = [];
+  for (const s of sessions) {
+    if (!s || typeof s !== 'object') continue;
+    const mins = Math.max(0, Math.round(Number(s.minutes) || 0));
+    if (mins <= 0) continue;
+
+    let endMs = Number(s.endMs);
+    let startMs = Number(s.startMs);
+    if (!Number.isFinite(endMs) && Number.isFinite(startMs)) {
+      endMs = startMs + mins * 60000;
+    } else if (Number.isFinite(endMs) && !Number.isFinite(startMs)) {
+      startMs = endMs - mins * 60000;
+    }
+
+    if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
+      if (endMs <= dayStartMs || startMs >= dayEndMs) continue;
+      const clampedStart = Math.max(dayStartMs, startMs);
+      const clampedEnd = Math.min(dayEndMs, Math.max(clampedStart + 60000, endMs));
+      const startMin = (clampedStart - dayStartMs) / 60000;
+      const endMin = (clampedEnd - dayStartMs) / 60000;
+      const leftPct = Math.max(0, Math.min(99.2, (startMin / 1440) * 100));
+      const widthPct = Math.max(1.2, Math.min(100 - leftPct, ((endMin - startMin) / 1440) * 100));
+      const subject = String(s.subject || 'IP/Other').trim() || 'IP/Other';
+      blocks.push({
+        subject,
+        minutes: mins,
+        color: getTimelineSubjectColor(subject),
+        startMin: Math.round(startMin),
+        endMin: Math.round(endMin),
+        leftPct: Number(leftPct.toFixed(2)),
+        widthPct: Number(widthPct.toFixed(2)),
+        startTimeLabel: formatClockMinutes(startMin),
+        endTimeLabel: formatClockMinutes(endMin)
+      });
+    }
+  }
+  return blocks.sort((a, b) => a.startMin - b.startMin);
+}
+
+export function computeGhostDuelStats(heatmap = {}, todayKey = getLocalDateKey(new Date(), 0)) {
+  const safeMap = heatmap && typeof heatmap === 'object' ? heatmap : {};
+  const todayMins = Math.max(0, Math.round(Number(safeMap[todayKey]) || 0));
+  let bestMins = 0;
+  let bestDateKey = '';
+
+  for (const [k, v] of Object.entries(safeMap)) {
+    const m = Math.max(0, Math.round(Number(v) || 0));
+    if (m > bestMins) {
+      bestMins = m;
+      bestDateKey = k;
+    }
+  }
+
+  const effectiveBest = Math.max(bestMins, todayMins);
+  const remainingMins = Math.max(0, effectiveBest - todayMins);
+  const pct = effectiveBest > 0 ? Math.min(100, Math.round((todayMins / effectiveBest) * 100)) : 0;
+  const isNewRecord = todayMins > 0 && todayMins >= effectiveBest;
+
+  let statusText = 'Today: 0m vs. Best Day: 0m · Log a block to set your record';
+  if (effectiveBest > 0) {
+    statusText = isNewRecord
+      ? `Today: ${todayMins}m vs. Best Day: ${effectiveBest}m · Personal Best! 🏆`
+      : `Today: ${todayMins}m vs. Best Day: ${effectiveBest}m · ${remainingMins}m to beat record`;
+  }
+
+  return {
+    todayMins,
+    bestMins: effectiveBest,
+    bestDateKey: bestDateKey || todayKey,
+    remainingMins,
+    pct,
+    isNewRecord,
+    statusText
+  };
+}
+
 function safeJsonParse(key, fallback) {
   try {
     const val = JSON.parse(localStorage.getItem(key) || 'null');
@@ -203,6 +304,89 @@ function initCalendarAndWellbeing() {
   const headerVelocityFill = document.getElementById('streak-velocity-bar-fill');
   const cwVelocityFill = document.getElementById('cw-streak-velocity-fill');
   const cwVelocityLabel = document.getElementById('cw-streak-velocity-label');
+  const timelineTrack = document.getElementById('cw-timeline-track');
+  const timelineTooltip = document.getElementById('cw-timeline-tooltip');
+  const timelineSummary = document.getElementById('cw-timeline-summary');
+
+  const renderGhostDuel = () => {
+    const heatmap = safeJsonParse(KEY_HEATMAP, {});
+    const stats = computeGhostDuelStats(heatmap, getLocalDateKey(new Date(), 0));
+    const pairs = [
+      {
+        bar: document.getElementById('ghost-duel-bar'),
+        fill: document.getElementById('ghost-duel-fill'),
+        text: document.getElementById('ghost-duel-status')
+      },
+      {
+        bar: document.getElementById('cw-ghost-duel-bar'),
+        fill: document.getElementById('cw-ghost-duel-fill'),
+        text: document.getElementById('cw-ghost-duel-status')
+      }
+    ];
+    pairs.forEach(({ bar, fill, text }) => {
+      if (bar) bar.classList.toggle('is-record', stats.isNewRecord);
+      if (fill) fill.style.width = `${stats.pct}%`;
+      if (text) text.textContent = stats.statusText;
+    });
+  };
+
+  const render24HourTimeline = () => {
+    if (!timelineTrack) return;
+    const sessions = safeJsonParse(KEY_SESSION_LOG, []);
+    const todayKey = getLocalDateKey(new Date(), 0);
+    const blocks = build24HourTimelineBlocks(sessions, todayKey);
+    timelineTrack.innerHTML = '';
+    if (timelineTooltip) {
+      timelineTooltip.classList.add('hidden');
+      timelineTooltip.textContent = '';
+    }
+    if (timelineSummary) {
+      const totalMins = blocks.reduce((acc, b) => acc + b.minutes, 0);
+      timelineSummary.textContent = blocks.length
+        ? `${blocks.length} block${blocks.length === 1 ? '' : 's'} · ${formatMins(totalMins)}`
+        : 'No blocks today';
+    }
+    if (!blocks.length) {
+      const empty = document.createElement('span');
+      empty.className = 'cw-timeline-empty';
+      empty.textContent = 'Log a focus block to paint your 24h timeline';
+      timelineTrack.appendChild(empty);
+      return;
+    }
+
+    const showTip = (block, btn) => {
+      if (!timelineTooltip) return;
+      timelineTooltip.textContent = `${block.subject} · ${block.startTimeLabel} – ${block.endTimeLabel} (${block.minutes}m)`;
+      timelineTooltip.style.left = `${Math.min(82, Math.max(18, block.leftPct + block.widthPct / 2))}%`;
+      timelineTooltip.classList.remove('hidden');
+      timelineTrack.querySelectorAll('.cw-timeline-block.is-active').forEach((el) => el.classList.remove('is-active'));
+      btn.classList.add('is-active');
+    };
+
+    blocks.forEach((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cw-timeline-block';
+      btn.style.left = `${b.leftPct}%`;
+      btn.style.width = `${b.widthPct}%`;
+      btn.style.background = b.color;
+      btn.setAttribute('aria-label', `${b.subject} from ${b.startTimeLabel} to ${b.endTimeLabel}, ${b.minutes} minutes`);
+      btn.addEventListener('mouseenter', () => showTip(b, btn));
+      btn.addEventListener('focus', () => showTip(b, btn));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showTip(b, btn);
+      });
+      timelineTrack.appendChild(btn);
+    });
+  };
+
+  document.addEventListener('click', (e) => {
+    if (!timelineTooltip || timelineTooltip.classList.contains('hidden')) return;
+    if (timelineTrack && timelineTrack.contains(e.target)) return;
+    timelineTooltip.classList.add('hidden');
+    timelineTrack?.querySelectorAll('.cw-timeline-block.is-active').forEach((el) => el.classList.remove('is-active'));
+  });
 
   const renderStreakVelocity = () => {
     const heatmap = safeJsonParse(KEY_HEATMAP, {});
@@ -509,11 +693,15 @@ function initCalendarAndWellbeing() {
   window.addEventListener('lockedin:focus-logged', () => {
     renderCalendar();
     renderStreakVelocity();
+    render24HourTimeline();
+    renderGhostDuel();
     if (!panelDw?.classList.contains('hidden')) renderWellbeing();
   });
 
   renderCalendar();
   renderStreakVelocity();
+  render24HourTimeline();
+  renderGhostDuel();
 }
 
 if (typeof document !== 'undefined') {

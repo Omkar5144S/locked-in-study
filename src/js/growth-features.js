@@ -18,6 +18,7 @@ import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
   const KEY_DUEL = 'lockedin_active_duel';
   const KEY_REF_CLAIMED = 'lockedin_ref_claimed';
   const KEY_DAILY_QUESTS = 'lockedin_daily_quests';
+  const KEY_SESSION_LOG = 'lockedin_session_log';
 
   const SUBJECT_STAMP_COLORS = {
     Physics: '#38bdf8',
@@ -644,6 +645,24 @@ import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
         const hrMap = JSON.parse(localStorage.getItem('lockedin_hour_buckets') || '{}');
         hrMap[hr] = (hrMap[hr] || 0) + mins;
         localStorage.setItem('lockedin_hour_buckets', JSON.stringify(hrMap));
+
+        const endMs = Date.now();
+        const startMs = endMs - (mins * 60000);
+        const sessionLog = JSON.parse(localStorage.getItem(KEY_SESSION_LOG) || '[]');
+        const nextLog = Array.isArray(sessionLog) ? sessionLog : [];
+        nextLog.push({
+          date: today,
+          startMs,
+          endMs,
+          minutes: mins,
+          subject: activeSubj
+        });
+        localStorage.setItem(KEY_SESSION_LOG, JSON.stringify(nextLog.slice(-200)));
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('lockedin:focus-logged', {
+            detail: { date: today, minutes: mins, subject: activeSubj }
+          }));
+        }
 
         const pomoStats = JSON.parse(localStorage.getItem('lockedin_pomo_stats') || '{"started":0,"completed":0}');
         pomoStats.completed = (pomoStats.completed || 0) + 1;

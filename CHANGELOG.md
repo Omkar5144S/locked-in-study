@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.1.5 — 24-Hour Study Timeline Bar, Ghost Duel Pacer & 2-Min/Question Problem Sprint (2026-12-05)
+
+- **24-Hour Color-Coded Study Timeline Bar**: Added a horizontal `12 AM` → `12 PM` → `11 PM` daily timeline inside `#calendar-wellbeing-section` painted with color-coded blocks for each focus session logged today (`Physics` indigo, `Chemistry` emerald, `Maths` amber, `IP/Other` sky-blue) and an interactive hover/tap tooltip showing exact start–end times and minutes.
+- **Ghost Duel Pacer**: Added a compact Ghost Duel comparison bar on both the `Focus` and `Calendar & Usage` views comparing today's deep-study minutes against your personal best day in `localStorage` history.
+- **2-Min/Question Problem Sprint Mode**: Added a **Problem Sprint (2m/Q)** preset in Quick Start and the timer dock with a 2-minute lap ring per question, current question `#` tracker, haptic overtime alert at >2m, and a 1-tap **"Log Trap & Next Q →"** button that saves the question directly into the Error Bank (`lockedin_mistake_book`).
+- **Release Alignment**: Aligned web and Android versions at `1.6.1.5` (`versionCode 165`).
+
+### Post-Release Continuous Improvement
+- Verify 24-hour timeline tooltip positioning and touch dismissal on narrow mobile viewports (`iQOO 15` and `Vivo Y33s`).
+- Backfill or migrate `lockedin_hour_buckets` into `lockedin_session_log` if legacy users want approximate blocks rendered for prior days.
+- Add an optional per-question sprint summary toast/receipt at the end of a Problem Sprint block.
+
 ## v1.6.1.4 — Midnight Usage Edge-Case Hardening, Live Subject Headcounts & Camera-Ready Polish (2026-12-05)
 
 - **Hardened `UsageStatsManager` Midnight Rollover & Overlapping Sessions**: Extracted `UsageStatsCalculator` with a 24-hour pre-midnight lookback window so apps already in the foreground before `00:00` local midnight are accurately credited from `00:00` up to their pause timestamp or `nowMillis`, and deduplicated overlapping `ACTIVITY_RESUMED` events across multi-window, split-screen, and PiP transitions.

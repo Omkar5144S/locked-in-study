@@ -446,6 +446,25 @@
           </select>
         </div>
 
+        <div class="quick-sprint-row">
+          <button type="button" id="btn-quick-problem-sprint" class="quick-sprint-btn" aria-label="Start Problem Sprint 2 minutes per question">
+            <span class="quick-sprint-badge">⚡ 2m/Q</span>
+            <span class="quick-sprint-title">Problem Sprint (2m/Q)</span>
+            <span class="quick-sprint-cta">Sprint ➔</span>
+          </button>
+        </div>
+
+        <!-- Ghost Duel Pacer (Today vs. Personal Best Day) -->
+        <div id="ghost-duel-bar" class="ghost-duel-bar" role="region" aria-label="Ghost Duel Pacer">
+          <div class="ghost-duel-head">
+            <span class="ghost-duel-title">👻 Ghost Duel Pacer</span>
+            <span id="ghost-duel-status" class="ghost-duel-status">Today: 0m vs. Best Day: 0m · Log a block to set your record</span>
+          </div>
+          <div class="ghost-duel-track" aria-hidden="true">
+            <div id="ghost-duel-fill" class="ghost-duel-fill" style="width:0%;"></div>
+          </div>
+        </div>
+
         <!-- Passive "Silent Library" Live Counter & 1-Tap Co-Study Pill -->
         <div id="silent-library-pill" class="silent-library-pill" role="region" aria-label="Live Silent Library">
           <div class="silent-library-info">
@@ -553,6 +572,40 @@
 
           <!-- Monthly Study Calendar Panel -->
           <div id="panel-cw-calendar" class="cw-panel" role="tabpanel" aria-labelledby="tab-cw-calendar">
+            <!-- Ghost Duel Pacer (Calendar & Usage Mirror) -->
+            <div id="cw-ghost-duel-bar" class="ghost-duel-bar cw-ghost-duel" role="region" aria-label="Ghost Duel Pacer">
+              <div class="ghost-duel-head">
+                <span class="ghost-duel-title">👻 Ghost Duel</span>
+                <span id="cw-ghost-duel-status" class="ghost-duel-status">Today: 0m vs. Best Day: 0m</span>
+              </div>
+              <div class="ghost-duel-track" aria-hidden="true">
+                <div id="cw-ghost-duel-fill" class="ghost-duel-fill" style="width:0%;"></div>
+              </div>
+            </div>
+
+            <!-- 24-Hour Daily Study Timeline -->
+            <div id="cw-timeline-card" class="cw-timeline-card" role="region" aria-label="24-Hour Daily Study Timeline">
+              <div class="cw-timeline-head">
+                <strong class="cw-timeline-title">24-Hour Study Timeline</strong>
+                <span id="cw-timeline-summary" class="cw-timeline-summary">No blocks today</span>
+              </div>
+              <div class="cw-timeline-track-wrap">
+                <div id="cw-timeline-track" class="cw-timeline-track" aria-label="Today's study blocks across 24 hours"></div>
+                <div id="cw-timeline-tooltip" class="cw-timeline-tooltip hidden" role="status" aria-live="polite"></div>
+              </div>
+              <div class="cw-timeline-axis" aria-hidden="true">
+                <span>12 AM</span>
+                <span>12 PM</span>
+                <span>11 PM</span>
+              </div>
+              <div class="cw-timeline-legend" aria-hidden="true">
+                <span class="cw-legend-item"><i style="background:#6366f1;"></i>Physics</span>
+                <span class="cw-legend-item"><i style="background:#10b981;"></i>Chemistry</span>
+                <span class="cw-legend-item"><i style="background:#f59e0b;"></i>Maths</span>
+                <span class="cw-legend-item"><i style="background:#38bdf8;"></i>IP/Other</span>
+              </div>
+            </div>
+
             <div class="cal-nav-row">
               <button type="button" id="btn-cal-prev" class="mod-btn cal-nav-btn" aria-label="Previous month">‹ Prev</button>
               <strong id="cal-month-label" class="cal-month-label">December 2026</strong>
@@ -739,7 +792,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.6.1.4</span>
+        <span id="app-version-marker">v1.6.1.5</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -905,7 +958,27 @@
         <button class="preset-btn" data-focus="50" data-break="10">50 / 10m</button>
         <button class="preset-btn" data-focus="60" data-break="15">60 / 15m</button>
         <button class="preset-btn" data-focus="90" data-break="15">90 / 15m</button>
+        <button type="button" id="btn-sprint-preset" class="preset-btn" title="Problem Sprint: 2 minutes per question">2m/Q Sprint</button>
         <button type="button" id="btn-custom-timer-preset" class="preset-btn" title="Custom focus and break duration">Custom</button>
+      </div>
+
+      <!-- Problem Sprint (2m/Q) HUD -->
+      <div id="problem-sprint-hud" class="problem-sprint-hud hidden" role="region" aria-label="Problem Sprint 2-Minute Question Pacer">
+        <div class="sprint-ring-wrap">
+          <svg class="sprint-ring-svg" viewBox="0 0 40 40" aria-hidden="true">
+            <circle class="sprint-ring-track" cx="20" cy="20" r="16"></circle>
+            <circle id="sprint-lap-ring-progress" class="sprint-ring-progress" cx="20" cy="20" r="16"></circle>
+          </svg>
+          <span id="sprint-question-label" class="sprint-q-badge">Q#1</span>
+        </div>
+        <div class="sprint-meta">
+          <span class="sprint-mode-tag">Problem Sprint · 2m/Q</span>
+          <span id="sprint-lap-time" class="sprint-lap-time">00:00 / 02:00</span>
+        </div>
+        <div class="sprint-actions">
+          <button type="button" id="btn-sprint-next-q" class="mod-btn sprint-next-btn">Next Q →</button>
+          <button type="button" id="btn-sprint-log-trap" class="btn-timer sprint-trap-btn">Log Trap &amp; Next Q →</button>
+        </div>
       </div>
 
       <div id="custom-timer-popover" class="custom-timer-popover hidden" role="dialog" aria-label="Custom timer durations">
@@ -1436,7 +1509,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.4</span> · Built <span id="about-build-date">2026-12-05</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.5</span> · Built <span id="about-build-date">2026-12-05</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>

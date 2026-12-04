@@ -26,6 +26,14 @@ class StudyTimerManager {
     this.sessionPomodorosCompleted = 0;
     this.sessionCoinsEarned = 0;
     this._autoStartedMusic = false;
+
+    // Problem Sprint (2m/Q) state
+    this.problemSprintMode = false;
+    this.sprintQuestionNum = 1;
+    this.sprintLapSeconds = 0;
+    this.sprintLapLimitSeconds = 120;
+    this.sprintOvertimePulsed = false;
+    this._sprintLastTickAt = 0;
   }
 
   isFocusMusicEnabled() {
@@ -209,6 +217,7 @@ class StudyTimerManager {
     this.isRunning = true;
     this.deadlineEpoch = Date.now() + this.secondsLeft * 1000;
     this._lastAwardedMinute = Math.floor((this.totalSeconds - this.secondsLeft) / 60);
+    if (this.problemSprintMode) this._sprintLastTickAt = Date.now();
     this.updateControlsUI();
     this.persistSnapshot();
     this.startFocusMusicIfEnabled();
@@ -266,12 +275,16 @@ class StudyTimerManager {
     this.secondsLeft = this.totalSeconds;
     this.triggersInCurrentBlock = 0;
     this._lastAwardedMinute = 0;
+    this.sprintLapSeconds = 0;
+    this.sprintOvertimePulsed = false;
+    this._sprintLastTickAt = 0;
     if (window.TriggerEngine && window.TriggerEngine.resetAndHideAllOverlays) {
       window.TriggerEngine.resetAndHideAllOverlays();
     }
     this.renderDisplay();
     this.updateModePill();
     this.updateControlsUI();
+    this.updateSprintHUD();
     this.persistSnapshot();
 
     if (!skipSync) this.syncRoomTimerToFirestore();
@@ -299,6 +312,19 @@ class StudyTimerManager {
     }
 
     if (this.mode === 'FOCUS') {
+      if (this.problemSprintMode) {
+        const nowMs = Date.now();
+        const deltaSec = this._sprintLastTickAt > 0
+          ? Math.max(1, Math.round((nowMs - this._sprintLastTickAt) / 1000))
+          : 1;
+        this._sprintLastTickAt = nowMs;
+        this.sprintLapSeconds += deltaSec;
+        if (this.sprintLapSeconds > this.sprintLapLimitSeconds && !this.sprintOvertimePulsed) {
+          this.sprintOvertimePulsed = true;
+          window.triggerHapticFeedback?.([18, 40, 18]);
+        }
+        this.updateSprintHUD();
+      }
       if (window.TriggerEngine && window.TriggerEngine.recordCleanSecond) {
         window.TriggerEngine.recordCleanSecond();
       }
@@ -658,6 +684,100 @@ class StudyTimerManager {
     }, 180000);
   }
 
+  startProblemSprint(totalMinutes = 30) {
+    this.problemSprintMode = true;
+    this.sprintQuestionNum = 1;
+    this.sprintLapSeconds = 0;
+    this.sprintOvertimePulsed = false;
+    this._sprintLastTickAt = Date.now();
+    const mins = Math.max(10, Math.min(180, parseInt(totalMinutes, 10) || 30));
+    const brk = mins >= 45 ? 10 : 5;
+    this.setPreset(mins, brk);
+    this.updateSprintHUD();
+    if (!this.isRunning) this.startTimer(false);
+    if (window.showToast) window.showToast('⚡ Problem Sprint (2m/Q) started! Tap Log Trap & Next Q if stuck.', 3200);
+  }
+
+  stopProblemSprint() {
+    this.problemSprintMode = false;
+    this.sprintLapSeconds = 0;
+    this.sprintOvertimePulsed = false;
+    this._sprintLastTickAt = 0;
+    this.updateSprintHUD();
+  }
+
+  nextSprintQuestion(logTrap = false) {
+    if (!this.problemSprintMode) return;
+    const qNum = this.sprintQuestionNum;
+    const elapsedSec = Math.max(0, Math.round(this.sprintLapSeconds));
+    if (logTrap) {
+      try {
+        const activeSubj = (
+          localStorage.getItem('lockedin_active_subject') ||
+          document.getElementById('desk-subject-select')?.value ||
+          document.getElementById('quick-start-subject-select')?.value ||
+          'General'
+        ).trim() || 'General';
+        const mm = Math.floor(elapsedSec / 60);
+        const ss = elapsedSec % 60;
+        const elapsedText = `${mm}:${String(ss).padStart(2, '0')}`;
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const localDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const list = JSON.parse(localStorage.getItem('lockedin_mistake_book') || '[]');
+        const nextList = Array.isArray(list) ? list : [];
+        nextList.unshift({
+          id: `sprint-${Date.now()}`,
+          subject: activeSubj,
+          chapter: 'Problem Sprint (2m/Q)',
+          topic: `Q#${qNum}`,
+          q: `${activeSubj} · Problem Sprint Q#${qNum}`,
+          explanation: `Skipped at ${elapsedText} (2m/Q sprint) — review concept & speed trap.`,
+          trap: `Sprint Q#${qNum} (${elapsedText})`,
+          missCount: 1,
+          streak: 0,
+          mastered: false,
+          lastMissedAt: now.toISOString(),
+          date: localDate
+        });
+        localStorage.setItem('lockedin_mistake_book', JSON.stringify(nextList.slice(0, 150)));
+        if (typeof window.renderLockdownModeData === 'function') window.renderLockdownModeData();
+        if (window.showToast) window.showToast(`🎯 Q#${qNum} logged to Error Bank (${activeSubj})`, 2600);
+      } catch (e) {}
+    }
+    this.sprintQuestionNum += 1;
+    this.sprintLapSeconds = 0;
+    this.sprintOvertimePulsed = false;
+    this._sprintLastTickAt = Date.now();
+    window.triggerHapticFeedback?.(12);
+    this.updateSprintHUD();
+  }
+
+  updateSprintHUD() {
+    const hud = document.getElementById('problem-sprint-hud');
+    if (!hud) return;
+    const active = !!(this.problemSprintMode && this.mode === 'FOCUS');
+    hud.classList.toggle('hidden', !active);
+    if (!active) return;
+
+    const qLabel = document.getElementById('sprint-question-label');
+    const lapTimeEl = document.getElementById('sprint-lap-time');
+    const ringEl = document.getElementById('sprint-lap-ring-progress');
+    const isOver = this.sprintLapSeconds > this.sprintLapLimitSeconds;
+    hud.classList.toggle('is-overtime', isOver);
+
+    if (qLabel) qLabel.textContent = `Q#${this.sprintQuestionNum}`;
+    const mm = Math.floor(this.sprintLapSeconds / 60);
+    const ss = Math.floor(this.sprintLapSeconds % 60);
+    if (lapTimeEl) lapTimeEl.textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')} / 02:00`;
+    if (ringEl) {
+      const circumference = 2 * Math.PI * 16; // r = 16 -> ~100.53
+      const ratio = Math.min(1, this.sprintLapSeconds / this.sprintLapLimitSeconds);
+      ringEl.style.strokeDasharray = `${circumference.toFixed(2)}`;
+      ringEl.style.strokeDashoffset = `${(circumference * (1 - ratio)).toFixed(2)}`;
+    }
+  }
+
   extendFlowState(extraMinutes = 15) {
     const flowBar = document.getElementById('flow-overtime-bar');
     if (flowBar) flowBar.classList.add('hidden');
@@ -751,6 +871,18 @@ window.StudyTimer = new StudyTimerManager();
         if (!window.StudyTimer.isRunning) window.StudyTimer.startTimer(false);
       });
     }
+
+    document.getElementById('btn-sprint-next-q')?.addEventListener('click', () => {
+      window.StudyTimer?.nextSprintQuestion(false);
+    });
+    document.getElementById('btn-sprint-log-trap')?.addEventListener('click', () => {
+      window.StudyTimer?.nextSprintQuestion(true);
+    });
+    document.getElementById('btn-sprint-preset')?.addEventListener('click', () => {
+      document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+      document.getElementById('btn-sprint-preset')?.classList.add('active');
+      window.StudyTimer?.startProblemSprint(30);
+    });
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', attach, { once: true });
