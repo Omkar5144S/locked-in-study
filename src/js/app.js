@@ -628,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.2');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.3');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -791,7 +791,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!textEl) return;
     const list = Array.isArray(roomsList) ? roomsList : [];
     const totalActive = list.reduce((sum, r) => sum + (parseInt(r.activeCount || r.participantCount || 1, 10) || 1), 0);
-    const subjectMap = { stem: 'Physics · Maths · Chemistry', code: 'Code · CS', med: 'Biology · Med', law: 'Law', silent: 'Silent Focus' };
+    const subjectMap = { stem: 'STEM', code: 'Code / CS', med: 'Biology / Med', law: 'Law', silent: 'Silent Focus' };
     const foundSubjects = [];
     list.forEach((r) => {
       const key = String(r.sector || r.category || '').toLowerCase();
@@ -799,10 +799,15 @@ document.addEventListener('DOMContentLoaded', () => {
         foundSubjects.push(subjectMap[key]);
       }
     });
-    const subjectsLabel = foundSubjects.length ? foundSubjects.slice(0, 2).join(' · ') : 'Physics · Maths · Chemistry';
-    textEl.textContent = totalActive > 1
-      ? `${totalActive} Active Squad · ${subjectsLabel}`
-      : `Active Squad · ${subjectsLabel}`;
+    const subjectsLabel = foundSubjects.length ? foundSubjects.slice(0, 2).join(' · ') : 'STEM';
+    const perSubject = new Map();
+    list.forEach((r) => {
+      const key = String(r.sector || r.category || '').toLowerCase();
+      const label = subjectMap[key];
+      if (label) perSubject.set(label, (perSubject.get(label) || 0) + (parseInt(r.activeCount || r.participantCount || 1, 10) || 1));
+    });
+    const subjectPills = [...perSubject].map(([label, count]) => `<span class="silent-library-subject-pill">${label} ${count}</span>`).join('');
+    textEl.innerHTML = `<span>${totalActive > 1 ? `${totalActive} Active Squad` : 'Active Squad'} · ${subjectsLabel}</span>${subjectPills}`;
   }
 
   function renderPublicRooms(roomsList = activeRoomsCache) {
@@ -3507,6 +3512,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   homeAppLockCard?.addEventListener('click', () => openFocusGuardSettings('native-allowlist-presets'));
   homeSquadCard?.addEventListener('click', () => {
+    window.switchLobbyNavTab?.('hub');
     const createBtn = document.getElementById('btn-create-host-room');
     createBtn?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     createBtn?.click();

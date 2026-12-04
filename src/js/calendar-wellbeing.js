@@ -13,6 +13,9 @@ import {
 const KEY_HEATMAP = 'lockedin_daily_heatmap';
 const KEY_DAILY_SUBJECTS = 'lockedin_daily_subjects';
 const KEY_TODOS = 'lockedin_todos';
+let cachedUsageSnapshot = null;
+let cachedUsageAt = 0;
+let cachedUsageDate = '';
 
 const SUBJECT_COLORS = {
   Physics: '#38bdf8',
@@ -350,7 +353,13 @@ function initCalendarAndWellbeing() {
 
   const renderWellbeing = () => {
     const native = window.LockedInNative;
-    const stats = native?.getDailyUsageStats ? native.getDailyUsageStats(1) : null;
+    const usageDate = getLocalDateKey(new Date(), 0);
+    if (!cachedUsageSnapshot?.granted || usageDate !== cachedUsageDate || Date.now() - cachedUsageAt >= 45000) {
+      cachedUsageSnapshot = native?.getDailyUsageStats ? native.getDailyUsageStats(1) : null;
+      cachedUsageAt = Date.now();
+      cachedUsageDate = usageDate;
+    }
+    const stats = cachedUsageSnapshot;
     const isNative = !!(native?.isNativeShell?.());
     const heatmap = safeJsonParse(KEY_HEATMAP, {});
     const todayLoggedMins = Math.max(0, Number(heatmap[getLocalDateKey(new Date(), 0)]) || 0);

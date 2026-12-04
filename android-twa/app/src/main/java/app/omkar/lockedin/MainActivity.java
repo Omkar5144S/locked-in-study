@@ -5,8 +5,8 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.app.admin.DevicePolicyManager;
-import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
+import android.app.usage.UsageEvents;
 import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Context;
@@ -78,6 +78,10 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermissionRequest;
     private ValueCallback<Uri[]> filePathCallback;
     private long lastBackPressMs = 0L;
+    private String cachedUsageJson = null;
+    private int cachedUsageDays = 0;
+    private long cachedUsageAtMs = 0L;
+    private String cachedUsageDate = "";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -421,7 +425,7 @@ public class MainActivity extends Activity {
             state.put("isNativeShell", true);
             state.put("packageName", getPackageName());
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.2");
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.3");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? pi.getLongVersionCode()
                     : pi.versionCode;
@@ -506,7 +510,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.2");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.1.3");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -514,7 +518,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.6.1.2\",\"versionCode\":162,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.6.1.3\",\"versionCode\":163,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 
@@ -752,6 +756,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getDailyUsageStats(int days) {
+            final long requestNow = System.currentTimeMillis();
+            final int requestedDays = Math.max(1, Math.min(7, days));
+            final String requestDate = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(requestNow));
+            if (cachedUsageJson != null && cachedUsageDays == requestedDays
+                    && requestDate.equals(cachedUsageDate) && requestNow - cachedUsageAtMs < 45000L) return cachedUsageJson;
             JSONObject result = new JSONObject();
             boolean granted = FocusMonitorService.hasUsageStatsPermission(MainActivity.this);
             try {
@@ -771,48 +780,77 @@ public class MainActivity extends Activity {
                     return result.toString();
                 }
 
-                Calendar cal = Calendar.getInstance();
-                long endMs = cal.getTimeInMillis();
-                int spanDays = Math.max(1, Math.min(7, days));
-                if (spanDays > 1) {
-                    cal.add(Calendar.DAY_OF_YEAR, -(spanDays - 1));
-                }
-                cal.set(Calendar.HOUR_OF_DAY, 0);
-                cal.set(Calendar.MINUTE, 0);
-                cal.set(Calendar.SECOND, 0);
-                cal.set(Calendar.MILLISECOND, 0);
-                long startMs = cal.getTimeInMillis();
-
-                List<UsageStats> stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startMs, endMs);
+                Calendar dayStart = Calendar.getInstance();
+                dayStart.set(Calendar.HOUR_OF_DAY, 0);
+                dayStart.set(Calendar.MINUTE, 0);
+                dayStart.set(Calendar.SECOND, 0);
+                dayStart.set(Calendar.MILLISECOND, 0);
+                long todayStartMs = dayStart.getTimeInMillis();
+                int spanDays = requestedDays;
+                if (spanDays > 1) dayStart.add(Calendar.DAY_OF_YEAR, -(spanDays - 1));
+                long startMs = dayStart.getTimeInMillis();
+                long endMs = System.currentTimeMillis();
+                long elapsedRange = Math.max(0L, endMs - startMs);
+                UsageEvents events = usm.queryEvents(startMs, endMs);
                 Map<String, Long> totals = new HashMap<>();
-                if (stats != null) {
-                    for (UsageStats u : stats) {
-                        if (u == null || u.getPackageName() == null) continue;
-                        long fg = u.getTotalTimeInForeground();
-                        if (fg < 30000L) continue;
-                        String pkg = u.getPackageName();
-                        Long prev = totals.get(pkg);
-                        totals.put(pkg, (prev != null ? prev : 0L) + fg);
+                Map<String, Long> foregroundSince = new HashMap<>();
+                Map<String, Long> perAppDay = new HashMap<>();
+                if (events != null) {
+                    UsageEvents.Event event = new UsageEvents.Event();
+                    while (events.hasNextEvent()) {
+                        events.getNextEvent(event);
+                        String pkg = event.getPackageName();
+                        if (pkg == null) continue;
+                        int type = event.getEventType();
+                        boolean resumed = type == UsageEvents.Event.MOVE_TO_FOREGROUND
+                                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type == UsageEvents.Event.ACTIVITY_RESUMED);
+                        boolean paused = type == UsageEvents.Event.MOVE_TO_BACKGROUND
+                                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type == UsageEvents.Event.ACTIVITY_PAUSED);
+                        long stamp = event.getTimeStamp();
+                        if (resumed) {
+                            foregroundSince.put(pkg, stamp);
+                        } else if (paused && foregroundSince.containsKey(pkg)) {
+                            long from = foregroundSince.remove(pkg);
+                            addUsageSession(perAppDay, pkg, from, stamp, startMs, endMs);
+                        }
                     }
+                }
+                for (Map.Entry<String, Long> open : foregroundSince.entrySet()) {
+                    addUsageSession(perAppDay, open.getKey(), open.getValue(), endMs, startMs, endMs);
+                }
+                long twentyFourHours = 24L * 60L * 60L * 1000L;
+                long overallCap = Math.min(elapsedRange, spanDays * twentyFourHours);
+                long todayCap = Math.min(twentyFourHours, Math.max(0L, endMs - todayStartMs));
+                for (Map.Entry<String, Long> entry : perAppDay.entrySet()) {
+                    String key = entry.getKey();
+                    int split = key.indexOf('\u0000');
+                    String pkg = split >= 0 ? key.substring(0, split) : key;
+                    String dateKey = split >= 0 ? key.substring(split + 1) : "";
+                    long dailyCap = dateKey.equals(new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(endMs)))
+                            ? todayCap : 24L * 60L * 60L * 1000L;
+                    long clipped = Math.min(entry.getValue(), dailyCap);
+                    totals.put(pkg, Math.min(overallCap, totals.getOrDefault(pkg, 0L) + clipped));
                 }
 
                 List<Map.Entry<String, Long>> sorted = new ArrayList<>(totals.entrySet());
                 Collections.sort(sorted, (a, b) -> Long.compare(b.getValue(), a.getValue()));
 
                 int totalMins = 0;
+                long summedMs = 0L;
                 int limit = Math.min(sorted.size(), 25);
                 for (int i = 0; i < limit; i++) {
                     Map.Entry<String, Long> entry = sorted.get(i);
                     String pkg = entry.getKey();
                     int mins = (int) Math.round(entry.getValue() / 60000.0);
                     if (mins <= 0) continue;
-                    totalMins += mins;
+                    summedMs += entry.getValue();
                     JSONObject item = new JSONObject();
                     item.put("packageName", pkg);
                     item.put("appName", resolveFriendlyAppName(pkg));
                     item.put("minutes", mins);
                     appsArr.put(item);
                 }
+                totalMins = (int) Math.min(overallCap, summedMs) / 60000;
                 result.put("totalMinutes", totalMins);
                 result.put("apps", appsArr);
             } catch (Exception e) {
@@ -822,7 +860,32 @@ public class MainActivity extends Activity {
                     result.put("apps", new JSONArray());
                 } catch (Exception ignored) {}
             }
-            return result.toString();
+            String output = result.toString();
+            if (granted) {
+                cachedUsageJson = output;
+                cachedUsageDays = requestedDays;
+                cachedUsageAtMs = requestNow;
+                cachedUsageDate = requestDate;
+            }
+            return output;
+        }
+
+        private void addUsageSession(Map<String, Long> totals, String pkg, long from, long to, long rangeStart, long rangeEnd) {
+            long cursor = Math.max(from, rangeStart);
+            long end = Math.min(to, rangeEnd);
+            while (cursor < end) {
+                Calendar boundary = Calendar.getInstance();
+                boundary.setTimeInMillis(cursor);
+                boundary.set(Calendar.HOUR_OF_DAY, 0);
+                boundary.set(Calendar.MINUTE, 0);
+                boundary.set(Calendar.SECOND, 0);
+                boundary.set(Calendar.MILLISECOND, 0);
+                boundary.add(Calendar.DAY_OF_YEAR, 1);
+                long segmentEnd = Math.min(end, boundary.getTimeInMillis());
+                String key = pkg + "\u0000" + new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(cursor));
+                totals.put(key, totals.getOrDefault(key, 0L) + (segmentEnd - cursor));
+                cursor = segmentEnd;
+            }
         }
     }
 }

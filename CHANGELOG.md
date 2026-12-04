@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.6.1.3 — Mobile Header Fit, Stable Layout & Exact Screen-Time Math (2026-12-04)
+
+- **Universal Mobile Header Fit**: Contained the header within the viewport and safe area, compacted header actions on narrow screens, and restored the More menu button on mobile.
+- **Anti-Jitter Lobby & Lumi**: Disabled scroll anchoring in the lobby, fixed Lumi's layout dimensions, and routed the Live Study Squad shortcut to the Study Hub before focusing the room creation button.
+- **Exact Daily Usage Tracking**: Replaced rolling daily UsageStats totals with foreground/background event sessions, split sessions at local midnight, clamped app and total usage to elapsed time, and added a 45-second native and web cache.
+- **Vibrant Subject UI & Live Presence**: Added subject-accented card treatments and per-subject active headcount pills to Silent Library presence.
+- **Release Alignment**: Aligned web and Android versions at `1.6.1.3` (`versionCode 163`).
+
+### Post-Release Continuous Improvement
+- Verify header reachability and Lumi stability on 320px screens and on iQOO 15 / Vivo Y33s, including their safe-area behavior.
+- Compare event-derived screen-time totals with Android Digital Wellbeing across midnight, app switching, and daylight-saving boundaries.
+- Add automated event-sequence coverage for overlapping resumed activities and sessions that remain open at query time.
+
 ## v1.6.1.2 — 3-Tab Bottom Navigation & Live Silent Library Presence (2026-12-04)
 
 - **Clean 3-Tab Bottom Navigation Bar (`#bottom-nav-dock`)**: Divided the Home screen into 3 zero-scroll views (`🎯 Focus`, `📅 Calendar & Usage`, `📚 Study Hub`) with a fixed glassmorphic bottom dock that automatically hides when `body.in-study-room` or `body.exam-lockdown-mode` is active, while keeping all existing DOM IDs intact and routing top-bar shortcuts (`#btn-open-calendar-wellbeing`) directly to their corresponding tab.
