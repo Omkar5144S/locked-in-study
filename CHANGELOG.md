@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.6.1.2 — 3-Tab Bottom Navigation & Live Silent Library Presence (2026-12-04)
+
+- **Clean 3-Tab Bottom Navigation Bar (`#bottom-nav-dock`)**: Divided the Home screen into 3 zero-scroll views (`🎯 Focus`, `📅 Calendar & Usage`, `📚 Study Hub`) with a fixed glassmorphic bottom dock that automatically hides when `body.in-study-room` or `body.exam-lockdown-mode` is active, while keeping all existing DOM IDs intact and routing top-bar shortcuts (`#btn-open-calendar-wellbeing`) directly to their corresponding tab.
+- **Passive "Silent Library" Live Counter & 1-Tap Co-Study Mode**: Added a live status pill on the Focus tab (`🟢 Active Squad · Physics · Maths · Chemistry`) with a 1-tap **Join Silent Library** button that enters a zero-cam, zero-mic silent co-study room sharing only timers, subject tags, and Lumi status.
+- **Release Alignment**: Aligned web and Android versions at `1.6.1.2` (`versionCode 162`).
+
+### Post-Release Continuous Improvement
+- Monitor bottom-nav tab switching and Silent Library join latency across mobile viewports (`iQOO 15` and `Vivo Y33s`).
+- Add per-subject live headcount pills in the Silent Library status bar when multiple subject rooms are active.
+
 ## v1.6.1.1 — Pre-Exam Lockdown Mode, Focus Efficiency Score & Break Recall Trigger (2026-12-04)
 
 - **1-Tap "Pre-Exam Lockdown Mode" (`body.exam-lockdown-mode`)**: Added a prominent **Exam Lockdown** toggle pill in the Home header that strips away secondary dashboard widgets, quests, and extra panels, leaving only the **Circular Focus Timer**, **Active Distraction Shield status**, and **Top 3 Focus Tasks / Error Bank items** on a high-contrast zero-clutter canvas.

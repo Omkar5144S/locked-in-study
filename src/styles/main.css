@@ -10144,3 +10144,277 @@ body.exam-lockdown-mode #study-room-view .remote-tile {
   font-size: 0.78rem;
   color: #f8fafc;
 }
+
+/* ============================================================
+   v1.6.1.2: 3-Tab Bottom Navigation Dock & Silent Library
+   ============================================================ */
+
+#lobby-view {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
+.nav-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.nav-tab-panel.hidden {
+  display: none !important;
+}
+
+.bottom-nav-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 8900;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 6px;
+  width: min(460px, calc(100vw - 24px));
+  padding: 6px 8px;
+  border-radius: 20px;
+  background: rgba(15, 20, 32, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.bottom-nav-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 6px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.bottom-nav-btn:active {
+  transform: scale(0.96);
+}
+
+.bottom-nav-btn.is-active {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #f8fafc;
+}
+
+.bottom-nav-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.bottom-nav-label {
+  font-size: 0.7rem;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+body.in-study-room #bottom-nav-dock,
+body.exam-lockdown-mode #bottom-nav-dock {
+  display: none !important;
+}
+
+body.exam-lockdown-mode #nav-panel-focus {
+  display: flex !important;
+}
+
+body.exam-lockdown-mode #nav-panel-calendar,
+body.exam-lockdown-mode #nav-panel-hub,
+body.exam-lockdown-mode #silent-library-pill,
+body.exam-lockdown-mode .focus-lockdown-strip,
+body.exam-lockdown-mode .lobby-hero {
+  display: none !important;
+}
+
+/* Lift Floating Lumi above the fixed bottom nav dock in lobby */
+.floating-lumi {
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+}
+
+body.exam-lockdown-mode .floating-lumi {
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Passive Silent Library Live Counter Pill */
+.silent-library-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  flex-wrap: wrap;
+}
+
+.silent-library-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #d1fae5;
+  min-width: 0;
+}
+
+.silent-library-dot {
+  font-size: 0.72rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.btn-silent-library {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.22);
+  color: #ecfdf5;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, transform 0.15s ease;
+}
+
+.btn-silent-library:hover {
+  background: rgba(16, 185, 129, 0.34);
+}
+
+.btn-silent-library:active {
+  transform: scale(0.97);
+}
+
+/* Pre-Exam Lockdown Quick Strip on Focus Tab */
+.focus-lockdown-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.focus-lockdown-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.focus-lockdown-copy strong {
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
+.focus-lockdown-copy small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.focus-lockdown-btn {
+  padding: 6px 12px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Study Hub Quick-Access Grid (Tab 3) */
+.study-hub-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.study-hub-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.15s ease;
+}
+
+.study-hub-tile:hover {
+  border-color: rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.study-hub-tile:active {
+  transform: scale(0.98);
+}
+
+.study-hub-tile-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.study-hub-tile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.study-hub-tile-copy strong {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.study-hub-tile-copy small {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+  .study-hub-quick-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Silent Library Mode inside Study Room */
+.silent-library-room-banner {
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  margin: 0 auto 8px;
+  max-width: 680px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  color: #a7f3d0;
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+body.silent-library-mode #silent-library-room-banner {
+  display: flex !important;
+}
+
+body.silent-library-mode #toggle-cam-btn,
+body.silent-library-mode #toggle-mic-btn,
+body.silent-library-mode #toggle-screen-btn,
+body.silent-library-mode #btn-cycle-filter {
+  display: none !important;
+}

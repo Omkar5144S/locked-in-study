@@ -397,291 +397,337 @@
     </div>
 
     <div class="lobby-form">
-      <!-- 1-Tap Pre-Exam Lockdown Mode Zero-Clutter Canvas -->
-      <section id="exam-lockdown-panel" class="exam-lockdown-panel hidden" aria-label="Pre-Exam Lockdown Focus Canvas">
-        <div class="lockdown-header-row">
-          <span class="lockdown-mode-badge">🛡️ EXAM LOCKDOWN ACTIVE</span>
-          <div id="lockdown-shield-status" class="lockdown-shield-status">Shields: Checking…</div>
-        </div>
-        <div class="lockdown-timer-card">
-          <div class="focus-arc-wrap lockdown-arc-wrap">
-            <svg class="focus-arc-svg" viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="focus-arc-track" cx="60" cy="60" r="54"></circle>
-              <circle id="lockdown-arc-progress" class="focus-arc-progress" cx="60" cy="60" r="54"></circle>
-            </svg>
-            <div id="lockdown-timer-display" class="timer-display" aria-live="polite">50:00</div>
+      <!-- ==================== TAB 1: FOCUS ==================== -->
+      <div id="nav-panel-focus" class="nav-tab-panel" data-nav-panel="focus">
+        <!-- 1-Tap Pre-Exam Lockdown Mode Zero-Clutter Canvas -->
+        <section id="exam-lockdown-panel" class="exam-lockdown-panel hidden" aria-label="Pre-Exam Lockdown Focus Canvas">
+          <div class="lockdown-header-row">
+            <span class="lockdown-mode-badge">🛡️ EXAM LOCKDOWN ACTIVE</span>
+            <div id="lockdown-shield-status" class="lockdown-shield-status">Shields: Checking…</div>
           </div>
-          <div class="lockdown-timer-controls">
-            <button type="button" id="btn-lockdown-timer-toggle" class="btn-primary-action lockdown-start-btn">▶ Start Focus</button>
-            <button type="button" id="btn-lockdown-timer-reset" class="mod-btn">Reset</button>
-          </div>
-        </div>
-        <div class="lockdown-lists-grid">
-          <div class="lockdown-list-card">
-            <div class="lockdown-list-title">✅ Top 3 Focus Tasks</div>
-            <ul id="lockdown-tasks-list" class="lockdown-items-list"></ul>
-          </div>
-          <div class="lockdown-list-card">
-            <div class="lockdown-list-title">🎯 Top 3 Error Bank Traps</div>
-            <ul id="lockdown-errors-list" class="lockdown-items-list"></ul>
-          </div>
-        </div>
-      </section>
-
-      <div class="quick-start-row">
-        <button type="button" id="btn-quick-start-focus" class="quick-start-bar" aria-label="Quick Start Focus Session">
-          <span class="quick-start-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg></span>
-          <span id="quick-start-label" class="quick-start-label">Quick 50m</span>
-          <span class="quick-start-cta">Start ➔</span>
-        </button>
-        <select id="quick-start-subject-select" class="form-input quick-subject-select" aria-label="Active study subject">
-          <option value="Physics">Physics</option>
-          <option value="Chemistry">Chemistry</option>
-          <option value="Mathematics">Maths</option>
-          <option value="IP / Other">IP / Other</option>
-          <option value="English">English</option>
-          <option value="General" selected>General</option>
-        </select>
-      </div>
-
-      <section class="home-feature-panel" aria-label="Quick shields and modes">
-        <div class="home-discovery-grid" aria-label="Quick shields and modes">
-          <button type="button" class="home-discovery-card discovery-youtube" id="home-youtube-card">
-            <span class="discovery-icon">▶</span><span class="discovery-copy"><strong>YouTube Study Mode</strong><small>Shorts shield &amp; study channels</small></span><span class="discovery-status" id="home-youtube-status">Turn On</span>
-          </button>
-          <button type="button" class="home-discovery-card discovery-lock" id="home-app-lock-card">
-            <span class="discovery-icon">🔒</span><span class="discovery-copy"><strong>Strict App Lock</strong><small id="home-app-lock-status">Allowed study apps</small></span><span class="discovery-arrow">›</span>
-          </button>
-          <button type="button" class="home-discovery-card discovery-squad" id="home-squad-card">
-            <span class="discovery-icon">✦</span><span class="discovery-copy"><strong>Live Study Squad</strong><small>Make a room with a friend</small></span><span class="discovery-arrow">›</span>
-          </button>
-        </div>
-      </section>
-
-      <div class="lobby-profile-row">
-        <div class="form-group">
-          <label for="input-display-name">Call-Sign</label>
-          <input type="text" id="input-display-name" class="form-input" placeholder="e.g. FocusScholar" maxlength="25">
-        </div>
-        <div class="form-group">
-          <label for="input-subject-goal" data-i18n="lobby.studyGoal">Study Goal</label>
-          <input type="text" id="input-subject-goal" class="form-input" placeholder="e.g. Linear Algebra, Spanish B1" data-i18n-placeholder="lobby.studyGoalPlaceholder" maxlength="50">
-        </div>
-      </div>
-
-      <!-- Compact Exam Countdown, Daily Goal, Heatmap & Referral Strip -->
-      <div class="growth-bar">
-        <div class="growth-top-row">
-          <div class="growth-exam-meta">
-            <strong id="growth-exam-title"><svg class="li-icon" aria-hidden="true"><use href="#icon-target"/></svg> Study Goal</strong>
-            <span id="growth-exam-days" class="chip-badge" style="font-size:0.7rem; padding:2px 7px;">45d left</span>
-            <button type="button" id="btn-edit-exam-target" class="mod-btn" style="font-size:0.7rem; padding:2px 7px;" title="Edit Exam & Daily Goal"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Goal</button>
-            <button type="button" id="student-profile-pill" class="mod-btn hidden" style="font-size:0.7rem; padding:2px 7px;" title="Change Class, Stream or Exam"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Profile</button>
-          </div>
-          <div class="growth-actions-meta">
-            <button type="button" id="btn-buy-streak-freeze" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Buy Streak Freeze (100 Coins)"><span id="growth-freeze-count">0 <svg class="li-icon" aria-hidden="true"><use href="#icon-snowflake"/></svg></span> Freeze</button>
-            <button type="button" id="btn-copy-referral-link" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Invite friend for +50 Coins"><svg class="li-icon" aria-hidden="true"><use href="#icon-gift"/></svg> Invite +50<svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
-          </div>
-        </div>
-        <div id="growth-exam-editor" class="growth-exam-editor hidden">
-          <input type="text" id="input-exam-name" class="form-input" placeholder="Goal (e.g. Midterm, IELTS)" maxlength="28" style="padding:6px 10px; font-size:0.78rem;">
-          <input type="date" id="input-exam-date" class="form-input" style="padding:6px 10px; font-size:0.78rem;">
-          <input type="number" id="input-exam-goal" class="form-input" min="15" max="720" placeholder="Mins/day" style="padding:6px 10px; font-size:0.78rem; width:90px;">
-          <button type="button" id="btn-save-exam-target" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.76rem;">Save</button>
-        </div>
-        <div class="growth-progress-row">
-          <span id="growth-daily-text" aria-live="polite" style="font-size:0.72rem; color:var(--text-secondary);">0m / 120m today (0%)</span>
-          <div class="todo-progress-track" style="flex:1; margin:0; height:6px;">
-            <div id="growth-daily-fill" class="todo-progress-fill" style="width:0%;"></div>
-          </div>
-        </div>
-        <div id="growth-heatmap-grid" class="heatmap-grid" title="30-Day Focus Contribution Heatmap"></div>
-        <div id="growth-heatmap-legend" class="heatmap-legend" aria-hidden="true">
-          <span class="heatmap-weekdays"><span>M</span><span>W</span><span>F</span></span>
-          <span class="heatmap-today-tag"><span class="heatmap-today-dot"></span> Today</span>
-        </div>
-        <div id="study-stamp-popover" class="study-stamp-popover hidden" role="dialog" aria-label="Study Stamp Details">
-          <div class="study-stamp-header">
-            <strong id="study-stamp-date">Today</strong>
-            <span id="study-stamp-total" class="study-stamp-total">0m</span>
-            <button type="button" id="btn-close-study-stamp" class="study-stamp-close" aria-label="Close">&times;</button>
-          </div>
-          <div id="study-stamp-subjects" class="study-stamp-subjects"></div>
-          <button type="button" id="btn-share-stamp-receipt" class="btn-primary-action study-stamp-share-btn">Share 9:16 Receipt</button>
-        </div>
-        <div id="home-subject-balance" class="home-subject-balance"></div>
-      </div>
-
-      <!-- Calendar & Digital Wellbeing Screen-Time Tracker -->
-      <section id="calendar-wellbeing-section" class="growth-card cw-card" aria-label="Study Calendar and Phone Usage">
-        <div class="cw-header">
-          <div class="cw-tabs" role="tablist" aria-label="Calendar and Phone Usage">
-            <button type="button" id="tab-cw-calendar" class="cw-tab is-active" role="tab" aria-selected="true" aria-controls="panel-cw-calendar">📅 Study Calendar</button>
-            <button type="button" id="tab-cw-wellbeing" class="cw-tab" role="tab" aria-selected="false" aria-controls="panel-cw-wellbeing">📱 Phone Usage</button>
-          </div>
-          <div class="cw-velocity-wrap" aria-label="Streak velocity">
-            <span id="cw-streak-velocity-label" class="cw-velocity-label tier-crimson">Velocity 0%</span>
-            <div class="streak-velocity-track cw-velocity-track">
-              <div id="cw-streak-velocity-fill" class="streak-velocity-fill tier-crimson" style="width:12%;"></div>
+          <div class="lockdown-timer-card">
+            <div class="focus-arc-wrap lockdown-arc-wrap">
+              <svg class="focus-arc-svg" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="focus-arc-track" cx="60" cy="60" r="54"></circle>
+                <circle id="lockdown-arc-progress" class="focus-arc-progress" cx="60" cy="60" r="54"></circle>
+              </svg>
+              <div id="lockdown-timer-display" class="timer-display" aria-live="polite">50:00</div>
+            </div>
+            <div class="lockdown-timer-controls">
+              <button type="button" id="btn-lockdown-timer-toggle" class="btn-primary-action lockdown-start-btn">▶ Start Focus</button>
+              <button type="button" id="btn-lockdown-timer-reset" class="mod-btn">Reset</button>
             </div>
           </div>
+          <div class="lockdown-lists-grid">
+            <div class="lockdown-list-card">
+              <div class="lockdown-list-title">✅ Top 3 Focus Tasks</div>
+              <ul id="lockdown-tasks-list" class="lockdown-items-list"></ul>
+            </div>
+            <div class="lockdown-list-card">
+              <div class="lockdown-list-title">🎯 Top 3 Error Bank Traps</div>
+              <ul id="lockdown-errors-list" class="lockdown-items-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <div class="quick-start-row">
+          <button type="button" id="btn-quick-start-focus" class="quick-start-bar" aria-label="Quick Start Focus Session">
+            <span class="quick-start-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg></span>
+            <span id="quick-start-label" class="quick-start-label">Quick 50m</span>
+            <span class="quick-start-cta">Start ➔</span>
+          </button>
+          <select id="quick-start-subject-select" class="form-input quick-subject-select" aria-label="Active study subject">
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Mathematics">Maths</option>
+            <option value="IP / Other">IP / Other</option>
+            <option value="English">English</option>
+            <option value="General" selected>General</option>
+          </select>
         </div>
 
-        <!-- Monthly Study Calendar Panel -->
-        <div id="panel-cw-calendar" class="cw-panel" role="tabpanel" aria-labelledby="tab-cw-calendar">
-          <div class="cal-nav-row">
-            <button type="button" id="btn-cal-prev" class="mod-btn cal-nav-btn" aria-label="Previous month">‹ Prev</button>
-            <strong id="cal-month-label" class="cal-month-label">December 2026</strong>
-            <button type="button" id="btn-cal-next" class="mod-btn cal-nav-btn" aria-label="Next month">Next ›</button>
+        <!-- Passive "Silent Library" Live Counter & 1-Tap Co-Study Pill -->
+        <div id="silent-library-pill" class="silent-library-pill" role="region" aria-label="Live Silent Library">
+          <div class="silent-library-info">
+            <span class="silent-library-dot" aria-hidden="true">🟢</span>
+            <span id="silent-library-status-text">Active Squad · Physics · Maths · Chemistry</span>
           </div>
-          <div class="cal-weekdays" aria-hidden="true">
-            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          <button type="button" id="btn-join-silent-library" class="btn-silent-library">Join Silent Library</button>
+        </div>
+
+        <!-- Pre-Exam Lockdown Quick Toggle -->
+        <div class="focus-lockdown-strip">
+          <div class="focus-lockdown-copy">
+            <strong>🛡️ Pre-Exam Lockdown</strong>
+            <small>Zero-clutter focus canvas + top 3 tasks &amp; traps</small>
           </div>
-          <div id="cal-month-grid" class="cal-month-grid" role="grid" aria-label="Monthly study calendar"></div>
-          <div id="cal-day-breakdown" class="cal-day-breakdown hidden">
-            <div class="cal-breakdown-head">
-              <div>
-                <strong id="cal-selected-date-label">Today</strong>
-                <span id="cal-selected-streak-tag" class="cal-streak-tag hidden">🔥 Streak Day</span>
+          <button type="button" id="btn-focus-lockdown-toggle" class="mod-btn focus-lockdown-btn" aria-pressed="false">Turn On</button>
+        </div>
+
+        <section class="home-feature-panel" aria-label="Quick shields and modes">
+          <div class="home-discovery-grid" aria-label="Quick shields and modes">
+            <button type="button" class="home-discovery-card discovery-youtube" id="home-youtube-card">
+              <span class="discovery-icon">▶</span><span class="discovery-copy"><strong>YouTube Study Mode</strong><small>Shorts shield &amp; study channels</small></span><span class="discovery-status" id="home-youtube-status">Turn On</span>
+            </button>
+            <button type="button" class="home-discovery-card discovery-lock" id="home-app-lock-card">
+              <span class="discovery-icon">🔒</span><span class="discovery-copy"><strong>Strict App Lock</strong><small id="home-app-lock-status">Allowed study apps</small></span><span class="discovery-arrow">›</span>
+            </button>
+            <button type="button" class="home-discovery-card discovery-squad" id="home-squad-card">
+              <span class="discovery-icon">✦</span><span class="discovery-copy"><strong>Live Study Squad</strong><small>Make a room with a friend</small></span><span class="discovery-arrow">›</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Today's Focus Quests (Daily 3-Step Micro-Quests) -->
+        <div id="daily-quests-card" class="growth-card daily-quests-card" aria-label="Today's Focus Quests">
+          <div class="growth-header">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <strong style="font-size:0.84rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg> Today's Focus Quests</strong>
+              <span id="daily-quests-reset-note" class="chip-badge" style="font-size:0.68rem;">Resets midnight</span>
+            </div>
+            <span id="daily-quests-summary" style="font-size:0.72rem; color:var(--text-muted); font-family:var(--font-mono); font-variant-numeric:tabular-nums;">0 / 3</span>
+          </div>
+          <div id="daily-quests-list" class="daily-quests-list"></div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 2: CALENDAR & USAGE ==================== -->
+      <div id="nav-panel-calendar" class="nav-tab-panel hidden" data-nav-panel="calendar">
+        <!-- Compact Exam Countdown, Daily Goal, Heatmap & Referral Strip -->
+        <div class="growth-bar">
+          <div class="growth-top-row">
+            <div class="growth-exam-meta">
+              <strong id="growth-exam-title"><svg class="li-icon" aria-hidden="true"><use href="#icon-target"/></svg> Study Goal</strong>
+              <span id="growth-exam-days" class="chip-badge" style="font-size:0.7rem; padding:2px 7px;">45d left</span>
+              <button type="button" id="btn-edit-exam-target" class="mod-btn" style="font-size:0.7rem; padding:2px 7px;" title="Edit Exam & Daily Goal"><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> Goal</button>
+              <button type="button" id="student-profile-pill" class="mod-btn hidden" style="font-size:0.7rem; padding:2px 7px;" title="Change Class, Stream or Exam"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Profile</button>
+            </div>
+            <div class="growth-actions-meta">
+              <button type="button" id="btn-buy-streak-freeze" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Buy Streak Freeze (100 Coins)"><span id="growth-freeze-count">0 <svg class="li-icon" aria-hidden="true"><use href="#icon-snowflake"/></svg></span> Freeze</button>
+              <button type="button" id="btn-copy-referral-link" class="mod-btn" style="font-size:0.72rem; padding:3px 8px;" title="Invite friend for +50 Coins"><svg class="li-icon" aria-hidden="true"><use href="#icon-gift"/></svg> Invite +50<svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg></button>
+            </div>
+          </div>
+          <div id="growth-exam-editor" class="growth-exam-editor hidden">
+            <input type="text" id="input-exam-name" class="form-input" placeholder="Goal (e.g. Midterm, IELTS)" maxlength="28" style="padding:6px 10px; font-size:0.78rem;">
+            <input type="date" id="input-exam-date" class="form-input" style="padding:6px 10px; font-size:0.78rem;">
+            <input type="number" id="input-exam-goal" class="form-input" min="15" max="720" placeholder="Mins/day" style="padding:6px 10px; font-size:0.78rem; width:90px;">
+            <button type="button" id="btn-save-exam-target" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.76rem;">Save</button>
+          </div>
+          <div class="growth-progress-row">
+            <span id="growth-daily-text" aria-live="polite" style="font-size:0.72rem; color:var(--text-secondary);">0m / 120m today (0%)</span>
+            <div class="todo-progress-track" style="flex:1; margin:0; height:6px;">
+              <div id="growth-daily-fill" class="todo-progress-fill" style="width:0%;"></div>
+            </div>
+          </div>
+          <div id="growth-heatmap-grid" class="heatmap-grid" title="30-Day Focus Contribution Heatmap"></div>
+          <div id="growth-heatmap-legend" class="heatmap-legend" aria-hidden="true">
+            <span class="heatmap-weekdays"><span>M</span><span>W</span><span>F</span></span>
+            <span class="heatmap-today-tag"><span class="heatmap-today-dot"></span> Today</span>
+          </div>
+          <div id="study-stamp-popover" class="study-stamp-popover hidden" role="dialog" aria-label="Study Stamp Details">
+            <div class="study-stamp-header">
+              <strong id="study-stamp-date">Today</strong>
+              <span id="study-stamp-total" class="study-stamp-total">0m</span>
+              <button type="button" id="btn-close-study-stamp" class="study-stamp-close" aria-label="Close">&times;</button>
+            </div>
+            <div id="study-stamp-subjects" class="study-stamp-subjects"></div>
+            <button type="button" id="btn-share-stamp-receipt" class="btn-primary-action study-stamp-share-btn">Share 9:16 Receipt</button>
+          </div>
+          <div id="home-subject-balance" class="home-subject-balance"></div>
+        </div>
+
+        <!-- Calendar & Digital Wellbeing Screen-Time Tracker -->
+        <section id="calendar-wellbeing-section" class="growth-card cw-card" aria-label="Study Calendar and Phone Usage">
+          <div class="cw-header">
+            <div class="cw-tabs" role="tablist" aria-label="Calendar and Phone Usage">
+              <button type="button" id="tab-cw-calendar" class="cw-tab is-active" role="tab" aria-selected="true" aria-controls="panel-cw-calendar">📅 Study Calendar</button>
+              <button type="button" id="tab-cw-wellbeing" class="cw-tab" role="tab" aria-selected="false" aria-controls="panel-cw-wellbeing">📱 Phone Usage</button>
+            </div>
+            <div class="cw-velocity-wrap" aria-label="Streak velocity">
+              <span id="cw-streak-velocity-label" class="cw-velocity-label tier-crimson">Velocity 0%</span>
+              <div class="streak-velocity-track cw-velocity-track">
+                <div id="cw-streak-velocity-fill" class="streak-velocity-fill tier-crimson" style="width:12%;"></div>
               </div>
-              <span id="cal-selected-total-mins" class="study-stamp-total">0m</span>
             </div>
-            <div id="cal-selected-subjects" class="study-stamp-subjects"></div>
-            <div id="cal-selected-tasks" class="cal-selected-tasks"></div>
-            <button type="button" id="btn-cal-share-receipt" class="btn-primary-action study-stamp-share-btn">Share 9:16 Receipt</button>
           </div>
-        </div>
 
-        <!-- Digital Wellbeing Screen-Time Panel -->
-        <div id="panel-cw-wellbeing" class="cw-panel hidden" role="tabpanel" aria-labelledby="tab-cw-wellbeing">
-          <div class="dw-top-row">
-            <div>
-              <strong class="dw-title">Today's Screen Time</strong>
-              <div id="dw-summary-subtitle" class="dw-subtitle">Productive vs. Distracting apps</div>
+          <!-- Monthly Study Calendar Panel -->
+          <div id="panel-cw-calendar" class="cw-panel" role="tabpanel" aria-labelledby="tab-cw-calendar">
+            <div class="cal-nav-row">
+              <button type="button" id="btn-cal-prev" class="mod-btn cal-nav-btn" aria-label="Previous month">‹ Prev</button>
+              <strong id="cal-month-label" class="cal-month-label">December 2026</strong>
+              <button type="button" id="btn-cal-next" class="mod-btn cal-nav-btn" aria-label="Next month">Next ›</button>
             </div>
-            <div class="dw-actions">
-              <span id="dw-efficiency-badge" class="dw-efficiency-badge tier-emerald" title="Deep Study Time ÷ (Deep Study + Distracting App Time)">⚡ —% Focus Efficiency</span>
-              <button type="button" id="btn-dw-grant-usage" class="mod-btn dw-grant-btn hidden">Grant Access</button>
-              <button type="button" id="btn-dw-refresh" class="mod-btn" title="Refresh phone usage">↻ Refresh</button>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+            </div>
+            <div id="cal-month-grid" class="cal-month-grid" role="grid" aria-label="Monthly study calendar"></div>
+            <div id="cal-day-breakdown" class="cal-day-breakdown hidden">
+              <div class="cal-breakdown-head">
+                <div>
+                  <strong id="cal-selected-date-label">Today</strong>
+                  <span id="cal-selected-streak-tag" class="cal-streak-tag hidden">🔥 Streak Day</span>
+                </div>
+                <span id="cal-selected-total-mins" class="study-stamp-total">0m</span>
+              </div>
+              <div id="cal-selected-subjects" class="study-stamp-subjects"></div>
+              <div id="cal-selected-tasks" class="cal-selected-tasks"></div>
+              <button type="button" id="btn-cal-share-receipt" class="btn-primary-action study-stamp-share-btn">Share 9:16 Receipt</button>
             </div>
           </div>
-          <div id="dw-usage-bar" class="dw-usage-bar" aria-label="Daily usage breakdown">
-            <div id="dw-bar-study" class="dw-bar-seg dw-seg-study" style="width:0%"></div>
-            <div id="dw-bar-distracting" class="dw-bar-seg dw-seg-distracting" style="width:0%"></div>
-            <div id="dw-bar-other" class="dw-bar-seg dw-seg-other" style="width:0%"></div>
-          </div>
-          <div class="dw-legend">
-            <span><i class="dw-dot dw-seg-study"></i>Study <b id="dw-study-mins">0m</b></span>
-            <span><i class="dw-dot dw-seg-distracting"></i>Distracting <b id="dw-distracting-mins">0m</b></span>
-            <span><i class="dw-dot dw-seg-other"></i>Other <b id="dw-other-mins">0m</b></span>
-          </div>
-          <div id="dw-apps-list" class="dw-apps-list"></div>
-        </div>
-      </section>
 
-      <!-- Today's Focus Quests (Daily 3-Step Micro-Quests) -->
-      <div id="daily-quests-card" class="growth-card daily-quests-card" aria-label="Today's Focus Quests">
-        <div class="growth-header">
-          <div style="display:flex; align-items:center; gap:6px;">
-            <strong style="font-size:0.84rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg> Today's Focus Quests</strong>
-            <span id="daily-quests-reset-note" class="chip-badge" style="font-size:0.68rem;">Resets midnight</span>
+          <!-- Digital Wellbeing Screen-Time Panel -->
+          <div id="panel-cw-wellbeing" class="cw-panel hidden" role="tabpanel" aria-labelledby="tab-cw-wellbeing">
+            <div class="dw-top-row">
+              <div>
+                <strong class="dw-title">Today's Screen Time</strong>
+                <div id="dw-summary-subtitle" class="dw-subtitle">Productive vs. Distracting apps</div>
+              </div>
+              <div class="dw-actions">
+                <span id="dw-efficiency-badge" class="dw-efficiency-badge tier-emerald" title="Deep Study Time ÷ (Deep Study + Distracting App Time)">⚡ —% Focus Efficiency</span>
+                <button type="button" id="btn-dw-grant-usage" class="mod-btn dw-grant-btn hidden">Grant Access</button>
+                <button type="button" id="btn-dw-refresh" class="mod-btn" title="Refresh phone usage">↻ Refresh</button>
+              </div>
+            </div>
+            <div id="dw-usage-bar" class="dw-usage-bar" aria-label="Daily usage breakdown">
+              <div id="dw-bar-study" class="dw-bar-seg dw-seg-study" style="width:0%"></div>
+              <div id="dw-bar-distracting" class="dw-bar-seg dw-seg-distracting" style="width:0%"></div>
+              <div id="dw-bar-other" class="dw-bar-seg dw-seg-other" style="width:0%"></div>
+            </div>
+            <div class="dw-legend">
+              <span><i class="dw-dot dw-seg-study"></i>Study <b id="dw-study-mins">0m</b></span>
+              <span><i class="dw-dot dw-seg-distracting"></i>Distracting <b id="dw-distracting-mins">0m</b></span>
+              <span><i class="dw-dot dw-seg-other"></i>Other <b id="dw-other-mins">0m</b></span>
+            </div>
+            <div id="dw-apps-list" class="dw-apps-list"></div>
           </div>
-          <span id="daily-quests-summary" style="font-size:0.72rem; color:var(--text-muted); font-family:var(--font-mono); font-variant-numeric:tabular-nums;">0 / 3</span>
-        </div>
-        <div id="daily-quests-list" class="daily-quests-list"></div>
+        </section>
       </div>
 
-      <div class="form-group">
-        <label>Camera Mode</label>
-        <div class="mode-selector-grid">
-          <label class="mode-card">
-            <input type="radio" name="setup-mode" value="dual" checked>
-            <div class="mode-info">
-              <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> Cam + Screen</h4>
-              <p>Dual-feed PiP</p>
-            </div>
-          </label>
-          <label class="mode-card">
-            <input type="radio" name="setup-mode" value="single">
-            <div class="mode-info">
-              <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Desk Cam</h4>
-              <p>Mobile / stand</p>
-            </div>
-          </label>
-        </div>
-      </div>
+      <!-- ==================== TAB 3: STUDY HUB ==================== -->
+      <div id="nav-panel-hub" class="nav-tab-panel hidden" data-nav-panel="hub">
+        <section id="study-hub-quick-grid" class="study-hub-quick-grid" aria-label="Study Hub Tools">
+          <button type="button" id="btn-hub-tab-formulas" class="study-hub-tile">
+            <span class="study-hub-tile-icon" aria-hidden="true">∑</span>
+            <span class="study-hub-tile-copy"><strong>Formula Vault</strong><small>Chapters, equations &amp; pin to desk</small></span>
+          </button>
+          <button type="button" id="btn-hub-tab-mistakes" class="study-hub-tile">
+            <span class="study-hub-tile-icon" aria-hidden="true">🎯</span>
+            <span class="study-hub-tile-copy"><strong>Error Bank</strong><small>Traps &amp; Re-Drill mastery</small></span>
+          </button>
+          <button type="button" id="btn-hub-tab-revision" class="study-hub-tile">
+            <span class="study-hub-tile-icon" aria-hidden="true">🗂️</span>
+            <span class="study-hub-tile-copy"><strong>Spaced Revision</strong><small>Quick flashcards &amp; recall drill</small></span>
+          </button>
+          <button type="button" id="btn-hub-tab-settings" class="study-hub-tile">
+            <span class="study-hub-tile-icon" aria-hidden="true">⚙️</span>
+            <span class="study-hub-tile-copy"><strong>Profile &amp; Settings</strong><small>Exam track, shields &amp; backup</small></span>
+          </button>
+        </section>
 
-      <div class="form-group">
-        <label>Start or Join a Study Room</label>
-        <div class="quick-lobby-grid">
-          <!-- Action 1: Create Study Room -->
-          <div class="quick-lobby-card">
-            <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Create Study Room</h4>
-            <p class="quick-lobby-sub">Generates a 6-char code (e.g. STUDY-492) &amp; shareable invite link.</p>
-            <input type="text" id="input-host-room-title" class="form-input" placeholder="Optional name (blank = auto code)" maxlength="24" style="margin-bottom:8px;">
-            <div class="room-visibility-toggle" id="host-visibility-toggle" role="radiogroup" aria-label="Room visibility">
-              <button type="button" class="vis-toggle-btn active" data-visibility="public" aria-pressed="true">
-                <svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Public
-              </button>
-              <button type="button" class="vis-toggle-btn" data-visibility="private" aria-pressed="false">
-                <svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Private
-              </button>
-            </div>
-            <input type="password" id="input-host-passcode" class="form-input hidden" placeholder="Optional extra passcode (leave blank for code-only)" maxlength="50" style="margin-bottom:8px;">
-            <div style="display:flex; gap:6px; margin-bottom:10px;">
-              <select id="select-host-subject" class="form-input" style="flex:1;">
-                <option value="stem"> STEM</option>
-                <option value="code"> Code</option>
-                <option value="med"> Med</option>
-                <option value="law"> Law</option>
-                <option value="silent"> Silent</option>
-              </select>
-            </div>
-            <div class="timer-preset-group" style="justify-content:space-between; margin-bottom:10px;">
-              <button type="button" class="preset-btn active host-timer-btn" data-focus="25" data-break="2">25/2m</button>
-              <button type="button" class="preset-btn host-timer-btn" data-focus="50" data-break="10">50/10m</button>
-              <button type="button" class="preset-btn host-timer-btn" data-focus="60" data-break="15">60/15m</button>
-              <button type="button" class="preset-btn host-timer-btn" data-focus="90" data-break="15">90/15m</button>
-            </div>
-            <button type="button" id="btn-create-host-room" class="btn-primary-action au-action-btn"><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Create Study Room</button>
+        <div class="lobby-profile-row">
+          <div class="form-group">
+            <label for="input-display-name">Call-Sign</label>
+            <input type="text" id="input-display-name" class="form-input" placeholder="e.g. FocusScholar" maxlength="25">
           </div>
-
-          <!-- Action 2: Join by Code -->
-          <div class="quick-lobby-card">
-            <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-key"/></svg> Join by Code</h4>
-            <p class="quick-lobby-sub">Enter your friend's room code or open their <code>?room=CODE</code> invite link.</p>
-            <div class="au-input-row" style="margin-bottom:8px;">
-              <input type="text" id="input-private-room" class="form-input au-code-input" placeholder="e.g. STUDY-492" maxlength="24">
-            </div>
-            <input type="password" id="input-private-passcode" class="form-input" placeholder="Passcode (optional)" style="margin-bottom:10px;">
-            <button type="button" id="btn-join-private" class="btn-primary-action btn-private-action au-action-btn">Join Room ➔</button>
+          <div class="form-group">
+            <label for="input-subject-goal" data-i18n="lobby.studyGoal">Study Goal</label>
+            <input type="text" id="input-subject-goal" class="form-input" placeholder="e.g. Linear Algebra, Spanish B1" data-i18n-placeholder="lobby.studyGoalPlaceholder" maxlength="50">
           </div>
         </div>
-        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-          <button type="button" id="btn-find-study-buddy" class="mod-btn" style="flex:1; padding:9px 12px; font-size:0.82rem; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-users"/></svg> Find 1v1 Study Buddy</button>
-          <button type="button" id="btn-open-breathe" class="mod-btn" style="padding:9px 12px; font-size:0.82rem; font-weight:600;" title="4-7-8 Guided Breathing Reset"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg> 4-7-8 Breathe</button>
-        </div>
-      </div>
 
-      <!-- Active Public Lobbies (Secondary) -->
-      <div id="section-public-room" class="au-section">
-        <div class="au-browser-panel">
-          <div class="au-filter-bar">
-            <span class="au-label">Active Rooms:</span>
-            <div class="au-filter-chips">
-              <button type="button" class="filter-chip active" data-filter="all">All</button>
-              <button type="button" class="filter-chip" data-filter="stem"><svg class="li-icon" aria-hidden="true"><use href="#icon-atom"/></svg> STEM</button>
-              <button type="button" class="filter-chip" data-filter="code"><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> Code</button>
-              <button type="button" class="filter-chip" data-filter="med"><svg class="li-icon" aria-hidden="true"><use href="#icon-flask"/></svg> Med</button>
-              <button type="button" class="filter-chip" data-filter="silent"><svg class="li-icon" aria-hidden="true"><use href="#icon-volume-x"/></svg> Silent</button>
-            </div>
-            <button type="button" class="refresh-pill au-refresh-btn" id="btn-refresh-rooms" title="Refresh room list" aria-label="Refresh room list"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg></button>
+        <div class="form-group">
+          <label>Camera Mode</label>
+          <div class="mode-selector-grid">
+            <label class="mode-card">
+              <input type="radio" name="setup-mode" value="dual" checked>
+              <div class="mode-info">
+                <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> Cam + Screen</h4>
+                <p>Dual-feed PiP</p>
+              </div>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="setup-mode" value="single">
+              <div class="mode-info">
+                <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Desk Cam</h4>
+                <p>Mobile / stand</p>
+              </div>
+            </label>
           </div>
+        </div>
 
-          <div class="au-room-list" id="public-room-list" aria-live="polite">
-            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:55%;"></div><div class="skeleton skeleton-line" style="width:35%;"></div></div>
-            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:65%;"></div><div class="skeleton skeleton-line" style="width:40%;"></div></div>
-            <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:50%;"></div><div class="skeleton skeleton-line" style="width:30%;"></div></div>
+        <div class="form-group">
+          <label>Start or Join a Study Room</label>
+          <div class="quick-lobby-grid">
+            <!-- Action 1: Create Study Room -->
+            <div class="quick-lobby-card">
+              <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Create Study Room</h4>
+              <p class="quick-lobby-sub">Generates a 6-char code (e.g. STUDY-492) &amp; shareable invite link.</p>
+              <input type="text" id="input-host-room-title" class="form-input" placeholder="Optional name (blank = auto code)" maxlength="24" style="margin-bottom:8px;">
+              <div class="room-visibility-toggle" id="host-visibility-toggle" role="radiogroup" aria-label="Room visibility">
+                <button type="button" class="vis-toggle-btn active" data-visibility="public" aria-pressed="true">
+                  <svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Public
+                </button>
+                <button type="button" class="vis-toggle-btn" data-visibility="private" aria-pressed="false">
+                  <svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Private
+                </button>
+              </div>
+              <input type="password" id="input-host-passcode" class="form-input hidden" placeholder="Optional extra passcode (leave blank for code-only)" maxlength="50" style="margin-bottom:8px;">
+              <div style="display:flex; gap:6px; margin-bottom:10px;">
+                <select id="select-host-subject" class="form-input" style="flex:1;">
+                  <option value="stem"> STEM</option>
+                  <option value="code"> Code</option>
+                  <option value="med"> Med</option>
+                  <option value="law"> Law</option>
+                  <option value="silent"> Silent</option>
+                </select>
+              </div>
+              <div class="timer-preset-group" style="justify-content:space-between; margin-bottom:10px;">
+                <button type="button" class="preset-btn active host-timer-btn" data-focus="25" data-break="2">25/2m</button>
+                <button type="button" class="preset-btn host-timer-btn" data-focus="50" data-break="10">50/10m</button>
+                <button type="button" class="preset-btn host-timer-btn" data-focus="60" data-break="15">60/15m</button>
+                <button type="button" class="preset-btn host-timer-btn" data-focus="90" data-break="15">90/15m</button>
+              </div>
+              <button type="button" id="btn-create-host-room" class="btn-primary-action au-action-btn"><svg class="li-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Create Study Room</button>
+            </div>
+
+            <!-- Action 2: Join by Code -->
+            <div class="quick-lobby-card">
+              <h4><svg class="li-icon" aria-hidden="true"><use href="#icon-key"/></svg> Join by Code</h4>
+              <p class="quick-lobby-sub">Enter your friend's room code or open their <code>?room=CODE</code> invite link.</p>
+              <div class="au-input-row" style="margin-bottom:8px;">
+                <input type="text" id="input-private-room" class="form-input au-code-input" placeholder="e.g. STUDY-492" maxlength="24">
+              </div>
+              <input type="password" id="input-private-passcode" class="form-input" placeholder="Passcode (optional)" style="margin-bottom:10px;">
+              <button type="button" id="btn-join-private" class="btn-primary-action btn-private-action au-action-btn">Join Room ➔</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+            <button type="button" id="btn-find-study-buddy" class="mod-btn" style="flex:1; padding:9px 12px; font-size:0.82rem; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-users"/></svg> Find 1v1 Study Buddy</button>
+            <button type="button" id="btn-open-breathe" class="mod-btn" style="padding:9px 12px; font-size:0.82rem; font-weight:600;" title="4-7-8 Guided Breathing Reset"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg> 4-7-8 Breathe</button>
+          </div>
+        </div>
+
+        <!-- Active Public Lobbies (Secondary) -->
+        <div id="section-public-room" class="au-section">
+          <div class="au-browser-panel">
+            <div class="au-filter-bar">
+              <span class="au-label">Active Rooms:</span>
+              <div class="au-filter-chips">
+                <button type="button" class="filter-chip active" data-filter="all">All</button>
+                <button type="button" class="filter-chip" data-filter="stem"><svg class="li-icon" aria-hidden="true"><use href="#icon-atom"/></svg> STEM</button>
+                <button type="button" class="filter-chip" data-filter="code"><svg class="li-icon" aria-hidden="true"><use href="#icon-monitor"/></svg> Code</button>
+                <button type="button" class="filter-chip" data-filter="med"><svg class="li-icon" aria-hidden="true"><use href="#icon-flask"/></svg> Med</button>
+                <button type="button" class="filter-chip" data-filter="silent"><svg class="li-icon" aria-hidden="true"><use href="#icon-volume-x"/></svg> Silent</button>
+              </div>
+              <button type="button" class="refresh-pill au-refresh-btn" id="btn-refresh-rooms" title="Refresh room list" aria-label="Refresh room list"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg></button>
+            </div>
+
+            <div class="au-room-list" id="public-room-list" aria-live="polite">
+              <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:55%;"></div><div class="skeleton skeleton-line" style="width:35%;"></div></div>
+              <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:65%;"></div><div class="skeleton skeleton-line" style="width:40%;"></div></div>
+              <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:50%;"></div><div class="skeleton skeleton-line" style="width:30%;"></div></div>
+            </div>
           </div>
         </div>
       </div>
@@ -693,11 +739,27 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.6.1.1</span>
+        <span id="app-version-marker">v1.6.1.2</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
   </main>
+
+  <!-- Fixed 3-Tab Bottom Navigation Dock (Hidden in Study Room & Exam Lockdown) -->
+  <nav id="bottom-nav-dock" class="bottom-nav-dock" aria-label="Primary Navigation">
+    <button type="button" id="nav-btn-focus" class="bottom-nav-btn is-active" data-nav-target="focus" aria-pressed="true">
+      <span class="bottom-nav-icon" aria-hidden="true">🎯</span>
+      <span class="bottom-nav-label">Focus</span>
+    </button>
+    <button type="button" id="nav-btn-calendar" class="bottom-nav-btn" data-nav-target="calendar" aria-pressed="false">
+      <span class="bottom-nav-icon" aria-hidden="true">📅</span>
+      <span class="bottom-nav-label">Calendar &amp; Usage</span>
+    </button>
+    <button type="button" id="nav-btn-hub" class="bottom-nav-btn" data-nav-target="hub" aria-pressed="false">
+      <span class="bottom-nav-icon" aria-hidden="true">📚</span>
+      <span class="bottom-nav-label">Study Hub</span>
+    </button>
+  </nav>
 
   <!-- =========================================================
        2. STUDY ROOM VIEW (8-TILE VIDEO GRID)
@@ -710,6 +772,11 @@
         <button type="button" id="btn-mobile-copy-link" class="mod-btn" title="Copy invite link"><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Share</button>
         <button type="button" id="btn-mobile-study-ghost" class="mod-btn study-ghost-toggle-btn" title="Pair with a Study Ghost">+ Ghost</button>
       </div>
+    </div>
+
+    <!-- Silent Library Zero-Cam/Zero-Mic Status Banner -->
+    <div id="silent-library-room-banner" class="silent-library-room-banner hidden" role="status" aria-live="polite">
+      <span>🤫 <strong>Silent Library</strong> · Zero-Cam · Zero-Mic · Sharing timer, subject &amp; Lumi</span>
     </div>
 
     <!-- Phase 7: Pinned Formula Desk Mini-Card (Collapsible) -->
@@ -1369,7 +1436,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.1</span> · Built <span id="about-build-date">2026-12-04</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.1.2</span> · Built <span id="about-build-date">2026-12-04</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>

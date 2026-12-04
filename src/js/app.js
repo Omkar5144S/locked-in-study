@@ -628,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.1');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.1.2');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -786,7 +786,27 @@ document.addEventListener('DOMContentLoaded', () => {
     inp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitPrivateRoomPrompt(); });
   });
 
+  function updateSilentLibraryPill(roomsList = activeRoomsCache) {
+    const textEl = document.getElementById('silent-library-status-text');
+    if (!textEl) return;
+    const list = Array.isArray(roomsList) ? roomsList : [];
+    const totalActive = list.reduce((sum, r) => sum + (parseInt(r.activeCount || r.participantCount || 1, 10) || 1), 0);
+    const subjectMap = { stem: 'Physics · Maths · Chemistry', code: 'Code · CS', med: 'Biology · Med', law: 'Law', silent: 'Silent Focus' };
+    const foundSubjects = [];
+    list.forEach((r) => {
+      const key = String(r.sector || r.category || '').toLowerCase();
+      if (subjectMap[key] && !foundSubjects.includes(subjectMap[key])) {
+        foundSubjects.push(subjectMap[key]);
+      }
+    });
+    const subjectsLabel = foundSubjects.length ? foundSubjects.slice(0, 2).join(' · ') : 'Physics · Maths · Chemistry';
+    textEl.textContent = totalActive > 1
+      ? `${totalActive} Active Squad · ${subjectsLabel}`
+      : `Active Squad · ${subjectsLabel}`;
+  }
+
   function renderPublicRooms(roomsList = activeRoomsCache) {
+    updateSilentLibraryPill(roomsList);
     const listEl = document.getElementById('public-room-list');
     if (!listEl) return;
     listEl.innerHTML = '';
@@ -1054,7 +1074,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 3. Centralized Study Session Starter (strictly single-flight to prevent duplicate joins on multi-tap)
   let isJoiningSession = false;
-  async function startStudySession(roomId, isPrivate = false, passcode = null) {
+  async function startStudySession(roomId, isPrivate = false, passcode = null, options = {}) {
     if (isJoiningSession) return;
     if (window.TriggerEngine) window.TriggerEngine.suppressTabSwitchUntil = Date.now() + 20000;
     if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = true;
@@ -1221,10 +1241,15 @@ document.addEventListener('DOMContentLoaded', () => {
       if (localSubjectGoal) localSubjectGoal.textContent = subjectGoal;
 
       // Switch from Lobby to Study Room
+      document.body.classList.toggle('silent-library-mode', !!options?.silentLibrary);
+      document.body.classList.add('in-study-room');
       document.getElementById('lobby-view')?.classList.add('hidden');
       document.getElementById('study-room-view')?.classList.remove('hidden');
       if (roomHealthPill) roomHealthPill.classList.remove('hidden');
       if (typeof window.renderDeskPinnedFormulas === 'function') window.renderDeskPinnedFormulas();
+      if (options?.silentLibrary) {
+        showToast('🤫 Joined Silent Library — Zero-Cam & Zero-Mic', 3600);
+      }
     } catch (err) {
       console.error('[App] Room initialization failed safely:', err);
       showToast('⚠️ Could not finish opening the study room. Please try again.', 4500);
@@ -1805,6 +1830,7 @@ document.addEventListener('DOMContentLoaded', () => {
             unsubscribeNativePresence = null;
           }
           await window.WebRTCRoom.leaveStudyRoom();
+          document.body.classList.remove('silent-library-mode', 'in-study-room');
           const lby = document.getElementById('lobby-view');
           if (lby) {
             lby.classList.remove('view-transition-in');
@@ -4043,6 +4069,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderLockdownTimer();
   };
 
+  const focusLockdownToggleBtn = document.getElementById('btn-focus-lockdown-toggle');
   const setExamLockdownMode = (enabled) => {
     const on = !!enabled;
     document.body.classList.toggle('exam-lockdown-mode', on);
@@ -4053,6 +4080,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const lbl = lockdownToggleBtn.querySelector('.exam-lockdown-label');
       if (lbl) lbl.textContent = on ? 'Exit Lockdown' : 'Exam Lockdown';
     }
+    if (focusLockdownToggleBtn) {
+      focusLockdownToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      focusLockdownToggleBtn.textContent = on ? 'Exit Lockdown' : 'Turn On';
+    }
     if (lockdownPanel) lockdownPanel.classList.toggle('hidden', !on);
     if (on) renderExamLockdownData();
   };
@@ -4062,6 +4093,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setExamLockdownMode(next);
     showToast(next ? '🛡️ Pre-Exam Lockdown Mode ON — Zero Clutter' : 'Lockdown Mode exited');
   });
+  focusLockdownToggleBtn?.addEventListener('click', () => lockdownToggleBtn?.click());
 
   lockdownTimerToggleBtn?.addEventListener('click', () => {
     const timer = window.StudyTimer;
@@ -4106,8 +4138,52 @@ document.addEventListener('DOMContentLoaded', () => {
     setExamLockdownMode(true);
   }
 
+  // 3-Tab Bottom Navigation & Passive Silent Library (v1.6.1.2)
+  const switchLobbyNavTab = (tabName = 'focus') => {
+    const valid = ['focus', 'calendar', 'hub'].includes(tabName) ? tabName : 'focus';
+    document.querySelectorAll('.nav-tab-panel').forEach((panel) => {
+      const match = panel.dataset.navPanel === valid;
+      panel.classList.toggle('hidden', !match);
+    });
+    document.querySelectorAll('#bottom-nav-dock .bottom-nav-btn').forEach((btn) => {
+      const match = btn.dataset.navTarget === valid;
+      btn.classList.toggle('is-active', match);
+      btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+    });
+    try { localStorage.setItem('lockedin_active_nav_tab', valid); } catch (e) {}
+    const lobby = document.getElementById('lobby-view');
+    if (lobby && typeof lobby.scrollTo === 'function') lobby.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  window.switchLobbyNavTab = switchLobbyNavTab;
+
+  document.querySelectorAll('#bottom-nav-dock .bottom-nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchLobbyNavTab(btn.dataset.navTarget || 'focus'));
+  });
+  switchLobbyNavTab(localStorage.getItem('lockedin_active_nav_tab') || 'focus');
+
+  document.getElementById('btn-join-silent-library')?.addEventListener('click', async () => {
+    await startStudySession('MAIN-STUDY-HALL', false, null, { silentLibrary: true });
+  });
+  updateSilentLibraryPill(activeRoomsCache);
+
+  document.getElementById('btn-hub-tab-formulas')?.addEventListener('click', () => {
+    document.getElementById('btn-open-syllabus')?.click();
+    document.querySelector('.hub-tab-btn[data-hubtab="formulas"]')?.click();
+  });
+  document.getElementById('btn-hub-tab-mistakes')?.addEventListener('click', () => {
+    document.getElementById('btn-open-syllabus')?.click();
+    document.querySelector('.hub-tab-btn[data-hubtab="mistakes"]')?.click();
+  });
+  document.getElementById('btn-hub-tab-revision')?.addEventListener('click', () => {
+    document.getElementById('btn-open-doubts')?.click();
+    document.querySelector('.doubt-tab-btn[data-tab="flashcards"]')?.click();
+  });
+  document.getElementById('btn-hub-tab-settings')?.addEventListener('click', () => {
+    document.getElementById('btn-open-settings')?.click();
+  });
+
   window.setInterval(() => {
-    const roomEl = document.getElementById('room-screen');
+    const roomEl = document.getElementById('study-room-view') || document.getElementById('room-screen');
     document.body.classList.toggle('in-study-room', !!(roomEl && !roomEl.classList.contains('hidden')));
     if (document.body.classList.contains('exam-lockdown-mode')) {
       renderLockdownTimer();

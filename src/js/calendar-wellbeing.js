@@ -488,6 +488,7 @@ function initCalendarAndWellbeing() {
 
   quickOpenBtn?.addEventListener('click', () => {
     document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.add('hidden'));
+    window.switchLobbyNavTab?.('calendar');
     switchTab('calendar');
     section.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
