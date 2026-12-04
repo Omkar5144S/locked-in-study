@@ -120,7 +120,7 @@ public final class FocusConfigStore {
                 .putLong(KEY_END_EPOCH, endMs)
                 .putLong(KEY_SNOOZE_UNTIL, 0L)
                 .putString(KEY_ALLOWLIST, toCsv(merged))
-                .apply();
+                .commit();
     }
 
     public static void stopSession(Context ctx) {
@@ -128,7 +128,7 @@ public final class FocusConfigStore {
                 .putBoolean(KEY_FOCUSING, false)
                 .putLong(KEY_END_EPOCH, 0L)
                 .putLong(KEY_SNOOZE_UNTIL, 0L)
-                .apply();
+                .commit();
     }
 
     public static void setPresenceTarget(Context ctx, String roomId, String peerId, String displayName) {
@@ -263,7 +263,7 @@ public final class FocusConfigStore {
                     .putLong(KEY_END_EPOCH, 0L)
                     .putLong(KEY_SNOOZE_UNTIL, 0L);
         }
-        ed.apply();
+        ed.commit();
     }
 
     public static int getRemainingMinutes(Context ctx) {
@@ -277,6 +277,10 @@ public final class FocusConfigStore {
         return prefs(ctx).getBoolean(KEY_BLOCK_SHORTS, true);
     }
 
+    public static void setBlockShorts(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_BLOCK_SHORTS, enabled).commit();
+    }
+
     public static boolean isBlockAdultSites(Context ctx) {
         return prefs(ctx).getBoolean(KEY_BLOCK_ADULT, true);
     }
@@ -286,7 +290,7 @@ public final class FocusConfigStore {
     }
 
     public static void setYoutubeStudyOnly(Context ctx, boolean enabled) {
-        prefs(ctx).edit().putBoolean(KEY_YT_STUDY_ONLY, enabled).apply();
+        prefs(ctx).edit().putBoolean(KEY_YT_STUDY_ONLY, enabled).commit();
     }
 
     public static boolean isAntiUninstallEnabled(Context ctx) {
@@ -312,7 +316,7 @@ public final class FocusConfigStore {
                 if (!trimmed.isEmpty()) set.add(trimmed);
             }
         }
-        prefs(ctx).edit().putString(KEY_ALLOWED_CHANNELS, toCsv(set)).apply();
+        prefs(ctx).edit().putString(KEY_ALLOWED_CHANNELS, toCsv(set)).commit();
     }
 
     public static Set<String> getAllowedChannels(Context ctx) {
@@ -331,7 +335,7 @@ public final class FocusConfigStore {
         if (channel == null || channel.trim().isEmpty()) return;
         Set<String> set = getAllowedChannels(ctx);
         set.add(channel.trim());
-        prefs(ctx).edit().putString(KEY_ALLOWED_CHANNELS, toCsv(set)).apply();
+        prefs(ctx).edit().putString(KEY_ALLOWED_CHANNELS, toCsv(set)).commit();
     }
 
     public static String getStateJson(Context ctx) {

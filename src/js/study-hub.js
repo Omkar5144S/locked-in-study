@@ -748,11 +748,10 @@ import {
       // Profile pill click opens onboarding to edit preferences
       document.getElementById('student-profile-pill')?.addEventListener('click', openOnboarding);
 
-      // Show onboarding on very first visit if no profile saved
-      if (!profile) {
-        setTimeout(openOnboarding, 350);
-      } else {
+      if (profile) {
         applyProfileToApp(profile);
+      } else if (localStorage.getItem('lockedin_onboarding_v1_done') === '1') {
+        setTimeout(openOnboarding, 350);
       }
 
       // Onboarding Step 1: Google or Guest

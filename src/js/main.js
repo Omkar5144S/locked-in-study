@@ -39,7 +39,8 @@ function loadSecondaryChunks() {
     safeImport(() => import('./growth-features.js'), 'Growth Features'),
     safeImport(() => import('./study-suite.js'), 'Study Suite'),
     safeImport(() => import('./ui-feedback.js'), 'UI Feedback'),
-    safeImport(() => import('./onboarding-tour.js'), 'Quick Tour')
+    safeImport(() => import('./onboarding-tour.js'), 'Quick Tour'),
+    safeImport(() => import('./welcome-setup.js'), 'Welcome Setup')
   ]);
 }
 

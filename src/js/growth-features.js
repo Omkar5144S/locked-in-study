@@ -8,6 +8,8 @@
  * 5. Referral & Invite Coin Rewards (?ref=CODE)
  */
 
+import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
+
 (function () {
   const KEY_HEATMAP = 'lockedin_daily_heatmap';
   const KEY_EXAM = 'lockedin_exam_target';
@@ -16,17 +18,8 @@
   const KEY_REF_CLAIMED = 'lockedin_ref_claimed';
   const KEY_DAILY_QUESTS = 'lockedin_daily_quests';
 
-  function getLocalDateKey(d = new Date()) {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-
   function getTodayKey(offsetDays = 0) {
-    const d = new Date();
-    d.setDate(d.getDate() - offsetDays);
-    return d.toISOString().slice(0, 10);
+    return getLocalDateKey(new Date(), offsetDays);
   }
 
   function getHeatmap() {
@@ -156,13 +149,7 @@
     try {
       subjMap = JSON.parse(localStorage.getItem('lockedin_subject_minutes') || '{}');
     } catch (e) {}
-    const buckets = { Physics: 0, Chemistry: 0, Maths: 0, 'IP / Other': 0 };
-    Object.entries(subjMap).forEach(([name, rawMins]) => {
-      const mins = Math.max(0, Number(rawMins) || 0);
-      const low = name.toLowerCase();
-      const key = low.includes('phys') ? 'Physics' : low.includes('chem') ? 'Chemistry' : low.includes('math') ? 'Maths' : 'IP / Other';
-      buckets[key] += mins;
-    });
+    const buckets = groupSubjectMinutes(subjMap);
     const entries = Object.entries(buckets);
     const total = entries.reduce((sum, [, mins]) => sum + mins, 0);
     const circumference = 238.76;

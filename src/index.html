@@ -577,7 +577,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.5.6</span>
+        <span id="app-version-marker">v1.5.7</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -1243,12 +1243,13 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.6</span> · Built <span id="about-build-date">2026-12-04</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.7</span> · Built <span id="about-build-date">2026-12-04</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" id="btn-check-app-updates" class="btn-primary-action" style="font-size:0.76rem; padding:6px 12px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Check for Updates</button>
+                <button type="button" id="btn-replay-welcome-setup" class="mod-btn" style="font-size:0.76rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Replay Welcome Setup</button>
                 <a href="https://github.com/Omkar5144S/locked-in-study/releases" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Changelog</a>
                 <a href="https://github.com/Omkar5144S/locked-in-study/issues/new?template=bug_report.md" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-alert-triangle"/></svg> Report a Bug</a>
                 <a href="https://github.com/Omkar5144S/locked-in-study/discussions" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.76rem; text-decoration:none;"><svg class="li-icon" aria-hidden="true"><use href="#icon-lightbulb"/></svg> Feature Request</a>
@@ -2275,6 +2276,93 @@
       </div>
     </div>
   </div>
+
+  <!-- 3-Step First-Run Welcome Setup Dialog -->
+  <dialog id="welcome-setup-dialog" class="ws-dialog" closedby="any" aria-labelledby="ws-dialog-title">
+    <div class="ws-header">
+      <div>
+        <h1 id="ws-dialog-title" class="ws-title">Welcome to LOCKED-IN</h1>
+        <div class="ws-step-meta">
+          <span id="ws-step-label" class="ws-step-label">Step 1 of 3</span>
+          <div class="ws-dots" aria-hidden="true">
+            <span class="ws-dot is-active" data-ws-dot="1"></span>
+            <span class="ws-dot" data-ws-dot="2"></span>
+            <span class="ws-dot" data-ws-dot="3"></span>
+          </div>
+        </div>
+      </div>
+      <button type="button" id="ws-close-btn" class="drawer-close-btn" aria-label="Close welcome setup">&times;</button>
+    </div>
+
+    <!-- Step 1: Pick Your Goal & Subjects -->
+    <section class="ws-pane" data-ws-step="1">
+      <p class="ws-subtitle">Pick your target exam and starter subjects so Lumi can tailor your focus desk.</p>
+      <span class="ws-section-label">Target Exam / Track</span>
+      <div class="ws-chip-grid" id="ws-exam-grid">
+        <button type="button" class="ws-chip is-selected" data-ws-exam="JEE" autofocus>JEE</button>
+        <button type="button" class="ws-chip" data-ws-exam="NEET">NEET</button>
+        <button type="button" class="ws-chip" data-ws-exam="Boards">Boards</button>
+        <button type="button" class="ws-chip" data-ws-exam="Coding / College">Coding / College</button>
+      </div>
+      <span class="ws-section-label">Starter Subjects</span>
+      <div class="ws-chip-row" id="ws-subject-row">
+        <button type="button" class="ws-chip is-selected" data-ws-subj="Physics">Physics</button>
+        <button type="button" class="ws-chip is-selected" data-ws-subj="Chemistry">Chemistry</button>
+        <button type="button" class="ws-chip is-selected" data-ws-subj="Maths">Maths</button>
+        <button type="button" class="ws-chip" data-ws-subj="Biology">Biology</button>
+        <button type="button" class="ws-chip" data-ws-subj="Computer Science">Computer Science</button>
+        <button type="button" class="ws-chip" data-ws-subj="English">English</button>
+      </div>
+      <div class="ws-footer">
+        <button type="button" id="ws-skip-1" class="mod-btn" style="font-size:0.78rem;">Skip</button>
+        <button type="button" id="ws-next-1" class="btn-primary-action" style="padding:9px 18px; font-size:0.86rem;">Continue &rarr;</button>
+      </div>
+    </section>
+
+    <!-- Step 2: 1-Tap Distraction Shields -->
+    <section class="ws-pane hidden" data-ws-step="2">
+      <p class="ws-subtitle">Turn on 1-tap distraction shields. They only block distractions while your focus timer is running.</p>
+      <div class="ws-shield-stack">
+        <div class="ws-shield-card" id="ws-card-shorts">
+          <div class="ws-shield-copy">
+            <strong>YouTube Shorts Shield</strong>
+            <small>Blocks Shorts &amp; non-study feeds during focus</small>
+          </div>
+          <button type="button" id="ws-btn-shorts" class="ws-badge">Enable</button>
+        </div>
+        <div class="ws-shield-card" id="ws-card-appguard">
+          <div class="ws-shield-copy">
+            <strong>App Usage Guard</strong>
+            <small>Pauses distracting apps while your timer runs</small>
+          </div>
+          <button type="button" id="ws-btn-appguard" class="ws-badge">Enable</button>
+        </div>
+      </div>
+      <div class="ws-footer">
+        <button type="button" id="ws-back-2" class="mod-btn" style="font-size:0.78rem;">&larr; Back</button>
+        <button type="button" id="ws-next-2" class="btn-primary-action" style="padding:9px 18px; font-size:0.86rem;">Continue &rarr;</button>
+      </div>
+    </section>
+
+    <!-- Step 3: Start Solo or Join a Live Squad -->
+    <section class="ws-pane hidden" data-ws-step="3">
+      <p class="ws-subtitle">You're all set! Choose how you want to start your first session:</p>
+      <div class="ws-shield-stack">
+        <button type="button" id="ws-btn-start-solo" class="ws-action-card is-primary">
+          <strong>Start First Lumi Focus Block</strong>
+          <small>Launch a 25-minute solo deep-focus session right now</small>
+        </button>
+        <button type="button" id="ws-btn-join-squad" class="ws-action-card">
+          <strong>Join a Live Study Room</strong>
+          <small>Study alongside peers in an active accountability squad</small>
+        </button>
+      </div>
+      <div class="ws-footer">
+        <button type="button" id="ws-back-3" class="mod-btn" style="font-size:0.78rem;">&larr; Back</button>
+        <button type="button" id="ws-skip-btn" class="mod-btn" style="font-size:0.78rem;">Explore Dashboard</button>
+      </div>
+    </section>
+  </dialog>
 
   <!-- Command Palette Modal (Ctrl+K / ⌘K) -->
   <div id="cmd-palette-modal" class="modal hidden">

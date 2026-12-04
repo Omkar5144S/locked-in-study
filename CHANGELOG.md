@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.7 — Focus-Only YouTube Shield Fix, 3-Step Onboarding & Local Streak Engine (2026-12-04)
+
+- Fix `FocusAccessibilityService` YouTube Study Mode during active focus sessions: traverse `getRootInActiveWindow()` inspecting both `getText()` and `getContentDescription()` (stripping `"Go to channel "` / `"Channel "` prefixes and normalizing case/whitespace) for modern Litho/Compose watch pages, intercept distracting Shorts/Home/Explore feeds while allowing Search and approved study channels, and enforce `GLOBAL_ACTION_BACK` + Focus Shield overlay on non-approved watch pages.
+- Persist `setBlockShorts` and `setAllowedChannels` immediately to `SharedPreferences` via `MainActivity` and `FocusConfigStore.commit()`.
+- Fix daily streak tracking to use local calendar dates (`YYYY-MM-DD` in local timezone) and increment only when a focus block is completed (never on app launch), plus harden subject minute grouping against malformed values in `growth-features.js`.
+- Add a dismissible 3-step first-run Welcome Setup wizard (`lockedin_onboarding_v1_done`) with exam/subject chips, 1-tap YouTube Shorts & App Usage Guard cards, solo/squad launch actions, and a **Replay Welcome Setup** button in Settings.
+- Align web and Android versions at `1.5.7` (`versionCode 157`).
+
 ## v1.5.6 — Alive & Colorful Student Experience (2026-12-04)
 
 - Add Lumi, an animated inline SVG focus companion that breathes while idle, brightens during focus, and celebrates focus blocks and mini-test completion.

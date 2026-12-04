@@ -6,6 +6,10 @@
 
 import { BYOK_TUTORIAL_VIDEO_URL } from './config.js';
 import {
+  readLocalStreakState,
+  recordCompletedStudyStreak
+} from './streak-utils.js';
+import {
   joinWithLocalFallback,
   normalizeRoomVisibility,
   filterDirectoryRooms,
@@ -624,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.6');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.7');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -3364,28 +3368,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 14. Study Streak Tracker
-  const streakBadge = document.getElementById('user-streak-badge');
-  if (streakBadge) {
-    const lastStudyDate = localStorage.getItem('lockedin_last_study_date');
-    const today = new Date().toISOString().slice(0, 10);
-    let streak = parseInt(localStorage.getItem('lockedin_study_streak') || '1', 10);
-
-    if (lastStudyDate) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      if (lastStudyDate === yesterday) {
-        streak++;
-        localStorage.setItem('lockedin_study_streak', streak.toString());
-      } else if (lastStudyDate !== today) {
-        streak = 1;
-        localStorage.setItem('lockedin_study_streak', '1');
-      }
+  // 14. Study Streak Tracker (reads local calendar streak on launch; increments only on completed focus blocks)
+  const renderStreakDisplay = (streakCount) => {
+    const streak = Math.max(0, Number(streakCount) || 0);
+    const streakBadge = document.getElementById('user-streak-badge');
+    if (streakBadge) {
+      streakBadge.innerHTML = `${window.iconSvg ? window.iconSvg('flame') : ''} ${streak} ${streak === 1 ? 'Day' : 'Days'}`;
     }
-    localStorage.setItem('lockedin_last_study_date', today);
-    streakBadge.innerHTML = `${window.iconSvg ? window.iconSvg('flame') : ''} ${streak} ${streak === 1 ? 'Day' : 'Days'}`;
     const homeStreakCount = document.getElementById('home-streak-count');
     if (homeStreakCount) homeStreakCount.textContent = String(streak);
-  }
+  };
+  const initialStreak = readLocalStreakState(localStorage).streak;
+  renderStreakDisplay(initialStreak);
+  window.recordFocusStreak = () => {
+    const res = recordCompletedStudyStreak(localStorage);
+    renderStreakDisplay(res.streak);
+    return res.streak;
+  };
 
   const homeYoutubeCard = document.getElementById('home-youtube-card');
   const homeAppLockCard = document.getElementById('home-app-lock-card');

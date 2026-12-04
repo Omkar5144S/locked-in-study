@@ -425,7 +425,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.6");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.7");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -433,7 +433,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.5.6\",\"versionCode\":156,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.5.7\",\"versionCode\":157,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 
@@ -561,6 +561,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setYoutubeStudyOnly(boolean enabled) {
             FocusConfigStore.setYoutubeStudyOnly(MainActivity.this, enabled);
+        }
+
+        @JavascriptInterface
+        public void setBlockShorts(boolean enabled) {
+            FocusConfigStore.setBlockShorts(MainActivity.this, enabled);
+        }
+
+        @JavascriptInterface
+        public void setAllowedChannels(String allowedChannelsJson) {
+            FocusConfigStore.setAllowedChannelsJson(MainActivity.this, allowedChannelsJson);
         }
 
         @JavascriptInterface

@@ -221,6 +221,9 @@
   function saveAllowedChannels(list) {
     const clean = Array.from(new Set((Array.isArray(list) ? list : []).map(x => String(x || '').trim()).filter(Boolean)));
     try { localStorage.setItem(ALLOWED_CHANNELS_KEY, JSON.stringify(clean)); } catch (e) {}
+    if (nativeBridge && typeof nativeBridge.setAllowedChannels === 'function') {
+      try { nativeBridge.setAllowedChannels(JSON.stringify(clean)); } catch (e) {}
+    }
     return clean;
   }
 
@@ -245,6 +248,8 @@
     try { localStorage.setItem(SHIELD_PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
     if (key === 'youtubeStudyOnly' && nativeBridge && typeof nativeBridge.setYoutubeStudyOnly === 'function') {
       try { nativeBridge.setYoutubeStudyOnly(!!val); } catch (e) {}
+    } else if (key === 'blockShorts' && nativeBridge && typeof nativeBridge.setBlockShorts === 'function') {
+      try { nativeBridge.setBlockShorts(!!val); } catch (e) {}
     }
     return prefs;
   }

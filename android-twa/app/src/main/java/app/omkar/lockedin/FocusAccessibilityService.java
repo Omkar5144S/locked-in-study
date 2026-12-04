@@ -13,6 +13,8 @@ import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -27,7 +29,8 @@ import java.util.Set;
  */
 public class FocusAccessibilityService extends AccessibilityService {
     private static final long SCAN_DEBOUNCE_MS = 450L;
-    private static final long NON_STUDY_GRACE_MS = 4000L;
+    private static final long NON_STUDY_GRACE_MS = 1500L;
+    private static final int MAX_TRAVERSAL_NODES = 450;
 
     private static final Set<String> YOUTUBE_PACKAGES = new HashSet<>(Arrays.asList(
             "com.google.android.youtube",
@@ -42,11 +45,6 @@ public class FocusAccessibilityService extends AccessibilityService {
             "com.opera.browser",
             "com.sec.android.app.sbrowser"
     ));
-
-    private static final List<String> EDU_KEYWORDS = Arrays.asList(
-            "lecture", "class 11", "class 12", "jee", "neet", "calculus",
-            "physics", "chemistry", "tutorial", "coding", "course"
-    );
 
     private final Set<String> adultDomains = new HashSet<>();
     private long lastScanMs = 0L;
@@ -111,8 +109,25 @@ public class FocusAccessibilityService extends AccessibilityService {
         }
     }
 
+    private static final class YouTubeWindowSignals {
+        boolean isShorts;
+        boolean isSearch;
+        boolean isWatchPage;
+        boolean isDistractingFeed;
+        boolean matchedAllowedChannel;
+        String titleText = "";
+        String channelText = "";
+        String watchKey = "";
+    }
+
     private void handleYouTubeWindow(AccessibilityNodeInfo root, long now) {
-        if (FocusConfigStore.isBlockShorts(this) && isYouTubeShortsVisible(root)) {
+        if (!FocusConfigStore.isFocusing(this)) return;
+
+        YouTubeWindowSignals signals = scanYouTubeWindow(root);
+
+        if ((FocusConfigStore.isBlockShorts(this) || FocusConfigStore.isYoutubeStudyOnly(this)) && signals.isShorts) {
+            nonStudyDetectedAtMs = 0L;
+            lastNonStudyKey = "";
             performGlobalAction(GLOBAL_ACTION_BACK);
             launchShieldOverlay(
                     now,
@@ -123,83 +138,199 @@ public class FocusAccessibilityService extends AccessibilityService {
             return;
         }
 
-        if (!FocusConfigStore.isYoutubeStudyOnly(this)) return;
-
-        String titleText = firstTextByViewIds(root, Arrays.asList(
-                "com.google.android.youtube:id/title",
-                "com.google.android.youtube:id/watch_title"
-        ));
-        String channelText = firstTextByViewIds(root, Arrays.asList(
-                "com.google.android.youtube:id/channel_name",
-                "com.google.android.youtube:id/owner_name"
-        ));
-        boolean isWatchPage = hasViewId(root, "com.google.android.youtube:id/watch_while_time_bar_view")
-                || (!titleText.isEmpty() && !channelText.isEmpty());
-
-        if (!isWatchPage) {
+        if (!FocusConfigStore.isYoutubeStudyOnly(this)) {
             nonStudyDetectedAtMs = 0L;
             lastNonStudyKey = "";
             return;
         }
 
-        if (isApprovedStudyVideo(titleText, channelText)) {
+        if (signals.isWatchPage) {
+            if (signals.matchedAllowedChannel) {
+                nonStudyDetectedAtMs = 0L;
+                lastNonStudyKey = "";
+                return;
+            }
+
+            String key = signals.watchKey.isEmpty()
+                    ? (signals.channelText + "|" + signals.titleText).toLowerCase(Locale.US)
+                    : signals.watchKey;
+            if (!key.equals(lastNonStudyKey)) {
+                lastNonStudyKey = key;
+                nonStudyDetectedAtMs = now;
+                return;
+            }
+
+            if (now - nonStudyDetectedAtMs >= NON_STUDY_GRACE_MS) {
+                nonStudyDetectedAtMs = 0L;
+                lastNonStudyKey = "";
+                int minsLeft = FocusConfigStore.getRemainingMinutes(this);
+                String msg = minsLeft > 0
+                        ? "This video is not from an approved study channel. " + minsLeft + "m left in your focus session."
+                        : "This video is not from an approved study channel.";
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                launchShieldOverlay(now, "Study-Only YouTube Filter", msg, signals.channelText);
+            }
+            return;
+        }
+
+        if (signals.isSearch || signals.matchedAllowedChannel) {
             nonStudyDetectedAtMs = 0L;
             lastNonStudyKey = "";
             return;
         }
 
-        String key = (channelText + "|" + titleText).toLowerCase(Locale.US);
-        if (!key.equals(lastNonStudyKey)) {
-            lastNonStudyKey = key;
-            nonStudyDetectedAtMs = now;
-            return;
-        }
-
-        if (now - nonStudyDetectedAtMs >= NON_STUDY_GRACE_MS) {
+        if (signals.isDistractingFeed) {
             nonStudyDetectedAtMs = 0L;
-            int minsLeft = FocusConfigStore.getRemainingMinutes(this);
-            String msg = minsLeft > 0
-                    ? "This video doesn't look like a study lecture. " + minsLeft + "m left in your focus session."
-                    : "This video doesn't look like a study lecture.";
-            launchShieldOverlay(now, "Study-Only YouTube Filter", msg, channelText);
+            lastNonStudyKey = "";
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            launchShieldOverlay(
+                    now,
+                    "YouTube Feed Paused",
+                    "YouTube Home & Explore feeds are paused during focus. Use Search or an approved study channel.",
+                    null
+            );
         }
     }
 
-    private boolean isYouTubeShortsVisible(AccessibilityNodeInfo root) {
-        if (hasViewId(root, "com.google.android.youtube:id/reel_player_page_container")
-                || hasViewId(root, "com.google.android.youtube:id/reel_watch_player")) {
-            return true;
+    private YouTubeWindowSignals scanYouTubeWindow(AccessibilityNodeInfo root) {
+        YouTubeWindowSignals signals = new YouTubeWindowSignals();
+        List<String> allowedNormalized = new ArrayList<>();
+        for (String ch : FocusConfigStore.getAllowedChannels(this)) {
+            String norm = normalizeChannelCandidate(ch).toLowerCase(Locale.US);
+            if (!norm.isEmpty()) allowedNormalized.add(norm);
         }
-        List<AccessibilityNodeInfo> shortsNodes = root.findAccessibilityNodeInfosByText("Shorts");
-        if (shortsNodes != null) {
-            boolean selected = false;
-            for (AccessibilityNodeInfo n : shortsNodes) {
-                if (n != null) {
-                    if (n.isSelected() && "Shorts".equalsIgnoreCase(String.valueOf(n.getText()))) {
-                        selected = true;
+
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        int visited = 0;
+
+        while (!queue.isEmpty() && visited < MAX_TRAVERSAL_NODES) {
+            AccessibilityNodeInfo node = queue.poll();
+            if (node == null) continue;
+            visited++;
+
+            try {
+                String viewId = safeLower(node.getViewIdResourceName());
+                String rawText = node.getText() != null ? normalizeWhitespace(node.getText().toString()) : "";
+                String rawDesc = node.getContentDescription() != null ? normalizeWhitespace(node.getContentDescription().toString()) : "";
+                String textLower = rawText.toLowerCase(Locale.US);
+                String descLower = rawDesc.toLowerCase(Locale.US);
+
+                if (viewId.contains("reel_player_page_container")
+                        || viewId.contains("reel_watch_player")
+                        || viewId.contains("reel_recycler")
+                        || (node.isSelected() && ("shorts".equals(textLower) || "shorts".equals(descLower) || descLower.startsWith("shorts,")))) {
+                    signals.isShorts = true;
+                }
+
+                if (viewId.contains("search_edit_text")
+                        || viewId.contains("search_query")
+                        || viewId.contains("search_box")
+                        || (node.isEditable() && (descLower.contains("search") || textLower.contains("search") || viewId.contains("search")))) {
+                    signals.isSearch = true;
+                }
+
+                if (viewId.contains("watch_while_time_bar_view")
+                        || viewId.contains("player_fragment_container")
+                        || viewId.contains("watch_player")
+                        || viewId.contains("next_gen_watch_layout")
+                        || viewId.contains("slim_video_information_renderer")
+                        || viewId.contains("video_metadata_layout")
+                        || descLower.contains("pause video")
+                        || descLower.contains("play video")
+                        || descLower.contains("enter fullscreen")
+                        || descLower.contains("minimize player")) {
+                    signals.isWatchPage = true;
+                }
+
+                if (viewId.endsWith(":id/title") || viewId.endsWith(":id/watch_title")) {
+                    if (signals.titleText.isEmpty() && !rawText.isEmpty()) {
+                        signals.titleText = rawText;
                     }
-                    try { n.recycle(); } catch (Exception ignored) {}
+                }
+                if (viewId.endsWith(":id/channel_name") || viewId.endsWith(":id/owner_name")) {
+                    if (signals.channelText.isEmpty() && !rawText.isEmpty()) {
+                        signals.channelText = normalizeChannelCandidate(rawText);
+                    }
+                }
+
+                if (descLower.startsWith("go to channel ") || descLower.startsWith("channel ")) {
+                    String stripped = normalizeChannelCandidate(rawDesc);
+                    if (signals.channelText.isEmpty() && !stripped.isEmpty()) {
+                        signals.channelText = stripped;
+                    }
+                }
+
+                if (node.isSelected() && ("home".equals(textLower) || "home".equals(descLower)
+                        || "explore".equals(textLower) || "explore".equals(descLower)
+                        || "subscriptions".equals(textLower) || "subscriptions".equals(descLower))) {
+                    signals.isDistractingFeed = true;
+                }
+                if (viewId.contains("home_feed") || viewId.contains("browse_recycler_view")) {
+                    signals.isDistractingFeed = true;
+                }
+
+                if (!signals.matchedAllowedChannel) {
+                    String candText = normalizeChannelCandidate(rawText).toLowerCase(Locale.US);
+                    String candDesc = normalizeChannelCandidate(rawDesc).toLowerCase(Locale.US);
+                    for (String allowed : allowedNormalized) {
+                        if ((!candText.isEmpty() && candText.contains(allowed))
+                                || (!candDesc.isEmpty() && candDesc.contains(allowed))) {
+                            signals.matchedAllowedChannel = true;
+                            break;
+                        }
+                    }
+                }
+
+                int childCount = node.getChildCount();
+                for (int i = 0; i < childCount; i++) {
+                    AccessibilityNodeInfo child = node.getChild(i);
+                    if (child != null) {
+                        queue.add(child);
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (node != root) {
+                    try { node.recycle(); } catch (Exception ignored) {}
                 }
             }
-            return selected;
         }
-        return false;
+
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo leftover = queue.poll();
+            if (leftover != null && leftover != root) {
+                try { leftover.recycle(); } catch (Exception ignored) {}
+            }
+        }
+
+        if (signals.isWatchPage) {
+            signals.watchKey = (signals.channelText + "|" + signals.titleText).toLowerCase(Locale.US);
+            if ("|".equals(signals.watchKey)) {
+                signals.watchKey = "watch_page_unknown";
+            }
+        }
+        return signals;
     }
 
-    private boolean isApprovedStudyVideo(String title, String channel) {
-        String chLower = channel == null ? "" : channel.toLowerCase(Locale.US);
-        String titleLower = title == null ? "" : title.toLowerCase(Locale.US);
-        for (String allowed : FocusConfigStore.getAllowedChannels(this)) {
-            if (!allowed.isEmpty() && chLower.contains(allowed.toLowerCase(Locale.US))) {
-                return true;
-            }
+    private static String safeLower(String s) {
+        return s == null ? "" : s.trim().toLowerCase(Locale.US);
+    }
+
+    private static String normalizeWhitespace(String s) {
+        return s == null ? "" : s.replaceAll("\\s+", " ").trim();
+    }
+
+    private static String normalizeChannelCandidate(String raw) {
+        String s = normalizeWhitespace(raw);
+        if (s.isEmpty()) return "";
+        String lower = s.toLowerCase(Locale.US);
+        if (lower.startsWith("go to channel ")) {
+            s = s.substring("go to channel ".length()).trim();
+        } else if (lower.startsWith("channel ")) {
+            s = s.substring("channel ".length()).trim();
         }
-        for (String kw : EDU_KEYWORDS) {
-            if (titleLower.contains(kw) || chLower.contains(kw)) {
-                return true;
-            }
-        }
-        return false;
+        return s;
     }
 
     private void handleBrowserUrlBar(AccessibilityNodeInfo root, long now) {
@@ -253,15 +384,6 @@ public class FocusAccessibilityService extends AccessibilityService {
             i.putExtra(FocusOverlayActivity.EXTRA_YT_CHANNEL, ytChannel.trim());
         }
         startActivity(i);
-    }
-
-    private static boolean hasViewId(AccessibilityNodeInfo root, String viewId) {
-        List<AccessibilityNodeInfo> list = root.findAccessibilityNodeInfosByViewId(viewId);
-        if (list == null || list.isEmpty()) return false;
-        for (AccessibilityNodeInfo n : list) {
-            if (n != null) try { n.recycle(); } catch (Exception ignored) {}
-        }
-        return true;
     }
 
     private static String firstTextByViewIds(AccessibilityNodeInfo root, List<String> viewIds) {

@@ -8698,3 +8698,217 @@ body.page-hidden .pet-speech-bubble {
   border-radius: 999px !important;
   flex-shrink: 0;
 }
+
+/* =========================================================
+   3-STEP FIRST-RUN WELCOME SETUP DIALOG
+   ========================================================= */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(6, 9, 15, 0.76);
+  backdrop-filter: blur(8px);
+}
+
+.ws-dialog {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  background: linear-gradient(165deg, rgba(20, 25, 38, 0.98), rgba(11, 14, 22, 0.98));
+  color: var(--text-primary);
+  padding: 20px;
+  width: min(92vw, 460px);
+  max-height: 88dvh;
+  overflow-y: auto;
+  margin: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.ws-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ws-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ws-step-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ws-step-label {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.ws-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.ws-dot {
+  width: 18px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 0.2s ease, width 0.2s ease;
+}
+
+.ws-dot.is-active {
+  width: 26px;
+  background: var(--accent-primary, #3b82f6);
+}
+
+.ws-dot.is-done {
+  background: #30d158;
+}
+
+.ws-subtitle {
+  margin: 0 0 12px 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.ws-section-label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin: 12px 0 8px 0;
+}
+
+.ws-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ws-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ws-chip {
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.ws-chip.is-selected {
+  border-color: rgba(59, 130, 246, 0.85);
+  background: rgba(59, 130, 246, 0.2);
+  color: #fff;
+}
+
+.ws-shield-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ws-shield-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ws-shield-card.is-active {
+  border-color: rgba(48, 209, 88, 0.5);
+  background: rgba(48, 209, 88, 0.08);
+}
+
+.ws-shield-copy strong {
+  display: block;
+  font-size: 0.88rem;
+  margin-bottom: 2px;
+}
+
+.ws-shield-copy small {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.ws-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border: 1px solid rgba(59, 130, 246, 0.5);
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ws-shield-card.is-active .ws-badge {
+  border-color: rgba(48, 209, 88, 0.55);
+  background: rgba(48, 209, 88, 0.2);
+  color: #4ade80;
+}
+
+.ws-action-card {
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ws-action-card.is-primary {
+  border-color: rgba(59, 130, 246, 0.65);
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(37, 99, 235, 0.12));
+}
+
+.ws-action-card strong {
+  font-size: 0.92rem;
+}
+
+.ws-action-card small {
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+}
+
+.ws-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}

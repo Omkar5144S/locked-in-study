@@ -375,6 +375,9 @@ class StudyTimerManager {
       if (cleanBlock && window.Leaderboard && window.Leaderboard.awardPomodoroComplete) {
         blockCoins = Math.max(25, this.focusDurationMinutes);
       }
+      if (typeof window.recordFocusStreak === 'function') {
+        window.recordFocusStreak();
+      }
       if (window.GrowthFeatures && window.GrowthFeatures.onFocusComplete) {
         window.GrowthFeatures.onFocusComplete(this.focusDurationMinutes, cleanBlock);
       }
