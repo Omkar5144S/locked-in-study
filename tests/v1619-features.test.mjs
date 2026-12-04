@@ -140,7 +140,7 @@ test('v1.6.1.9 student profile sheet, edit pane, and live metric markup exist', 
 });
 
 test('v1.6.1.9 peer profile cards carry profileSummary and open a read-only sheet', () => {
-  assert.match(firebaseJs, /profileSummary: data\.profileSummary \|\| readLocalProfileSummary\(\)/);
+  assert.match(firebaseJs, /profileSummary: sanitizeProfileSummary\(data\.profileSummary \|\| readLocalProfileSummary\(\)\)/);
   assert.match(firebaseJs, /async updateParticipantProfile\(roomId, peerId, profileSummary\)/);
   assert.match(webrtcJs, /profileSummary: window\.LockedInProfile\?\.getProfileSummary\?\.\(\) \|\| null/);
   assert.match(webrtcJs, /data-peer-uid/);
@@ -207,15 +207,15 @@ test('v1.6.1.9 silent startup release-check errors stay quiet unless manual', ()
 });
 
 test('v1.6.1.9 release alignment across web, Android and changelog', () => {
-  assert.equal(pkg.version, '1.6.1.9');
-  assert.match(html, /id="app-version-marker">v1\.6\.1\.9</);
-  assert.match(html, /id="about-version-text">v1\.6\.1\.9 \(APK #169\)</);
-  assert.match(appJs, /const displayVer = 'v1\.6\.1\.9';/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.1\.9';/);
-  assert.match(mainActivity, /"1\.6\.1\.9"/);
-  assert.match(mainActivity, /\\"versionCode\\":169/);
-  assert.match(buildGradle, /versionCode 169/);
-  assert.match(buildGradle, /versionName "1\.6\.1\.9"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.1\.9/m);
+  assert.equal(pkg.version, '1.6.1.10');
+  assert.match(html, /id="app-version-marker">v1\.6\.1\.10</);
+  assert.match(html, /id="about-version-text">v1\.6\.1\.10 \(APK #170\)</);
+  assert.match(appJs, /const displayVer = 'v1\.6\.1\.10';/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.1\.10';/);
+  assert.match(mainActivity, /"1\.6\.1\.10"/);
+  assert.match(mainActivity, /\\"versionCode\\":170/);
+  assert.match(buildGradle, /versionCode 170/);
+  assert.match(buildGradle, /versionName "1\.6\.1\.10"/);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.1\.10/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

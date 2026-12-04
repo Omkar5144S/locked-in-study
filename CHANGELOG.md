@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.6.1.10 — Hotfix: Held Lumi Stays Visible & Create a Room Never Silently Fails (2026-12-05)
+
+- **Lumi Pointer-Hold Crash Fix**: Holding or pressing the floating Lumi could emit `pointermove` events with a zero delta time, producing `NaN`/`Infinity` velocities and `translate3d(NaNpx, …)`, which made Android WebView stop painting the mascot. Pointer velocity now uses `dt = Math.max(now - lastMoveTime, 8)` and is clamped to ±2400 px/s, every physics state is passed through `Number.isFinite` guards before a transform is written, and `setPointerCapture` is wrapped in `try/catch` so the mascot stays visible at its current coordinates while held.
+- **Lumi Touch Surface**: `.floating-lumi` and `.floating-lumi-orb` now declare `touch-action: none`, `user-select: none`, `-webkit-user-select: none`, and `overflow: visible`, and the drag state no longer changes the fixed `right`/`bottom` anchor (which could teleport the mascot off-screen mid-drag).
+- **Strict Firebase Payload Sanitizer**: Added `sanitizeFirebasePayload(obj, schema)` (plus `sanitizeProfileSummary`) that recursively strips `undefined`, converts non-finite numbers to `0`, and fills missing strings/arrays/numbers with `""`/`[]`/`0`. It now wraps every Firestore `set()`/`update()`/`add()` payload in `firebase-config.js`, including room creation, room heartbeats, participant presence, `profileSummary`, chat, events, connections, doubts, and shame records, so writes can no longer abort with "First argument contains undefined".
+- **Create a Room Reliability**: The Create Room handler now shows a clear offline toast instead of failing silently, skips stale-directory existence/capacity re-checks for the room it just created, and `isRoomAtCapacity` treats a `participants` map as authoritative (a brand-new room with 0 participants is never blocked and an existing seat can always re-join).
+- **Release Alignment**: Aligned web and Android versions at `1.6.1.10` (`versionCode 170`) and added `tests/v16110-hotfix.test.mjs` covering zero-delta Lumi physics, the payload sanitizer, and the 25-seat room capacity edge cases.
+
+### Post-Release Continuous Improvement
+- Re-test Lumi press, long hold, fast fling, and double-tap orbit on the `iQOO 15` (120 Hz) and `Vivo Y33s` to confirm the mascot never blanks out mid-gesture.
+- Create and join rooms on flaky Wi-Fi / airplane mode to verify the new offline toast and that a queued Firestore write recovers cleanly once connectivity returns.
+- Watch `profileSummary` payloads from mixed-version peers (older clients can still send partial summaries) and confirm the sanitizer's defaults render sensibly in the peer profile sheet.
+
 ## v1.6.1.9 — Stage C: Student Profile, Peer Cards & Seamless In-App APK Updates (2026-12-05)
 
 - **Seamless Streaming APK Updater**: Replaced Android `DownloadManager` with a manual `HttpURLConnection` streaming downloader that follows GitHub's cross-domain `301/302/307/308` redirects up to 5 hops, sends `LOCKED-IN-Android/<version>` and `Accept: application/octet-stream` on every hop, reports throttled `0% → 100%` progress through `window.onNativeUpdateProgress`, and launches the APK through `FileProvider` without ever opening Chrome or an external browser.

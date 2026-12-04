@@ -2,8 +2,23 @@ import { isPermissionDeniedError } from './room-health.js';
 
 export const MAX_ROOM_CAPACITY = 25;
 
-export function isRoomAtCapacity(room, maxCapacity = MAX_ROOM_CAPACITY) {
+/**
+ * A room is full only when its existing participants fill every seat.
+ * - `participants` (when present) is authoritative, so a brand-new room with
+ *   0 participants is never blocked and a peer that already holds a seat can
+ *   always re-join.
+ * - Without a participants map we fall back to the room's declared counts.
+ */
+export function isRoomAtCapacity(room, maxCapacity = MAX_ROOM_CAPACITY, selfPeerId = null) {
   const cap = Math.max(1, Number(room?.maxCapacity || maxCapacity || MAX_ROOM_CAPACITY));
+  const participants = room?.participants && typeof room.participants === 'object'
+    ? room.participants
+    : null;
+  if (participants) {
+    const seats = Object.keys(participants);
+    if (selfPeerId && seats.includes(String(selfPeerId))) return false; // already holds a seat
+    return seats.length >= cap;
+  }
   const count = Math.max(0, parseInt(room?.activeCount ?? room?.participantCount ?? 0, 10) || 0);
   return count >= cap;
 }

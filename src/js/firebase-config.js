@@ -11,6 +11,82 @@ import {
 import { MAX_ROOM_CAPACITY } from './room-join-helpers.js';
 import { buildProfileSummary, normalizeStudentProfile } from './student-profile.js';
 
+/**
+ * v1.6.1.10: strict Firebase payload sanitizer.
+ * Firebase rejects any write whose object graph contains `undefined`
+ * ("First argument contains undefined in property ..."), which silently
+ * aborted room creation and participant presence writes. This recursively
+ * strips undefined values and keeps every value JSON-safe.
+ *
+ * `schema` is optional: when supplied, missing keys are filled with a typed
+ * default ('' for strings, [] for arrays, 0 for numbers, false for booleans,
+ * or a recursively sanitized object) instead of being dropped.
+ */
+export function sanitizeFirebasePayload(value, schema = null) {
+  if (value === undefined || value === null) {
+    return value === null ? null : schemaDefault(schema);
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint') return undefined;
+  if (value instanceof Date) return value;
+  if (Array.isArray(value)) {
+    const list = value
+      .map((item) => sanitizeFirebasePayload(item, Array.isArray(schema) ? schema[0] : null))
+      .filter((item) => item !== undefined);
+    return list;
+  }
+  if (typeof value === 'object') {
+    // Pass through Firebase sentinels (FieldValue.serverTimestamp/increment,
+    // Timestamp, GeoPoint, DocumentReference...) instead of flattening them.
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return value;
+
+    const out = {};
+    const schemaObj = schema && typeof schema === 'object' && !Array.isArray(schema) ? schema : {};
+    for (const [key, raw] of Object.entries(value)) {
+      const childSchema = Object.prototype.hasOwnProperty.call(schemaObj, key) ? schemaObj[key] : null;
+      const clean = sanitizeFirebasePayload(raw, childSchema);
+      if (clean !== undefined) out[key] = clean;
+      else if (childSchema !== null) out[key] = schemaDefault(childSchema);
+    }
+    for (const key of Object.keys(schemaObj)) {
+      if (!Object.prototype.hasOwnProperty.call(out, key)) out[key] = schemaDefault(schemaObj[key]);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+function schemaDefault(schema) {
+  if (schema === undefined || schema === null) return undefined;
+  if (Array.isArray(schema)) return [];
+  if (typeof schema === 'string') return '';
+  if (typeof schema === 'number') return 0;
+  if (typeof schema === 'boolean') return false;
+  if (typeof schema === 'object') return sanitizeFirebasePayload({}, schema);
+  return undefined;
+}
+
+const PROFILE_SUMMARY_SCHEMA = Object.freeze({
+  targetExam: '',
+  institution: '',
+  bio: '',
+  interests: [],
+  hobbies: [],
+  streak: 0,
+  petLabel: ''
+});
+
+/** Always returns a complete profileSummary with concrete Firebase-safe values. */
+export function sanitizeProfileSummary(summary) {
+  return sanitizeFirebasePayload(
+    summary && typeof summary === 'object' && !Array.isArray(summary) ? summary : {},
+    PROFILE_SUMMARY_SCHEMA
+  );
+}
+
+
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0",
   authDomain: "my-study-project-c37cd.firebaseapp.com",
@@ -55,6 +131,11 @@ class FirebaseManager {
     this._authReadyPromise = new Promise((resolve) => {
       this._authReadyResolve = resolve;
     });
+  }
+
+  /** v1.6.1.10: sanitize any object before handing it to Firestore. */
+  sanitizePayload(value, schema = null) {
+    return sanitizeFirebasePayload(value, schema);
   }
 
   getSavedConfig() {
@@ -382,11 +463,11 @@ class FirebaseManager {
     if (this.db) {
       // PRIVACY: email only in private subcollection — NEVER in public doc
       try {
-        await this.db.collection('users').doc(uid).collection('private').doc('info').set({
+        await this.db.collection('users').doc(uid).collection('private').doc('info').set(sanitizeFirebasePayload({
           email: user.email || null,
           emailVerified: !!user.emailVerified,
           lastLogin: window.firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
+        }), { merge: true });
       } catch (e) {
         console.warn('[Firebase] Private info sync failed:', e);
       }
@@ -394,7 +475,7 @@ class FirebaseManager {
       try {
         const userDoc = await this.db.collection('users').doc(uid).get();
         if (!userDoc.exists) {
-          await this.db.collection('users').doc(uid).set({
+          await this.db.collection('users').doc(uid).set(sanitizeFirebasePayload({
             uid,
             displayName: cleanDisplay,
             callSign: cleanCallSign,
@@ -414,15 +495,15 @@ class FirebaseManager {
             createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
             updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
             isAnonymous: false
-          });
+          }));
         } else {
-          await this.db.collection('users').doc(uid).update({
+          await this.db.collection('users').doc(uid).update(sanitizeFirebasePayload({
             isVerified: true,
             isAnonymous: false,
             displayName: cleanDisplay,
             photoURL: (user.photoURL || '').slice(0, 500),
             updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
-          });
+          }));
         }
       } catch (e) {
         console.warn('[Firebase] Public profile sync failed:', e);
@@ -489,10 +570,10 @@ class FirebaseManager {
 
     try {
       const userRef = this.db.collection('users').doc(uid);
-      await userRef.set({
+      await userRef.set(sanitizeFirebasePayload({
         ...fields,
         photoURL: (this.auth.currentUser.photoURL || '').slice(0, 500)
-      }, { merge: true });
+      }), { merge: true });
     } catch (err) {
       console.warn('[Firebase] Cloud profile update failed:', err);
     }
@@ -615,7 +696,7 @@ class FirebaseManager {
         lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
       };
-      await roomRef.set(payload);
+      await roomRef.set(sanitizeFirebasePayload(payload));
       this.knownRooms.add(roomId);
       console.log('[Firebase] Room created in Firestore:', roomId);
       return payload;
@@ -635,7 +716,7 @@ class FirebaseManager {
         lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
       };
-      await roomRef.update(updatePayload);
+      await roomRef.update(sanitizeFirebasePayload(updatePayload));
       this.knownRooms.add(roomId);
       console.log('[Firebase] Existing room refreshed in Firestore:', roomId);
       return { roomId, ...updatePayload };
@@ -663,7 +744,7 @@ class FirebaseManager {
           const defaultTitle = cleanRoom === 'MAIN-STUDY-HALL'
             ? 'Main Study Hall (24/7 Community)'
             : `Study Lounge (${cleanRoom})`;
-          await roomRef.set({
+          await roomRef.set(sanitizeFirebasePayload({
             roomId: cleanRoom,
             title: defaultTitle,
             name: defaultTitle,
@@ -682,19 +763,19 @@ class FirebaseManager {
             createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
             lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),
             updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
-          });
+          }));
           this.knownRooms.add(cleanRoom);
           return;
         }
         this.knownRooms.add(cleanRoom);
       }
 
-      await roomRef.update({
+      await roomRef.update(sanitizeFirebasePayload({
         lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
         activeCount: clampedCount,
         participantCount: clampedCount
-      });
+      }));
       roomHealth.recordSuccess('room-sync');
       return true;
     } catch (e) {
@@ -820,13 +901,13 @@ class FirebaseManager {
     const cleanRoom = normalizeRoomCode(roomId, '');
     if (!cleanRoom) return;
     try {
-      await this.db.collection('rooms').doc(cleanRoom).update({
+      await this.db.collection('rooms').doc(cleanRoom).update(sanitizeFirebasePayload({
         timerEndAt: timerState.timerEndAt || null,
         timerMode: String(timerState.timerMode || 'FOCUS'),
         isRunning: !!timerState.isRunning,
         secondsLeft: Number(timerState.secondsLeft || 0),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
-      });
+      }));
     } catch (e) {
       console.warn('[Firebase] updateRoomTimer error:', e);
     }
@@ -885,11 +966,11 @@ class FirebaseManager {
       joinedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
       lastSeen: window.firebase.firestore.FieldValue.serverTimestamp(),
       lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp(),
-      profileSummary: data.profileSummary || readLocalProfileSummary()
+      profileSummary: sanitizeProfileSummary(data.profileSummary || readLocalProfileSummary())
     };
 
     try {
-      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).set(payload);
+      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).set(sanitizeFirebasePayload(payload));
       roomHealth.recordSuccess('participant-write');
     } catch (e) {
       roomHealth.recordError('participant-write', e);
@@ -902,10 +983,10 @@ class FirebaseManager {
     const cleanRoom = normalizeRoomCode(roomId, '');
     if (!cleanRoom) return;
     try {
-      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update({
+      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update(sanitizeFirebasePayload({
         lastSeen: window.firebase.firestore.FieldValue.serverTimestamp(),
         lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp()
-      });
+      }));
       roomHealth.recordSuccess('participant-write');
       return true;
     } catch (e) {
@@ -920,9 +1001,9 @@ class FirebaseManager {
     const cleanRoom = normalizeRoomCode(roomId, '');
     if (!cleanRoom) return;
     try {
-      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update({
+      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update(sanitizeFirebasePayload({
         nowPlaying: nowPlaying ? String(nowPlaying).slice(0, 80) : ''
-      });
+      }));
       roomHealth.recordSuccess('participant-write');
     } catch (e) {
       roomHealth.recordError('participant-write', e);
@@ -934,15 +1015,17 @@ class FirebaseManager {
     if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
     const cleanRoom = normalizeRoomCode(roomId, '');
     if (!cleanRoom) return;
-    const summary = profileSummary && typeof profileSummary === 'object'
-      ? profileSummary
-      : readLocalProfileSummary();
+    const summary = sanitizeProfileSummary(
+      profileSummary && typeof profileSummary === 'object'
+        ? profileSummary
+        : readLocalProfileSummary()
+    );
     try {
-      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update({
+      await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update(sanitizeFirebasePayload({
         profileSummary: summary,
         lastSeen: window.firebase.firestore.FieldValue.serverTimestamp(),
         lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp()
-      });
+      }));
       roomHealth.recordSuccess('participant-write');
     } catch (e) {
       roomHealth.recordError('participant-write', e);
@@ -958,13 +1041,13 @@ class FirebaseManager {
     if (!cleanText) return;
     const uid = await this.ensureAuth();
     const author = String(senderName || this.currentUser?.callSign || 'Scholar').trim().slice(0, 40);
-    await this.db.collection('rooms').doc(cleanRoom).collection('messages').add({
+    await this.db.collection('rooms').doc(cleanRoom).collection('messages').add(sanitizeFirebasePayload({
       uid,
       senderName: author,
       text: cleanText,
       createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
       clientTs: Date.now()
-    });
+    }));
   }
 
   listenToRoomMessages(roomId, callback) {
@@ -1010,7 +1093,7 @@ class FirebaseManager {
         const { active } = partitionParticipantsByHeartbeat(docs, Date.now(), 120000);
         if (active.length === 0) {
           await roomRef.delete().catch(async () => {
-            await roomRef.update({ activeCount: 0, participantCount: 0 }).catch(() => {});
+            await roomRef.update(sanitizeFirebasePayload({ activeCount: 0, participantCount: 0 })).catch(() => {});
           });
         }
       }
@@ -1069,10 +1152,10 @@ class FirebaseManager {
       await docRef.delete();
     } catch (e) {}
     try {
-      await docRef.set({
+      await docRef.set(sanitizeFirebasePayload({
         ...offerData,
         createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
-      });
+      }));
       roomHealth.recordSuccess('peer-connection');
     } catch (e) {
       roomHealth.recordError('peer-connection', e);
@@ -1084,10 +1167,10 @@ class FirebaseManager {
     const cleanRoom = normalizeRoomCode(roomId, '');
     await this.ensureAuth();
     try {
-      await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).update({
+      await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).update(sanitizeFirebasePayload({
         ...answerData,
         answeredAt: window.firebase.firestore.FieldValue.serverTimestamp()
-      });
+      }));
       roomHealth.recordSuccess('peer-connection');
     } catch (e) {
       roomHealth.recordError('peer-connection', e);
@@ -1128,10 +1211,10 @@ class FirebaseManager {
     try {
       const sub = (type === 'caller') ? 'callerCandidates' : 'calleeCandidates';
       await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId)
-        .collection(sub).add({
+        .collection(sub).add(sanitizeFirebasePayload({
           candidate: candJson,
           createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
-        });
+        }));
     } catch (e) {
       console.warn('[Firebase] addIceCandidate error:', e);
     }
@@ -1199,7 +1282,7 @@ class FirebaseManager {
     try {
       const uid = await this.ensureAuth();
       const { type, senderName, message, targetUserId, ...rest } = event;
-      await this.db.collection('rooms').doc(cleanRoom).collection('events').add({
+      await this.db.collection('rooms').doc(cleanRoom).collection('events').add(sanitizeFirebasePayload({
         type: String(type || 'EVENT').slice(0, 50),
         senderId: uid,
         senderName: String(senderName || localStorage.getItem('lockedin_display_name') || 'Scholar').trim().slice(0, 50) || 'Scholar',
@@ -1207,7 +1290,7 @@ class FirebaseManager {
         payload: rest,
         ...(targetUserId ? { targetUserId: String(targetUserId).slice(0, 128) } : {}),
         timestamp: window.firebase.firestore.FieldValue.serverTimestamp()
-      });
+      }));
     } catch (err) {
       console.warn('[Firebase] Broadcast event cloud fail:', err);
     }
@@ -1270,7 +1353,7 @@ class FirebaseManager {
 
     if ((await this.init()) && this.isConfigured && this.db && this.auth?.currentUser) {
       try {
-        await this.db.collection('wall_of_shame').add({
+        await this.db.collection('wall_of_shame').add(sanitizeFirebasePayload({
           userId: this.auth.currentUser.uid,
           displayName: String(shameRecord.displayName || 'Scholar').slice(0, 50),
           triggerId: String(shameRecord.triggerId || 'DISTRACTION').slice(0, 50),
@@ -1278,7 +1361,7 @@ class FirebaseManager {
           pointsDeducted: Math.max(0, Number(shameRecord.pointsDeducted) || 0),
           roomId: String(shameRecord.roomId || '').slice(0, 100),
           timestamp: window.firebase.firestore.FieldValue.serverTimestamp()
-        });
+        }));
       } catch (err) {
         console.warn('[Firebase] Wall of shame cloud record fail:', err);
       }
@@ -1305,7 +1388,7 @@ class FirebaseManager {
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
     };
 
-    await this.db.collection('doubts').doc(doubtId).set(doubtData);
+    await this.db.collection('doubts').doc(doubtId).set(sanitizeFirebasePayload(doubtData));
     return doubtId;
   }
 
@@ -1356,7 +1439,7 @@ class FirebaseManager {
       isAccepted: false
     };
 
-    await this.db.collection('doubts').doc(doubtId).collection('answers').doc(answerId).set(answerData);
+    await this.db.collection('doubts').doc(doubtId).collection('answers').doc(answerId).set(sanitizeFirebasePayload(answerData));
     return answerId;
   }
 
@@ -1389,16 +1472,16 @@ class FirebaseManager {
 
   async acceptDoubtAnswer(doubtId, answerId, solverUid) {
     await this.ensureAuth();
-    await this.db.collection('doubts').doc(doubtId).update({
+    await this.db.collection('doubts').doc(doubtId).update(sanitizeFirebasePayload({
       status: 'RESOLVED',
       acceptedAnswerId: answerId,
       solverUid: solverUid,
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
-    });
-    await this.db.collection('doubts').doc(doubtId).collection('answers').doc(answerId).update({
+    }));
+    await this.db.collection('doubts').doc(doubtId).collection('answers').doc(answerId).update(sanitizeFirebasePayload({
       isAccepted: true,
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
-    });
+    }));
     return true;
   }
 }

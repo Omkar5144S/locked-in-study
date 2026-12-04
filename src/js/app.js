@@ -27,6 +27,11 @@ import {
   computeFocusEfficiencyPct,
   isNewerVersion
 } from './student-profile.js';
+import {
+  clampLumiVelocity,
+  computeLumiVelocity,
+  sanitizeLumiState
+} from './lumi-physics.js';
 
 // Keep a handle on recurring work so a real page exit cannot leave callbacks running.
 const activeIntervals = new Set();
@@ -55,8 +60,8 @@ window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
 
 // v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
-const APP_VERSION = '1.6.1.9';
-const APP_VERSION_CODE = 169;
+const APP_VERSION = '1.6.1.10';
+const APP_VERSION_CODE = 170;
 const UPDATE_SESSION_KEY = 'lockedin_update_checked_session';
 let pendingUpdateInfo = null;
 let manualUpdateRequested = false;
@@ -1149,11 +1154,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
     // Native bridges may return an object; keep the visible release label canonical.
-    const displayVer = 'v1.6.1.9';
+    const displayVer = 'v1.6.1.10';
     const vMarker = document.getElementById('app-version-marker');
     const vAbout = document.getElementById('about-version-text');
     if (vMarker) vMarker.textContent = displayVer;
-    if (vAbout) vAbout.textContent = 'v1.6.1.9 (APK #169)';
+    if (vAbout) vAbout.textContent = 'v1.6.1.10 (APK #170)';
 
     const quickSubjSel = document.getElementById('quick-start-subject-select');
     const deskSubjSel = document.getElementById('desk-subject-select');
@@ -1577,6 +1582,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const visibility = (hostVisibility === 'private' || !!passcode) ? 'private' : 'public';
       const isPrivateRoom = visibility === 'private';
 
+      // v1.6.1.10: fail loudly instead of silently when there is no network.
+      if (!navigator.onLine) {
+        showToast('📴 You are offline. Connect to the internet to create a study room.', 4800);
+        return;
+      }
+
       // Clean 6-character uppercase code e.g. STUDY-492 OR custom room name
       let cleanId = rawTitle
         ? (window.normalizeRoomCode ? window.normalizeRoomCode(rawTitle, '') : rawTitle.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24))
@@ -1613,10 +1624,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         showToast(`Room ${cleanId} (${visibility}) launched!`);
-        await startStudySession(cleanId, isPrivateRoom, passcode || null);
+        // createdRoom skips the stale-directory capacity/existence re-checks:
+        // we just created this room, so it can never be "full" for its host.
+        await startStudySession(cleanId, isPrivateRoom, passcode || null, { createdRoom: true });
       } catch (err) {
         console.error('[App] Failed to launch host session:', err);
-        showToast('Room creation failed: ' + (err.message || 'Please try again.'), 4000);
+        const offline = !navigator.onLine;
+        showToast(
+          offline
+            ? '📴 Create Room failed: you are offline. Reconnect and try again.'
+            : 'Room creation failed: ' + (err.message || 'Please try again.'),
+          offline ? 5200 : 4000
+        );
       } finally {
         if (window.TriggerEngine) window.TriggerEngine.roomInitializationInProgress = false;
         createHostBtn.disabled = false;
@@ -1697,7 +1716,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       // 4.4 room-code reliability: never silently create a random room from a typed code.
-      if (cleanRoom !== 'MAIN-STUDY-HALL' && window.FirebaseSync) {
+      // v1.6.1.10: a room we just created is already confirmed; don't re-check a stale directory.
+      if (cleanRoom !== 'MAIN-STUDY-HALL' && window.FirebaseSync && !options?.createdRoom) {
         let roomInfo = { exists: false, isPrivate: false };
         try {
           roomInfo = window.FirebaseSync.getRoomInfo
@@ -1723,7 +1743,10 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
         const cachedRoom = activeRoomsCache.find((r) => String(r.roomId || r.id || '').toUpperCase() === cleanRoom);
-        if (!localFallbackRequested && cachedRoom && isRoomAtCapacity(cachedRoom, MAX_ROOM_CAPACITY)) {
+        const selfPeerId = (() => {
+          try { return sessionStorage.getItem('lockedin_tab_peer_id'); } catch (e) { return null; }
+        })();
+        if (!localFallbackRequested && cachedRoom && isRoomAtCapacity(cachedRoom, MAX_ROOM_CAPACITY, selfPeerId)) {
           showToast(`🪑 Room ${cleanRoom} is at full capacity (${MAX_ROOM_CAPACITY}/${MAX_ROOM_CAPACITY} seats).`, 4500);
           return;
         }
@@ -3316,13 +3339,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('btn-check-app-updates')?.addEventListener('click', () => {
       if (!requestNativeUpdateCheck(true)) {
-        showToast('ℹ️ In-app APK updates run inside the Android build. This web build is v1.6.1.9.');
+        showToast('ℹ️ In-app APK updates run inside the Android build. This web build is v1.6.1.10.');
       }
     });
     const nativeVer = native.getNativeAppVersion?.();
     if (nativeVer && nativeVer.versionName) {
       const verEl = document.getElementById('about-version-text');
-      if (verEl) verEl.textContent = `v1.6.1.9 (APK #169)`;
+      if (verEl) verEl.textContent = `v1.6.1.10 (APK #170)`;
     }
 
     const renderAllowlistUI = () => {
@@ -4222,6 +4245,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastEmberTime = 0;
     let activeEmbers = 0;
     let pointerSamples = [];
+    let lastMoveTime = 0;
 
     const getLumiBounds = () => {
       const inRoom = document.body.classList.contains('in-study-room');
@@ -4241,6 +4265,23 @@ document.addEventListener('DOMContentLoaded', () => {
         minTy: Math.min(0, minTy),
         maxTy
       };
+    };
+
+    // v1.6.1.10: never let a non-finite value reach translate3d().
+    const sanitizePhysicsState = () => {
+      const { minTx, maxTx, minTy, maxTy } = getLumiBounds();
+      const safe = sanitizeLumiState(
+        { x: tx, y: ty, vx, vy, scaleX, scaleY, tiltDeg },
+        { minX: minTx, maxX: maxTx, minY: minTy, maxY: maxTy }
+      );
+      tx = safe.x;
+      ty = safe.y;
+      vx = safe.vx;
+      vy = safe.vy;
+      scaleX = safe.scaleX;
+      scaleY = safe.scaleY;
+      tiltDeg = safe.tiltDeg;
+      return safe;
     };
 
     const spawnLumiEmber = (velX, velY) => {
@@ -4269,6 +4310,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const applyLumiTransforms = () => {
+      sanitizePhysicsState();
       lumi.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
       if (lumiOrbBtn) {
         const now = performance.now();
@@ -4277,12 +4319,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const orbitOx = orbiting ? Math.cos(orbitAngle) * 14 : 0;
         const orbitOy = orbiting ? Math.sin(orbitAngle) * 14 : 0;
         const rot = orbiting ? (orbitAngle * 180) / Math.PI : tiltDeg;
-        lumiOrbBtn.style.transform = `translate3d(${orbitOx.toFixed(1)}px, ${orbitOy.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+        lumiOrbBtn.style.transform = `translate3d(${(Number.isFinite(orbitOx) ? orbitOx : 0).toFixed(1)}px, ${(Number.isFinite(orbitOy) ? orbitOy : 0).toFixed(1)}px, 0) rotate(${(Number.isFinite(rot) ? rot : 0).toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
       }
     };
 
     const stepPhysics = (now) => {
-      const dt = lastFrameTime ? Math.min(0.032, (now - lastFrameTime) / 1000) : 0.016;
+      const dt = lastFrameTime ? Math.min(0.032, Math.max(0.008, (now - lastFrameTime) / 1000)) : 0.016;
       lastFrameTime = now;
 
       const orbiting = now < orbitUntil;
@@ -4344,6 +4386,8 @@ document.addEventListener('DOMContentLoaded', () => {
             vx *= Math.pow(0.88, dt * 60);
           }
         }
+
+        sanitizePhysicsState();
 
         const speed = Math.hypot(vx, vy);
         if (speed > 260) {
@@ -4428,8 +4472,11 @@ document.addEventListener('DOMContentLoaded', () => {
       vx = 0;
       vy = 0;
       hasMoved = false;
-      pointerSamples = [{ x: event.clientX, y: event.clientY, t: performance.now() }];
-      lumiOrbBtn.setPointerCapture?.(event.pointerId);
+      lastMoveTime = performance.now();
+      pointerSamples = [{ x: event.clientX, y: event.clientY, t: lastMoveTime }];
+      try { lumiOrbBtn.setPointerCapture(event.pointerId); } catch (e) {}
+      // Keep the mascot visible at its current coordinates while held.
+      applyLumiTransforms();
     });
 
     lumiOrbBtn?.addEventListener('pointermove', (event) => {
@@ -4445,13 +4492,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (pointerSamples.length > 6) pointerSamples.shift();
 
       const prev = pointerSamples[Math.max(0, pointerSamples.length - 2)];
-      const dtSample = Math.max(0.008, (now - prev.t) / 1000);
-      vx = (event.clientX - prev.x) / dtSample;
-      vy = (event.clientY - prev.y) / dtSample;
+      // Zero-delta pointer holds must never divide by zero (NaN/Infinity velocity).
+      const dt = Math.max(now - lastMoveTime, 8);
+      lastMoveTime = now;
+      const velocity = computeLumiVelocity(prev, { x: event.clientX, y: event.clientY }, dt);
+      vx = velocity.vx;
+      vy = velocity.vy;
 
       const { minTx, maxTx, minTy, maxTy } = getLumiBounds();
-      tx = Math.max(minTx, Math.min(maxTx, txStart + dx));
-      ty = Math.max(minTy, Math.min(maxTy, tyStart + dy));
+      const safe = sanitizeLumiState(
+        { x: txStart + dx, y: tyStart + dy, vx, vy, scaleX, scaleY, tiltDeg },
+        { minX: minTx, maxX: maxTx, minY: minTy, maxY: maxTy }
+      );
+      tx = safe.x;
+      ty = safe.y;
+      vx = safe.vx;
+      vy = safe.vy;
 
       if (Math.hypot(vx, vy) > 320) {
         spawnLumiEmber(vx, vy);
@@ -4471,9 +4527,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const recent = pointerSamples.find((s) => now - s.t <= 110) || pointerSamples[0];
         const latest = pointerSamples[pointerSamples.length - 1];
         if (recent && latest && latest.t > recent.t) {
-          const dtFling = Math.max(0.012, (latest.t - recent.t) / 1000);
-          vx = Math.max(-2200, Math.min(2200, (latest.x - recent.x) / dtFling));
-          vy = Math.max(-2200, Math.min(2200, (latest.y - recent.y) / dtFling));
+          const fling = computeLumiVelocity(recent, latest, latest.t - recent.t);
+          vx = Math.max(-2200, Math.min(2200, fling.vx));
+          vy = Math.max(-2200, Math.min(2200, fling.vy));
         }
         ensurePhysicsRunning();
       } else {
@@ -6595,11 +6651,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!window.FirebaseSync?.db || !window.firebase) { showToast('⚠️ Connect online to publish a community deck.'); return; }
       const goalTitle = (document.getElementById('input-subject-goal')?.value || 'Community Deck').trim().slice(0, 40);
       const author = (document.getElementById('input-display-name')?.value || 'Scholar').trim().slice(0, 24);
-      await window.FirebaseSync.db.collection('community_decks').add({
+      const deckPayload = {
         title: `${goalTitle} (${author})`,
         cards,
         createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
-      });
+      };
+      await window.FirebaseSync.db.collection('community_decks').add(
+        window.FirebaseSync.sanitizePayload?.(deckPayload) || deckPayload
+      );
       showToast(`📤 Published "${goalTitle}" (${cards.length} cards) to Community Decks!`);
     } catch (e) {
       showToast('⚠️ Could not publish deck (check sign-in/connection).');
@@ -6649,12 +6708,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!title || !data) { showToast('⚠️ Enter both a title and puzzle data.'); return; }
     try {
       if (window.FirebaseSync?.db && window.firebase) {
-        await window.FirebaseSync.db.collection('community_puzzles').add({
+        const puzzlePayload = {
           type,
           title,
           data,
           createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
-        });
+        };
+        await window.FirebaseSync.db.collection('community_puzzles').add(
+          window.FirebaseSync.sanitizePayload?.(puzzlePayload) || puzzlePayload
+        );
         showToast('🧩 Puzzle submitted to community collection!');
       } else {
         throw new Error('offline');

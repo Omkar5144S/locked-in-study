@@ -9020,6 +9020,9 @@ dialog::backdrop {
   gap: 8px;
   pointer-events: none;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: visible;
   will-change: transform;
 }
 
@@ -9106,6 +9109,7 @@ body.in-study-room #lumi-break-flash-card {
   place-items: center;
   cursor: grab;
   user-select: none;
+  -webkit-user-select: none;
   will-change: transform;
 }
 
@@ -10752,8 +10756,8 @@ body.silent-library-mode #btn-cycle-filter {
   will-change: auto;
 }
 .floating-lumi.is-dragging {
-  right: auto !important;
-  bottom: auto !important;
+  /* Keep the fixed right/bottom anchor while dragging: the JS transform is an
+     offset from that anchor, so moving the anchor would teleport the mascot. */
   transform: translate3d(0, 0, 0);
 }
 .au-room-list,
