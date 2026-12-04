@@ -148,17 +148,7 @@
     renderHomeSubjectBalance();
   }
 
-  const SUBJECT_COLORS = ['#38BDF8', '#34D399', '#FBBF24', '#A855F7', '#F97316', '#94A3B8'];
-  function getSubjectColor(name, idx) {
-    const low = String(name || '').toLowerCase();
-    if (low.includes('phys')) return '#38BDF8';
-    if (low.includes('chem')) return '#34D399';
-    if (low.includes('math')) return '#FBBF24';
-    if (low.includes('bio')) return '#2DD4BF';
-    if (low.includes('code') || low.includes('ip')) return '#C084FC';
-    return SUBJECT_COLORS[idx % SUBJECT_COLORS.length];
-  }
-
+  const SUBJECT_COLORS = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7'];
   function renderHomeSubjectBalance() {
     const box = document.getElementById('home-subject-balance');
     if (!box) return;
@@ -166,24 +156,29 @@
     try {
       subjMap = JSON.parse(localStorage.getItem('lockedin_subject_minutes') || '{}');
     } catch (e) {}
-    const entries = Object.entries(subjMap).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const total = entries.reduce((sum, [, m]) => sum + m, 0);
-    if (!total) {
-      box.innerHTML = '<div class="subject-balance-empty">Subject Balance: Log a focus block to track subject distribution.</div>';
-      return;
-    }
-    const segs = entries.map(([name, m], idx) => {
-      const pct = Math.max(4, Math.round((m / total) * 100));
-      return `<span class="subject-balance-seg" style="width:${pct}%; background:${getSubjectColor(name, idx)};" title="${name}: ${m}m (${Math.round((m / total) * 100)}%)"></span>`;
+    const buckets = { Physics: 0, Chemistry: 0, Maths: 0, 'IP / Other': 0 };
+    Object.entries(subjMap).forEach(([name, rawMins]) => {
+      const mins = Math.max(0, Number(rawMins) || 0);
+      const low = name.toLowerCase();
+      const key = low.includes('phys') ? 'Physics' : low.includes('chem') ? 'Chemistry' : low.includes('math') ? 'Maths' : 'IP / Other';
+      buckets[key] += mins;
+    });
+    const entries = Object.entries(buckets);
+    const total = entries.reduce((sum, [, mins]) => sum + mins, 0);
+    const circumference = 238.76;
+    let offset = 0;
+    const arcs = entries.map(([name, mins], idx) => {
+      const length = total ? circumference * mins / total : 0;
+      const dash = total ? `${length} ${circumference - length}` : '0 238.76';
+      const arc = `<circle class="subject-donut-arc" cx="50" cy="50" r="38" fill="none" stroke="${SUBJECT_COLORS[idx]}" stroke-width="10" stroke-dasharray="${dash}" stroke-dashoffset="${-offset}"/>`;
+      offset += length;
+      return arc;
     }).join('');
-    const labels = entries.slice(0, 3).map(([name, m], idx) => {
-      const pct = Math.round((m / total) * 100);
-      return `<span class="subject-balance-item"><i style="background:${getSubjectColor(name, idx)};"></i>${name} ${pct}%</span>`;
-    }).join(' · ');
-    box.innerHTML = `
-      <div class="subject-balance-bar" aria-label="Subject focus balance">${segs}</div>
-      <div class="subject-balance-legend">${labels}</div>
-    `;
+    const labels = entries.map(([name, mins], idx) => {
+      const pct = total ? Math.round((mins / total) * 100) : 0;
+      return `<span class="subject-balance-item"><i style="background:${SUBJECT_COLORS[idx]};"></i>${name} <b>${total ? `${pct}%` : '—'}</b></span>`;
+    }).join('');
+    box.innerHTML = `<div class="subject-balance-content"><div class="subject-donut-wrap"><svg class="subject-donut" viewBox="0 0 100 100" role="img" aria-label="Subject balance: ${total ? `${total} minutes focused` : 'ready for your first focus block'}"><circle class="subject-donut-track" cx="50" cy="50" r="38" fill="none" stroke-width="10"/>${arcs}</svg><span class="subject-donut-center"><b>${total || '0'}</b><small>mins</small></span></div><div class="subject-balance-copy"><strong>Subject Balance</strong><span>${total ? `${total} focused minutes` : 'Your first block starts your ring'}</span><div class="subject-balance-legend">${labels}</div></div></div>`;
   }
 
   function renderDuelUI() {
@@ -254,6 +249,22 @@
 
     const claimedCount = quests.filter(q => st.claimed[q.id]).length;
     if (summaryEl) summaryEl.textContent = `${claimedCount} / 3`;
+
+    let questProgress = document.getElementById('daily-quest-progress-pills');
+    if (!questProgress) {
+      questProgress = document.createElement('div');
+      questProgress.id = 'daily-quest-progress-pills';
+      questProgress.className = 'daily-quest-progress-pills';
+      listEl.parentElement?.insertBefore(questProgress, listEl);
+    }
+    questProgress.innerHTML = quests.map((q, idx) => {
+      const ratio = Math.min(100, Math.round((q.progress / q.target) * 100));
+      return `<button type="button" class="quest-progress-pill quest-progress-${idx}${q.progress >= q.target ? ' is-complete' : ''}" aria-label="${q.title}: ${q.progress} of ${q.target}; open quest" data-quest="${q.id}"><span><i style="width:${ratio}%"></i></span><small>${q.title}</small></button>`;
+    }).join('');
+    questProgress.querySelectorAll('.quest-progress-pill').forEach((pill) => pill.addEventListener('click', () => {
+      const row = listEl.querySelectorAll('.daily-quest-row')[quests.findIndex(q => q.id === pill.dataset.quest)];
+      row?.click();
+    }));
 
     listEl.innerHTML = '';
     quests.forEach((q) => {

@@ -440,6 +440,7 @@ import {
     if (testTimerId) { clearInterval(testTimerId); testTimerId = null; }
     if (!activeTest || activeTest.submitted) return;
     activeTest.submitted = true;
+    window.dispatchEvent(new CustomEvent('lockedin:minitest-complete'));
 
     const submitBtn = document.getElementById('btn-submit-custom-test');
     if (submitBtn) submitBtn.disabled = true;

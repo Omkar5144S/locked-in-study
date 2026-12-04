@@ -425,7 +425,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.1");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.6");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -433,7 +433,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.5.1\",\"versionCode\":151,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.5.6\",\"versionCode\":156,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 
@@ -598,10 +598,15 @@ public class MainActivity extends Activity {
                         Uri.parse("package:" + getPackageName()));
             } else if ("device_admin".equals(target)) {
                 ComponentName admin = new ComponentName(MainActivity.this, FocusDeviceAdminReceiver.class);
-                intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
-                intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin);
-                intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                        "Optional anti-uninstall lock during active focus sessions. Automatically relaxes when your timer stops.");
+                DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+                if (dpm != null && dpm.isAdminActive(admin)) {
+                    intent = new Intent("android.settings.DEVICE_ADMIN_SETTINGS");
+                } else {
+                    intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+                    intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin);
+                    intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                            "Optional anti-uninstall lock during active focus sessions. Automatically relaxes when your timer stops.");
+                }
             } else if ("private_dns".equals(target)) {
                 intent = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
             } else if ("notifications".equals(target)) {

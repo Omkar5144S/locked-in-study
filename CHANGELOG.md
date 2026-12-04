@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.6 — Alive & Colorful Student Experience (2026-12-04)
+
+- Add Lumi, an animated inline SVG focus companion that breathes while idle, brightens during focus, and celebrates focus blocks and mini-test completion.
+- Add a coral-amber study streak pill to the header and a three-card Home discovery strip for YouTube Study Mode, Allowed Study Apps, and Live Study Squad.
+- Replace the Home subject balance bar with a four-color SVG donut and add interactive segmented progress pills for the daily focus quests.
+- Remove unused native allowlist and notification settings listeners. When Device Admin is already active, explain that it automatically unlocks at the end of a focus session; the native handler can also open Android Device Admin settings.
+- Align web and Android versions at `1.5.6` (`versionCode 156`).
+
 ## v1.5.5 — True Accessibility Sync & Student-Friendly Native UX (2026-12-04)
 
 - Fix `FocusAccessibilityService.isServiceEnabled()` to check `AccessibilityManager.getEnabledAccessibilityServiceList()` and both full and short component-name formats in `ENABLED_ACCESSIBILITY_SERVICES`.

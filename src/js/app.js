@@ -624,7 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.5');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.6');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -2635,6 +2635,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     document.getElementById('btn-enable-device-admin')?.addEventListener('click', () => {
+      if (native.getNativePermissionStatuses?.()?.deviceAdmin) {
+        showToast('🔒 Anti-Uninstall Lock is active during focus and unlocks automatically when the session ends.');
+        return;
+      }
       if (!native.openNativeSystemSettings?.('device_admin')) {
         showToast('ℹ️ Anti-Uninstall Lock runs inside the Android APK.');
       }
@@ -2765,13 +2769,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       native.openAppPicker();
     });
-    document.getElementById('btn-sync-allowlist')?.addEventListener('click', () => {
-      if (!native.isAndroid() && !window.AndroidFocusBridge) {
-        showToast('ℹ️ Native allowlist sync runs inside the Android APK.');
-        return;
-      }
-      native.syncAllowlist();
-    });
     document.getElementById('btn-grant-notif')?.addEventListener('click', async () => {
       if (typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function') {
         try {
@@ -2781,9 +2778,6 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         native.openAndroidPermissions('notifications');
       }
-    });
-    document.getElementById('btn-open-notif-settings')?.addEventListener('click', () => {
-      native.openAndroidPermissions('notifications');
     });
 
     if (addPkgBtn && customInput) {
@@ -3389,7 +3383,69 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     localStorage.setItem('lockedin_last_study_date', today);
     streakBadge.innerHTML = `${window.iconSvg ? window.iconSvg('flame') : ''} ${streak} ${streak === 1 ? 'Day' : 'Days'}`;
+    const homeStreakCount = document.getElementById('home-streak-count');
+    if (homeStreakCount) homeStreakCount.textContent = String(streak);
   }
+
+  const homeYoutubeCard = document.getElementById('home-youtube-card');
+  const homeAppLockCard = document.getElementById('home-app-lock-card');
+  const homeSquadCard = document.getElementById('home-squad-card');
+  const openFocusGuardSettings = (targetId) => {
+    document.getElementById('btn-open-settings')?.click();
+    const accordion = document.getElementById('focus-guard-settings-section');
+    if (accordion) accordion.open = true;
+    setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+  };
+  homeYoutubeCard?.addEventListener('click', () => {
+    openFocusGuardSettings('yt-study-only-toggle');
+    document.getElementById('yt-study-only-toggle')?.click();
+  });
+  homeAppLockCard?.addEventListener('click', () => openFocusGuardSettings('native-allowlist-presets'));
+  homeSquadCard?.addEventListener('click', () => {
+    const createBtn = document.getElementById('btn-create-host-room');
+    createBtn?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    createBtn?.click();
+  });
+  const updateHomeShieldCards = () => {
+    const native = window.LockedInNative;
+    const ytStatus = document.getElementById('home-youtube-status');
+    const lockStatus = document.getElementById('home-app-lock-status');
+    const ytEnabled = !!(native?.getShieldPrefs?.()?.youtubeStudyOnly || document.getElementById('yt-study-only-toggle')?.checked);
+    const nativeStatus = native?.getNativePermissionStatuses?.();
+    const shortsOn = !!document.getElementById('yt-block-shorts-toggle')?.checked;
+    const ytActive = !!nativeStatus?.accessibility && (ytEnabled || shortsOn);
+    const appLockActive = !!nativeStatus?.usageAccess && !!native?.isGuardEnabled?.();
+    if (ytStatus) ytStatus.textContent = ytActive ? 'Active' : 'Turn On';
+    if (lockStatus) lockStatus.textContent = appLockActive ? 'Distractions blocked in focus' : 'Set allowed study apps';
+    homeYoutubeCard?.classList.toggle('is-active', ytActive);
+    homeAppLockCard?.classList.toggle('is-active', appLockActive);
+  };
+  updateHomeShieldCards();
+  window.addEventListener('lockedin:native-sync', updateHomeShieldCards);
+  document.getElementById('yt-study-only-toggle')?.addEventListener('change', updateHomeShieldCards);
+  document.getElementById('yt-block-shorts-toggle')?.addEventListener('change', updateHomeShieldCards);
+
+  const lumi = document.getElementById('lumi-companion');
+  const lumiStatus = document.getElementById('lumi-status');
+  let wasFocusing = false;
+  let celebrateUntil = 0;
+  let lastShieldCardRefresh = 0;
+  const celebrateLumi = () => { celebrateUntil = Date.now() + 2400; };
+  window.addEventListener('lockedin:minitest-complete', celebrateLumi);
+  window.setInterval(() => {
+    if (!lumi) return;
+    const timer = window.StudyTimer;
+    const focusing = !!(timer?.isRunning && String(timer.mode).toUpperCase() === 'FOCUS');
+    if (wasFocusing && !focusing && String(timer?.mode).toUpperCase() === 'BREAK') celebrateLumi();
+    wasFocusing = focusing;
+    const state = Date.now() < celebrateUntil ? 'celebrate' : focusing ? 'focus' : 'idle';
+    lumi.dataset.state = state;
+    if (lumiStatus) lumiStatus.textContent = state === 'celebrate' ? 'Brilliant work! ✨' : state === 'focus' ? 'You’re in the zone' : 'Ready when you are';
+    if (Date.now() - lastShieldCardRefresh > 3500) {
+      updateHomeShieldCards();
+      lastShieldCardRefresh = Date.now();
+    }
+  }, 700);
 
   // 15. Tab-Switch Blocker Toggle in Dock
   const tabBlockerBtn = document.getElementById('toggle-tab-blocker-btn');
