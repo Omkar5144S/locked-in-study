@@ -9,6 +9,13 @@
 - `npm test` — Run Node test suite (`tests/*.test.mjs`).
 - `npm run build` — Build production bundle to `dist/`.
 
+## Release Workflow
+
+### Post-Release Continuous Improvement Rule (Mandatory for All Agents)
+At the end of every release or feature commit, include a brief **"Next-Release Recommendations"** section in your final response (do NOT modify extra files outside the current release scope):
+1. List 2–3 specific, high-impact improvements, edge-case fixes, or performance wins spotted in the files you just inspected or touched (with exact file paths and line numbers).
+2. Classify each item as **Code-Verifiable** (agent can implement and unit-test autonomously) or **Device-Verification Needed** (requires live testing across the iQOO 15 and Vivo Y33s).
+
 ## Product Roadmap (`v1.5.x → v2.0.0`)
 
 All future sessions must respect the active milestone:
