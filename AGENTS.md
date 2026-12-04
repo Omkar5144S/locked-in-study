@@ -21,11 +21,11 @@
 - `src/js/webrtc-room.js` — room and WebRTC behavior.
 - `android-twa/` — native Android WebView shell serving bundled `dist/` locally via `WebViewAssetLoader`.
 
-## Product Roadmap (`v1.5.0 → v2.0.0`)
+## Product Roadmap (`v1.5.x → v2.0.0`)
 
 All future sessions must respect the active milestone:
 
-- **`v1.5.0` *(Current)***: Class 11 JEE Complete + True Native Offline-First APK (Physics, Chemistry, Maths formula vault, desk pin, `+4/-1` timed mini-tests, auto-mistake loop, YouTube study player, Public/Private rooms, Vlog Privacy mask, `9:16` Focus Receipt, native local-bundle Android app).
+- **`v1.5.x` iterative polish ladder**: Stay on `v1.5.2` → `v1.5.9` (and `v1.5.9.1+` if needed) until all Class 11 JEE tools, two-person room connections, audio player, and mobile UI polish are 100% verified. Start `v1.6.0` (Class 12 JEE) only after that verification is complete. Keep the UI focused strictly on core student utility; do not add niche creator or vlogging toggles to the main interface.
 - **`v1.6.0`**: Class 12 JEE Complete (Physics, Chemistry, Maths).
 - **`v1.7.0`**: Class 11 & 12 NEET Complete (Botany & Zoology NCERT recall drills, diagram/formula cards, 720-mark timed mock runner).
 - **`v1.8.0`**: Commerce & Humanities Streams (Accountancy, Economics, Business Studies, History, Political Science, custom user templates).

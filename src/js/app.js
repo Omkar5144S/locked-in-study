@@ -624,7 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '5.0.0');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.2');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -1211,7 +1211,6 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('lobby-view')?.classList.add('hidden');
       document.getElementById('study-room-view')?.classList.remove('hidden');
       if (roomHealthPill) roomHealthPill.classList.remove('hidden');
-      if (typeof applyVlogPrivacyUI === 'function') applyVlogPrivacyUI();
       if (typeof window.renderDeskPinnedFormulas === 'function') window.renderDeskPinnedFormulas();
     } catch (err) {
       console.error('[App] Room initialization failed safely:', err);
@@ -1759,48 +1758,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 4. Vlog / Screen-Record Privacy Mask + Room Code & Invite Link Actions
-  let isVlogPrivacyActive = localStorage.getItem('lockedin_vlog_privacy') === '1';
-
-  function applyVlogPrivacyUI() {
-    document.body.classList.toggle('vlog-privacy-active', isVlogPrivacyActive);
-    document.querySelectorAll('.vlog-privacy-btn').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(isVlogPrivacyActive));
-    });
-    const realCode = window.WebRTCRoom?.roomId || '';
-    const desktopCodeEl = document.getElementById('active-room-code-text');
-    const mobileCodeEl = document.getElementById('mobile-room-code-text');
-    const roomBadgeEl = document.getElementById('room-id-badge');
-    if (desktopCodeEl && realCode) {
-      desktopCodeEl.textContent = isVlogPrivacyActive ? '••••••' : realCode;
-    }
-    if (mobileCodeEl && realCode) {
-      mobileCodeEl.textContent = isVlogPrivacyActive ? '••••••' : realCode;
-    }
-    if (roomBadgeEl && realCode) {
-      roomBadgeEl.textContent = isVlogPrivacyActive ? 'Room: ••••••' : `Room: ${realCode}`;
-    }
-  }
-
-  function toggleVlogPrivacy() {
-    isVlogPrivacyActive = !isVlogPrivacyActive;
-    try { localStorage.setItem('lockedin_vlog_privacy', isVlogPrivacyActive ? '1' : '0'); } catch (e) {}
-    applyVlogPrivacyUI();
-    showToast(
-      isVlogPrivacyActive
-        ? 'Vlog Privacy ON — room code & account details masked'
-        : 'Vlog Privacy OFF — room code visible',
-      2600
-    );
-  }
-
-  document.getElementById('btn-vlog-privacy')?.addEventListener('click', toggleVlogPrivacy);
-  document.getElementById('btn-mobile-vlog-privacy')?.addEventListener('click', toggleVlogPrivacy);
-  document.getElementById('btn-menu-vlog-privacy')?.addEventListener('click', () => {
-    toggleVlogPrivacy();
-    document.getElementById('mobile-menu-drawer')?.classList.add('hidden');
-  });
-  applyVlogPrivacyUI();
+  // 4. Room Code & Invite Link Actions
 
   // Phase 7: Desk Formula Pin Mini-Card Renderer
   let deskPinCollapsed = false;
@@ -1859,22 +1817,16 @@ document.addEventListener('DOMContentLoaded', () => {
   renderDeskPinnedFormulas();
 
   const btnCopyRoomCode = document.getElementById('btn-copy-room-code');
-  const btnMobCopyCode = document.getElementById('btn-mobile-copy-code');
   if (btnCopyRoomCode) {
     btnCopyRoomCode.addEventListener('click', () => {
       const code = window.WebRTCRoom.roomId || 'MAIN-STUDY-HALL';
       navigator.clipboard.writeText(code).then(() => {
-        showToast(isVlogPrivacyActive ? 'Room Code copied safely (hidden for Vlog Privacy)' : 'Room Code copied: ' + code);
+        showToast('Room Code copied: ' + code);
       }).catch(() => {
-        if (isVlogPrivacyActive) {
-          showToast('Clipboard blocked — disable Vlog Privacy briefly to view code.', 3200);
-        } else {
-          showCopyModal(code, 'Copy Room Code');
-        }
+        showCopyModal(code, 'Copy Room Code');
       });
     });
   }
-  btnMobCopyCode?.addEventListener('click', () => btnCopyRoomCode?.click());
 
   const btnCopyRoomLink = document.getElementById('btn-copy-room-link');
   const btnMobCopyLink = document.getElementById('btn-mobile-copy-link');
@@ -1884,7 +1836,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const code = window.WebRTCRoom.roomId || 'MAIN-STUDY-HALL';
       const inviteUrl = `https://omkar5144s.github.io/locked-in-study/?room=${encodeURIComponent(code)}`;
 
-      if (!isVlogPrivacyActive && navigator.share) {
+      if (navigator.share) {
         try {
           await navigator.share({
             title: 'LOCKED-IN Study Room',
@@ -1898,13 +1850,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       navigator.clipboard.writeText(inviteUrl).then(() => {
-        showToast(isVlogPrivacyActive ? 'Invite Link copied safely (hidden for Vlog Privacy)' : 'Invite Link copied!');
+        showToast('Invite Link copied!');
       }).catch(() => {
-        if (isVlogPrivacyActive) {
-          showToast('Clipboard blocked — disable Vlog Privacy briefly to view link.', 3200);
-        } else {
-          showCopyModal(inviteUrl, 'Copy Invite Link');
-        }
+        showCopyModal(inviteUrl, 'Copy Invite Link');
       });
     });
   }
@@ -1925,13 +1873,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       navigator.clipboard.writeText(inviteUrl).then(() => {
-        showToast(isVlogPrivacyActive ? 'Invite Link copied safely (hidden for Vlog Privacy)' : 'Invite Link copied!');
+        showToast('Invite Link copied!');
       }).catch(() => {
-        if (isVlogPrivacyActive) {
-          showToast('Clipboard blocked — disable Vlog Privacy briefly to view link.', 3200);
-        } else {
-          showCopyModal(inviteUrl, 'Copy Invite Link');
-        }
+        showCopyModal(inviteUrl, 'Copy Invite Link');
       });
     });
   }

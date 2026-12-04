@@ -467,9 +467,6 @@ class WebRTCRoomManager {
     const codeText = document.getElementById('active-room-code-text');
     if (codeText) codeText.textContent = this.roomId;
 
-    const mobCodeText = document.getElementById('mobile-room-code-text');
-    if (mobCodeText) mobCodeText.textContent = this.roomId;
-
     const shareBar = document.getElementById('room-code-share-bar');
     if (shareBar) shareBar.classList.remove('hidden');
 

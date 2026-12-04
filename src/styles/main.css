@@ -5647,8 +5647,8 @@ button:active:not(:disabled),
     align-items: center;
     justify-content: flex-end;
     gap: 4px;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
     min-width: 0;
   }
   .mobile-room-topbar-actions .mod-btn {
@@ -5660,11 +5660,10 @@ button:active:not(:disabled),
     flex: 0 0 auto;
   }
   .mobile-room-topbar {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-  .mobile-room-code-badge {
-    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 6px;
+    white-space: nowrap;
   }
   .mobile-room-topbar-actions .mod-btn svg {
     width: 14px;
@@ -6944,8 +6943,7 @@ body.battery-saver button:active:not(:disabled) {
 
 .mobile-menu-item[data-target="btn-open-shortcuts"] .li-icon,
 #btn-google-auth .li-icon,
-#btn-copy-room-code .li-icon,
-#btn-mobile-copy-code .li-icon {
+#btn-copy-room-code .li-icon {
   background: rgba(56, 189, 248, 0.14);
   color: #38BDF8;
   padding: 5px;
@@ -7946,7 +7944,7 @@ body.page-hidden .pet-speech-bubble {
 }
 
 /* =========================================================
-   VLOG & LAUNCH POLISH + PHASE 7 (FORMULA DESK PIN)
+   LAUNCH POLISH + PHASE 7 (FORMULA DESK PIN)
    ========================================================= */
 .room-visibility-toggle {
   display: grid;
@@ -7996,21 +7994,6 @@ body.page-hidden .pet-speech-bubble {
   background: rgba(244, 63, 94, 0.14);
   color: #fb7185;
   border: 1px solid rgba(244, 63, 94, 0.35);
-}
-
-/* Vlog / Screen-Record Privacy Mask */
-body.vlog-privacy-active #user-profile-chip .user-callsign,
-body.vlog-privacy-active #user-profile-chip .user-avatar-initial,
-body.vlog-privacy-active #study-watermark-overlay {
-  filter: blur(6px);
-  user-select: none;
-  pointer-events: none;
-}
-
-.vlog-privacy-btn[aria-pressed="true"] {
-  background: rgba(245, 158, 11, 0.18) !important;
-  color: #fbbf24 !important;
-  border-color: rgba(245, 158, 11, 0.45) !important;
 }
 
 /* 9:16 Aesthetic Focus Receipt Card */

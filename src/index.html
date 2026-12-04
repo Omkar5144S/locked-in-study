@@ -150,7 +150,6 @@
     <symbol id="icon-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
     <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
     <symbol id="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
-    <symbol id="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></symbol>
     <symbol id="icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
     <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
     <symbol id="icon-message-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
@@ -199,9 +198,6 @@
         </button>
         <button type="button" id="btn-toggle-study-ghost" class="btn-share-action study-ghost-toggle-btn" title="Pair with a simulated top-grinder study partner when studying solo">
           <span><svg class="li-icon" aria-hidden="true"><use href="#icon-users"/></svg> + Add Study Ghost</span>
-        </button>
-        <button type="button" id="btn-vlog-privacy" class="btn-share-action vlog-privacy-btn" title="Vlog / Screen-Record Privacy Mask (hides room code &amp; account info)" aria-pressed="false">
-          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-eye-off"/></svg> Vlog Privacy</span>
         </button>
       </div>
 
@@ -300,7 +296,6 @@
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shortcuts"><svg class="li-icon" aria-hidden="true"><use href="#icon-keyboard"/></svg> Shortcuts</button>
       <button type="button" id="btn-mobile-tour" class="btn-icon-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Quick Tour</button>
       <button type="button" id="btn-mobile-focus-guard" class="btn-icon-label"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard</button>
-      <button type="button" id="btn-menu-vlog-privacy" class="btn-icon-label vlog-privacy-btn" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-eye-off"/></svg> Vlog Privacy</button>
       <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings"><svg class="li-icon" aria-hidden="true"><use href="#icon-settings"/></svg> Settings</button>
     </div>
   </div>
@@ -559,7 +554,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.5.1</span>
+        <span id="app-version-marker">v1.5.2</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -569,15 +564,12 @@
        2. STUDY ROOM VIEW (8-TILE VIDEO GRID)
        ========================================================= -->
   <main id="study-room-view" class="study-room-view hidden">
-    <!-- Dedicated Mobile Room Info & Copy Bar (Always visible & untruncated on phones) -->
+    <!-- Dedicated single-row mobile room action bar -->
     <div id="mobile-room-topbar" class="mobile-room-topbar">
-      <span class="mobile-room-code-badge"><svg class="li-icon" aria-hidden="true"><use href="#icon-key"/></svg> <strong id="mobile-room-code-text">STUDY-492</strong></span>
       <div class="mobile-room-topbar-actions">
         <span id="mobile-room-count-pill" class="chip-badge live-active-badge" style="padding:2px 7px; font-size:0.72rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> 1</span>
-        <button type="button" id="btn-mobile-copy-code" class="mod-btn" title="Copy room code"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Code</button>
         <button type="button" id="btn-mobile-copy-link" class="mod-btn" title="Copy invite link"><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Share</button>
         <button type="button" id="btn-mobile-study-ghost" class="mod-btn study-ghost-toggle-btn" title="Pair with a Study Ghost">+ Ghost</button>
-        <button type="button" id="btn-mobile-vlog-privacy" class="mod-btn vlog-privacy-btn" title="Vlog / Screen-Record Privacy Mask" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-eye-off"/></svg> Vlog</button>
       </div>
     </div>
 
@@ -1214,7 +1206,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.1</span> · Built <span id="about-build-date">2026-12-04</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.2</span> · Built <span id="about-build-date">2026-12-04</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>

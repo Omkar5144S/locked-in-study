@@ -1,10 +1,18 @@
 # Changelog
 
+## v1.5.2 — Cleaner student UI and v1.5.x polish gate (2026-12-04)
+
+- Remove the Vlog Privacy masking mode and its controls; room codes and invite sharing now follow one standard copy/share flow.
+- Keep the mobile room actions on one row with the live count, Share, and Study Ghost controls.
+- Preserve Public/Private room visibility and the `9:16` Focus Receipt.
+- Set the roadmap gate to require full verification of Class 11 JEE tools, two-person room connections, the audio player, and mobile UI polish before starting Class 12 JEE in `v1.6.0`.
+- Align web and Android versions at `1.5.2` (`versionCode 152`).
+
 ## v1.5.1 — Cloud connection and mobile layout fixes (2026-12-04)
 
 - Clear stale Firestore rules warnings after a successful cloud sync and label a healthy connection **Online**.
 - Make the cloud access warning compact and collapsible, with retry and rules links.
-- Wrap the mobile room actions so the Vlog control remains visible on narrow screens.
+- Wrap the mobile room actions to keep controls visible on narrow screens.
 - Put the local Study Pet sprite and level badge in a centered row with dedicated spacing.
 - Replace the outlined install-help disclosure in the home banner with plain help text.
 - Align Android and web versions at `1.5.1` (`versionCode 151`).
