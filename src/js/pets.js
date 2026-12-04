@@ -315,6 +315,22 @@ export function renderDeskPet() {
     petHud.title = `${meta.name} • ${evo.badge} (${Math.floor(evo.mins / 60)}h ${evo.mins % 60}m focused)`;
   }
 
+  // 2b. Sync prominent Study Pet Card beside the Focus Ring (#room-focus-pet-card)
+  const roomPetCard = document.getElementById('room-focus-pet-card');
+  if (roomPetCard) {
+    const iconEl = document.getElementById('room-focus-pet-icon');
+    const nameEl = document.getElementById('room-focus-pet-name');
+    const levelEl = document.getElementById('room-focus-pet-level');
+    if (iconEl) iconEl.innerHTML = getPetSvg(meta.id, { size: 24, withHeadphones: isStudying, tier: evo.tier });
+    if (nameEl) nameEl.textContent = meta.name;
+    if (levelEl) levelEl.textContent = evo.badge;
+    roomPetCard.title = `${meta.name} • ${evo.badge} (${Math.floor(evo.mins / 60)}h ${evo.mins % 60}m focused)`;
+    if (roomPetCard.dataset.tapBound !== '1') {
+      roomPetCard.dataset.tapBound = '1';
+      roomPetCard.addEventListener('click', () => triggerPetTapReaction());
+    }
+  }
+
   // 3. Update Recap badge if present
   const recapPet = document.getElementById('recap-pet-badge');
   if (recapPet) {

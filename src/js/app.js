@@ -14,7 +14,9 @@ import {
   normalizeRoomVisibility,
   filterDirectoryRooms,
   canDirectJoinRoom,
-  validatePrivateRoomCodeEntry
+  validatePrivateRoomCodeEntry,
+  MAX_ROOM_CAPACITY,
+  isRoomAtCapacity
 } from './room-join-helpers.js';
 
 // Keep a handle on recurring work so a real page exit cannot leave callbacks running.
@@ -680,11 +682,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
     // Native bridges may return an object; keep the visible release label canonical.
-    const displayVer = 'v1.6.1.7';
+    const displayVer = 'v1.6.1.8';
     const vMarker = document.getElementById('app-version-marker');
     const vAbout = document.getElementById('about-version-text');
     if (vMarker) vMarker.textContent = displayVer;
-    if (vAbout) vAbout.textContent = 'v1.6.1.7 (APK #167)';
+    if (vAbout) vAbout.textContent = 'v1.6.1.8 (APK #168)';
 
     const quickSubjSel = document.getElementById('quick-start-subject-select');
     const deskSubjSel = document.getElementById('desk-subject-select');
@@ -948,6 +950,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const privateBadgeHtml = isPrivateRoom
         ? `<span class="au-private-badge"><svg class="li-icon" aria-hidden="true"><use href="#icon-lock"/></svg> Private</span>`
         : '';
+      const roomCap = Math.max(1, Number(room.maxCapacity || MAX_ROOM_CAPACITY));
+      const roomFull = isRoomAtCapacity(room, roomCap);
 
       card.innerHTML = `
         <div class="au-room-left">
@@ -958,18 +962,22 @@ document.addEventListener('DOMContentLoaded', () => {
               ${privateBadgeHtml}
               <span class="au-tag-chip">${safeTag}</span>
               <span class="au-timer-chip">${safeTimer}</span>
-              <span class="au-timer-chip" style="color:#10b981; border-color:rgba(16,185,129,0.4);"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> ${count} Active</span>
+              <span class="au-timer-chip" style="color:${roomFull ? '#f87171' : '#10b981'}; border-color:${roomFull ? 'rgba(248,113,113,0.4)' : 'rgba(16,185,129,0.4)'};"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> ${count}/${roomCap} Seats</span>
             </div>
           </div>
         </div>
         <div class="au-room-right">
-          <button type="button" class="au-join-btn">${isPrivateRoom ? 'UNLOCK' : 'JOIN'}</button>
+          <button type="button" class="au-join-btn"${roomFull ? ' disabled aria-disabled="true"' : ''}>${roomFull ? 'FULL' : (isPrivateRoom ? 'UNLOCK' : 'JOIN')}</button>
         </div>
       `;
 
       const joinBtn = card.querySelector('.au-join-btn');
       if (joinBtn) {
         joinBtn.addEventListener('click', () => {
+          if (roomFull) {
+            showToast(`Room is full (${roomCap}/${roomCap} seats) — try another room or host a new one!`, 3600);
+            return;
+          }
           if (canDirectJoinRoom(room)) {
             startStudySession(rId, false, null);
           } else {
@@ -1245,6 +1253,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (!localFallbackRequested && !roomInfo.exists) {
           showToast(`🚫 No room found for code ${cleanRoom}. Check the code or create a room.`, 5200);
+          return;
+        }
+        const cachedRoom = activeRoomsCache.find((r) => String(r.roomId || r.id || '').toUpperCase() === cleanRoom);
+        if (!localFallbackRequested && cachedRoom && isRoomAtCapacity(cachedRoom, MAX_ROOM_CAPACITY)) {
+          showToast(`🪑 Room ${cleanRoom} is at full capacity (${MAX_ROOM_CAPACITY}/${MAX_ROOM_CAPACITY} seats).`, 4500);
           return;
         }
         if (!localFallbackRequested && (roomInfo.isPrivate || isPrivate) && roomInfo.hasPasscodeHash) {
@@ -2842,7 +2855,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nativeVer = native.getNativeAppVersion?.();
     if (nativeVer && nativeVer.versionName) {
       const verEl = document.getElementById('about-version-text');
-      if (verEl) verEl.textContent = `v1.6.1.7 (APK #167)`;
+      if (verEl) verEl.textContent = `v1.6.1.8 (APK #168)`;
     }
 
     const renderAllowlistUI = () => {
@@ -3708,71 +3721,307 @@ document.addEventListener('DOMContentLoaded', () => {
   let breakFlashIndex = 0;
 
   let lumiJustDragged = false;
+  let triggerLumiOrbit = () => {};
+  let pokeLumiMood = () => {};
   if (lumi) {
     let dragStartX = 0;
     let dragStartY = 0;
-    let leftStart = 0;
-    let topStart = 0;
+    let txStart = 0;
+    let tyStart = 0;
     let hasMoved = false;
+    let isDragging = false;
+    let lastTapTime = 0;
 
-    const resetLumiPosition = () => {
-      lumi.style.removeProperty('top');
-      lumi.style.removeProperty('left');
-      lumi.style.removeProperty('right');
-      lumi.style.removeProperty('bottom');
-      lumi.classList.remove('is-dragging');
-    };
+    // 2D Physics state (offset relative to fixed lower-right anchor)
+    let tx = 0;
+    let ty = 0;
+    let vx = 0;
+    let vy = 0;
+    let scaleX = 1;
+    let scaleY = 1;
+    let tiltDeg = 0;
+    let orbitUntil = 0;
+    let orbitAngle = 0;
+    let pokeTimer = null;
+    let rafId = null;
+    let lastFrameTime = 0;
+    let lastEmberTime = 0;
+    let activeEmbers = 0;
+    let pointerSamples = [];
 
     const getLumiBounds = () => {
       const inRoom = document.body.classList.contains('in-study-room');
       const dock = inRoom ? document.querySelector('.timer-dock') : null;
       const dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
-      const maxBottomOffset = inRoom ? Math.max(96, window.innerHeight - dockTop + 10) : 12;
-      const minX = 8;
-      const maxX = Math.max(minX, window.innerWidth - lumi.offsetWidth - 8);
-      const minY = inRoom ? 64 : 12;
-      const maxY = Math.max(minY, window.innerHeight - lumi.offsetHeight - maxBottomOffset);
-      return { minX, maxX, minY, maxY };
+      const baseRight = 16;
+      const baseBottom = inRoom ? Math.max(96, window.innerHeight - dockTop + 10) : 86;
+      const w = lumi.offsetWidth || 64;
+      const h = lumi.offsetHeight || 64;
+      const minTx = -(window.innerWidth - w - baseRight - 8);
+      const maxTx = baseRight - 8;
+      const minTy = -(window.innerHeight - h - baseBottom - (inRoom ? 60 : 12));
+      const maxTy = Math.max(0, baseBottom - (inRoom ? 92 : 18));
+      return {
+        minTx: Math.min(0, minTx),
+        maxTx: Math.max(0, maxTx),
+        minTy: Math.min(0, minTy),
+        maxTy
+      };
+    };
+
+    const spawnLumiEmber = (velX, velY) => {
+      if (activeEmbers >= 22 || !lumiOrbBtn) return;
+      const now = performance.now();
+      if (now - lastEmberTime < 34) return;
+      lastEmberTime = now;
+
+      const rect = lumiOrbBtn.getBoundingClientRect();
+      const ember = document.createElement('span');
+      ember.className = 'lumi-ember-particle';
+      const jitterX = (Math.random() - 0.5) * 18;
+      const jitterY = (Math.random() - 0.5) * 18;
+      ember.style.left = `${rect.left + rect.width * 0.5 + jitterX - 4}px`;
+      ember.style.top = `${rect.top + rect.height * 0.5 + jitterY - 4}px`;
+      const driftX = Math.max(-42, Math.min(42, -velX * 0.03 + (Math.random() - 0.5) * 20));
+      const driftY = Math.max(-42, Math.min(42, -velY * 0.03 - 12));
+      ember.style.setProperty('--ember-dx', `${driftX.toFixed(1)}px`);
+      ember.style.setProperty('--ember-dy', `${driftY.toFixed(1)}px`);
+      document.body.appendChild(ember);
+      activeEmbers++;
+      setTimeout(() => {
+        ember.remove();
+        activeEmbers = Math.max(0, activeEmbers - 1);
+      }, 450);
+    };
+
+    const applyLumiTransforms = () => {
+      lumi.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+      if (lumiOrbBtn) {
+        const now = performance.now();
+        const orbiting = now < orbitUntil;
+        lumi.classList.toggle('is-orbiting', orbiting);
+        const orbitOx = orbiting ? Math.cos(orbitAngle) * 14 : 0;
+        const orbitOy = orbiting ? Math.sin(orbitAngle) * 14 : 0;
+        const rot = orbiting ? (orbitAngle * 180) / Math.PI : tiltDeg;
+        lumiOrbBtn.style.transform = `translate3d(${orbitOx.toFixed(1)}px, ${orbitOy.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+      }
+    };
+
+    const stepPhysics = (now) => {
+      const dt = lastFrameTime ? Math.min(0.032, (now - lastFrameTime) / 1000) : 0.016;
+      lastFrameTime = now;
+
+      const orbiting = now < orbitUntil;
+      if (orbiting) {
+        orbitAngle += dt * 11.5;
+        spawnLumiEmber(Math.cos(orbitAngle) * 380, Math.sin(orbitAngle) * 380);
+      }
+
+      if (!isDragging) {
+        const { minTx, maxTx, minTy, maxTy } = getLumiBounds();
+        const gravity = 260;
+        const drag = Math.pow(0.985, dt * 60);
+
+        vy += gravity * dt;
+        vx *= drag;
+        vy *= drag;
+
+        tx += vx * dt;
+        ty += vy * dt;
+
+        // Screen-edge collision bounce with squash-and-stretch deformation
+        if (tx <= minTx) {
+          tx = minTx;
+          if (vx < -40) {
+            vx = -vx * 0.72;
+            scaleX = 0.74;
+            scaleY = 1.28;
+          } else {
+            vx = 0;
+          }
+        } else if (tx >= maxTx) {
+          tx = maxTx;
+          if (vx > 40) {
+            vx = -vx * 0.72;
+            scaleX = 0.74;
+            scaleY = 1.28;
+          } else {
+            vx = 0;
+          }
+        }
+
+        if (ty <= minTy) {
+          ty = minTy;
+          if (vy < -40) {
+            vy = -vy * 0.72;
+            scaleX = 1.28;
+            scaleY = 0.74;
+          } else {
+            vy = 0;
+          }
+        } else if (ty >= maxTy) {
+          ty = maxTy;
+          if (vy > 65) {
+            vy = -vy * 0.68;
+            scaleX = 1.26;
+            scaleY = 0.76;
+          } else {
+            vy = 0;
+            vx *= Math.pow(0.88, dt * 60);
+          }
+        }
+
+        const speed = Math.hypot(vx, vy);
+        if (speed > 260) {
+          spawnLumiEmber(vx, vy);
+        }
+      }
+
+      // Spring squash/stretch and velocity-aligned tilt back smoothly
+      const spring = 1 - Math.pow(0.76, dt * 60);
+      scaleX += (1 - scaleX) * spring;
+      scaleY += (1 - scaleY) * spring;
+      const targetTilt = isDragging ? Math.max(-26, Math.min(26, vx * 0.02)) : Math.max(-28, Math.min(28, vx * 0.024));
+      tiltDeg += (targetTilt - tiltDeg) * spring;
+
+      applyLumiTransforms();
+
+      const settled = !isDragging
+        && !orbiting
+        && Math.hypot(vx, vy) < 4
+        && Math.abs(scaleX - 1) < 0.008
+        && Math.abs(scaleY - 1) < 0.008
+        && Math.abs(tiltDeg) < 0.3;
+
+      if (settled) {
+        vx = 0;
+        vy = 0;
+        scaleX = 1;
+        scaleY = 1;
+        tiltDeg = 0;
+        applyLumiTransforms();
+        rafId = null;
+        lastFrameTime = 0;
+        return;
+      }
+
+      rafId = requestAnimationFrame(stepPhysics);
+    };
+
+    const ensurePhysicsRunning = () => {
+      if (!rafId) {
+        lastFrameTime = 0;
+        rafId = requestAnimationFrame(stepPhysics);
+      }
+    };
+
+    pokeLumiMood = () => {
+      lumi.dataset.mood = 'poked';
+      scaleX = 1.22;
+      scaleY = 0.8;
+      ensurePhysicsRunning();
+      if (pokeTimer) clearTimeout(pokeTimer);
+      pokeTimer = setTimeout(() => {
+        delete lumi.dataset.mood;
+      }, 650);
+    };
+
+    triggerLumiOrbit = (durationMs = 1150) => {
+      orbitUntil = performance.now() + durationMs;
+      orbitAngle = 0;
+      ensurePhysicsRunning();
+    };
+
+    const resetLumiPosition = () => {
+      tx = 0;
+      ty = 0;
+      vx = 0;
+      vy = 0;
+      scaleX = 1;
+      scaleY = 1;
+      tiltDeg = 0;
+      lumi.classList.remove('is-dragging');
+      applyLumiTransforms();
     };
 
     lumiOrbBtn?.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
+      isDragging = true;
       dragStartX = event.clientX;
       dragStartY = event.clientY;
-      const rect = lumi.getBoundingClientRect();
-      leftStart = rect.left;
-      topStart = rect.top;
+      txStart = tx;
+      tyStart = ty;
+      vx = 0;
+      vy = 0;
       hasMoved = false;
+      pointerSamples = [{ x: event.clientX, y: event.clientY, t: performance.now() }];
       lumiOrbBtn.setPointerCapture?.(event.pointerId);
     });
+
     lumiOrbBtn?.addEventListener('pointermove', (event) => {
-      if (!lumiOrbBtn.hasPointerCapture?.(event.pointerId)) return;
+      if (!isDragging || !lumiOrbBtn.hasPointerCapture?.(event.pointerId)) return;
       const dx = event.clientX - dragStartX;
       const dy = event.clientY - dragStartY;
       if (!hasMoved && Math.hypot(dx, dy) < 6) return;
       hasMoved = true;
       lumi.classList.add('is-dragging');
-      const { minX, maxX, minY, maxY } = getLumiBounds();
-      const nextLeft = Math.max(minX, Math.min(maxX, leftStart + dx));
-      const nextTop = Math.max(minY, Math.min(maxY, topStart + dy));
-      lumi.style.left = `${nextLeft}px`;
-      lumi.style.top = `${nextTop}px`;
-      lumi.style.right = 'auto';
-      lumi.style.bottom = 'auto';
+
+      const now = performance.now();
+      pointerSamples.push({ x: event.clientX, y: event.clientY, t: now });
+      if (pointerSamples.length > 6) pointerSamples.shift();
+
+      const prev = pointerSamples[Math.max(0, pointerSamples.length - 2)];
+      const dtSample = Math.max(0.008, (now - prev.t) / 1000);
+      vx = (event.clientX - prev.x) / dtSample;
+      vy = (event.clientY - prev.y) / dtSample;
+
+      const { minTx, maxTx, minTy, maxTy } = getLumiBounds();
+      tx = Math.max(minTx, Math.min(maxTx, txStart + dx));
+      ty = Math.max(minTy, Math.min(maxTy, tyStart + dy));
+
+      if (Math.hypot(vx, vy) > 320) {
+        spawnLumiEmber(vx, vy);
+      }
+      ensurePhysicsRunning();
     });
+
     const endLumiDrag = (event) => {
+      if (!isDragging) return;
+      isDragging = false;
+      lumi.classList.remove('is-dragging');
+
       if (hasMoved) {
         lumiJustDragged = true;
         setTimeout(() => { lumiJustDragged = false; }, 60);
+        const now = performance.now();
+        const recent = pointerSamples.find((s) => now - s.t <= 110) || pointerSamples[0];
+        const latest = pointerSamples[pointerSamples.length - 1];
+        if (recent && latest && latest.t > recent.t) {
+          const dtFling = Math.max(0.012, (latest.t - recent.t) / 1000);
+          vx = Math.max(-2200, Math.min(2200, (latest.x - recent.x) / dtFling));
+          vy = Math.max(-2200, Math.min(2200, (latest.y - recent.y) / dtFling));
+        }
+        ensurePhysicsRunning();
+      } else {
+        const now = performance.now();
+        if (now - lastTapTime < 320) {
+          lastTapTime = 0;
+          triggerLumiOrbit(1150);
+        } else {
+          lastTapTime = now;
+          pokeLumiMood();
+        }
       }
       hasMoved = false;
-      lumi.classList.remove('is-dragging');
+      pointerSamples = [];
       if (event?.pointerId != null && lumiOrbBtn?.hasPointerCapture?.(event.pointerId)) {
         try { lumiOrbBtn.releasePointerCapture(event.pointerId); } catch (e) {}
       }
     };
+
     lumiOrbBtn?.addEventListener('pointerup', endLumiDrag);
     lumiOrbBtn?.addEventListener('pointercancel', endLumiDrag);
+
     let wasInRoom = document.body.classList.contains('in-study-room');
     new MutationObserver(() => {
       const nowInRoom = document.body.classList.contains('in-study-room');
@@ -4029,7 +4278,10 @@ document.addEventListener('DOMContentLoaded', () => {
   btnLumiFlashSkip?.addEventListener('click', hideLumiBubble);
   btnLumiFlashDone?.addEventListener('click', hideLumiBubble);
 
-  const celebrateLumi = () => { celebrateUntil = Date.now() + 2400; };
+  const celebrateLumi = () => {
+    celebrateUntil = Date.now() + 2400;
+    triggerLumiOrbit(1250);
+  };
   window.addEventListener('lockedin:minitest-complete', celebrateLumi);
   window.addEventListener('lockedin:break-start', () => {
     celebrateLumi();

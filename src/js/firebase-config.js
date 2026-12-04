@@ -8,6 +8,7 @@ import {
   partitionParticipantsByHeartbeat,
   roomHealth
 } from './room-health.js';
+import { MAX_ROOM_CAPACITY } from './room-join-helpers.js';
 
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0",
@@ -591,6 +592,7 @@ class FirebaseManager {
         hostId: hostUid,
         activeCount: 1,
         participantCount: 1,
+        maxCapacity: MAX_ROOM_CAPACITY,
         timerState,
         visibility,
         isPrivate,
@@ -610,8 +612,9 @@ class FirebaseManager {
         name: title,
         sector,
         timerState,
-        activeCount: Math.min(100, Math.max(1, prevCount)),
-        participantCount: Math.min(100, Math.max(1, prevCount)),
+        activeCount: Math.min(MAX_ROOM_CAPACITY, Math.max(1, prevCount)),
+        participantCount: Math.min(MAX_ROOM_CAPACITY, Math.max(1, prevCount)),
+        maxCapacity: MAX_ROOM_CAPACITY,
         visibility,
         isPrivate,
         passcodeHash,
@@ -633,7 +636,7 @@ class FirebaseManager {
 
     try {
       const uid = await this.ensureAuth();
-      const clampedCount = Math.min(100, Math.max(0, Number(activeCount) || 0));
+      const clampedCount = Math.min(MAX_ROOM_CAPACITY, Math.max(0, Number(activeCount) || 0));
       const roomRef = this.db.collection('rooms').doc(cleanRoom);
 
       if (!this.knownRooms.has(cleanRoom)) {
@@ -655,6 +658,7 @@ class FirebaseManager {
             hostId: uid,
             activeCount: Math.max(1, clampedCount),
             participantCount: Math.max(1, clampedCount),
+            maxCapacity: MAX_ROOM_CAPACITY,
             timerState: {
               mode: 'POMODORO',
               duration: 1500,

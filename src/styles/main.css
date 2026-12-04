@@ -9094,17 +9094,19 @@ body.in-study-room #lumi-break-flash-card {
 .floating-lumi-orb {
   pointer-events: auto;
   touch-action: none;
-  width: 62px;
-  height: 62px;
-  padding: 4px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 190, 92, 0.34);
-  background: radial-gradient(circle at 50% 35%, rgba(255, 180, 74, 0.26), rgba(17, 21, 30, 0.92) 72%);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 159, 67, 0.24);
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
   display: grid;
   place-items: center;
   cursor: grab;
   user-select: none;
+  will-change: transform;
 }
 
 .floating-lumi.is-dragging .floating-lumi-orb {
@@ -9112,21 +9114,25 @@ body.in-study-room #lumi-break-flash-card {
 }
 
 .floating-lumi-orb .lumi-svg {
-  width: 50px;
-  height: 50px;
+  width: 62px;
+  height: 62px;
+  overflow: visible;
+  filter: drop-shadow(0 6px 14px rgba(255, 107, 43, 0.55)) drop-shadow(0 0 20px rgba(225, 29, 72, 0.32));
+  transition: filter 220ms ease, transform 180ms ease;
 }
 
 .floating-lumi[data-state="focus"] .floating-lumi-orb {
-  border-color: rgba(255, 138, 60, 0.65);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 26px rgba(255, 122, 47, 0.46);
+  border: none;
+  box-shadow: none;
 }
 
 .floating-lumi[data-state="focus"] .floating-lumi-orb .lumi-svg {
   animation: none;
+  filter: drop-shadow(0 6px 18px rgba(255, 138, 60, 0.72)) drop-shadow(0 0 28px rgba(255, 107, 43, 0.5));
 }
 
 .floating-lumi[data-state="focus"] .lumi-aura {
-  opacity: 0.72;
+  opacity: 0.78;
   animation: lumi-focus-glow 1.4s ease-in-out infinite;
 }
 
@@ -9135,8 +9141,12 @@ body.in-study-room #lumi-break-flash-card {
 }
 
 .floating-lumi[data-state="celebrate"] .floating-lumi-orb {
-  border-color: rgba(253, 224, 71, 0.85);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 32px rgba(250, 204, 21, 0.62);
+  border: none;
+  box-shadow: none;
+}
+
+.floating-lumi[data-state="celebrate"] .floating-lumi-orb .lumi-svg {
+  filter: drop-shadow(0 6px 20px rgba(253, 224, 71, 0.8)) drop-shadow(0 0 32px rgba(255, 122, 47, 0.65));
 }
 
 .floating-lumi[data-state="celebrate"] .lumi-flame {
@@ -9144,7 +9154,7 @@ body.in-study-room #lumi-break-flash-card {
 }
 
 .floating-lumi[data-state="celebrate"] .lumi-aura {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .lumi-bubble {
@@ -11026,6 +11036,120 @@ body { background-color:#090B10; }
 #admin-studio-modal .settings-accordion,#admin-studio-modal #settings-about-box {background:#111520!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:16px!important;box-shadow:none!important;margin:0 0 12px!important;overflow:hidden;}
 #admin-studio-modal .settings-accordion summary {background:#111520!important;color:#f4f5fb;padding:16px!important;}
 #admin-studio-modal .settings-accordion-body {background:#111520!important;padding:0 16px 16px!important;}
+
+/* v1.6.1.8: Borderless Fireball Lumi, Ember Trail, Study Pet Room Card & Silent Library Grace Suppression */
+.floating-lumi {
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+  contain: layout style;
+}
+.floating-lumi .floating-lumi-orb {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.in-study-room .floating-lumi-orb {
+  width: 52px;
+  height: 52px;
+}
+body.in-study-room .floating-lumi-orb .lumi-svg {
+  width: 50px;
+  height: 50px;
+}
+.floating-lumi[data-mood="poked"] .lumi-eye {
+  transform: scaleY(0.32);
+  transform-origin: center;
+}
+.floating-lumi.is-orbiting .lumi-svg {
+  filter: drop-shadow(0 0 22px rgba(253, 224, 71, 0.85)) drop-shadow(0 0 34px rgba(255, 107, 43, 0.65));
+}
+.lumi-ember-particle {
+  position: fixed;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 9099;
+  background: radial-gradient(circle, #fff8c9 0%, #ff9f43 52%, rgba(225, 29, 72, 0) 100%);
+  box-shadow: 0 0 10px rgba(255, 140, 56, 0.72);
+  will-change: transform, opacity;
+  animation: lumi-ember-fade 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes lumi-ember-fade {
+  0% { opacity: 0.92; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(var(--ember-dx, 0px), var(--ember-dy, -18px), 0) scale(0.15); }
+}
+
+/* Prominent Study Pet right beside Focus Ring & Avatar Card */
+.room-focus-pet-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px 6px 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  background: rgba(17, 21, 32, 0.88);
+  color: var(--text-primary);
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  transition: transform 160ms var(--spring-curve), border-color 180ms ease;
+}
+.room-focus-pet-card:active {
+  transform: scale(0.95);
+}
+.room-focus-pet-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14);
+}
+.room-focus-pet-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.room-focus-pet-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #fef3c7;
+  white-space: nowrap;
+}
+.room-focus-pet-level {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+#local-avatar-card .desk-pet-row {
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: rgba(17, 21, 32, 0.72);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  width: auto;
+  max-width: calc(100% - 24px);
+}
+#local-avatar-card #study-pet-hud {
+  position: static !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: none !important;
+}
+
+/* Suppress oversized orange camera-grace banner in Silent Library mode */
+body.silent-library-mode #grace-warning-banner {
+  display: none !important;
+}
 #admin-studio-modal .settings-accordion-body label {padding:12px 0!important;border-top:1px solid rgba(255,255,255,.07)!important;}
 #admin-studio-modal .settings-accordion-body label strong {font-size:.9rem!important;color:#f4f5fb;}
 #admin-studio-modal .settings-accordion-body label div div {font-size:.78rem!important;line-height:1.4;color:#9ba3b5!important;margin-top:3px;}

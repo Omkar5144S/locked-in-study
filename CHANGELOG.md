@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.1.8 — Borderless Physics-Enabled Fireball Mascot & Visible In-Room Study Pet (2026-12-05)
+
+- **Borderless Swept-Flame Lumi**: Replaced the circular container around `.floating-lumi-orb` with a borderless, free-floating spiky fireball silhouette with swept-back flame wisps, warm amber-orange-crimson gradients, glowing ember drop-shadow, expressive eyes, and glowing ember trail particles.
+- **2D Physics Engine**: Added a `requestAnimationFrame` 2D physics loop (`vx`, `vy`, air drag, gentle gravity, screen-edge bounce with squash-and-stretch deformation, velocity-aligned tilt, poke mood reaction, and double-tap / focus-milestone orbital revolution spin) without page scroll jitter.
+- **Prominent In-Room Study Pet & 25-Seat Cap**: Surfaced the active Study Pet (`#room-focus-pet-card` + `.desk-pet-row`) right beside the focus ring inside `#study-room-view`, suppressed the oversized orange camera-grace banner in Desk / Silent Library mode, and set `MAX_ROOM_CAPACITY = 25` seats for responsive study rooms.
+- **Fallback App-Icon Coverage & Release Alignment**: Added unit tests verifying invalid/unavailable package names fall back to styled initials in `MainActivity.java` and `src/js/calendar-wellbeing.js`, and aligned web and Android versions at `1.6.1.8` (`versionCode 168`).
+
+### Post-Release Continuous Improvement
+- Fine-tune fireball fling restitution, ember particle density, and orbital spin timing on 120 Hz Android displays (`iQOO 15` and `Vivo Y33s`).
+- Verify `#room-focus-pet-card` alignment beside the focus ring across compact 320px–420px study room viewports.
+- Monitor 25-seat room capacity indicators and full-room toast messaging during peak evening study sessions.
+
 ## v1.6.1.7 — Obsidian Native UI & Android App Icons (2026-12-05)
 
 - **Three-Anchor Header**: Replace the crowded top bar with a profile and streak pill, centered LOCKED-IN brand with sync status, and a single settings gear while preserving existing action IDs.

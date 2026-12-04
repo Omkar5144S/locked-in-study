@@ -1,5 +1,13 @@
 import { isPermissionDeniedError } from './room-health.js';
 
+export const MAX_ROOM_CAPACITY = 25;
+
+export function isRoomAtCapacity(room, maxCapacity = MAX_ROOM_CAPACITY) {
+  const cap = Math.max(1, Number(room?.maxCapacity || maxCapacity || MAX_ROOM_CAPACITY));
+  const count = Math.max(0, parseInt(room?.activeCount ?? room?.participantCount ?? 0, 10) || 0);
+  return count >= cap;
+}
+
 export async function joinWithLocalFallback(joinCloud, joinLocal, isOffline = false) {
   try {
     return await joinCloud();

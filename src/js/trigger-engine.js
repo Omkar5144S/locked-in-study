@@ -241,13 +241,16 @@ class TriggerEngine {
     this.aiDetectionInterval = setInterval(() => {
       if (document.hidden || !this.isFocusActive()) return;
 
+      const isSilentOrDeskMode = document.body.classList.contains('silent-library-mode')
+        || (!window.WebRTCRoom?.isCamOn && !window.WebRTCRoom?.localCamStream);
+
       // Dynamically locate whichever element currently holds the camera stream
       const camEl = (localVideoEl && localVideoEl.srcObject)
         ? localVideoEl
         : (screenVideoEl && screenVideoEl.srcObject && !window.WebRTCRoom?.isDualFeedActive ? screenVideoEl : document.getElementById('local-cam-video') || document.getElementById('local-screen-video'));
 
-      // 1. Camera turned off check
-      if (camEl && camEl.srcObject) {
+      // 1. Camera turned off check (suppressed in Desk / Silent Library mode)
+      if (!isSilentOrDeskMode && camEl && camEl.srcObject) {
         const videoTrack = camEl.srcObject.getVideoTracks()[0];
         if (!videoTrack || !videoTrack.enabled || videoTrack.readyState === 'ended') {
           this.triggerCandidate('CAM_OFF_MID_SESSION', 'Camera feed was turned off during focus session!');
@@ -494,6 +497,21 @@ class TriggerEngine {
 
   triggerCandidate(triggerId, reasonText) {
     if (!this.isFocusActive()) return;
+    const cameraOnlyTriggers = new Set([
+      'CAM_OFF_MID_SESSION',
+      'FACE_MISSING',
+      'FACE_TOO_FAR',
+      'FACE_HALF_HIDDEN',
+      'MULTIPLE_FACES_CHATTING',
+      'SECOND_PHONE_DETECTED'
+    ]);
+    const isSilentOrDeskMode = document.body.classList.contains('silent-library-mode')
+      || (!window.WebRTCRoom?.isCamOn && !window.WebRTCRoom?.localCamStream);
+    if (isSilentOrDeskMode && cameraOnlyTriggers.has(triggerId)) {
+      const banner = document.getElementById('grace-warning-banner');
+      if (banner) banner.classList.add('hidden');
+      return;
+    }
     if (this.currentGraceTimer) return; // Already in grace countdown
 
     this.activeGraceTrigger = { id: triggerId, reason: reasonText };
