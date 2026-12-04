@@ -388,6 +388,13 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.resumeTimers();
             webView.onResume();
+            webView.post(() -> {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "window.dispatchEvent(new Event('lockedin:native-sync'));",
+                            null);
+                }
+            });
         }
         if (oauthPopupWebView != null) oauthPopupWebView.onResume();
     }

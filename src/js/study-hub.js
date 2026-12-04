@@ -894,9 +894,9 @@ import {
           return;
         }
         box.innerHTML = list.map((s) => `
-          <span class="chip-badge" style="display:inline-flex; align-items:center; gap:6px; padding:4px 8px;">
+          <span class="yt-channel-chip">
             ${esc(s)}
-            <button type="button" class="settings-del-subj" data-subj="${esc(s)}" aria-label="Remove ${esc(s)}" style="background:none; border:none; color:inherit; cursor:pointer; padding:0; font-size:0.8rem;">&times;</button>
+            <button type="button" class="settings-del-subj yt-channel-chip-rm" data-subj="${esc(s)}" aria-label="Remove ${esc(s)}">&times;</button>
           </span>
         `).join('');
         box.querySelectorAll('.settings-del-subj').forEach((btn) => {

@@ -5,9 +5,11 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -290,14 +292,52 @@ public class FocusAccessibilityService extends AccessibilityService {
     }
 
     public static boolean isServiceEnabled(Context ctx) {
+        if (ctx == null) return false;
+        ComponentName expectedComp = new ComponentName(ctx, FocusAccessibilityService.class);
         try {
-            String expected = new ComponentName(ctx, FocusAccessibilityService.class).flattenToString();
-            String enabled = Settings.Secure.getString(ctx.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            AccessibilityManager am = (AccessibilityManager) ctx.getSystemService(Context.ACCESSIBILITY_SERVICE);
+            if (am != null) {
+                List<AccessibilityServiceInfo> enabledList =
+                        am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
+                if (enabledList != null) {
+                    for (AccessibilityServiceInfo info : enabledList) {
+                        if (info == null) continue;
+                        if (info.getResolveInfo() != null && info.getResolveInfo().serviceInfo != null) {
+                            ServiceInfo si = info.getResolveInfo().serviceInfo;
+                            if (ctx.getPackageName().equals(si.packageName)
+                                    && FocusAccessibilityService.class.getName().equals(si.name)) {
+                                return true;
+                            }
+                        }
+                        String infoId = info.getId();
+                        if (!TextUtils.isEmpty(infoId)) {
+                            ComponentName idComp = ComponentName.unflattenFromString(infoId.trim());
+                            if (expectedComp.equals(idComp)) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+
+        try {
+            String expectedFull = expectedComp.flattenToString();
+            String expectedShort = expectedComp.flattenToShortString();
+            String enabled = Settings.Secure.getString(
+                    ctx.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
             if (TextUtils.isEmpty(enabled)) return false;
             TextUtils.SimpleStringSplitter splitter = new TextUtils.SimpleStringSplitter(':');
             splitter.setString(enabled);
             while (splitter.hasNext()) {
-                if (expected.equalsIgnoreCase(splitter.next())) return true;
+                String entry = splitter.next().trim();
+                if (entry.isEmpty()) continue;
+                ComponentName parsed = ComponentName.unflattenFromString(entry);
+                if (expectedComp.equals(parsed)
+                        || expectedFull.equalsIgnoreCase(entry)
+                        || expectedShort.equalsIgnoreCase(entry)) {
+                    return true;
+                }
             }
         } catch (Exception ignored) {}
         return false;

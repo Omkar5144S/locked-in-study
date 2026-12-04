@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.5 — True Accessibility Sync & Student-Friendly Native UX (2026-12-04)
+
+- Fix `FocusAccessibilityService.isServiceEnabled()` to check `AccessibilityManager.getEnabledAccessibilityServiceList()` and both full and short component-name formats in `ENABLED_ACCESSIBILITY_SERVICES`.
+- Dispatch `lockedin:native-sync` from `MainActivity.onResume()` into the WebView so Focus Guard and YouTube Shield statuses auto-refresh immediately upon returning from Android Settings.
+- Simplify Focus Guard into student-friendly guard cards (`App Usage Guard`, `Focus Overlay`, `Background Protection`, `Notifications`, `YouTube Shorts Shield`) with green `Active` badges or a single `Turn On` button, remove developer notes, and replace manual sync clutter with a compact header refresh icon.
+- Unify `Allowed Study Apps` and `Study Profile & Subjects` chips with the `.yt-channel-chip` / `.yt-channels-cloud` pill style and add an automated duplicate-ID regression test for `src/index.html`.
+- Align web and Android versions at `1.5.5` (`versionCode 155`).
+
 ## v1.5.4 — Lively UI & Settings Polish (2026-12-04)
 
 - Replace rotated Study Tube live-stream IDs with embeddable YouTube study playlists/videos and automatic preset fallback on embed errors.

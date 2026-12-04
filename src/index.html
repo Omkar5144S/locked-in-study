@@ -1030,7 +1030,10 @@
             <div id="fg-shields-progress-card" class="fg-shields-progress-card">
               <div class="fg-shields-progress-top">
                 <span id="fg-shields-count-text" class="fg-shields-count-text">2 / 4 Shields Active</span>
-                <span id="fg-shields-pct-badge" class="fg-shields-pct-badge">50%</span>
+                <div style="display:inline-flex; align-items:center; gap:6px;">
+                  <span id="fg-shields-pct-badge" class="fg-shields-pct-badge">50%</span>
+                  <button type="button" id="btn-sync-native-status" class="fg-refresh-icon-btn" title="Refresh guard status" aria-label="Refresh guard status"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg></button>
+                </div>
               </div>
               <div class="fg-shields-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2" aria-labelledby="fg-shields-count-text">
                 <div id="fg-shields-progress-fill" class="fg-shields-progress-fill" style="width:50%;"></div>
@@ -1038,48 +1041,50 @@
             </div>
             <div id="focus-guard-android-card" style="background:rgba(59,130,246,0.07); border:1px solid rgba(59,130,246,0.26); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard (Android)</strong>
-                <input type="checkbox" id="native-guard-toggle" class="toggle-switch" aria-label="Enable Android Focus Guard">
+                <strong style="font-size:0.88rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Focus Guard</strong>
+                <input type="checkbox" id="native-guard-toggle" class="toggle-switch" aria-label="Enable Focus Guard">
               </div>
-              <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">We can detect which app you opened, not what's inside it. Allow apps you use for studying.</p>
-              <div style="display:flex; flex-direction:column; gap:6px; font-size:0.78rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span>1. Usage Access <span id="perm-usage-status" class="fg-perm-badge fg-perm-required">Required</span></span>
-                  <button type="button" id="btn-grant-usage" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Grant Usage Access</button>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span>2. Display over apps <span id="perm-overlay-status" class="fg-perm-badge fg-perm-required">Required</span></span>
-                  <button type="button" id="btn-grant-overlay" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Grant Overlay</button>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span>3. Battery Shield <span id="perm-battery-status" class="fg-perm-badge fg-perm-required">Required</span></span>
-                  <button type="button" id="btn-grant-battery" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Keep Alive in Background / Battery</button>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span>4. Notifications <span id="perm-notif-status" class="fg-perm-badge fg-perm-required">Required</span></span>
-                  <div style="display:flex; gap:6px;">
-                    <button type="button" id="btn-grant-notif" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">Allow Notifications</button>
-                    <button type="button" id="btn-open-notif-settings" class="mod-btn" style="padding:4px 8px; font-size:0.74rem;">App Settings</button>
+              <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">Keeps distracting apps blocked during focus while your study apps stay open.</p>
+              <div class="fg-guard-cards">
+                <div class="fg-guard-card">
+                  <div class="fg-guard-info">
+                    <span class="fg-guard-title">App Usage Guard</span>
+                    <span id="perm-usage-status" class="fg-perm-badge fg-perm-required">Required</span>
                   </div>
+                  <button type="button" id="btn-grant-usage" class="btn-primary-action fg-turn-on-btn">Turn On</button>
                 </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:2px;">
-                  <small id="fg-perm-honesty-note" style="font-size:0.7rem; color:var(--text-muted);">Real permission status syncs from the Android APK (cannot be queried on desktop web).</small>
-                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" id="btn-run-native-setup" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Run Setup Guide</button>
-                    <button type="button" id="btn-sync-native-status" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Refresh Status</button>
+                <div class="fg-guard-card">
+                  <div class="fg-guard-info">
+                    <span class="fg-guard-title">Focus Overlay</span>
+                    <span id="perm-overlay-status" class="fg-perm-badge fg-perm-required">Required</span>
                   </div>
+                  <button type="button" id="btn-grant-overlay" class="btn-primary-action fg-turn-on-btn">Turn On</button>
+                </div>
+                <div class="fg-guard-card">
+                  <div class="fg-guard-info">
+                    <span class="fg-guard-title">Background Protection</span>
+                    <span id="perm-battery-status" class="fg-perm-badge fg-perm-required">Required</span>
+                  </div>
+                  <button type="button" id="btn-grant-battery" class="btn-primary-action fg-turn-on-btn">Turn On</button>
+                </div>
+                <div class="fg-guard-card">
+                  <div class="fg-guard-info">
+                    <span class="fg-guard-title">Notifications</span>
+                    <span id="perm-notif-status" class="fg-perm-badge fg-perm-required">Required</span>
+                  </div>
+                  <button type="button" id="btn-grant-notif" class="btn-primary-action fg-turn-on-btn">Turn On</button>
+                </div>
+                <div style="display:flex; justify-content:flex-end; padding-top:2px;">
+                  <button type="button" id="btn-run-native-setup" class="mod-btn" style="padding:4px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-compass"/></svg> Run Setup Guide</button>
                 </div>
               </div>
               <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                   <span style="font-size:0.78rem; font-weight:600;">Allowed Study Apps</span>
-                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" id="btn-sync-allowlist" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-rotate-ccw"/></svg> Sync Allowed Apps</button>
-                    <button type="button" id="btn-pick-installed-apps" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem;">+ Pick Installed Study Apps</button>
-                  </div>
+                  <button type="button" id="btn-pick-installed-apps" class="btn-primary-action" style="padding:6px 12px; font-size:0.78rem;">+ Pick Study Apps</button>
                 </div>
                 <div id="native-allowlist-presets" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
-                <div id="native-allowlist-custom-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
+                <div id="native-allowlist-custom-chips" class="yt-channels-cloud"></div>
                 <details id="native-advanced-pkg-details" style="margin-top:4px;">
                   <summary style="font-size:0.74rem; color:var(--text-muted); cursor:pointer;">Advanced: enter package ID</summary>
                   <div style="display:flex; gap:6px; margin-top:6px;">
@@ -1108,7 +1113,7 @@
                   <input type="checkbox" id="yt-study-only-toggle" class="toggle-switch">
                   <span>Study-Only Channels</span>
                 </label>
-                <button type="button" id="btn-enable-accessibility" class="mod-btn" style="padding:5px 10px; font-size:0.74rem;">Enable Shield Service</button>
+                <button type="button" id="btn-enable-accessibility" class="btn-primary-action fg-turn-on-btn">Turn On</button>
               </div>
               <div style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
                 <span style="font-size:0.75rem; font-weight:600; display:block; margin-bottom:6px;">Approved Study Channels</span>
@@ -1167,7 +1172,7 @@
                 <strong style="font-size:0.88rem;" data-i18n="settings.studyProfile"><svg class="li-icon" aria-hidden="true"><use href="#icon-award"/></svg> Study Profile &amp; Subjects</strong>
                 <div style="font-size:0.75rem; color:var(--text-muted);" data-i18n="settings.studyProfileDesc">Customize your subjects for syllabus &amp; practice tracking</div>
               </div>
-              <div id="settings-subjects-chips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+              <div id="settings-subjects-chips" class="yt-channels-cloud"></div>
               <div style="display:flex; gap:6px;">
                 <input type="text" id="settings-subject-input" class="form-input" placeholder="Add a subject (e.g. Math, Biology, Spanish)..." data-i18n-placeholder="settings.addSubjectPlaceholder" maxlength="32" style="flex:1; padding:6px 10px; font-size:0.8rem;">
                 <button type="button" id="btn-settings-add-subject" class="btn-timer btn-play" style="padding:6px 12px; font-size:0.78rem;">+ Add</button>
@@ -1215,7 +1220,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.4</span> · Built <span id="about-build-date">2026-12-04</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.5</span> · Built <span id="about-build-date">2026-12-04</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>

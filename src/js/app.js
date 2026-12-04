@@ -624,7 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
-    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.4');
+    let rawVer = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.5');
     try {
       if (window.LockedInNative && typeof window.LockedInNative.getAppVersion === 'function') {
         const nativeVer = window.LockedInNative.getAppVersion();
@@ -2517,21 +2517,38 @@ document.addEventListener('DOMContentLoaded', () => {
       if (barEl) barEl.setAttribute('aria-valuenow', String(activeCount));
     };
 
+    const toggleTurnOnBtn = (id, granted) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.classList.toggle('hidden', !!granted);
+    };
+
     const renderPermStatus = () => {
       const liveNative = native.getNativePermissionStatuses?.();
       const perms = liveNative || native.getConfirmedPerms();
-      setBadge(usageStatusEl, !!(liveNative ? liveNative.usageAccess : perms.usage));
-      setBadge(overlayStatusEl, !!perms.overlay);
-      setBadge(batteryStatusEl, !!perms.battery);
+      const usageOk = !!(liveNative ? liveNative.usageAccess : perms.usage);
+      const overlayOk = !!perms.overlay;
+      const batteryOk = !!perms.battery;
+      const a11yOk = !!(liveNative && liveNative.accessibility);
+      const adminOk = !!(liveNative && liveNative.deviceAdmin);
+
+      setBadge(usageStatusEl, usageOk);
+      setBadge(overlayStatusEl, overlayOk);
+      setBadge(batteryStatusEl, batteryOk);
       const a11yEl = document.getElementById('perm-accessibility-status');
       const adminEl = document.getElementById('perm-device-admin-status');
-      setBadge(a11yEl, !!(liveNative && liveNative.accessibility), 'Active', 'Off');
-      setBadge(adminEl, !!(liveNative && liveNative.deviceAdmin), 'Active', 'Off');
+      setBadge(a11yEl, a11yOk, 'Active', 'Off');
+      setBadge(adminEl, adminOk, 'Active', 'Off');
       const notifPerm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
       const notifOk = (liveNative && typeof liveNative.notifications === 'boolean')
         ? liveNative.notifications
         : (notifPerm === 'granted');
-      setBadge(notifStatusEl, notifOk, 'Granted', notifPerm === 'denied' ? 'Denied' : 'Required');
+      setBadge(notifStatusEl, notifOk, 'Active', notifPerm === 'denied' ? 'Denied' : 'Required');
+
+      toggleTurnOnBtn('btn-grant-usage', usageOk);
+      toggleTurnOnBtn('btn-grant-overlay', overlayOk);
+      toggleTurnOnBtn('btn-grant-battery', batteryOk);
+      toggleTurnOnBtn('btn-grant-notif', notifOk);
+      toggleTurnOnBtn('btn-enable-accessibility', a11yOk);
       updateShieldsProgress();
     };
 
@@ -2675,21 +2692,15 @@ document.addEventListener('DOMContentLoaded', () => {
           if (pkg === native.OWN_PACKAGE || presetPkgs.has(pkg)) return;
           const isLocked = typeof native.isProtectedPackage === 'function' && native.isProtectedPackage(pkg);
           const chip = document.createElement('span');
-          chip.className = 'chip-badge';
-          chip.style.display = 'inline-flex';
-          chip.style.alignItems = 'center';
-          chip.style.gap = '6px';
+          chip.className = 'yt-channel-chip';
           chip.title = isLocked ? `${pkg} (Protected system/essential app)` : pkg;
           chip.textContent = (isLocked ? '🔒 ' : '') + native.getFriendlyAppName(pkg);
           if (!isLocked) {
             const rm = document.createElement('button');
             rm.type = 'button';
+            rm.className = 'yt-channel-chip-rm';
             rm.textContent = '×';
             rm.setAttribute('aria-label', `Remove ${pkg}`);
-            rm.style.background = 'transparent';
-            rm.style.border = 'none';
-            rm.style.color = 'inherit';
-            rm.style.cursor = 'pointer';
             rm.addEventListener('click', () => {
               const next = native.getAllowlist().filter((x) => x !== pkg);
               native.setAllowlist(next);
@@ -2800,6 +2811,16 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => {
           document.getElementById('focus-guard-settings-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 80);
+      }
+    });
+
+    window.addEventListener('lockedin:native-sync', () => {
+      renderPermStatus();
+      renderAllowlistUI();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        renderPermStatus();
       }
     });
 
