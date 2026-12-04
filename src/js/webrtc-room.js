@@ -4,7 +4,7 @@
  * Full Android ↔ PC video & screen mesh with zero black-feed race conditions.
  */
 
-import { requestMediaStream } from './room-join-helpers.js';
+import { requestMediaStream, updateParentRoomMetadataSafely } from './room-join-helpers.js';
 
 const VIDEO_QUALITY_PRESETS = {
   '1080p60': { width: 1920, height: 1080, fps: 60, maxBitrate: 3000000 },
@@ -372,6 +372,15 @@ class WebRTCRoomManager {
     this.updateLocalAvatarDisplay(callSign);
     const isVerified = !!(window.FirebaseSync?.currentUser && !window.FirebaseSync.currentUser.isAnonymous && window.FirebaseSync.currentUser.isVerified);
 
+    // v1.6.1.11: Auth must resolve to a uid before any room/participant read or write.
+    if (!this.localOnlyRoom && window.FirebaseSync?.ensureAuth) {
+      try {
+        await window.FirebaseSync.ensureAuth();
+      } catch (authErr) {
+        console.warn('[WebRTC] Auth not ready before room join:', authErr?.code || authErr?.message || authErr);
+      }
+    }
+
     // 1. Write Presence to rooms/{roomId}/participants/{peerId} (brief 1x retry on transient error)
     const presencePayload = {
       callSign: callSign,
@@ -404,7 +413,10 @@ class WebRTCRoomManager {
       const intervalMs = (document.hidden || isBatterySaver) ? 60000 : 20000;
       this.pingInterval = setInterval(() => {
         if (!this.roomId || !this.peerId) return;
-        Promise.resolve().then(() => window.FirebaseSync.pingRoom(this.roomId, 1 + Math.max(this.peers.size, this.allRoomParticipants.size), this.cleanRoom === 'MAIN-STUDY-HALL')).then((ok) => { if (ok === false) this._handleRoomSyncFailure(new Error('Room heartbeat was rejected')); }).catch((err) => this._handleRoomSyncFailure(err));
+        Promise.resolve().then(() => updateParentRoomMetadataSafely(
+          () => window.FirebaseSync.pingRoom(this.roomId, 1 + Math.max(this.peers.size, this.allRoomParticipants.size), this.cleanRoom === 'MAIN-STUDY-HALL'),
+          (err) => console.warn('[WebRTC] Room heartbeat metadata skipped (non-fatal):', err?.code || err?.message || err)
+        ));
         Promise.resolve().then(() => window.FirebaseSync.updateParticipantHeartbeat(this.roomId, this.peerId)).then((ok) => { if (ok === false) this._handleRoomSyncFailure(new Error('Participant heartbeat was rejected')); }).catch((err) => this._handleRoomSyncFailure(err));
       }, intervalMs);
     };
@@ -417,15 +429,10 @@ class WebRTCRoomManager {
       if (this.roomId) scheduleHeartbeat();
     };
     document.addEventListener('visibilitychange', this._visibilityThrottleHandler);
-    try {
-      const roomPingOk = await window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL');
-      if (roomPingOk === false) {
-        this._handleRoomSyncFailure(new Error('Room presence update was rejected'));
-        return true;
-      }
-    } catch (err) {
-      this._handleRoomSyncFailure(err);
-    }
+    await updateParentRoomMetadataSafely(
+      () => window.FirebaseSync.pingRoom(this.roomId, 1, this.cleanRoom === 'MAIN-STUDY-HALL'),
+      (err) => console.warn('[WebRTC] Parent room metadata update skipped (non-fatal):', err?.code || err?.message || err)
+    );
 
     // Clean up own participant presence if browser tab actually unloads (never on beforeunload/deep-link)
     if (this._unloadHandler) {
@@ -456,7 +463,7 @@ class WebRTCRoomManager {
         if (window.StudyTimer && window.StudyTimer.syncFromRoomDoc) {
           window.StudyTimer.syncFromRoomDoc(roomData);
         }
-      }, (err) => this._handleRoomSyncFailure(err));
+      }, (err) => console.warn('[WebRTC] Room metadata listener unavailable (non-fatal):', err?.code || err?.message || err));
     }
 
       this.updateGridLayout();

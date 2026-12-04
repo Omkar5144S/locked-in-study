@@ -16,7 +16,8 @@ import {
   canDirectJoinRoom,
   validatePrivateRoomCodeEntry,
   MAX_ROOM_CAPACITY,
-  isRoomAtCapacity
+  isRoomAtCapacity,
+  describeRoomJoinError
 } from './room-join-helpers.js';
 import {
   STUDENT_PROFILE_KEY,
@@ -60,7 +61,7 @@ window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
 
 // v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
-const APP_VERSION = '1.6.1.10';
+const APP_VERSION = '1.6.1.11';
 const APP_VERSION_CODE = 170;
 const UPDATE_SESSION_KEY = 'lockedin_update_checked_session';
 let pendingUpdateInfo = null;
@@ -1154,11 +1155,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
     // Native bridges may return an object; keep the visible release label canonical.
-    const displayVer = 'v1.6.1.10';
+    const displayVer = 'v1.6.1.11';
     const vMarker = document.getElementById('app-version-marker');
     const vAbout = document.getElementById('about-version-text');
     if (vMarker) vMarker.textContent = displayVer;
-    if (vAbout) vAbout.textContent = 'v1.6.1.10 (APK #170)';
+    if (vAbout) vAbout.textContent = 'v1.6.1.11 (APK #170)';
 
     const quickSubjSel = document.getElementById('quick-start-subject-select');
     const deskSubjSel = document.getElementById('desk-subject-select');
@@ -1734,7 +1735,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (info?.needsRulesPublish || !navigator.onLine) {
             localFallbackRequested = true;
           } else {
-            showToast(`⚠️ Could not verify room: ${err?.message || 'network error'}`, 5200);
+            showToast(`Could not join room: ${describeRoomJoinError(err)}`, 5200);
             return;
           }
         }
@@ -1744,7 +1745,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const cachedRoom = activeRoomsCache.find((r) => String(r.roomId || r.id || '').toUpperCase() === cleanRoom);
         const selfPeerId = (() => {
-          try { return sessionStorage.getItem('lockedin_tab_peer_id'); } catch (e) { return null; }
+          try { return sessionStorage.getItem('lockedin_tab_peer_id') || window.FirebaseSync?.auth?.currentUser?.uid || null; } catch (e) { return window.FirebaseSync?.auth?.currentUser?.uid || null; }
         })();
         if (!localFallbackRequested && cachedRoom && isRoomAtCapacity(cachedRoom, MAX_ROOM_CAPACITY, selfPeerId)) {
           showToast(`🪑 Room ${cleanRoom} is at full capacity (${MAX_ROOM_CAPACITY}/${MAX_ROOM_CAPACITY} seats).`, 4500);
@@ -1790,23 +1791,16 @@ document.addEventListener('DOMContentLoaded', () => {
           localFallbackRequested || !navigator.onLine
         );
         if (!joined) {
-          showToast(`⚠️ Could not join room ${cleanRoom} (already joining or leaving).`, 5000);
+          showToast('Could not join room: another join is already in progress.', 5000);
           await window.WebRTCRoom.leaveStudyRoom();
           return;
         }
       } catch (joinErr) {
         console.error('[App] Failed to join cloud study room:', joinErr);
-        const errInfo = window.RoomHealth?.recordError('participant-write', joinErr);
-        if (errInfo?.needsRulesPublish || !navigator.onLine) {
-          console.warn('[App] Room join failed after local fallback handling:', joinErr);
-          showToast('⚠️ Could not start this study room. Please try again.', 5000);
-          await window.WebRTCRoom.leaveStudyRoom();
-          return;
-        } else {
-          showToast(`❌ ${errInfo?.userMessage || joinErr?.message || 'Participant write failed.'}`, 5000);
-          await window.WebRTCRoom.leaveStudyRoom();
-          return;
-        }
+        window.RoomHealth?.recordError('participant-write', joinErr);
+        showToast(`Could not join room: ${describeRoomJoinError(joinErr)}`, 5000);
+        await window.WebRTCRoom.leaveStudyRoom();
+        return;
       }
 
       if (localFallbackRequested || window.WebRTCRoom.localOnlyRoom) {

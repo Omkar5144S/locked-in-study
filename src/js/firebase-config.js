@@ -8,7 +8,7 @@ import {
   partitionParticipantsByHeartbeat,
   roomHealth
 } from './room-health.js';
-import { MAX_ROOM_CAPACITY } from './room-join-helpers.js';
+import { MAX_ROOM_CAPACITY, findMatchingRoomByCode } from './room-join-helpers.js';
 import { buildProfileSummary, normalizeStudentProfile } from './student-profile.js';
 
 /**
@@ -121,6 +121,8 @@ class FirebaseManager {
     this.roomListeners = new Map();
     this.broadcastChannels = new Map();
     this.knownRooms = new Set();
+    // v1.6.1.11: normalized code -> real Firestore doc id (legacy/mixed-case rooms).
+    this._roomAliases = new Map();
     this.lastAuthError = null;
     this.offlineLocalMode = false;
     this._anonSignInInFlight = null;
@@ -612,19 +614,69 @@ class FirebaseManager {
     }
   }
 
+  /** Resolve a normalized code to the real room document id (alias-aware). */
+  resolveRoomDocId(roomId) {
+    const cleanRoom = normalizeRoomCode(roomId, '');
+    if (!cleanRoom) return '';
+    return this._roomAliases.get(cleanRoom) || cleanRoom;
+  }
+
+  /**
+   * v1.6.1.11: look a room up by its direct document id first, then by the
+   * stored `roomCode` / `roomId` fields, then with a case/whitespace-insensitive
+   * scan. This keeps typed codes and invite links working even when the room
+   * was created with different casing or a legacy document id.
+   */
+  async _findRoomSnapshot(roomId) {
+    const cleanRoom = normalizeRoomCode(roomId, '');
+    if (!cleanRoom) return null;
+    const roomsRef = this.db.collection('rooms');
+    const knownRoomId = this.resolveRoomDocId(cleanRoom);
+    const direct = await roomsRef.doc(knownRoomId).get();
+    if (direct.exists) return direct;
+    if (knownRoomId !== cleanRoom) this._roomAliases.delete(cleanRoom);
+
+    for (const field of ['roomCode', 'roomId']) {
+      try {
+        const snap = await roomsRef.where(field, '==', cleanRoom).limit(1).get();
+        if (!snap.empty) {
+          const found = snap.docs[0];
+          if (found.id !== cleanRoom) this._roomAliases.set(cleanRoom, found.id);
+          return found;
+        }
+      } catch (e) {
+        console.warn(`[Firebase] Room lookup by ${field} unavailable:`, e?.code || e?.message || e);
+      }
+    }
+
+    try {
+      const all = await roomsRef.limit(500).get();
+      const rooms = all.docs.map((doc) => ({ id: doc.id, __snap: doc, ...(doc.data() || {}) }));
+      const match = findMatchingRoomByCode(rooms, cleanRoom);
+      if (match?.__snap) {
+        if (match.id !== cleanRoom) this._roomAliases.set(cleanRoom, match.id);
+        return match.__snap;
+      }
+    } catch (e) {
+      console.warn('[Firebase] Case-insensitive room lookup unavailable:', e?.code || e?.message || e);
+    }
+    return direct;
+  }
+
   async getRoomInfo(roomId) {
-    if (!roomId) return { exists: false, isPrivate: false, visibility: 'public', hasPasscodeHash: false };
+    if (!roomId) return { exists: false, roomId: '', isPrivate: false, visibility: 'public', hasPasscodeHash: false };
     await this.ensureAuth();
     const cleanRoom = normalizeRoomCode(roomId, '');
-    if (!cleanRoom) return { exists: false, isPrivate: false, visibility: 'public', hasPasscodeHash: false };
+    if (!cleanRoom) return { exists: false, roomId: '', isPrivate: false, visibility: 'public', hasPasscodeHash: false };
     try {
-      const snap = await this.db.collection('rooms').doc(cleanRoom).get();
+      const snap = await this._findRoomSnapshot(cleanRoom);
       roomHealth.recordSuccess('room-sync');
-      if (!snap.exists) return { exists: false, isPrivate: false, visibility: 'public', hasPasscodeHash: false };
+      if (!snap || !snap.exists) return { exists: false, roomId: '', isPrivate: false, visibility: 'public', hasPasscodeHash: false };
       const data = snap.data() || {};
       const visibility = (data.visibility === 'private' || data.isPrivate) ? 'private' : 'public';
       return {
         exists: true,
+        roomId: snap.id,
         isPrivate: visibility === 'private',
         visibility,
         hasPasscodeHash: !!data.passcodeHash
@@ -645,8 +697,8 @@ class FirebaseManager {
     await this.ensureAuth();
     const cleanRoom = normalizeRoomCode(roomId, '');
     if (!cleanRoom) return false;
-    const snap = await this.db.collection('rooms').doc(cleanRoom).get();
-    if (!snap.exists) return false;
+    const snap = await this._findRoomSnapshot(cleanRoom);
+    if (!snap || !snap.exists) return false;
     const data = snap.data() || {};
     if (!data.isPrivate) return true;
     if (!data.passcodeHash) return true; // legacy rooms without a hash stay accessible
@@ -726,7 +778,7 @@ class FirebaseManager {
   // Heartbeat ping room every 15s while active; only auto-creates for MAIN-STUDY-HALL or explicit host
   async pingRoom(roomId, activeCount = 1, allowCreate = false) {
     if (!roomId) return false;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     if (!cleanRoom) return false;
 
     try {
@@ -854,7 +906,7 @@ class FirebaseManager {
   // 4.2.3: native background presence (connected / studying on YouTube).
   listenToNativePresence(roomId, callback) {
     if (!roomId || !this.isConfigured || !this.db) return () => {};
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     if (!cleanRoom) return () => {};
     let innerUnsub = null;
     let cancelled = false;
@@ -898,7 +950,7 @@ class FirebaseManager {
   // Synchronized Room Pomodoro: write timerEndAt, timerMode, isRunning to rooms/{roomId}
   async updateRoomTimer(roomId, timerState) {
     if (!roomId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     if (!cleanRoom) return;
     try {
       await this.db.collection('rooms').doc(cleanRoom).update(sanitizeFirebasePayload({
@@ -915,7 +967,7 @@ class FirebaseManager {
 
   listenToRoom(roomId, callback, onError = () => {}) {
     if (!roomId) return () => {};
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     if (!cleanRoom) return () => {};
     let innerUnsub = null;
     let cancelled = false;
@@ -948,7 +1000,7 @@ class FirebaseManager {
 
   async setParticipantPresence(roomId, peerId, data) {
     if (!roomId || !peerId) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     const uid = await this.ensureAuth();
     const callSign = String(data.callSign || data.displayName || 'Scholar').trim().slice(0, 50) || 'Scholar';
     const isGoogleVerified = !!(this.auth.currentUser && !this.auth.currentUser.isAnonymous);
@@ -980,7 +1032,7 @@ class FirebaseManager {
 
   async updateParticipantHeartbeat(roomId, peerId) {
     if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     if (!cleanRoom) return;
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update(sanitizeFirebasePayload({
@@ -998,7 +1050,7 @@ class FirebaseManager {
 
   async updateParticipantNowPlaying(roomId, peerId, nowPlaying) {
     if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     if (!cleanRoom) return;
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).update(sanitizeFirebasePayload({
@@ -1013,7 +1065,7 @@ class FirebaseManager {
 
   async updateParticipantProfile(roomId, peerId, profileSummary) {
     if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     if (!cleanRoom) return;
     const summary = sanitizeProfileSummary(
       profileSummary && typeof profileSummary === 'object'
@@ -1036,7 +1088,7 @@ class FirebaseManager {
   // Real-Time Room Chat: rooms/{roomId}/messages (last 50, 200 char max)
   async sendRoomMessage(roomId, text, senderName) {
     if (!roomId || !text) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     const cleanText = String(text).trim().slice(0, 200);
     if (!cleanText) return;
     const uid = await this.ensureAuth();
@@ -1052,7 +1104,7 @@ class FirebaseManager {
 
   listenToRoomMessages(roomId, callback) {
     if (!roomId) return () => {};
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     let innerUnsub = null;
     let cancelled = false;
 
@@ -1083,7 +1135,7 @@ class FirebaseManager {
 
   async removeParticipantPresence(roomId, peerId, checkDeleteRoom = false) {
     if (!roomId || !peerId || !(await this.init()) || !this.isConfigured || !this.db) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     try {
       const roomRef = this.db.collection('rooms').doc(cleanRoom);
       await roomRef.collection('participants').doc(peerId).delete();
@@ -1104,7 +1156,7 @@ class FirebaseManager {
 
   listenToParticipants(roomId, callback, onError = () => {}) {
     if (!roomId) return () => {};
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     let innerUnsub = null;
     let cancelled = false;
 
@@ -1144,7 +1196,7 @@ class FirebaseManager {
 
   // Peer-Pair Connections: rooms/{roomId}/connections/{smallerId}_{largerId}
   async writeConnectionOffer(roomId, connectionId, offerData) {
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     await this.ensureAuth();
     const docRef = this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId);
     // Delete any stale connection doc from a prior session so createdAt & answer start fresh (avoids firestore.rules immutable createdAt rejection)
@@ -1164,7 +1216,7 @@ class FirebaseManager {
   }
 
   async writeConnectionAnswer(roomId, connectionId, answerData) {
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     await this.ensureAuth();
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).update(sanitizeFirebasePayload({
@@ -1180,7 +1232,7 @@ class FirebaseManager {
 
   listenToConnection(roomId, connectionId, callback) {
     if (!roomId || !connectionId) return () => {};
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     let innerUnsub = null;
     let cancelled = false;
 
@@ -1205,7 +1257,7 @@ class FirebaseManager {
 
   async addIceCandidate(roomId, connectionId, type, candidate) {
     if (!roomId || !connectionId || !candidate || !(await this.init()) || !this.isConfigured || !this.db) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     const candJson = candidate.toJSON ? candidate.toJSON() : JSON.parse(JSON.stringify(candidate));
 
     try {
@@ -1222,7 +1274,7 @@ class FirebaseManager {
 
   listenToIceCandidates(roomId, connectionId, type, callback) {
     if (!roomId || !connectionId) return () => {};
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     const sub = (type === 'caller') ? 'callerCandidates' : 'calleeCandidates';
     let innerUnsub = null;
     let cancelled = false;
@@ -1253,7 +1305,7 @@ class FirebaseManager {
 
   async cleanupConnection(roomId, connectionId) {
     if (!roomId || !connectionId || !(await this.init()) || !this.isConfigured || !this.db) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).delete();
     } catch (e) {}
@@ -1278,7 +1330,7 @@ class FirebaseManager {
   // Event Broadcasting (Triggers, Peer Callouts, Shame, Timer sync)
   async broadcastEvent(roomId, event) {
     if (!roomId || !event || !(await this.init()) || !this.isConfigured || !this.db) return;
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     try {
       const uid = await this.ensureAuth();
       const { type, senderName, message, targetUserId, ...rest } = event;
@@ -1298,7 +1350,7 @@ class FirebaseManager {
 
   listenToRoomEvents(roomId, onEvent, onError = () => {}) {
     if (!roomId) return () => {};
-    const cleanRoom = normalizeRoomCode(roomId, '');
+    const cleanRoom = this.resolveRoomDocId(roomId);
     let innerUnsub = null;
     let cancelled = false;
     let initialLoad = true;

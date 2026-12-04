@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.6.1.11 — Web Hotfix: Joining Existing Study Rooms (2026-12-05)
+
+- **Join Auth Ordering**: Room joins now resolve Firebase Auth to a valid `uid` before touching any room or participant document, so anonymous/Google sign-in races can no longer fail the participant presence write.
+- **Case-Normalized Room Lookup**: Typed codes and invite links are trimmed/normalized, and `getRoomInfo`/`verifyRoomPasscode` fall back from the direct document id to stored `roomCode`/`roomId` fields and a case/whitespace-insensitive scan, so `study-492`, ` STUDY-492 ` and legacy room ids all resolve to the same room.
+- **Participant Write Isolated From Parent Room Metadata**: The caller's own `rooms/{roomId}/participants/{uid}` presence is the only required write. Parent room `activeCount`/participant metadata updates are wrapped in a non-fatal helper, so a `permission-denied` on `rooms/{roomId}` no longer aborts entering `#study-room-view` or tears down peer listeners.
+- **Capacity False Positives**: `isRoomAtCapacity` ignores participant entries whose `lastSeen`/`lastHeartbeat` is older than 10 minutes, ignores null/malformed entries, and never blocks a peer/uid that already holds a seat.
+- **Clear Join Errors**: Genuine join failures now surface `Could not join room: <reason>` (permission-denied, not-found, unavailable, unauthenticated, …) instead of a generic or silent failure.
+- **Rules Friction**: `firestore.rules` now accepts the `maxCapacity` and `roomCode` room fields that older room documents already carry, preventing every room update from being rejected by `isValidRoom`.
+- **Web-Only Release**: Web version bumped to `1.6.1.11`; the Android APK stays at `versionCode 170` / `1.6.1.10` and no new GitHub release tag is created, so pushing `main` deploys the web bundle only.
+
+### Post-Release Continuous Improvement
+- Add a Firestore emulator rules test for non-host room joins so the participant-write-allowed / parent-update-denied split stays covered (Code-Verifiable).
+- Show the resolved room title in the join toast when a legacy `roomCode` alias is used, so students can confirm they entered the intended room (Code-Verifiable).
+- Re-test public-room join, code entry and invite-link join on the `iQOO 15` and `Vivo Y33s` across Wi-Fi/5G with a 25-seat room near capacity (Device-Verification Needed).
+
 ## v1.6.1.10 — Hotfix: Held Lumi Stays Visible & Create a Room Never Silently Fails (2026-12-05)
 
 - **Lumi Pointer-Hold Crash Fix**: Holding or pressing the floating Lumi could emit `pointermove` events with a zero delta time, producing `NaN`/`Infinity` velocities and `translate3d(NaNpx, …)`, which made Android WebView stop painting the mascot. Pointer velocity now uses `dt = Math.max(now - lastMoveTime, 8)` and is clamped to ±2400 px/s, every physics state is passed through `Number.isFinite` guards before a transform is written, and `setPointerCapture` is wrapped in `try/catch` so the mascot stays visible at its current coordinates while held.
