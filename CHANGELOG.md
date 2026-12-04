@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5.1 — Cloud connection and mobile layout fixes (2026-12-04)
+
+- Clear stale Firestore rules warnings after a successful cloud sync and label a healthy connection **Online**.
+- Make the cloud access warning compact and collapsible, with retry and rules links.
+- Wrap the mobile room actions so the Vlog control remains visible on narrow screens.
+- Put the local Study Pet sprite and level badge in a centered row with dedicated spacing.
+- Replace the outlined install-help disclosure in the home banner with plain help text.
+- Align Android and web versions at `1.5.1` (`versionCode 151`).
+
 ## v1.5.0 — Class 11 JEE Complete + True Native Offline-First Android APK (2026-12-03)
 
 ### Native Offline-First Android App

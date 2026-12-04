@@ -108,6 +108,9 @@ export class RoomHealthTracker {
   }
 
   recordSuccess(context) {
+    // A successful Firestore operation proves that the current rules and auth
+    // context permit this cloud path. Clear stale permission-denied warnings.
+    this.rulesPublishNeeded = false;
     if (context === 'room-sync') this.roomSync = 'ok';
     if (context === 'participant-write') this.participantWrite = 'ok';
     if (context === 'peer-connection') this.peerConnection = 'ok';
@@ -197,7 +200,7 @@ export class RoomHealthTracker {
     }
     return {
       status: 'healthy',
-      label: 'Room healthy',
+      label: 'Online',
       detail: 'Cloud sync, presence, and peer signaling look good.',
       rulesPublishNeeded: false,
       roomSync: this.roomSync,

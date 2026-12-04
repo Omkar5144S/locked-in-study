@@ -183,7 +183,7 @@
       <span id="room-id-badge" class="chip-badge">Lobby</span>
       <span id="room-count-badge" class="chip-badge live-active-badge"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> 1 Active</span>
       <span id="offline-header-badge" class="chip-badge hidden" style="background:rgba(255,69,58,0.16); color:#ff453a; border:1px solid rgba(255,69,58,0.4);" role="status" aria-live="polite" data-i18n="header.offline">Offline</span>
-      <button type="button" id="room-health-pill" class="chip-badge hidden" style="cursor:pointer; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);" title="Room Health status"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> Room healthy</button>
+      <button type="button" id="room-health-pill" class="chip-badge hidden" style="cursor:pointer; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);" title="Room Health status"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> Online</button>
       <span class="chip-badge privacy-chip" style="display:none;" title="Hardware kill-switches & Anti-Leak Dynamic Watermark active"><svg class="li-icon" aria-hidden="true"><use href="#icon-shield"/></svg> Anti-Leak Protected</span>
       
       <!-- Prominent Room Code & Share Bar (Always visible inside active room) -->
@@ -309,24 +309,20 @@
        1. LOBBY VIEW (WELCOME & CONFIGURATION)
        ========================================================= -->
   <!-- Firestore Rules Publish Banner (shown only on permission-denied) -->
-  <div id="firestore-rules-banner" class="invite-banner hidden" role="status" aria-live="polite" style="margin:10px auto 0; max-width:980px; border-color:rgba(255,159,10,0.45); background:rgba(255,159,10,0.08);">
-    <div class="invite-banner-content" style="align-items:flex-start;">
-      <span class="invite-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud"/></svg></span>
-      <div>
-        <p style="margin:0 0 4px; font-size:0.88rem; font-weight:700; color:#ffd60a;">Firestore rules need publishing</p>
-        <p style="margin:0 0 6px; font-size:0.8rem; color:var(--text-secondary);">Cloud rooms, practice bank, and live presence are paused until rules are published (your local timer still works).</p>
-        <ol class="rules-steps-list">
-          <li><span class="rules-step-num">1.</span><span>Open Firebase Console → Firestore Database → <strong>Rules</strong>.</span></li>
-          <li><span class="rules-step-num">2.</span><span>Paste the full contents of <code>firestore.rules</code> from this repo.</span></li>
-          <li><span class="rules-step-num">3.</span><span>Click <strong>Publish</strong>, then refresh this page.</span></li>
-        </ol>
+  <div id="rules-warning-banner" class="invite-banner hidden rules-warning-banner" role="status" aria-live="polite">
+    <div class="rules-warning-summary">
+      <svg class="li-icon" aria-hidden="true"><use href="#icon-cloud"/></svg>
+      <strong>Cloud access needs attention</strong>
+      <button type="button" id="btn-rules-dismiss" class="mod-btn" aria-label="Dismiss cloud access warning">Dismiss</button>
+    </div>
+    <details class="rules-warning-details">
+      <summary>See connection help</summary>
+      <p>Cloud features need a signed-in session and working network. Anonymous sign-in is used for guests.</p>
+      <div class="rules-warning-actions">
+        <a href="https://console.firebase.google.com/project/my-study-project-c37cd/firestore/rules" target="_blank" rel="noopener noreferrer" class="mod-btn">Open Firestore rules</a>
+        <button type="button" id="btn-rules-refresh" class="mod-btn">Retry</button>
       </div>
-    </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <a href="https://console.firebase.google.com/project/my-study-project-c37cd/firestore/rules" target="_blank" rel="noopener noreferrer" class="btn-primary-action" style="padding:7px 12px; font-size:0.78rem; text-decoration:none;">Open Rules</a>
-      <button type="button" id="btn-rules-refresh" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;">Refresh</button>
-      <button type="button" id="btn-rules-dismiss" class="mod-btn" style="padding:7px 10px; font-size:0.78rem;">Dismiss</button>
-    </div>
+    </details>
   </div>
 
   <main id="lobby-view" class="lobby-container">
@@ -383,10 +379,7 @@
       <p>Live study groups, Study Discord rooms, timers, and real-time accountability.</p>
       <div class="hide-in-app" style="display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;">
         <a id="hero-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" class="mod-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; font-size:0.78rem; background:rgba(48,209,88,0.14); border-color:rgba(48,209,88,0.35); color:#86efac;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
-        <details style="font-size:0.74rem; color:var(--text-muted); display:inline-block;">
-          <summary style="cursor:pointer;">Install help</summary>
-          <span style="display:block; margin-top:4px;">Download APK → Allow "Install unknown apps" → Install → Grant Focus Guard permissions.</span>
-        </details>
+        <span class="install-help-hint">Install: download APK, allow installs, then grant Focus Guard permissions.</span>
       </div>
     </div>
 
@@ -566,7 +559,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.3.1</span>
+        <span id="app-version-marker">v1.5.1</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -581,10 +574,10 @@
       <span class="mobile-room-code-badge"><svg class="li-icon" aria-hidden="true"><use href="#icon-key"/></svg> <strong id="mobile-room-code-text">STUDY-492</strong></span>
       <div class="mobile-room-topbar-actions">
         <span id="mobile-room-count-pill" class="chip-badge live-active-badge" style="padding:2px 7px; font-size:0.72rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-dot"/></svg> 1</span>
-        <button type="button" id="btn-mobile-copy-code" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy room code"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Code</button>
-        <button type="button" id="btn-mobile-copy-link" class="mod-btn" style="padding:4px 8px; font-size:0.72rem;" title="Copy invite link"><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Share</button>
-        <button type="button" id="btn-mobile-study-ghost" class="mod-btn study-ghost-toggle-btn" style="padding:4px 8px; font-size:0.72rem;" title="Pair with a Study Ghost">+ Ghost</button>
-        <button type="button" id="btn-mobile-vlog-privacy" class="mod-btn vlog-privacy-btn" style="padding:4px 8px; font-size:0.72rem;" title="Vlog / Screen-Record Privacy Mask" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-eye-off"/></svg> Vlog</button>
+        <button type="button" id="btn-mobile-copy-code" class="mod-btn" title="Copy room code"><svg class="li-icon" aria-hidden="true"><use href="#icon-clipboard"/></svg> Code</button>
+        <button type="button" id="btn-mobile-copy-link" class="mod-btn" title="Copy invite link"><svg class="li-icon" aria-hidden="true"><use href="#icon-link"/></svg> Share</button>
+        <button type="button" id="btn-mobile-study-ghost" class="mod-btn study-ghost-toggle-btn" title="Pair with a Study Ghost">+ Ghost</button>
+        <button type="button" id="btn-mobile-vlog-privacy" class="mod-btn vlog-privacy-btn" title="Vlog / Screen-Record Privacy Mask" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-eye-off"/></svg> Vlog</button>
       </div>
     </div>
 
@@ -632,12 +625,15 @@
 
           <!-- Privacy / Live Desk Card (shown when camera is off) -->
           <div id="local-avatar-card" class="tile-avatar-card">
-            <div class="desk-pet-wrapper">
-              <div id="local-pet-speech" class="pet-speech-bubble hidden" role="status" aria-live="polite"></div>
-              <div id="local-desk-pet-stage" class="desk-pet-stage" role="button" tabindex="0" aria-label="Tap your study pet for encouragement"></div>
-            </div>
-            <div id="study-pet-hud" class="study-pet-hud desk-pet-pill studying" title="Your Peaceful Desk Pet">
-              <span class="pet-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></span> <span class="pet-name">Pixel Cat</span>
+            <div class="desk-pet-row">
+              <div class="desk-pet-wrapper">
+                <div id="local-pet-speech" class="pet-speech-bubble hidden" role="status" aria-live="polite"></div>
+                <div id="local-desk-pet-stage" class="desk-pet-stage" role="button" tabindex="0" aria-label="Tap your study pet for encouragement"></div>
+              </div>
+              <div id="study-pet-hud" class="study-pet-hud desk-pet-pill studying" title="Your Peaceful Desk Pet">
+                <span class="pet-icon"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg></span> <span class="pet-name">Pixel Cat</span>
+              </div>
+              <span id="study-pet-level-badge" class="study-pet-level-badge">Lvl 1 Apprentice</span>
             </div>
             <div class="avatar-circle" id="local-avatar-initials">FS</div>
             <span class="avatar-title" id="local-avatar-name">FocusScholar</span>
@@ -1218,7 +1214,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.3.1</span> · Built <span id="about-build-date">2026-12-02</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.5.1</span> · Built <span id="about-build-date">2026-12-04</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>

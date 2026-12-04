@@ -388,6 +388,34 @@ img {
   font-weight: 400;
 }
 
+.install-help-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.rules-warning-banner {
+  display: block;
+  margin: 8px auto 0;
+  max-width: 980px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 159, 10, 0.45);
+  border-radius: 12px;
+  background: rgba(255, 159, 10, 0.08);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.rules-warning-banner.hidden { display: none !important; }
+.rules-warning-summary { display: flex; align-items: center; gap: 8px; }
+.rules-warning-summary > svg { color: #ffd60a; flex: 0 0 auto; }
+.rules-warning-summary strong { color: #ffd60a; flex: 1; }
+.rules-warning-summary .mod-btn,
+.rules-warning-actions .mod-btn { padding: 4px 8px; font-size: 0.72rem; }
+.rules-warning-details { margin: 5px 0 0 26px; }
+.rules-warning-details summary { cursor: pointer; width: fit-content; }
+.rules-warning-details p { margin: 5px 0; }
+.rules-warning-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
 .lobby-form {
   display: flex;
   flex-direction: column;
@@ -1194,7 +1222,12 @@ img {
   padding: var(--space-4);
   text-align: center;
   user-select: none;
+  gap: 4px;
 }
+
+.tile-avatar-card .desk-pet-row { margin-bottom: 4px; }
+.tile-avatar-card .avatar-circle { flex: 0 0 auto; }
+.tile-avatar-card .desk-controls-row { flex: 0 0 auto; }
 
 .tile-avatar-card.hidden {
   display: none !important;
@@ -2982,6 +3015,33 @@ body[data-theme="vibrant"] {
   border: 1px solid rgba(255, 255, 255, 0.14);
   z-index: 6;
   pointer-events: none;
+}
+
+.desk-pet-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0 0 10px;
+  flex: 0 0 auto;
+  z-index: 7;
+}
+.desk-pet-row .desk-pet-wrapper { min-height: 38px; }
+.desk-pet-row .study-pet-hud { position: static !important; transform: none !important; margin: 0 !important; }
+.study-pet-level-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  color: #fbbf24;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  font-weight: 700;
 }
 
 .study-pet-hud.studying .pet-icon {
@@ -5585,14 +5645,30 @@ button:active:not(:disabled),
   .mobile-room-topbar-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 4px;
-    flex-shrink: 0;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    min-width: 0;
   }
   .mobile-room-topbar-actions .mod-btn {
     min-height: 36px !important;
-    min-width: 44px !important;
-    padding: 4px 8px !important;
+    min-width: 0 !important;
+    padding: 5px 9px !important;
     font-size: 0.75rem !important;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+  .mobile-room-topbar {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .mobile-room-code-badge {
+    flex: 1 1 100%;
+  }
+  .mobile-room-topbar-actions .mod-btn svg {
+    width: 14px;
+    height: 14px;
   }
   .study-grid {
     flex: 1 1 0% !important;

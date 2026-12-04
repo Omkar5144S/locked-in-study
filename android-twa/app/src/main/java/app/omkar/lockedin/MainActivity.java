@@ -417,7 +417,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.0");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.5.1");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -425,7 +425,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.5.0\",\"versionCode\":150,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.5.1\",\"versionCode\":151,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 

@@ -67,6 +67,15 @@ window.addEventListener('beforeunload', cleanupForPageExit);
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
+  const petLevelBadge = document.getElementById('study-pet-level-badge');
+  const refreshPetLevelBadge = () => {
+    if (!petLevelBadge) return;
+    const level = Math.max(1, Number(window.Leaderboard?.level || window.Leaderboard?.currentUser?.level || 1));
+    petLevelBadge.textContent = `Lvl ${level} Apprentice`;
+  };
+  refreshPetLevelBadge();
+  window.addEventListener('lockedin:level-up', refreshPetLevelBadge);
+
   // 1. Initial State & Defaults
   const urlParams = new URLSearchParams(window.location.search);
   const roomParam = urlParams.get('room');
@@ -78,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const setupModeRadios = document.getElementsByName('setup-mode');
 
   // Room Health diagnostic pill + Firestore rules publish banner
-  const rulesBanner = document.getElementById('firestore-rules-banner');
+  const rulesBanner = document.getElementById('rules-warning-banner');
   const rulesRefreshBtn = document.getElementById('btn-rules-refresh');
   const rulesDismissBtn = document.getElementById('btn-rules-dismiss');
   const roomHealthPill = document.getElementById('room-health-pill');

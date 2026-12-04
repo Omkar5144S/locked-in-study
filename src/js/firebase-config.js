@@ -720,6 +720,7 @@ class FirebaseManager {
       if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
       try {
         innerUnsub = this.db.collection('rooms').onSnapshot((snapshot) => {
+          roomHealth.recordSuccess('room-sync');
           callback(this._filterActiveRooms(snapshot));
         }, (err) => {
           roomHealth.recordError('room-sync', err);
