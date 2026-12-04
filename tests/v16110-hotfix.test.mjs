@@ -191,17 +191,17 @@ test('v1.6.1.12 Create a Room gives immediate feedback and has a local fallback'
   assert.match(appJs, /isRoomAtCapacity\(cachedRoom, MAX_ROOM_CAPACITY, selfPeerId\)/);
 });
 
-test('v1.6.1.10 release alignment across web, Android and changelog', () => {
-  assert.equal(pkg.version, '1.6.1.12');
-  assert.match(html, /id="app-version-marker">v1\.6\.1\.12</);
-  assert.match(html, /id="about-version-text">v1\.6\.1\.12 \(APK #170\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.1\.12';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 170;/);
-  assert.match(appJs, /const displayVer = 'v1\.6\.1\.12';/);
-  assert.match(mainActivity, /"1\.6\.1\.10"/);
-  assert.match(mainActivity, /\\"versionCode\\":170/);
-  assert.match(buildGradle, /versionCode 170/);
-  assert.match(buildGradle, /versionName "1\.6\.1\.10"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.1\.12/m);
+test('v1.6.2.0 release alignment across web, Android and changelog', () => {
+  assert.equal(pkg.version, '1.6.2.0');
+  assert.match(html, /id="app-version-marker">v1\.6\.2\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.2\.0 \(APK #175\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.0';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 175;/);
+  assert.match(appJs, /const displayVer = 'v1\.6\.2\.0';/);
+  assert.match(mainActivity, /"1\.6\.2\.0"/);
+  assert.match(mainActivity, /\\"versionCode\\":175/);
+  assert.match(buildGradle, /versionCode 175/);
+  assert.match(buildGradle, /versionName "1\.6\.2\.0"/);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.2\.0/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

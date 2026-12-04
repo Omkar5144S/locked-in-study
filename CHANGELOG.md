@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.2.0 — Milestone 1: Pure Native Kotlin + Jetpack Compose Foundation & Home Focus Screen (2026-12-05)
+
+- **Kotlin + Jetpack Compose Foundation (`android-twa/`)**: Enabled Kotlin Android (`2.0.21`), Jetpack Compose BOM (`2024.12.01`), Material 3, Navigation Compose, Lifecycle ViewModel Compose, Coroutines Android, and `profileinstaller` (`1.4.1`) targeting Android 15 (`compileSdk 35`, `targetSdk 35`, `minSdk 26`, `versionCode 175`, `versionName "1.6.2.0"`), with R8 `minifyEnabled true` and `shrinkResources true` preserved for release builds.
+- **Obsidian / Indigo Material 3 Shell (`nativeui/ui/theme/`, `nativeui/ui/navigation/`)**: Added the Obsidian (`#090A0F`) & Slate (`#12141F`) Material 3 theme with Indigo (`#6366F1`), Emerald (`#10B981`), and Amber (`#F59E0B`) accents, 3-anchor `LockedInTopBar` (Student Avatar + `LOCKED-IN` wordmark + live Streak pill + Settings gear), and 4-tab `LockedInNavBar` (**Focus**, **Usage**, **Rooms**, **Calendar**).
+- **Native Home Focus Screen & 120Hz Arluna Mascot (`nativeui/ui/home/`)**: Implemented `FocusHomeScreen` + `FocusViewModel` with **Pomodoro 25m**, **Deep Work 50m**, **Custom**, and **Stopwatch** modes, 120Hz animated circular progress ring, tabular countdown timer, subject/task tag input, **Start / Pause / Reset** controls, **Strict Focus Mode** wired to `FocusAccessibilityService`, and `SharedPreferences` persistence for focus minutes and daily streak. Added `ArlunaCanvasPet` with swept-flame flicker, ember trail particles, and finite-safe 2D drag/hold/fling/gravity/wall-bounce physics (`-2400f..2400f` clamped velocities).
+- **Dual-Mode Native Entry & Shared Streaming Updater**: Set `NativeMainActivity` as the default launch experience in `EntryGateActivity` while preserving a **"Legacy Web View (Fallback)"** toggle in native Settings and extracting `StreamingApkUpdater` (`0% -> 100%` `FileProvider` APK installer) for both native and legacy modes.
+
+### Post-Release Continuous Improvement
+- Verify 120Hz `ArlunaCanvasPet` drag/hold/fling physics and `FocusHomeScreen` ring animation on `iQOO 15` (120Hz) and `Vivo Y33s` (60Hz/90Hz) (Device-Verification Needed).
+- Wire `UsagePlaceholderScreen` to live `UsageStatsCalculator` per-app screen-time charts in Milestone 2 (Code-Verifiable).
+- Add Compose UI instrumentation tests for `FocusViewModel` mode switching, timer persistence, and streak rollover across local midnight (Code-Verifiable).
+
 ## v1.6.1.12 — Web Hotfix: Reliable Create Study Room (2026-12-05)
 
 - **Immediate Create Feedback**: Create Room buttons show a spinner and `Creating room…` immediately, with a setup toast; delegated click and submit listeners cover dynamically rendered controls.

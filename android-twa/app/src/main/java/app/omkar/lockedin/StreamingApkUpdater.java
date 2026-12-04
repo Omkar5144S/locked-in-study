@@ -1,0 +1,278 @@
+package app.omkar.lockedin;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Environment;
+import androidx.core.content.FileProvider;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Shared GitHub Releases checker and streaming 0% -> 100% FileProvider APK installer.
+ * Used by both NativeMainActivity and the Legacy WebView MainActivity.
+ */
+public final class StreamingApkUpdater {
+    public static final String RELEASES_LATEST_URL =
+            "https://api.github.com/repos/Omkar5144S/locked-in-study/releases/latest";
+
+    public static final class ReleaseInfo {
+        public final String tagName;
+        public final String version;
+        public final String notes;
+        public final String apkUrl;
+        public final String installedVersion;
+
+        public ReleaseInfo(String tagName, String version, String notes, String apkUrl, String installedVersion) {
+            this.tagName = tagName;
+            this.version = version;
+            this.notes = notes;
+            this.apkUrl = apkUrl;
+            this.installedVersion = installedVersion;
+        }
+    }
+
+    public interface ReleaseCheckCallback {
+        void onResult(ReleaseInfo info);
+        void onError(String message);
+    }
+
+    public interface DownloadCallback {
+        void onProgress(int percent, String status);
+        void onError(String message);
+    }
+
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final AtomicBoolean DOWNLOAD_IN_FLIGHT = new AtomicBoolean(false);
+
+    private StreamingApkUpdater() {}
+
+    public static String getInstalledVersionName(Context context) {
+        try {
+            PackageInfo pi = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            return pi.versionName != null ? pi.versionName : "1.6.2.0";
+        } catch (Exception e) {
+            return "1.6.2.0";
+        }
+    }
+
+    public static boolean isNewerVersion(String remote, String local) {
+        if (remote == null || remote.isEmpty()) return false;
+        if (local == null || local.isEmpty()) return true;
+        String[] rParts = remote.replaceFirst("^[vV]", "").split("\\.");
+        String[] lParts = local.replaceFirst("^[vV]", "").split("\\.");
+        int len = Math.max(rParts.length, lParts.length);
+        for (int i = 0; i < len; i++) {
+            int r = i < rParts.length ? parseIntSafe(rParts[i]) : 0;
+            int l = i < lParts.length ? parseIntSafe(lParts[i]) : 0;
+            if (r > l) return true;
+            if (r < l) return false;
+        }
+        return false;
+    }
+
+    private static int parseIntSafe(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public static void checkLatestRelease(final Context context, final ReleaseCheckCallback callback) {
+        final Context appCtx = context.getApplicationContext();
+        EXECUTOR.execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(RELEASES_LATEST_URL);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                conn.setRequestProperty("User-Agent", "LOCKED-IN-Android");
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+
+                int code = conn.getResponseCode();
+                if (code != 200) {
+                    throw new IOException("GitHub API returned HTTP " + code);
+                }
+
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(conn.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) body.append(line);
+                }
+
+                JSONObject json = new JSONObject(body.toString());
+                String tag = json.optString("tag_name", "").trim();
+                String version = tag.replaceFirst("^[vV]", "");
+                String notes = json.optString("body", "").trim();
+                if (notes.length() > 500) notes = notes.substring(0, 500).trim() + "…";
+
+                String apkUrl = "";
+                JSONArray assets = json.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject asset = assets.optJSONObject(i);
+                        if (asset == null) continue;
+                        String name = asset.optString("name", "");
+                        if (name.toLowerCase(Locale.US).endsWith(".apk")) {
+                            apkUrl = asset.optString("browser_download_url", "");
+                            break;
+                        }
+                    }
+                }
+
+                callback.onResult(new ReleaseInfo(
+                        tag,
+                        version,
+                        notes,
+                        apkUrl,
+                        getInstalledVersionName(appCtx)
+                ));
+            } catch (Exception e) {
+                callback.onError("Could not check for updates: "
+                        + (e.getMessage() != null ? e.getMessage() : "network error"));
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    public static void downloadAndInstall(
+            final Context context,
+            final String apkUrl,
+            final DownloadCallback callback
+    ) {
+        final String cleanUrl = apkUrl != null ? apkUrl.trim() : "";
+        if (cleanUrl.isEmpty()) {
+            callback.onError("Missing update download URL.");
+            return;
+        }
+        if (!DOWNLOAD_IN_FLIGHT.compareAndSet(false, true)) return;
+
+        final Context appCtx = context.getApplicationContext();
+        EXECUTOR.execute(() -> {
+            HttpURLConnection conn = null;
+            File partFile = null;
+            try {
+                String currentUrl = cleanUrl;
+                int redirects = 0;
+                while (true) {
+                    URL url = new URL(currentUrl);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(30000);
+                    conn.setRequestMethod("GET");
+                    conn.setRequestProperty("User-Agent", "LOCKED-IN-Android/" + getInstalledVersionName(appCtx));
+                    conn.setRequestProperty("Accept", "application/octet-stream");
+
+                    int code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 307 || code == 308) {
+                        String location = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        conn = null;
+                        if (location == null || location.trim().isEmpty()) {
+                            throw new IOException("Redirect missing Location header");
+                        }
+                        if (++redirects > 5) {
+                            throw new IOException("Too many redirects");
+                        }
+                        currentUrl = new URL(url, location).toString();
+                        continue;
+                    }
+                    if (code < 200 || code >= 300) {
+                        throw new IOException("Download failed with HTTP " + code);
+                    }
+                    break;
+                }
+
+                long totalBytes = conn.getContentLengthLong();
+                File downloadsDir = appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (downloadsDir == null) {
+                    throw new IOException("Downloads directory is unavailable");
+                }
+                if (!downloadsDir.exists() && !downloadsDir.mkdirs()) {
+                    throw new IOException("Could not create Downloads directory");
+                }
+
+                File apkFile = new File(downloadsDir, "lockedin-update.apk");
+                partFile = new File(downloadsDir, "lockedin-update.apk.part");
+                if (partFile.exists()) partFile.delete();
+
+                long downloaded = 0L;
+                long lastUiMs = 0L;
+                int lastPct = -2;
+                byte[] buffer = new byte[8192];
+                try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                     FileOutputStream out = new FileOutputStream(partFile)) {
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, read);
+                        downloaded += read;
+                        int pct = (totalBytes > 0)
+                                ? (int) ((downloaded * 100L) / totalBytes)
+                                : -1;
+                        long now = System.currentTimeMillis();
+                        if ((pct >= 0 && (pct >= lastPct + 2 || pct >= 100))
+                                || now - lastUiMs >= 250L) {
+                            lastPct = pct;
+                            lastUiMs = now;
+                            callback.onProgress(pct, "downloading");
+                        }
+                    }
+                    out.flush();
+                }
+
+                if (apkFile.exists() && !apkFile.delete()) {
+                    throw new IOException("Could not replace previous update file");
+                }
+                if (!partFile.renameTo(apkFile)) {
+                    throw new IOException("Could not finalize downloaded APK");
+                }
+                partFile = null;
+
+                callback.onProgress(100, "completed");
+                launchApkInstaller(appCtx, apkFile, callback);
+            } catch (Exception e) {
+                callback.onError(e.getMessage() != null ? e.getMessage() : "Update download failed");
+            } finally {
+                if (partFile != null && partFile.exists()) partFile.delete();
+                if (conn != null) conn.disconnect();
+                DOWNLOAD_IN_FLIGHT.set(false);
+            }
+        });
+    }
+
+    private static void launchApkInstaller(Context context, File apkFile, DownloadCallback callback) {
+        try {
+            Uri apkUri = FileProvider.getUriForFile(
+                    context,
+                    context.getPackageName() + ".fileprovider",
+                    apkFile
+            );
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(install);
+        } catch (Exception e) {
+            callback.onError("Could not launch the APK installer: " + e.getMessage());
+        }
+    }
+}
