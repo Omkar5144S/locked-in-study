@@ -207,7 +207,7 @@ fun LockedInTopBar(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(SlateSurface)
+                        .background(Brush.linearGradient(listOf(palette.surface, palette.elevated)))
                         .border(1.dp, SlateBorder, CircleShape)
                 ) {
                     Icon(

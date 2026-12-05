@@ -25,6 +25,14 @@ data class DayStudySummary(
     val subjectMinutes: Map<String, Int>
 )
 
+data class StudyAnalytics(
+    val todayMinutes: Int,
+    val weekMinutes: Int,
+    val todayBySubject: Map<String, Int>,
+    val todayByIntent: Map<String, Int>,
+    val lastSevenDays: List<Pair<String, Int>>
+)
+
 /**
  * Persists daily focus minutes, session logs, and streak calculations in SharedPreferences
  * so FocusViewModel and CalendarViewModel stay synchronized.
@@ -77,6 +85,31 @@ object StudyHistoryStore {
     }
 
     fun getTotalFocusMinutes(ctx: Context): Int = getDailyMinutesMap(ctx).values.sum()
+
+    fun analytics(ctx: Context, today: String = todayKey()): StudyAnalytics {
+        val daily = getDailyMinutesMap(ctx)
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = Calendar.getInstance().apply { time = fmt.parse(today) ?: Date() }
+        val days = (0..6).map {
+            val key = fmt.format(cal.time)
+            val mins = daily[key] ?: 0
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+            key to mins
+        }.reversed()
+        val sessions = days.flatMap { getSessionsForDate(ctx, it.first) }
+        val subjects = sessions.groupBy { it.subject }.mapValues { (_, rows) -> rows.sumOf { it.minutes } }.toMutableMap()
+        val intents = sessions.groupBy { it.mode }.mapValues { (_, rows) -> rows.sumOf { it.minutes } }
+        val sessionToday = sessions.filter { it.dateKey == today }.sumOf { it.minutes }
+        val remainder = ((daily[today] ?: 0) - sessionToday).coerceAtLeast(0)
+        if (remainder > 0) subjects["Other focus"] = (subjects["Other focus"] ?: 0) + remainder
+        return StudyAnalytics(
+            todayMinutes = daily[today] ?: 0,
+            weekMinutes = days.sumOf { it.second },
+            todayBySubject = subjects,
+            todayByIntent = intents,
+            lastSevenDays = days
+        )
+    }
 
     fun getSessionsForDate(ctx: Context, dateKey: String): List<StudySessionRecord> {
         val raw = prefs(ctx).getString(KEY_SESSIONS_JSON, null) ?: return emptyList()

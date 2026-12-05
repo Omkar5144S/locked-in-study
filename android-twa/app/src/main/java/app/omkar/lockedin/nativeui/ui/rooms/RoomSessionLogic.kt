@@ -2,6 +2,14 @@ package app.omkar.lockedin.nativeui.ui.rooms
 
 /** Small deterministic policies shared by the room UI and tests. */
 internal object RoomSessionLogic {
+    fun applyTimerPreset(currentMinutes: Int, preset: String, customMinutes: Int = currentMinutes): Int? = when (preset) {
+        "25/5" -> 25
+        "50/10" -> 50
+        "Custom" -> customMinutes.coerceIn(5, 180)
+        else -> null
+    }
+    fun aggregateSessionMinutes(records: List<app.omkar.lockedin.nativeui.data.StudySessionRecord>): Int = records.sumOf { it.minutes.coerceAtLeast(0) }
+    fun sessionSummaryKey(roomId: String, startMs: Long): String = "$roomId:$startMs"
     fun isValidStudyIntent(intent: String): Boolean = intent in setOf("Deep Focus", "Solving Problems", "Open for Doubts", "On Break")
     fun connectionHealth(receivedFrames: Long, decodedFrames: Long): Int = when {
         receivedFrames <= 0 -> 35

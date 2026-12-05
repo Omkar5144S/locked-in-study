@@ -8,6 +8,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.AppThemeId
 
 @Immutable
@@ -28,6 +34,10 @@ data class LockedInPalette(
 val LocalLockedInPalette = staticCompositionLocalOf {
     paletteForTheme(AppThemeId.MIDNIGHT_OBSIDIAN)
 }
+
+fun Modifier.luminousStudySurface(corner: androidx.compose.ui.unit.Dp = 18.dp): Modifier = this
+    .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))), RoundedCornerShape(corner))
+    .border(1.dp, AmberStreak.copy(alpha = 0.18f), RoundedCornerShape(corner))
 
 fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
     AppThemeId.MIDNIGHT_OBSIDIAN -> LockedInPalette(

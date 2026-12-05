@@ -19,6 +19,7 @@ import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.FocusMonitorService
 import app.omkar.lockedin.UsageStatsCalculator
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,7 +56,12 @@ data class UsageUiState(
     val blockedCount: Int = 0,
     val apps: List<AppUsageItem> = emptyList(),
     val searchQuery: String = "",
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val focusTodayMinutes: Int = 0,
+    val focusWeekMinutes: Int = 0,
+    val focusBySubject: Map<String, Int> = emptyMap(),
+    val focusByIntent: Map<String, Int> = emptyMap(),
+    val focusLastSevenDays: List<Pair<String, Int>> = emptyList()
 ) {
     val filteredApps: List<AppUsageItem>
         get() {
@@ -223,6 +229,7 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         val prodMins = (productiveMs / 60_000L).toInt()
         val distMins = (distractingMs / 60_000L).toInt()
 
+        val focus = StudyHistoryStore.analytics(ctx)
         return UsageUiState(
             hasUsagePermission = hasUsage,
             hasAccessibilityPermission = hasA11y,
@@ -231,7 +238,12 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
             distractingMinutes = distMins,
             strictFocusMode = strictMode,
             blockedCount = sorted.count { it.isBlocked },
-            apps = sorted
+            apps = sorted,
+            focusTodayMinutes = focus.todayMinutes,
+            focusWeekMinutes = focus.weekMinutes,
+            focusBySubject = focus.todayBySubject,
+            focusByIntent = focus.todayByIntent,
+            focusLastSevenDays = focus.lastSevenDays
         )
     }
 

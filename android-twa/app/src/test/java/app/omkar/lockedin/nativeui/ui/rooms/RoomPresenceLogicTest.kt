@@ -57,6 +57,30 @@ class RoomPresenceLogicTest {
     }
 
     @Test
+    fun timerPresetsAndCustomBoundsAreDeterministic() {
+        assertEquals(25, RoomSessionLogic.applyTimerPreset(37, "25/5"))
+        assertEquals(50, RoomSessionLogic.applyTimerPreset(37, "50/10"))
+        assertEquals(180, RoomSessionLogic.applyTimerPreset(37, "Custom", 220))
+        assertEquals(5, RoomSessionLogic.applyTimerPreset(37, "Custom", 1))
+        assertEquals(null, RoomSessionLogic.applyTimerPreset(37, "other"))
+    }
+
+    @Test
+    fun usageAggregationIgnoresNegativeDurations() {
+        val sessions = listOf(
+            app.omkar.lockedin.nativeui.data.StudySessionRecord("1", "2026-01-01", 25, "Math", "Deep Focus", 1L),
+            app.omkar.lockedin.nativeui.data.StudySessionRecord("2", "2026-01-01", -4, "Math", "Break", 2L)
+        )
+        assertEquals(25, RoomSessionLogic.aggregateSessionMinutes(sessions))
+    }
+
+    @Test
+    fun roomSessionSummaryIdentityChangesForNewSession() {
+        assertEquals("room:100", RoomSessionLogic.sessionSummaryKey("room", 100L))
+        assertFalse(RoomSessionLogic.sessionSummaryKey("room", 100L) == RoomSessionLogic.sessionSummaryKey("room", 200L))
+    }
+
+    @Test
     fun heartbeatIsActiveThroughNinetySecondsAndExpiresAfterward() {
         val now = 1_000_000L
         assertTrue(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 90_000L, now))

@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -171,6 +172,27 @@ fun UsageScreen(
         }
 
         item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+                .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(18.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Study rhythm", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text("Today  ${uiState.focusTodayMinutes / 60}h ${uiState.focusTodayMinutes % 60}m     •     7 days  ${uiState.focusWeekMinutes / 60}h ${uiState.focusWeekMinutes % 60}m", color = AmberStreak)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+                    uiState.focusLastSevenDays.forEach { (day, minutes) ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Box(Modifier.width(28.dp).height((12 + minutes.coerceAtMost(240) * 0.22f).dp).clip(RoundedCornerShape(6.dp))
+                                .background(Brush.verticalGradient(listOf(EmeraldFocus, IndigoPrimary.copy(alpha = .45f)))) )
+                            Text(day.takeLast(2), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        }
+                    }
+                }
+                if (uiState.focusBySubject.isNotEmpty()) Text("Subjects  •  " + uiState.focusBySubject.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} ${it.value}m" }, color = TextSecondary)
+                if (uiState.focusByIntent.isNotEmpty()) Text("Intent  •  " + uiState.focusByIntent.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} ${it.value}m" }, color = TextSecondary)
+            }
+        }
+
+        item {
             StrictModeCard(
                 strictFocusMode = uiState.strictFocusMode,
                 blockedCount = uiState.blockedCount,
@@ -228,7 +250,7 @@ fun UsageScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(SlateSurface)
+                            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
                             .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
@@ -330,7 +352,7 @@ private fun ScreenTimeSummaryCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(SlateSurface)
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
             .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
             .padding(16.dp)
     ) {
@@ -416,7 +438,7 @@ private fun StrictModeCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(SlateSurface)
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
             .border(
                 1.dp,
                 if (strictFocusMode) IndigoPrimary.copy(alpha = 0.7f) else SlateBorder,
@@ -509,7 +531,7 @@ private fun AppUsageRowCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(SlateSurface)
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
             .border(
                 1.dp,
                 if (item.isBlocked) CrimsonAlert.copy(alpha = 0.55f) else SlateBorder,

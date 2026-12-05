@@ -144,6 +144,7 @@ fun RoomsScreen(
     onSwitchCamera: () -> Unit = {},
     onChatInputChange: (String) -> Unit,
     onSendMessage: () -> Unit,
+    onSaveRoomSession: (Int, String, String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -189,6 +190,7 @@ fun RoomsScreen(
             onSwitchCamera = onSwitchCamera,
             onChatInputChange = onChatInputChange,
             onSendMessage = onSendMessage,
+            onSaveRoomSession = onSaveRoomSession,
             modifier = modifier
         )
     }
@@ -703,6 +705,7 @@ private fun ActiveRoomContent(
     onSwitchCamera: () -> Unit,
     onChatInputChange: (String) -> Unit,
     onSendMessage: () -> Unit,
+    onSaveRoomSession: (Int, String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
@@ -716,16 +719,22 @@ private fun ActiveRoomContent(
     var lastTouchMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var noiseDrawerExpanded by remember { mutableStateOf(false) }
     var customMinutes by remember { mutableStateOf("25") }
+    var sessionGoal by remember(room.id) { mutableStateOf("") }
+    var scratchpad by remember(room.id) { mutableStateOf("") }
+    var showLeaveSummary by remember { mutableStateOf(false) }
+    var sessionStartedAt by remember(room.id) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(uiState.deskDimEnabled, lastTouchMs) {
         if (uiState.deskDimEnabled) {
             delay(8_000L)
             if (System.currentTimeMillis() - lastTouchMs >= 8_000L) controlsVisible = false
         } else controlsVisible = true
     }
-    DisposableEffect(uiState.deskDimEnabled) {
+    val previousKeepScreenOn = remember { hostView.keepScreenOn }
+    DisposableEffect(uiState.deskDimEnabled, hostView) {
         if (uiState.deskDimEnabled) hostView.keepScreenOn = true
-        onDispose { hostView.keepScreenOn = false }
+        onDispose { hostView.keepScreenOn = previousKeepScreenOn }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onSetNoise(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize().pointerInput(uiState.deskDimEnabled) {
@@ -740,8 +749,8 @@ private fun ActiveRoomContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(SlateSurface)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF090A0A))))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -778,7 +787,7 @@ private fun ActiveRoomContent(
                         }
                     }
                     OutlinedButton(
-                        onClick = onLeaveRoom,
+                        onClick = { showLeaveSummary = true },
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
@@ -1043,6 +1052,18 @@ private fun ActiveRoomContent(
             }
         }
 
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+                .border(1.dp, AmberStreak.copy(alpha = 0.2f), RoundedCornerShape(16.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Session intention", color = AmberStreak, style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(sessionGoal, { sessionGoal = it.take(100) }, label = { Text("Chapter / problem set goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { onSaveRoomSession(0, room.subject, sessionGoal) }) { Text("Save goal", color = EmeraldFocus) }
+                OutlinedTextField(scratchpad, { scratchpad = it.take(500) }, label = { Text("Formula scratchpad / quick doubt") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            }
+        }
+
         // Real-time Room Chat
         item {
             Column(
@@ -1112,6 +1133,24 @@ private fun ActiveRoomContent(
         }
 
         item { Spacer(modifier = Modifier.height(72.dp)) }
+    }
+    if (showLeaveSummary) {
+        AlertDialog(
+            onDismissRequest = { showLeaveSummary = false },
+            title = { Text("Room session summary") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Goal: ${sessionGoal.ifBlank { "Study session" }}")
+                Text("Notes: ${scratchpad.ifBlank { "No scratchpad notes" }}")
+                Text("Save session time before leaving?")
+            } },
+            confirmButton = { TextButton(onClick = {
+                val mins = ((System.currentTimeMillis() - sessionStartedAt).coerceAtLeast(0L) / 60_000L).toInt()
+                onSaveRoomSession(mins, room.subject, sessionGoal.ifBlank { uiState.studyIntent })
+                showLeaveSummary = false
+                onLeaveRoom()
+            }) { Text("Save & Leave") } },
+            dismissButton = { TextButton(onClick = { showLeaveSummary = false; onLeaveRoom() }) { Text("Leave without saving") } }
+        )
     }
 }
 

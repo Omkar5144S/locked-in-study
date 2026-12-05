@@ -13,6 +13,7 @@ class ProceduralNoisePlayer {
     @Volatile private var gain = 0.18f
     @Volatile private var color = Color.BROWN
     private var worker: Thread? = null
+    private val lock = Any()
 
     fun setVolume(volume: Float) {
         gain = volume.coerceIn(0f, 1f)
@@ -21,7 +22,7 @@ class ProceduralNoisePlayer {
 
     fun setColor(noiseColor: Color) { color = noiseColor }
 
-    @Synchronized fun start() {
+    fun start() = synchronized(lock) {
         if (running) return
         val rate = 22_050
         val frames = 1024
@@ -53,14 +54,15 @@ class ProceduralNoisePlayer {
                     val sample = if (color == Color.BROWN) brown else pink
                     pcm[i] = ((sample * 0.42).coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
                 }
-                audio.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+                val written = audio.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+                if (written < 0) running = false
             }
         }.apply { name = "LockedInBrownNoise"; isDaemon = true; start() }
     }
 
-    @Synchronized fun stop() {
+    fun stop() = synchronized(lock) {
         running = false
-        worker?.join(250)
+        runCatching { worker?.join(250) }
         worker = null
         track?.let { runCatching { it.pause(); it.flush(); it.stop(); it.release() } }
         track = null

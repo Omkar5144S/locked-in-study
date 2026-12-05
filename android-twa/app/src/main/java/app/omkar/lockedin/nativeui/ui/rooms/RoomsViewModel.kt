@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import app.omkar.lockedin.nativeui.data.AcademicStream
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +80,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private var roomSyncJob: Job? = null
     private var lastLocalTimerActionMs: Long = 0L
     private var lastSyncedRemoteUpdatedAtMs: Long = 0L
+    private var roomSessionStartMs: Long = 0L
+    private var activeRoomSessionId: String? = null
+    private val savedRoomSessions = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     init {
         refreshDirectory()
@@ -200,6 +205,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 } else null
             )
         }
+        roomSessionStartMs = System.currentTimeMillis()
+        activeRoomSessionId = room.id
+        savedRoomSessions.remove(room.id)
         startRoomLoops(room.id)
     }
 
@@ -353,6 +361,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val state = _uiState.value
         val room = state.activeRoom ?: return
         val nextRunning = !state.roomTimerRunning
+        if (nextRunning) roomSessionStartMs = System.currentTimeMillis()
         val secs = if (state.roomRemainingSeconds <= 0) 25 * 60 else state.roomRemainingSeconds
         val endAt = if (nextRunning) System.currentTimeMillis() + secs * 1000L else 0L
         lastLocalTimerActionMs = System.currentTimeMillis()
@@ -365,6 +374,23 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.updateRoomTimer(room.id, room.timerDurationSec.coerceAtLeast(secs), secs, nextRunning, endAt)
         }
+    }
+
+    fun saveRoomSession(minutes: Int, subject: String, intent: String) {
+        val roomId = _uiState.value.activeRoom?.id ?: return
+        val sessionKey = RoomSessionLogic.sessionSummaryKey(roomId, roomSessionStartMs)
+        if (!savedRoomSessions.add(sessionKey)) return
+        val durationMinutes = if (minutes > 0) minutes else
+            ((System.currentTimeMillis() - roomSessionStartMs).coerceAtLeast(0L) / 60_000L).toInt()
+        if (durationMinutes <= 0) { savedRoomSessions.remove(sessionKey); return }
+        val (todayMinutes, streak) = StudyHistoryStore.recordSession(
+            getApplication(), minutes = durationMinutes, subject = subject.ifBlank { _uiState.value.activeRoom?.subject ?: "General" }, mode = intent
+        )
+        EconomyAndPetStore.awardFocusCoins(getApplication(), durationMinutes, streak)
+        _uiState.update { it.copy(studyIntent = intent, statusBanner = "Session saved • $durationMinutes min") }
+        refreshIdentity()
+        refreshDirectory()
+        roomSessionStartMs = System.currentTimeMillis()
     }
 
     fun setStudyIntent(intent: String) {
@@ -381,7 +407,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setTimerPreset(preset: String) {
-        val minutes = when (preset) { "25/5" -> 25; "50/10" -> 50; else -> return }
+        val minutes = RoomSessionLogic.applyTimerPreset(_uiState.value.roomRemainingSeconds / 60, preset) ?: return
         _uiState.update { it.copy(selectedTimerPreset = preset) }
         resetRoomTimer(minutes)
     }
@@ -492,6 +518,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun leaveActiveRoom() {
         val room = _uiState.value.activeRoom ?: return
+        if (activeRoomSessionId == room.id) saveRoomSession(0, room.subject, _uiState.value.studyIntent)
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
         webRtcClient.release()
@@ -507,6 +534,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             repository.leaveRoom(room.id)
+            activeRoomSessionId = null
             refreshDirectory()
         }
     }

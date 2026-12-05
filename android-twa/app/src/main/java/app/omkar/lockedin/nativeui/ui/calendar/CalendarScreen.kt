@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -244,7 +245,7 @@ private fun StatTile(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(SlateSurface)
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
             .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -284,7 +285,7 @@ private fun ViewModeToggle(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(SlateSurface)
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
             .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -326,7 +327,7 @@ private fun TwelveWeekHeatmapCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(SlateSurface)
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
             .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
             .padding(16.dp)
     ) {
@@ -452,7 +453,7 @@ private fun MonthlyCalendarCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(SlateSurface)
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
             .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
             .padding(14.dp)
     ) {
@@ -546,7 +547,7 @@ private fun SelectedDayDetailCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(SlateSurface)
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
             .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
             .padding(16.dp)
     ) {

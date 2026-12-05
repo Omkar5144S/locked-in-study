@@ -273,7 +273,8 @@ class NativeMainActivity : ComponentActivity() {
                                     onSetAudioRoute = roomsViewModel.webRtcClient::setAudioRoute,
                                     onSwitchCamera = roomsViewModel.webRtcClient::switchCamera,
                                     onChatInputChange = roomsViewModel::updateChatInput,
-                                    onSendMessage = roomsViewModel::sendChatMessage
+                                    onSendMessage = roomsViewModel::sendChatMessage,
+                                    onSaveRoomSession = roomsViewModel::saveRoomSession
                                 )
                             }
                             composable(LockedInDestination.Ai.route) {

@@ -55,8 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -143,7 +143,7 @@ fun FocusHomeScreen(
                 modifier = Modifier
                     .padding(top = 12.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(SlateSurface)
+                    .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
                     .border(1.dp, SlateBorder, RoundedCornerShape(50))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -254,7 +254,7 @@ fun FocusHomeScreen(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(SlateSurface)
+                        .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
                         .border(1.dp, SlateBorder, RoundedCornerShape(50))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -390,7 +390,7 @@ fun FocusHomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(SlateSurface)
+                .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
                 .border(
                     width = 1.dp,
                     color = if (uiState.strictModeEnabled) EmeraldFocus.copy(alpha = 0.55f) else SlateBorder,
