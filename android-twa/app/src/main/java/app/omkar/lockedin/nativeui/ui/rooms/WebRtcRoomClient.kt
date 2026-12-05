@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.AudioFocusRequest
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.os.Build
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ import org.webrtc.SurfaceTextureHelper
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
+import org.webrtc.audio.JavaAudioDeviceModule
 import java.util.concurrent.ConcurrentHashMap
 
 data class RoomMediaState(
@@ -76,6 +78,7 @@ class WebRtcRoomClient(context: Context) {
     private val appContext = context.applicationContext
     private var eglBase: EglBase? = null
     private var factory: PeerConnectionFactory? = null
+    private var audioDeviceModule: JavaAudioDeviceModule? = null
     private var audioSource: AudioSource? = null
     private var localAudioTrack: AudioTrack? = null
     private var videoSource: VideoSource? = null
@@ -94,8 +97,8 @@ class WebRtcRoomClient(context: Context) {
     val speakerLevels: StateFlow<Map<String, Float>> = activeSpeakers.asStateFlow()
     private val audioManager get() = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val audioFocusRequest: AudioFocusRequest? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         ).build() else null
     }
 
@@ -472,7 +475,19 @@ class WebRtcRoomClient(context: Context) {
                     .createInitializationOptions()
             )
             val egl = ensureEglBase()?.eglBaseContext
+            val playbackAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val adm = JavaAudioDeviceModule.builder(appContext)
+                .setAudioAttributes(playbackAttributes)
+                .setUseHardwareAcousticEchoCanceler(true)
+                .setUseHardwareNoiseSuppressor(true)
+                .createAudioDeviceModule()
+            adm.setMicrophoneMute(!_mediaState.value.isMicEnabled)
+            audioDeviceModule = adm
             factory = PeerConnectionFactory.builder()
+                .setAudioDeviceModule(adm)
                 .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl, true, true))
                 .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl))
                 .createPeerConnectionFactory()
@@ -480,6 +495,13 @@ class WebRtcRoomClient(context: Context) {
         } catch (_: Throwable) {
             null
         }
+    }
+
+    private fun createVoiceAudioConstraints(): MediaConstraints = MediaConstraints().apply {
+        mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
+        mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
+        mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", "false"))
+        mandatory.add(MediaConstraints.KeyValuePair("googHighpassFilter", "true"))
     }
 
     fun setMicEnabled(enabled: Boolean): Boolean {
@@ -490,9 +512,10 @@ class WebRtcRoomClient(context: Context) {
         }
         if (enabled) {
             val f = ensureFactory()
+            audioDeviceModule?.setMicrophoneMute(false)
             if (f != null && localAudioTrack == null) {
                 try {
-                    audioSource = f.createAudioSource(MediaConstraints())
+                    audioSource = f.createAudioSource(createVoiceAudioConstraints())
                     localAudioTrack = f.createAudioTrack("LOCKEDIN_AUDIO_0", audioSource)
                 } catch (_: Throwable) {
                     _mediaState.update { it.copy(mediaStatus = "Audio hardware unavailable") }
@@ -501,7 +524,7 @@ class WebRtcRoomClient(context: Context) {
             }
             localAudioTrack?.setEnabled(true)
             updatePeerLocalTracks()
-            applySpeakerRouting(_mediaState.value.isSpeakerOn)
+            applyAudioRouting(isMicEnabled = true, route = _mediaState.value.audioRoute)
             _mediaState.update {
                 it.copy(
                     isMicEnabled = true,
@@ -509,7 +532,16 @@ class WebRtcRoomClient(context: Context) {
                 )
             }
         } else {
+            audioDeviceModule?.setMicrophoneMute(true)
             localAudioTrack?.setEnabled(false)
+            val trackToDispose = localAudioTrack
+            val sourceToDispose = audioSource
+            localAudioTrack = null
+            audioSource = null
+            updatePeerLocalTracks()
+            try { trackToDispose?.dispose() } catch (_: Throwable) {}
+            try { sourceToDispose?.dispose() } catch (_: Throwable) {}
+            applyAudioRouting(isMicEnabled = false, route = _mediaState.value.audioRoute)
             _mediaState.update {
                 it.copy(
                     isMicEnabled = false,
@@ -599,8 +631,9 @@ class WebRtcRoomClient(context: Context) {
 
     fun toggleSpeaker(): Boolean {
         val next = !_mediaState.value.isSpeakerOn
-        applySpeakerRouting(next)
-        _mediaState.update { it.copy(isSpeakerOn = next) }
+        val nextRoute = if (next) "Speaker" else "Earpiece"
+        applyAudioRouting(isMicEnabled = _mediaState.value.isMicEnabled, route = nextRoute)
+        _mediaState.update { it.copy(isSpeakerOn = next, audioRoute = nextRoute) }
         return next
     }
 
@@ -614,24 +647,8 @@ class WebRtcRoomClient(context: Context) {
 
     fun setAudioRoute(route: String) {
         if (route !in setOf("Bluetooth", "Wired", "Speaker", "Earpiece")) return
-        try {
-            val am = audioManager ?: return
-            am.mode = AudioManager.MODE_IN_COMMUNICATION
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val type = when (route) {
-                    "Bluetooth" -> android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-                    "Wired" -> android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                    "Speaker" -> android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-                    else -> android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-                }
-                am.availableCommunicationDevices.firstOrNull { it.type == type }?.let(am::setCommunicationDevice)
-            } else {
-                @Suppress("DEPRECATION")
-                run { am.isSpeakerphoneOn = route == "Speaker" }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) audioFocusRequest?.let(am::requestAudioFocus)
-            _mediaState.update { it.copy(audioRoute = route, isSpeakerOn = route == "Speaker") }
-        } catch (_: Throwable) { }
+        applyAudioRouting(isMicEnabled = _mediaState.value.isMicEnabled, route = route)
+        _mediaState.update { it.copy(audioRoute = route, isSpeakerOn = route == "Speaker") }
     }
 
     fun toggleTimerShare(): Boolean {
@@ -646,11 +663,47 @@ class WebRtcRoomClient(context: Context) {
     }
 
     private fun applySpeakerRouting(speakerOn: Boolean) {
+        val route = if (speakerOn) "Speaker" else _mediaState.value.audioRoute.takeIf { it != "Speaker" } ?: "Earpiece"
+        applyAudioRouting(isMicEnabled = _mediaState.value.isMicEnabled, route = route)
+    }
+
+    private fun applyAudioRouting(isMicEnabled: Boolean, route: String) {
         try {
-            val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-            am.mode = AudioManager.MODE_IN_COMMUNICATION
-            @Suppress("DEPRECATION")
-            am.isSpeakerphoneOn = speakerOn
+            val am = audioManager ?: return
+            am.mode = RoomSessionLogic.desiredAudioMode(isMicEnabled)
+            if (!RoomSessionLogic.shouldUseCommunicationRouting(isMicEnabled)) {
+                // Keep media/A2DP/speaker playback at full crisp bandwidth while muted
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    am.clearCommunicationDevice()
+                }
+                @Suppress("DEPRECATION")
+                run { am.isSpeakerphoneOn = false }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    audioFocusRequest?.let(am::abandonAudioFocusRequest)
+                }
+                return
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val devices = am.availableCommunicationDevices
+                val target = when (route) {
+                    "Bluetooth" -> devices.firstOrNull { it.type == RoomSessionLogic.preferredBluetoothDeviceType(true) }
+                        ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+                    "Wired" -> devices.firstOrNull {
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                            it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+                    }
+                    "Speaker" -> devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                    else -> devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+                }
+                target?.let(am::setCommunicationDevice)
+            } else {
+                @Suppress("DEPRECATION")
+                run { am.isSpeakerphoneOn = route == "Speaker" }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioFocusRequest?.let(am::requestAudioFocus)
+            }
         } catch (_: Throwable) {
         }
     }
@@ -692,6 +745,7 @@ class WebRtcRoomClient(context: Context) {
             surfaceTextureHelper?.dispose()
             localAudioTrack?.dispose()
             audioSource?.dispose()
+            audioDeviceModule?.release()
             peerConnection?.dispose()
             peerConnections.values.forEach { it.disconnectJob?.cancel() }
             peerConnections.values.forEach { it.statsJob?.cancel(); it.connection.close(); it.connection.dispose() }
@@ -708,6 +762,7 @@ class WebRtcRoomClient(context: Context) {
         surfaceTextureHelper = null
         localAudioTrack = null
         audioSource = null
+        audioDeviceModule = null
         peerConnection = null
         peerConnections.clear()
         rendererMirrors.clear()

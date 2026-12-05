@@ -65,7 +65,7 @@ object StudyAppAllowlistLogic {
         isWatchPage: Boolean,
         lastVerifiedWatchAtMs: Long,
         nowMs: Long,
-        graceWindowMs: Long = 30 * 60_000L
+        graceWindowMs: Long = 120 * 60_000L
     ): Boolean {
         if (!isWatchPage) return false
         if (channelText.isNotBlank()) return false

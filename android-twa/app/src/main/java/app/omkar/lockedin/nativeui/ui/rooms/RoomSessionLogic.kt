@@ -47,4 +47,14 @@ internal object RoomSessionLogic {
 
     fun boundedPcmSample(sample: Float): Short =
         (sample.coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
+
+    fun desiredAudioMode(isMicEnabled: Boolean): Int =
+        if (isMicEnabled) android.media.AudioManager.MODE_IN_COMMUNICATION
+        else android.media.AudioManager.MODE_NORMAL
+
+    fun shouldUseCommunicationRouting(isMicEnabled: Boolean): Boolean = isMicEnabled
+
+    fun preferredBluetoothDeviceType(isMicEnabled: Boolean): Int =
+        if (isMicEnabled) android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        else android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
 }

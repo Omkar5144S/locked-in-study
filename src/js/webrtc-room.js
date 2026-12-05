@@ -16,6 +16,18 @@ const VIDEO_QUALITY_PRESETS = {
 };
 const AUTO_QUALITY_TIERS = ['540p', '480p', '360p'];
 
+export function buildLocalMicConstraints(audioDeviceId = null) {
+  const constraints = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: false
+  };
+  if (audioDeviceId) {
+    constraints.deviceId = { exact: audioDeviceId };
+  }
+  return constraints;
+}
+
 export function teardownFailedPeer(peers, remotePeerId, peerObj) {
   try { peerObj?.unsubsConn?.(); } catch (e) {}
   try { peerObj?.unsubsCand?.(); } catch (e) {}
@@ -899,6 +911,8 @@ class WebRTCRoomManager {
       if (audioEl.srcObject !== audioStream) {
         audioEl.srcObject = audioStream;
       }
+      audioEl.volume = 1.0;
+      audioEl.muted = false;
       audioEl.play().catch(() => {
         const unlockRemoteAudio = () => {
           audioEl.play().catch(() => {});
@@ -1433,7 +1447,7 @@ class WebRTCRoomManager {
       try {
         if (!this._liveMicTrack || this._liveMicTrack.readyState === 'ended') {
           const { stream: micStream, error } = await requestMediaStream(typeof navigator !== 'undefined' ? navigator.mediaDevices : null, {
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+            audio: buildLocalMicConstraints(),
             video: false
           });
           if (error) throw error;

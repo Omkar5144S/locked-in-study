@@ -199,7 +199,8 @@ public class FocusAccessibilityService extends AccessibilityService {
                 return;
             }
             if (app.omkar.lockedin.nativeui.data.StudyAppAllowlistLogic.shouldSuppressFullscreenChannelBlock(
-                    signals.channelText, signals.isWatchPage, lastVerifiedWatchAtMs, now, 30 * 60_000L)) {
+                    signals.channelText, signals.isWatchPage, lastVerifiedWatchAtMs, now, 120 * 60_000L)) {
+                lastVerifiedWatchAtMs = now;
                 removeYouTubeOverlay();
                 nonStudyDetectedAtMs = 0L;
                 lastNonStudyKey = "";

@@ -66,7 +66,11 @@ class StudyNoiseManager {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (AudioContext) {
-        this.audioCtx = new AudioContext();
+        try {
+          this.audioCtx = new AudioContext({ latencyHint: 'playback' });
+        } catch (optErr) {
+          this.audioCtx = new AudioContext();
+        }
       }
     } catch (e) {
       console.warn('[StudyNoise] Web Audio API init error:', e);

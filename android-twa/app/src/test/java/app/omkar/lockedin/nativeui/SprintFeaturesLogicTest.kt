@@ -160,6 +160,15 @@ class SprintFeaturesLogicTest {
                 nowMs = 1_060_000L
             )
         )
+        // Extended 90-minute JEE lecture in fullscreen remains protected without interruption
+        assertTrue(
+            StudyAppAllowlistLogic.shouldSuppressFullscreenChannelBlock(
+                channelText = "",
+                isWatchPage = true,
+                lastVerifiedWatchAtMs = 1_000_000L,
+                nowMs = 1_000_000L + 90 * 60_000L
+            )
+        )
         assertFalse(
             StudyAppAllowlistLogic.shouldSuppressFullscreenChannelBlock(
                 channelText = "Gaming Vlog",
@@ -168,5 +177,23 @@ class SprintFeaturesLogicTest {
                 nowMs = 1_060_000L
             )
         )
+    }
+
+    @Test
+    fun phoneDownDetectorSupportsAngledDeskStandAndIgnoresSpeakerMicroVibrations() {
+        val tracker = PhoneDownDetectorLogic.Tracker(holdConfirmMs = 10_000L)
+        // ~31-degree angled study stand: zRatio = 8.4 / 9.81 ≈ 0.856 >= 0.82
+        val angledStand = PhoneDownDetectorLogic.AccelSample(0.0f, 5.05f, 8.41f)
+        val speakerVibration = PhoneDownDetectorLogic.AccelSample(0.6f, 5.75f, 8.15f)
+
+        assertFalse(tracker.onSample(angledStand, 1_000L))
+        // Single transient speaker micro-vibration mid-streak should not reset the 10s hold
+        assertFalse(tracker.onSample(speakerVibration, 5_000L))
+        assertFalse(tracker.onSample(angledStand, 6_000L))
+        assertTrue(tracker.onSample(angledStand, 11_500L))
+
+        // Active state survives brief speaker micro-vibration
+        assertTrue(tracker.onSample(speakerVibration, 12_000L))
+        assertTrue(tracker.onSample(angledStand, 12_500L))
     }
 }

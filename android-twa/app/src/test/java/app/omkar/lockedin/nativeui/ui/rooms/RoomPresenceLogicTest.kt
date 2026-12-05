@@ -109,6 +109,16 @@ class RoomPresenceLogicTest {
     }
 
     @Test
+    fun audioRoutingTransitionsBetweenNormalWhenMutedAndCommunicationWhenUnmuted() {
+        assertEquals(android.media.AudioManager.MODE_NORMAL, RoomSessionLogic.desiredAudioMode(isMicEnabled = false))
+        assertEquals(android.media.AudioManager.MODE_IN_COMMUNICATION, RoomSessionLogic.desiredAudioMode(isMicEnabled = true))
+        assertFalse(RoomSessionLogic.shouldUseCommunicationRouting(isMicEnabled = false))
+        assertTrue(RoomSessionLogic.shouldUseCommunicationRouting(isMicEnabled = true))
+        assertEquals(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, RoomSessionLogic.preferredBluetoothDeviceType(isMicEnabled = false))
+        assertEquals(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, RoomSessionLogic.preferredBluetoothDeviceType(isMicEnabled = true))
+    }
+
+    @Test
     fun heartbeatIsActiveThroughNinetySecondsAndExpiresAfterward() {
         val now = 1_000_000L
         assertTrue(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 90_000L, now))

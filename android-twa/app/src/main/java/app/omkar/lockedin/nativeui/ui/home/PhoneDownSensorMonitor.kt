@@ -17,10 +17,11 @@ import kotlin.math.sqrt
 object PhoneDownDetectorLogic {
     const val BASE_POINTS_PER_MINUTE = 2
     const val PHONE_DOWN_POINTS_PER_MINUTE = 3 // 2 * 1.5x
-    const val MIN_FLAT_Z_RATIO = 0.90f
-    const val EXIT_FLAT_Z_RATIO = 0.78f
+    const val MIN_FLAT_Z_RATIO = 0.82f
+    const val EXIT_FLAT_Z_RATIO = 0.70f
     const val MAX_STILL_DELTA = 0.55f
     const val PICKUP_DELTA = 1.40f
+    const val EMA_ALPHA = 0.35f
     const val HOLD_CONFIRM_MS = 10_000L
 
     data class AccelSample(val x: Float, val y: Float, val z: Float)
@@ -53,49 +54,62 @@ object PhoneDownDetectorLogic {
      * Stateful hysteresis tracker for accelerometer + proximity samples.
      */
     class Tracker(private val holdConfirmMs: Long = HOLD_CONFIRM_MS) {
-        private var prevSample: AccelSample? = null
+        private var smoothedSample: AccelSample? = null
         private var stillSinceMs: Long = 0L
         private var motionSpikeCount: Int = 0
+        private var enterSpikeCount: Int = 0
         var isPhoneDownActive: Boolean = false
             private set
 
         fun reset() {
-            prevSample = null
+            smoothedSample = null
             stillSinceMs = 0L
             motionSpikeCount = 0
+            enterSpikeCount = 0
             isPhoneDownActive = false
         }
 
         fun onSample(sample: AccelSample, nowMs: Long, proximityNear: Boolean = false): Boolean {
-            val prev = prevSample
-            prevSample = sample
-
             if (!sample.x.isFinite() || !sample.y.isFinite() || !sample.z.isFinite()) {
                 return isPhoneDownActive
             }
-            val mag = sqrt(sample.x * sample.x + sample.y * sample.y + sample.z * sample.z)
+            val prev = smoothedSample
+            val filtered = if (prev == null) {
+                sample
+            } else {
+                AccelSample(
+                    x = prev.x + EMA_ALPHA * (sample.x - prev.x),
+                    y = prev.y + EMA_ALPHA * (sample.y - prev.y),
+                    z = prev.z + EMA_ALPHA * (sample.z - prev.z)
+                )
+            }
+            smoothedSample = filtered
+
+            val mag = sqrt(filtered.x * filtered.x + filtered.y * filtered.y + filtered.z * filtered.z)
             if (mag < 5.0f || mag > 20.0f) {
                 motionSpikeCount++
                 if (motionSpikeCount >= 2) {
                     stillSinceMs = 0L
+                    enterSpikeCount = 0
                     isPhoneDownActive = false
                 }
                 return isPhoneDownActive
             }
 
-            val zRatio = abs(sample.z) / mag
+            val zRatio = abs(filtered.z) / mag
             val delta = if (prev != null) {
-                abs(sample.x - prev.x) + abs(sample.y - prev.y) + abs(sample.z - prev.z)
+                abs(filtered.x - prev.x) + abs(filtered.y - prev.y) + abs(filtered.z - prev.z)
             } else 0f
 
             if (isPhoneDownActive) {
-                // Use wider hysteresis once active so tiny table vibrations don't flicker the badge
+                // Use wider hysteresis once active so speaker audio / table micro-vibrations don't flicker the badge
                 val tiltedAway = zRatio < EXIT_FLAT_Z_RATIO && !proximityNear
                 val pickedUp = delta > PICKUP_DELTA
                 if (tiltedAway || pickedUp) {
                     motionSpikeCount++
                     if (motionSpikeCount >= 2) {
                         stillSinceMs = 0L
+                        enterSpikeCount = 0
                         isPhoneDownActive = false
                     }
                 } else {
@@ -107,12 +121,18 @@ object PhoneDownDetectorLogic {
             val flatStill = zRatio >= MIN_FLAT_Z_RATIO && delta <= MAX_STILL_DELTA
             if (flatStill) {
                 motionSpikeCount = 0
+                enterSpikeCount = 0
                 if (stillSinceMs == 0L) stillSinceMs = nowMs
                 if (nowMs - stillSinceMs >= holdConfirmMs) {
                     isPhoneDownActive = true
                 }
             } else {
-                stillSinceMs = 0L
+                // Tolerate a single transient micro-vibration sample (e.g. soft speaker audio) without resetting streak
+                enterSpikeCount++
+                if (zRatio < EXIT_FLAT_Z_RATIO || enterSpikeCount >= 2) {
+                    stillSinceMs = 0L
+                    enterSpikeCount = 0
+                }
                 motionSpikeCount = 0
             }
             return isPhoneDownActive
