@@ -29,7 +29,7 @@ test('v1.6.2.6 Native Co-Study Rooms & FirebaseRoomsRepository invariants', () =
   assert.match(screen, /Public Study Rooms/);
   assert.match(screen, /CreateRoomDialog/);
   assert.match(screen, /ROOM CODE \(TAP TO COPY\)/);
-  assert.match(screen, /Peers in Room/);
+  assert.match(screen, /Participants \(/);
   assert.match(screen, /Room Chat/);
 });
 
@@ -81,7 +81,7 @@ test('v1.6.2.6 version alignment across web, Android and CHANGELOG', () => {
   const changelog = read('CHANGELOG.md');
 
   assert.equal(pkg.version, '1.6.2.6');
-  assert.match(gradle, /versionCode 182/);
+  assert.match(gradle, /versionCode 183/);
   assert.match(gradle, /versionName "1\.6\.2\.6"/);
   assert.match(html, /v1\.6\.2\.6/);
   assert.match(appJs, /const APP_VERSION = '1\.6\.2\.6';/);

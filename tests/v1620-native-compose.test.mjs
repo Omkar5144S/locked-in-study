@@ -18,7 +18,7 @@ test('v1.6.2.1 Gradle and Compose toolchain invariants', () => {
   assert.match(appGradle, /compose true/);
   assert.match(appGradle, /minSdkVersion 26/);
   assert.match(appGradle, /targetSdkVersion 35/);
-  assert.match(appGradle, /versionCode 182/);
+  assert.match(appGradle, /versionCode 183/);
   assert.match(appGradle, /versionName "1\.6\.2\.6"/);
   assert.match(appGradle, /minifyEnabled true/);
   assert.match(appGradle, /shrinkResources true/);

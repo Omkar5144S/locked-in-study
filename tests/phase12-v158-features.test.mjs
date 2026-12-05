@@ -42,7 +42,7 @@ test('v1.5.8 Android updater & version alignment invariants', () => {
   assert.match(mainAct, /3000L/);
   assert.match(mainAct, /startAppUpdateDownload/);
   assert.match(mainAct, /"1\.6\.2\.6"/);
-  assert.match(gradle, /versionCode 182/);
+  assert.match(gradle, /versionCode 183/);
   assert.match(gradle, /versionName "1\.6\.2\.6"/);
   assert.equal(pkg.version, '1.6.2.6');
 });

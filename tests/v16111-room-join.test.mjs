@@ -127,6 +127,6 @@ test('v1.6.2.6 web hotfix version does not bump the Android APK', () => {
   assert.match(html, /id="app-version-marker">v1\.6\.2\.6</);
   assert.match(appJs, /const APP_VERSION = '1\.6\.2\.6';/);
   assert.match(appJs, /const displayVer = 'v1\.6\.2\.6';/);
-  assert.match(gradle, /versionCode 182/);
+  assert.match(gradle, /versionCode 183/);
   assert.match(gradle, /versionName "1\.6\.2\.6"/);
 });

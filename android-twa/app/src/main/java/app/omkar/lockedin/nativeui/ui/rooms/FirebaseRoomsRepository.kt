@@ -42,7 +42,8 @@ data class RoomParticipant(
     val isSelf: Boolean = false,
     val micEnabled: Boolean = false,
     val camEnabled: Boolean = false,
-    val timerShared: Boolean = false
+    val timerShared: Boolean = false,
+    val studyIntent: String = "Deep Focus"
 )
 
 data class RoomMessage(
@@ -413,7 +414,7 @@ class FirebaseRoomsRepository(context: Context) {
         // Participants
         val partRes = request(
             "GET",
-            "$BASE_URL/rooms/${urlEncode(roomId)}/participants?pageSize=30&key=${urlEncode(WEB_API_KEY)}",
+            "$BASE_URL/rooms/${urlEncode(roomId)}/participants?pageSize=100&key=${urlEncode(WEB_API_KEY)}",
             null,
             token
         )
@@ -443,6 +444,14 @@ class FirebaseRoomsRepository(context: Context) {
         messages.sortBy { it.timestampMs }
 
         Triple(updatedRoom, participants, messages)
+    }
+
+    suspend fun updateLocalMediaState(roomId: String, displayName: String, initials: String, subject: String,
+        status: String, micEnabled: Boolean, camEnabled: Boolean, timerShared: Boolean, studyIntent: String = "Deep Focus") = withContext(Dispatchers.IO) {
+        val (token, uid) = resolveAuthOrGuest()
+        val peerId = getSelfPeerId()
+        writeParticipant(roomId, peerId, uid, displayName, initials, subject, status, token,
+            micEnabled, camEnabled, timerShared, force = true, studyIntent = studyIntent)
     }
 
     suspend fun sendMessage(
@@ -589,14 +598,19 @@ class FirebaseRoomsRepository(context: Context) {
         peerId: String,
         uid: String,
         displayName: String,
-        @Suppress("UNUSED_PARAMETER") initials: String,
+        initials: String,
         subject: String,
         status: String,
-        token: String?
+        token: String?,
+        micEnabled: Boolean = false,
+        camEnabled: Boolean = false,
+        timerShared: Boolean = false,
+        force: Boolean = false,
+        studyIntent: String = "Deep Focus"
     ): Boolean {
         val cleanName = displayName.trim().ifBlank { "Scholar" }.take(40)
         val nowMs = System.currentTimeMillis()
-        if (joinedRooms.contains(roomId) && nowMs - (lastHeartbeatWriteMs[roomId] ?: 0L) < 30_000L) return true
+        if (!force && joinedRooms.contains(roomId) && nowMs - (lastHeartbeatWriteMs[roomId] ?: 0L) < 30_000L) return true
         val nowIso = isoTimestampNow(nowMs)
         val isFirstJoin = !joinedRooms.contains(roomId)
         val fields = JSONObject().apply {
@@ -606,6 +620,11 @@ class FirebaseRoomsRepository(context: Context) {
             put("displayName", str(cleanName))
             put("nowPlaying", str(subject.trim().ifBlank { "General" }.take(40)))
             put("status", str(status.take(28)))
+            put("initials", str(initials.take(2).uppercase(Locale.US)))
+            put("micEnabled", boolVal(micEnabled))
+            put("camEnabled", boolVal(camEnabled))
+            put("timerShared", boolVal(timerShared))
+            put("studyIntent", str(studyIntent.take(32)))
             if (isFirstJoin) {
                 put("joinedAt", tsVal(nowIso))
             }
@@ -620,14 +639,14 @@ class FirebaseRoomsRepository(context: Context) {
             request("PATCH", basePath, body, token)
                 ?: request(
                     "PATCH",
-                    "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat&updateMask.fieldPaths=lastHeartbeatAt",
+            "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=initials&updateMask.fieldPaths=micEnabled&updateMask.fieldPaths=camEnabled&updateMask.fieldPaths=timerShared&updateMask.fieldPaths=studyIntent&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat&updateMask.fieldPaths=lastHeartbeatAt",
                     body,
                     token
                 )
         } else {
             request(
                 "PATCH",
-                "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat&updateMask.fieldPaths=lastHeartbeatAt",
+                "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=initials&updateMask.fieldPaths=micEnabled&updateMask.fieldPaths=camEnabled&updateMask.fieldPaths=timerShared&updateMask.fieldPaths=studyIntent&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat&updateMask.fieldPaths=lastHeartbeatAt",
                 body,
                 token
             )
@@ -738,7 +757,8 @@ class FirebaseRoomsRepository(context: Context) {
             isSelf = peerId == selfPeerId,
             micEnabled = readBool(fields, "micEnabled", false),
             camEnabled = readBool(fields, "camEnabled", false),
-            timerShared = readBool(fields, "timerShared", false)
+            timerShared = readBool(fields, "timerShared", false),
+            studyIntent = readStr(fields, "studyIntent").ifBlank { "Deep Focus" }
         )
     }
 

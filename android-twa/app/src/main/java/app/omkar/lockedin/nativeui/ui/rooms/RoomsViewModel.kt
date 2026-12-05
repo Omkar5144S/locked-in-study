@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.omkar.lockedin.nativeui.data.AcademicStream
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +40,14 @@ data class RoomsUiState(
     val studentSubject: String = "General",
     val selectedStreamId: String = "",
     val availableStreams: List<AcademicStream> = emptyList(),
-    val streamSubjects: List<String> = emptyList()
+    val streamSubjects: List<String> = emptyList(),
+    val studyIntent: String = "Deep Focus",
+    val selectedTimerPreset: String = "25/5",
+    val deskDimEnabled: Boolean = false,
+    val noiseEnabled: Boolean = false,
+    val noiseVolume: Float = 0.18f,
+    val noiseColor: ProceduralNoisePlayer.Color = ProceduralNoisePlayer.Color.BROWN,
+    val batterySaver: Boolean = false
 ) {
     val formattedRoomTimer: String
         get() {
@@ -61,6 +69,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = FirebaseRoomsRepository(application)
     val webRtcClient = WebRtcRoomClient(application)
     val mediaState: StateFlow<RoomMediaState> = webRtcClient.mediaState
+    private val noisePlayer = ProceduralNoisePlayer()
 
     private val _uiState = MutableStateFlow(loadIdentity(RoomsUiState()))
     val uiState: StateFlow<RoomsUiState> = _uiState.asStateFlow()
@@ -178,7 +187,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 isEnteringRoom = false,
                 activeRoom = room,
-                participants = emptyList(),
+                participants = listOf(localParticipant(state, room)),
                 messages = emptyList(),
                 roomRemainingSeconds = initialSeconds,
                 roomTimerRunning = room.isRunning,
@@ -237,25 +246,24 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     status = status
                 )
                 val localPeerId = repository.getSelfPeerId()
-                if (participants.any { it.peerId == localPeerId }) {
-                    val activeRemoteIds = participants.asSequence()
-                        .filterNot { it.peerId == localPeerId }
-                        .map { it.peerId }
-                        .toSet()
-                    val signals = repository.fetchRoomSignals(roomId)
-                    webRtcClient.reconcilePeers(localPeerId, activeRemoteIds, signals) { from, to, offer, answer, candidates, forOfferer ->
-                        viewModelScope.launch {
-                            repository.upsertConnectionSignal(roomId, from, to, offer, answer, candidates, forOfferer)
-                        }
+                val roster = mergeLocalParticipant(participants, localPeerId, current, room)
+                val activeRemoteIds = roster.asSequence()
+                    .filterNot { it.peerId == localPeerId }
+                    .map { it.peerId }
+                    .toSet()
+                val signals = repository.fetchRoomSignals(roomId)
+                webRtcClient.reconcilePeers(localPeerId, activeRemoteIds, signals) { from, to, offer, answer, candidates, forOfferer ->
+                    viewModelScope.launch {
+                        repository.upsertConnectionSignal(roomId, from, to, offer, answer, candidates, forOfferer)
                     }
-                    signals.filter { signal ->
-                        signal.fromUid == localPeerId || signal.toUid == localPeerId
-                    }.filter { signal ->
-                        val remoteId = if (signal.fromUid == localPeerId) signal.toUid else signal.fromUid
-                        remoteId !in activeRemoteIds
-                    }.forEach { signal ->
-                        repository.deleteConnectionSignal(roomId, signal.id)
-                    }
+                }
+                signals.filter { signal ->
+                    signal.fromUid == localPeerId || signal.toUid == localPeerId
+                }.filter { signal ->
+                    val remoteId = if (signal.fromUid == localPeerId) signal.toUid else signal.fromUid
+                    remoteId !in activeRemoteIds
+                }.forEach { signal ->
+                    repository.deleteConnectionSignal(roomId, signal.id)
                 }
                 _uiState.update { latest ->
                     if (latest.activeRoom?.id != roomId) return@update latest
@@ -290,7 +298,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
                     latest.copy(
                         activeRoom = remoteRoom ?: latest.activeRoom,
-                        participants = participants,
+                        participants = mergeLocalParticipant(participants, repository.getSelfPeerId(), latest, remoteRoom ?: latest.activeRoom!!),
                         messages = mergedMessages,
                         roomRemainingSeconds = nextRemaining,
                         roomTimerRunning = nextRunning,
@@ -316,6 +324,31 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         return byId.values.sortedBy { it.timestampMs }
     }
 
+    private fun localParticipant(state: RoomsUiState, room: StudyRoom): RoomParticipant = RoomParticipant(
+        peerId = repository.getSelfPeerId(),
+        displayName = state.studentName,
+        initials = state.studentInitials,
+        subject = room.subject,
+        status = if (state.roomTimerRunning) "FOCUSING" else "LOCKED_IN",
+        isSelf = true,
+        micEnabled = mediaState.value.isMicEnabled,
+        camEnabled = mediaState.value.isCameraEnabled,
+        timerShared = mediaState.value.isTimerShared,
+        studyIntent = state.studyIntent
+    )
+
+    private fun mergeLocalParticipant(
+        participants: List<RoomParticipant>,
+        localPeerId: String,
+        state: RoomsUiState,
+        room: StudyRoom
+    ): List<RoomParticipant> {
+        val local = participants.firstOrNull { it.peerId == localPeerId }
+            ?.copy(isSelf = true, studyIntent = state.studyIntent)
+            ?: localParticipant(state, room)
+        return RoomSessionLogic.roster(participants, local)
+    }
+
     fun toggleRoomTimer() {
         val state = _uiState.value
         val room = state.activeRoom ?: return
@@ -332,6 +365,43 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.updateRoomTimer(room.id, room.timerDurationSec.coerceAtLeast(secs), secs, nextRunning, endAt)
         }
+    }
+
+    fun setStudyIntent(intent: String) {
+        if (!RoomSessionLogic.isValidStudyIntent(intent)) return
+        _uiState.update { it.copy(studyIntent = intent) }
+        val room = _uiState.value.activeRoom ?: return
+        val state = _uiState.value
+        viewModelScope.launch {
+            repository.updateLocalMediaState(room.id, state.studentName, state.studentInitials, room.subject,
+                if (state.roomTimerRunning) "FOCUSING" else "LOCKED_IN", mediaState.value.isMicEnabled,
+                mediaState.value.isCameraEnabled, mediaState.value.isTimerShared, intent)
+        }
+        syncMediaPresence()
+    }
+
+    fun setTimerPreset(preset: String) {
+        val minutes = when (preset) { "25/5" -> 25; "50/10" -> 50; else -> return }
+        _uiState.update { it.copy(selectedTimerPreset = preset) }
+        resetRoomTimer(minutes)
+    }
+
+    fun setDeskDimEnabled(enabled: Boolean) { _uiState.update { it.copy(deskDimEnabled = enabled) } }
+    fun setNoiseEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(noiseEnabled = enabled) }
+        if (enabled) { noisePlayer.start(); noisePlayer.setVolume(_uiState.value.noiseVolume) } else noisePlayer.stop()
+    }
+    fun setNoiseVolume(volume: Float) {
+        _uiState.update { it.copy(noiseVolume = volume.coerceIn(0f, 1f)) }
+        noisePlayer.setVolume(_uiState.value.noiseVolume)
+    }
+    fun setNoiseColor(color: ProceduralNoisePlayer.Color) {
+        _uiState.update { it.copy(noiseColor = color) }
+        noisePlayer.setColor(color)
+    }
+    fun setBatterySaver(enabled: Boolean) {
+        _uiState.update { it.copy(batterySaver = enabled) }
+        webRtcClient.setBatterySaver(enabled)
     }
 
     fun resetRoomTimer(minutes: Int = 25) {
@@ -384,20 +454,36 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleMic(): Boolean {
         val next = !mediaState.value.isMicEnabled
-        return webRtcClient.setMicEnabled(next)
+        val changed = webRtcClient.setMicEnabled(next)
+        if (changed) syncMediaPresence()
+        return changed
     }
 
     fun toggleCamera(): Boolean {
         val next = !mediaState.value.isCameraEnabled
-        return webRtcClient.setCameraEnabled(next)
+        val changed = webRtcClient.setCameraEnabled(next)
+        if (changed) syncMediaPresence()
+        return changed
     }
 
     fun toggleSpeaker() {
         webRtcClient.toggleSpeaker()
+        syncMediaPresence()
     }
 
     fun toggleTimerShare() {
         webRtcClient.toggleTimerShare()
+        syncMediaPresence()
+    }
+
+    private fun syncMediaPresence() {
+        val state = _uiState.value
+        val room = state.activeRoom ?: return
+        val media = mediaState.value
+        viewModelScope.launch {
+            repository.updateLocalMediaState(room.id, state.studentName, state.studentInitials, room.subject,
+                if (state.roomTimerRunning) "FOCUSING" else "LOCKED_IN", media.isMicEnabled, media.isCameraEnabled, media.isTimerShared, state.studyIntent)
+        }
     }
 
     fun refreshMediaPermissions() {
@@ -409,6 +495,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
         webRtcClient.release()
+        noisePlayer.stop()
         _uiState.update {
             it.copy(
                 activeRoom = null,
@@ -430,6 +517,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
         webRtcClient.release()
+        noisePlayer.stop()
         if (roomId != null) {
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 repository.leaveRoom(roomId)

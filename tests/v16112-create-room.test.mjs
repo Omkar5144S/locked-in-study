@@ -116,6 +116,6 @@ test('web and Android versions are aligned at v1.6.2.6', () => {
   assert.equal(pkg.version, '1.6.2.6');
   assert.match(html, /id="app-version-marker">v1\.6\.2\.6</);
   assert.match(app, /const APP_VERSION = '1\.6\.2\.6'/);
-  assert.match(gradle, /versionCode 182/);
+  assert.match(gradle, /versionCode 183/);
   assert.match(gradle, /versionName "1\.6\.2\.6"/);
 });

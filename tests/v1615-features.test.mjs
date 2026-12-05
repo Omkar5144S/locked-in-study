@@ -118,7 +118,7 @@ test('v1.6.1.5 release alignment across web, Android and changelog', () => {
   assert.match(html, /id="about-version-text">v1\.6\.2\.6 \(APK #181\)/);
   assert.match(js, /const displayVer = 'v1\.6\.2\.6'/);
   assert.match(native, /"1\.6\.2\.6"/);
-  assert.match(gradle, /versionCode 182/);
+  assert.match(gradle, /versionCode 183/);
   assert.match(gradle, /versionName "1\.6\.2\.6"/);
   assert.equal(pkg.version, '1.6.2.6');
   assert.match(changelog, /^# Changelog\s+## v1\.6\.2\.6/m);

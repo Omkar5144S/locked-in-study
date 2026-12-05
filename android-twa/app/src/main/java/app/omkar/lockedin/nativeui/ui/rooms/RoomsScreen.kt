@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -61,25 +62,35 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.delay
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -117,10 +128,20 @@ fun RoomsScreen(
     onLeaveRoom: () -> Unit,
     onToggleRoomTimer: () -> Unit,
     onResetRoomTimer: () -> Unit,
+    onResetCustomTimer: (Int) -> Unit = {},
     onToggleMic: () -> Unit = {},
     onToggleCamera: () -> Unit = {},
     onToggleSpeaker: () -> Unit = {},
     onToggleTimerShare: () -> Unit = {},
+    onSetIntent: (String) -> Unit = {},
+    onSetPreset: (String) -> Unit = {},
+    onSetDeskDim: (Boolean) -> Unit = {},
+    onSetNoise: (Boolean) -> Unit = {},
+    onSetNoiseColor: (app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color) -> Unit = {},
+    onSetNoiseVolume: (Float) -> Unit = {},
+    onSetBatterySaver: (Boolean) -> Unit = {},
+    onSetAudioRoute: (String) -> Unit = {},
+    onSwitchCamera: () -> Unit = {},
     onChatInputChange: (String) -> Unit,
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier
@@ -152,10 +173,20 @@ fun RoomsScreen(
             onLeaveRoom = onLeaveRoom,
             onToggleRoomTimer = onToggleRoomTimer,
             onResetRoomTimer = onResetRoomTimer,
+            onResetCustomTimer = onResetCustomTimer,
             onToggleMic = onToggleMic,
             onToggleCamera = onToggleCamera,
             onToggleSpeaker = onToggleSpeaker,
             onToggleTimerShare = onToggleTimerShare,
+            onSetIntent = onSetIntent,
+            onSetPreset = onSetPreset,
+            onSetDeskDim = onSetDeskDim,
+            onSetNoise = onSetNoise,
+            onSetNoiseColor = onSetNoiseColor,
+            onSetNoiseVolume = onSetNoiseVolume,
+            onSetBatterySaver = onSetBatterySaver,
+            onSetAudioRoute = onSetAudioRoute,
+            onSwitchCamera = onSwitchCamera,
             onChatInputChange = onChatInputChange,
             onSendMessage = onSendMessage,
             modifier = modifier
@@ -398,8 +429,8 @@ private fun RoomsLobbyContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(SlateSurface)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF090A0A))))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -656,20 +687,50 @@ private fun ActiveRoomContent(
     onLeaveRoom: () -> Unit,
     onToggleRoomTimer: () -> Unit,
     onResetRoomTimer: () -> Unit,
+    onResetCustomTimer: (Int) -> Unit,
     onToggleMic: () -> Unit,
     onToggleCamera: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onToggleTimerShare: () -> Unit,
+    onSetIntent: (String) -> Unit,
+    onSetPreset: (String) -> Unit,
+    onSetDeskDim: (Boolean) -> Unit,
+    onSetNoise: (Boolean) -> Unit,
+    onSetNoiseColor: (app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color) -> Unit,
+    onSetNoiseVolume: (Float) -> Unit,
+    onSetBatterySaver: (Boolean) -> Unit,
+    onSetAudioRoute: (String) -> Unit,
+    onSwitchCamera: () -> Unit,
     onChatInputChange: (String) -> Unit,
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(emptyMap()) }
+    val speakerLevels by webRtcClient?.speakerLevels?.collectAsStateWithLifecycle()
+        ?: remember { mutableStateOf(emptyMap()) }
     val context = LocalContext.current
+    val hostView = LocalView.current
+    var pinnedPeer by remember(room.id) { mutableStateOf<String?>(null) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var lastTouchMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var noiseDrawerExpanded by remember { mutableStateOf(false) }
+    var customMinutes by remember { mutableStateOf("25") }
+    LaunchedEffect(uiState.deskDimEnabled, lastTouchMs) {
+        if (uiState.deskDimEnabled) {
+            delay(8_000L)
+            if (System.currentTimeMillis() - lastTouchMs >= 8_000L) controlsVisible = false
+        } else controlsVisible = true
+    }
+    DisposableEffect(uiState.deskDimEnabled) {
+        if (uiState.deskDimEnabled) hostView.keepScreenOn = true
+        onDispose { hostView.keepScreenOn = false }
+    }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().pointerInput(uiState.deskDimEnabled) {
+            detectTapGestures(onTap = { lastTouchMs = System.currentTimeMillis(); controlsVisible = true })
+        },
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -775,20 +836,35 @@ private fun ActiveRoomContent(
 
         // Live Synchronized Room Timer
         item {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(SlateSurface)
+                    .background(Brush.linearGradient(if (uiState.roomTimerRunning) listOf(Color(0xFF261A0C), Color(0xFF0D0E0D)) else listOf(Color(0xFF0B211D), Color(0xFF0D0E0D))))
                     .border(
                         1.dp,
                         if (uiState.roomTimerRunning) EmeraldFocus.copy(alpha = 0.6f) else SlateBorder,
                         RoundedCornerShape(16.dp)
                     )
                     .padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                FocusOrb(running = uiState.roomTimerRunning, seconds = uiState.roomRemainingSeconds, modifier = Modifier.fillMaxWidth().height(78.dp))
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("25/5", "50/10", "Custom").forEach { preset ->
+                        TextButton(onClick = {
+                            if (preset == "Custom") customMinutes.toIntOrNull()?.let(onResetCustomTimer)
+                            else onSetPreset(preset)
+                        }) { Text(preset, color = if (uiState.selectedTimerPreset == preset) AmberStreak else TextSecondary) }
+                    }
+                    OutlinedTextField(customMinutes, { customMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("min") }, singleLine = true, modifier = Modifier.width(72.dp))
+                }
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Deep Focus", "Solving Problems", "Open for Doubts", "On Break").forEach { intent ->
+                        TextButton(onClick = { onSetIntent(intent) }) { Text(intent, color = if (intent == uiState.studyIntent) EmeraldFocus else TextSecondary, maxLines = 1) }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -838,6 +914,7 @@ private fun ActiveRoomContent(
                             contentDescription = if (uiState.roomTimerRunning) "Pause timer" else "Start timer"
                         )
                     }
+                }
                 }
             }
         }
@@ -889,10 +966,10 @@ private fun ActiveRoomContent(
                         modifier = Modifier.weight(1f)
                     )
                     MediaControlPill(
-                        label = if (mediaState.isSpeakerOn) "Speaker" else "Earpiece",
-                        active = mediaState.isSpeakerOn,
-                        icon = if (mediaState.isSpeakerOn) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.Hearing,
-                        onClick = onToggleSpeaker,
+                        label = if (mediaState.batterySaver) "Saver On" else "Data Saver",
+                        active = mediaState.batterySaver,
+                        icon = Icons.Rounded.Hearing,
+                        onClick = { onSetBatterySaver(!mediaState.batterySaver) },
                         modifier = Modifier.weight(1f)
                     )
                     MediaControlPill(
@@ -903,6 +980,31 @@ private fun ActiveRoomContent(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                if (controlsVisible) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Bluetooth", "Wired", "Speaker", "Earpiece").forEach { route ->
+                        TextButton(onClick = { onSetAudioRoute(route) }) { Text(route, color = if (mediaState.audioRoute == route) EmeraldFocus else TextMuted) }
+                    }
+                }
+                if (controlsVisible) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Desk Dim", color = TextSecondary)
+                    Switch(checked = uiState.deskDimEnabled, onCheckedChange = onSetDeskDim)
+                    TextButton(onClick = onSwitchCamera) { Text("Switch camera") }
+                    TextButton(onClick = { noiseDrawerExpanded = !noiseDrawerExpanded }) { Text("Focus sound") }
+                }
+                androidx.compose.animation.AnimatedVisibility(visible = noiseDrawerExpanded && controlsVisible) {
+                    Column(Modifier.fillMaxWidth().background(SlateElevated, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Brown / Pink noise", Modifier.weight(1f), color = TextPrimary)
+                            Switch(checked = uiState.noiseEnabled, onCheckedChange = onSetNoise)
+                        }
+                        Row {
+                            TextButton(onClick = { onSetNoiseColor(app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.BROWN) }) { Text("Brown", color = if (uiState.noiseColor == app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.BROWN) AmberStreak else TextMuted) }
+                            TextButton(onClick = { onSetNoiseColor(app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.PINK) }) { Text("Pink", color = if (uiState.noiseColor == app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.PINK) AmberStreak else TextMuted) }
+                        }
+                        Slider(value = uiState.noiseVolume, onValueChange = onSetNoiseVolume, valueRange = 0f..1f)
+                        Text("${(uiState.noiseVolume * 100).toInt()}% • local playback only", color = TextMuted)
+                    }
+                }
             }
         }
 
@@ -910,30 +1012,32 @@ private fun ActiveRoomContent(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Peers in Room (${uiState.participants.size})",
+                    text = "Participants (${uiState.participants.size})",
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
-                val rows = uiState.participants.chunked(2)
-                rows.forEach { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        pair.forEach { peer ->
-                            ParticipantCard(
-                                peer = peer,
-                                mediaState = mediaState,
-                                webRtcClient = webRtcClient,
-                                remoteVideoTrack = remoteVideoTracks[peer.peerId],
-                                formattedTimer = uiState.formattedRoomTimer,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (pair.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                if (!controlsVisible) Text("Desk Dim • tap to wake", color = TextMuted, modifier = Modifier.fillMaxWidth())
+                val ordered = if (pinnedPeer == null) uiState.participants else {
+                    uiState.participants.filter { it.peerId == pinnedPeer } + uiState.participants.filterNot { it.peerId == pinnedPeer }
+                }
+                val pinned = ordered.firstOrNull()
+                androidx.compose.animation.AnimatedContent(targetState = pinnedPeer, label = "spotlight") {
+                    if (pinned != null) {
+                        ParticipantCard(peer = pinned, mediaState = mediaState, webRtcClient = webRtcClient,
+                            remoteVideoTrack = remoteVideoTracks[pinned.peerId], formattedTimer = uiState.formattedRoomTimer,
+                            speakerLevel = speakerLevels[pinned.peerId] ?: 0f, videoStalled = pinned.peerId in mediaState.videoStalled,
+                            spotlight = pinnedPeer != null, onClick = { pinnedPeer = if (pinnedPeer == pinned.peerId) null else pinned.peerId },
+                            modifier = Modifier.fillMaxWidth().animateContentSize(androidx.compose.animation.core.spring()))
+                    }
+                }
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ordered.drop(if (pinnedPeer != null) 1 else 0).forEach { peer ->
+                        ParticipantCard(peer = peer, mediaState = mediaState, webRtcClient = webRtcClient,
+                            remoteVideoTrack = remoteVideoTracks[peer.peerId], formattedTimer = uiState.formattedRoomTimer,
+                            speakerLevel = speakerLevels[peer.peerId] ?: 0f, videoStalled = peer.peerId in mediaState.videoStalled,
+                            spotlight = false, onClick = { pinnedPeer = if (pinnedPeer == peer.peerId) null else peer.peerId },
+                            modifier = Modifier.width(190.dp).animateContentSize(androidx.compose.animation.core.spring()))
                     }
                 }
             }
@@ -988,7 +1092,7 @@ private fun ActiveRoomContent(
                         placeholder = { Text("Send a message…") },
                         singleLine = true,
                         colors = roomFieldColors(),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
                     )
                     FilledIconButton(
                         onClick = onSendMessage,
@@ -1008,6 +1112,38 @@ private fun ActiveRoomContent(
         }
 
         item { Spacer(modifier = Modifier.height(72.dp)) }
+    }
+}
+
+@Composable
+private fun FocusOrb(running: Boolean, seconds: Int, modifier: Modifier = Modifier) {
+    val pulse by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (running) 1.08f else 0.96f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ), label = "focus-orb-pulse"
+    )
+    val tint = if (running) Color(0xFFFFB94D) else Color(0xFF42D6B0)
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        val radius = size.height * 0.32f * pulse
+        drawCircle(tint.copy(alpha = 0.10f), radius = radius * 2.2f, center = center)
+        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.68f), tint.copy(alpha = 0.06f), Color.Transparent), center, radius * 1.5f), radius = radius * 1.5f, center = center)
+        drawCircle(tint.copy(alpha = 0.8f), radius = radius, center = center, style = Stroke(width = 1.5.dp.toPx()))
+        drawCircle(Color(0xFF090A0A), radius = radius * 0.70f, center = center)
+        drawContext.canvas.nativeCanvas.drawText(
+            if (running) "FOCUS IN SESSION" else "ROOM AT REST",
+            center.x,
+            center.y + 4.dp.toPx(),
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textAlign = android.graphics.Paint.Align.CENTER
+                textSize = 10.sp.toPx()
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                alpha = 220
+            }
+        )
     }
 }
 
@@ -1056,6 +1192,10 @@ private fun ParticipantCard(
     webRtcClient: WebRtcRoomClient? = null,
     remoteVideoTrack: org.webrtc.VideoTrack? = null,
     formattedTimer: String = "25:00",
+    speakerLevel: Float = 0f,
+    videoStalled: Boolean = false,
+    spotlight: Boolean = false,
+    onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val focusing = peer.status.equals("FOCUSING", ignoreCase = true) ||
@@ -1066,11 +1206,13 @@ private fun ParticipantCard(
 
     Column(
         modifier = modifier
+            .clickable(onClick = onClick)
+            .animateContentSize(androidx.compose.animation.core.spring())
             .clip(RoundedCornerShape(14.dp))
             .background(SlateSurface)
             .border(
                 1.dp,
-                if (peer.isSelf) IndigoPrimary.copy(alpha = 0.6f) else SlateBorder,
+                if (speakerLevel > 0.12f) EmeraldFocus.copy(alpha = speakerLevel.coerceIn(0f, 1f)) else if (peer.isSelf) IndigoPrimary.copy(alpha = 0.6f) else SlateBorder,
                 RoundedCornerShape(14.dp)
             )
             .padding(12.dp),
@@ -1081,7 +1223,7 @@ private fun ParticipantCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(110.dp)
+                    .height(if (spotlight) 300.dp else 110.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(ObsidianBg)
             ) {
@@ -1100,6 +1242,10 @@ private fun ParticipantCard(
                         rendererRef?.let { webRtcClient.detachRenderer(it, videoTrack) }
                     }
                 }
+            }
+        } else if (videoStalled && !peer.isSelf) {
+            Box(Modifier.fillMaxWidth().height(if (spotlight) 300.dp else 90.dp).background(Brush.radialGradient(listOf(EmeraldFocus.copy(alpha = 0.22f), ObsidianBg))), contentAlignment = Alignment.Center) {
+                Text("◉  Audio connected • video recovering", color = EmeraldFocus)
             }
         }
 
@@ -1137,6 +1283,7 @@ private fun ParticipantCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Text(peer.studyIntent, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, maxLines = 1)
             }
             Icon(
                 imageVector = if (micOn) Icons.Rounded.Mic else Icons.Rounded.MicOff,

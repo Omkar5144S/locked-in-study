@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.media.AudioFocusRequest
+import android.media.AudioAttributes
+import android.os.Build
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import org.webrtc.IceCandidate
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
@@ -41,7 +45,11 @@ data class RoomMediaState(
     val hasAudioPermission: Boolean = false,
     val hasCameraPermission: Boolean = false,
     val localVideoTrack: VideoTrack? = null,
-    val mediaStatus: String = "Voice & video standby"
+    val mediaStatus: String = "Voice & video standby",
+    val batterySaver: Boolean = false,
+    val audioRoute: String = "Speaker",
+    val peerHealth: Map<String, Int> = emptyMap(),
+    val videoStalled: Set<String> = emptySet()
 )
 
 class WebRtcRoomClient(context: Context) {
@@ -54,6 +62,11 @@ class WebRtcRoomClient(context: Context) {
         var appliedRemoteAnswer: String? = null,
         var sentOffer: String? = null,
         var sentAnswer: String? = null,
+        var disconnectAttempts: Int = 0,
+        var disconnectJob: kotlinx.coroutines.Job? = null,
+        var statsJob: kotlinx.coroutines.Job? = null,
+        var previousReceivedFrames: Long = 0L,
+        var previousDecodedFrames: Long = 0L,
         val localCandidates: MutableList<String> = mutableListOf(),
         val appliedCandidates: MutableSet<String> = mutableSetOf(),
         val pendingCandidates: MutableList<IceCandidate> = mutableListOf()
@@ -67,12 +80,22 @@ class WebRtcRoomClient(context: Context) {
     private var videoSource: VideoSource? = null
     private var localVideoTrack: VideoTrack? = null
     private var videoCapturer: CameraVideoCapturer? = null
+    private var isFrontCamera = true
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
     private var peerConnection: PeerConnection? = null
     private val peerConnections = ConcurrentHashMap<String, PeerEntry>()
+    private val rendererMirrors = ConcurrentHashMap<SurfaceViewRenderer, Boolean>()
     private val signalingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _remoteVideoTracks = MutableStateFlow<Map<String, VideoTrack>>(emptyMap())
     val remoteVideoTracks: StateFlow<Map<String, VideoTrack>> = _remoteVideoTracks.asStateFlow()
+    private val activeSpeakers = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val speakerLevels: StateFlow<Map<String, Float>> = activeSpeakers.asStateFlow()
+    private val audioManager get() = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val audioFocusRequest: AudioFocusRequest? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        ).build() else null
+    }
 
     private val _mediaState = MutableStateFlow(
         RoomMediaState(
@@ -160,6 +183,21 @@ class WebRtcRoomClient(context: Context) {
         val pc = f.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                val entry = holder[0]
+                if (state == PeerConnection.IceConnectionState.DISCONNECTED && entry != null) {
+                    entry.disconnectJob?.cancel()
+                    val waitMs = RoomSessionLogic.iceRetryDelayMs(entry.disconnectAttempts)
+                    entry.disconnectAttempts = (entry.disconnectAttempts + 1).coerceAtMost(3)
+                    entry.disconnectJob = signalingScope.launch {
+                        delay(waitMs)
+                        if (entry.connection.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED) {
+                            entry.connection.restartIce()
+                        }
+                    }
+                } else if (state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED) {
+                    entry?.disconnectJob?.cancel()
+                    if (entry != null) entry.disconnectAttempts = 0
+                }
                 if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) closePeer(remoteUid)
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
@@ -220,6 +258,31 @@ class WebRtcRoomClient(context: Context) {
         val entry = PeerEntry(pc, offerer)
         holder[0] = entry
         peerConnections[remoteUid] = entry
+        entry.statsJob = signalingScope.launch {
+            while (true) {
+                delay(3_000L)
+                pc.getStats { report ->
+                    var audio = 0.0
+                    var receivedFrames = 0L
+                    var decodedFrames = 0L
+                    report.statsMap.values.filter { it.type == "inbound-rtp" }.forEach { stat ->
+                        audio = maxOf(audio, (stat.members["audioLevel"] as? Number)?.toDouble() ?: 0.0)
+                        receivedFrames = maxOf(receivedFrames, (stat.members["framesReceived"] as? Number)?.toLong() ?: 0L)
+                        decodedFrames = maxOf(decodedFrames, (stat.members["framesDecoded"] as? Number)?.toLong() ?: 0L)
+                    }
+                    _mediaState.update { old ->
+                        val receivedDelta = (receivedFrames - entry.previousReceivedFrames).coerceAtLeast(0L)
+                        val decodedDelta = (decodedFrames - entry.previousDecodedFrames).coerceAtLeast(0L)
+                        entry.previousReceivedFrames = receivedFrames
+                        entry.previousDecodedFrames = decodedFrames
+                        val health = RoomSessionLogic.connectionHealth(receivedDelta, decodedDelta)
+                        val stalled = if (RoomSessionLogic.isVideoStalled(receivedDelta, decodedDelta)) old.videoStalled + remoteUid else old.videoStalled - remoteUid
+                        old.copy(peerHealth = old.peerHealth + (remoteUid to health), videoStalled = stalled)
+                    }
+                    activeSpeakers.update { it + (remoteUid to audio.toFloat()) }
+                }
+            }
+        }
         return entry
     }
 
@@ -318,8 +381,13 @@ class WebRtcRoomClient(context: Context) {
     }
 
     fun closePeer(remoteUid: String) {
-        peerConnections.remove(remoteUid)?.connection?.let {
+        peerConnections.remove(remoteUid)?.let { entry ->
+            entry.disconnectJob?.cancel()
+            entry.statsJob?.cancel()
+            activeSpeakers.update { it - remoteUid }
+            entry.connection.let {
             try { it.close(); it.dispose() } catch (_: Throwable) { }
+            }
         }
         clearRemoteTrack(remoteUid)
     }
@@ -442,14 +510,15 @@ class WebRtcRoomClient(context: Context) {
                         _mediaState.update { it.copy(mediaStatus = "No camera found on device") }
                         return false
                     }
+                    isFrontCamera = enumerator.isFrontFacing(frontCam)
                     videoCapturer = enumerator.createCapturer(frontCam, null)
                     surfaceTextureHelper = SurfaceTextureHelper.create("LockedInCamThread", egl)
                     videoSource = f.createVideoSource(videoCapturer!!.isScreencast)
                     videoCapturer!!.initialize(surfaceTextureHelper, appContext, videoSource!!.capturerObserver)
-                    videoCapturer!!.startCapture(640, 480, 24)
+                    videoCapturer!!.startCapture(if (_mediaState.value.batterySaver) 640 else 1280, if (_mediaState.value.batterySaver) 360 else 720, if (_mediaState.value.batterySaver) 15 else 24)
                     localVideoTrack = f.createVideoTrack("LOCKEDIN_VIDEO_0", videoSource)
                 } else {
-                    videoCapturer?.startCapture(640, 480, 24)
+                    videoCapturer?.startCapture(if (_mediaState.value.batterySaver) 640 else 1280, if (_mediaState.value.batterySaver) 360 else 720, if (_mediaState.value.batterySaver) 15 else 24)
                 }
                 localVideoTrack?.setEnabled(true)
                 _mediaState.update {
@@ -482,11 +551,54 @@ class WebRtcRoomClient(context: Context) {
         return true
     }
 
+    fun switchCamera() {
+        val capturer = videoCapturer ?: return
+        capturer.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(isFrontFacing: Boolean) {
+                isFrontCamera = isFrontFacing
+                rendererMirrors.forEach { (renderer, isLocalSelfPreview) ->
+                    runCatching { renderer.setMirror(isLocalSelfPreview && isFrontFacing) }
+                }
+            }
+            override fun onCameraSwitchError(errorDescription: String?) { }
+        })
+    }
+
     fun toggleSpeaker(): Boolean {
         val next = !_mediaState.value.isSpeakerOn
         applySpeakerRouting(next)
         _mediaState.update { it.copy(isSpeakerOn = next) }
         return next
+    }
+
+    fun setBatterySaver(enabled: Boolean) {
+        _mediaState.update { it.copy(batterySaver = enabled) }
+        if (_mediaState.value.isCameraEnabled) {
+            try { videoCapturer?.stopCapture() } catch (_: Throwable) { }
+            try { videoCapturer?.startCapture(if (enabled) 640 else 1280, if (enabled) 360 else 720, if (enabled) 15 else 24) } catch (_: Throwable) { }
+        }
+    }
+
+    fun setAudioRoute(route: String) {
+        if (route !in setOf("Bluetooth", "Wired", "Speaker", "Earpiece")) return
+        try {
+            val am = audioManager ?: return
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val type = when (route) {
+                    "Bluetooth" -> android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                    "Wired" -> android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                    "Speaker" -> android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                    else -> android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                }
+                am.availableCommunicationDevices.firstOrNull { it.type == type }?.let(am::setCommunicationDevice)
+            } else {
+                @Suppress("DEPRECATION")
+                run { am.isSpeakerphoneOn = route == "Speaker" }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) audioFocusRequest?.let(am::requestAudioFocus)
+            _mediaState.update { it.copy(audioRoute = route, isSpeakerOn = route == "Speaker") }
+        } catch (_: Throwable) { }
     }
 
     fun toggleTimerShare(): Boolean {
@@ -515,7 +627,8 @@ class WebRtcRoomClient(context: Context) {
         try {
             renderer.init(egl, null)
             renderer.setEnableHardwareScaler(true)
-            renderer.setMirror(mirror)
+            renderer.setMirror(mirror && isFrontCamera)
+            rendererMirrors[renderer] = mirror
             track?.addSink(renderer)
         } catch (_: Throwable) {
         }
@@ -524,6 +637,7 @@ class WebRtcRoomClient(context: Context) {
     fun detachRenderer(renderer: SurfaceViewRenderer, track: VideoTrack?) {
         try {
             track?.removeSink(renderer)
+            rendererMirrors.remove(renderer)
             renderer.release()
         } catch (_: Throwable) {
         }
@@ -546,8 +660,14 @@ class WebRtcRoomClient(context: Context) {
             localAudioTrack?.dispose()
             audioSource?.dispose()
             peerConnection?.dispose()
-            peerConnections.values.forEach { it.connection.close(); it.connection.dispose() }
+            peerConnections.values.forEach { it.disconnectJob?.cancel() }
+            peerConnections.values.forEach { it.statsJob?.cancel(); it.connection.close(); it.connection.dispose() }
             eglBase?.release()
+            audioManager?.let { am ->
+                am.mode = AudioManager.MODE_NORMAL
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) audioFocusRequest?.let(am::abandonAudioFocusRequest)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.clearCommunicationDevice()
+            }
         } catch (_: Throwable) {
         }
         localVideoTrack = null
@@ -557,6 +677,7 @@ class WebRtcRoomClient(context: Context) {
         audioSource = null
         peerConnection = null
         peerConnections.clear()
+        rendererMirrors.clear()
         _remoteVideoTracks.value = emptyMap()
         activeLocalUid = null
         eglBase = null

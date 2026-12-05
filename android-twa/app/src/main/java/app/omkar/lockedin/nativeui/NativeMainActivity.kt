@@ -236,6 +236,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onLeaveRoom = roomsViewModel::leaveActiveRoom,
                                     onToggleRoomTimer = roomsViewModel::toggleRoomTimer,
                                     onResetRoomTimer = { roomsViewModel.resetRoomTimer() },
+                                    onResetCustomTimer = { roomsViewModel.resetRoomTimer(it) },
                                     onToggleMic = {
                                         val hasAudio = ContextCompat.checkSelfPermission(
                                             this@NativeMainActivity,
@@ -262,6 +263,15 @@ class NativeMainActivity : ComponentActivity() {
                                     },
                                     onToggleSpeaker = roomsViewModel::toggleSpeaker,
                                     onToggleTimerShare = roomsViewModel::toggleTimerShare,
+                                    onSetIntent = roomsViewModel::setStudyIntent,
+                                    onSetPreset = roomsViewModel::setTimerPreset,
+                                    onSetDeskDim = roomsViewModel::setDeskDimEnabled,
+                                    onSetNoise = roomsViewModel::setNoiseEnabled,
+                                    onSetNoiseColor = roomsViewModel::setNoiseColor,
+                                    onSetNoiseVolume = roomsViewModel::setNoiseVolume,
+                                    onSetBatterySaver = roomsViewModel::setBatterySaver,
+                                    onSetAudioRoute = roomsViewModel.webRtcClient::setAudioRoute,
+                                    onSwitchCamera = roomsViewModel.webRtcClient::switchCamera,
                                     onChatInputChange = roomsViewModel::updateChatInput,
                                     onSendMessage = roomsViewModel::sendChatMessage
                                 )

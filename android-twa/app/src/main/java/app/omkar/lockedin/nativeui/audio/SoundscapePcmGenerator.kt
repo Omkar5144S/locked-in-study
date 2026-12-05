@@ -310,8 +310,8 @@ object SoundscapePcmGenerator {
                 pcmBuffer.clear()
                 val end = minOf(idx + chunkSamples, totalSamples)
                 for (s in idx until end) {
-                    val lShort = (left[s].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
-                    val rShort = (right[s].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+                    val lShort = app.omkar.lockedin.nativeui.ui.rooms.RoomSessionLogic.boundedPcmSample(left[s])
+                    val rShort = app.omkar.lockedin.nativeui.ui.rooms.RoomSessionLogic.boundedPcmSample(right[s])
                     pcmBuffer.putShort(lShort)
                     pcmBuffer.putShort(rShort)
                 }
