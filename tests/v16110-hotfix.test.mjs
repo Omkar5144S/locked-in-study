@@ -199,8 +199,8 @@ test('v1.6.2.6 release alignment across web, Android and changelog', () => {
   assert.match(appJs, /const APP_VERSION_CODE = 180;/);
   assert.match(appJs, /const displayVer = 'v1\.6\.2\.6';/);
   assert.match(mainActivity, /"1\.6\.2\.6"/);
-  assert.match(mainActivity, /\\"versionCode\\":181/);
-  assert.match(buildGradle, /versionCode 181/);
+  assert.match(mainActivity, /\\"versionCode\\":182/);
+  assert.match(buildGradle, /versionCode 182/);
   assert.match(buildGradle, /versionName "1\.6\.2\.6"/);
   assert.match(changelog, /^# Changelog\s+## v1\.6\.2\.6/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);

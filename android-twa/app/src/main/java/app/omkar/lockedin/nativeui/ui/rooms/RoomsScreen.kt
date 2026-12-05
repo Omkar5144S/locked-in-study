@@ -82,6 +82,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.nativeui.data.AcademicStream
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
@@ -663,6 +664,8 @@ private fun ActiveRoomContent(
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
+        ?: remember { mutableStateOf(emptyMap()) }
     val context = LocalContext.current
 
     LazyColumn(
@@ -923,6 +926,7 @@ private fun ActiveRoomContent(
                                 peer = peer,
                                 mediaState = mediaState,
                                 webRtcClient = webRtcClient,
+                                remoteVideoTrack = remoteVideoTracks[peer.peerId],
                                 formattedTimer = uiState.formattedRoomTimer,
                                 modifier = Modifier.weight(1f)
                             )
@@ -1050,6 +1054,7 @@ private fun ParticipantCard(
     peer: RoomParticipant,
     mediaState: RoomMediaState = RoomMediaState(),
     webRtcClient: WebRtcRoomClient? = null,
+    remoteVideoTrack: org.webrtc.VideoTrack? = null,
     formattedTimer: String = "25:00",
     modifier: Modifier = Modifier
 ) {
@@ -1071,8 +1076,8 @@ private fun ParticipantCard(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (peer.isSelf && camOn && mediaState.localVideoTrack != null && webRtcClient != null) {
-            val videoTrack = mediaState.localVideoTrack
+        val videoTrack = if (peer.isSelf) mediaState.localVideoTrack else remoteVideoTrack
+        if ((peer.isSelf && camOn || !peer.isSelf) && videoTrack != null && webRtcClient != null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1085,7 +1090,7 @@ private fun ParticipantCard(
                     factory = { ctx ->
                         org.webrtc.SurfaceViewRenderer(ctx).also { r ->
                             rendererRef = r
-                            webRtcClient.attachRenderer(r, videoTrack)
+                            webRtcClient.attachRenderer(r, videoTrack, mirror = peer.isSelf)
                         }
                     },
                     modifier = Modifier.fillMaxSize()

@@ -102,13 +102,13 @@ test('v1.6.2.6 version alignment across web, Android and CHANGELOG', () => {
   const changelog = read('CHANGELOG.md');
 
   assert.equal(pkg.version, '1.6.2.6');
-  assert.match(gradle, /versionCode 181/);
+  assert.match(gradle, /versionCode 182/);
   assert.match(gradle, /versionName "1\.6\.2\.6"/);
   assert.match(html, /id="app-version-marker">v1\.6\.2\.6</);
   assert.match(html, /id="about-version-text">v1\.6\.2\.6 \(APK #181\)</);
   assert.match(appJs, /const APP_VERSION = '1\.6\.2\.6';/);
   assert.match(appJs, /const APP_VERSION_CODE = 180;/);
-  assert.match(mainActivity, /\\"versionCode\\":181/);
+  assert.match(mainActivity, /\\"versionCode\\":182/);
   assert.match(updater, /"1\.6\.2\.6"/);
   assert.match(changelog, /## v1\.6\.2\.6/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);

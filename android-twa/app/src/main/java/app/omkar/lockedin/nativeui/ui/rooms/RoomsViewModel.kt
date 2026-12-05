@@ -8,6 +8,9 @@ import app.omkar.lockedin.nativeui.data.AcademicStream
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -171,19 +174,11 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private fun enterRoom(room: StudyRoom) {
         val state = _uiState.value
         val initialSeconds = computeInitialSeconds(room)
-        val selfParticipant = RoomParticipant(
-            peerId = repository.getSelfPeerId(),
-            displayName = state.studentName,
-            initials = state.studentInitials,
-            subject = room.subject.ifBlank { state.studentSubject },
-            status = if (room.isRunning) "FOCUSING" else "LOCKED_IN",
-            isSelf = true
-        )
         _uiState.update {
             it.copy(
                 isEnteringRoom = false,
                 activeRoom = room,
-                participants = listOf(selfParticipant),
+                participants = emptyList(),
                 messages = emptyList(),
                 roomRemainingSeconds = initialSeconds,
                 roomTimerRunning = room.isRunning,
@@ -241,6 +236,27 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     subject = room.subject,
                     status = status
                 )
+                val localPeerId = repository.getSelfPeerId()
+                if (participants.any { it.peerId == localPeerId }) {
+                    val activeRemoteIds = participants.asSequence()
+                        .filterNot { it.peerId == localPeerId }
+                        .map { it.peerId }
+                        .toSet()
+                    val signals = repository.fetchRoomSignals(roomId)
+                    webRtcClient.reconcilePeers(localPeerId, activeRemoteIds, signals) { from, to, offer, answer, candidates, forOfferer ->
+                        viewModelScope.launch {
+                            repository.upsertConnectionSignal(roomId, from, to, offer, answer, candidates, forOfferer)
+                        }
+                    }
+                    signals.filter { signal ->
+                        signal.fromUid == localPeerId || signal.toUid == localPeerId
+                    }.filter { signal ->
+                        val remoteId = if (signal.fromUid == localPeerId) signal.toUid else signal.fromUid
+                        remoteId !in activeRemoteIds
+                    }.forEach { signal ->
+                        repository.deleteConnectionSignal(roomId, signal.id)
+                    }
+                }
                 _uiState.update { latest ->
                     if (latest.activeRoom?.id != roomId) return@update latest
                     val mergedMessages = mergeMessages(latest.messages, messages)
@@ -409,9 +425,15 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        val roomId = _uiState.value.activeRoom?.id
         super.onCleared()
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
         webRtcClient.release()
+        if (roomId != null) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                repository.leaveRoom(roomId)
+            }
+        }
     }
 }

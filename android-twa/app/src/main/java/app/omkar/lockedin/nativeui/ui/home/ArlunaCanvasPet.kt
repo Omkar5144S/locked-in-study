@@ -88,7 +88,8 @@ fun ArlunaCanvasPet(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val maxWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(petSizePx)
         val maxHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(petSizePx)
-        val floorMarginPx = with(density) { 88.dp.toPx() }
+        // Keep the bubble clear of the bottom navigation and nearby action buttons.
+        val floorMarginPx = with(density) { 84.dp.toPx() }
         val maxX = (maxWidthPx - petSizePx).coerceAtLeast(0f)
         val maxY = (maxHeightPx - petSizePx - floorMarginPx).coerceAtLeast(0f)
 

@@ -861,7 +861,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.6.2.6\",\"versionCode\":181,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.6.2.6\",\"versionCode\":182,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 

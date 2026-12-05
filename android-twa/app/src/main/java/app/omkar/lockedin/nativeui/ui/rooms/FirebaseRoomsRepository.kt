@@ -53,6 +53,17 @@ data class RoomMessage(
     val isSelf: Boolean = false
 )
 
+data class RoomConnectionSignal(
+    val id: String,
+    val fromUid: String,
+    val toUid: String,
+    val offerSdp: String,
+    val answerSdp: String,
+    val offerIceCandidates: List<String>,
+    val answerIceCandidates: List<String>,
+    val updatedAtMs: Long
+)
+
 class FirebaseRoomsRepository(context: Context) {
 
     companion object {
@@ -63,6 +74,9 @@ class FirebaseRoomsRepository(context: Context) {
         private const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         private const val CONNECT_TIMEOUT_MS = 8000
         private const val READ_TIMEOUT_MS = 8000
+        private const val ACTIVE_HEARTBEAT_MS = 90_000L
+        private const val EMPTY_ROOM_PRUNE_MS = 5 * 60_000L
+        private const val MAIN_ROOM_ID = "MAIN-STUDY-HALL"
         private val RANDOM = SecureRandom()
 
         val PUBLIC_ROOMS_FIRESTORE_RULES: String = """
@@ -107,11 +121,18 @@ class FirebaseRoomsRepository(context: Context) {
                 else -> "${parts[0].first()}${parts[1].first()}".uppercase()
             }
         }
+
+        fun isParticipantHeartbeatActive(lastHeartbeatAtMs: Long, nowMs: Long): Boolean =
+            lastHeartbeatAtMs > 0L && nowMs - lastHeartbeatAtMs <= ACTIVE_HEARTBEAT_MS
+
+        fun shouldPruneEmptyRoom(roomId: String, activeCount: Int, lastActivityAtMs: Long, nowMs: Long): Boolean =
+            roomId != MAIN_ROOM_ID && activeCount == 0 && nowMs - lastActivityAtMs >= EMPTY_ROOM_PRUNE_MS
     }
 
     private val appContext = context.applicationContext
     private val localRoomsCache = linkedMapOf<String, StudyRoom>()
     private val joinedRooms = mutableSetOf<String>()
+    private val lastHeartbeatWriteMs = mutableMapOf<String, Long>()
 
     @Volatile
     var lastSyncError: String? = null
@@ -160,18 +181,19 @@ class FirebaseRoomsRepository(context: Context) {
             val doc = docs.optJSONObject(i) ?: continue
             val room = parseRoomDoc(doc) ?: continue
             if (!room.isPrivate) {
-                parsed.add(room)
+                val (activeCount, newestHeartbeat) = countActiveParticipants(room.id, token)
+                if (room.id == MAIN_ROOM_ID) {
+                    parsed.add(room.copy(activeCount = activeCount))
+                } else if (activeCount > 0) {
+                    parsed.add(room.copy(activeCount = activeCount))
+                } else if (shouldPruneEmptyRoom(room.id, activeCount, maxOf(room.updatedAtMs, newestHeartbeat), System.currentTimeMillis())) {
+                    request("DELETE", "$BASE_URL/rooms/${urlEncode(room.id)}", null, token)
+                }
             }
         }
         if (parsed.none { it.id == "MAIN-STUDY-HALL" }) {
             val seeded = seedMainStudyHall(token, uid)
             parsed.add(0, seeded)
-        }
-        // Merge any local-only rooms not yet on server
-        for ((id, localRoom) in localRoomsCache) {
-            if (!localRoom.isPrivate && parsed.none { it.id.equals(id, ignoreCase = true) }) {
-                parsed.add(0, localRoom)
-            }
         }
         parsed.sortWith(compareByDescending<StudyRoom> { it.id == "MAIN-STUDY-HALL" }.thenByDescending { it.activeCount })
         parsed to false
@@ -187,13 +209,13 @@ class FirebaseRoomsRepository(context: Context) {
         }
         val fields = JSONObject().apply {
             put("roomId", str("MAIN-STUDY-HALL"))
-            put("title", str("Main Study Hall (24/7)"))
-            put("name", str("Main Study Hall (24/7)"))
+            put("title", str("Main Study Hall (24/7 Community)"))
+            put("name", str("Main Study Hall (24/7 Community)"))
             put("sector", str("all"))
             put("hostUid", str(uid))
             put("hostId", str(uid))
-            put("activeCount", intVal(1))
-            put("participantCount", intVal(1))
+            put("activeCount", intVal(0))
+            put("participantCount", intVal(0))
             put("visibility", str("public"))
             put("isPrivate", boolVal(false))
             put("timerState", JSONObject().put("mapValue", JSONObject().put("fields", timerFields)))
@@ -206,11 +228,11 @@ class FirebaseRoomsRepository(context: Context) {
         return StudyRoom(
             id = "MAIN-STUDY-HALL",
             code = "MAIN-STUDY-HALL",
-            name = "Main Study Hall (24/7)",
+            name = "Main Study Hall (24/7 Community)",
             subject = "All Subjects",
             isPrivate = false,
             hostUid = uid,
-            activeCount = 1,
+            activeCount = 0,
             timerDurationSec = 25 * 60,
             isRunning = false,
             updatedAtMs = System.currentTimeMillis(),
@@ -376,15 +398,6 @@ class FirebaseRoomsRepository(context: Context) {
     ): Triple<StudyRoom?, List<RoomParticipant>, List<RoomMessage>> = withContext(Dispatchers.IO) {
         val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
-        val selfFallback = RoomParticipant(
-            peerId = peerId,
-            displayName = displayName.ifBlank { "Scholar" },
-            initials = initials.ifBlank { deriveInitials(displayName) },
-            subject = subject.ifBlank { "General" },
-            status = status,
-            isSelf = true
-        )
-
         // Best-effort heartbeat
         writeParticipant(roomId, peerId, uid, displayName, initials, subject, status, token)
 
@@ -412,10 +425,6 @@ class FirebaseRoomsRepository(context: Context) {
                 if (p != null) participants.add(p)
             }
         }
-        if (participants.none { it.isSelf }) {
-            participants.add(0, selfFallback)
-        }
-
         // Messages
         val msgRes = request(
             "GET",
@@ -469,6 +478,67 @@ class FirebaseRoomsRepository(context: Context) {
         localMsg
     }
 
+    suspend fun upsertConnectionSignal(
+        roomId: String,
+        fromUid: String,
+        toUid: String,
+        offerSdp: String? = null,
+        answerSdp: String? = null,
+        iceCandidates: List<String>? = null,
+        candidatesForOfferer: Boolean = fromUid < toUid
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (fromUid.isBlank() || toUid.isBlank() || fromUid == toUid) return@withContext false
+        val (token, _) = resolveAuthOrGuest()
+        val id = "${fromUid}_to_${toUid}"
+        val fields = JSONObject()
+        val mask = mutableListOf<String>()
+        fields.put("fromUid", str(fromUid)); mask += "fromUid"
+        fields.put("toUid", str(toUid)); mask += "toUid"
+        if (offerSdp != null) { fields.put("offerSdp", str(offerSdp)); mask += "offerSdp" }
+        if (answerSdp != null) { fields.put("answerSdp", str(answerSdp)); mask += "answerSdp" }
+        if (iceCandidates != null) {
+            val field = if (candidatesForOfferer) "offerIceCandidates" else "answerIceCandidates"
+            fields.put(field, JSONObject().put("arrayValue", JSONObject().put("values", JSONArray().apply {
+                iceCandidates.forEach { put(str(it)) }
+            })))
+            mask += field
+        }
+        fields.put("updatedAtMs", intVal(System.currentTimeMillis())); mask += "updatedAtMs"
+        val query = mask.joinToString("") { "&updateMask.fieldPaths=${urlEncode(it)}" }
+        request("PATCH", "$BASE_URL/rooms/${urlEncode(roomId)}/connections/${urlEncode(id)}?$query",
+            JSONObject().put("fields", fields).toString(), token) != null
+    }
+
+    suspend fun fetchRoomSignals(roomId: String): List<RoomConnectionSignal> = withContext(Dispatchers.IO) {
+        val (token, _) = resolveAuthOrGuest()
+        val res = request("GET", "$BASE_URL/rooms/${urlEncode(roomId)}/connections?pageSize=100", null, token)
+            ?: return@withContext emptyList()
+        val docs = res.optJSONArray("documents") ?: JSONArray()
+        buildList {
+            for (i in 0 until docs.length()) {
+                val doc = docs.optJSONObject(i) ?: continue
+                val fields = doc.optJSONObject("fields") ?: continue
+                val id = doc.optString("name", "").substringAfterLast('/')
+                val from = readStr(fields, "fromUid")
+                val to = readStr(fields, "toUid")
+                if (id.isBlank() || from.isBlank() || to.isBlank()) continue
+                add(RoomConnectionSignal(id, from, to, readStr(fields, "offerSdp"), readStr(fields, "answerSdp"),
+                    readStringArray(fields, "offerIceCandidates"), readStringArray(fields, "answerIceCandidates"),
+                    readLong(fields, "updatedAtMs", 0L)))
+            }
+        }
+    }
+
+    suspend fun deleteConnectionSignal(roomId: String, connectionId: String): Boolean = withContext(Dispatchers.IO) {
+        val (token, _) = resolveAuthOrGuest()
+        request("DELETE", "$BASE_URL/rooms/${urlEncode(roomId)}/connections/${urlEncode(connectionId)}", null, token) != null
+    }
+
+    private fun readStringArray(fields: JSONObject, key: String): List<String> {
+        val values = fields.optJSONObject(key)?.optJSONObject("arrayValue")?.optJSONArray("values") ?: return emptyList()
+        return (0 until values.length()).mapNotNull { values.optJSONObject(it)?.optString("stringValue") }
+    }
+
     suspend fun updateRoomTimer(
         roomId: String,
         durationSec: Int,
@@ -505,10 +575,13 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun leaveRoom(roomId: String) = withContext(Dispatchers.IO) {
         joinedRooms.remove(roomId)
+        lastHeartbeatWriteMs.remove(roomId)
         val (token, _) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
         val url = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}"
         request("DELETE", url, null, token)
+        fetchRoomSignals(roomId).filter { it.fromUid == peerId || it.toUid == peerId }
+            .forEach { signal -> deleteConnectionSignal(roomId, signal.id) }
     }
 
     private fun writeParticipant(
@@ -522,7 +595,9 @@ class FirebaseRoomsRepository(context: Context) {
         token: String?
     ): Boolean {
         val cleanName = displayName.trim().ifBlank { "Scholar" }.take(40)
-        val nowIso = isoTimestampNow()
+        val nowMs = System.currentTimeMillis()
+        if (joinedRooms.contains(roomId) && nowMs - (lastHeartbeatWriteMs[roomId] ?: 0L) < 30_000L) return true
+        val nowIso = isoTimestampNow(nowMs)
         val isFirstJoin = !joinedRooms.contains(roomId)
         val fields = JSONObject().apply {
             put("peerId", str(peerId))
@@ -536,6 +611,7 @@ class FirebaseRoomsRepository(context: Context) {
             }
             put("lastSeen", tsVal(nowIso))
             put("lastHeartbeat", tsVal(nowIso))
+            put("lastHeartbeatAt", intVal(nowMs))
             put("isVerified", boolVal(false))
         }
         val body = JSONObject().put("fields", fields).toString()
@@ -544,45 +620,41 @@ class FirebaseRoomsRepository(context: Context) {
             request("PATCH", basePath, body, token)
                 ?: request(
                     "PATCH",
-                    "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat",
+                    "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat&updateMask.fieldPaths=lastHeartbeatAt",
                     body,
                     token
                 )
         } else {
             request(
                 "PATCH",
-                "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat",
+                "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat&updateMask.fieldPaths=lastHeartbeatAt",
                 body,
                 token
             )
         }
         if (res != null) {
             joinedRooms.add(roomId)
+            lastHeartbeatWriteMs[roomId] = nowMs
             return true
         }
         return false
     }
 
     private fun fallbackDirectory(): List<StudyRoom> {
-        val list = mutableListOf<StudyRoom>()
-        list.addAll(localRoomsCache.values.filter { !it.isPrivate })
-        if (list.none { it.id == "MAIN-STUDY-HALL" }) {
-            list.add(
-                StudyRoom(
-                    id = "MAIN-STUDY-HALL",
-                    code = "MAIN-STUDY-HALL",
-                    name = "Main Study Hall (24/7)",
-                    subject = "All Subjects",
-                    isPrivate = false,
-                    hostUid = "community",
-                    activeCount = 1,
-                    timerDurationSec = 25 * 60,
-                    isRunning = false,
-                    isOfflineFallback = true
-                )
+        return listOf(
+            StudyRoom(
+                id = MAIN_ROOM_ID,
+                code = MAIN_ROOM_ID,
+                name = "Main Study Hall (24/7 Community)",
+                subject = "All Subjects",
+                isPrivate = false,
+                hostUid = "community",
+                activeCount = 0,
+                timerDurationSec = 25 * 60,
+                isRunning = false,
+                isOfflineFallback = true
             )
-        }
-        return list
+        )
     }
 
     private fun parseRoomDoc(doc: JSONObject): StudyRoom? {
@@ -600,8 +672,8 @@ class FirebaseRoomsRepository(context: Context) {
         val hostUid = readStr(fields, "hostUid").ifBlank { readStr(fields, "hostId") }
         val activeCount = maxOf(
             readInt(fields, "activeCount", 0),
-            readInt(fields, "participantCount", 1)
-        ).coerceAtLeast(1)
+            readInt(fields, "participantCount", 0)
+        ).coerceAtLeast(0)
 
         var secondsLeft = readInt(fields, "secondsLeft", 25 * 60).coerceIn(60, 86400)
         var isRunning = readBool(fields, "isRunning", false)
@@ -650,6 +722,8 @@ class FirebaseRoomsRepository(context: Context) {
         val docId = doc.optString("name", "").substringAfterLast('/')
         if (docId.isBlank()) return null
         val fields = doc.optJSONObject("fields") ?: return null
+        val heartbeat = readLong(fields, "lastHeartbeatAt", 0L)
+        if (!isParticipantHeartbeatActive(heartbeat, System.currentTimeMillis())) return null
         val peerId = readStr(fields, "peerId").ifBlank { docId }
         val name = readStr(fields, "displayName").ifBlank { readStr(fields, "callSign") }.ifBlank { "Scholar" }
         val initials = readStr(fields, "initials").ifBlank { deriveInitials(name) }.take(2).uppercase()
@@ -666,6 +740,25 @@ class FirebaseRoomsRepository(context: Context) {
             camEnabled = readBool(fields, "camEnabled", false),
             timerShared = readBool(fields, "timerShared", false)
         )
+    }
+
+    private fun countActiveParticipants(roomId: String, token: String?): Pair<Int, Long> {
+        val res = request("GET", "$BASE_URL/rooms/${urlEncode(roomId)}/participants?pageSize=100", null, token)
+            ?: return 0 to 0L
+        val docs = res.optJSONArray("documents") ?: JSONArray()
+        val now = System.currentTimeMillis()
+        var active = 0
+        var newest = 0L
+        for (i in 0 until docs.length()) {
+            val doc = docs.optJSONObject(i) ?: continue
+            val name = doc.optString("name", "")
+            val fields = doc.optJSONObject("fields") ?: continue
+            val heartbeat = readLong(fields, "lastHeartbeatAt", 0L)
+            newest = maxOf(newest, heartbeat)
+            if (isParticipantHeartbeatActive(heartbeat, now)) active++
+            else if (name.isNotBlank()) request("DELETE", name, null, token)
+        }
+        return active to newest
     }
 
     private fun parseMessageDoc(doc: JSONObject, selfUid: String): RoomMessage? {
