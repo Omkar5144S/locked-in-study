@@ -128,6 +128,43 @@ class RoomPresenceLogicTest {
     }
 
     @Test
+    fun sixSchemaParticipantPayloadKeepsFreshPeers() {
+        val now = java.time.Instant.parse("2026-12-06T12:00:00Z").toEpochMilli()
+        val payload = listOf(
+            mapOf("lastHeartbeatAt" to FirestoreTimestampWire(integerValue = now.toString())),
+            mapOf("lastHeartbeat" to FirestoreTimestampWire(doubleValue = now.toDouble().toString())),
+            mapOf("lastSeen" to FirestoreTimestampWire(stringValue = java.time.Instant.ofEpochMilli(now).toString())),
+            mapOf("updatedAt" to FirestoreTimestampWire(timestampValue = java.time.Instant.ofEpochMilli(now).toString())),
+            mapOf("heartbeat" to FirestoreTimestampWire(integerValue = (now / 1000).toString())),
+            mapOf("timestamp" to FirestoreTimestampWire(stringValue = (now / 1000).toString()))
+        )
+        val activePeers = payload.count {
+            FirebaseRoomsRepository.isParticipantHeartbeatActive(
+                FirebaseRoomsRepository.parseHeartbeatTimestamp(it), now
+            )
+        }
+        assertEquals(6, payload.size) // raw=6
+        assertEquals(6, activePeers) // filtered remains positive for all current schemas
+    }
+
+    @Test
+    fun lobbyHidesPrivateRoomsAndSignalParserAcceptsWebWireFormat() {
+        assertTrue(FirebaseRoomsRepository.isPublicRoom(false, true, "public"))
+        assertFalse(FirebaseRoomsRepository.isPublicRoom(false, false, "private"))
+        val rooms = listOf(
+            StudyRoom("PUBLIC1", "PUBLIC1", "Open", "JEE 2027", false, "host", 2),
+            StudyRoom("PRIVATE", "ABC123", "Invite only", "General", true, "host", 1)
+        )
+        assertEquals(listOf("PUBLIC1"), FirebaseRoomsRepository.visiblePublicRooms(rooms).map { it.id })
+        val webSignal = mapOf("callerId" to "web-peer", "calleeId" to "native-peer", "offer.sdp" to "v=0")
+        val parsed = FirebaseRoomsRepository.parseSignalFields("native_peer-web_peer", webSignal)
+        assertEquals("web-peer", parsed?.fromUid)
+        assertEquals("native-peer", parsed?.toUid)
+        assertEquals("v=0", parsed?.offerSdp)
+        assertEquals("native-peer_web-peer", FirebaseRoomsRepository.connectionDocumentId("web-peer", "native-peer"))
+    }
+
+    @Test
     fun productivityPercentagesAggregateUsedTimeAcrossCategories() {
         val common = AppUsageItem(packageName = "p", appName = "App", icon = null, usageMinutes = 2, usageMs = 120_000L,
             isProductive = true, isBlocked = false, isProtected = false, dailyLimitMinutes = 0)

@@ -722,6 +722,9 @@ class FirebaseManager {
     const durationSec = Math.max(60, Math.min(86400, (Number(roomData.focusMinutes) || 25) * 60));
     const visibility = (roomData?.visibility === 'private' || roomData?.isPrivate) ? 'private' : 'public';
     const isPrivate = visibility === 'private';
+    const trackChoices = ['JEE 2027', 'NEET', 'Boards', 'Coding', 'General'];
+    const requestedTrack = String(roomData?.trackTag || sector).trim();
+    const trackTag = trackChoices.includes(requestedTrack) ? requestedTrack : 'General';
     const passcodeHash = (isPrivate && roomData?.passcode) ? await this.hashPasscode(roomData.passcode) : '';
 
     const timerState = {
@@ -747,6 +750,9 @@ class FirebaseManager {
         timerState,
         visibility,
         isPrivate,
+        isPublic: !isPrivate,
+        trackTag,
+        maxParticipants: 8,
         passcodeHash,
         createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
         lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),
@@ -767,6 +773,9 @@ class FirebaseManager {
         participantCount: Math.min(MAX_ROOM_CAPACITY, Math.max(1, prevCount)),
         visibility,
         isPrivate,
+        isPublic: !isPrivate,
+        trackTag,
+        maxParticipants: 8,
         passcodeHash,
         lastPing: window.firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
@@ -848,6 +857,8 @@ class FirebaseManager {
     snapshot.forEach(doc => {
       const data = doc.data();
       const rId = data.roomId || doc.id;
+      const isPrivate = data.isPrivate === true || data.visibility === 'private' || data.isPublic === false;
+      if (isPrivate) return;
       const lastPingMs = data.lastPing?.toMillis
         ? data.lastPing.toMillis()
         : (data.updatedAt?.toMillis ? data.updatedAt.toMillis() : now);

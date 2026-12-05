@@ -31,7 +31,8 @@ data class StudyRoom(
     val isRunning: Boolean = false,
     val updatedAtMs: Long = 0L,
     val isActive: Boolean = true,
-    val isOfflineFallback: Boolean = false
+    val isOfflineFallback: Boolean = false,
+    val maxParticipants: Int = 8
 )
 
 data class RoomParticipant(
@@ -64,6 +65,13 @@ data class RoomConnectionSignal(
     val offerIceCandidates: List<String>,
     val answerIceCandidates: List<String>,
     val updatedAtMs: Long
+)
+
+data class FirestoreTimestampWire(
+    val integerValue: String? = null,
+    val doubleValue: String? = null,
+    val stringValue: String? = null,
+    val timestampValue: String? = null
 )
 
 class FirebaseRoomsRepository(context: Context) {
@@ -132,13 +140,90 @@ class FirebaseRoomsRepository(context: Context) {
 
         /** Firestore may return a timestampValue or an epoch integer depending on document age/schema. */
         fun parseHeartbeatTimestamp(fields: JSONObject): Long {
-            val value = fields.optJSONObject("lastHeartbeatAt")
-                ?: fields.optJSONObject("lastHeartbeat")
-                ?: fields.optJSONObject("lastSeen")
-                ?: return 0L
-            return parseHeartbeatValue(value.optString("integerValue", ""), value.optString("timestampValue", ""))
-                ?: 0L
+            val wire = linkedMapOf<String, FirestoreTimestampWire>()
+            for (key in listOf("lastHeartbeatAt", "lastHeartbeat", "lastSeen", "updatedAt", "heartbeat", "timestamp", "joinedAt")) {
+                val value = fields.optJSONObject(key) ?: continue
+                wire[key] = FirestoreTimestampWire(
+                    integerValue = value.optString("integerValue", "").takeIf { it.isNotBlank() },
+                    doubleValue = value.optString("doubleValue", "").takeIf { it.isNotBlank() },
+                    stringValue = value.optString("stringValue", "").takeIf { it.isNotBlank() },
+                    timestampValue = value.optString("timestampValue", "").takeIf { it.isNotBlank() }
+                )
+            }
+            return parseHeartbeatTimestamp(wire)
         }
+
+        fun parseHeartbeatTimestamp(fields: Map<String, FirestoreTimestampWire>): Long {
+            for (key in listOf("lastHeartbeatAt", "lastHeartbeat", "lastSeen", "updatedAt", "heartbeat", "timestamp", "joinedAt")) {
+                fields[key]?.let { parseFirestoreTimestamp(it)?.let { ms -> if (ms > 0L) return ms } }
+            }
+            return 0L
+        }
+
+        fun parseFirestoreTimestamp(value: JSONObject): Long? = parseFirestoreTimestamp(FirestoreTimestampWire(
+            integerValue = value.optString("integerValue", "").takeIf { it.isNotBlank() },
+            doubleValue = value.optString("doubleValue", "").takeIf { it.isNotBlank() },
+            stringValue = value.optString("stringValue", "").takeIf { it.isNotBlank() },
+            timestampValue = value.optString("timestampValue", "").takeIf { it.isNotBlank() }
+        ))
+
+        fun parseFirestoreTimestamp(value: FirestoreTimestampWire): Long? {
+            val parsed = value.integerValue?.toLongOrNull()
+                ?: value.doubleValue?.toDoubleOrNull()?.toLong()
+                ?: parseIsoTimestampMs(value.timestampValue.orEmpty())
+                ?: parseFlexibleTimestampString(value.stringValue.orEmpty())
+            if (parsed == null || parsed <= 0L) return null
+            return if (parsed < 100_000_000_000L) parsed * 1000L else parsed
+        }
+
+        private fun parseFlexibleTimestampString(raw: String): Long? = raw.toLongOrNull()?.let {
+            if (it < 100_000_000_000L) it * 1000L else it
+        } ?: parseIsoTimestampMs(raw)
+
+        fun parseParticipantTimestamp(fields: JSONObject): Long = parseHeartbeatTimestamp(fields)
+
+        fun isPublicRoomFields(fields: JSONObject): Boolean {
+            val isPrivate = fields.optJSONObject("isPrivate")?.optBoolean("booleanValue", false) ?: false
+            val isPublic = fields.optJSONObject("isPublic")?.optBoolean("booleanValue", true) ?: true
+            val visibility = fields.optJSONObject("visibility")?.optString("stringValue", "").orEmpty()
+            return isPublicRoom(isPrivate, isPublic, visibility)
+        }
+
+        fun isPublicRoom(isPrivate: Boolean, isPublic: Boolean, visibility: String): Boolean =
+            !isPrivate && isPublic && !visibility.equals("private", true)
+
+        fun visiblePublicRooms(rooms: List<StudyRoom>): List<StudyRoom> = rooms.filterNot { it.isPrivate }
+
+        fun connectionDocumentId(firstPeerId: String, secondPeerId: String): String =
+            listOf(firstPeerId, secondPeerId).sorted().joinToString("_")
+
+        fun parseSignalFields(id: String, fields: JSONObject): RoomConnectionSignal? {
+            val values = mapOf(
+                "fromUid" to readStringStatic(fields, "fromUid"), "toUid" to readStringStatic(fields, "toUid"),
+                "callerId" to readStringStatic(fields, "callerId"), "calleeId" to readStringStatic(fields, "calleeId"),
+                "offerSdp" to readStringStatic(fields, "offerSdp"), "answerSdp" to readStringStatic(fields, "answerSdp"),
+                "offer.sdp" to readMapStringStatic(fields, "offer", "sdp"),
+                "answer.sdp" to readMapStringStatic(fields, "answer", "sdp"),
+                "updatedAtMs" to fields.optJSONObject("updatedAtMs")?.optString("integerValue", "").orEmpty()
+            )
+            return parseSignalFields(id, values)
+        }
+
+        fun parseSignalFields(id: String, fields: Map<String, String>): RoomConnectionSignal? {
+            val from = fields["fromUid"].orEmpty().ifBlank { fields["callerId"].orEmpty() }
+            val to = fields["toUid"].orEmpty().ifBlank { fields["calleeId"].orEmpty() }
+            if (id.isBlank() || from.isBlank() || to.isBlank()) return null
+            val offer = fields["offerSdp"].orEmpty().ifBlank { fields["offer.sdp"].orEmpty() }
+            val answer = fields["answerSdp"].orEmpty().ifBlank { fields["answer.sdp"].orEmpty() }
+            val updated = fields["updatedAtMs"]?.toLongOrNull() ?: 0L
+            return RoomConnectionSignal(id, from, to, offer, answer, emptyList(), emptyList(), updated)
+        }
+
+        private fun readStringStatic(fields: JSONObject, key: String): String =
+            fields.optJSONObject(key)?.optString("stringValue", "").orEmpty()
+
+        private fun readMapStringStatic(fields: JSONObject, key: String, child: String): String =
+            fields.optJSONObject(key)?.optJSONObject("mapValue")?.optJSONObject("fields")?.let { readStringStatic(it, child) }.orEmpty()
 
         fun parseHeartbeatValue(epochMillis: String, isoTimestamp: String): Long? =
             epochMillis.toLongOrNull() ?: parseIsoTimestampMs(isoTimestamp)
@@ -224,6 +309,7 @@ class FirebaseRoomsRepository(context: Context) {
             val room = parseRoomDoc(doc) ?: continue
             if (!room.isPrivate) {
                 val (activeCount, newestHeartbeat) = countActiveParticipants(room.id, token)
+                persistActiveRoomCount(room.id, activeCount, token)
                 if (room.id == MAIN_ROOM_ID) {
                     parsed.add(room.copy(activeCount = activeCount))
                 } else if (activeCount > 0) {
@@ -233,12 +319,23 @@ class FirebaseRoomsRepository(context: Context) {
                 }
             }
         }
-        if (parsed.none { it.id == "MAIN-STUDY-HALL" }) {
-            val seeded = seedMainStudyHall(token, uid)
-            parsed.add(0, seeded)
+        val pinned = listOf(
+            StudyRoom("MAIN-STUDY-HALL", "MAIN-STUDY-HALL", "Main Study Hall", "General", false, "community", 0),
+            StudyRoom("JEE-ASPIRANTS", "JEE-ASPIRANTS", "JEE Aspirants", "JEE 2027", false, "community", 0),
+            StudyRoom("NEET-GRIND", "NEET-GRIND", "NEET Grind", "NEET", false, "community", 0),
+            StudyRoom("NIGHT-OWLS", "NIGHT-OWLS", "Night Owls", "General", false, "community", 0)
+        )
+        for (hall in pinned.asReversed()) if (parsed.none { it.id == hall.id }) {
+            val activeCount = countActiveParticipants(hall.id, token).first
+            parsed.add(0, hall.copy(activeCount = activeCount))
         }
-        parsed.sortWith(compareByDescending<StudyRoom> { it.id == "MAIN-STUDY-HALL" }.thenByDescending { it.activeCount })
-        parsed to false
+        if (parsed.firstOrNull()?.id == MAIN_ROOM_ID && parsed.first().hostUid == "community") {
+            parsed[0] = seedMainStudyHall(token, uid).copy(activeCount = countActiveParticipants(MAIN_ROOM_ID, token).first)
+        }
+        val publicRooms = visiblePublicRooms(parsed).sortedWith(
+            compareByDescending<StudyRoom> { it.id == "MAIN-STUDY-HALL" }.thenByDescending { it.activeCount }
+        )
+        publicRooms to false
     }
 
     private fun seedMainStudyHall(token: String?, uid: String): StudyRoom {
@@ -259,6 +356,9 @@ class FirebaseRoomsRepository(context: Context) {
             put("activeCount", intVal(0))
             put("participantCount", intVal(0))
             put("visibility", str("public"))
+            put("isPublic", boolVal(true))
+            put("trackTag", str("General"))
+            put("maxParticipants", intVal(8))
             put("isPrivate", boolVal(false))
             put("timerState", JSONObject().put("mapValue", JSONObject().put("fields", timerFields)))
             put("createdAt", tsVal(nowIso))
@@ -316,6 +416,9 @@ class FirebaseRoomsRepository(context: Context) {
             put("participantCount", intVal(1))
             put("visibility", str(if (isPrivate) "private" else "public"))
             put("isPrivate", boolVal(isPrivate))
+            put("isPublic", boolVal(!isPrivate))
+            put("trackTag", str(cleanSubject))
+            put("maxParticipants", intVal(8))
             put("timerState", JSONObject().put("mapValue", JSONObject().put("fields", timerFields)))
             put("createdAt", tsVal(nowIso))
             put("lastPing", tsVal(nowIso))
@@ -420,6 +523,11 @@ class FirebaseRoomsRepository(context: Context) {
         val canonicalRoomId = normalizeRoomCode(room.id)
         val lookedUp = request("GET", "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}", null, token)
         val found = lookedUp?.let { parseRoomDoc(it) }
+        if (found == null && mayInitializeMissingRoom(canonicalRoomId)) {
+            val initialized = ensureParentRoom(canonicalRoomId, uid, room.name, room.subject)
+            val joined = initialized && writeParticipant(canonicalRoomId, peerId, uid, displayName, initials, subject, "LOCKED_IN", token)
+            if (joined) return@withContext room.copy(activeCount = 1, isOfflineFallback = false)
+        }
         val activeParticipants = countActiveParticipants(canonicalRoomId, token).first
         if (found == null || !roomCanBeJoined(found.isActive, mayInitializeMissingRoom(canonicalRoomId), activeParticipants)) {
             throw IllegalArgumentException(noActiveRoomMessage(canonicalRoomId))
@@ -550,19 +658,48 @@ class FirebaseRoomsRepository(context: Context) {
     ): Boolean = withContext(Dispatchers.IO) {
         if (fromUid.isBlank() || toUid.isBlank() || fromUid == toUid) return@withContext false
         val (token, _) = resolveAuthOrGuest()
-        val id = "${fromUid}_to_${toUid}"
+        val id = connectionDocumentId(fromUid, toUid)
         val fields = JSONObject()
         val mask = mutableListOf<String>()
         fields.put("fromUid", str(fromUid)); mask += "fromUid"
         fields.put("toUid", str(toUid)); mask += "toUid"
-        if (offerSdp != null) { fields.put("offerSdp", str(offerSdp)); mask += "offerSdp" }
-        if (answerSdp != null) { fields.put("answerSdp", str(answerSdp)); mask += "answerSdp" }
+        fields.put("callerId", str(fromUid)); mask += "callerId"
+        fields.put("calleeId", str(toUid)); mask += "calleeId"
+        if (offerSdp != null) {
+            fields.put("offerSdp", str(offerSdp)); mask += "offerSdp"
+            fields.put("offer", JSONObject().put("mapValue", JSONObject().put("fields", JSONObject()
+                .put("type", str("offer")).put("sdp", str(offerSdp))))); mask += "offer"
+        }
+        if (answerSdp != null) {
+            fields.put("answerSdp", str(answerSdp)); mask += "answerSdp"
+            fields.put("answer", JSONObject().put("mapValue", JSONObject().put("fields", JSONObject()
+                .put("type", str("answer")).put("sdp", str(answerSdp))))); mask += "answer"
+        }
         if (iceCandidates != null) {
             val field = if (candidatesForOfferer) "offerIceCandidates" else "answerIceCandidates"
             fields.put(field, JSONObject().put("arrayValue", JSONObject().put("values", JSONArray().apply {
                 iceCandidates.forEach { put(str(it)) }
             })))
             mask += field
+            val webCollection = if (candidatesForOfferer) "callerCandidates" else "calleeCandidates"
+            iceCandidates.forEach { encodedCandidate ->
+                val first = encodedCandidate.indexOf('|')
+                val second = encodedCandidate.indexOf('|', first + 1)
+                if (first < 0 || second < 0) return@forEach
+                val candidateString = encodedCandidate.substring(second + 1)
+                if (candidateString.isBlank()) return@forEach
+                val candidateFields = JSONObject().apply {
+                    put("candidate", str(candidateString))
+                    encodedCandidate.substring(0, first).takeIf { it.isNotBlank() }?.let { put("sdpMid", str(it)) }
+                    put("sdpMLineIndex", intVal(encodedCandidate.substring(first + 1, second).toIntOrNull() ?: 0))
+                }
+                val documentId = "native_${encodedCandidate.hashCode().toUInt().toString(16)}"
+                val candidateBody = JSONObject().put("fields", JSONObject()
+                    .put("candidate", JSONObject().put("mapValue", JSONObject().put("fields", candidateFields)))
+                    .put("createdAt", tsVal(isoTimestampNow())))
+                request("PATCH", "$BASE_URL/rooms/${urlEncode(roomId)}/connections/${urlEncode(id)}/$webCollection/${urlEncode(documentId)}",
+                    candidateBody.toString(), token)
+            }
         }
         fields.put("updatedAtMs", intVal(System.currentTimeMillis())); mask += "updatedAtMs"
         val query = mask.joinToString("") { "&updateMask.fieldPaths=${urlEncode(it)}" }
@@ -581,12 +718,13 @@ class FirebaseRoomsRepository(context: Context) {
                 val doc = docs.optJSONObject(i) ?: continue
                 val fields = doc.optJSONObject("fields") ?: continue
                 val id = doc.optString("name", "").substringAfterLast('/')
-                val from = readStr(fields, "fromUid")
-                val to = readStr(fields, "toUid")
-                if (id.isBlank() || from.isBlank() || to.isBlank()) continue
-                add(RoomConnectionSignal(id, from, to, readStr(fields, "offerSdp"), readStr(fields, "answerSdp"),
-                    readStringArray(fields, "offerIceCandidates"), readStringArray(fields, "answerIceCandidates"),
-                    readLong(fields, "updatedAtMs", 0L)))
+                val signal = parseSignalFields(id, fields) ?: continue
+                val offerIce = if (fields.has("offerIceCandidates")) readStringArray(fields, "offerIceCandidates")
+                    else fetchWebIceCandidates(canonicalRoomId, id, "callerCandidates", token)
+                val answerIce = if (fields.has("answerIceCandidates")) readStringArray(fields, "answerIceCandidates")
+                    else fetchWebIceCandidates(canonicalRoomId, id, "calleeCandidates", token)
+                add(signal.copy(offerIceCandidates = offerIce, answerIceCandidates = answerIce,
+                    updatedAtMs = readLong(fields, "updatedAtMs", signal.updatedAtMs)))
             }
         }.also { lastSignalReadDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode raw=${docs.length()} parsed=${it.size}" }
     }
@@ -599,6 +737,23 @@ class FirebaseRoomsRepository(context: Context) {
     private fun readStringArray(fields: JSONObject, key: String): List<String> {
         val values = fields.optJSONObject(key)?.optJSONObject("arrayValue")?.optJSONArray("values") ?: return emptyList()
         return (0 until values.length()).mapNotNull { values.optJSONObject(it)?.optString("stringValue") }
+    }
+
+    private fun readMapStr(fields: JSONObject, key: String, child: String): String =
+        fields.optJSONObject(key)?.optJSONObject("mapValue")?.optJSONObject("fields")?.let { readStr(it, child) }.orEmpty()
+
+    private fun fetchWebIceCandidates(roomId: String, signalId: String, collection: String, token: String?): List<String> {
+        val response = request("GET", "$BASE_URL/rooms/${urlEncode(roomId)}/connections/${urlEncode(signalId)}/${collection}?pageSize=100", null, token)
+            ?: return emptyList()
+        val documents = response.optJSONArray("documents") ?: return emptyList()
+        return (0 until documents.length()).mapNotNull { index ->
+            val candidateField = documents.optJSONObject(index)?.optJSONObject("fields")?.optJSONObject("candidate") ?: return@mapNotNull null
+            val candidateFields = candidateField.optJSONObject("mapValue")?.optJSONObject("fields") ?: return@mapNotNull null
+            val candidate = readStr(candidateFields, "candidate")
+            val sdpMid = readStr(candidateFields, "sdpMid")
+            val line = readInt(candidateFields, "sdpMLineIndex", 0)
+            "$sdpMid|$line|$candidate"
+        }
     }
 
     suspend fun updateRoomTimer(
@@ -726,9 +881,17 @@ class FirebaseRoomsRepository(context: Context) {
             put("title", str(name.take(60))); put("name", str(name.take(60)))
             put("sector", str(subject.take(32))); put("hostUid", str(uid)); put("hostId", str(uid))
             put("visibility", str("public")); put("isPrivate", boolVal(false))
+            put("isPublic", boolVal(true)); put("trackTag", str(subject.take(50))); put("maxParticipants", intVal(8))
+            put("activeCount", intVal(0))
             put("createdAt", tsVal(now)); put("lastPing", tsVal(now)); put("updatedAt", tsVal(now))
         }
         return request("PATCH", "$BASE_URL/rooms/$encoded", JSONObject().put("fields", fields).toString(), resolveAuthOrGuest().first) != null
+    }
+
+    private fun persistActiveRoomCount(roomId: String, count: Int, token: String?) {
+        val fields = JSONObject().put("activeCount", intVal(count.coerceAtLeast(0)))
+        val query = "updateMask.fieldPaths=activeCount"
+        request("PATCH", "$BASE_URL/rooms/${urlEncode(roomId)}?$query", JSONObject().put("fields", fields).toString(), token)
     }
 
     private fun fallbackDirectory(): List<StudyRoom> {
@@ -755,11 +918,10 @@ class FirebaseRoomsRepository(context: Context) {
         val fields = doc.optJSONObject("fields") ?: return null
         val roomId = readStr(fields, "roomId").ifBlank { docId }
         val title = readStr(fields, "title").ifBlank { readStr(fields, "name") }.ifBlank { roomId }
-        val sector = readStr(fields, "sector").let {
+        val sector = readStr(fields, "trackTag").ifBlank { readStr(fields, "sector") }.let {
             if (it.isBlank() || it.equals("all", ignoreCase = true)) "All Subjects" else it
         }
-        val visibility = readStr(fields, "visibility")
-        val isPrivate = readBool(fields, "isPrivate", false) || visibility.equals("private", ignoreCase = true)
+        val isPrivate = !isPublicRoomFields(fields)
         val hostUid = readStr(fields, "hostUid").ifBlank { readStr(fields, "hostId") }
         val activeCount = maxOf(
             readInt(fields, "activeCount", 0),
@@ -806,7 +968,8 @@ class FirebaseRoomsRepository(context: Context) {
             isRunning = isRunning,
             updatedAtMs = updatedAtMs,
             isActive = readBool(fields, "isActive", true),
-            isOfflineFallback = false
+            isOfflineFallback = false,
+            maxParticipants = readInt(fields, "maxParticipants", readInt(fields, "maxCapacity", 8)).coerceIn(1, 100)
         )
     }
 
@@ -814,7 +977,7 @@ class FirebaseRoomsRepository(context: Context) {
         val docId = doc.optString("name", "").substringAfterLast('/')
         if (docId.isBlank()) return null
         val fields = doc.optJSONObject("fields") ?: return null
-        val heartbeat = parseHeartbeatTimestamp(fields)
+        val heartbeat = parseParticipantTimestamp(fields)
         if (!isParticipantHeartbeatActive(heartbeat, System.currentTimeMillis())) return null
         val peerId = readStr(fields, "peerId").ifBlank { docId }
         val name = readStr(fields, "displayName").ifBlank { readStr(fields, "callSign") }.ifBlank { "Scholar" }

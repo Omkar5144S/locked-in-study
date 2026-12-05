@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.6.5.3 — Cross-Client Study Rooms (2026-12-06)
+
+- Fixed Android participant heartbeat parsing for Firestore integer, double, string, and timestamp values across web/native field aliases.
+- Aligned room metadata and WebRTC signaling fields with the web client, including public/private visibility and pinned public halls.
+- Bumped Android and web release identity to `1.6.5.3` / `versionCode 190` and added compatibility regression coverage.
+
 ## v1.6.5.2 — Authenticated Firebase Room Join & Phantom-Room Fix (2026-12-05)
 
 - Native rooms now require a persisted Firebase Anonymous Auth session and attach the Firebase bearer token to every Firestore REST request.

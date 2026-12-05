@@ -109,6 +109,22 @@ jobs:
           FMT_SHA=$(echo "$RAW_SHA" | sed 's/://g' | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')
           echo "SHA-256 Fingerprint: ${FMT_SHA}"
 
+      - name: Deploy Firestore Rules (when Firebase credentials are configured)
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT != '' || env.FIREBASE_TOKEN != '' }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
+          fi
+          if [ -n "$FIREBASE_TOKEN" ]; then
+            npx --yes firebase-tools deploy --only firestore:rules --project my-study-project-c37cd --token "$FIREBASE_TOKEN"
+          else
+            npx --yes firebase-tools deploy --only firestore:rules --project my-study-project-c37cd
+          fi
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

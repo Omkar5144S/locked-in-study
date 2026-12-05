@@ -120,8 +120,6 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 
-private val SUBJECT_TAGS = listOf("Physics", "Chemistry", "Maths", "Biology", "CS", "General")
-
 @Composable
 fun RoomsScreen(
     uiState: RoomsUiState,
@@ -692,7 +690,7 @@ private fun PublicRoomRow(
                     )
                 }
                 Text(
-                    text = "${room.activeCount} studying",
+                    text = "${room.activeCount}/${room.maxParticipants} Studying",
                     style = MaterialTheme.typography.labelSmall,
                     color = EmeraldFocus
                 )
@@ -1495,10 +1493,10 @@ private fun CreateRoomDialog(
         )
     }
     val activeStream = effectiveStreams.firstOrNull { it.id == selectedStreamId } ?: effectiveStreams.first()
-    val streamSubjects = activeStream.subjects.ifEmpty { SUBJECT_TAGS }
-
     var roomName by remember { mutableStateOf("") }
-    var subject by remember { mutableStateOf(defaultSubject.ifBlank { streamSubjects.firstOrNull() ?: "General" }) }
+    var subject by remember {
+        mutableStateOf(defaultSubject.takeIf { it in listOf("JEE 2027", "NEET", "Boards", "Coding", "General") } ?: "General")
+    }
     var isPrivate by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -1542,9 +1540,6 @@ private fun CreateRoomDialog(
                                 )
                                 .clickable {
                                     selectedStreamId = stream.id
-                                    if (stream.subjects.isNotEmpty() && !stream.subjects.any { it.equals(subject, ignoreCase = true) }) {
-                                        subject = stream.subjects.first()
-                                    }
                                 }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
@@ -1560,9 +1555,10 @@ private fun CreateRoomDialog(
                 }
                 OutlinedTextField(
                     value = subject,
-                    onValueChange = { subject = it.take(32) },
+                    onValueChange = {},
                     label = { Text("Subject Tag") },
                     singleLine = true,
+                    readOnly = true,
                     colors = roomFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1572,7 +1568,7 @@ private fun CreateRoomDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    streamSubjects.forEach { tag ->
+                    listOf("JEE 2027", "NEET", "Boards", "Coding", "General").forEach { tag ->
                         val selected = subject.equals(tag, ignoreCase = true)
                         Box(
                             modifier = Modifier
@@ -1603,12 +1599,12 @@ private fun CreateRoomDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Private Room",
+                        text = if (isPrivate) "Private Room" else "Public Room",
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Joinable only with 6-char room code",
+                        text = if (isPrivate) "Hidden from Rooms; join with its exact 6-character code" else "Listed in Rooms for 1-tap joining",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )

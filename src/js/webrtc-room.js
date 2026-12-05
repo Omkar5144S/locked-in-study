@@ -699,12 +699,11 @@ class WebRTCRoomManager {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
-      const myUid = window.FirebaseSync.auth?.currentUser?.uid || window.FirebaseSync.currentUser?.uid || this.peerId;
-      const remoteUid = participantData?.userId || remotePeerId;
-
       await window.FirebaseSync.writeConnectionOffer(this.roomId, connectionId, {
-        callerId: myUid,
-        calleeId: remoteUid,
+        // Signaling ids must use participant document ids (peer ids), not Auth UIDs.
+        // This keeps the pair key and security-rule participant checks consistent with native.
+        callerId: this.peerId,
+        calleeId: remotePeerId,
         offer: { type: offer.type, sdp: offer.sdp }
       });
 

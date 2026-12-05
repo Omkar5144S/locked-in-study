@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('v1.6.5.2 Live Online Firebase Rooms & Timer Auto-Sync invariants', () => {
+test('v1.6.5.3 Live Online Firebase Rooms & Timer Auto-Sync invariants', () => {
   const auth = read('android-twa/app/src/main/java/app/omkar/lockedin/PresenceAuth.java');
   const repo = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/FirebaseRoomsRepository.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
@@ -38,7 +38,7 @@ test('v1.6.5.2 Live Online Firebase Rooms & Timer Auto-Sync invariants', () => {
   assert.match(screen, /text = room\.name[\s\S]*?maxLines = 2/);
 });
 
-test('v1.6.5.2 Multi-Stream Academics & Subject Presets invariants', () => {
+test('v1.6.5.3 Multi-Stream Academics & Subject Presets invariants', () => {
   const streams = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/AcademicStreams.kt');
   const profile = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/ProfileSheet.kt');
   const focusHome = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
@@ -71,10 +71,10 @@ test('v1.6.5.2 Multi-Stream Academics & Subject Presets invariants', () => {
 
   // RoomsScreen CreateRoomDialog stream filter
   assert.match(rooms, /Academic Stream/);
-  assert.match(rooms, /streamSubjects\.forEach/);
+  assert.match(rooms, /listOf\("JEE 2027", "NEET", "Boards", "Coding", "General"\)\.forEach/);
 });
 
-test('v1.6.5.2 version alignment across web, Android and CHANGELOG', () => {
+test('v1.6.5.3 version alignment across web, Android and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const gradle = read('android-twa/app/build.gradle');
   const html = read('src/index.html');
@@ -83,14 +83,14 @@ test('v1.6.5.2 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.5.2');
-  assert.match(gradle, /versionCode 189/);
-  assert.match(gradle, /versionName "1\.6\.5\.2"/);
-  assert.match(html, /v1\.6\.5\.2/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.2';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 189;/);
-  assert.match(mainActivity, /1\.6\.5\.2/);
-  assert.match(updater, /1\.6\.5\.2/);
-  assert.match(changelog, /## v1\.6\.5\.2/);
+  assert.equal(pkg.version, '1.6.5.3');
+  assert.match(gradle, /versionCode 190/);
+  assert.match(gradle, /versionName "1\.6\.5\.3"/);
+  assert.match(html, /v1\.6\.5\.3/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.3';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 190;/);
+  assert.match(mainActivity, /1\.6\.5\.3/);
+  assert.match(updater, /1\.6\.5\.3/);
+  assert.match(changelog, /## v1\.6\.5\.3/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });
