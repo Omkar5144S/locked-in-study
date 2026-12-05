@@ -40,7 +40,9 @@ fun LockedInNavBar(
                 label = {
                     Text(
                         text = destination.label,
-                        style = MaterialTheme.typography.labelSmall
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(

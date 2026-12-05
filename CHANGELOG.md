@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.6.2.5 — Native AI Doubt Solver, Encrypted BYOK Vault & Live Rooms Cloud Sync Fix (2026-12-05)
+
+- **5-Tab Bottom Navigation (`LockedInDestinations.kt`, `LockedInNavBar.kt`, `NativeMainActivity.kt`)**:
+  - Expanded the bottom navigation bar to 5 clean tabs (`Focus`, `Rooms`, `AI`, `Usage`, `Calendar`) with `Icons.Rounded.AutoAwesome` for AI and `maxLines = 1, softWrap = false` labels so all 5 tabs fit without wrapping.
+- **Encrypted BYOK Vault in Settings (`ai/ByokVault.kt`, `PlaceholderScreens.kt`, `NativeMainActivity.kt`)**:
+  - Added `androidx.security:security-crypto:1.1.0-alpha06` (`EncryptedSharedPreferences` + `MasterKey` with safe local fallback) to store user API keys locally on device.
+  - Added an **AI Key / BYOK** card inside `NativeSettingsSheet` with provider selector (`Google Gemini (AI Studio)`, `OpenRouter`, `DeepSeek`, `OpenAI`), masked API key input with show/hide toggle, model selector (`gemini-2.5-flash`, `gemini-2.5-pro`, `deepseek/deepseek-r1`, `gpt-4o-mini`, or custom model ID), and a **Test Key** button showing `● Connected` or the exact HTTP error.
+- **Native AI Doubt Solver (`ui/ai/AiDoubtScreen.kt`, `ui/ai/AiDoubtViewModel.kt`, `ai/AiRestClient.kt`)**:
+  - Built an Obsidian-Indigo step-by-step AI Doubt Solver synced to all 5 `AcademicStreams` with subject chips, explanation mode chips (**Step-by-Step Tutor**, **Quick Formula/Hint**, **Exam Trap Check**), direct provider REST calls, structured Markdown/code/formula rendering, copy-answer button, and persistent local doubt history.
+- **Live Rooms Cloud Sync Fix (`FirebaseRoomsRepository.kt`, `PresenceAuth.java`, `RoomsViewModel.kt`, `RoomsScreen.kt`, `firestore.rules`)**:
+  - Captured exact HTTP status codes and error reasons (`syncErrorReason`) when Firebase Auth or Firestore REST fails and surfaced them on the `RoomsScreen` status pill with zero silent fallbacks.
+  - Added clean unauthenticated Firestore REST fallback with persistent guest UID when Anonymous Auth is disabled, and aligned `firestore.rules` for `/rooms/{roomId}`, `/participants/{participantId}`, and `/messages/{messageId}`.
+- **Version Alignment**: Bumped release to `v1.6.2.5` (`versionCode 180`) across `android-twa/app/build.gradle`, `package.json`, `src/index.html`, `src/js/app.js`, `MainActivity.java`, `StreamingApkUpdater.java`, and `CHANGELOG.md`.
+
+### Post-Release Continuous Improvement
+- Verify live Gemini, OpenRouter, DeepSeek, and OpenAI BYOK key testing and step-by-step doubt solving on physical devices (`iQOO 15` / `Vivo Y33s`) (Device-Verification Needed).
+- Verify live `MAIN-STUDY-HALL` and custom room creation/listing/chat sync over Firestore REST with Anonymous Auth disabled vs. enabled (Device-Verification Needed).
+- Add JUnit unit tests for `AiRestClient` payload/error parsing and `ByokVault` provider config round-trips (Code-Verifiable).
+
 ## v1.6.2.4 — Native Background Audio & Ambient Soundscapes Engine (2026-12-05)
 
 - **Native Android Media3 / ExoPlayer Soundscapes Service (`audio/FocusSoundscapeService.kt`, `audio/SoundscapeController.kt`, `audio/SoundscapePcmGenerator.kt`, `audio/SoundscapeModels.kt`)**:

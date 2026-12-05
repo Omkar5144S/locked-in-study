@@ -1,0 +1,232 @@
+package app.omkar.lockedin.nativeui.ui.ai
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.omkar.lockedin.nativeui.ai.AiProvider
+import app.omkar.lockedin.nativeui.ai.AiRestClient
+import app.omkar.lockedin.nativeui.ai.ByokConfig
+import app.omkar.lockedin.nativeui.ai.ByokVault
+import app.omkar.lockedin.nativeui.ai.TutorMode
+import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class DoubtHistoryEntry(
+    val id: String,
+    val timestampMs: Long,
+    val streamName: String,
+    val subject: String,
+    val mode: TutorMode,
+    val question: String,
+    val answer: String,
+    val providerName: String,
+    val modelName: String
+)
+
+data class AiDoubtUiState(
+    val streamId: String = "",
+    val streamName: String = "Science (JEE / NEET)",
+    val subjects: List<String> = emptyList(),
+    val selectedSubject: String = "Physics",
+    val selectedMode: TutorMode = TutorMode.STEP_BY_STEP,
+    val questionInput: String = "",
+    val isLoading: Boolean = false,
+    val activeEntry: DoubtHistoryEntry? = null,
+    val errorMessage: String? = null,
+    val history: List<DoubtHistoryEntry> = emptyList(),
+    val byokConfig: ByokConfig = ByokConfig()
+)
+
+class AiDoubtViewModel(application: Application) : AndroidViewModel(application) {
+
+    companion object {
+        private const val HISTORY_PREFS = "lockedin_ai_history_v1"
+        private const val KEY_ENTRIES = "entries_json"
+        private const val MAX_HISTORY = 40
+    }
+
+    private val appContext = application.applicationContext
+    private val focusPrefs = appContext.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+    private val historyPrefs = appContext.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE)
+
+    private val _uiState = MutableStateFlow(loadInitialState())
+    val uiState: StateFlow<AiDoubtUiState> = _uiState.asStateFlow()
+
+    private fun loadInitialState(): AiDoubtUiState {
+        val stream = AcademicStreams.getSelectedStream(focusPrefs)
+        val config = ByokVault.getConfig(appContext)
+        val history = loadHistory()
+        return AiDoubtUiState(
+            streamId = stream.id,
+            streamName = stream.displayName,
+            subjects = stream.subjects,
+            selectedSubject = stream.subjects.firstOrNull() ?: "General",
+            byokConfig = config,
+            history = history,
+            activeEntry = history.firstOrNull()
+        )
+    }
+
+    fun refreshConfigAndStream() {
+        val stream = AcademicStreams.getSelectedStream(focusPrefs)
+        val config = ByokVault.getConfig(appContext)
+        _uiState.update { state ->
+            val subjectStillValid = stream.subjects.contains(state.selectedSubject)
+            state.copy(
+                streamId = stream.id,
+                streamName = stream.displayName,
+                subjects = stream.subjects,
+                selectedSubject = if (subjectStillValid) state.selectedSubject else (stream.subjects.firstOrNull() ?: "General"),
+                byokConfig = config
+            )
+        }
+    }
+
+    fun selectSubject(subject: String) {
+        _uiState.update { it.copy(selectedSubject = subject, errorMessage = null) }
+    }
+
+    fun selectMode(mode: TutorMode) {
+        _uiState.update { it.copy(selectedMode = mode, errorMessage = null) }
+    }
+
+    fun updateQuestion(text: String) {
+        _uiState.update { it.copy(questionInput = text, errorMessage = null) }
+    }
+
+    fun dismissError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun openHistoryEntry(entry: DoubtHistoryEntry) {
+        _uiState.update {
+            it.copy(
+                activeEntry = entry,
+                selectedMode = entry.mode,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun clearHistory() {
+        historyPrefs.edit().remove(KEY_ENTRIES).apply()
+        _uiState.update { it.copy(history = emptyList(), activeEntry = null) }
+    }
+
+    fun submitDoubt() {
+        val state = _uiState.value
+        val cleanQuestion = state.questionInput.trim()
+        if (cleanQuestion.isEmpty() || state.isLoading) return
+
+        val config = ByokVault.getConfig(appContext)
+        if (!config.isConfigured) {
+            _uiState.update {
+                it.copy(
+                    byokConfig = config,
+                    errorMessage = "Add your API key in Settings -> AI Key / BYOK first."
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, byokConfig = config) }
+            val response = AiRestClient.solveDoubt(
+                config = config,
+                streamName = state.streamName,
+                subject = state.selectedSubject,
+                mode = state.selectedMode,
+                question = cleanQuestion
+            )
+            if (response.ok) {
+                val now = System.currentTimeMillis()
+                val entry = DoubtHistoryEntry(
+                    id = "doubt_$now",
+                    timestampMs = now,
+                    streamName = state.streamName,
+                    subject = state.selectedSubject,
+                    mode = state.selectedMode,
+                    question = cleanQuestion,
+                    answer = response.text,
+                    providerName = config.provider.shortName,
+                    modelName = config.model
+                )
+                val updatedHistory = (listOf(entry) + _uiState.value.history).take(MAX_HISTORY)
+                saveHistory(updatedHistory)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        questionInput = "",
+                        activeEntry = entry,
+                        history = updatedHistory,
+                        errorMessage = null
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = response.errorMessage.ifBlank { "Request failed." }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadHistory(): List<DoubtHistoryEntry> {
+        val raw = historyPrefs.getString(KEY_ENTRIES, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<DoubtHistoryEntry>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val modeId = o.optString("mode", TutorMode.STEP_BY_STEP.id)
+                val mode = TutorMode.entries.firstOrNull { it.id == modeId } ?: TutorMode.STEP_BY_STEP
+                list.add(
+                    DoubtHistoryEntry(
+                        id = o.optString("id", "d_$i"),
+                        timestampMs = o.optLong("timestampMs", 0L),
+                        streamName = o.optString("streamName", "Science"),
+                        subject = o.optString("subject", "Physics"),
+                        mode = mode,
+                        question = o.optString("question", ""),
+                        answer = o.optString("answer", ""),
+                        providerName = o.optString("providerName", AiProvider.GEMINI.shortName),
+                        modelName = o.optString("modelName", AiProvider.GEMINI.defaultModel)
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveHistory(entries: List<DoubtHistoryEntry>) {
+        val arr = JSONArray()
+        for (e in entries) {
+            arr.put(
+                JSONObject().apply {
+                    put("id", e.id)
+                    put("timestampMs", e.timestampMs)
+                    put("streamName", e.streamName)
+                    put("subject", e.subject)
+                    put("mode", e.mode.id)
+                    put("question", e.question)
+                    put("answer", e.answer)
+                    put("providerName", e.providerName)
+                    put("modelName", e.modelName)
+                }
+            )
+        }
+        historyPrefs.edit().putString(KEY_ENTRIES, arr.toString()).apply()
+    }
+}

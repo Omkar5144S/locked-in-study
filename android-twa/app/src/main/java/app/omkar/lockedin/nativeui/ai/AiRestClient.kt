@@ -1,0 +1,334 @@
+package app.omkar.lockedin.nativeui.ai
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+
+enum class TutorMode(
+    val id: String,
+    val label: String,
+    val shortHint: String
+) {
+    STEP_BY_STEP(
+        id = "step_by_step",
+        label = "Step-by-Step Tutor",
+        shortHint = "Structured breakdown from first principles"
+    ),
+    QUICK_FORMULA(
+        id = "quick_formula",
+        label = "Quick Formula/Hint",
+        shortHint = "Core formula, identity, or 2-line nudge"
+    ),
+    EXAM_TRAP(
+        id = "exam_trap",
+        label = "Exam Trap Check",
+        shortHint = "Common pitfalls, edge cases & sign errors"
+    )
+}
+
+data class AiRestResponse(
+    val ok: Boolean,
+    val text: String = "",
+    val httpCode: Int = 0,
+    val errorMessage: String = ""
+)
+
+object AiRestClient {
+
+    private const val CONNECT_TIMEOUT_MS = 12_000
+    private const val READ_TIMEOUT_MS = 45_000
+
+    suspend fun testKey(
+        provider: AiProvider,
+        apiKey: String,
+        model: String
+    ): AiRestResponse = withContext(Dispatchers.IO) {
+        val cleanKey = apiKey.trim()
+        val cleanModel = model.trim().ifBlank { provider.defaultModel }
+        if (cleanKey.isBlank()) {
+            return@withContext AiRestResponse(ok = false, errorMessage = "Enter an API key first.")
+        }
+
+        when (provider) {
+            AiProvider.GEMINI -> {
+                val encodedModel = URLEncoder.encode(cleanModel, "UTF-8")
+                val encodedKey = URLEncoder.encode(cleanKey, "UTF-8")
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel?key=$encodedKey"
+                val (code, body) = executeHttp("GET", url, emptyMap(), null)
+                if (code in 200..299) {
+                    AiRestResponse(ok = true, text = "Connected", httpCode = code)
+                } else {
+                    AiRestResponse(
+                        ok = false,
+                        httpCode = code,
+                        errorMessage = formatHttpError(code, body)
+                    )
+                }
+            }
+            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI -> {
+                val endpoint = chatCompletionsUrl(provider)
+                val payload = JSONObject().apply {
+                    put("model", cleanModel)
+                    put("max_tokens", 8)
+                    put("temperature", 0.0)
+                    put(
+                        "messages",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("role", "user")
+                                .put("content", "Reply with OK.")
+                        )
+                    )
+                }.toString()
+                val headers = buildOpenAiHeaders(provider, cleanKey)
+                val (code, body) = executeHttp("POST", endpoint, headers, payload)
+                if (code in 200..299) {
+                    AiRestResponse(ok = true, text = "Connected", httpCode = code)
+                } else {
+                    AiRestResponse(
+                        ok = false,
+                        httpCode = code,
+                        errorMessage = formatHttpError(code, body)
+                    )
+                }
+            }
+        }
+    }
+
+    suspend fun solveDoubt(
+        config: ByokConfig,
+        streamName: String,
+        subject: String,
+        mode: TutorMode,
+        question: String
+    ): AiRestResponse = withContext(Dispatchers.IO) {
+        val cleanKey = config.apiKey.trim()
+        val cleanModel = config.model.trim().ifBlank { config.provider.defaultModel }
+        if (cleanKey.isBlank()) {
+            return@withContext AiRestResponse(
+                ok = false,
+                errorMessage = "No API key configured. Open Settings -> AI Key / BYOK to add one."
+            )
+        }
+
+        val systemPrompt = buildSystemPrompt(streamName, subject, mode)
+        val userPrompt = question.trim()
+
+        when (config.provider) {
+            AiProvider.GEMINI -> callGemini(cleanKey, cleanModel, systemPrompt, userPrompt)
+            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI ->
+                callOpenAiCompatible(config.provider, cleanKey, cleanModel, systemPrompt, userPrompt)
+        }
+    }
+
+    private fun buildSystemPrompt(
+        streamName: String,
+        subject: String,
+        mode: TutorMode
+    ): String {
+        val modeInstruction = when (mode) {
+            TutorMode.STEP_BY_STEP ->
+                "Provide a clear, numbered step-by-step solution. State the core concept/formula first, show each algebraic or logical step cleanly, and end with a concise Final Answer."
+            TutorMode.QUICK_FORMULA ->
+                "Provide only the key formula(s), theorem, or a crisp 2-4 line hint so the student can solve the problem themselves without spoiling every step."
+            TutorMode.EXAM_TRAP ->
+                "Analyze the question for common exam traps, unit/sign mistakes, boundary conditions, and tricky distractors. Then summarize the safe verification check."
+        }
+        return "You are LOCKED-IN Study AI Tutor for a student in the \"$streamName\" stream, studying \"$subject\". " +
+            "$modeInstruction Format clearly using Markdown headings (###), bold key terms (**...**), and code/formula blocks where helpful."
+    }
+
+    private fun callGemini(
+        apiKey: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String
+    ): AiRestResponse {
+        val encodedModel = URLEncoder.encode(model, "UTF-8")
+        val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:generateContent?key=$encodedKey"
+
+        val payload = JSONObject().apply {
+            put(
+                "systemInstruction",
+                JSONObject().put(
+                    "parts",
+                    JSONArray().put(JSONObject().put("text", systemPrompt))
+                )
+            )
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject()
+                        .put("role", "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", userPrompt)))
+                )
+            )
+            put(
+                "generationConfig",
+                JSONObject()
+                    .put("temperature", 0.3)
+                    .put("maxOutputTokens", 2048)
+            )
+        }.toString()
+
+        val (code, body) = executeHttp("POST", url, emptyMap(), payload)
+        if (code !in 200..299) {
+            return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, body))
+        }
+        return try {
+            val json = JSONObject(body)
+            val candidates = json.optJSONArray("candidates")
+            val first = candidates?.optJSONObject(0)
+            val parts = first?.optJSONObject("content")?.optJSONArray("parts")
+            val sb = StringBuilder()
+            if (parts != null) {
+                for (i in 0 until parts.length()) {
+                    val t = parts.optJSONObject(i)?.optString("text", "") ?: ""
+                    if (t.isNotBlank()) {
+                        if (sb.isNotEmpty()) sb.append("\n")
+                        sb.append(t)
+                    }
+                }
+            }
+            val answer = sb.toString().trim()
+            if (answer.isBlank()) {
+                AiRestResponse(ok = false, httpCode = code, errorMessage = "Empty response from Gemini.")
+            } else {
+                AiRestResponse(ok = true, text = answer, httpCode = code)
+            }
+        } catch (e: Exception) {
+            AiRestResponse(ok = false, httpCode = code, errorMessage = "Parse error: ${e.message}")
+        }
+    }
+
+    private fun callOpenAiCompatible(
+        provider: AiProvider,
+        apiKey: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String
+    ): AiRestResponse {
+        val url = chatCompletionsUrl(provider)
+        val payload = JSONObject().apply {
+            put("model", model)
+            put("temperature", 0.3)
+            put("max_tokens", 2048)
+            put(
+                "messages",
+                JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", systemPrompt))
+                    .put(JSONObject().put("role", "user").put("content", userPrompt))
+            )
+        }.toString()
+
+        val headers = buildOpenAiHeaders(provider, apiKey)
+        val (code, body) = executeHttp("POST", url, headers, payload)
+        if (code !in 200..299) {
+            return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, body))
+        }
+        return try {
+            val json = JSONObject(body)
+            val choices = json.optJSONArray("choices")
+            val msg = choices?.optJSONObject(0)?.optJSONObject("message")
+            val content = msg?.optString("content", "")?.trim() ?: ""
+            if (content.isBlank()) {
+                AiRestResponse(ok = false, httpCode = code, errorMessage = "Empty response from ${provider.shortName}.")
+            } else {
+                AiRestResponse(ok = true, text = content, httpCode = code)
+            }
+        } catch (e: Exception) {
+            AiRestResponse(ok = false, httpCode = code, errorMessage = "Parse error: ${e.message}")
+        }
+    }
+
+    private fun chatCompletionsUrl(provider: AiProvider): String = when (provider) {
+        AiProvider.OPENROUTER -> "https://openrouter.ai/api/v1/chat/completions"
+        AiProvider.DEEPSEEK -> "https://api.deepseek.com/v1/chat/completions"
+        AiProvider.OPENAI -> "https://api.openai.com/v1/chat/completions"
+        AiProvider.GEMINI -> ""
+    }
+
+    private fun buildOpenAiHeaders(provider: AiProvider, apiKey: String): Map<String, String> {
+        val headers = mutableMapOf("Authorization" to "Bearer $apiKey")
+        if (provider == AiProvider.OPENROUTER) {
+            headers["HTTP-Referer"] = "https://omkar5144s.github.io/locked-in-study/"
+            headers["X-Title"] = "LOCKED-IN Study"
+        }
+        return headers
+    }
+
+    private fun executeHttp(
+        method: String,
+        urlString: String,
+        headers: Map<String, String>,
+        body: String?
+    ): Pair<Int, String> {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                setRequestProperty("Accept", "application/json")
+                headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                if (body != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                    setFixedLengthStreamingMode(bytes.size)
+                    val os: OutputStream = outputStream
+                    os.write(bytes)
+                    os.close()
+                }
+            }
+            val code = conn.responseCode
+            val stream: InputStream? = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = readStream(stream)
+            code to text
+        } catch (e: Exception) {
+            0 to (e.message ?: e.javaClass.simpleName)
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun readStream(stream: InputStream?): String {
+        if (stream == null) return ""
+        return try {
+            val bos = ByteArrayOutputStream()
+            val buf = ByteArray(4096)
+            var n: Int
+            while (stream.read(buf).also { n = it } != -1) {
+                bos.write(buf, 0, n)
+            }
+            stream.close()
+            bos.toString("UTF-8")
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun formatHttpError(code: Int, rawBody: String): String {
+        if (code == 0) {
+            return "Network error: ${rawBody.ifBlank { "Unable to reach provider" }}"
+        }
+        val detail = try {
+            val obj = JSONObject(rawBody)
+            obj.optJSONObject("error")?.optString("message", "")
+                ?.ifBlank { obj.optString("message", "") }
+                ?: rawBody
+        } catch (_: Exception) {
+            rawBody
+        }.trim().take(160)
+        return if (detail.isNotBlank()) "HTTP $code: $detail" else "HTTP $code"
+    }
+}

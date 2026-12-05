@@ -1,0 +1,596 @@
+package app.omkar.lockedin.nativeui.ui.ai
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.omkar.lockedin.nativeui.ai.TutorMode
+import app.omkar.lockedin.nativeui.ui.theme.AmberDim
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun AiDoubtScreen(
+    uiState: AiDoubtUiState,
+    onRefresh: () -> Unit,
+    onSelectSubject: (String) -> Unit,
+    onSelectMode: (TutorMode) -> Unit,
+    onQuestionChange: (String) -> Unit,
+    onSubmitDoubt: () -> Unit,
+    onOpenHistoryEntry: (DoubtHistoryEntry) -> Unit,
+    onClearHistory: () -> Unit,
+    onOpenByokSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        onRefresh()
+    }
+
+    val context = LocalContext.current
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header + Quick BYOK Key Status Badge
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = "AI Doubt Solver",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = uiState.streamName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                val isReady = uiState.byokConfig.isConfigured
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (isReady) EmeraldDim.copy(alpha = 0.35f)
+                            else AmberDim.copy(alpha = 0.32f)
+                        )
+                        .border(
+                            1.dp,
+                            if (isReady) EmeraldFocus.copy(alpha = 0.55f)
+                            else AmberStreak.copy(alpha = 0.55f),
+                            RoundedCornerShape(50)
+                        )
+                        .clickable(onClick = onOpenByokSettings)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (isReady) EmeraldFocus else AmberStreak)
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = "BYOK Key",
+                        tint = if (isReady) EmeraldFocus else AmberStreak,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = if (isReady) "${uiState.byokConfig.provider.shortName} Ready" else "Add BYOK Key",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isReady) EmeraldFocus else AmberStreak,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+
+        // Stream Subject Chips
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Subject",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    uiState.subjects.forEach { subject ->
+                        val selected = subject == uiState.selectedSubject
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) IndigoDim.copy(alpha = 0.65f) else SlateSurface)
+                                .border(
+                                    1.dp,
+                                    if (selected) IndigoBright else SlateBorder,
+                                    RoundedCornerShape(50)
+                                )
+                                .clickable { onSelectSubject(subject) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = subject,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) TextPrimary else TextSecondary,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tutor Mode Chips
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Explanation Mode",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TutorMode.entries.forEach { mode ->
+                        val selected = mode == uiState.selectedMode
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) IndigoPrimary.copy(alpha = 0.28f) else SlateSurface)
+                                .border(
+                                    1.dp,
+                                    if (selected) IndigoBright else SlateBorder,
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable { onSelectMode(mode) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = mode.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) IndigoBright else TextSecondary,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Question Input Card
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SlateSurface)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = uiState.questionInput,
+                    onValueChange = onQuestionChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    maxLines = 6,
+                    placeholder = {
+                        Text(
+                            text = "Paste a ${uiState.selectedSubject} problem, equation, or concept doubt...",
+                            color = TextMuted
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = IndigoBright,
+                        unfocusedBorderColor = SlateBorder,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        cursorColor = IndigoBright
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                if (!uiState.errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = uiState.errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CrimsonAlert
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = uiState.selectedMode.shortHint,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Button(
+                        onClick = onSubmitDoubt,
+                        enabled = uiState.questionInput.isNotBlank() && !uiState.isLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = IndigoPrimary,
+                            contentColor = TextPrimary
+                        )
+                    ) {
+                        if (uiState.isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = TextPrimary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Solving…", maxLines = 1, softWrap = false)
+                        } else {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Solve", maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Active Solution Card
+        val active = uiState.activeEntry
+        if (active != null) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(SlateElevated)
+                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = IndigoBright,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "${active.subject} • ${active.mode.label}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = IndigoBright,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("AI Answer", active.answer))
+                                Toast.makeText(context, "Answer copied", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = "Copy answer",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = active.question,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(SlateBorder)
+                    )
+
+                    FormattedMarkdownAnswer(markdown = active.answer)
+
+                    Text(
+                        text = "Answered via ${active.providerName} (${active.modelName})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
+                }
+            }
+        }
+
+        // Doubt History
+        if (uiState.history.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Recent Doubts (${uiState.history.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    TextButton(onClick = onClearHistory) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = TextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Clear", color = TextMuted)
+                    }
+                }
+            }
+
+            items(uiState.history, key = { it.id }) { entry ->
+                val isSelected = entry.id == uiState.activeEntry?.id
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isSelected) SlateElevated else SlateSurface)
+                        .border(
+                            1.dp,
+                            if (isSelected) IndigoBright.copy(alpha = 0.55f) else SlateBorder,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable { onOpenHistoryEntry(entry) }
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${entry.subject} • ${entry.mode.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = formatHistoryTime(entry.timestampMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
+                    }
+                    Text(
+                        text = entry.question,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormattedMarkdownAnswer(markdown: String) {
+    val lines = markdown.replace("\r\n", "\n").split("\n")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            val trimmed = line.trim()
+            if (trimmed.startsWith("```")) {
+                val codeLines = mutableListOf<String>()
+                i++
+                while (i < lines.size && !lines[i].trim().startsWith("```")) {
+                    codeLines.add(lines[i])
+                    i++
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ObsidianBg)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
+                        .horizontalScroll(rememberScrollState())
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = codeLines.joinToString("\n"),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = EmeraldFocus
+                    )
+                }
+            } else if (trimmed.startsWith("### ") || trimmed.startsWith("## ") || trimmed.startsWith("# ")) {
+                val heading = trimmed.dropWhile { it == '#' }.trim()
+                Text(
+                    text = parseInlineMarkdown(heading),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = IndigoBright
+                )
+            } else if (trimmed.isNotEmpty()) {
+                Text(
+                    text = parseInlineMarkdown(trimmed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary,
+                    lineHeight = 21.sp
+                )
+            }
+            i++
+        }
+    }
+}
+
+private fun parseInlineMarkdown(text: String): AnnotatedString = buildAnnotatedString {
+    var idx = 0
+    while (idx < text.length) {
+        if (text.startsWith("**", idx)) {
+            val end = text.indexOf("**", idx + 2)
+            if (end > idx + 2) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = TextPrimary)) {
+                    append(text.substring(idx + 2, end))
+                }
+                idx = end + 2
+                continue
+            }
+        }
+        if (text[idx] == '`') {
+            val end = text.indexOf('`', idx + 1)
+            if (end > idx + 1) {
+                withStyle(
+                    SpanStyle(
+                        fontFamily = FontFamily.Monospace,
+                        color = EmeraldFocus,
+                        background = ObsidianBg
+                    )
+                ) {
+                    append(text.substring(idx + 1, end))
+                }
+                idx = end + 1
+                continue
+            }
+        }
+        append(text[idx])
+        idx++
+    }
+}
+
+private fun formatHistoryTime(ts: Long): String {
+    if (ts <= 0L) return ""
+    return try {
+        SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(ts))
+    } catch (_: Exception) {
+        ""
+    }
+}

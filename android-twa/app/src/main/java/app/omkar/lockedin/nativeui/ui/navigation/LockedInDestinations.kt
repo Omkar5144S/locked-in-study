@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Groups
@@ -13,7 +14,8 @@ enum class LockedInDestination(
     val icon: ImageVector
 ) {
     Focus("focus", "Focus", Icons.Rounded.Timer),
-    Usage("usage", "Usage", Icons.Rounded.BarChart),
     Rooms("rooms", "Rooms", Icons.Rounded.Groups),
+    Ai("ai", "AI", Icons.Rounded.AutoAwesome),
+    Usage("usage", "Usage", Icons.Rounded.BarChart),
     Calendar("calendar", "Calendar", Icons.Rounded.CalendarMonth)
 }

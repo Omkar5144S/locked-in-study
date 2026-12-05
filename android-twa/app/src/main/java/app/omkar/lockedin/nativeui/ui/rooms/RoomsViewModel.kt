@@ -23,6 +23,7 @@ data class RoomsUiState(
     val isEnteringRoom: Boolean = false,
     val statusBanner: String? = null,
     val isOfflineMode: Boolean = false,
+    val syncErrorReason: String? = null,
     val activeRoom: StudyRoom? = null,
     val participants: List<RoomParticipant> = emptyList(),
     val messages: List<RoomMessage> = emptyList(),
@@ -91,12 +92,14 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingDirectory = true) }
             val (list, offline) = repository.fetchPublicRooms()
+            val errorReason = if (offline) repository.lastSyncError ?: "Sync unavailable" else null
             _uiState.update {
                 it.copy(
                     rooms = list,
                     isLoadingDirectory = false,
                     isOfflineMode = offline,
-                    statusBanner = if (offline) "Offline / local sync mode active" else null
+                    syncErrorReason = errorReason,
+                    statusBanner = if (offline) "Offline / local sync mode: $errorReason" else null
                 )
             }
         }
@@ -181,8 +184,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 roomRemainingSeconds = initialSeconds,
                 roomTimerRunning = room.isRunning,
                 isOfflineMode = room.isOfflineFallback,
+                syncErrorReason = if (room.isOfflineFallback) repository.lastSyncError else null,
                 joinCodeInput = "",
-                statusBanner = if (room.isOfflineFallback) "Offline room mode (syncs when online)" else null
+                statusBanner = if (room.isOfflineFallback) {
+                    val reason = repository.lastSyncError
+                    if (!reason.isNullOrBlank()) "Offline room mode ($reason)" else "Offline room mode (syncs when online)"
+                } else null
             )
         }
         startRoomLoops(room.id)
@@ -268,6 +275,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                         roomRemainingSeconds = nextRemaining,
                         roomTimerRunning = nextRunning,
                         isOfflineMode = nextOffline,
+                        syncErrorReason = if (nextOffline) repository.lastSyncError else null,
                         statusBanner = nextBanner
                     )
                 }

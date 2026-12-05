@@ -24,6 +24,8 @@ public final class PresenceAuth {
     private static final String KEY_ID_TOKEN = "id_token";
     private static final String KEY_REFRESH_TOKEN = "refresh_token";
     private static final String KEY_EXPIRES_AT = "expires_at_ms";
+    private static final String KEY_GUEST_UID = "guest_uid";
+    private static volatile String lastError = "";
 
     private PresenceAuth() {}
 
@@ -100,6 +102,19 @@ public final class PresenceAuth {
         return key == null ? "" : key;
     }
 
+    public static String getLastError() {
+        return lastError == null ? "" : lastError;
+    }
+
+    public static synchronized String getOrCreateGuestUid(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        String existing = p.getString(KEY_GUEST_UID, "");
+        if (existing != null && !existing.isEmpty()) return existing;
+        String generated = "guest_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+        p.edit().putString(KEY_GUEST_UID, generated).apply();
+        return generated;
+    }
+
     private static long parseExpiresIn(JSONObject obj) {
         try {
             String raw = obj.optString("expiresIn", obj.optString("expires_in", "3600"));
@@ -133,18 +148,40 @@ public final class PresenceAuth {
             os.write(bytes);
             os.close();
             int code = conn.getResponseCode();
-            if (code < 200 || code >= 300) return null;
-            java.io.InputStream is = conn.getInputStream();
+            if (code < 200 || code >= 300) {
+                String errBody = readStream(conn.getErrorStream());
+                String detail = errBody;
+                try {
+                    JSONObject errJson = new JSONObject(errBody);
+                    JSONObject errObj = errJson.optJSONObject("error");
+                    if (errObj != null) {
+                        detail = errObj.optString("message", errBody);
+                    }
+                } catch (Exception ignored) {}
+                lastError = "Auth HTTP " + code + (detail.isEmpty() ? "" : ": " + detail);
+                return null;
+            }
+            lastError = "";
+            return new JSONObject(readStream(conn.getInputStream()));
+        } catch (Exception e) {
+            lastError = "Auth " + e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : "");
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static String readStream(java.io.InputStream is) {
+        if (is == null) return "";
+        try {
             java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[4096];
             int n;
             while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
             is.close();
-            return new JSONObject(bos.toString("UTF-8"));
+            return bos.toString("UTF-8");
         } catch (Exception e) {
-            return null;
-        } finally {
-            if (conn != null) conn.disconnect();
+            return "";
         }
     }
 }

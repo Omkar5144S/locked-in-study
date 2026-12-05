@@ -36,6 +36,8 @@ import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.ui.ai.AiDoubtScreen
+import app.omkar.lockedin.nativeui.ui.ai.AiDoubtViewModel
 import app.omkar.lockedin.nativeui.ui.audio.SoundscapesSheet
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
@@ -59,6 +61,7 @@ class NativeMainActivity : ComponentActivity() {
     private val focusViewModel: FocusViewModel by viewModels()
     private val usageViewModel: UsageViewModel by viewModels()
     private val roomsViewModel: RoomsViewModel by viewModels()
+    private val aiDoubtViewModel: AiDoubtViewModel by viewModels()
     private val calendarViewModel: CalendarViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -207,6 +210,20 @@ class NativeMainActivity : ComponentActivity() {
                                     onSendMessage = roomsViewModel::sendChatMessage
                                 )
                             }
+                            composable(LockedInDestination.Ai.route) {
+                                val aiState by aiDoubtViewModel.uiState.collectAsStateWithLifecycle()
+                                AiDoubtScreen(
+                                    uiState = aiState,
+                                    onRefresh = aiDoubtViewModel::refreshConfigAndStream,
+                                    onSelectSubject = aiDoubtViewModel::selectSubject,
+                                    onSelectMode = aiDoubtViewModel::selectMode,
+                                    onQuestionChange = aiDoubtViewModel::updateQuestion,
+                                    onSubmitDoubt = aiDoubtViewModel::submitDoubt,
+                                    onOpenHistoryEntry = aiDoubtViewModel::openHistoryEntry,
+                                    onClearHistory = aiDoubtViewModel::clearHistory,
+                                    onOpenByokSettings = { showSettings = true }
+                                )
+                            }
                             composable(LockedInDestination.Calendar.route) {
                                 val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
                                 CalendarScreen(
@@ -317,6 +334,9 @@ class NativeMainActivity : ComponentActivity() {
                                     }
                                 )
                             },
+                            onByokSaved = {
+                                aiDoubtViewModel.refreshConfigAndStream()
+                            },
                             onDismiss = { showSettings = false }
                         )
                     }
@@ -353,6 +373,7 @@ class NativeMainActivity : ComponentActivity() {
                                 profileTarget = target
                                 focusViewModel.refreshFromPrefs()
                                 roomsViewModel.refreshIdentity()
+                                aiDoubtViewModel.refreshConfigAndStream()
                                 calendarViewModel.refresh()
                                 showProfileSheet = false
                             },
@@ -369,6 +390,7 @@ class NativeMainActivity : ComponentActivity() {
         focusViewModel.refreshFromPrefs()
         usageViewModel.refresh()
         roomsViewModel.refreshIdentity()
+        aiDoubtViewModel.refreshConfigAndStream()
         calendarViewModel.refresh()
     }
 

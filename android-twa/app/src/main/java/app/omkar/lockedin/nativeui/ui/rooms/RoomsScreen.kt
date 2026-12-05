@@ -277,6 +277,16 @@ private fun RoomsLobbyContent(
                     }
                 }
             }
+            if (uiState.isOfflineMode && !uiState.syncErrorReason.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = uiState.syncErrorReason,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AmberStreak,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         if (!uiState.statusBanner.isNullOrBlank() && !uiState.isOfflineMode) {

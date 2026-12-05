@@ -388,6 +388,15 @@ service cloud.firestore {
         (data.timestamp is timestamp || data.timestamp is number);
     }
 
+    // Validator for rooms/{roomId}/messages/{messageId} documents
+    function isValidRoomMessage(data) {
+      return data.keys().hasOnly(['uid', 'senderName', 'text', 'clientTs']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        (data.clientTs is number || data.clientTs is timestamp);
+    }
+
     // Validator for doubts/{doubtId} documents
     function isValidDoubt(data) {
       let allowedFields = [
@@ -531,23 +540,25 @@ service cloud.firestore {
 
     // 2. Rooms collection: Public lobby & multi-user study sessions
     match /rooms/{roomId} {
-      // Any authenticated user can read available rooms
-      allow read: if isAuthenticated();
+      // Public/code-based room directory & room doc read (supports unauthenticated REST fallback)
+      allow read: if true;
 
-      // Authenticated users can create rooms and become initial host
-      allow create: if isAuthenticated() &&
-        isValidRoom(request.resource.data) &&
+      // Authenticated users or unauthenticated REST fallback can create rooms
+      allow create: if isValidRoom(request.resource.data) &&
         (
-          ('hostUid' in request.resource.data && request.resource.data.hostUid == request.auth.uid) ||
-          ('hostId' in request.resource.data && request.resource.data.hostId == request.auth.uid)
+          !isAuthenticated() ||
+          (
+            ('hostUid' in request.resource.data && request.resource.data.hostUid == request.auth.uid) ||
+            ('hostId' in request.resource.data && request.resource.data.hostId == request.auth.uid)
+          )
         );
 
-      // Authenticated users can update rooms (e.g. syncing timer, heartbeat lastPing, activeCount)
-      // Non-hosts cannot alter hostUid, hostId, or createdAt
-      allow update: if isAuthenticated() &&
-        isValidRoom(request.resource.data) &&
+      // Authenticated users or unauthenticated REST fallback can update rooms (e.g. syncing timer, heartbeat lastPing, activeCount)
+      // createdAt is immutable; authenticated non-hosts cannot alter hostUid or hostId
+      allow update: if isValidRoom(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt']) &&
         (
+          !isAuthenticated() ||
           isRoomHost(resource.data) ||
           areImmutableFieldsUnchanged(['hostUid', 'hostId'])
         );
@@ -558,22 +569,20 @@ service cloud.firestore {
 
       // 2a. Subcollection: Active participants in a study room
       match /participants/{participantId} {
-        allow read: if isAuthenticated();
+        allow read: if true;
 
-        // User can only create their own participant document
-        allow create: if isAuthenticated() &&
-          (request.auth.uid == participantId || request.resource.data.userId == request.auth.uid) &&
-          isValidParticipant(request.resource.data);
+        // User (authenticated or unauthenticated REST fallback) can create participant document
+        allow create: if isValidParticipant(request.resource.data) &&
+          (!isAuthenticated() || request.auth.uid == participantId || request.resource.data.userId == request.auth.uid);
 
-        // User can update their own participant doc; userId and joinedAt are immutable
-        allow update: if isAuthenticated() &&
-          (request.auth.uid == participantId || resource.data.userId == request.auth.uid) &&
-          isValidParticipant(request.resource.data) &&
-          areImmutableFieldsUnchanged(['userId', 'joinedAt']);
+        // User can update participant doc; userId and joinedAt are immutable
+        allow update: if isValidParticipant(request.resource.data) &&
+          areImmutableFieldsUnchanged(['userId', 'joinedAt']) &&
+          (!isAuthenticated() || request.auth.uid == participantId || resource.data.userId == request.auth.uid);
 
-        // User can remove their own participant doc or admin
-        allow delete: if isAuthenticated() &&
-          (request.auth.uid == participantId || request.auth.uid == resource.data.userId || isAdmin());
+        // Unauthenticated REST fallback or authenticated owner/admin can remove participant doc
+        allow delete: if !isAuthenticated() ||
+          (isAuthenticated() && (request.auth.uid == participantId || request.auth.uid == resource.data.userId || isAdmin()));
       }
 
       // 2b. Subcollection: Deterministic Peer-Pair WebRTC signaling ({smallerId}_{largerId})
@@ -625,6 +634,18 @@ service cloud.firestore {
         // Sender or admin can prune events
         allow delete: if isAuthenticated() &&
           (resource.data.senderId == request.auth.uid || isAdmin());
+      }
+
+      // 2d. Subcollection: Live study room chat messages
+      match /messages/{messageId} {
+        allow read: if true;
+
+        allow create: if isValidRoomMessage(request.resource.data);
+
+        allow update: if false;
+
+        allow delete: if isAuthenticated() &&
+          (resource.data.uid == request.auth.uid || isAdmin());
       }
     }
 

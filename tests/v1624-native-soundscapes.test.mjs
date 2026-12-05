@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('v1.6.2.4 Media3 ExoPlayer & MediaSessionService manifest/gradle invariants', () => {
+test('v1.6.2.5 Media3 ExoPlayer & MediaSessionService manifest/gradle invariants', () => {
   const gradle = read('android-twa/app/build.gradle');
   const manifest = read('android-twa/app/src/main/AndroidManifest.xml');
 
@@ -17,7 +17,7 @@ test('v1.6.2.4 Media3 ExoPlayer & MediaSessionService manifest/gradle invariants
   assert.match(manifest, /androidx\.media3\.session\.MediaSessionService/);
 });
 
-test('v1.6.2.4 5 offline gapless focus soundscapes & SoundscapeController invariants', () => {
+test('v1.6.2.5 5 offline gapless focus soundscapes & SoundscapeController invariants', () => {
   const models = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/audio/SoundscapeModels.kt');
   const pcm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/audio/SoundscapePcmGenerator.kt');
   const service = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/audio/FocusSoundscapeService.kt');
@@ -52,7 +52,7 @@ test('v1.6.2.4 5 offline gapless focus soundscapes & SoundscapeController invari
   assert.match(controller, /onFocusTimerPausedOrCompleted/);
 });
 
-test('v1.6.2.4 SoundscapesSheet, TopBar quick pill & FocusViewModel sync invariants', () => {
+test('v1.6.2.5 SoundscapesSheet, TopBar quick pill & FocusViewModel sync invariants', () => {
   const sheet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/audio/SoundscapesSheet.kt');
   const topBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInTopBar.kt');
   const focusVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusViewModel.kt');
@@ -74,7 +74,7 @@ test('v1.6.2.4 SoundscapesSheet, TopBar quick pill & FocusViewModel sync invaria
   assert.match(mainAct, /SoundscapesSheet/);
 });
 
-test('v1.6.2.4 version alignment across web, Android and CHANGELOG', () => {
+test('v1.6.2.5 version alignment across web, Android and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const gradle = read('android-twa/app/build.gradle');
   const html = read('src/index.html');
@@ -83,15 +83,15 @@ test('v1.6.2.4 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.2.4');
-  assert.match(gradle, /versionCode 179/);
-  assert.match(gradle, /versionName "1\.6\.2\.4"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.2\.4</);
-  assert.match(html, /id="about-version-text">v1\.6\.2\.4 \(APK #179\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.4';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 179;/);
-  assert.match(mainActivity, /\\"versionCode\\":179/);
-  assert.match(updater, /"1\.6\.2\.4"/);
-  assert.match(changelog, /## v1\.6\.2\.4/);
+  assert.equal(pkg.version, '1.6.2.5');
+  assert.match(gradle, /versionCode 180/);
+  assert.match(gradle, /versionName "1\.6\.2\.5"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.2\.5</);
+  assert.match(html, /id="about-version-text">v1\.6\.2\.5 \(APK #180\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.5';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 180;/);
+  assert.match(mainActivity, /\\"versionCode\\":180/);
+  assert.match(updater, /"1\.6\.2\.5"/);
+  assert.match(changelog, /## v1\.6\.2\.5/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

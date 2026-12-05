@@ -88,29 +88,33 @@ class FirebaseRoomsRepository(context: Context) {
     private val localRoomsCache = linkedMapOf<String, StudyRoom>()
     private val joinedRooms = mutableSetOf<String>()
 
+    @Volatile
+    var lastSyncError: String? = null
+        private set
+
     init {
         PresenceAuth.configure(appContext, WEB_API_KEY)
     }
 
-    private fun ensureAuthToken(): Pair<String, String>? {
+    private fun resolveAuthOrGuest(): Pair<String?, String> {
         PresenceAuth.configure(appContext, WEB_API_KEY)
         val token = PresenceAuth.getIdToken(appContext)
         val uid = PresenceAuth.getUid(appContext)
-        if (token.isNullOrBlank() || uid.isNullOrBlank()) return null
-        return token to uid
+        if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
+            return token to uid
+        }
+        // Fallback to unauthenticated Firestore REST with a persistent guest UID
+        val guestUid = PresenceAuth.getOrCreateGuestUid(appContext)
+        return null to guestUid
     }
 
     fun getSelfPeerId(): String {
-        val uid = PresenceAuth.getUid(appContext)
-        return if (uid.isNotBlank()) "native_$uid" else "native_local"
+        val uid = PresenceAuth.getUid(appContext).ifBlank { PresenceAuth.getOrCreateGuestUid(appContext) }
+        return "native_$uid"
     }
 
     suspend fun fetchPublicRooms(): Pair<List<StudyRoom>, Boolean> = withContext(Dispatchers.IO) {
-        val auth = ensureAuthToken()
-        if (auth == null) {
-            return@withContext fallbackDirectory() to true
-        }
-        val (token, uid) = auth
+        val (token, uid) = resolveAuthOrGuest()
         val url = "$BASE_URL/rooms?pageSize=50"
         val res = request("GET", url, null, token)
         if (res == null) {
@@ -139,7 +143,7 @@ class FirebaseRoomsRepository(context: Context) {
         parsed to false
     }
 
-    private fun seedMainStudyHall(token: String, uid: String): StudyRoom {
+    private fun seedMainStudyHall(token: String?, uid: String): StudyRoom {
         val nowIso = isoTimestampNow()
         val timerFields = JSONObject().apply {
             put("mode", str("POMODORO"))
@@ -192,27 +196,8 @@ class FirebaseRoomsRepository(context: Context) {
         val cleanName = name.trim().ifBlank { "Study Lounge $code" }.take(60)
         val cleanSubject = subject.trim().ifBlank { "General" }.take(32)
         val durationSec = (focusMinutes.coerceIn(5, 180)) * 60
-        val auth = ensureAuthToken()
+        val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
-
-        if (auth == null) {
-            val offline = StudyRoom(
-                id = code,
-                code = code,
-                name = cleanName,
-                subject = cleanSubject,
-                isPrivate = isPrivate,
-                hostUid = peerId,
-                activeCount = 1,
-                timerDurationSec = durationSec,
-                isRunning = false,
-                isOfflineFallback = true
-            )
-            localRoomsCache[code] = offline
-            return@withContext offline
-        }
-
-        val (token, uid) = auth
         val nowMs = System.currentTimeMillis()
         val nowIso = isoTimestampNow(nowMs)
         val timerFields = JSONObject().apply {
@@ -272,28 +257,7 @@ class FirebaseRoomsRepository(context: Context) {
     ): StudyRoom = withContext(Dispatchers.IO) {
         val cleanCode = normalizeRoomCode(rawCode)
         val peerId = getSelfPeerId()
-        val auth = ensureAuthToken()
-
-        if (auth == null) {
-            val cached = localRoomsCache[cleanCode]
-            if (cached != null) return@withContext cached.copy(isOfflineFallback = true)
-            val offline = StudyRoom(
-                id = cleanCode,
-                code = cleanCode,
-                name = "Study Room $cleanCode",
-                subject = subject.ifBlank { "General" },
-                isPrivate = false,
-                hostUid = peerId,
-                activeCount = 1,
-                timerDurationSec = 25 * 60,
-                isRunning = false,
-                isOfflineFallback = true
-            )
-            localRoomsCache[cleanCode] = offline
-            return@withContext offline
-        }
-
-        val (token, uid) = auth
+        val (token, uid) = resolveAuthOrGuest()
         // 1. Direct lookup
         val directUrl = "$BASE_URL/rooms/${urlEncode(cleanCode)}?key=${urlEncode(WEB_API_KEY)}"
         val directDoc = request("GET", directUrl, null, token)
@@ -354,9 +318,7 @@ class FirebaseRoomsRepository(context: Context) {
         initials: String,
         subject: String
     ): StudyRoom = withContext(Dispatchers.IO) {
-        if (room.isOfflineFallback) return@withContext room
-        val auth = ensureAuthToken() ?: return@withContext room.copy(isOfflineFallback = true)
-        val (token, uid) = auth
+        val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
         val ok = writeParticipant(
             room.id,
@@ -378,7 +340,7 @@ class FirebaseRoomsRepository(context: Context) {
         subject: String,
         status: String
     ): Triple<StudyRoom?, List<RoomParticipant>, List<RoomMessage>> = withContext(Dispatchers.IO) {
-        val auth = ensureAuthToken()
+        val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
         val selfFallback = RoomParticipant(
             peerId = peerId,
@@ -388,10 +350,6 @@ class FirebaseRoomsRepository(context: Context) {
             status = status,
             isSelf = true
         )
-        if (auth == null) {
-            return@withContext Triple(null, listOf(selfFallback), emptyList())
-        }
-        val (token, uid) = auth
 
         // Best-effort heartbeat
         writeParticipant(roomId, peerId, uid, displayName, initials, subject, status, token)
@@ -451,7 +409,7 @@ class FirebaseRoomsRepository(context: Context) {
     ): RoomMessage = withContext(Dispatchers.IO) {
         val cleanText = text.trim().take(200)
         val nowMs = System.currentTimeMillis()
-        val auth = ensureAuthToken()
+        val (token, uid) = resolveAuthOrGuest()
         val localMsg = RoomMessage(
             id = "local_$nowMs",
             senderName = senderName.ifBlank { "Scholar" },
@@ -459,9 +417,7 @@ class FirebaseRoomsRepository(context: Context) {
             timestampMs = nowMs,
             isSelf = true
         )
-        if (auth == null || cleanText.isEmpty()) return@withContext localMsg
-
-        val (token, uid) = auth
+        if (cleanText.isEmpty()) return@withContext localMsg
         val fields = JSONObject().apply {
             put("uid", str(uid))
             put("senderName", str(senderName.ifBlank { "Scholar" }.take(40)))
@@ -486,8 +442,7 @@ class FirebaseRoomsRepository(context: Context) {
         isRunning: Boolean,
         timerEndAtMs: Long
     ): Boolean = withContext(Dispatchers.IO) {
-        val auth = ensureAuthToken() ?: return@withContext false
-        val (token, _) = auth
+        val (token, _) = resolveAuthOrGuest()
         val nowMs = System.currentTimeMillis()
         val nowIso = isoTimestampNow(nowMs)
         val timerFields = JSONObject().apply {
@@ -516,8 +471,7 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun leaveRoom(roomId: String) = withContext(Dispatchers.IO) {
         joinedRooms.remove(roomId)
-        val auth = ensureAuthToken() ?: return@withContext
-        val (token, _) = auth
+        val (token, _) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
         val url = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}"
         request("DELETE", url, null, token)
@@ -531,7 +485,7 @@ class FirebaseRoomsRepository(context: Context) {
         @Suppress("UNUSED_PARAMETER") initials: String,
         subject: String,
         status: String,
-        token: String
+        token: String?
     ): Boolean {
         val cleanName = displayName.trim().ifBlank { "Scholar" }.take(40)
         val nowIso = isoTimestampNow()
@@ -766,16 +720,24 @@ class FirebaseRoomsRepository(context: Context) {
         method: String,
         urlString: String,
         body: String?,
-        token: String,
+        token: String?,
         retryOnAuthError: Boolean = true
     ): JSONObject? {
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+            val finalUrl = if (urlString.contains("key=")) {
+                urlString
+            } else {
+                val sep = if (urlString.contains('?')) '&' else '?'
+                "$urlString${sep}key=${urlEncode(WEB_API_KEY)}"
+            }
+            conn = (URL(finalUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
-                setRequestProperty("Authorization", "Bearer $token")
+                if (!token.isNullOrBlank()) {
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
                 setRequestProperty("Accept", "application/json")
                 if (body != null) {
                     doOutput = true
@@ -788,32 +750,71 @@ class FirebaseRoomsRepository(context: Context) {
                 }
             }
             val code = conn.responseCode
-            if ((code == 401 || code == 403) && retryOnAuthError) {
+            if ((code == 401 || code == 403) && retryOnAuthError && !token.isNullOrBlank()) {
                 conn.disconnect()
                 conn = null
                 PresenceAuth.invalidateToken(appContext)
                 val freshToken = PresenceAuth.getIdToken(appContext)
-                if (!freshToken.isNullOrBlank()) {
-                    return request(method, urlString, body, freshToken, retryOnAuthError = false)
+                return request(method, urlString, body, freshToken, retryOnAuthError = false)
+            }
+            if (code !in 200..299) {
+                val errBody = readStreamText(conn.errorStream)
+                val detail = extractFirestoreError(errBody)
+                val authErr = PresenceAuth.getLastError()
+                lastSyncError = buildString {
+                    append("HTTP $code")
+                    if (detail.isNotBlank()) append(": $detail")
+                    if (token.isNullOrBlank() && authErr.isNotBlank()) {
+                        append(" ($authErr)")
+                    }
                 }
                 return null
             }
-            if (code !in 200..299) return null
+            lastSyncError = null
             if (method == "DELETE") return JSONObject()
-            val input = conn.inputStream
-            val bos = ByteArrayOutputStream()
-            val buf = ByteArray(4096)
-            var n: Int
-            while (input.read(buf).also { n = it } != -1) {
-                bos.write(buf, 0, n)
-            }
-            input.close()
-            val text = bos.toString("UTF-8")
+            val text = readStreamText(conn.inputStream)
             if (text.isBlank()) JSONObject() else JSONObject(text)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            val authErr = PresenceAuth.getLastError()
+            lastSyncError = "${e.javaClass.simpleName}: ${e.message ?: "Network error"}" +
+                if (token.isNullOrBlank() && authErr.isNotBlank()) " ($authErr)" else ""
             null
         } finally {
             conn?.disconnect()
+        }
+    }
+
+    private fun readStreamText(stream: java.io.InputStream?): String {
+        if (stream == null) return ""
+        return try {
+            val bos = ByteArrayOutputStream()
+            val buf = ByteArray(4096)
+            var n: Int
+            while (stream.read(buf).also { n = it } != -1) {
+                bos.write(buf, 0, n)
+            }
+            stream.close()
+            bos.toString("UTF-8")
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun extractFirestoreError(raw: String): String {
+        if (raw.isBlank()) return ""
+        return try {
+            val json = JSONObject(raw)
+            val err = json.optJSONObject("error")
+            val status = err?.optString("status", "") ?: ""
+            val message = err?.optString("message", "") ?: ""
+            when {
+                status.isNotBlank() && message.isNotBlank() -> "$status - $message"
+                message.isNotBlank() -> message
+                status.isNotBlank() -> status
+                else -> raw
+            }.take(140)
+        } catch (_: Exception) {
+            raw.trim().take(140)
         }
     }
 }
