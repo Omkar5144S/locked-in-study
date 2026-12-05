@@ -253,10 +253,18 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
             events.getNextEvent(event)
             val pkg = event.packageName ?: continue
             val type = event.eventType
-            val resumed = type == UsageEvents.Event.MOVE_TO_FOREGROUND ||
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type == UsageEvents.Event.ACTIVITY_RESUMED)
-            val paused = type == UsageEvents.Event.MOVE_TO_BACKGROUND ||
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type == UsageEvents.Event.ACTIVITY_PAUSED)
+            val resumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                type == UsageEvents.Event.ACTIVITY_RESUMED
+            } else {
+                @Suppress("DEPRECATION")
+                type == UsageEvents.Event.MOVE_TO_FOREGROUND
+            }
+            val paused = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                type == UsageEvents.Event.ACTIVITY_PAUSED
+            } else {
+                @Suppress("DEPRECATION")
+                type == UsageEvents.Event.MOVE_TO_BACKGROUND
+            }
             if (resumed) {
                 records.add(UsageStatsCalculator.UsageEventRecord(pkg, UsageStatsCalculator.EVENT_RESUMED, event.timeStamp))
             } else if (paused) {

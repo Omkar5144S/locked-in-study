@@ -28,12 +28,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.ScreenShare
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.StopScreenShare
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Hearing
-import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
@@ -42,11 +45,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.ScreenShare
-import androidx.compose.material.icons.rounded.StopScreenShare
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -365,7 +365,7 @@ private fun RoomsLobbyContent(
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
                         ) {
-                            Icon(Icons.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Setup Guide", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
                         }
@@ -888,14 +888,14 @@ private fun ActiveRoomContent(
                     MediaControlPill(
                         label = if (mediaState.isSpeakerOn) "Speaker" else "Earpiece",
                         active = mediaState.isSpeakerOn,
-                        icon = if (mediaState.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.Hearing,
+                        icon = if (mediaState.isSpeakerOn) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.Hearing,
                         onClick = onToggleSpeaker,
                         modifier = Modifier.weight(1f)
                     )
                     MediaControlPill(
                         label = if (mediaState.isTimerShared) "Shared" else "Share",
                         active = mediaState.isTimerShared,
-                        icon = if (mediaState.isTimerShared) Icons.Rounded.StopScreenShare else Icons.Rounded.ScreenShare,
+                        icon = if (mediaState.isTimerShared) Icons.AutoMirrored.Rounded.StopScreenShare else Icons.AutoMirrored.Rounded.ScreenShare,
                         onClick = onToggleTimerShare,
                         modifier = Modifier.weight(1f)
                     )

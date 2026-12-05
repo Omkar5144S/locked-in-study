@@ -362,6 +362,66 @@ private fun DrawScope.drawArlunaFireball(
         )
     )
 
+    // Give each study companion a recognizable outline in addition to its palette.
+    when (petId) {
+        StudyPetId.ASTRO_AXOLOTL -> {
+            val gillColor = Color(0xFFFFB4D6)
+            for (side in listOf(-1f, 1f)) {
+                val gillX = cx + side * baseRadius * 0.78f + sweepX * 0.35f
+                for (branch in -1..1) {
+                    val gillY = cy - baseRadius * 0.05f + branch * baseRadius * 0.22f
+                    drawLine(
+                        color = gillColor,
+                        start = Offset(gillX, gillY),
+                        end = Offset(gillX + side * baseRadius * 0.38f, gillY - baseRadius * 0.13f),
+                        strokeWidth = baseRadius * 0.12f
+                    )
+                }
+            }
+        }
+        StudyPetId.ZEN_OWL -> {
+            val tuftColor = Color(0xFF6EE7B7)
+            for (side in listOf(-1f, 1f)) {
+                val tuft = Path().apply {
+                    moveTo(cx + side * baseRadius * 0.42f, cy - baseRadius * 0.76f)
+                    quadraticTo(
+                        cx + side * baseRadius * 0.90f, cy - baseRadius * 1.70f,
+                        cx + side * baseRadius * 0.98f, cy - baseRadius * 0.46f
+                    )
+                    quadraticTo(
+                        cx + side * baseRadius * 0.68f, cy - baseRadius * 0.65f,
+                        cx + side * baseRadius * 0.42f, cy - baseRadius * 0.76f
+                    )
+                    close()
+                }
+                drawPath(tuft, tuftColor)
+            }
+            val beak = Path().apply {
+                moveTo(cx - baseRadius * 0.18f, cy + baseRadius * 0.26f)
+                lineTo(cx, cy + baseRadius * 0.62f)
+                lineTo(cx + baseRadius * 0.18f, cy + baseRadius * 0.26f)
+                close()
+            }
+            drawPath(beak, Color(0xFFFBBF24))
+        }
+        StudyPetId.CYBER_CAT -> {
+            val earColor = Color(0xFF67E8F9)
+            for (side in listOf(-1f, 1f)) {
+                val ear = Path().apply {
+                    moveTo(cx + side * baseRadius * 0.32f, cy - baseRadius * 0.62f)
+                    lineTo(cx + side * baseRadius * 0.52f, cy - baseRadius * 1.48f)
+                    lineTo(cx + side * baseRadius * 1.02f, cy - baseRadius * 0.52f)
+                    close()
+                }
+                drawPath(ear, earColor)
+                val whiskerY = cy + baseRadius * 0.38f
+                drawLine(earColor, Offset(cx + side * baseRadius * 0.68f, whiskerY), Offset(cx + side * baseRadius * 1.28f, whiskerY - baseRadius * 0.18f), baseRadius * 0.055f)
+                drawLine(earColor, Offset(cx + side * baseRadius * 0.68f, whiskerY + baseRadius * 0.10f), Offset(cx + side * baseRadius * 1.30f, whiskerY + baseRadius * 0.12f), baseRadius * 0.055f)
+            }
+        }
+        StudyPetId.EMBER_FOX -> Unit
+    }
+
     // Expressive eyes
     val eyeOffsetX = baseRadius * 0.30f + (velX / MAX_VELOCITY * 2.5f).coerceIn(-3f, 3f)
     val eyeY = cy + baseRadius * 0.04f + (velY / MAX_VELOCITY * 1.5f).coerceIn(-2f, 2f)
