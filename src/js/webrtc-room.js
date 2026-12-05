@@ -2236,12 +2236,14 @@ class WebRTCRoomManager {
     try {
       const cleanups = [];
       if (oldRoomId && oldPeerId && window.FirebaseSync) {
-        cleanups.push(window.FirebaseSync.removeParticipantPresence(oldRoomId, oldPeerId, wasEmpty));
+        const connectionCleanups = [];
         pairIds.forEach((pairId) => {
           if (window.FirebaseSync.cleanupConnection) {
-            cleanups.push(window.FirebaseSync.cleanupConnection(oldRoomId, pairId));
+            connectionCleanups.push(window.FirebaseSync.cleanupConnection(oldRoomId, pairId));
           }
         });
+        await Promise.allSettled(connectionCleanups);
+        cleanups.push(window.FirebaseSync.removeParticipantPresence(oldRoomId, oldPeerId, wasEmpty));
         if (wasEmpty && oldRoomId !== 'MAIN-STUDY-HALL') {
           cleanups.push(window.FirebaseSync.pingRoom(oldRoomId, 0, false));
         }

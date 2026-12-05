@@ -399,6 +399,34 @@ service cloud.firestore {
         get(/databases/$(database)/documents/rooms/$(roomId)/participants/$(peerId)).data.userId == request.auth.uid;
     }
 
+    // A stable UID-keyed membership record lets room participants list all peer-pair signals.
+    // The predicate is independent of each connection document, so Firestore can authorize
+    // the existing unfiltered collection query without exposing other rooms to non-members.
+    function isRoomMemberRecordCurrent(roomId, memberId) {
+      let memberPath = /databases/$(database)/documents/rooms/$(roomId)/members/$(memberId);
+      return exists(memberPath) &&
+        get(memberPath).data.userId == memberId &&
+        get(memberPath).data.peerId is string &&
+        isRoomParticipant(roomId, get(memberPath).data.peerId) &&
+        get(memberPath).data.updatedAt is timestamp &&
+        get(memberPath).data.updatedAt <= request.time &&
+        get(memberPath).data.updatedAt > request.time - duration.value(2, 'm');
+    }
+
+    function isRoomMember(roomId) {
+      return isAuthenticated() && isRoomMemberRecordCurrent(roomId, request.auth.uid);
+    }
+
+    function isValidRoomMember(roomId, memberId, data) {
+      return data.keys().hasOnly(['userId', 'peerId', 'updatedAt']) &&
+        isAuthenticated() && request.auth.uid == memberId &&
+        data.userId == request.auth.uid && data.peerId is string &&
+        data.peerId.size() >= 1 && data.peerId.size() <= 100 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time &&
+        data.updatedAt > request.time - duration.value(2, 'm') &&
+        isRoomParticipant(roomId, data.peerId);
+    }
+
     // Validator for ICE candidates
     function isValidCandidate(data) {
       let allowedFields = ['candidate', 'createdAt'];
@@ -619,24 +647,34 @@ service cloud.firestore {
           (isAuthenticated() && (request.auth.uid == participantId || request.auth.uid == resource.data.userId || isAdmin()));
       }
 
+      // UID-keyed room membership is the access gate for peer-pair signal collection queries.
+      match /members/{memberId} {
+        allow read: if isAuthenticated() && request.auth.uid == memberId;
+        allow create: if isValidRoomMember(roomId, memberId, request.resource.data);
+        allow update: if isValidRoomMember(roomId, memberId, request.resource.data) &&
+          areImmutableFieldsUnchanged(['userId']);
+        allow delete: if isAuthenticated() && request.auth.uid == memberId &&
+          !isRoomParticipant(roomId, resource.data.peerId);
+      }
+
       // 2b. Subcollection: Deterministic Peer-Pair WebRTC signaling ({smallerId}_{largerId})
       match /connections/{connectionId} {
-        allow read: if isAuthenticated();
+        allow read: if isRoomMember(roomId);
 
         // Either participant in the peer pair can initiate signaling
-        allow create: if isAuthenticated() && (isValidNativeRoomSignal(request.resource.data) || isValidConnection(request.resource.data)) &&
+        allow create: if isRoomMember(roomId) && (isValidNativeRoomSignal(request.resource.data) || isValidConnection(request.resource.data)) &&
           (('fromUid' in request.resource.data && isRoomParticipant(roomId, request.resource.data.fromUid)) ||
             ('callerId' in request.resource.data && isRoomParticipant(roomId, request.resource.data.callerId)));
 
         // Callee writing answer or caller updating session; immutable peer IDs and timestamp
-        allow update: if isAuthenticated() && (isValidNativeRoomSignal(request.resource.data) || isValidConnection(request.resource.data)) &&
+        allow update: if isRoomMember(roomId) && (isValidNativeRoomSignal(request.resource.data) || isValidConnection(request.resource.data)) &&
           (areImmutableFieldsUnchanged(['fromUid', 'toUid', 'callerId', 'calleeId']) ||
             (('callerId' in request.resource.data && 'callerId' in resource.data) && areImmutableFieldsUnchanged(['callerId', 'calleeId']))) &&
           (('fromUid' in resource.data && (isRoomParticipant(roomId, resource.data.fromUid) || isRoomParticipant(roomId, resource.data.toUid))) ||
             ('callerId' in resource.data && (isRoomParticipant(roomId, resource.data.callerId) || isRoomParticipant(roomId, resource.data.calleeId))));
 
         // Participants or admin can clean up closed connections
-        allow delete: if isAuthenticated() && (
+        allow delete: if isRoomMember(roomId) && (
           ('fromUid' in resource.data && (isRoomParticipant(roomId, resource.data.fromUid) ||
             isRoomParticipant(roomId, resource.data.toUid))) ||
           ('callerId' in resource.data && (isRoomParticipant(roomId, resource.data.callerId) ||
@@ -644,17 +682,17 @@ service cloud.firestore {
 
         // ICE candidate exchange subcollections
         match /callerCandidates/{candidateId} {
-          allow read: if isAuthenticated();
-          allow create: if isAuthenticated() && isValidCandidate(request.resource.data);
+          allow read: if isRoomMember(roomId);
+          allow create: if isRoomMember(roomId) && isValidCandidate(request.resource.data);
           allow update: if false;
-          allow delete: if isAuthenticated();
+          allow delete: if isRoomMember(roomId);
         }
 
         match /calleeCandidates/{candidateId} {
-          allow read: if isAuthenticated();
-          allow create: if isAuthenticated() && isValidCandidate(request.resource.data);
+          allow read: if isRoomMember(roomId);
+          allow create: if isRoomMember(roomId) && isValidCandidate(request.resource.data);
           allow update: if false;
-          allow delete: if isAuthenticated();
+          allow delete: if isRoomMember(roomId);
         }
       }
 

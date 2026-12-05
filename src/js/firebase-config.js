@@ -1036,6 +1036,11 @@ class FirebaseManager {
 
     try {
       await this.db.collection('rooms').doc(cleanRoom).collection('participants').doc(peerId).set(sanitizeFirebasePayload(payload));
+      await this.db.collection('rooms').doc(cleanRoom).collection('members').doc(uid).set(sanitizeFirebasePayload({
+        userId: uid,
+        peerId: String(peerId).slice(0, 100),
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      }), { merge: true });
       roomHealth.recordSuccess('participant-write');
     } catch (e) {
       roomHealth.recordError('participant-write', e);
@@ -1052,6 +1057,12 @@ class FirebaseManager {
         lastSeen: window.firebase.firestore.FieldValue.serverTimestamp(),
         lastHeartbeat: window.firebase.firestore.FieldValue.serverTimestamp()
       }));
+      const uid = this.auth.currentUser.uid;
+      await this.db.collection('rooms').doc(cleanRoom).collection('members').doc(uid).set(sanitizeFirebasePayload({
+        userId: uid,
+        peerId: String(peerId).slice(0, 100),
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      }), { merge: true });
       roomHealth.recordSuccess('participant-write');
       return true;
     } catch (e) {
@@ -1152,6 +1163,20 @@ class FirebaseManager {
     try {
       const roomRef = this.db.collection('rooms').doc(cleanRoom);
       await roomRef.collection('participants').doc(peerId).delete();
+      const uid = this.auth?.currentUser?.uid;
+      if (uid) {
+        const remainingForUser = await roomRef.collection('participants').where('userId', '==', uid).limit(1).get();
+        if (remainingForUser.empty) {
+          await roomRef.collection('members').doc(uid).delete();
+        } else {
+          const remainingPeer = remainingForUser.docs[0];
+          await roomRef.collection('members').doc(uid).set(sanitizeFirebasePayload({
+            userId: uid,
+            peerId: String(remainingPeer.data().peerId || remainingPeer.id).slice(0, 100),
+            updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+          }), { merge: true });
+        }
+      }
       if (checkDeleteRoom && cleanRoom !== 'MAIN-STUDY-HALL') {
         const remaining = await roomRef.collection('participants').get();
         const docs = remaining.docs.map(d => ({ id: d.id, data: d.data(), ref: d.ref }));
@@ -1320,8 +1345,19 @@ class FirebaseManager {
     if (!roomId || !connectionId || !(await this.init()) || !this.isConfigured || !this.db) return;
     const cleanRoom = this.resolveRoomDocId(roomId);
     try {
-      await this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId).delete();
-    } catch (e) {}
+      const connectionRef = this.db.collection('rooms').doc(cleanRoom).collection('connections').doc(connectionId);
+      for (const candidatesName of ['callerCandidates', 'calleeCandidates']) {
+        const candidates = await connectionRef.collection(candidatesName).get();
+        for (let offset = 0; offset < candidates.docs.length; offset += 450) {
+          const batch = this.db.batch();
+          candidates.docs.slice(offset, offset + 450).forEach((candidateDoc) => batch.delete(candidateDoc.ref));
+          await batch.commit();
+        }
+      }
+      await connectionRef.delete();
+    } catch (e) {
+      console.warn('[Firebase] cleanupConnection could not remove every signal document:', e);
+    }
   }
 
   getChannel(name) {

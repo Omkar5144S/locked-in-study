@@ -22,3 +22,22 @@ test('v1.6.5.3 web and native peers share participant ids, room fields, and WebR
   assert.match(rules, /'fromUid', 'toUid', 'offerSdp', 'answerSdp'/);
   assert.match(rules, /'callerId', 'calleeId', 'offer', 'answer'/);
 });
+
+test('connection reads require a fresh room participant membership and cleanup removes both ICE collections first', () => {
+  const firebase = read('../src/js/firebase-config.js');
+  const rules = read('../firestore.rules');
+  const presenceWrite = firebase.slice(firebase.indexOf('async setParticipantPresence'), firebase.indexOf('async updateParticipantHeartbeat'));
+  const cleanupStart = firebase.indexOf('async cleanupConnection');
+  const cleanup = firebase.slice(cleanupStart, firebase.indexOf('getChannel(name)', cleanupStart));
+  const connectionRules = rules.slice(rules.indexOf('match /connections/{connectionId}'), rules.indexOf('match /events/{eventId}'));
+
+  assert.match(presenceWrite, /collection\('members'\)\.doc\(uid\)/);
+  assert.match(presenceWrite, /peerId:/);
+  assert.match(rules, /function isRoomMemberRecordCurrent/);
+  assert.match(rules, /get\(memberPath\)\.data\.updatedAt > request\.time - duration\.value\(2, 'm'\)/);
+  assert.match(connectionRules, /allow read: if isRoomMember\(roomId\)/);
+  assert.match(connectionRules, /match \/callerCandidates/);
+  assert.match(connectionRules, /match \/calleeCandidates/);
+  assert.ok(cleanup.indexOf("['callerCandidates', 'calleeCandidates']") < cleanup.indexOf('connectionRef.delete()'));
+  assert.match(cleanup, /batch\.delete\(candidateDoc\.ref\)/);
+});

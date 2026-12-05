@@ -731,7 +731,17 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun deleteConnectionSignal(roomId: String, connectionId: String): Boolean = withContext(Dispatchers.IO) {
         val (token, _) = resolveAuthOrGuest()
-        request("DELETE", "$BASE_URL/rooms/${urlEncode(roomId)}/connections/${urlEncode(connectionId)}", null, token) != null
+        val base = "$BASE_URL/rooms/${urlEncode(roomId)}/connections/${urlEncode(connectionId)}"
+        for (collection in listOf("callerCandidates", "calleeCandidates")) {
+            val candidates = request("GET", "$base/$collection?pageSize=100", null, token) ?: return@withContext false
+            val documents = candidates.optJSONArray("documents") ?: JSONArray()
+            for (index in 0 until documents.length()) {
+                val path = documents.optJSONObject(index)?.optString("name", "").orEmpty()
+                val documentUrl = firestoreResourceUrl(path) ?: continue
+                if (request("DELETE", documentUrl, null, token) == null) return@withContext false
+            }
+        }
+        request("DELETE", base, null, token) != null
     }
 
     private fun readStringArray(fields: JSONObject, key: String): List<String> {
@@ -793,12 +803,13 @@ class FirebaseRoomsRepository(context: Context) {
     suspend fun leaveRoom(roomId: String) = withContext(Dispatchers.IO) {
         joinedRooms.remove(roomId)
         lastHeartbeatWriteMs.remove(roomId)
-        val (token, _) = resolveAuthOrGuest()
+        val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
-        val url = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}"
-        request("DELETE", url, null, token)
         fetchRoomSignals(roomId).filter { it.fromUid == peerId || it.toUid == peerId }
             .forEach { signal -> deleteConnectionSignal(roomId, signal.id) }
+        val url = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}"
+        request("DELETE", url, null, token)
+        removeRoomMembershipIfUnused(roomId, uid, token)
     }
 
     private fun writeParticipant(
@@ -860,7 +871,7 @@ class FirebaseRoomsRepository(context: Context) {
                 token
             )
         }
-        if (res != null) {
+        if (res != null && writeRoomMembership(canonicalRoomId, uid, peerId, token)) {
             joinedRooms.add(canonicalRoomId)
             lastHeartbeatWriteMs[canonicalRoomId] = nowMs
             lastParticipantWriteDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode OK"
@@ -868,6 +879,33 @@ class FirebaseRoomsRepository(context: Context) {
         }
         lastParticipantWriteDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode ${lastSyncError.orEmpty()}"
         return false
+    }
+
+    private fun writeRoomMembership(roomId: String, uid: String, peerId: String, token: String?): Boolean {
+        val fields = JSONObject().apply {
+            put("userId", str(uid))
+            put("peerId", str(peerId))
+            put("updatedAt", tsVal(isoTimestampNow()))
+        }
+        val url = "$BASE_URL/rooms/${urlEncode(roomId)}/members/${urlEncode(uid)}"
+        return request("PATCH", url, JSONObject().put("fields", fields).toString(), token) != null
+    }
+
+    private fun removeRoomMembershipIfUnused(roomId: String, uid: String, token: String?) {
+        val participants = request("GET", "$BASE_URL/rooms/${urlEncode(roomId)}/participants?pageSize=100", null, token)
+            ?: return // Keep membership if participant state could not be checked.
+        val documents = participants.optJSONArray("documents") ?: JSONArray()
+        val remainingPeerId = (0 until documents.length()).firstNotNullOfOrNull { index ->
+            val doc = documents.optJSONObject(index) ?: return@firstNotNullOfOrNull null
+            val fields = doc.optJSONObject("fields") ?: return@firstNotNullOfOrNull null
+            if (readStr(fields, "userId") != uid) return@firstNotNullOfOrNull null
+            readStr(fields, "peerId").ifBlank { doc.optString("name", "").substringAfterLast('/') }
+        }
+        if (remainingPeerId.isNullOrBlank()) {
+            request("DELETE", "$BASE_URL/rooms/${urlEncode(roomId)}/members/${urlEncode(uid)}", null, token)
+        } else {
+            writeRoomMembership(roomId, uid, remainingPeerId, token)
+        }
     }
 
     private fun ensureParentRoom(roomId: String, uid: String, name: String, subject: String): Boolean {
@@ -1012,7 +1050,13 @@ class FirebaseRoomsRepository(context: Context) {
             val heartbeat = parseHeartbeatTimestamp(fields)
             newest = maxOf(newest, heartbeat)
             if (isParticipantHeartbeatActive(heartbeat, now)) active++
-            else if (name.isNotBlank()) request("DELETE", name, null, token)
+            else if (name.isNotBlank()) {
+                val deleteUrl = firestoreResourceUrl(name) ?: continue
+                if (request("DELETE", deleteUrl, null, token) != null) {
+                    val staleUid = readStr(fields, "userId")
+                    if (staleUid.isNotBlank()) removeRoomMembershipIfUnused(roomId, staleUid, token)
+                }
+            }
         }
         return active to newest
     }
@@ -1101,6 +1145,12 @@ class FirebaseRoomsRepository(context: Context) {
     private fun tsVal(iso: String) = JSONObject().put("timestampValue", iso)
 
     private fun urlEncode(v: String): String = URLEncoder.encode(v, "UTF-8")
+
+    private fun firestoreResourceUrl(name: String): String? {
+        val documentPath = name.substringAfter("/documents/", "")
+        if (documentPath.isBlank()) return null
+        return "$BASE_URL/${documentPath.split('/').joinToString("/") { urlEncode(it) }}"
+    }
 
     private fun request(
         method: String,
