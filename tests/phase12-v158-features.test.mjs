@@ -17,8 +17,8 @@ test('v1.5.8 HTML invariants: Floating Lumi, Update Pill, Circular Focus Arc, St
   assert.match(html, /id="study-stamp-popover"/);
   assert.match(html, /id="btn-share-stamp-receipt"/);
   assert.match(html, /id="quick-start-label"[^>]*>Quick 50m</);
-  assert.match(html, /id="app-version-marker">v1\.6\.4\.1</);
-  assert.match(html, /id="about-version-text">v1\.6\.4\.1 \(APK #187\)/);
+  assert.match(html, /id="app-version-marker">v1\.6\.5\.1</);
+  assert.match(html, /id="about-version-text">v1\.6\.5\.1 \(APK #188\)/);
 });
 
 test('v1.5.8 CSS invariants: fixed Lumi bobbing, spring-curve motion, focus arc & study stamps', () => {
@@ -41,10 +41,10 @@ test('v1.5.8 Android updater & version alignment invariants', () => {
   assert.match(updater, /startPendingDownload/);
   assert.match(mainAct, /3000L/);
   assert.match(mainAct, /startAppUpdateDownload/);
-  assert.match(mainAct, /"1\.6\.4\.1"/);
-  assert.match(gradle, /versionCode 187/);
-  assert.match(gradle, /versionName "1\.6\.4\.1"/);
-  assert.equal(pkg.version, '1.6.4.1');
+  assert.match(mainAct, /"1\.6\.5\.1"/);
+  assert.match(gradle, /versionCode 188/);
+  assert.match(gradle, /versionName "1\.6\.5\.1"/);
+  assert.equal(pkg.version, '1.6.5.1');
 });
 
 test('v1.5.9 room and YouTube shield regressions', () => {

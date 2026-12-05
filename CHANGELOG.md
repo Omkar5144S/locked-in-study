@@ -1,8 +1,8 @@
 # Changelog
 
-## v1.6.4.1 — Native Room Discovery & Signaling Diagnostics (2026-12-05)
+## v1.6.5.1 — Native Room Discovery & Signaling Diagnostics (2026-12-05)
 
-- Bumped Android build to `versionCode 187` / `versionName 1.6.4.1` and aligned package, web UI, and native fallbacks.
+- Bumped Android build to `versionCode 188` / `versionName 1.6.5.1` and aligned package, web UI, and native fallbacks.
 - Preserved the pending Milestone 5 changes while focusing this release on native room discovery and signaling reliability.
 - Added parent-room creation on join, canonical room ID handling, explicit Firestore REST diagnostics, and ICE queue-order coverage.
 - Added an in-room copyable Connection Diagnostics panel for Auth, participant writes/reads, and WebRTC peer state.
