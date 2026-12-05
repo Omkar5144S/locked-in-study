@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -30,8 +31,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.nativeui.ui.audio.EqualizerPulse
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
@@ -47,6 +50,8 @@ fun LockedInTopBar(
     streakDays: Int,
     onAvatarClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    isSoundscapePlaying: Boolean = false,
+    onSoundscapesClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -135,21 +140,57 @@ fun LockedInTopBar(
                 }
             }
 
-            // Right Anchor: Settings Gear Button
-            IconButton(
-                onClick = onSettingsClick,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(SlateSurface)
-                    .border(1.dp, SlateBorder, CircleShape)
+            // Right Anchor: Soundscapes Quick Pill + Settings Gear Button
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Settings",
-                    tint = TextPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (isSoundscapePlaying) EmeraldDim.copy(alpha = 0.55f) else SlateSurface
+                        )
+                        .border(
+                            1.dp,
+                            if (isSoundscapePlaying) EmeraldFocus.copy(alpha = 0.7f) else SlateBorder,
+                            RoundedCornerShape(50)
+                        )
+                        .clickable(onClick = onSoundscapesClick)
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSoundscapePlaying) {
+                        EqualizerPulse(
+                            color = EmeraldFocus,
+                            barWidth = 2.5.dp,
+                            maxHeight = 16.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Headphones,
+                            contentDescription = "Soundscapes",
+                            tint = IndigoBright,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onSettingsClick,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(SlateSurface)
+                        .border(1.dp, SlateBorder, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = "Settings",
+                        tint = TextPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }

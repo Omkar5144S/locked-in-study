@@ -32,9 +32,11 @@ import androidx.navigation.compose.rememberNavController
 import app.omkar.lockedin.AppPickerActivity
 import app.omkar.lockedin.OnboardingActivity
 import app.omkar.lockedin.StreamingApkUpdater
+import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.ui.audio.SoundscapesSheet
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
@@ -63,18 +65,21 @@ class NativeMainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestHighestRefreshRate()
+        SoundscapeController.init(this)
 
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
 
         setContent {
             LockedInTheme {
                 val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
+                val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
 
                 var showSettings by remember { mutableStateOf(false) }
                 var showProfileSheet by remember { mutableStateOf(false) }
+                var showSoundscapesSheet by remember { mutableStateOf(false) }
                 var profileName by remember {
                     mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar")
                 }
@@ -111,7 +116,9 @@ class NativeMainActivity : ComponentActivity() {
                                     profileTotalMinutes = StudyHistoryStore.getTotalFocusMinutes(this@NativeMainActivity)
                                     showProfileSheet = true
                                 },
-                                onSettingsClick = { showSettings = true }
+                                onSettingsClick = { showSettings = true },
+                                isSoundscapePlaying = soundscapeState.isPlaying,
+                                onSoundscapesClick = { showSoundscapesSheet = true }
                             )
                         },
                         bottomBar = {
@@ -219,6 +226,25 @@ class NativeMainActivity : ComponentActivity() {
 
                     // 120Hz Physics-Enabled Swept-Flame Arluna Mascot
                     ArlunaCanvasPet(isFocusing = uiState.isRunning)
+
+                    if (showSoundscapesSheet) {
+                        SoundscapesSheet(
+                            state = soundscapeState,
+                            onSelectTrack = { track ->
+                                SoundscapeController.playTrack(this@NativeMainActivity, track)
+                            },
+                            onTogglePlayPause = {
+                                SoundscapeController.togglePlayPause(this@NativeMainActivity)
+                            },
+                            onVolumeChange = { volume ->
+                                SoundscapeController.setVolume(this@NativeMainActivity, volume)
+                            },
+                            onToggleAutoStopWithTimer = { enabled ->
+                                SoundscapeController.setAutoStopWithTimer(this@NativeMainActivity, enabled)
+                            },
+                            onDismiss = { showSoundscapesSheet = false }
+                        )
+                    }
 
                     if (showSettings) {
                         NativeSettingsSheet(

@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.6.2.4 — Native Background Audio & Ambient Soundscapes Engine (2026-12-05)
+
+- **Native Android Media3 / ExoPlayer Soundscapes Service (`audio/FocusSoundscapeService.kt`, `audio/SoundscapeController.kt`, `audio/SoundscapePcmGenerator.kt`, `audio/SoundscapeModels.kt`)**:
+  - Added `androidx.media3:media3-exoplayer` and `androidx.media3:media3-session` (`1.5.1`) and registered `FocusSoundscapeService` (`MediaSessionService` with `foregroundServiceType="mediaPlayback"` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` permission) in `AndroidManifest.xml`.
+  - Built a procedural 16-bit stereo 44.1 kHz PCM WAV generator (`SoundscapePcmGenerator`) with equal-power loop crossfading cached locally in `filesDir/soundscapes/` for 100% offline, zero-network-stall gapless playback across **5 focus soundscapes**: **Deep Brown Noise**, **Monsoon Rain**, **Lo-Fi Study Warmth**, **Crackling Fireplace**, and **40Hz Gamma Binaural Focus** (200Hz/240Hz stereo carrier).
+  - Exposed reactive playback state (`activeTrack`, `isPlaying`, `volume`, `autoStopWithTimer`) via `SoundscapeController` with `MediaController` synchronization so lock-screen and notification shade Play/Pause/Next/Previous controls work natively even when the screen is off.
+- **Native Soundscapes Bottom Sheet & Quick Pill (`ui/audio/SoundscapesSheet.kt`, `LockedInTopBar.kt`, `FocusViewModel.kt`, `NativeMainActivity.kt`)**:
+  - Added a sleek Audio / Soundscapes quick-trigger pill in `LockedInTopBar.kt` displaying an animated `EqualizerPulse` when audio is playing, accessible from every tab including Study Rooms without overlapping Arluna.
+  - Added `SoundscapesSheet.kt` (Obsidian-Indigo Material 3 `ModalBottomSheet`) with 5 themed track cards, live equalizer pulse, master volume slider (`0%–100%`), and a **"Sync with Focus Timer"** toggle (`autoStopWithTimer`) wired into `FocusViewModel` (`startOrResume`, `pause`, `reset`, `onCountdownFinished`).
+- **Version Alignment**: Bumped release to `v1.6.2.4` (`versionCode 179`) across `android-twa/app/build.gradle`, `package.json`, `src/index.html`, `src/js/app.js`, `MainActivity.java`, `StreamingApkUpdater.java`, and `CHANGELOG.md`.
+
+### Post-Release Continuous Improvement
+- Verify lock-screen and notification shade Play/Pause/Next/Previous media controls, audio focus ducking, and screen-off background playback on physical devices (`iQOO 15` / `Vivo Y33s`) (Device-Verification Needed).
+- Add JUnit unit tests for `SoundscapePcmGenerator` WAV header integrity and loop boundary sample continuity across all 5 tracks (Code-Verifiable).
+- Consider adding a subtle sleep-timer fade-out option (e.g., 15m/30m/60m) inside `SoundscapesSheet` for late-night revision sessions (Product-Polish).
+
 ## v1.6.2.3 — Live Online Firebase Rooms, Room Timer Auto-Sync & Multi-Stream Academics (2026-12-05)
 
 - **Live Online Firebase Rooms (`FirebaseRoomsRepository.kt`, `PresenceAuth.java`, `RoomsViewModel.kt`, `RoomsScreen.kt`)**:

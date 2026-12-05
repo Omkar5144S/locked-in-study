@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('v1.6.2.3 Native Co-Study Rooms & FirebaseRoomsRepository invariants', () => {
+test('v1.6.2.4 Native Co-Study Rooms & FirebaseRoomsRepository invariants', () => {
   const repo = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/FirebaseRoomsRepository.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -33,7 +33,7 @@ test('v1.6.2.3 Native Co-Study Rooms & FirebaseRoomsRepository invariants', () =
   assert.match(screen, /Room Chat/);
 });
 
-test('v1.6.2.3 Native Student Profile Sheet invariants', () => {
+test('v1.6.2.4 Native Student Profile Sheet invariants', () => {
   const sheet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/ProfileSheet.kt');
   const store = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/StudyHistoryStore.kt');
   const focusVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusViewModel.kt');
@@ -50,7 +50,7 @@ test('v1.6.2.3 Native Student Profile Sheet invariants', () => {
   assert.match(activity, /ProfileSheet\(/);
 });
 
-test('v1.6.2.3 UI polish & complete WebView retirement invariants', () => {
+test('v1.6.2.4 UI polish & complete WebView retirement invariants', () => {
   const focusHome = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
   const calendar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/calendar/CalendarScreen.kt');
   const activity = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
@@ -71,7 +71,7 @@ test('v1.6.2.3 UI polish & complete WebView retirement invariants', () => {
   assert.match(launcher, /EntryGateActivity\.class/);
 });
 
-test('v1.6.2.3 version alignment across web, Android and CHANGELOG', () => {
+test('v1.6.2.4 version alignment across web, Android and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const gradle = read('android-twa/app/build.gradle');
   const html = read('src/index.html');
@@ -80,14 +80,14 @@ test('v1.6.2.3 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.2.3');
-  assert.match(gradle, /versionCode 178/);
-  assert.match(gradle, /versionName "1\.6\.2\.3"/);
-  assert.match(html, /v1\.6\.2\.3/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.3';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 178;/);
-  assert.match(mainActivity, /1\.6\.2\.3/);
-  assert.match(updater, /1\.6\.2\.3/);
-  assert.match(changelog, /## v1\.6\.2\.3/);
+  assert.equal(pkg.version, '1.6.2.4');
+  assert.match(gradle, /versionCode 179/);
+  assert.match(gradle, /versionName "1\.6\.2\.4"/);
+  assert.match(html, /v1\.6\.2\.4/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.4';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 179;/);
+  assert.match(mainActivity, /1\.6\.2\.4/);
+  assert.match(updater, /1\.6\.2\.4/);
+  assert.match(changelog, /## v1\.6\.2\.4/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

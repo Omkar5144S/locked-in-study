@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.FocusMonitorService
+import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import kotlinx.coroutines.Job
@@ -236,6 +237,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         FocusConfigStore.startSession(ctx, mins, secs, null)
         FocusMonitorService.refreshAllowlistInMemory(ctx)
         sendMonitorServiceAction(FocusMonitorService.ACTION_START)
+        SoundscapeController.onFocusTimerStarted(ctx)
 
         _uiState.update { it.copy(isRunning = true, isPaused = false, sessionJustCompleted = false) }
         startTicker()
@@ -250,6 +252,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
+        SoundscapeController.onFocusTimerPausedOrCompleted(getApplication())
 
         _uiState.update { it.copy(isRunning = false, isPaused = true) }
     }
@@ -269,6 +272,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
+        SoundscapeController.onFocusTimerPausedOrCompleted(getApplication())
 
         val resetDuration = when (state.mode) {
             FocusMode.Pomodoro -> 25 * 60 * 1000L
@@ -319,6 +323,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
+        SoundscapeController.onFocusTimerPausedOrCompleted(getApplication())
 
         val resetDuration = state.totalDurationMs
         _uiState.update {

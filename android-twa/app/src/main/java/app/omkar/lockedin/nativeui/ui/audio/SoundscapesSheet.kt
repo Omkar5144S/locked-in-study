@@ -1,0 +1,463 @@
+package app.omkar.lockedin.nativeui.ui.audio
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.audio.SoundscapeState
+import app.omkar.lockedin.nativeui.audio.SoundscapeTrack
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SoundscapesSheet(
+    state: SoundscapeState,
+    onSelectTrack: (SoundscapeTrack) -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onVolumeChange: (Float) -> Unit,
+    onToggleAutoStopWithTimer: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = SlateSurface,
+        contentColor = TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(IndigoPrimary.copy(alpha = 0.28f), IndigoDim.copy(alpha = 0.5f))
+                                )
+                            )
+                            .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Headphones,
+                            contentDescription = "Soundscapes",
+                            tint = IndigoBright,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Focus Soundscapes",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = if (state.isPlaying) {
+                                "Playing • ${state.activeTrack.title}"
+                            } else {
+                                "5 offline gapless loops • Ready"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.isPlaying) EmeraldFocus else TextSecondary
+                        )
+                    }
+                }
+
+                // Quick Play / Pause button
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (state.isPlaying) EmeraldFocus else IndigoPrimary
+                        )
+                        .clickable(onClick = onTogglePlayPause),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (state.isPlaying) "Pause soundscape" else "Play soundscape",
+                        tint = TextPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            // Track Cards
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SoundscapeTrack.entries.forEach { track ->
+                    val isSelected = state.activeTrack == track
+                    val isTrackPlaying = isSelected && state.isPlaying
+                    SoundscapeTrackCard(
+                        track = track,
+                        isSelected = isSelected,
+                        isPlaying = isTrackPlaying,
+                        onClick = {
+                            if (isTrackPlaying) {
+                                onTogglePlayPause()
+                            } else {
+                                onSelectTrack(track)
+                            }
+                        }
+                    )
+                }
+            }
+
+            // Master Volume Slider (0% - 100%)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (state.volume <= 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = "Master Volume",
+                            tint = IndigoBright,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Master Volume",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                    }
+                    Text(
+                        text = "${(state.volume * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = IndigoBright
+                    )
+                }
+                Slider(
+                    value = state.volume,
+                    onValueChange = onVolumeChange,
+                    valueRange = 0f..1f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = IndigoBright,
+                        activeTrackColor = IndigoPrimary,
+                        inactiveTrackColor = SlateBorder
+                    )
+                )
+            }
+
+            // Sync with Focus Timer toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(SlateElevated)
+                    .border(
+                        1.dp,
+                        if (state.autoStopWithTimer) EmeraldFocus.copy(alpha = 0.45f) else SlateBorder,
+                        RoundedCornerShape(18.dp)
+                    )
+                    .clickable { onToggleAutoStopWithTimer(!state.autoStopWithTimer) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (state.autoStopWithTimer) EmeraldDim.copy(alpha = 0.6f)
+                                else IndigoDim.copy(alpha = 0.35f)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = if (state.autoStopWithTimer) EmeraldFocus else IndigoBright,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Sync with Focus Timer",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Auto-play on Focus start, auto-pause when Focus completes or pauses",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = state.autoStopWithTimer,
+                    onCheckedChange = onToggleAutoStopWithTimer,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = TextPrimary,
+                        checkedTrackColor = EmeraldFocus,
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedTrackColor = SlateSurface,
+                        uncheckedBorderColor = SlateBorder
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoundscapeTrackCard(
+    track: SoundscapeTrack,
+    isSelected: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit
+) {
+    val accent = trackAccentColor(track)
+    val borderColor = when {
+        isPlaying -> EmeraldFocus.copy(alpha = 0.7f)
+        isSelected -> IndigoBright.copy(alpha = 0.6f)
+        else -> SlateBorder
+    }
+    val bgColor = when {
+        isPlaying -> EmeraldDim.copy(alpha = 0.25f)
+        isSelected -> IndigoDim.copy(alpha = 0.32f)
+        else -> SlateElevated
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accent.copy(alpha = 0.18f))
+                    .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = trackIcon(track),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = track.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        if (isPlaying) {
+            EqualizerPulse(
+                color = EmeraldFocus,
+                barWidth = 3.dp,
+                maxHeight = 16.dp
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = "Play ${track.title}",
+                tint = if (isSelected) IndigoBright else TextMuted,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun EqualizerPulse(
+    color: Color = EmeraldFocus,
+    barWidth: Dp = 2.5.dp,
+    maxHeight: Dp = 14.dp,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "eqPulse")
+    val bar1 by transition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(420, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar1"
+    )
+    val bar2 by transition.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(540, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar2"
+    )
+    val bar3 by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(360, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar3"
+    )
+
+    Row(
+        modifier = modifier.height(maxHeight),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        listOf(bar1, bar2, bar3).forEach { fraction ->
+            Box(
+                modifier = Modifier
+                    .width(barWidth)
+                    .height(maxHeight * fraction)
+                    .clip(RoundedCornerShape(50))
+                    .background(color)
+            )
+        }
+    }
+}
+
+private fun trackIcon(track: SoundscapeTrack): ImageVector = when (track) {
+    SoundscapeTrack.DEEP_BROWN_NOISE -> Icons.Rounded.GraphicEq
+    SoundscapeTrack.MONSOON_RAIN -> Icons.Rounded.WaterDrop
+    SoundscapeTrack.LOFI_STUDY_WARMTH -> Icons.Rounded.MusicNote
+    SoundscapeTrack.CRACKLING_FIREPLACE -> Icons.Rounded.LocalFireDepartment
+    SoundscapeTrack.GAMMA_40HZ_BINAURAL -> Icons.Rounded.Psychology
+}
+
+private fun trackAccentColor(track: SoundscapeTrack): Color = when (track) {
+    SoundscapeTrack.DEEP_BROWN_NOISE -> IndigoBright
+    SoundscapeTrack.MONSOON_RAIN -> Color(0xFF38BDF8)
+    SoundscapeTrack.LOFI_STUDY_WARMTH -> Color(0xFFA78BFA)
+    SoundscapeTrack.CRACKLING_FIREPLACE -> AmberStreak
+    SoundscapeTrack.GAMMA_40HZ_BINAURAL -> EmeraldFocus
+}

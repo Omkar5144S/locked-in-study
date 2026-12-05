@@ -74,14 +74,14 @@ test('v1.6.1.8 Fallback app-icon handling for invalid/unavailable package names'
 });
 
 test('v1.6.1.8 release alignment across web, Android and changelog', () => {
-  assert.equal(pkg.version, '1.6.2.3');
-  assert.match(html, /id="app-version-marker">v1\.6\.2\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.2\.3 \(APK #178\)</);
-  assert.match(appJs, /const displayVer = 'v1\.6\.2\.3';/);
-  assert.match(mainActivity, /"1\.6\.2\.3"/);
-  assert.match(mainActivity, /\\"versionCode\\":178/);
-  assert.match(buildGradle, /versionCode 178/);
-  assert.match(buildGradle, /versionName "1\.6\.2\.3"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.2\.3/m);
+  assert.equal(pkg.version, '1.6.2.4');
+  assert.match(html, /id="app-version-marker">v1\.6\.2\.4</);
+  assert.match(html, /id="about-version-text">v1\.6\.2\.4 \(APK #179\)</);
+  assert.match(appJs, /const displayVer = 'v1\.6\.2\.4';/);
+  assert.match(mainActivity, /"1\.6\.2\.4"/);
+  assert.match(mainActivity, /\\"versionCode\\":179/);
+  assert.match(buildGradle, /versionCode 179/);
+  assert.match(buildGradle, /versionName "1\.6\.2\.4"/);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.2\.4/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });
