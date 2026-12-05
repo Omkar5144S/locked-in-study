@@ -557,7 +557,9 @@ private fun AppUsageRowCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (item.isBlocked) {
+                    if (item.isSystem) {
+                        StatusChip(label = "SYSTEM", color = TextMuted)
+                    } else if (item.isBlocked) {
                         StatusChip(label = "BLOCKED", color = CrimsonAlert)
                     } else if (item.isOverLimit) {
                         StatusChip(label = "OVER LIMIT", color = AmberStreak)
@@ -578,30 +580,32 @@ private fun AppUsageRowCard(
                         color = TextSecondary,
                         fontWeight = FontWeight.Medium
                     )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(SlateElevated)
-                            .clickable(onClick = onOpenLimitPicker)
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Timer,
-                                contentDescription = null,
-                                tint = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (item.dailyLimitMinutes > 0) {
-                                    "${item.dailyLimitMinutes}m limit"
-                                } else {
-                                    "Set limit"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted
-                            )
+                    if (!item.isSystem) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(SlateElevated)
+                                .clickable(onClick = onOpenLimitPicker)
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Timer,
+                                    contentDescription = null,
+                                    tint = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (item.dailyLimitMinutes > 0) {
+                                        "${item.dailyLimitMinutes}m limit"
+                                    } else {
+                                        "Set limit"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted
+                                )
+                            }
                         }
                     }
                 }

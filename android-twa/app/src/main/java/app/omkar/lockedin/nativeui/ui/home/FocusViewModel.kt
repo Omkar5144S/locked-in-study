@@ -12,6 +12,8 @@ import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.FocusMonitorService
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -238,6 +240,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         FocusMonitorService.refreshAllowlistInMemory(ctx)
         sendMonitorServiceAction(FocusMonitorService.ACTION_START)
         SoundscapeController.onFocusTimerStarted(ctx)
+        EconomyAndPetStore.setPetMood(PetMood.STUDYING)
 
         _uiState.update { it.copy(isRunning = true, isPaused = false, sessionJustCompleted = false) }
         startTicker()
@@ -253,6 +256,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
         SoundscapeController.onFocusTimerPausedOrCompleted(getApplication())
+        EconomyAndPetStore.setPetMood(PetMood.SLEEPING)
 
         _uiState.update { it.copy(isRunning = false, isPaused = true) }
     }
@@ -273,6 +277,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
         SoundscapeController.onFocusTimerPausedOrCompleted(getApplication())
+        if (completedMins <= 0) {
+            EconomyAndPetStore.setPetMood(PetMood.IDLE)
+        }
 
         val resetDuration = when (state.mode) {
             FocusMode.Pomodoro -> 25 * 60 * 1000L
@@ -345,6 +352,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             subject = state.subjectTag,
             mode = state.mode.label
         )
+        EconomyAndPetStore.awardFocusCoins(getApplication(), minutes, streak)
 
         _uiState.update {
             it.copy(

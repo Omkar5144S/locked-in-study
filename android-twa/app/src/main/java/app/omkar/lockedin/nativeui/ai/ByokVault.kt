@@ -14,17 +14,17 @@ enum class AiProvider(
 ) {
     GEMINI(
         id = "gemini",
-        displayName = "Google Gemini (AI Studio)",
+        displayName = "Google Gemini",
         shortName = "Gemini",
         defaultModel = "gemini-2.5-flash",
-        suggestedModels = listOf("gemini-2.5-flash", "gemini-2.5-pro")
+        suggestedModels = listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash")
     ),
     OPENROUTER(
         id = "openrouter",
         displayName = "OpenRouter",
         shortName = "OpenRouter",
         defaultModel = "deepseek/deepseek-r1",
-        suggestedModels = listOf("deepseek/deepseek-r1", "google/gemini-2.5-flash", "openai/gpt-4o-mini")
+        suggestedModels = listOf("deepseek/deepseek-r1", "google/gemini-2.5-flash", "anthropic/claude-sonnet-4")
     ),
     DEEPSEEK(
         id = "deepseek",
@@ -39,6 +39,13 @@ enum class AiProvider(
         shortName = "OpenAI",
         defaultModel = "gpt-4o-mini",
         suggestedModels = listOf("gpt-4o-mini", "gpt-4o", "o3-mini")
+    ),
+    CUSTOM(
+        id = "custom",
+        displayName = "Custom (OpenAI)",
+        shortName = "Custom",
+        defaultModel = "gpt-4o-mini",
+        suggestedModels = emptyList()
     );
 
     companion object {
@@ -52,10 +59,12 @@ data class ByokConfig(
     val provider: AiProvider = AiProvider.GEMINI,
     val apiKey: String = "",
     val model: String = AiProvider.GEMINI.defaultModel,
+    val baseUrl: String = "",
     val isEncrypted: Boolean = true
 ) {
     val isConfigured: Boolean
-        get() = apiKey.isNotBlank() && model.isNotBlank()
+        get() = apiKey.isNotBlank() && model.isNotBlank() &&
+            (provider != AiProvider.CUSTOM || baseUrl.isNotBlank())
 }
 
 object ByokVault {
@@ -64,6 +73,7 @@ object ByokVault {
     private const val KEY_ACTIVE_PROVIDER = "active_provider"
     private const val KEY_API_PREFIX = "api_key_"
     private const val KEY_MODEL_PREFIX = "model_"
+    private const val KEY_BASE_URL_PREFIX = "base_url_"
 
     @Volatile
     private var cachedPrefs: SharedPreferences? = null
@@ -100,17 +110,7 @@ object ByokVault {
     fun getConfig(context: Context): ByokConfig {
         val p = prefs(context)
         val provider = AiProvider.fromId(p.getString(KEY_ACTIVE_PROVIDER, AiProvider.GEMINI.id))
-        val key = p.getString("$KEY_API_PREFIX${provider.id}", "")?.trim() ?: ""
-        val model = p.getString("$KEY_MODEL_PREFIX${provider.id}", provider.defaultModel)
-            ?.trim()
-            ?.ifBlank { provider.defaultModel }
-            ?: provider.defaultModel
-        return ByokConfig(
-            provider = provider,
-            apiKey = key,
-            model = model,
-            isEncrypted = encryptedBacking
-        )
+        return getConfigForProvider(context, provider)
     }
 
     fun getConfigForProvider(context: Context, provider: AiProvider): ByokConfig {
@@ -120,21 +120,31 @@ object ByokVault {
             ?.trim()
             ?.ifBlank { provider.defaultModel }
             ?: provider.defaultModel
+        val baseUrl = p.getString("$KEY_BASE_URL_PREFIX${provider.id}", "")?.trim() ?: ""
         return ByokConfig(
             provider = provider,
             apiKey = key,
             model = model,
+            baseUrl = baseUrl,
             isEncrypted = encryptedBacking
         )
     }
 
-    fun saveConfig(context: Context, provider: AiProvider, apiKey: String, model: String) {
+    fun saveConfig(
+        context: Context,
+        provider: AiProvider,
+        apiKey: String,
+        model: String,
+        baseUrl: String = ""
+    ) {
         val cleanKey = apiKey.trim()
         val cleanModel = model.trim().ifBlank { provider.defaultModel }
+        val cleanBaseUrl = baseUrl.trim().trimEnd('/')
         prefs(context).edit()
             .putString(KEY_ACTIVE_PROVIDER, provider.id)
             .putString("$KEY_API_PREFIX${provider.id}", cleanKey)
             .putString("$KEY_MODEL_PREFIX${provider.id}", cleanModel)
+            .putString("$KEY_BASE_URL_PREFIX${provider.id}", cleanBaseUrl)
             .apply()
     }
 

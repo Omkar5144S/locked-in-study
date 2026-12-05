@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('v1.6.2.5 5-tab bottom navigation invariants', () => {
+test('v1.6.2.6 5-tab bottom navigation invariants', () => {
   const destinations = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInDestinations.kt');
   const navBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInNavBar.kt');
   const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
@@ -29,7 +29,7 @@ test('v1.6.2.5 5-tab bottom navigation invariants', () => {
   assert.match(mainAct, /composable\(LockedInDestination\.Ai\.route\)/);
 });
 
-test('v1.6.2.5 Encrypted BYOK Vault & Settings card invariants', () => {
+test('v1.6.2.6 Encrypted BYOK Vault & Settings card invariants', () => {
   const gradle = read('android-twa/app/build.gradle');
   const vault = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/ByokVault.kt');
   const settings = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
@@ -37,22 +37,22 @@ test('v1.6.2.5 Encrypted BYOK Vault & Settings card invariants', () => {
   assert.match(gradle, /androidx\.security:security-crypto:1\.1\.0-alpha06/);
   assert.match(vault, /EncryptedSharedPreferences/);
   assert.match(vault, /MasterKey/);
-  assert.match(vault, /Google Gemini \(AI Studio\)/);
+  assert.match(vault, /Google Gemini/);
   assert.match(vault, /OpenRouter/);
   assert.match(vault, /DeepSeek/);
   assert.match(vault, /OpenAI/);
 
   assert.match(settings, /AI Key \/ BYOK/);
   assert.match(settings, /PasswordVisualTransformation/);
-  assert.match(settings, /gemini-2\.5-flash/);
-  assert.match(settings, /gemini-2\.5-pro/);
-  assert.match(settings, /deepseek\/deepseek-r1/);
-  assert.match(settings, /gpt-4o-mini/);
+  assert.match(vault, /gemini-2\.5-flash/);
+  assert.match(vault, /gemini-2\.5-pro/);
+  assert.match(vault, /deepseek\/deepseek-r1/);
+  assert.match(vault, /gpt-4o-mini/);
   assert.match(settings, /Test Key/);
   assert.match(settings, /Connected/);
 });
 
-test('v1.6.2.5 Native AI Doubt Solver & Direct Provider REST Client invariants', () => {
+test('v1.6.2.6 Native AI Doubt Solver & Direct Provider REST Client invariants', () => {
   const client = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/AiRestClient.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/ai/AiDoubtViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/ai/AiDoubtScreen.kt');
@@ -74,7 +74,7 @@ test('v1.6.2.5 Native AI Doubt Solver & Direct Provider REST Client invariants',
   assert.match(screen, /Recent Doubts/);
 });
 
-test('v1.6.2.5 Live Rooms Cloud Sync fix & Firestore rules invariants', () => {
+test('v1.6.2.6 Live Rooms Cloud Sync fix & Firestore rules invariants', () => {
   const auth = read('android-twa/app/src/main/java/app/omkar/lockedin/PresenceAuth.java');
   const repo = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/FirebaseRoomsRepository.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
@@ -92,7 +92,7 @@ test('v1.6.2.5 Live Rooms Cloud Sync fix & Firestore rules invariants', () => {
   assert.match(rules, /match \/messages\/\{messageId\}/);
 });
 
-test('v1.6.2.5 version alignment across web, Android and CHANGELOG', () => {
+test('v1.6.2.6 version alignment across web, Android and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const gradle = read('android-twa/app/build.gradle');
   const html = read('src/index.html');
@@ -101,15 +101,15 @@ test('v1.6.2.5 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.2.5');
-  assert.match(gradle, /versionCode 180/);
-  assert.match(gradle, /versionName "1\.6\.2\.5"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.2\.5</);
-  assert.match(html, /id="about-version-text">v1\.6\.2\.5 \(APK #180\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.5';/);
+  assert.equal(pkg.version, '1.6.2.6');
+  assert.match(gradle, /versionCode 181/);
+  assert.match(gradle, /versionName "1\.6\.2\.6"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.2\.6</);
+  assert.match(html, /id="about-version-text">v1\.6\.2\.6 \(APK #181\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.6';/);
   assert.match(appJs, /const APP_VERSION_CODE = 180;/);
-  assert.match(mainActivity, /\\"versionCode\\":180/);
-  assert.match(updater, /"1\.6\.2\.5"/);
-  assert.match(changelog, /## v1\.6\.2\.5/);
+  assert.match(mainActivity, /\\"versionCode\\":181/);
+  assert.match(updater, /"1\.6\.2\.6"/);
+  assert.match(changelog, /## v1\.6\.2\.6/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

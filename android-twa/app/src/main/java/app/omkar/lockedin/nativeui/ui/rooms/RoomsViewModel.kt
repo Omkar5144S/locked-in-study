@@ -23,6 +23,7 @@ data class RoomsUiState(
     val isEnteringRoom: Boolean = false,
     val statusBanner: String? = null,
     val isOfflineMode: Boolean = false,
+    val isPermissionDenied: Boolean = false,
     val syncErrorReason: String? = null,
     val activeRoom: StudyRoom? = null,
     val participants: List<RoomParticipant> = emptyList(),
@@ -55,6 +56,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
     private val repository = FirebaseRoomsRepository(application)
+    val webRtcClient = WebRtcRoomClient(application)
+    val mediaState: StateFlow<RoomMediaState> = webRtcClient.mediaState
 
     private val _uiState = MutableStateFlow(loadIdentity(RoomsUiState()))
     val uiState: StateFlow<RoomsUiState> = _uiState.asStateFlow()
@@ -98,6 +101,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     rooms = list,
                     isLoadingDirectory = false,
                     isOfflineMode = offline,
+                    isPermissionDenied = offline && repository.isPermissionDenied,
                     syncErrorReason = errorReason,
                     statusBanner = if (offline) "Offline / local sync mode: $errorReason" else null
                 )
@@ -362,10 +366,33 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleMic(): Boolean {
+        val next = !mediaState.value.isMicEnabled
+        return webRtcClient.setMicEnabled(next)
+    }
+
+    fun toggleCamera(): Boolean {
+        val next = !mediaState.value.isCameraEnabled
+        return webRtcClient.setCameraEnabled(next)
+    }
+
+    fun toggleSpeaker() {
+        webRtcClient.toggleSpeaker()
+    }
+
+    fun toggleTimerShare() {
+        webRtcClient.toggleTimerShare()
+    }
+
+    fun refreshMediaPermissions() {
+        webRtcClient.refreshPermissions()
+    }
+
     fun leaveActiveRoom() {
         val room = _uiState.value.activeRoom ?: return
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
+        webRtcClient.release()
         _uiState.update {
             it.copy(
                 activeRoom = null,
@@ -385,5 +412,6 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
+        webRtcClient.release()
     }
 }

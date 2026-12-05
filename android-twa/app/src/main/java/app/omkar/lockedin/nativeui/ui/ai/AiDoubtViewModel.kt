@@ -10,6 +10,7 @@ import app.omkar.lockedin.nativeui.ai.ByokConfig
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.ai.TutorMode
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -147,6 +148,7 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
                 question = cleanQuestion
             )
             if (response.ok) {
+                EconomyAndPetStore.awardDoubtSolved(appContext)
                 val now = System.currentTimeMillis()
                 val entry = DoubtHistoryEntry(
                     id = "doubt_$now",

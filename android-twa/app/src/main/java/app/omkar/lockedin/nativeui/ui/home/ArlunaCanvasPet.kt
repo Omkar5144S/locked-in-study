@@ -31,6 +31,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.data.PetMood
+import app.omkar.lockedin.nativeui.data.StudyPetId
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -55,6 +57,8 @@ private const val AIR_DRAG = 0.992f
 @Composable
 fun ArlunaCanvasPet(
     isFocusing: Boolean,
+    petId: StudyPetId = StudyPetId.EMBER_FOX,
+    petMood: PetMood = PetMood.IDLE,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -249,7 +253,9 @@ fun ArlunaCanvasPet(
             drawArlunaFireball(
                 flickerPhase = flickerPhase,
                 glowPulse = glowPulse,
-                isFocusing = isFocusing,
+                isFocusing = isFocusing || petMood == PetMood.STUDYING,
+                petId = petId,
+                petMood = petMood,
                 velX = velX,
                 velY = velY
             )
@@ -261,6 +267,8 @@ private fun DrawScope.drawArlunaFireball(
     flickerPhase: Float,
     glowPulse: Float,
     isFocusing: Boolean,
+    petId: StudyPetId,
+    petMood: PetMood,
     velX: Float,
     velY: Float
 ) {
@@ -274,12 +282,25 @@ private fun DrawScope.drawArlunaFireball(
     val flicker1 = sin(flickerPhase) * 3.5f
     val flicker2 = cos(flickerPhase * 1.4f) * 3.0f
 
+    val (glowPrimary, glowSecondary) = when (petId) {
+        StudyPetId.EMBER_FOX -> Color(0xFFFF7A00) to Color(0xFFFF3D00)
+        StudyPetId.ASTRO_AXOLOTL -> Color(0xFFF472B6) to Color(0xFF818CF8)
+        StudyPetId.ZEN_OWL -> Color(0xFF34D399) to Color(0xFF0EA5E9)
+        StudyPetId.CYBER_CAT -> Color(0xFF22D3EE) to Color(0xFFA855F7)
+    }
+    val glowAlpha = when {
+        petMood == PetMood.CELEBRATING -> 0.52f
+        isFocusing -> 0.42f
+        petMood == PetMood.SLEEPING -> 0.18f
+        else -> 0.28f
+    }
+
     // Outer ambient glow
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFFFF7A00).copy(alpha = if (isFocusing) 0.42f else 0.28f),
-                Color(0xFFFF3D00).copy(alpha = 0.12f),
+                glowPrimary.copy(alpha = glowAlpha),
+                glowSecondary.copy(alpha = 0.14f),
                 Color.Transparent
             ),
             center = Offset(cx, cy),

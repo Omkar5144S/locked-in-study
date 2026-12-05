@@ -1,0 +1,414 @@
+package app.omkar.lockedin.nativeui.ui.store
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.data.AppThemeId
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.EconomyState
+import app.omkar.lockedin.nativeui.data.StudyPetId
+import app.omkar.lockedin.nativeui.ui.theme.AmberDim
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.paletteForTheme
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StudyStoreSheet(
+    economyState: EconomyState,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    var feedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surface,
+        contentColor = TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header with Coin & XP balance
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Study Store",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${economyState.totalXp} Total XP • Pet Lv.${economyState.petLevel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(AmberDim.copy(alpha = 0.45f))
+                        .border(1.dp, AmberStreak.copy(alpha = 0.6f), RoundedCornerShape(50))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MonetizationOn,
+                        contentDescription = "Coins",
+                        tint = AmberStreak,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${economyState.coins}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            feedback?.let { (ok, msg) ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (ok) EmeraldDim.copy(alpha = 0.45f) else CrimsonAlert.copy(alpha = 0.18f))
+                        .border(
+                            1.dp,
+                            if (ok) EmeraldFocus.copy(alpha = 0.6f) else CrimsonAlert.copy(alpha = 0.6f),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (ok) EmeraldFocus else CrimsonAlert,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            // Active Pet XP & Treat Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.elevated)
+                    .border(1.dp, palette.border, RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Pets,
+                            contentDescription = null,
+                            tint = palette.primaryBright,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${economyState.activePet.displayName} (Lv.${economyState.petLevel})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        text = economyState.petMood.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldFocus
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { economyState.petLevelProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = palette.primaryBright,
+                    trackColor = palette.surface
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${economyState.petXp % 100}/100 XP to next level",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
+                    OutlinedButton(
+                        onClick = { feedback = EconomyAndPetStore.feedOrCheerPet(context) },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Feed (${EconomyAndPetStore.PET_TREAT_PRICE}🪙)", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+
+            // App Themes Section
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Palette,
+                    contentDescription = null,
+                    tint = palette.primaryBright,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "App Themes",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            AppThemeId.entries.forEach { themeId ->
+                val unlocked = themeId in economyState.unlockedThemes
+                val active = themeId == economyState.activeTheme
+                val preview = paletteForTheme(themeId)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (active) palette.primaryDim.copy(alpha = 0.35f) else palette.elevated)
+                        .border(
+                            1.dp,
+                            if (active) palette.primaryBright else palette.border,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable { feedback = EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(preview.bg)
+                                .border(2.dp, preview.primaryBright, CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = themeId.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = themeId.subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                    when {
+                        active -> Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Active",
+                            tint = EmeraldFocus
+                        )
+                        unlocked -> Text(
+                            text = "Apply",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.primaryBright,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        else -> Text(
+                            text = "${themeId.priceCoins} 🪙",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AmberStreak,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = palette.border)
+
+            // Study Pets Section
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Pets,
+                    contentDescription = null,
+                    tint = palette.primaryBright,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Study Companions",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            StudyPetId.entries.forEach { petId ->
+                val unlocked = petId in economyState.unlockedPets
+                val active = petId == economyState.activePet
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (active) palette.primaryDim.copy(alpha = 0.35f) else palette.elevated)
+                        .border(
+                            1.dp,
+                            if (active) palette.primaryBright else palette.border,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable { feedback = EconomyAndPetStore.purchaseOrSelectPet(context, petId) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = petId.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = petId.tagline,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                    when {
+                        active -> Text(
+                            text = "Equipped",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = EmeraldFocus,
+                            fontWeight = FontWeight.Bold
+                        )
+                        unlocked -> Text(
+                            text = "Equip",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.primaryBright,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        else -> Text(
+                            text = "${petId.priceCoins} 🪙",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AmberStreak,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = palette.border)
+
+            // Streak Freeze Booster
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.elevated)
+                    .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = Icons.Rounded.AcUnit,
+                        contentDescription = null,
+                        tint = palette.secondary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Streak Freeze Shield",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Protects streak if you miss 1 day • Owned: ${economyState.streakFreezes}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+                Button(
+                    onClick = { feedback = EconomyAndPetStore.buyStreakFreeze(context) },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("${EconomyAndPetStore.STREAK_FREEZE_PRICE} 🪙", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}

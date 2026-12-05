@@ -1,5 +1,11 @@
 package app.omkar.lockedin.nativeui.ui.placeholders
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,11 +25,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,9 +50,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,15 +68,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.FocusAccessibilityService
+import app.omkar.lockedin.FocusMonitorService
 import app.omkar.lockedin.nativeui.ai.AiProvider
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
+import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.EconomyState
+import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -69,12 +96,9 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
-private val QUICK_MODEL_PRESETS = listOf(
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "deepseek/deepseek-r1",
-    "gpt-4o-mini"
-)
+private val TARGET_PRESETS = listOf("JEE 2027", "NEET", "Boards", "Coding/General")
+private val POMODORO_PRESETS = listOf(15, 25, 45, 50, 60)
+private val BREAK_PRESETS = listOf(5, 10, 15)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +108,11 @@ fun NativeSettingsSheet(
     updateProgress: Int?,
     availableApkUrl: String?,
     availableVersionLabel: String?,
+    economyState: EconomyState = EconomyState(),
+    strictModeEnabled: Boolean = false,
+    onToggleStrictMode: (Boolean) -> Unit = {},
+    onOpenStore: () -> Unit = {},
+    onProfileSaved: () -> Unit = {},
     onOpenSetupGuide: () -> Unit,
     onCheckUpdates: () -> Unit,
     onInstallAvailableUpdate: () -> Unit,
@@ -92,19 +121,40 @@ fun NativeSettingsSheet(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val initialConfig = remember { ByokVault.getConfig(context) }
+    val palette = LocalLockedInPalette.current
+    val prefs = remember { context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE) }
 
+    // 1. Profile & Stream state
+    var nameInput by remember { mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar") }
+    var initialsInput by remember { mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_INITIALS, "OM") ?: "OM") }
+    var targetInput by remember { mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_TARGET, "JEE 2027") ?: "JEE 2027") }
+    var dailyGoalHours by remember { mutableIntStateOf(prefs.getInt("daily_goal_hours", 4).coerceIn(1, 16)) }
+    var selectedStreamId by remember { mutableStateOf(AcademicStreams.getSelectedStream(prefs).id) }
+
+    // 3. Focus & Blocker state
+    var defaultPomodoroMins by remember { mutableIntStateOf(prefs.getInt("default_pomodoro_mins", 25)) }
+    var defaultBreakMins by remember { mutableIntStateOf(prefs.getInt("default_break_mins", 5)) }
+    val hasUsagePerm = remember { FocusMonitorService.hasUsageStatsPermission(context) }
+    val hasA11yPerm = remember { FocusAccessibilityService.isServiceEnabled(context) }
+
+    // 4. BYOK Vault state
+    val initialConfig = remember { ByokVault.getConfig(context) }
     var selectedProvider by remember { mutableStateOf(initialConfig.provider) }
     var apiKeyInput by remember { mutableStateOf(initialConfig.apiKey) }
     var modelInput by remember { mutableStateOf(initialConfig.model) }
+    var baseUrlInput by remember { mutableStateOf(initialConfig.baseUrl) }
     var showApiKey by remember { mutableStateOf(false) }
     var isTestingKey by remember { mutableStateOf(false) }
     var keyTestStatus by remember { mutableStateOf<String?>(null) }
     var keyTestOk by remember { mutableStateOf<Boolean?>(null) }
 
+    // 5. Backup dialog state
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importJsonInput by remember { mutableStateOf("") }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = SlateSurface,
+        containerColor = palette.surface,
         contentColor = TextPrimary
     ) {
         Column(
@@ -120,82 +170,307 @@ fun NativeSettingsSheet(
                 fontWeight = FontWeight.Bold
             )
 
-            // AI Key / BYOK Encrypted Vault Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            // 1. Profile & Academic Stream
+            SettingsSectionCard(
+                title = "Profile & Academic Stream",
+                subtitle = "Identity, exam target & daily focus goal",
+                icon = Icons.Rounded.Person
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "AI Key / BYOK",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = if (initialConfig.isEncrypted) "AES-256 Encrypted Vault (On-Device)" else "Local Private Vault",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.Key,
-                        contentDescription = null,
-                        tint = IndigoBright,
-                        modifier = Modifier.size(20.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it.take(28) },
+                        modifier = Modifier.weight(2f),
+                        singleLine = true,
+                        label = { Text("Display Name") },
+                        colors = settingsFieldColors(palette.primaryBright, palette.border),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    OutlinedTextField(
+                        value = initialsInput,
+                        onValueChange = { initialsInput = it.uppercase().take(2) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        label = { Text("Initials") },
+                        colors = settingsFieldColors(palette.primaryBright, palette.border),
+                        shape = RoundedCornerShape(10.dp)
                     )
                 }
 
-                // Provider Selector
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    AiProvider.entries.forEach { provider ->
-                        val selected = provider == selectedProvider
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (selected) IndigoDim.copy(alpha = 0.7f) else SlateSurface)
-                                .border(
-                                    1.dp,
-                                    if (selected) IndigoBright else SlateBorder,
-                                    RoundedCornerShape(50)
-                                )
-                                .clickable {
+                    TARGET_PRESETS.forEach { preset ->
+                        val active = targetInput.equals(preset, ignoreCase = true)
+                        FilterPill(
+                            label = preset,
+                            selected = active,
+                            onClick = { targetInput = preset }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AcademicStreams.getAllStreams(prefs).forEach { stream ->
+                        FilterPill(
+                            label = stream.shortLabel,
+                            selected = stream.id == selectedStreamId,
+                            onClick = { selectedStreamId = stream.id }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Daily Focus Goal: ${dailyGoalHours}h",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { if (dailyGoalHours > 1) dailyGoalHours-- },
+                            shape = RoundedCornerShape(8.dp)
+                        ) { Text("-") }
+                        OutlinedButton(
+                            onClick = { if (dailyGoalHours < 16) dailyGoalHours++ },
+                            shape = RoundedCornerShape(8.dp)
+                        ) { Text("+") }
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val cleanName = nameInput.trim().ifBlank { "Scholar" }
+                        val cleanInit = initialsInput.trim().ifBlank { cleanName.take(2) }.uppercase()
+                        prefs.edit()
+                            .putString(FocusViewModel.KEY_STUDENT_NAME, cleanName)
+                            .putString(FocusViewModel.KEY_STUDENT_INITIALS, cleanInit)
+                            .putString(FocusViewModel.KEY_STUDENT_TARGET, targetInput.trim().ifBlank { "JEE 2027" })
+                            .putInt("daily_goal_hours", dailyGoalHours)
+                            .putString(AcademicStreams.KEY_ACADEMIC_STREAM, selectedStreamId)
+                            .apply()
+                        onProfileSaved()
+                        Toast.makeText(context, "Profile & stream saved", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                ) {
+                    Text("Save Profile")
+                }
+            }
+
+            // 2. Appearance & Companion
+            SettingsSectionCard(
+                title = "Appearance & Companion",
+                subtitle = "${economyState.activeTheme.displayName} • ${economyState.activePet.displayName}",
+                icon = Icons.Rounded.Palette
+            ) {
+                Text("Unlocked Themes", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    economyState.unlockedThemes.forEach { themeId ->
+                        FilterPill(
+                            label = themeId.displayName,
+                            selected = themeId == economyState.activeTheme,
+                            onClick = { EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
+                        )
+                    }
+                }
+
+                Text("Unlocked Companions", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    economyState.unlockedPets.forEach { petId ->
+                        FilterPill(
+                            label = petId.displayName,
+                            selected = petId == economyState.activePet,
+                            onClick = { EconomyAndPetStore.purchaseOrSelectPet(context, petId) }
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onOpenStore,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Open Study Store (${economyState.coins} 🪙)")
+                }
+            }
+
+            // 3. Focus & Blocker Preferences
+            SettingsSectionCard(
+                title = "Focus & Blocker Preferences",
+                subtitle = "Timer defaults, strict mode & system permissions",
+                icon = Icons.Rounded.Shield
+            ) {
+                Text("Default Focus Duration", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    POMODORO_PRESETS.forEach { mins ->
+                        FilterPill(
+                            label = "${mins}m",
+                            selected = defaultPomodoroMins == mins,
+                            onClick = {
+                                defaultPomodoroMins = mins
+                                prefs.edit().putInt("default_pomodoro_mins", mins).apply()
+                            }
+                        )
+                    }
+                }
+
+                Text("Break Duration", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    BREAK_PRESETS.forEach { mins ->
+                        FilterPill(
+                            label = "${mins}m",
+                            selected = defaultBreakMins == mins,
+                            onClick = {
+                                defaultBreakMins = mins
+                                prefs.edit().putInt("default_break_mins", mins).apply()
+                            }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Strict Mode Hard-Lock", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text("Blocks Shorts/Reels & non-study apps", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    }
+                    Switch(
+                        checked = strictModeEnabled,
+                        onCheckedChange = onToggleStrictMode,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ObsidianBg,
+                            checkedTrackColor = EmeraldFocus
+                        )
+                    )
+                }
+
+                PermissionStatusRow(
+                    label = "Usage Access",
+                    granted = hasUsagePerm,
+                    onClick = {
+                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                )
+                PermissionStatusRow(
+                    label = "Accessibility Guard",
+                    granted = hasA11yPerm,
+                    onClick = {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                )
+                OutlinedButton(
+                    onClick = onOpenSetupGuide,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Focus Guard Permissions Guide")
+                }
+            }
+
+            // 4. AI Key / BYOK Encrypted Vault Card (2x2 Grid + Custom Endpoint + Strict Per-Provider Presets)
+            SettingsSectionCard(
+                title = "AI Key / BYOK",
+                subtitle = if (initialConfig.isEncrypted) "AES-256 Encrypted Vault (On-Device)" else "Local Private Vault",
+                icon = Icons.Rounded.Key
+            ) {
+                val mainProviders = listOf(
+                    AiProvider.GEMINI,
+                    AiProvider.OPENROUTER,
+                    AiProvider.DEEPSEEK,
+                    AiProvider.OPENAI
+                )
+                mainProviders.chunked(2).forEach { rowProviders ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowProviders.forEach { provider ->
+                            ProviderChip(
+                                provider = provider,
+                                selected = provider == selectedProvider,
+                                onClick = {
                                     selectedProvider = provider
                                     val cfg = ByokVault.getConfigForProvider(context, provider)
                                     apiKeyInput = cfg.apiKey
                                     modelInput = cfg.model
+                                    baseUrlInput = cfg.baseUrl
                                     keyTestStatus = null
                                     keyTestOk = null
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = provider.displayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) TextPrimary else TextSecondary,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                                softWrap = false
+                                },
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
                 }
+                ProviderChip(
+                    provider = AiProvider.CUSTOM,
+                    selected = selectedProvider == AiProvider.CUSTOM,
+                    onClick = {
+                        selectedProvider = AiProvider.CUSTOM
+                        val cfg = ByokVault.getConfigForProvider(context, AiProvider.CUSTOM)
+                        apiKeyInput = cfg.apiKey
+                        modelInput = cfg.model
+                        baseUrlInput = cfg.baseUrl
+                        keyTestStatus = null
+                        keyTestOk = null
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                // Masked API Key Input with Show/Hide Toggle
+                if (selectedProvider == AiProvider.CUSTOM) {
+                    OutlinedTextField(
+                        value = baseUrlInput,
+                        onValueChange = {
+                            baseUrlInput = it
+                            keyTestStatus = null
+                            keyTestOk = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Base URL (e.g. https://api.groq.com/openai/v1)") },
+                        colors = settingsFieldColors(palette.primaryBright, palette.border),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
+
                 OutlinedTextField(
                     value = apiKeyInput,
                     onValueChange = {
@@ -216,42 +491,23 @@ fun NativeSettingsSheet(
                             )
                         }
                     },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IndigoBright,
-                        unfocusedBorderColor = SlateBorder,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
-                    ),
+                    colors = settingsFieldColors(palette.primaryBright, palette.border),
                     shape = RoundedCornerShape(10.dp)
                 )
 
-                // Model Selector (Quick Presets + Custom Model ID)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    (selectedProvider.suggestedModels + QUICK_MODEL_PRESETS).distinct().forEach { preset ->
-                        val selected = modelInput.trim() == preset
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) IndigoPrimary.copy(alpha = 0.25f) else SlateSurface)
-                                .border(
-                                    1.dp,
-                                    if (selected) IndigoBright else SlateBorder,
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .clickable { modelInput = preset }
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = preset,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) IndigoBright else TextSecondary,
-                                maxLines = 1,
-                                softWrap = false
+                // Strict Per-Provider Model Presets ONLY
+                if (selectedProvider.suggestedModels.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        selectedProvider.suggestedModels.forEach { preset ->
+                            FilterPill(
+                                label = preset,
+                                selected = modelInput.trim() == preset,
+                                onClick = { modelInput = preset }
                             )
                         }
                     }
@@ -262,13 +518,8 @@ fun NativeSettingsSheet(
                     onValueChange = { modelInput = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Model ID (or custom)") },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IndigoBright,
-                        unfocusedBorderColor = SlateBorder,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
-                    ),
+                    label = { Text("Model ID") },
+                    colors = settingsFieldColors(palette.primaryBright, palette.border),
                     shape = RoundedCornerShape(10.dp)
                 )
 
@@ -294,14 +545,14 @@ fun NativeSettingsSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = {
-                            ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput)
+                            ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput, baseUrlInput)
                             keyTestOk = true
                             keyTestStatus = "Saved to encrypted vault"
                             onByokSaved()
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Text("Save Key", maxLines = 1, softWrap = false)
                     }
@@ -312,10 +563,10 @@ fun NativeSettingsSheet(
                             isTestingKey = true
                             keyTestStatus = "Testing connection…"
                             keyTestOk = null
-                            ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput)
+                            ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput, baseUrlInput)
                             onByokSaved()
                             scope.launch {
-                                val res = AiRestClient.testKey(selectedProvider, apiKeyInput, modelInput)
+                                val res = AiRestClient.testKey(selectedProvider, apiKeyInput, modelInput, baseUrlInput)
                                 isTestingKey = false
                                 if (res.ok) {
                                     keyTestOk = true
@@ -333,7 +584,7 @@ fun NativeSettingsSheet(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
                                 strokeWidth = 2.dp,
-                                color = IndigoBright
+                                color = palette.primaryBright
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                         }
@@ -342,45 +593,48 @@ fun NativeSettingsSheet(
                 }
             }
 
-            OutlinedButton(
-                onClick = onOpenSetupGuide,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+            // 5. Backup & Data
+            SettingsSectionCard(
+                title = "Backup & Data",
+                subtitle = "Export or restore coins, pets, themes & profile as JSON",
+                icon = Icons.Rounded.Backup
             ) {
-                Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Focus Guard Permissions Guide")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            val json = EconomyAndPetStore.exportBackupJson(context)
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Backup JSON", json))
+                            Toast.makeText(context, "Backup JSON copied to clipboard", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                    ) {
+                        Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export JSON", maxLines = 1, softWrap = false)
+                    }
+                    OutlinedButton(
+                        onClick = { showImportDialog = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Import JSON", maxLines = 1, softWrap = false)
+                    }
+                }
             }
 
-            HorizontalDivider(color = SlateBorder)
+            HorizontalDivider(color = palette.border)
 
-            // In-App GitHub Release Updater
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            // 6. App Updates
+            SettingsSectionCard(
+                title = "App Updates (v$appVersion)",
+                subtitle = "Direct in-app GitHub release updater",
+                icon = Icons.Rounded.SystemUpdate
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "App Updates (v$appVersion)",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.SystemUpdate,
-                        contentDescription = null,
-                        tint = IndigoBright,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
                 if (updateStatus.isNotBlank()) {
                     Text(
                         text = updateStatus,
@@ -397,7 +651,7 @@ fun NativeSettingsSheet(
                             .height(6.dp)
                             .clip(RoundedCornerShape(50)),
                         color = EmeraldFocus,
-                        trackColor = SlateSurface
+                        trackColor = palette.surface
                     )
                 }
 
@@ -406,7 +660,7 @@ fun NativeSettingsSheet(
                         onClick = onCheckUpdates,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Text("Check Updates")
                     }
@@ -426,4 +680,190 @@ fun NativeSettingsSheet(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportDialog = false },
+            containerColor = palette.surface,
+            titleContentColor = TextPrimary,
+            textContentColor = TextSecondary,
+            title = { Text("Import Backup JSON", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = importJsonInput,
+                    onValueChange = { importJsonInput = it },
+                    label = { Text("Paste exported JSON here") },
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val (ok, msg) = EconomyAndPetStore.importBackupJson(context, importJsonInput)
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        if (ok) {
+                            onProfileSaved()
+                            showImportDialog = false
+                            importJsonInput = ""
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                ) {
+                    Text("Restore")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportDialog = false }) {
+                    Text("Cancel", color = TextSecondary)
+                }
+            }
+        )
+    }
 }
+
+@Composable
+private fun SettingsSectionCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    content: @Composable () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.elevated)
+            .border(1.dp, palette.border, RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.primaryBright,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+private fun ProviderChip(
+    provider: AiProvider,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) palette.primaryDim.copy(alpha = 0.7f) else palette.surface)
+            .border(
+                1.dp,
+                if (selected) palette.primaryBright else palette.border,
+                RoundedCornerShape(10.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = provider.displayName,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) TextPrimary else TextSecondary,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun FilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) palette.primary.copy(alpha = 0.25f) else palette.surface)
+            .border(
+                1.dp,
+                if (selected) palette.primaryBright else palette.border,
+                RoundedCornerShape(8.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) palette.primaryBright else TextSecondary,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun PermissionStatusRow(
+    label: String,
+    granted: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+        Text(
+            text = if (granted) "● Granted" else "● Needs Setup",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (granted) EmeraldFocus else AmberStreak,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun settingsFieldColors(
+    focusedBorder: androidx.compose.ui.graphics.Color,
+    unfocusedBorder: androidx.compose.ui.graphics.Color
+) = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = focusedBorder,
+    unfocusedBorderColor = unfocusedBorder,
+    focusedTextColor = TextPrimary,
+    unfocusedTextColor = TextPrimary
+)

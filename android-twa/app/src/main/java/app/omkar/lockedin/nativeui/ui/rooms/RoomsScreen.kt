@@ -32,12 +32,21 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Hearing
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.ScreenShare
+import androidx.compose.material.icons.rounded.StopScreenShare
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,12 +78,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.omkar.lockedin.nativeui.data.AcademicStream
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
@@ -93,6 +105,8 @@ private val SUBJECT_TAGS = listOf("Physics", "Chemistry", "Maths", "Biology", "C
 @Composable
 fun RoomsScreen(
     uiState: RoomsUiState,
+    mediaState: RoomMediaState = RoomMediaState(),
+    webRtcClient: WebRtcRoomClient? = null,
     onRefreshDirectory: () -> Unit,
     onRefreshIdentity: () -> Unit,
     onJoinCodeChange: (String) -> Unit,
@@ -102,6 +116,10 @@ fun RoomsScreen(
     onLeaveRoom: () -> Unit,
     onToggleRoomTimer: () -> Unit,
     onResetRoomTimer: () -> Unit,
+    onToggleMic: () -> Unit = {},
+    onToggleCamera: () -> Unit = {},
+    onToggleSpeaker: () -> Unit = {},
+    onToggleTimerShare: () -> Unit = {},
     onChatInputChange: (String) -> Unit,
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier
@@ -128,9 +146,15 @@ fun RoomsScreen(
         ActiveRoomContent(
             room = activeRoom,
             uiState = uiState,
+            mediaState = mediaState,
+            webRtcClient = webRtcClient,
             onLeaveRoom = onLeaveRoom,
             onToggleRoomTimer = onToggleRoomTimer,
             onResetRoomTimer = onResetRoomTimer,
+            onToggleMic = onToggleMic,
+            onToggleCamera = onToggleCamera,
+            onToggleSpeaker = onToggleSpeaker,
+            onToggleTimerShare = onToggleTimerShare,
             onChatInputChange = onChatInputChange,
             onSendMessage = onSendMessage,
             modifier = modifier
@@ -149,6 +173,8 @@ private fun RoomsLobbyContent(
     modifier: Modifier = Modifier
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showRulesSetupDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -289,7 +315,64 @@ private fun RoomsLobbyContent(
             }
         }
 
-        if (!uiState.statusBanner.isNullOrBlank() && !uiState.isOfflineMode) {
+        if (uiState.isPermissionDenied) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CrimsonAlert.copy(alpha = 0.14f))
+                        .border(1.dp, CrimsonAlert.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Cloud Sync Blocked (HTTP 403: PERMISSION_DENIED)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = CrimsonAlert,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Offline/local room mode is active so your timer and chat still work. To enable live cloud sync, deploy firestore.rules or enable Anonymous Sign-In in Firebase Console.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(
+                                    ClipData.newPlainText(
+                                        "Firestore Rules",
+                                        FirebaseRoomsRepository.PUBLIC_ROOMS_FIRESTORE_RULES
+                                    )
+                                )
+                                Toast.makeText(context, "Firestore rules copied to clipboard", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Copy Rules", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        }
+                        Button(
+                            onClick = { showRulesSetupDialog = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                        ) {
+                            Icon(Icons.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Setup Guide", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        } else if (!uiState.statusBanner.isNullOrBlank() && !uiState.isOfflineMode) {
             item {
                 Box(
                     modifier = Modifier
@@ -446,6 +529,46 @@ private fun RoomsLobbyContent(
             onDismiss = { showCreateDialog = false }
         )
     }
+
+    if (showRulesSetupDialog) {
+        AlertDialog(
+            onDismissRequest = { showRulesSetupDialog = false },
+            containerColor = SlateSurface,
+            titleContentColor = TextPrimary,
+            textContentColor = TextSecondary,
+            title = { Text("Firebase Rooms Setup Guide", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("1. Open Firebase Console -> Authentication -> Sign-in method and enable Anonymous Sign-In.")
+                    Text("2. Or open Firestore Database -> Rules, tap 'Copy Rules' on the banner, paste the rules, and click Publish.")
+                    Text("3. Tap Refresh in Study Rooms. Meanwhile, local/offline room creation, timer, and chat continue working.")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(
+                            ClipData.newPlainText(
+                                "Firestore Rules",
+                                FirebaseRoomsRepository.PUBLIC_ROOMS_FIRESTORE_RULES
+                            )
+                        )
+                        Toast.makeText(context, "Firestore rules copied!", Toast.LENGTH_SHORT).show()
+                        showRulesSetupDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                ) {
+                    Text("Copy Rules")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRulesSetupDialog = false }) {
+                    Text("Close", color = TextSecondary)
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -527,9 +650,15 @@ private fun PublicRoomRow(
 private fun ActiveRoomContent(
     room: StudyRoom,
     uiState: RoomsUiState,
+    mediaState: RoomMediaState,
+    webRtcClient: WebRtcRoomClient?,
     onLeaveRoom: () -> Unit,
     onToggleRoomTimer: () -> Unit,
     onResetRoomTimer: () -> Unit,
+    onToggleMic: () -> Unit,
+    onToggleCamera: () -> Unit,
+    onToggleSpeaker: () -> Unit,
+    onToggleTimerShare: () -> Unit,
     onChatInputChange: (String) -> Unit,
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier
@@ -710,6 +839,70 @@ private fun ActiveRoomContent(
             }
         }
 
+        // WebRTC Audio / Video & Timer Share Controls Bar
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SlateSurface)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Co-Study Media",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = mediaState.mediaStatus,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (mediaState.isMicEnabled || mediaState.isCameraEnabled) EmeraldFocus else TextSecondary
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MediaControlPill(
+                        label = if (mediaState.isMicEnabled) "Mic On" else "Muted",
+                        active = mediaState.isMicEnabled,
+                        icon = if (mediaState.isMicEnabled) Icons.Rounded.Mic else Icons.Rounded.MicOff,
+                        onClick = onToggleMic,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediaControlPill(
+                        label = if (mediaState.isCameraEnabled) "Cam On" else "Cam Off",
+                        active = mediaState.isCameraEnabled,
+                        icon = if (mediaState.isCameraEnabled) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
+                        onClick = onToggleCamera,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediaControlPill(
+                        label = if (mediaState.isSpeakerOn) "Speaker" else "Earpiece",
+                        active = mediaState.isSpeakerOn,
+                        icon = if (mediaState.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.Hearing,
+                        onClick = onToggleSpeaker,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediaControlPill(
+                        label = if (mediaState.isTimerShared) "Shared" else "Share",
+                        active = mediaState.isTimerShared,
+                        icon = if (mediaState.isTimerShared) Icons.Rounded.StopScreenShare else Icons.Rounded.ScreenShare,
+                        onClick = onToggleTimerShare,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
         // Participant Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -728,6 +921,9 @@ private fun ActiveRoomContent(
                         pair.forEach { peer ->
                             ParticipantCard(
                                 peer = peer,
+                                mediaState = mediaState,
+                                webRtcClient = webRtcClient,
+                                formattedTimer = uiState.formattedRoomTimer,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -812,12 +1008,56 @@ private fun ActiveRoomContent(
 }
 
 @Composable
+private fun MediaControlPill(
+    label: String,
+    active: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) EmeraldDim.copy(alpha = 0.5f) else SlateElevated)
+            .border(
+                1.dp,
+                if (active) EmeraldFocus.copy(alpha = 0.7f) else SlateBorder,
+                RoundedCornerShape(12.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) EmeraldFocus else TextSecondary,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (active) TextPrimary else TextSecondary,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
 private fun ParticipantCard(
     peer: RoomParticipant,
+    mediaState: RoomMediaState = RoomMediaState(),
+    webRtcClient: WebRtcRoomClient? = null,
+    formattedTimer: String = "25:00",
     modifier: Modifier = Modifier
 ) {
     val focusing = peer.status.equals("FOCUSING", ignoreCase = true) ||
         peer.status.equals("STUDYING", ignoreCase = true)
+    val micOn = if (peer.isSelf) mediaState.isMicEnabled else peer.micEnabled
+    val camOn = if (peer.isSelf) mediaState.isCameraEnabled else peer.camEnabled
+    val timerShared = if (peer.isSelf) mediaState.isTimerShared else peer.timerShared
 
     Column(
         modifier = modifier
@@ -831,6 +1071,33 @@ private fun ParticipantCard(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (peer.isSelf && camOn && mediaState.localVideoTrack != null && webRtcClient != null) {
+            val videoTrack = mediaState.localVideoTrack
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(ObsidianBg)
+            ) {
+                var rendererRef by remember { mutableStateOf<org.webrtc.SurfaceViewRenderer?>(null) }
+                AndroidView(
+                    factory = { ctx ->
+                        org.webrtc.SurfaceViewRenderer(ctx).also { r ->
+                            rendererRef = r
+                            webRtcClient.attachRenderer(r, videoTrack)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+                DisposableEffect(videoTrack) {
+                    onDispose {
+                        rendererRef?.let { webRtcClient.detachRenderer(it, videoTrack) }
+                    }
+                }
+            }
+        }
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -866,23 +1133,43 @@ private fun ParticipantCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            Icon(
+                imageVector = if (micOn) Icons.Rounded.Mic else Icons.Rounded.MicOff,
+                contentDescription = if (micOn) "Mic on" else "Muted",
+                tint = if (micOn) EmeraldFocus else TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
         }
 
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(
-                    if (focusing) EmeraldFocus.copy(alpha = 0.18f)
-                    else IndigoDim.copy(alpha = 0.4f)
-                )
-                .padding(horizontal = 8.dp, vertical = 3.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = peer.status.replace('_', ' '),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (focusing) EmeraldFocus else IndigoBright,
-                maxLines = 1
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (focusing) EmeraldFocus.copy(alpha = 0.18f)
+                        else IndigoDim.copy(alpha = 0.4f)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = if (timerShared) "TIMER $formattedTimer" else peer.status.replace('_', ' '),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (focusing || timerShared) EmeraldFocus else IndigoBright,
+                    maxLines = 1
+                )
+            }
+            if (micOn) {
+                Text(
+                    text = "LIVE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EmeraldFocus,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

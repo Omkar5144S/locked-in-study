@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.6.2.6 — Bug Fixes, Economy & Pets Store, WebRTC Audio/Video Rooms & Full Native Settings (2026-12-05)
+
+- **Study Rooms `HTTP 403` Actionable Banner & Setup Guide (`FirebaseRoomsRepository.kt`, `RoomsViewModel.kt`, `RoomsScreen.kt`)**:
+  - Added `isPermissionDenied` detection with an actionable banner featuring **Copy Rules** (copies `PUBLIC_ROOMS_FIRESTORE_RULES`) and **Setup Guide** dialog while maintaining seamless local/offline room creation, timer sync, and chat.
+- **BYOK Vault & Settings Layout Fixes (`ByokVault.kt`, `AiRestClient.kt`, `PlaceholderScreens.kt`)**:
+  - Replaced clipped horizontal provider chips with a 2×2 grid (`Google Gemini`, `OpenRouter`, `DeepSeek`, `OpenAI`) + **Custom (OpenAI-Compatible)** endpoint with Base URL support.
+  - Enforced strict per-provider model presets with zero cross-provider leakage.
+- **Usage & Blocker Polish (`UsageViewModel.kt`, `UsageScreen.kt`)**:
+  - Automatically excluded system home/launcher packages from distracting screen time and marked them with a neutral `SYSTEM` badge (never `STUDY` or `BLOCKED`), with `96.dp` bottom padding preventing overlap.
+- **XP Coins, Study Store, Live Themes & Study Pets (`EconomyAndPetStore.kt`, `StudyStoreSheet.kt`, `Theme.kt`, `LockedInTopBar.kt`, `ArlunaCanvasPet.kt`, `FocusHomeScreen.kt`)**:
+  - Added Coin/XP rewards for completed Focus sessions and solved AI doubts, top-bar Coins pill, 5 live-switchable App Themes (*Midnight Obsidian*, *AMOLED Pitch Black*, *Cyber Emerald*, *Solar Amber*, *Sakura Dusk*), 4 Study Pets (*Ember Fox*, *Astro Axolotl*, *Zen Owl*, *Cyber Cat*) with mood/level/feeding, and purchasable Streak Freeze shields.
+- **Real Audio & Video Study Rooms (`WebRtcRoomClient.kt`, `RoomsScreen.kt`, `NativeMainActivity.kt`)**:
+  - Integrated `io.getstream:stream-webrtc-android:1.2.2` with Mic, Camera, Speaker, and Timer Share controls, runtime `RECORD_AUDIO`/`CAMERA` permission requests, live `SurfaceViewRenderer` preview, and mute/timer badges in the participant grid.
+- **Full Native Settings (`PlaceholderScreens.kt`)**:
+  - Expanded Settings into 6 organized sections: Profile & Academic Stream, Appearance & Companion, Focus & Blocker Preferences (with live permission status), AI Key / BYOK Vault, Backup & Data (JSON export/import), and App Updates (`v1.6.2.6`, `versionCode 181`).
+
 ## v1.6.2.5 — Native AI Doubt Solver, Encrypted BYOK Vault & Live Rooms Cloud Sync Fix (2026-12-05)
 
 - **5-Tab Bottom Navigation (`LockedInDestinations.kt`, `LockedInNavBar.kt`, `NativeMainActivity.kt`)**:

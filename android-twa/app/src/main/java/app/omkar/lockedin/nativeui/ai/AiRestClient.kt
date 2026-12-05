@@ -49,7 +49,8 @@ object AiRestClient {
     suspend fun testKey(
         provider: AiProvider,
         apiKey: String,
-        model: String
+        model: String,
+        baseUrl: String = ""
     ): AiRestResponse = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         val cleanModel = model.trim().ifBlank { provider.defaultModel }
@@ -73,8 +74,11 @@ object AiRestClient {
                     )
                 }
             }
-            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI -> {
-                val endpoint = chatCompletionsUrl(provider)
+            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM -> {
+                val endpoint = chatCompletionsUrl(provider, baseUrl)
+                if (endpoint.isBlank()) {
+                    return@withContext AiRestResponse(ok = false, errorMessage = "Enter a valid Base URL first.")
+                }
                 val payload = JSONObject().apply {
                     put("model", cleanModel)
                     put("max_tokens", 8)
@@ -124,8 +128,8 @@ object AiRestClient {
 
         when (config.provider) {
             AiProvider.GEMINI -> callGemini(cleanKey, cleanModel, systemPrompt, userPrompt)
-            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI ->
-                callOpenAiCompatible(config.provider, cleanKey, cleanModel, systemPrompt, userPrompt)
+            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
+                callOpenAiCompatible(config.provider, cleanKey, cleanModel, config.baseUrl, systemPrompt, userPrompt)
         }
     }
 
@@ -214,10 +218,14 @@ object AiRestClient {
         provider: AiProvider,
         apiKey: String,
         model: String,
+        baseUrl: String,
         systemPrompt: String,
         userPrompt: String
     ): AiRestResponse {
-        val url = chatCompletionsUrl(provider)
+        val url = chatCompletionsUrl(provider, baseUrl)
+        if (url.isBlank()) {
+            return AiRestResponse(ok = false, errorMessage = "Custom provider Base URL is missing.")
+        }
         val payload = JSONObject().apply {
             put("model", model)
             put("temperature", 0.3)
@@ -250,10 +258,18 @@ object AiRestClient {
         }
     }
 
-    private fun chatCompletionsUrl(provider: AiProvider): String = when (provider) {
+    private fun chatCompletionsUrl(provider: AiProvider, customBaseUrl: String = ""): String = when (provider) {
         AiProvider.OPENROUTER -> "https://openrouter.ai/api/v1/chat/completions"
         AiProvider.DEEPSEEK -> "https://api.deepseek.com/v1/chat/completions"
         AiProvider.OPENAI -> "https://api.openai.com/v1/chat/completions"
+        AiProvider.CUSTOM -> {
+            val clean = customBaseUrl.trim().trimEnd('/')
+            when {
+                clean.isBlank() -> ""
+                clean.endsWith("/chat/completions") -> clean
+                else -> "$clean/chat/completions"
+            }
+        }
         AiProvider.GEMINI -> ""
     }
 

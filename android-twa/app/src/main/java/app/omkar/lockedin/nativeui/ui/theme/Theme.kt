@@ -1,36 +1,135 @@
 package app.omkar.lockedin.nativeui.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import app.omkar.lockedin.nativeui.data.AppThemeId
 
-private val ObsidianColorScheme = darkColorScheme(
-    primary = IndigoPrimary,
+@Immutable
+data class LockedInPalette(
+    val id: AppThemeId,
+    val bg: Color,
+    val surface: Color,
+    val elevated: Color,
+    val border: Color,
+    val primary: Color,
+    val primaryBright: Color,
+    val primaryDim: Color,
+    val secondary: Color,
+    val secondaryDim: Color,
+    val accent: Color
+)
+
+val LocalLockedInPalette = staticCompositionLocalOf {
+    paletteForTheme(AppThemeId.MIDNIGHT_OBSIDIAN)
+}
+
+fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
+    AppThemeId.MIDNIGHT_OBSIDIAN -> LockedInPalette(
+        id = AppThemeId.MIDNIGHT_OBSIDIAN,
+        bg = ObsidianBg,
+        surface = SlateSurface,
+        elevated = SlateElevated,
+        border = SlateBorder,
+        primary = IndigoPrimary,
+        primaryBright = IndigoBright,
+        primaryDim = IndigoDim,
+        secondary = EmeraldFocus,
+        secondaryDim = EmeraldDim,
+        accent = AmberStreak
+    )
+    AppThemeId.AMOLED_BLACK -> LockedInPalette(
+        id = AppThemeId.AMOLED_BLACK,
+        bg = Color(0xFF000000),
+        surface = Color(0xFF08090D),
+        elevated = Color(0xFF11131C),
+        border = Color(0xFF1E2233),
+        primary = IndigoPrimary,
+        primaryBright = IndigoBright,
+        primaryDim = IndigoDim,
+        secondary = EmeraldFocus,
+        secondaryDim = EmeraldDim,
+        accent = AmberStreak
+    )
+    AppThemeId.CYBER_EMERALD -> LockedInPalette(
+        id = AppThemeId.CYBER_EMERALD,
+        bg = Color(0xFF050D0B),
+        surface = Color(0xFF0B1915),
+        elevated = Color(0xFF112620),
+        border = Color(0xFF1C3E34),
+        primary = Color(0xFF10B981),
+        primaryBright = Color(0xFF34D399),
+        primaryDim = Color(0xFF064E3B),
+        secondary = Color(0xFF22D3EE),
+        secondaryDim = Color(0xFF0E7490),
+        accent = Color(0xFFF59E0B)
+    )
+    AppThemeId.SOLAR_AMBER -> LockedInPalette(
+        id = AppThemeId.SOLAR_AMBER,
+        bg = Color(0xFF0F0B05),
+        surface = Color(0xFF1A140B),
+        elevated = Color(0xFF261D10),
+        border = Color(0xFF3D2E18),
+        primary = Color(0xFFF59E0B),
+        primaryBright = Color(0xFFFBBF24),
+        primaryDim = Color(0xFF78350F),
+        secondary = Color(0xFF10B981),
+        secondaryDim = Color(0xFF064E3B),
+        accent = Color(0xFFFB923C)
+    )
+    AppThemeId.SAKURA_DUSK -> LockedInPalette(
+        id = AppThemeId.SAKURA_DUSK,
+        bg = Color(0xFF100912),
+        surface = Color(0xFF1C1020),
+        elevated = Color(0xFF28182E),
+        border = Color(0xFF3F2547),
+        primary = Color(0xFFEC4899),
+        primaryBright = Color(0xFFF472B6),
+        primaryDim = Color(0xFF831843),
+        secondary = Color(0xFFA855F7),
+        secondaryDim = Color(0xFF581C87),
+        accent = Color(0xFFFBBF24)
+    )
+}
+
+private fun LockedInPalette.toColorScheme(): ColorScheme = darkColorScheme(
+    primary = primary,
     onPrimary = TextPrimary,
-    primaryContainer = IndigoDim,
-    onPrimaryContainer = IndigoBright,
-    secondary = EmeraldFocus,
-    onSecondary = ObsidianBg,
-    secondaryContainer = EmeraldDim,
-    onSecondaryContainer = EmeraldFocus,
-    tertiary = AmberStreak,
-    onTertiary = ObsidianBg,
-    background = ObsidianBg,
+    primaryContainer = primaryDim,
+    onPrimaryContainer = primaryBright,
+    secondary = secondary,
+    onSecondary = bg,
+    secondaryContainer = secondaryDim,
+    onSecondaryContainer = secondary,
+    tertiary = accent,
+    onTertiary = bg,
+    background = bg,
     onBackground = TextPrimary,
-    surface = SlateSurface,
+    surface = surface,
     onSurface = TextPrimary,
-    surfaceVariant = SlateElevated,
+    surfaceVariant = elevated,
     onSurfaceVariant = TextSecondary,
-    outline = SlateBorder,
+    outline = border,
     error = CrimsonAlert,
     onError = TextPrimary
 )
 
 @Composable
-fun LockedInTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = ObsidianColorScheme,
-        typography = LockedInTypography,
-        content = content
-    )
+fun LockedInTheme(
+    activeTheme: AppThemeId = AppThemeId.MIDNIGHT_OBSIDIAN,
+    content: @Composable () -> Unit
+) {
+    val palette = paletteForTheme(activeTheme)
+    CompositionLocalProvider(LocalLockedInPalette provides palette) {
+        MaterialTheme(
+            colorScheme = palette.toColorScheme(),
+            typography = LockedInTypography,
+            content = content
+        )
+    }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,10 +38,8 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
-import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
-import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 
@@ -48,14 +47,17 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 fun LockedInTopBar(
     initials: String,
     streakDays: Int,
+    coins: Int = 0,
     onAvatarClick: () -> Unit,
+    onCoinsClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
     isSoundscapePlaying: Boolean = false,
     onSoundscapesClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalLockedInPalette.current
     Surface(
-        color = ObsidianBg.copy(alpha = 0.94f),
+        color = palette.bg.copy(alpha = 0.94f),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -79,10 +81,10 @@ fun LockedInTopBar(
                         .clip(CircleShape)
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(IndigoPrimary, IndigoBright)
+                                colors = listOf(palette.primary, palette.primaryBright)
                             )
                         )
-                        .border(1.5.dp, SlateBorder, CircleShape),
+                        .border(1.5.dp, palette.border, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -98,11 +100,11 @@ fun LockedInTopBar(
                         .size(11.dp)
                         .clip(CircleShape)
                         .background(EmeraldFocus)
-                        .border(1.5.dp, ObsidianBg, CircleShape)
+                        .border(1.5.dp, palette.bg, CircleShape)
                 )
             }
 
-            // Center Anchor: LOCKED-IN wordmark + live Streak pill
+            // Center Anchor: LOCKED-IN wordmark + live Streak & Coins pills
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
@@ -110,31 +112,55 @@ fun LockedInTopBar(
                 Text(
                     text = "LOCKED-IN",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        letterSpacing = 1.6.sp,
+                        letterSpacing = 1.4.sp,
                         fontWeight = FontWeight.ExtraBold
                     ),
                     color = TextPrimary
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(AmberDim.copy(alpha = 0.35f))
                         .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(50))
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.LocalFireDepartment,
                         contentDescription = "Streak",
                         tint = AmberStreak,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
+                    Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         text = "$streakDays",
                         style = MaterialTheme.typography.labelMedium,
                         color = AmberStreak,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.width(5.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.elevated)
+                        .border(1.dp, AmberStreak.copy(alpha = 0.4f), RoundedCornerShape(50))
+                        .clickable(onClick = onCoinsClick)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MonetizationOn,
+                        contentDescription = "Study Store & Coins",
+                        tint = AmberStreak,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text(
+                        text = "$coins",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     )
                 }

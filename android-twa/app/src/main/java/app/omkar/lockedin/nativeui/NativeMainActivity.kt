@@ -1,7 +1,9 @@
 package app.omkar.lockedin.nativeui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -11,7 +13,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +39,7 @@ import app.omkar.lockedin.StreamingApkUpdater
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtScreen
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtViewModel
@@ -51,8 +56,9 @@ import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsScreen
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
+import app.omkar.lockedin.nativeui.ui.store.StudyStoreSheet
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
-import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.usage.UsageScreen
 import app.omkar.lockedin.nativeui.ui.usage.UsageViewModel
 
@@ -64,16 +70,28 @@ class NativeMainActivity : ComponentActivity() {
     private val aiDoubtViewModel: AiDoubtViewModel by viewModels()
     private val calendarViewModel: CalendarViewModel by viewModels()
 
+    private var pendingMediaAction: (() -> Unit)? = null
+    private val mediaPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        roomsViewModel.refreshMediaPermissions()
+        pendingMediaAction?.invoke()
+        pendingMediaAction = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestHighestRefreshRate()
         SoundscapeController.init(this)
+        EconomyAndPetStore.init(this)
 
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
 
         setContent {
-            LockedInTheme {
+            val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
+            LockedInTheme(activeTheme = economyState.activeTheme) {
+                val palette = LocalLockedInPalette.current
                 val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 val navController = rememberNavController()
@@ -83,6 +101,7 @@ class NativeMainActivity : ComponentActivity() {
                 var showSettings by remember { mutableStateOf(false) }
                 var showProfileSheet by remember { mutableStateOf(false) }
                 var showSoundscapesSheet by remember { mutableStateOf(false) }
+                var showStoreSheet by remember { mutableStateOf(false) }
                 var profileName by remember {
                     mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar")
                 }
@@ -102,7 +121,7 @@ class NativeMainActivity : ComponentActivity() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(ObsidianBg)
+                        .background(palette.bg)
                 ) {
                     Scaffold(
                         containerColor = Color.Transparent,
@@ -110,6 +129,7 @@ class NativeMainActivity : ComponentActivity() {
                             LockedInTopBar(
                                 initials = uiState.studentInitials,
                                 streakDays = uiState.streakDays,
+                                coins = economyState.coins,
                                 onAvatarClick = {
                                     profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
                                     profileTarget = prefs.getString(
@@ -119,6 +139,7 @@ class NativeMainActivity : ComponentActivity() {
                                     profileTotalMinutes = StudyHistoryStore.getTotalFocusMinutes(this@NativeMainActivity)
                                     showProfileSheet = true
                                 },
+                                onCoinsClick = { showStoreSheet = true },
                                 onSettingsClick = { showSettings = true },
                                 isSoundscapePlaying = soundscapeState.isPlaying,
                                 onSoundscapesClick = { showSoundscapesSheet = true }
@@ -147,6 +168,7 @@ class NativeMainActivity : ComponentActivity() {
                             composable(LockedInDestination.Focus.route) {
                                 FocusHomeScreen(
                                     uiState = uiState,
+                                    economyState = economyState,
                                     onSelectMode = focusViewModel::selectMode,
                                     onAdjustCustomMinutes = focusViewModel::adjustCustomMinutes,
                                     onSubjectChange = focusViewModel::updateSubjectTag,
@@ -163,7 +185,12 @@ class NativeMainActivity : ComponentActivity() {
                                             ).show()
                                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                         }
-                                    }
+                                    },
+                                    onFeedOrCheerPet = {
+                                        val (_, msg) = EconomyAndPetStore.feedOrCheerPet(this@NativeMainActivity)
+                                        Toast.makeText(this@NativeMainActivity, msg, Toast.LENGTH_SHORT).show()
+                                    },
+                                    onOpenStore = { showStoreSheet = true }
                                 )
                             }
                             composable(LockedInDestination.Usage.route) {
@@ -193,8 +220,11 @@ class NativeMainActivity : ComponentActivity() {
                             }
                             composable(LockedInDestination.Rooms.route) {
                                 val roomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                                val mediaState by roomsViewModel.mediaState.collectAsStateWithLifecycle()
                                 RoomsScreen(
                                     uiState = roomsState,
+                                    mediaState = mediaState,
+                                    webRtcClient = roomsViewModel.webRtcClient,
                                     onRefreshDirectory = roomsViewModel::refreshDirectory,
                                     onRefreshIdentity = roomsViewModel::refreshIdentity,
                                     onJoinCodeChange = roomsViewModel::updateJoinCode,
@@ -206,6 +236,32 @@ class NativeMainActivity : ComponentActivity() {
                                     onLeaveRoom = roomsViewModel::leaveActiveRoom,
                                     onToggleRoomTimer = roomsViewModel::toggleRoomTimer,
                                     onResetRoomTimer = { roomsViewModel.resetRoomTimer() },
+                                    onToggleMic = {
+                                        val hasAudio = ContextCompat.checkSelfPermission(
+                                            this@NativeMainActivity,
+                                            Manifest.permission.RECORD_AUDIO
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (hasAudio) {
+                                            roomsViewModel.toggleMic()
+                                        } else {
+                                            pendingMediaAction = { roomsViewModel.toggleMic() }
+                                            mediaPermissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                                        }
+                                    },
+                                    onToggleCamera = {
+                                        val hasCam = ContextCompat.checkSelfPermission(
+                                            this@NativeMainActivity,
+                                            Manifest.permission.CAMERA
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (hasCam) {
+                                            roomsViewModel.toggleCamera()
+                                        } else {
+                                            pendingMediaAction = { roomsViewModel.toggleCamera() }
+                                            mediaPermissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                                        }
+                                    },
+                                    onToggleSpeaker = roomsViewModel::toggleSpeaker,
+                                    onToggleTimerShare = roomsViewModel::toggleTimerShare,
                                     onChatInputChange = roomsViewModel::updateChatInput,
                                     onSendMessage = roomsViewModel::sendChatMessage
                                 )
@@ -242,7 +298,18 @@ class NativeMainActivity : ComponentActivity() {
                     }
 
                     // 120Hz Physics-Enabled Swept-Flame Arluna Mascot
-                    ArlunaCanvasPet(isFocusing = uiState.isRunning)
+                    ArlunaCanvasPet(
+                        isFocusing = uiState.isRunning,
+                        petId = economyState.activePet,
+                        petMood = economyState.petMood
+                    )
+
+                    if (showStoreSheet) {
+                        StudyStoreSheet(
+                            economyState = economyState,
+                            onDismiss = { showStoreSheet = false }
+                        )
+                    }
 
                     if (showSoundscapesSheet) {
                         SoundscapesSheet(
@@ -270,6 +337,28 @@ class NativeMainActivity : ComponentActivity() {
                             updateProgress = updateProgress,
                             availableApkUrl = availableApkUrl,
                             availableVersionLabel = availableVersionLabel,
+                            economyState = economyState,
+                            strictModeEnabled = uiState.strictModeEnabled,
+                            onToggleStrictMode = { enabled ->
+                                val ok = focusViewModel.setStrictMode(enabled)
+                                if (!ok && enabled) {
+                                    Toast.makeText(
+                                        this@NativeMainActivity,
+                                        "Enable LOCKED-IN Accessibility Guard for Strict Focus Mode.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                }
+                            },
+                            onOpenStore = {
+                                showSettings = false
+                                showStoreSheet = true
+                            },
+                            onProfileSaved = {
+                                focusViewModel.refreshFromPrefs()
+                                roomsViewModel.refreshIdentity()
+                                aiDoubtViewModel.refreshConfigAndStream()
+                            },
                             onOpenSetupGuide = {
                                 showSettings = false
                                 startActivity(Intent(this@NativeMainActivity, OnboardingActivity::class.java))

@@ -38,6 +38,7 @@ data class AppUsageItem(
     val isProductive: Boolean,
     val isBlocked: Boolean,
     val isProtected: Boolean,
+    val isSystem: Boolean = false,
     val dailyLimitMinutes: Int
 ) {
     val isOverLimit: Boolean
@@ -150,6 +151,10 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         val usageTotalsMs = if (hasUsage) queryTodayUsageTotals(ctx) else emptyMap()
 
         val pm = ctx.packageManager
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val homePackages = pm.queryIntentActivities(homeIntent, 0)
+            .mapNotNull { it.activityInfo?.packageName?.trim() }
+            .toSet()
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = pm.queryIntentActivities(launcherIntent, 0)
         val discoveredPackages = LinkedHashSet<String>()
@@ -170,13 +175,15 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
 
         for (pkg in discoveredPackages) {
             if (pkg == selfPkg && (usageTotalsMs[pkg] ?: 0L) <= 0L) continue
-            val isProtected = protectedSet.contains(pkg)
+            val isSystemLauncher = isSystemLauncherPackage(pkg, homePackages)
+            val isProtected = protectedSet.contains(pkg) || isSystemLauncher
             val appName = resolveAppName(pm, pkg)
             val ms = (usageTotalsMs[pkg] ?: 0L).coerceAtLeast(0L)
             val mins = Math.round(ms / 60_000.0).toInt()
-            val isProductive = isProductivePackage(pkg, allowSet, blockedSet)
+            val isProductive = !isSystemLauncher && isProductivePackage(pkg, allowSet, blockedSet)
+            val isBlocked = !isSystemLauncher && blockedSet.contains(pkg)
 
-            if (ms > 0L) {
+            if (ms > 0L && !isSystemLauncher) {
                 totalMs += ms
                 if (isProductive) {
                     productiveMs += ms
@@ -187,7 +194,7 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
 
             // Skip obscure system packages with 0 usage unless they are in launcher or blocked
             val inLauncher = resolved.any { it.activityInfo?.packageName == pkg }
-            if (mins <= 0 && !inLauncher && !blockedSet.contains(pkg)) continue
+            if (mins <= 0 && !inLauncher && !isBlocked) continue
 
             val icon = getOrLoadIcon(pm, pkg)
             items.add(
@@ -198,9 +205,10 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
                     usageMinutes = mins,
                     usageMs = ms,
                     isProductive = isProductive,
-                    isBlocked = blockedSet.contains(pkg),
+                    isBlocked = isBlocked,
                     isProtected = isProtected,
-                    dailyLimitMinutes = limitsMap[pkg] ?: 0
+                    isSystem = isSystemLauncher,
+                    dailyLimitMinutes = if (isSystemLauncher) 0 else (limitsMap[pkg] ?: 0)
                 )
             )
         }
@@ -295,6 +303,12 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         return bitmap.asImageBitmap()
     }
 
+    private fun isSystemLauncherPackage(pkg: String, homePackages: Set<String>): Boolean {
+        if (pkg in homePackages) return true
+        val lower = pkg.lowercase(Locale.US)
+        return SYSTEM_LAUNCHER_PREFIXES.any { lower.startsWith(it) }
+    }
+
     private fun isProductivePackage(
         pkg: String,
         allowSet: Set<String>,
@@ -308,6 +322,19 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        private val SYSTEM_LAUNCHER_PREFIXES = listOf(
+            "com.android.launcher",
+            "com.google.android.apps.nexuslauncher",
+            "com.miui.home",
+            "com.sec.android.app.launcher",
+            "com.bbk.launcher",
+            "com.oppo.launcher",
+            "com.oneplus.launcher",
+            "com.huawei.android.launcher",
+            "com.realme.launcher",
+            "com.vivo.launcher"
+        )
+
         private val PRODUCTIVE_HINTS = listOf(
             "lockedin", "docs", "sheets", "slides", "office", "word", "excel", "powerpoint",
             "notion", "anki", "quizlet", "khan", "duolingo", "wolfram", "desmos", "overleaf",

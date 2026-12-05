@@ -39,7 +39,10 @@ data class RoomParticipant(
     val initials: String,
     val subject: String,
     val status: String,
-    val isSelf: Boolean = false
+    val isSelf: Boolean = false,
+    val micEnabled: Boolean = false,
+    val camEnabled: Boolean = false,
+    val timerShared: Boolean = false
 )
 
 data class RoomMessage(
@@ -61,6 +64,28 @@ class FirebaseRoomsRepository(context: Context) {
         private const val CONNECT_TIMEOUT_MS = 8000
         private const val READ_TIMEOUT_MS = 8000
         private val RANDOM = SecureRandom()
+
+        val PUBLIC_ROOMS_FIRESTORE_RULES: String = """
+            rules_version = '2';
+            service cloud.firestore {
+              match /databases/{database}/documents {
+                match /rooms/{roomId} {
+                  allow read, create, update: if true;
+                  match /participants/{participantId} {
+                    allow read, write: if true;
+                  }
+                  match /messages/{messageId} {
+                    allow read, create: if true;
+                  }
+                  match /connections/{connectionId} {
+                    allow read, write: if true;
+                    match /callerCandidates/{candidateId} { allow read, write: if true; }
+                    match /calleeCandidates/{candidateId} { allow read, write: if true; }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
 
         fun normalizeRoomCode(raw: String): String {
             return raw.trim().uppercase().replace(Regex("[^A-Z0-9-]"), "")
@@ -91,6 +116,15 @@ class FirebaseRoomsRepository(context: Context) {
     @Volatile
     var lastSyncError: String? = null
         private set
+
+    @Volatile
+    var lastHttpCode: Int = 0
+        private set
+
+    val isPermissionDenied: Boolean
+        get() = lastHttpCode == 403 ||
+            (lastSyncError?.contains("403") == true) ||
+            (lastSyncError?.contains("PERMISSION_DENIED", ignoreCase = true) == true)
 
     init {
         PresenceAuth.configure(appContext, WEB_API_KEY)
@@ -627,7 +661,10 @@ class FirebaseRoomsRepository(context: Context) {
             initials = initials,
             subject = subject,
             status = status,
-            isSelf = peerId == selfPeerId
+            isSelf = peerId == selfPeerId,
+            micEnabled = readBool(fields, "micEnabled", false),
+            camEnabled = readBool(fields, "camEnabled", false),
+            timerShared = readBool(fields, "timerShared", false)
         )
     }
 
@@ -750,6 +787,7 @@ class FirebaseRoomsRepository(context: Context) {
                 }
             }
             val code = conn.responseCode
+            lastHttpCode = code
             if ((code == 401 || code == 403) && retryOnAuthError && !token.isNullOrBlank()) {
                 conn.disconnect()
                 conn = null
@@ -771,6 +809,7 @@ class FirebaseRoomsRepository(context: Context) {
                 return null
             }
             lastSyncError = null
+            lastHttpCode = code
             if (method == "DELETE") return JSONObject()
             val text = readStreamText(conn.inputStream)
             if (text.isBlank()) JSONObject() else JSONObject(text)

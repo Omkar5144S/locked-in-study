@@ -351,7 +351,7 @@ public final class GitHubReleaseUpdater {
             if (rv > iv) return true;
             if (rv < iv) return false;
         }
-        if (r.prerelease.isEmpty() != i.prerelease.isEmpty()) return i.prerelease.isEmpty();
+        if (r.prerelease.isEmpty() != i.prerelease.isEmpty()) return r.prerelease.isEmpty();
         if (r.prerelease.isEmpty()) return false;
         String[] rp = r.prerelease.split("\\.");
         String[] ip = i.prerelease.split("\\.");
