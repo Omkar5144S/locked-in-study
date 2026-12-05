@@ -1,0 +1,742 @@
+package app.omkar.lockedin.nativeui.ui.usage
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+
+@Composable
+fun UsageScreen(
+    uiState: UsageUiState,
+    onRefresh: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onToggleAppBlocked: (String, Boolean) -> Unit,
+    onSetAppDailyLimit: (String, Int) -> Unit,
+    onToggleStrictMode: (Boolean) -> Unit,
+    onOpenAppPicker: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var limitTargetApp by remember { mutableStateOf<AppUsageItem?>(null) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        onRefresh()
+    }
+
+    val maxAppMs = remember(uiState.apps) {
+        (uiState.apps.maxOfOrNull { it.usageMs } ?: 1L).coerceAtLeast(1L)
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Phone Usage & Blocker",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Today's screen time & instant app shield",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+                IconButton(onClick = onRefresh) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Refresh usage",
+                        tint = IndigoBright
+                    )
+                }
+            }
+        }
+
+        if (!uiState.hasUsagePermission) {
+            item {
+                PermissionCard(
+                    icon = Icons.Rounded.QueryStats,
+                    title = "Usage Access Required",
+                    description = "Grant Usage Access so LOCKED-IN can calculate today's screen time and productive vs. distracting app breakdown.",
+                    buttonLabel = "Open Usage Access Settings",
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                )
+            }
+        }
+
+        if (!uiState.hasAccessibilityPermission) {
+            item {
+                PermissionCard(
+                    icon = Icons.Rounded.Security,
+                    title = "Accessibility Guard Off",
+                    description = "Enable LOCKED-IN Accessibility Guard so blocked apps and Strict Focus Mode trigger the Focus Shield immediately.",
+                    buttonLabel = "Open Accessibility Settings",
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                )
+            }
+        }
+
+        item {
+            ScreenTimeSummaryCard(
+                totalMinutes = uiState.totalMinutes,
+                productiveMinutes = uiState.productiveMinutes,
+                distractingMinutes = uiState.distractingMinutes
+            )
+        }
+
+        item {
+            StrictModeCard(
+                strictFocusMode = uiState.strictFocusMode,
+                blockedCount = uiState.blockedCount,
+                hasAccessibility = uiState.hasAccessibilityPermission,
+                onToggleStrictMode = onToggleStrictMode,
+                onOpenAppPicker = onOpenAppPicker
+            )
+        }
+
+        item {
+            OutlinedTextField(
+                value = uiState.searchQuery,
+                onValueChange = onSearchQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search installed apps...", color = TextMuted) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = TextSecondary)
+                },
+                trailingIcon = {
+                    if (uiState.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChange("") }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = TextSecondary)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = SlateSurface,
+                    unfocusedContainerColor = SlateSurface,
+                    focusedBorderColor = IndigoPrimary,
+                    unfocusedBorderColor = SlateBorder,
+                    focusedTextColor = TextPrimary,
+                    unfocusedTextColor = TextPrimary
+                )
+            )
+        }
+
+        if (uiState.isLoading && uiState.apps.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = IndigoPrimary)
+                }
+            }
+        } else {
+            val filtered = uiState.filteredApps
+            if (filtered.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(SlateSurface)
+                            .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No matching apps found.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            } else {
+                items(filtered, key = { it.packageName }) { app ->
+                    AppUsageRowCard(
+                        item = app,
+                        maxUsageMs = maxAppMs,
+                        onToggleBlock = { blocked -> onToggleAppBlocked(app.packageName, blocked) },
+                        onOpenLimitPicker = { limitTargetApp = app }
+                    )
+                }
+            }
+        }
+    }
+
+    limitTargetApp?.let { target ->
+        DailyLimitDialog(
+            app = target,
+            onSelectLimit = { mins ->
+                onSetAppDailyLimit(target.packageName, mins)
+                limitTargetApp = null
+            },
+            onDismiss = { limitTargetApp = null }
+        )
+    }
+}
+
+@Composable
+private fun PermissionCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String,
+    buttonLabel: String,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(IndigoDim.copy(alpha = 0.28f))
+            .border(1.dp, IndigoPrimary.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(IndigoPrimary.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = null, tint = IndigoBright)
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+        ) {
+            Text(text = buttonLabel, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ScreenTimeSummaryCard(
+    totalMinutes: Int,
+    productiveMinutes: Int,
+    distractingMinutes: Int
+) {
+    val denom = (productiveMinutes + distractingMinutes).coerceAtLeast(1)
+    val prodFraction = (productiveMinutes.toFloat() / denom.toFloat()).coerceIn(0f, 1f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column {
+                Text(
+                    text = "TODAY'S SCREEN TIME",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = formatDuration(totalMinutes),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BreakdownStat(label = "Productive", minutes = productiveMinutes, color = EmeraldFocus)
+                BreakdownStat(label = "Distracting", minutes = distractingMinutes, color = CrimsonAlert)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (totalMinutes > 0) CrimsonAlert.copy(alpha = 0.75f) else SlateElevated)
+        ) {
+            if (totalMinutes > 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(prodFraction)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(EmeraldFocus)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BreakdownStat(label: String, minutes: Int, color: Color) {
+    Column(horizontalAlignment = Alignment.End) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        }
+        Text(
+            text = formatDuration(minutes),
+            style = MaterialTheme.typography.titleSmall,
+            color = TextPrimary,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun StrictModeCard(
+    strictFocusMode: Boolean,
+    blockedCount: Int,
+    hasAccessibility: Boolean,
+    onToggleStrictMode: (Boolean) -> Unit,
+    onOpenAppPicker: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(SlateSurface)
+            .border(
+                1.dp,
+                if (strictFocusMode) IndigoPrimary.copy(alpha = 0.7f) else SlateBorder,
+                RoundedCornerShape(16.dp)
+            )
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (strictFocusMode) IndigoPrimary.copy(alpha = 0.22f) else SlateElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = if (strictFocusMode) IndigoBright else TextSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "Strict Focus Mode",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (hasAccessibility) {
+                            "$blockedCount app${if (blockedCount == 1) "" else "s"} blocked · Non-study apps shielded during focus"
+                        } else {
+                            "$blockedCount app${if (blockedCount == 1) "" else "s"} queued · Enable Accessibility Guard"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+            Switch(
+                checked = strictFocusMode,
+                onCheckedChange = onToggleStrictMode,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = TextPrimary,
+                    checkedTrackColor = IndigoPrimary,
+                    uncheckedThumbColor = TextSecondary,
+                    uncheckedTrackColor = SlateElevated
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
+            onClick = onOpenAppPicker,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Edit Allowed Study Apps")
+        }
+    }
+}
+
+@Composable
+private fun AppUsageRowCard(
+    item: AppUsageItem,
+    maxUsageMs: Long,
+    onToggleBlock: (Boolean) -> Unit,
+    onOpenLimitPicker: () -> Unit
+) {
+    val barFraction = (item.usageMs.toFloat() / maxUsageMs.toFloat()).coerceIn(0f, 1f)
+    val barColor = when {
+        item.isOverLimit || item.isBlocked -> CrimsonAlert
+        item.isProductive -> EmeraldFocus
+        else -> IndigoPrimary
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(SlateSurface)
+            .border(
+                1.dp,
+                if (item.isBlocked) CrimsonAlert.copy(alpha = 0.55f) else SlateBorder,
+                RoundedCornerShape(16.dp)
+            )
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (item.icon != null) {
+                Image(
+                    bitmap = item.icon,
+                    contentDescription = item.appName,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SlateElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Apps, contentDescription = null, tint = IndigoBright)
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = item.appName,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (item.isBlocked) {
+                        StatusChip(label = "BLOCKED", color = CrimsonAlert)
+                    } else if (item.isOverLimit) {
+                        StatusChip(label = "OVER LIMIT", color = AmberStreak)
+                    } else if (item.isProductive) {
+                        StatusChip(label = "STUDY", color = EmeraldFocus)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = formatDuration(item.usageMinutes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(SlateElevated)
+                            .clickable(onClick = onOpenLimitPicker)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = null,
+                                tint = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (item.dailyLimitMinutes > 0) {
+                                    "${item.dailyLimitMinutes}m limit"
+                                } else {
+                                    "Set limit"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            if (item.isProtected) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = "Protected system app",
+                    tint = TextMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Switch(
+                        checked = item.isBlocked,
+                        onCheckedChange = onToggleBlock,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = TextPrimary,
+                            checkedTrackColor = CrimsonAlert,
+                            uncheckedThumbColor = TextSecondary,
+                            uncheckedTrackColor = SlateElevated
+                        )
+                    )
+                }
+            }
+        }
+
+        if (item.usageMs > 0L) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(SlateElevated)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(barFraction.coerceAtLeast(0.03f))
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(barColor)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusChip(label: String, color: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.16f))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 1.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun DailyLimitDialog(
+    app: AppUsageItem,
+    onSelectLimit: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val options = listOf(0, 15, 30, 45, 60, 90, 120)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SlateSurface,
+        titleContentColor = TextPrimary,
+        textContentColor = TextPrimary,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Block, contentDescription = null, tint = IndigoBright)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Daily Limit · ${app.appName}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Set a daily usage target for ${app.appName}. Apps exceeding their limit are highlighted.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                options.forEach { mins ->
+                    val selected = app.dailyLimitMinutes == mins
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) IndigoPrimary.copy(alpha = 0.22f) else SlateElevated)
+                            .border(
+                                1.dp,
+                                if (selected) IndigoPrimary else SlateBorder,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { onSelectLimit(mins) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (mins == 0) "No daily limit" else "$mins minutes / day",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (selected) IndigoBright else TextPrimary,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+private fun formatDuration(totalMinutes: Int): String {
+    if (totalMinutes <= 0) return "0m"
+    val h = totalMinutes / 60
+    val m = totalMinutes % 60
+    return when {
+        h > 0 && m > 0 -> "${h}h ${m}m"
+        h > 0 -> "${h}h"
+        else -> "${m}m"
+    }
+}

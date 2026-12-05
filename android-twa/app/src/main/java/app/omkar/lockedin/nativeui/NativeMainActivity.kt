@@ -42,16 +42,18 @@ import app.omkar.lockedin.AppPickerActivity
 import app.omkar.lockedin.MainActivity
 import app.omkar.lockedin.OnboardingActivity
 import app.omkar.lockedin.StreamingApkUpdater
+import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
+import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
-import app.omkar.lockedin.nativeui.ui.placeholders.CalendarPlaceholderScreen
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
 import app.omkar.lockedin.nativeui.ui.placeholders.RoomsPlaceholderScreen
-import app.omkar.lockedin.nativeui.ui.placeholders.UsagePlaceholderScreen
+import app.omkar.lockedin.nativeui.ui.usage.UsageScreen
+import app.omkar.lockedin.nativeui.ui.usage.UsageViewModel
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
@@ -60,6 +62,8 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 class NativeMainActivity : ComponentActivity() {
 
     private val focusViewModel: FocusViewModel by viewModels()
+    private val usageViewModel: UsageViewModel by viewModels()
+    private val calendarViewModel: CalendarViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,7 +152,25 @@ class NativeMainActivity : ComponentActivity() {
                                 )
                             }
                             composable(LockedInDestination.Usage.route) {
-                                UsagePlaceholderScreen(
+                                val usageState by usageViewModel.uiState.collectAsStateWithLifecycle()
+                                UsageScreen(
+                                    uiState = usageState,
+                                    onRefresh = usageViewModel::refresh,
+                                    onSearchQueryChange = usageViewModel::updateSearchQuery,
+                                    onToggleAppBlocked = usageViewModel::toggleAppBlocked,
+                                    onSetAppDailyLimit = usageViewModel::setAppDailyLimit,
+                                    onToggleStrictMode = { enabled ->
+                                        val ok = usageViewModel.setStrictFocusMode(enabled)
+                                        focusViewModel.refreshFromPrefs()
+                                        if (!ok && enabled) {
+                                            Toast.makeText(
+                                                this@NativeMainActivity,
+                                                "Enable LOCKED-IN Accessibility Guard for Strict Focus Mode.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                        }
+                                    },
                                     onOpenAppPicker = {
                                         startActivity(Intent(this@NativeMainActivity, AppPickerActivity::class.java))
                                     }
@@ -160,7 +182,18 @@ class NativeMainActivity : ComponentActivity() {
                                 )
                             }
                             composable(LockedInDestination.Calendar.route) {
-                                CalendarPlaceholderScreen()
+                                val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
+                                CalendarScreen(
+                                    uiState = calendarState,
+                                    onRefresh = calendarViewModel::refresh,
+                                    onSelectDate = calendarViewModel::selectDate,
+                                    onSetViewMode = calendarViewModel::setViewMode,
+                                    onShiftMonth = calendarViewModel::shiftMonth,
+                                    onLogManualSession = { dateKey, mins, subject ->
+                                        calendarViewModel.logManualSession(dateKey, mins, subject)
+                                        focusViewModel.refreshFromPrefs()
+                                    }
+                                )
                             }
                         }
                     }
@@ -272,7 +305,9 @@ class NativeMainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        focusViewModel.refreshAccessibilityStatus()
+        focusViewModel.refreshFromPrefs()
+        usageViewModel.refresh()
+        calendarViewModel.refresh()
     }
 
     private fun openLegacyWebView() {

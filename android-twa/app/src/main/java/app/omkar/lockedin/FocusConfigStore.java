@@ -9,7 +9,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -30,6 +33,9 @@ public final class FocusConfigStore {
     private static final String KEY_YT_STUDY_ONLY = "youtube_study_only";
     private static final String KEY_SILENT_SHORTS = "silent_shorts_auto_back";
     private static final String KEY_ANTI_UNINSTALL = "anti_uninstall_enabled";
+    private static final String KEY_BLOCKED_PACKAGES = "blocked_packages_csv";
+    private static final String KEY_APP_LIMITS_JSON = "app_daily_limits_json";
+    private static final String KEY_STRICT_FOCUS_MODE = "strict_focus_mode";
 
     private static final String DEFAULT_ALLOWED_CHANNELS =
             "Physics Wallah,Mohit Tyagi,3Blue1Brown,Khan Academy,Unacademy,MIT OpenCourseWare,Gate Smashers,Neso Academy,Apna College,CodeWithHarry,Jenny's Lectures";
@@ -229,10 +235,114 @@ public final class FocusConfigStore {
 
     public static void addAllowlistPackage(Context ctx, String pkg) {
         if (pkg == null || pkg.trim().isEmpty()) return;
+        String clean = pkg.trim();
         Set<String> set = getAllowlist(ctx);
-        set.add(pkg.trim());
+        set.add(clean);
         set.addAll(getProtectedPackages(ctx));
-        prefs(ctx).edit().putString(KEY_ALLOWLIST, toCsv(set)).apply();
+        Set<String> blocked = getBlockedPackages(ctx);
+        blocked.remove(clean);
+        prefs(ctx).edit()
+                .putString(KEY_ALLOWLIST, toCsv(set))
+                .putString(KEY_BLOCKED_PACKAGES, toCsv(blocked))
+                .apply();
+    }
+
+    public static Set<String> getBlockedPackages(Context ctx) {
+        String csv = prefs(ctx).getString(KEY_BLOCKED_PACKAGES, "");
+        Set<String> set = new HashSet<>();
+        if (csv != null) {
+            for (String item : Arrays.asList(csv.split(","))) {
+                String trimmed = item.trim();
+                if (!trimmed.isEmpty() && !isProtectedPackage(ctx, trimmed)) {
+                    set.add(trimmed);
+                }
+            }
+        }
+        return set;
+    }
+
+    public static boolean isPackageBlocked(Context ctx, String pkg) {
+        if (pkg == null || pkg.trim().isEmpty()) return false;
+        return getBlockedPackages(ctx).contains(pkg.trim());
+    }
+
+    public static void setPackageBlocked(Context ctx, String pkg, boolean blocked) {
+        if (ctx == null || pkg == null || pkg.trim().isEmpty()) return;
+        String clean = pkg.trim();
+        if (blocked && isProtectedPackage(ctx, clean)) return;
+
+        Set<String> blockedSet = getBlockedPackages(ctx);
+        Set<String> allowSet = getAllowlist(ctx);
+        if (blocked) {
+            blockedSet.add(clean);
+            allowSet.remove(clean);
+        } else {
+            blockedSet.remove(clean);
+        }
+        prefs(ctx).edit()
+                .putString(KEY_BLOCKED_PACKAGES, toCsv(blockedSet))
+                .putString(KEY_ALLOWLIST, toCsv(allowSet))
+                .commit();
+        FocusMonitorService.refreshAllowlistInMemory(ctx);
+    }
+
+    public static Map<String, Integer> getAppDailyLimits(Context ctx) {
+        Map<String, Integer> map = new HashMap<>();
+        String raw = prefs(ctx).getString(KEY_APP_LIMITS_JSON, "");
+        if (raw == null || raw.trim().isEmpty()) return map;
+        try {
+            JSONObject obj = new JSONObject(raw);
+            Iterator<String> keys = obj.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                int mins = obj.optInt(key, 0);
+                if (mins > 0) map.put(key, mins);
+            }
+        } catch (Exception ignored) {}
+        return map;
+    }
+
+    public static void setAppDailyLimit(Context ctx, String pkg, int limitMinutes) {
+        if (ctx == null || pkg == null || pkg.trim().isEmpty()) return;
+        String clean = pkg.trim();
+        Map<String, Integer> limits = getAppDailyLimits(ctx);
+        if (limitMinutes > 0) {
+            limits.put(clean, limitMinutes);
+        } else {
+            limits.remove(clean);
+        }
+        JSONObject obj = new JSONObject();
+        for (Map.Entry<String, Integer> entry : limits.entrySet()) {
+            try {
+                obj.put(entry.getKey(), entry.getValue());
+            } catch (Exception ignored) {}
+        }
+        prefs(ctx).edit().putString(KEY_APP_LIMITS_JSON, obj.toString()).apply();
+    }
+
+    public static boolean isStrictFocusMode(Context ctx) {
+        if (ctx == null) return false;
+        boolean nativeStrict = ctx.getSharedPreferences("lockedin_native_prefs", Context.MODE_PRIVATE)
+                .getBoolean("strict_focus_mode", false);
+        return prefs(ctx).getBoolean(KEY_STRICT_FOCUS_MODE, nativeStrict);
+    }
+
+    public static void setStrictFocusMode(Context ctx, boolean enabled) {
+        if (ctx == null) return;
+        prefs(ctx).edit().putBoolean(KEY_STRICT_FOCUS_MODE, enabled).commit();
+        ctx.getSharedPreferences("lockedin_native_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("strict_focus_mode", enabled)
+                .apply();
+    }
+
+    public static boolean shouldBlockPackageImmediately(Context ctx, String pkg) {
+        if (ctx == null || pkg == null || pkg.trim().isEmpty()) return false;
+        String clean = pkg.trim();
+        if (isProtectedPackage(ctx, clean)) return false;
+        if (isSnoozed(ctx)) return false;
+        if (getBlockedPackages(ctx).contains(clean)) return true;
+        return isFocusing(ctx) && isStrictFocusMode(ctx) && !getAllowlist(ctx).contains(clean);
     }
 
     public static void syncFocusState(

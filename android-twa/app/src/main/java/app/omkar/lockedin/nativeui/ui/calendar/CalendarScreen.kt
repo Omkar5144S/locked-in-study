@@ -1,0 +1,902 @@
+package app.omkar.lockedin.nativeui.ui.calendar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.omkar.lockedin.nativeui.data.DayStudySummary
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.StudySessionRecord
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+@Composable
+fun CalendarScreen(
+    uiState: CalendarUiState,
+    onRefresh: () -> Unit,
+    onSelectDate: (String) -> Unit,
+    onSetViewMode: (CalendarViewMode) -> Unit,
+    onShiftMonth: (Int) -> Unit,
+    onLogManualSession: (dateKey: String, minutes: Int, subject: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showQuickLogDialog by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        onRefresh()
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Study Calendar & Streak",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "12-week consistency & session logs",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+                Button(
+                    onClick = { showQuickLogDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Quick Log", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        item {
+            StreakStatsRow(
+                currentStreak = uiState.currentStreak,
+                longestStreak = uiState.longestStreak,
+                total12WeekMinutes = uiState.total12WeekMinutes,
+                activeDays = uiState.activeDays12Weeks
+            )
+        }
+
+        item {
+            ViewModeToggle(
+                selectedMode = uiState.viewMode,
+                onSelectMode = onSetViewMode
+            )
+        }
+
+        item {
+            if (uiState.viewMode == CalendarViewMode.Heatmap12Weeks) {
+                TwelveWeekHeatmapCard(
+                    dailyMinutes = uiState.dailyMinutes,
+                    selectedDateKey = uiState.selectedDateKey,
+                    onSelectDate = onSelectDate
+                )
+            } else {
+                MonthlyCalendarCard(
+                    year = uiState.displayedYear,
+                    month = uiState.displayedMonth,
+                    dailyMinutes = uiState.dailyMinutes,
+                    selectedDateKey = uiState.selectedDateKey,
+                    onShiftMonth = onShiftMonth,
+                    onSelectDate = onSelectDate
+                )
+            }
+        }
+
+        item {
+            SelectedDayDetailCard(
+                summary = uiState.selectedDaySummary,
+                onOpenQuickLog = { showQuickLogDialog = true }
+            )
+        }
+    }
+
+    if (showQuickLogDialog) {
+        QuickLogSessionDialog(
+            dateKey = uiState.selectedDateKey,
+            onConfirm = { mins, subject ->
+                onLogManualSession(uiState.selectedDateKey, mins, subject)
+                showQuickLogDialog = false
+            },
+            onDismiss = { showQuickLogDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun StreakStatsRow(
+    currentStreak: Int,
+    longestStreak: Int,
+    total12WeekMinutes: Int,
+    activeDays: Int
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        StatTile(
+            modifier = Modifier.weight(1f),
+            label = "Streak",
+            value = "${currentStreak}d",
+            accent = AmberStreak,
+            showFlame = currentStreak > 0
+        )
+        StatTile(
+            modifier = Modifier.weight(1f),
+            label = "Best",
+            value = "${longestStreak}d",
+            accent = IndigoBright
+        )
+        StatTile(
+            modifier = Modifier.weight(1f),
+            label = "12W Focus",
+            value = formatCompactDuration(total12WeekMinutes),
+            accent = EmeraldFocus
+        )
+        StatTile(
+            modifier = Modifier.weight(1f),
+            label = "Active",
+            value = "${activeDays}d",
+            accent = TextPrimary
+        )
+    }
+}
+
+@Composable
+private fun StatTile(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    showFlame: Boolean = false
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (showFlame) {
+                Icon(
+                    imageVector = Icons.Rounded.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = AmberStreak,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                color = accent,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = TextSecondary
+        )
+    }
+}
+
+@Composable
+private fun ViewModeToggle(
+    selectedMode: CalendarViewMode,
+    onSelectMode: (CalendarViewMode) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        CalendarViewMode.entries.forEach { mode ->
+            val selected = mode == selectedMode
+            val label = if (mode == CalendarViewMode.Heatmap12Weeks) "12-Week Heatmap" else "Monthly Grid"
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (selected) IndigoPrimary else Color.Transparent)
+                    .clickable { onSelectMode(mode) }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) TextPrimary else TextSecondary,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TwelveWeekHeatmapCard(
+    dailyMinutes: Map<String, Int>,
+    selectedDateKey: String,
+    onSelectDate: (String) -> Unit
+) {
+    val weeks = remember { build12WeekColumns() }
+    val dayLabels = listOf("M", "T", "W", "T", "F", "S", "S")
+    val today = remember { StudyHistoryStore.todayKey() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "12-Week Study Heatmap",
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "Tap any day",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                dayLabels.forEach { d ->
+                    Box(
+                        modifier = Modifier.size(width = 16.dp, height = 20.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = d,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
+                    }
+                }
+            }
+
+            weeks.forEach { column ->
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    column.forEach { cell ->
+                        if (cell == null) {
+                            Spacer(modifier = Modifier.size(20.dp))
+                        } else {
+                            val mins = dailyMinutes[cell] ?: 0
+                            val isSelected = cell == selectedDateKey
+                            val isToday = cell == today
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(heatmapColorForMinutes(mins))
+                                    .border(
+                                        width = if (isSelected) 1.8.dp else if (isToday) 1.dp else 0.5.dp,
+                                        color = when {
+                                            isSelected -> TextPrimary
+                                            isToday -> IndigoBright
+                                            else -> SlateBorder
+                                        },
+                                        shape = RoundedCornerShape(5.dp)
+                                    )
+                                    .clickable { onSelectDate(cell) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Less", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            Spacer(modifier = Modifier.width(6.dp))
+            listOf(0, 15, 45, 90, 150).forEach { sampleMins ->
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(heatmapColorForMinutes(sampleMins))
+                        .border(0.5.dp, SlateBorder, RoundedCornerShape(3.dp))
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text("More", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+        }
+    }
+}
+
+@Composable
+private fun MonthlyCalendarCard(
+    year: Int,
+    month: Int,
+    dailyMinutes: Map<String, Int>,
+    selectedDateKey: String,
+    onShiftMonth: (Int) -> Unit,
+    onSelectDate: (String) -> Unit
+) {
+    val monthTitle = remember(year, month) {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month)
+            set(Calendar.DAY_OF_MONTH, 1)
+        }
+        SimpleDateFormat("MMMM yyyy", Locale.US).format(cal.time)
+    }
+    val cells = remember(year, month) { buildMonthGridCells(year, month) }
+    val today = remember { StudyHistoryStore.todayKey() }
+    val headers = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { onShiftMonth(-1) }) {
+                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous month", tint = TextPrimary)
+            }
+            Text(
+                text = monthTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+            IconButton(onClick = { onShiftMonth(1) }) {
+                Icon(Icons.Rounded.ChevronRight, contentDescription = "Next month", tint = TextPrimary)
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            headers.forEach { h ->
+                Text(
+                    text = h,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        cells.chunked(7).forEach { weekRow ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                weekRow.forEach { cell ->
+                    if (cell == null) {
+                        Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
+                    } else {
+                        val (dayNum, dateKey) = cell
+                        val mins = dailyMinutes[dateKey] ?: 0
+                        val isSelected = dateKey == selectedDateKey
+                        val isToday = dateKey == today
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(heatmapColorForMinutes(mins))
+                                .border(
+                                    width = if (isSelected) 1.8.dp else if (isToday) 1.dp else 0.5.dp,
+                                    color = when {
+                                        isSelected -> TextPrimary
+                                        isToday -> IndigoBright
+                                        else -> SlateBorder
+                                    },
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .clickable { onSelectDate(dateKey) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = dayNum.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (mins > 0 || isSelected) TextPrimary else TextSecondary,
+                                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SelectedDayDetailCard(
+    summary: DayStudySummary,
+    onOpenQuickLog: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = formatReadableDate(summary.dateKey),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${summary.totalMinutes} min studied · ${summary.sessions.size} session${if (summary.sessions.size == 1) "" else "s"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+            TextButton(onClick = onOpenQuickLog) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Log Session")
+            }
+        }
+
+        if (summary.subjectMinutes.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                summary.subjectMinutes.forEach { (subject, mins) ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(IndigoDim.copy(alpha = 0.45f))
+                            .border(1.dp, IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "$subject · ${mins}m",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (summary.sessions.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SlateElevated)
+                    .padding(14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (summary.totalMinutes > 0) {
+                        "${summary.totalMinutes} minutes logged on this day."
+                    } else {
+                        "No study sessions logged on this day yet."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                summary.sessions.forEach { session ->
+                    SessionRow(session = session)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionRow(session: StudySessionRecord) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SlateElevated)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(EmeraldFocus)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = session.subject,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = session.mode,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Schedule,
+                contentDescription = null,
+                tint = IndigoBright,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "${session.minutes}m",
+                style = MaterialTheme.typography.titleSmall,
+                color = IndigoBright,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickLogSessionDialog(
+    dateKey: String,
+    onConfirm: (minutes: Int, subject: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val presets = listOf(15, 25, 45, 60, 90)
+    val subjectPresets = listOf("Physics", "Chemistry", "Maths", "CS / IP", "Revision")
+    var selectedMinutes by remember { mutableIntStateOf(25) }
+    var customMinutesText by remember { mutableStateOf("25") }
+    var subjectText by remember { mutableStateOf("Physics") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SlateSurface,
+        titleContentColor = TextPrimary,
+        textContentColor = TextPrimary,
+        title = { Text("Quick-Log Study Session") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Logging for ${formatReadableDate(dateKey)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+
+                Text(
+                    text = "Duration (minutes)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presets.forEach { mins ->
+                        val active = selectedMinutes == mins && customMinutesText == mins.toString()
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) IndigoPrimary else SlateElevated)
+                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    selectedMinutes = mins
+                                    customMinutesText = mins.toString()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "${mins}m",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (active) TextPrimary else TextSecondary
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = customMinutesText,
+                    onValueChange = { input ->
+                        val digits = input.filter { it.isDigit() }.take(3)
+                        customMinutesText = digits
+                        selectedMinutes = digits.toIntOrNull()?.coerceIn(1, 360) ?: 0
+                    },
+                    label = { Text("Custom minutes") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = ObsidianBg,
+                        unfocusedContainerColor = ObsidianBg,
+                        focusedBorderColor = IndigoPrimary,
+                        unfocusedBorderColor = SlateBorder,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
+                    )
+                )
+
+                Text(
+                    text = "Subject Tag",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    subjectPresets.forEach { tag ->
+                        val active = subjectText.equals(tag, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) IndigoPrimary else SlateElevated)
+                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(10.dp))
+                                .clickable { subjectText = tag }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) TextPrimary else TextSecondary
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = subjectText,
+                    onValueChange = { subjectText = it.take(48) },
+                    label = { Text("Subject") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = ObsidianBg,
+                        unfocusedContainerColor = ObsidianBg,
+                        focusedBorderColor = IndigoPrimary,
+                        unfocusedBorderColor = SlateBorder,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val mins = customMinutesText.toIntOrNull()?.coerceIn(1, 360) ?: selectedMinutes
+                    if (mins > 0) {
+                        onConfirm(mins, subjectText.ifBlank { "General" })
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+            ) {
+                Text("Save Session")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+private fun heatmapColorForMinutes(minutes: Int): Color = when {
+    minutes <= 0 -> SlateElevated
+    minutes < 25 -> IndigoDim.copy(alpha = 0.65f)
+    minutes < 60 -> IndigoPrimary.copy(alpha = 0.65f)
+    minutes < 120 -> IndigoPrimary
+    else -> IndigoBright
+}
+
+private fun build12WeekColumns(): List<List<String?>> {
+    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val today = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    // Find Monday of 11 weeks ago (total 12 weeks including current week)
+    val start = (today.clone() as Calendar).apply {
+        firstDayOfWeek = Calendar.MONDAY
+        val dow = get(Calendar.DAY_OF_WEEK)
+        val offsetToMonday = if (dow == Calendar.SUNDAY) 6 else dow - Calendar.MONDAY
+        add(Calendar.DAY_OF_YEAR, -offsetToMonday)
+        add(Calendar.WEEK_OF_YEAR, -11)
+    }
+
+    val columns = mutableListOf<List<String?>>()
+    val cursor = start.clone() as Calendar
+    for (week in 0 until 12) {
+        val col = mutableListOf<String?>()
+        for (day in 0 until 7) {
+            if (cursor.after(today)) {
+                col.add(null)
+            } else {
+                col.add(fmt.format(cursor.time))
+            }
+            cursor.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        columns.add(col)
+    }
+    return columns
+}
+
+private fun buildMonthGridCells(year: Int, month: Int): List<Pair<Int, String>?> {
+    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.YEAR, year)
+        set(Calendar.MONTH, month)
+        set(Calendar.DAY_OF_MONTH, 1)
+    }
+    val dow = cal.get(Calendar.DAY_OF_WEEK)
+    val leadingBlanks = if (dow == Calendar.SUNDAY) 6 else dow - Calendar.MONDAY
+    val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+    val list = mutableListOf<Pair<Int, String>?>()
+    repeat(leadingBlanks) { list.add(null) }
+    for (d in 1..daysInMonth) {
+        cal.set(Calendar.DAY_OF_MONTH, d)
+        list.add(d to fmt.format(cal.time))
+    }
+    while (list.size % 7 != 0) {
+        list.add(null)
+    }
+    return list
+}
+
+private fun formatReadableDate(dateKey: String): String {
+    if (dateKey == StudyHistoryStore.todayKey()) return "Today · $dateKey"
+    if (dateKey == StudyHistoryStore.yesterdayKey()) return "Yesterday · $dateKey"
+    return try {
+        val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateKey)
+        if (parsed != null) {
+            SimpleDateFormat("EEE, MMM d, yyyy", Locale.US).format(parsed)
+        } else {
+            dateKey
+        }
+    } catch (_: Exception) {
+        dateKey
+    }
+}
+
+private fun formatCompactDuration(minutes: Int): String {
+    if (minutes <= 0) return "0m"
+    val h = minutes / 60
+    val m = minutes % 60
+    return if (h > 0) "${h}h ${m}m" else "${m}m"
+}

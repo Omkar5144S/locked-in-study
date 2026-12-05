@@ -6,7 +6,7 @@ import path from 'node:path';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('v1.6.2.0 Gradle and Compose toolchain invariants', () => {
+test('v1.6.2.1 Gradle and Compose toolchain invariants', () => {
   const rootGradle = read('android-twa/build.gradle');
   const appGradle = read('android-twa/app/build.gradle');
   const manifest = read('android-twa/app/src/main/AndroidManifest.xml');
@@ -18,8 +18,8 @@ test('v1.6.2.0 Gradle and Compose toolchain invariants', () => {
   assert.match(appGradle, /compose true/);
   assert.match(appGradle, /minSdkVersion 26/);
   assert.match(appGradle, /targetSdkVersion 35/);
-  assert.match(appGradle, /versionCode 175/);
-  assert.match(appGradle, /versionName "1\.6\.2\.0"/);
+  assert.match(appGradle, /versionCode 176/);
+  assert.match(appGradle, /versionName "1\.6\.2\.1"/);
   assert.match(appGradle, /minifyEnabled true/);
   assert.match(appGradle, /shrinkResources true/);
   assert.match(appGradle, /androidx\.profileinstaller:profileinstaller/);
@@ -39,7 +39,7 @@ test('v1.6.2.0 Gradle and Compose toolchain invariants', () => {
   assert.match(manifest, /androidx\.core\.content\.FileProvider/);
 });
 
-test('v1.6.2.0 Native Compose theme, 3-anchor bar, 4-tab nav, Home Focus & Arluna', () => {
+test('v1.6.2.1 Native Compose theme, 3-anchor bar, 4-tab nav, Home Focus & Arluna', () => {
   const colorKt = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/theme/Color.kt');
   const topBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInTopBar.kt');
   const navBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInDestinations.kt');

@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.FocusMonitorService
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -120,11 +121,32 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshAccessibilityStatus() {
-        val a11yEnabled = FocusAccessibilityService.isServiceEnabled(getApplication())
+        val ctx = getApplication<Application>()
+        val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
+        val strictPref = (prefs.getBoolean(KEY_STRICT_MODE, false) || FocusConfigStore.isStrictFocusMode(ctx)) && a11yEnabled
         _uiState.update { state ->
             state.copy(
                 accessibilityEnabled = a11yEnabled,
-                strictModeEnabled = if (!a11yEnabled) false else state.strictModeEnabled
+                strictModeEnabled = if (!a11yEnabled) false else strictPref
+            )
+        }
+    }
+
+    fun refreshFromPrefs() {
+        val ctx = getApplication<Application>()
+        val today = todayString()
+        val dailyMap = StudyHistoryStore.getDailyMinutesMap(ctx)
+        val todayMins = dailyMap[today] ?: prefs.getInt(KEY_TODAY_MINUTES, 0)
+        val streak = StudyHistoryStore.computeCurrentStreak(dailyMap, today)
+            .coerceAtLeast(prefs.getInt(KEY_STREAK_DAYS, 0))
+        val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
+        val strictPref = (prefs.getBoolean(KEY_STRICT_MODE, false) || FocusConfigStore.isStrictFocusMode(ctx)) && a11yEnabled
+        _uiState.update { state ->
+            state.copy(
+                todayFocusMinutes = todayMins,
+                streakDays = streak,
+                accessibilityEnabled = a11yEnabled,
+                strictModeEnabled = strictPref
             )
         }
     }
@@ -181,6 +203,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             return false // Caller should prompt/open Accessibility Settings
         }
         prefs.edit().putBoolean(KEY_STRICT_MODE, enabled).apply()
+        FocusConfigStore.setStrictFocusMode(ctx, enabled)
         FocusConfigStore.setBlockShorts(ctx, enabled)
         FocusConfigStore.setYoutubeStudyOnly(ctx, enabled)
         _uiState.update {
@@ -304,23 +327,13 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun recordCompletedFocusMinutes(minutes: Int) {
         if (minutes <= 0) return
-        val today = todayString()
-        val savedDate = prefs.getString(KEY_TODAY_DATE, "") ?: ""
-        val currentTodayMins = if (savedDate == today) prefs.getInt(KEY_TODAY_MINUTES, 0) else 0
-        val newTodayMins = currentTodayMins + minutes
-
-        val lastStreakDate = prefs.getString(KEY_LAST_STREAK_DATE, "") ?: ""
-        var streak = prefs.getInt(KEY_STREAK_DAYS, 0)
-        if (lastStreakDate != today) {
-            streak = if (lastStreakDate == yesterdayString()) streak + 1 else 1
-        }
-
-        prefs.edit()
-            .putString(KEY_TODAY_DATE, today)
-            .putInt(KEY_TODAY_MINUTES, newTodayMins)
-            .putString(KEY_LAST_STREAK_DATE, today)
-            .putInt(KEY_STREAK_DAYS, streak)
-            .apply()
+        val state = _uiState.value
+        val (newTodayMins, streak) = StudyHistoryStore.recordSession(
+            ctx = getApplication(),
+            minutes = minutes,
+            subject = state.subjectTag,
+            mode = state.mode.label
+        )
 
         _uiState.update {
             it.copy(

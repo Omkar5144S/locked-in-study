@@ -1,0 +1,227 @@
+package app.omkar.lockedin.nativeui.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+data class StudySessionRecord(
+    val id: String,
+    val dateKey: String,
+    val minutes: Int,
+    val subject: String,
+    val mode: String,
+    val timestampMs: Long
+)
+
+data class DayStudySummary(
+    val dateKey: String,
+    val totalMinutes: Int,
+    val sessions: List<StudySessionRecord>,
+    val subjectMinutes: Map<String, Int>
+)
+
+/**
+ * Persists daily focus minutes, session logs, and streak calculations in SharedPreferences
+ * so FocusViewModel and CalendarViewModel stay synchronized.
+ */
+object StudyHistoryStore {
+    const val PREFS_NAME = "lockedin_native_prefs"
+    const val KEY_STREAK_DAYS = "streak_days"
+    const val KEY_LAST_STREAK_DATE = "last_streak_date"
+    const val KEY_TODAY_MINUTES = "today_focus_minutes"
+    const val KEY_TODAY_DATE = "today_date"
+    private const val KEY_DAILY_MINUTES_JSON = "daily_focus_minutes_json"
+    private const val KEY_SESSIONS_JSON = "study_sessions_json"
+
+    private fun prefs(ctx: Context): SharedPreferences =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    fun yesterdayKey(): String {
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+    }
+
+    fun getDailyMinutesMap(ctx: Context): Map<String, Int> {
+        val raw = prefs(ctx).getString(KEY_DAILY_MINUTES_JSON, null)
+        val map = mutableMapOf<String, Int>()
+        if (!raw.isNullOrBlank()) {
+            try {
+                val obj = JSONObject(raw)
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val mins = obj.optInt(key, 0)
+                    if (mins > 0) map[key] = mins
+                }
+            } catch (_: Exception) {
+            }
+        }
+        // Ensure today's scalar preference is reflected if present
+        val p = prefs(ctx)
+        val today = todayKey()
+        if (p.getString(KEY_TODAY_DATE, "") == today) {
+            val todayMins = p.getInt(KEY_TODAY_MINUTES, 0)
+            if (todayMins > (map[today] ?: 0)) {
+                map[today] = todayMins
+            }
+        }
+        return map
+    }
+
+    fun getSessionsForDate(ctx: Context, dateKey: String): List<StudySessionRecord> {
+        val raw = prefs(ctx).getString(KEY_SESSIONS_JSON, null) ?: return emptyList()
+        return try {
+            val root = JSONObject(raw)
+            val arr = root.optJSONArray(dateKey) ?: return emptyList()
+            val list = mutableListOf<StudySessionRecord>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                val mins = item.optInt("minutes", 0)
+                if (mins <= 0) continue
+                list.add(
+                    StudySessionRecord(
+                        id = item.optString("id", "$dateKey-$i"),
+                        dateKey = dateKey,
+                        minutes = mins,
+                        subject = item.optString("subject", "").ifBlank { "General" },
+                        mode = item.optString("mode", "Focus"),
+                        timestampMs = item.optLong("timestampMs", 0L)
+                    )
+                )
+            }
+            list.sortedByDescending { it.timestampMs }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun getDaySummary(ctx: Context, dateKey: String): DayStudySummary {
+        val sessions = getSessionsForDate(ctx, dateKey)
+        val dailyMap = getDailyMinutesMap(ctx)
+        val sessionTotal = sessions.sumOf { it.minutes }
+        val total = maxOf(dailyMap[dateKey] ?: 0, sessionTotal)
+        val subjectMap = linkedMapOf<String, Int>()
+        for (s in sessions) {
+            subjectMap[s.subject] = (subjectMap[s.subject] ?: 0) + s.minutes
+        }
+        if (total > sessionTotal) {
+            val remainder = total - sessionTotal
+            subjectMap["Focus"] = (subjectMap["Focus"] ?: 0) + remainder
+        }
+        return DayStudySummary(
+            dateKey = dateKey,
+            totalMinutes = total,
+            sessions = sessions,
+            subjectMinutes = subjectMap
+        )
+    }
+
+    fun recordSession(
+        ctx: Context,
+        dateKey: String = todayKey(),
+        minutes: Int,
+        subject: String,
+        mode: String
+    ): Pair<Int, Int> {
+        if (minutes <= 0) {
+            val p = prefs(ctx)
+            return Pair(p.getInt(KEY_TODAY_MINUTES, 0), p.getInt(KEY_STREAK_DAYS, 0))
+        }
+        val p = prefs(ctx)
+        val today = todayKey()
+        val cleanSubject = subject.trim().ifBlank { "General" }.take(48)
+
+        // 1. Update daily minutes map
+        val dailyMap = getDailyMinutesMap(ctx).toMutableMap()
+        val updatedDayMins = (dailyMap[dateKey] ?: 0) + minutes
+        dailyMap[dateKey] = updatedDayMins
+        val dailyObj = JSONObject()
+        for ((k, v) in dailyMap) {
+            dailyObj.put(k, v)
+        }
+
+        // 2. Append session record
+        val sessionsRoot = try {
+            val raw = p.getString(KEY_SESSIONS_JSON, null)
+            if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw)
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        val dayArr = sessionsRoot.optJSONArray(dateKey) ?: JSONArray()
+        val nowMs = System.currentTimeMillis()
+        val entry = JSONObject().apply {
+            put("id", "${dateKey}_${nowMs}_${dayArr.length()}")
+            put("minutes", minutes)
+            put("subject", cleanSubject)
+            put("mode", mode)
+            put("timestampMs", nowMs)
+        }
+        dayArr.put(entry)
+        sessionsRoot.put(dateKey, dayArr)
+
+        // 3. Recalculate streak & today's minutes
+        val todayMins = dailyMap[today] ?: 0
+        val streak = computeCurrentStreak(dailyMap, today)
+
+        p.edit()
+            .putString(KEY_DAILY_MINUTES_JSON, dailyObj.toString())
+            .putString(KEY_SESSIONS_JSON, sessionsRoot.toString())
+            .putString(KEY_TODAY_DATE, today)
+            .putInt(KEY_TODAY_MINUTES, todayMins)
+            .putString(KEY_LAST_STREAK_DATE, if (todayMins > 0) today else p.getString(KEY_LAST_STREAK_DATE, ""))
+            .putInt(KEY_STREAK_DAYS, streak)
+            .apply()
+
+        return Pair(todayMins, streak)
+    }
+
+    fun computeCurrentStreak(dailyMap: Map<String, Int>, today: String = todayKey()): Int {
+        val cal = Calendar.getInstance()
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        // If today has focus minutes, start counting from today; otherwise start from yesterday
+        if ((dailyMap[today] ?: 0) <= 0) {
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+        }
+        var streak = 0
+        while (true) {
+            val key = fmt.format(cal.time)
+            if ((dailyMap[key] ?: 0) > 0) {
+                streak++
+                cal.add(Calendar.DAY_OF_YEAR, -1)
+            } else {
+                break
+            }
+        }
+        return streak
+    }
+
+    fun computeLongestStreak(dailyMap: Map<String, Int>): Int {
+        val activeDates = dailyMap.filterValues { it > 0 }.keys.sorted()
+        if (activeDates.isEmpty()) return 0
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        var longest = 1
+        var current = 1
+        for (i in 1 until activeDates.size) {
+            val prev = fmt.parse(activeDates[i - 1])
+            val curr = fmt.parse(activeDates[i])
+            if (prev != null && curr != null) {
+                val diffDays = ((curr.time - prev.time) / (24L * 60L * 60L * 1000L)).toInt()
+                if (diffDays == 1) {
+                    current++
+                    if (current > longest) longest = current
+                } else if (diffDays > 1) {
+                    current = 1
+                }
+            }
+        }
+        return longest
+    }
+}

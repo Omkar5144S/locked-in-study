@@ -85,19 +85,31 @@ public class FocusAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (FocusConfigStore.isSnoozed(this)) return;
+        if (event == null || event.getPackageName() == null) return;
+
+        String pkg = event.getPackageName().toString().trim();
+        if (pkg.isEmpty()) return;
+
+        long now = System.currentTimeMillis();
+        if (FocusConfigStore.shouldBlockPackageImmediately(this, pkg)) {
+            removeYouTubeOverlay();
+            if (now - lastOverlayMs >= 1500L) {
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                launchBlockedAppOverlay(now, pkg);
+            }
+            return;
+        }
+
         if (!FocusConfigStore.isFocusing(this)) {
             shortsScreenWasOpen = false;
             removeYouTubeOverlay();
             return;
         }
-        if (FocusConfigStore.isSnoozed(this)) return;
-        if (event == null || event.getPackageName() == null) return;
 
-        long now = System.currentTimeMillis();
         if (now - lastScanMs < SCAN_DEBOUNCE_MS) return;
         lastScanMs = now;
 
-        String pkg = event.getPackageName().toString().trim();
         if (!YOUTUBE_PACKAGES.contains(pkg)) removeYouTubeOverlay();
         AccessibilityNodeInfo root = null;
         try {
@@ -509,6 +521,30 @@ public class FocusAccessibilityService extends AccessibilityService {
                     null
             );
         }
+    }
+
+    private void launchBlockedAppOverlay(long now, String pkg) {
+        if (now - lastOverlayMs < 1500L) return;
+        lastOverlayMs = now;
+        String appLabel = pkg;
+        try {
+            CharSequence label = getPackageManager().getApplicationLabel(
+                    getPackageManager().getApplicationInfo(pkg, 0));
+            if (label != null && label.length() > 0) {
+                appLabel = label.toString();
+            }
+        } catch (Exception ignored) {}
+
+        Intent i = new Intent(this, FocusOverlayActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        i.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_PKG, pkg);
+        i.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_LABEL, appLabel);
+        i.putExtra(FocusOverlayActivity.EXTRA_SHIELD_TITLE, "⏸️ " + appLabel + " is Blocked");
+        i.putExtra(FocusOverlayActivity.EXTRA_SHIELD_BODY,
+                FocusConfigStore.isFocusing(this)
+                        ? "Your LOCKED-IN focus session is active. Stay locked in on your study goal!"
+                        : appLabel + " is on your LOCKED-IN blocklist. Unblock it in the Usage tab if you need access.");
+        startActivity(i);
     }
 
     private void launchShieldOverlay(long now, String title, String body, String ytChannel) {

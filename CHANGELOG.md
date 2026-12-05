@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.2.1 — Milestone 2: Native Phone Usage, App Blocker & Study Calendar (2026-12-05)
+
+- **Native Phone Usage & App Blocker (`nativeui/ui/usage/UsageScreen.kt`, `UsageViewModel.kt`)**: Replaced `UsagePlaceholderScreen` with a full Jetpack Compose screen wired to `UsageStatsCalculator` for today's total screen time, productive vs. distracting breakdown, and a sorted list of installed apps with real Android launcher icons (`PackageManager.getApplicationIcon`), usage duration bars, daily time limits, and per-app block toggles. Added Obsidian/Indigo permission cards opening `Settings.ACTION_USAGE_ACCESS_SETTINGS` / `Settings.ACTION_ACCESSIBILITY_SETTINGS` with `ON_RESUME` auto-refresh.
+- **Immediate App Shielding (`FocusConfigStore.java`, `FocusAccessibilityService.java`)**: Wired per-app block toggles and **Strict Focus Mode** blocklists directly into `FocusConfigStore` and `FocusAccessibilityService.onAccessibilityEvent` so blocked apps trigger `FocusOverlayActivity` immediately.
+- **Native Study Calendar & Streak Heatmap (`nativeui/ui/calendar/CalendarScreen.kt`, `CalendarViewModel.kt`, `StudyHistoryStore.kt`)**: Replaced `CalendarPlaceholderScreen` with an interactive 12-week & monthly GitHub-style Obsidian-Indigo Study Heatmap synced with `FocusViewModel` completions in `SharedPreferences`, a selected-day detail card (total minutes, completed sessions, subject tags), and a Quick-Log manual session entry dialog that updates the heatmap and streak counter immediately.
+- **Navigation & Version Alignment**: Wired `UsageScreen` and `CalendarScreen` into `NativeMainActivity.kt` while keeping `RoomsPlaceholderScreen` and the Settings **"Legacy Web View (Fallback)"** toggle intact; bumped release to `v1.6.2.1` (`versionCode 176`).
+
+### Post-Release Continuous Improvement
+- Verify `UsageScreen` launcher icon rendering, `ON_RESUME` permission auto-refresh, and immediate `FocusAccessibilityService` overlay triggering on physical devices (`iQOO 15` / `Vivo Y33s`) (Device-Verification Needed).
+- Replace `RoomsPlaceholderScreen` with native WebRTC + Firestore Study Rooms in Milestone 3 (Code-Verifiable).
+- Add automated JUnit tests for `StudyHistoryStore` streak continuity and `CalendarViewModel` 12-week heatmap aggregation (Code-Verifiable).
+
 ## v1.6.2.0 — Milestone 1: Pure Native Kotlin + Jetpack Compose Foundation & Home Focus Screen (2026-12-05)
 
 - **Kotlin + Jetpack Compose Foundation (`android-twa/`)**: Enabled Kotlin Android (`2.0.21`), Jetpack Compose BOM (`2024.12.01`), Material 3, Navigation Compose, Lifecycle ViewModel Compose, Coroutines Android, and `profileinstaller` (`1.4.1`) targeting Android 15 (`compileSdk 35`, `targetSdk 35`, `minSdk 26`, `versionCode 175`, `versionName "1.6.2.0"`), with R8 `minifyEnabled true` and `shrinkResources true` preserved for release builds.
