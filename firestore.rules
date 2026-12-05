@@ -292,7 +292,7 @@ service cloud.firestore {
       let allowedFields = [
         'roomId', 'roomCode', 'title', 'name', 'sector', 'hostUid', 'hostId',
         'createdAt', 'lastPing', 'updatedAt', 'activeCount',
-        'participantCount', 'maxCapacity', 'timerState', 'isPrivate', 'passcode', 'passcodeHash',
+        'participantCount', 'maxCapacity', 'timerState', 'isPrivate', 'isActive', 'passcode', 'passcodeHash',
         'visibility'
       ];
 
@@ -314,6 +314,7 @@ service cloud.firestore {
         (!('participantCount' in data) || (data.participantCount is number && data.participantCount >= 0 && data.participantCount <= 100)) &&
         (!('timerState' in data) || isValidTimerState(data.timerState)) &&
         (!('isPrivate' in data) || data.isPrivate is bool) &&
+        (!('isActive' in data) || data.isActive is bool) &&
         (!('passcode' in data) || (data.passcode is string && data.passcode.size() <= 50)) &&
         (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 64)) &&
         (!('visibility' in data) || (data.visibility in ['public', 'private']));
@@ -324,7 +325,8 @@ service cloud.firestore {
       let allowedFields = [
         'peerId', 'callSign', 'displayName', 'userId', 'cameraMode',
         'joinedAt', 'lastSeen', 'lastHeartbeat', 'nowPlaying', 'isVerified',
-        'status', 'isHandRaised', 'shameReason', 'timerRemaining'
+        'status', 'isHandRaised', 'shameReason', 'timerRemaining', 'initials',
+        'lastHeartbeatAt', 'micEnabled', 'camEnabled', 'timerShared', 'studyIntent'
       ];
 
       return data.keys().hasOnly(allowedFields) &&
@@ -336,8 +338,14 @@ service cloud.firestore {
         (data.joinedAt is timestamp || data.joinedAt is number) &&
         (data.lastSeen is timestamp || data.lastSeen is number) &&
         (!('lastHeartbeat' in data) || (data.lastHeartbeat is timestamp || data.lastHeartbeat is number)) &&
+        (!('lastHeartbeatAt' in data) || data.lastHeartbeatAt is number) &&
         (!('nowPlaying' in data) || (data.nowPlaying is string && data.nowPlaying.size() <= 80)) &&
         (!('isVerified' in data) || data.isVerified is bool) &&
+        (!('initials' in data) || (data.initials is string && data.initials.size() <= 2)) &&
+        (!('micEnabled' in data) || data.micEnabled is bool) &&
+        (!('camEnabled' in data) || data.camEnabled is bool) &&
+        (!('timerShared' in data) || data.timerShared is bool) &&
+        (!('studyIntent' in data) || (data.studyIntent is string && data.studyIntent.size() <= 32)) &&
         (!('status' in data) || (data.status is string && data.status.size() >= 1 && data.status.size() <= 30)) &&
         (!('isHandRaised' in data) || data.isHandRaised is bool) &&
         (!('shameReason' in data) || (data.shameReason is string && data.shameReason.size() <= 200)) &&
@@ -363,6 +371,22 @@ service cloud.firestore {
         (!('answer' in data) || isValidSdp(data.answer)) &&
         (data.createdAt is timestamp || data.createdAt is number) &&
         (!('answeredAt' in data) || data.answeredAt is timestamp || data.answeredAt is number);
+    }
+
+    function isValidNativeRoomSignal(data) {
+      return data.keys().hasOnly(['fromUid', 'toUid', 'offerSdp', 'answerSdp',
+          'offerIceCandidates', 'answerIceCandidates', 'updatedAtMs']) &&
+        data.fromUid is string && data.toUid is string &&
+        ((!('offerSdp' in data)) || (data.offerSdp is string && data.offerSdp.size() <= 65536)) &&
+        ((!('answerSdp' in data)) || (data.answerSdp is string && data.answerSdp.size() <= 65536)) &&
+        ((!('offerIceCandidates' in data)) || (data.offerIceCandidates is list && data.offerIceCandidates.size() <= 100)) &&
+        ((!('answerIceCandidates' in data)) || (data.answerIceCandidates is list && data.answerIceCandidates.size() <= 100)) &&
+        data.updatedAtMs is number;
+    }
+
+    function isRoomParticipant(roomId, peerId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(peerId)) &&
+        get(/databases/$(database)/documents/rooms/$(roomId)/participants/$(peerId)).data.userId == request.auth.uid;
     }
 
     // Validator for ICE candidates
@@ -587,22 +611,21 @@ service cloud.firestore {
 
       // 2b. Subcollection: Deterministic Peer-Pair WebRTC signaling ({smallerId}_{largerId})
       match /connections/{connectionId} {
-        allow read: if isAuthenticated();
+        allow read: if isAuthenticated() &&
+          (isRoomParticipant(roomId, resource.data.fromUid) || isRoomParticipant(roomId, resource.data.toUid));
 
         // Either participant in the peer pair can initiate signaling
-        allow create: if isAuthenticated() &&
-          isValidConnection(request.resource.data) &&
-          (request.resource.data.callerId == request.auth.uid || request.resource.data.calleeId == request.auth.uid);
+        allow create: if isAuthenticated() && isValidNativeRoomSignal(request.resource.data) &&
+          isRoomParticipant(roomId, request.resource.data.fromUid);
 
         // Callee writing answer or caller updating session; immutable peer IDs and timestamp
-        allow update: if isAuthenticated() &&
-          isValidConnection(request.resource.data) &&
-          areImmutableFieldsUnchanged(['createdAt', 'callerId', 'calleeId']) &&
-          (resource.data.callerId == request.auth.uid || resource.data.calleeId == request.auth.uid);
+        allow update: if isAuthenticated() && isValidNativeRoomSignal(request.resource.data) &&
+          areImmutableFieldsUnchanged(['fromUid', 'toUid']) &&
+          (isRoomParticipant(roomId, resource.data.fromUid) || isRoomParticipant(roomId, resource.data.toUid));
 
         // Participants or admin can clean up closed connections
-        allow delete: if isAuthenticated() &&
-          (request.auth.uid == resource.data.callerId || request.auth.uid == resource.data.calleeId || isAdmin());
+        allow delete: if isAuthenticated() && (isRoomParticipant(roomId, resource.data.fromUid) ||
+          isRoomParticipant(roomId, resource.data.toUid) || isAdmin());
 
         // ICE candidate exchange subcollections
         match /callerCandidates/{candidateId} {

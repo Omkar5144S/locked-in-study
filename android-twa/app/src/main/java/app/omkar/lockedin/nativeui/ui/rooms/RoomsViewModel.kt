@@ -168,13 +168,19 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val state = _uiState.value
         viewModelScope.launch {
             _uiState.update { it.copy(isEnteringRoom = true, statusBanner = null) }
-            val room = repository.joinRoomByCode(
-                rawCode = clean,
-                displayName = state.studentName,
-                initials = state.studentInitials,
-                subject = state.studentSubject
-            )
-            enterRoom(room)
+            try {
+                val room = repository.joinRoomByCode(
+                    rawCode = clean,
+                    displayName = state.studentName,
+                    initials = state.studentInitials,
+                    subject = state.studentSubject
+                )
+                enterRoom(room)
+            } catch (error: IllegalArgumentException) {
+                _uiState.update { it.copy(isEnteringRoom = false, statusBanner = error.message) }
+            } catch (error: IllegalStateException) {
+                _uiState.update { it.copy(isEnteringRoom = false, statusBanner = error.message ?: "Unable to authenticate with Firebase.") }
+            }
         }
     }
 
@@ -182,13 +188,19 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val state = _uiState.value
         viewModelScope.launch {
             _uiState.update { it.copy(isEnteringRoom = true, statusBanner = null) }
-            val joined = repository.joinPublicRoom(
-                room = room,
-                displayName = state.studentName,
-                initials = state.studentInitials,
-                subject = state.studentSubject
-            )
-            enterRoom(joined)
+            try {
+                val joined = repository.joinPublicRoom(
+                    room = room,
+                    displayName = state.studentName,
+                    initials = state.studentInitials,
+                    subject = state.studentSubject
+                )
+                enterRoom(joined)
+            } catch (error: IllegalArgumentException) {
+                _uiState.update { it.copy(isEnteringRoom = false, statusBanner = error.message) }
+            } catch (error: IllegalStateException) {
+                _uiState.update { it.copy(isEnteringRoom = false, statusBanner = error.message ?: "Unable to authenticate with Firebase.") }
+            }
         }
     }
 

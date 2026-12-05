@@ -30,6 +30,7 @@ data class StudyRoom(
     val timerEndAtMs: Long = 0L,
     val isRunning: Boolean = false,
     val updatedAtMs: Long = 0L,
+    val isActive: Boolean = true,
     val isOfflineFallback: Boolean = false
 )
 
@@ -79,6 +80,7 @@ class FirebaseRoomsRepository(context: Context) {
         private const val FUTURE_HEARTBEAT_TOLERANCE_MS = 5 * 60_000L
         private const val EMPTY_ROOM_PRUNE_MS = 5 * 60_000L
         private const val MAIN_ROOM_ID = "MAIN-STUDY-HALL"
+        private val PINNED_PUBLIC_ROOMS = setOf(MAIN_ROOM_ID, "JEE-ASPIRANTS", "NEET-GRIND", "NIGHT-OWLS")
         private val RANDOM = SecureRandom()
 
         val PUBLIC_ROOMS_FIRESTORE_RULES: String = """
@@ -148,6 +150,14 @@ class FirebaseRoomsRepository(context: Context) {
 
         fun shouldPruneEmptyRoom(roomId: String, activeCount: Int, lastActivityAtMs: Long, nowMs: Long): Boolean =
             roomId != MAIN_ROOM_ID && activeCount == 0 && nowMs - lastActivityAtMs >= EMPTY_ROOM_PRUNE_MS
+
+        fun noActiveRoomMessage(code: String) =
+            "No active room found for code $code. Check the code or create a new room."
+
+        fun mayInitializeMissingRoom(code: String): Boolean = normalizeRoomCode(code) in PINNED_PUBLIC_ROOMS
+
+        fun roomCanBeJoined(isActive: Boolean, isPinnedPublicHall: Boolean, activeParticipants: Int): Boolean =
+            isActive && (isPinnedPublicHall || activeParticipants > 0)
     }
 
     private val appContext = context.applicationContext
@@ -189,13 +199,10 @@ class FirebaseRoomsRepository(context: Context) {
     private fun resolveAuthOrGuest(): Pair<String?, String> {
         PresenceAuth.configure(appContext, WEB_API_KEY)
         val token = PresenceAuth.getIdToken(appContext)
+            ?: throw IllegalStateException("Firebase anonymous sign-in failed: ${PresenceAuth.getLastError()}")
         val uid = PresenceAuth.getUid(appContext)
-        if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
-            return token to uid
-        }
-        // Fallback to unauthenticated Firestore REST with a persistent guest UID
-        val guestUid = PresenceAuth.getOrCreateGuestUid(appContext)
-        return null to guestUid
+        check(uid.isNotBlank()) { "Firebase anonymous sign-in returned no localId" }
+        return token to uid
     }
 
     fun getSelfPeerId(): String {
@@ -374,7 +381,11 @@ class FirebaseRoomsRepository(context: Context) {
 
         if (found != null) {
             val canonicalId = normalizeRoomCode(found.id)
-            val parentOk = ensureParentRoom(canonicalId, uid, found.name, found.subject)
+            val activeParticipants = countActiveParticipants(canonicalId, token).first
+            val pinned = canonicalId in PINNED_PUBLIC_ROOMS
+            val active = roomCanBeJoined(found.isActive, pinned, activeParticipants)
+            if (!active) throw IllegalArgumentException(noActiveRoomMessage(cleanCode))
+            val parentOk = true // A successful room lookup is authoritative; joins never initialize a parent.
             val participantOk = parentOk && writeParticipant(
                 canonicalId,
                 peerId,
@@ -388,33 +399,14 @@ class FirebaseRoomsRepository(context: Context) {
             return@withContext found.copy(id = canonicalId, code = canonicalId, isOfflineFallback = !participantOk)
         }
 
-        // Create the missing parent before the participant subcollection. Firestore may
-        // otherwise accept the nested write but listDocuments can still be misleading.
-        val parentOk = ensureParentRoom(cleanCode, uid, "Study Room $cleanCode", subject.ifBlank { "General" })
-        val participantOk = parentOk && writeParticipant(cleanCode, peerId, uid, displayName, initials,
-            subject.ifBlank { "General" }, "LOCKED_IN", token)
-        if (participantOk) {
-            val created = StudyRoom(cleanCode, cleanCode, "Study Room $cleanCode", subject.ifBlank { "General" },
-                false, uid, 1, isOfflineFallback = false)
-            localRoomsCache[cleanCode] = created
-            return@withContext created
+        if (mayInitializeMissingRoom(cleanCode)) {
+            val pinnedRoom = StudyRoom(cleanCode, cleanCode, cleanCode.replace('-', ' '), "All Subjects",
+                false, uid, 0)
+            if (ensureParentRoom(cleanCode, uid, pinnedRoom.name, pinnedRoom.subject) &&
+                writeParticipant(cleanCode, peerId, uid, displayName, initials, subject.ifBlank { "General" }, "LOCKED_IN", token)
+            ) return@withContext pinnedRoom.copy(activeCount = 1)
         }
-
-        // Explicit offline fallback retains the exact Firestore failure in diagnostics.
-        val localRoom = localRoomsCache[cleanCode] ?: StudyRoom(
-            id = cleanCode,
-            code = cleanCode,
-            name = "Study Room $cleanCode",
-            subject = subject.ifBlank { "General" },
-            isPrivate = false,
-            hostUid = uid,
-            activeCount = 1,
-            timerDurationSec = 25 * 60,
-            isRunning = false,
-            isOfflineFallback = true
-        )
-        localRoomsCache[cleanCode] = localRoom
-        localRoom
+        throw IllegalArgumentException(noActiveRoomMessage(cleanCode))
     }
 
     suspend fun joinPublicRoom(
@@ -426,8 +418,13 @@ class FirebaseRoomsRepository(context: Context) {
         val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
         val canonicalRoomId = normalizeRoomCode(room.id)
-        val parentOk = ensureParentRoom(canonicalRoomId, uid, room.name, room.subject)
-        val ok = parentOk && writeParticipant(
+        val lookedUp = request("GET", "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}", null, token)
+        val found = lookedUp?.let { parseRoomDoc(it) }
+        val activeParticipants = countActiveParticipants(canonicalRoomId, token).first
+        if (found == null || !roomCanBeJoined(found.isActive, mayInitializeMissingRoom(canonicalRoomId), activeParticipants)) {
+            throw IllegalArgumentException(noActiveRoomMessage(canonicalRoomId))
+        }
+        val ok = writeParticipant(
             canonicalRoomId,
             peerId,
             uid,
@@ -808,6 +805,7 @@ class FirebaseRoomsRepository(context: Context) {
             timerEndAtMs = timerEndAt,
             isRunning = isRunning,
             updatedAtMs = updatedAtMs,
+            isActive = readBool(fields, "isActive", true),
             isOfflineFallback = false
         )
     }
@@ -960,9 +958,7 @@ class FirebaseRoomsRepository(context: Context) {
                 requestMethod = method
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
-                if (!token.isNullOrBlank()) {
-                    setRequestProperty("Authorization", "Bearer $token")
-                }
+                setRequestProperty("Authorization", PresenceAuth.authorizationHeader(token).orEmpty())
                 lastRequestBearerAttached = !token.isNullOrBlank()
                 setRequestProperty("Accept", "application/json")
                 if (body != null) {

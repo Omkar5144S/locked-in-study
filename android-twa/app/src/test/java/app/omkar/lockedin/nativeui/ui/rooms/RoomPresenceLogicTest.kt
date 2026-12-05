@@ -3,7 +3,9 @@ package app.omkar.lockedin.nativeui.ui.rooms
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
+import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.ui.usage.AppUsageItem
 import app.omkar.lockedin.nativeui.ui.usage.AppProductivityCategory
 import app.omkar.lockedin.nativeui.ui.usage.UsageProductivityLogic
@@ -149,5 +151,31 @@ class RoomPresenceLogicTest {
         assertFalse(FirebaseRoomsRepository.shouldPruneEmptyRoom("STUDY-123", 1, now - 600_000L, now))
         assertFalse(FirebaseRoomsRepository.shouldPruneEmptyRoom("STUDY-123", 0, now - 299_999L, now))
         assertTrue(FirebaseRoomsRepository.shouldPruneEmptyRoom("STUDY-123", 0, now - 300_000L, now))
+    }
+
+    @Test
+    fun anonymousSignUpAndRefreshResponsesUseFirebaseLocalIdAndBearerToken() {
+        val now = 1_000L
+        val signedUp = PresenceAuth.parseSessionValues("signup-id-token", "signup-refresh", "firebase-local-uid", "3600", now)!!
+        assertEquals("firebase-local-uid", signedUp.localId)
+        assertEquals("Bearer signup-id-token", PresenceAuth.authorizationHeader(signedUp.idToken))
+        assertEquals(now + 3_600_000L, signedUp.expiresAtMs)
+
+        val refreshed = PresenceAuth.parseSessionValues("refreshed-id-token", "rotated-refresh", "firebase-local-uid", "3600", now)!!
+        assertEquals("firebase-local-uid", refreshed.localId)
+        assertEquals("Bearer refreshed-id-token", PresenceAuth.authorizationHeader(refreshed.idToken))
+        assertNull(PresenceAuth.authorizationHeader(null))
+    }
+
+    @Test
+    fun joinByCodeNeverInitializesMissingNonPinnedRooms() {
+        assertFalse(FirebaseRoomsRepository.mayInitializeMissingRoom("STUDY-404"))
+        assertTrue(FirebaseRoomsRepository.mayInitializeMissingRoom("main-study-hall"))
+        assertFalse(FirebaseRoomsRepository.roomCanBeJoined(true, false, 0))
+        assertTrue(FirebaseRoomsRepository.roomCanBeJoined(true, false, 1))
+        assertTrue(FirebaseRoomsRepository.roomCanBeJoined(true, true, 0))
+        assertFalse(FirebaseRoomsRepository.roomCanBeJoined(false, true, 4))
+        assertEquals("No active room found for code AB12. Check the code or create a new room.",
+            FirebaseRoomsRepository.noActiveRoomMessage("AB12"))
     }
 }

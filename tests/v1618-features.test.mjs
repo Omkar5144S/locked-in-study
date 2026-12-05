@@ -74,14 +74,14 @@ test('v1.6.1.8 Fallback app-icon handling for invalid/unavailable package names'
 });
 
 test('v1.6.1.8 release alignment across web, Android and changelog', () => {
-  assert.equal(pkg.version, '1.6.5.1');
-  assert.match(html, /id="app-version-marker">v1\.6\.5\.1</);
-  assert.match(html, /id="about-version-text">v1\.6\.5\.1 \(APK #188\)</);
+  assert.equal(pkg.version, '1.6.5.2');
+  assert.match(html, /id="app-version-marker">v1\.6\.5\.2</);
+  assert.match(html, /id="about-version-text">v1\.6\.5\.2 \(APK #189\)</);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(mainActivity, /"1\.6\.5\.1"/);
-  assert.match(mainActivity, /\\"versionCode\\":188/);
-  assert.match(buildGradle, /versionCode 188/);
-  assert.match(buildGradle, /versionName "1\.6\.5\.1"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.5\.1/m);
+  assert.match(mainActivity, /"1\.6\.5\.2"/);
+  assert.match(mainActivity, /\\"versionCode\\":189/);
+  assert.match(buildGradle, /versionCode 189/);
+  assert.match(buildGradle, /versionName "1\.6\.5\.2"/);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.5\.2/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

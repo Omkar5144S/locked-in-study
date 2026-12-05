@@ -27,6 +27,41 @@ public final class PresenceAuth {
     private static final String KEY_GUEST_UID = "guest_uid";
     private static volatile String lastError = "";
 
+    public static final class AuthSession {
+        public final String idToken;
+        public final String refreshToken;
+        public final String localId;
+        public final long expiresAtMs;
+
+        AuthSession(String idToken, String refreshToken, String localId, long expiresAtMs) {
+            this.idToken = idToken;
+            this.refreshToken = refreshToken;
+            this.localId = localId;
+            this.expiresAtMs = expiresAtMs;
+        }
+    }
+
+    public static AuthSession parseSession(JSONObject result, long nowMs) {
+        String idToken = result.optString("id_token", result.optString("idToken", ""));
+        String refreshToken = result.optString("refresh_token", result.optString("refreshToken", ""));
+        String uid = result.optString("user_id", result.optString("localId", ""));
+        String expiresIn = result.optString("expires_in", result.optString("expiresIn", "3600"));
+        return parseSessionValues(idToken, refreshToken, uid, expiresIn, nowMs);
+    }
+
+    public static AuthSession parseSessionValues(String idToken, String refreshToken, String uid,
+                                                  String expiresIn, long nowMs) {
+        if (idToken.isEmpty() || uid.isEmpty()) return null;
+        long duration;
+        try { duration = Math.max(300L, Long.parseLong(expiresIn) * 1000L); }
+        catch (Exception ignored) { duration = 3600_000L; }
+        return new AuthSession(idToken, refreshToken, uid, nowMs + duration);
+    }
+
+    public static String authorizationHeader(String token) {
+        return token == null || token.trim().isEmpty() ? null : "Bearer " + token;
+    }
+
     private PresenceAuth() {}
 
     private static SharedPreferences prefs(Context ctx) {
@@ -77,19 +112,16 @@ public final class PresenceAuth {
         }
         if (result == null) return null;
 
-        String newToken = result.optString("idToken", "");
-        String newRefresh = result.optString("refreshToken", "");
-        String uid = result.optString("localId", result.optString("user_id", ""));
-        long expiresIn = parseExpiresIn(result);
-        if (newToken.isEmpty() || uid.isEmpty()) return null;
+        AuthSession session = parseSession(result, now);
+        if (session == null) return null;
 
         p.edit()
-                .putString(KEY_UID, uid)
-                .putString(KEY_ID_TOKEN, newToken)
-                .putString(KEY_REFRESH_TOKEN, newRefresh.isEmpty() ? refresh : newRefresh)
-                .putLong(KEY_EXPIRES_AT, now + expiresIn)
+                .putString(KEY_UID, session.localId)
+                .putString(KEY_ID_TOKEN, session.idToken)
+                .putString(KEY_REFRESH_TOKEN, session.refreshToken.isEmpty() ? refresh : session.refreshToken)
+                .putLong(KEY_EXPIRES_AT, session.expiresAtMs)
                 .apply();
-        return newToken;
+        return session.idToken;
     }
 
     public static String getUid(Context ctx) {

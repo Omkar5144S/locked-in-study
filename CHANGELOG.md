@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.5.2 — Authenticated Firebase Room Join & Phantom-Room Fix (2026-12-05)
+
+- Native rooms now require a persisted Firebase Anonymous Auth session and attach the Firebase bearer token to every Firestore REST request.
+- Join-by-code validates the existing room and active presence; unknown/inactive codes show an inline error instead of creating a room. Only explicit room creation and pinned public halls initialize room documents.
+- Aligned Android/web/package versions at `1.6.5.2` / `versionCode 189`.
+- Added Android auth/session and room-join decision tests plus release alignment coverage.
+
 ## v1.6.5.1 — Native Room Discovery & Signaling Diagnostics (2026-12-05)
 
 - Bumped Android build to `versionCode 188` / `versionName 1.6.5.1` and aligned package, web UI, and native fallbacks.

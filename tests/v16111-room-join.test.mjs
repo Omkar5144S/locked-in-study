@@ -15,7 +15,7 @@ import { isPermissionDeniedError } from '../src/js/room-health.js';
 const root = path.resolve(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('v1.6.5.1 joining an existing non-host room succeeds when the parent room update is denied', async () => {
+test('v1.6.5.2 joining an existing non-host room succeeds when the parent room update is denied', async () => {
   const events = [];
   let enteredStudyRoomView = false;
 
@@ -39,7 +39,7 @@ test('v1.6.5.1 joining an existing non-host room succeeds when the parent room u
   assert.deepEqual(events, ['participant-presence', 'parent-metadata:permission-denied']);
 });
 
-test('v1.6.5.1 parent metadata helper is best-effort and never throws', async () => {
+test('v1.6.5.2 parent metadata helper is best-effort and never throws', async () => {
   const ok = await updateParentRoomMetadataSafely(async () => true);
   assert.deepEqual(ok, { ok: true, error: null });
 
@@ -54,7 +54,7 @@ test('v1.6.5.1 parent metadata helper is best-effort and never throws', async ()
   assert.equal(describeRoomJoinError(thrown.error), 'unavailable');
 });
 
-test('v1.6.5.1 stale participants and held seats never trigger a false 25-seat block', () => {
+test('v1.6.5.2 stale participants and held seats never trigger a false 25-seat block', () => {
   const now = Date.now();
   const fresh = (i) => ({ peerId: `p_${i}`, userId: `u_${i}`, lastSeen: now - 60_000 });
   const stale = (i) => ({ peerId: `s_${i}`, userId: `s_${i}`, lastSeen: now - 11 * 60_000 });
@@ -75,7 +75,7 @@ test('v1.6.5.1 stale participants and held seats never trigger a false 25-seat b
   assert.equal(isRoomAtCapacity({ participants: full }, MAX_ROOM_CAPACITY, 'u_7', now), false);
 });
 
-test('v1.6.5.1 room codes resolve across casing, whitespace and legacy ids', () => {
+test('v1.6.5.2 room codes resolve across casing, whitespace and legacy ids', () => {
   const rooms = [
     { id: 'MAIN-STUDY-HALL', roomId: 'MAIN-STUDY-HALL' },
     { id: 'legacy-doc', roomId: 'Study Room', roomCode: 'study-492' }
@@ -87,7 +87,7 @@ test('v1.6.5.1 room codes resolve across casing, whitespace and legacy ids', () 
   assert.equal(findMatchingRoomByCode(rooms, 'missing-room'), null);
 });
 
-test('v1.6.5.1 join paths use the isolated metadata helper and specific error reasons', () => {
+test('v1.6.5.2 join paths use the isolated metadata helper and specific error reasons', () => {
   const webrtcJs = read('src/js/webrtc-room.js');
   const appJs = read('src/js/app.js');
   const firebaseJs = read('src/js/firebase-config.js');
@@ -100,14 +100,14 @@ test('v1.6.5.1 join paths use the isolated metadata helper and specific error re
   assert.match(firebaseJs, /findMatchingRoomByCode/);
 });
 
-test('v1.6.5.1 room writes stay compatible with the deployed Firestore rules', () => {
+test('v1.6.5.2 room writes stay compatible with the deployed Firestore rules', () => {
   const firebaseJs = read('src/js/firebase-config.js');
   // maxCapacity is client-side only: older deployed rules reject unknown room fields.
   assert.doesNotMatch(firebaseJs, /maxCapacity:/);
   assert.match(firebaseJs, /activeCount: 1,\n\s+participantCount: 1,/);
 });
 
-test('v1.6.5.1 a stuck join can never leave every button silently disabled', () => {
+test('v1.6.5.2 a stuck join can never leave every button silently disabled', () => {
   const appJs = read('src/js/app.js');
   assert.match(appJs, /JOIN_LOCK_TIMEOUT_MS/);
   assert.match(appJs, /Recovering stale room-join lock/);
@@ -117,16 +117,16 @@ test('v1.6.5.1 a stuck join can never leave every button silently disabled', () 
   assert.match(appJs, /unhandledrejection/);
 });
 
-test('v1.6.5.1 web hotfix identity matches Android APK 188', () => {
+test('v1.6.5.2 web hotfix identity matches Android APK 189', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('src/index.html');
   const appJs = read('src/js/app.js');
   const gradle = read('android-twa/app/build.gradle');
 
-  assert.equal(pkg.version, '1.6.5.1');
-  assert.match(html, /id="app-version-marker">v1\.6\.5\.1</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.1';/);
+  assert.equal(pkg.version, '1.6.5.2');
+  assert.match(html, /id="app-version-marker">v1\.6\.5\.2</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.2';/);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(gradle, /versionCode 188/);
-  assert.match(gradle, /versionName "1\.6\.5\.1"/);
+  assert.match(gradle, /versionCode 189/);
+  assert.match(gradle, /versionName "1\.6\.5\.2"/);
 });

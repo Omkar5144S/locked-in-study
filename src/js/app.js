@@ -62,8 +62,8 @@ window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
 
 // v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
-const APP_VERSION = '1.6.5.1';
-const APP_VERSION_CODE = 188;
+const APP_VERSION = '1.6.5.2';
+const APP_VERSION_CODE = 189;
 const UPDATE_SESSION_KEY = 'lockedin_update_checked_session';
 let pendingUpdateInfo = null;
 let manualUpdateRequested = false;
