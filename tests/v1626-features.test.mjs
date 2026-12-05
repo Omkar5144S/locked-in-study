@@ -4,15 +4,15 @@ import fs from 'node:fs';
 
 const read = (p) => fs.readFileSync(p, 'utf8');
 
-test('v1.6.3.0 ByokVault enforces strict per-provider presets and supports Custom OpenAI endpoint', () => {
+test('v1.6.4.0 ByokVault enforces strict per-provider presets and supports Custom OpenAI endpoint', () => {
   const vault = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/ByokVault.kt');
   const client = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/AiRestClient.kt');
   const settings = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
 
-  assert.match(vault, /"gemini-2\.5-flash",\s*"gemini-2\.5-pro",\s*"gemini-2\.0-flash"/);
-  assert.match(vault, /"deepseek\/deepseek-r1",\s*"google\/gemini-2\.5-flash",\s*"anthropic\/claude-sonnet-4"/);
+  assert.match(vault, /"gemini-3\.1-pro-preview",\s*"gemini-3-flash-preview",\s*"gemini-2\.5-pro",\s*"gemini-2\.5-flash"/);
+  assert.match(vault, /"anthropic\/claude-sonnet-4\.6",\s*"google\/gemini-3\.1-pro-preview",\s*"deepseek\/deepseek-reasoner"/);
   assert.match(vault, /"deepseek-chat",\s*"deepseek-reasoner"/);
-  assert.match(vault, /"gpt-4o-mini",\s*"gpt-4o",\s*"o3-mini"/);
+  assert.match(vault, /"gpt-5\.4",\s*"gpt-5\.4-mini",\s*"o3",\s*"gpt-4\.1"/);
   assert.match(vault, /CUSTOM\(/);
   assert.match(vault, /baseUrl:\s*String/);
   assert.match(client, /AiProvider\.CUSTOM/);
@@ -23,7 +23,7 @@ test('v1.6.3.0 ByokVault enforces strict per-provider presets and supports Custo
   assert.match(settings, /Base URL/);
 });
 
-test('v1.6.3.0 EconomyAndPetStore, StudyStoreSheet, and live Themes/Pets invariants', () => {
+test('v1.6.4.0 EconomyAndPetStore, StudyStoreSheet, and live Themes/Pets invariants', () => {
   const store = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/EconomyAndPetStore.kt');
   const sheet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/store/StudyStoreSheet.kt');
   const theme = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/theme/Theme.kt');
@@ -48,7 +48,7 @@ test('v1.6.3.0 EconomyAndPetStore, StudyStoreSheet, and live Themes/Pets invaria
   assert.match(topBar, /onCoinsClick/);
 });
 
-test('v1.6.3.0 Rooms HTTP 403 banner, WebRTC media controls, and permissions invariants', () => {
+test('v1.6.4.0 Rooms HTTP 403 banner, WebRTC media controls, and permissions invariants', () => {
   const repo = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/FirebaseRoomsRepository.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -78,7 +78,7 @@ test('v1.6.3.0 Rooms HTTP 403 banner, WebRTC media controls, and permissions inv
   assert.match(activity, /RequestMultiplePermissions/);
 });
 
-test('v1.6.3.0 UsageScreen excludes system launcher and Settings has all 6 sections', () => {
+test('v1.6.4.0 UsageScreen excludes system launcher and Settings has all 6 sections', () => {
   const usageVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/usage/UsageViewModel.kt');
   const usageScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/usage/UsageScreen.kt');
   const settings = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
@@ -100,7 +100,7 @@ test('v1.6.3.0 UsageScreen excludes system launcher and Settings has all 6 secti
   }
 });
 
-test('v1.6.3.0 version alignment across web, Android and CHANGELOG', () => {
+test('v1.6.4.0 version alignment across web, Android and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const gradle = read('android-twa/app/build.gradle');
   const html = read('src/index.html');
@@ -109,15 +109,15 @@ test('v1.6.3.0 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.3.0');
-  assert.match(gradle, /versionCode 185/);
-  assert.match(gradle, /versionName "1\.6\.3\.0"/);
-  assert.match(html, /v1\.6\.3\.0/);
-  assert.match(appJs, /1\.6\.3\.0/);
-  assert.match(mainAct, /"1\.6\.3\.0"/);
-  assert.match(mainAct, /"versionCode\\":185/);
-  assert.match(updater, /"1\.6\.3\.0"/);
-  assert.match(changelog, /## v1\.6\.3\.0/);
+  assert.equal(pkg.version, '1.6.4.0');
+  assert.match(gradle, /versionCode 186/);
+  assert.match(gradle, /versionName "1\.6\.4\.0"/);
+  assert.match(html, /v1\.6\.4\.0/);
+  assert.match(appJs, /1\.6\.4\.0/);
+  assert.match(mainAct, /"1\.6\.4\.0"/);
+  assert.match(mainAct, /"versionCode\\":186/);
+  assert.match(updater, /"1\.6\.4\.0"/);
+  assert.match(changelog, /## v1\.6\.4\.0/);
 });
 
 test('release updater publishing is wired to main and creates latest-download APK assets', () => {

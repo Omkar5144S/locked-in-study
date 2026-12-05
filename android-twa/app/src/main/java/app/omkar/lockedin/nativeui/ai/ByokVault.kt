@@ -16,36 +16,36 @@ enum class AiProvider(
         id = "gemini",
         displayName = "Google Gemini",
         shortName = "Gemini",
-        defaultModel = "gemini-2.5-flash",
-        suggestedModels = listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash")
+        defaultModel = "gemini-3-flash-preview",
+        suggestedModels = listOf("gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash")
     ),
     OPENROUTER(
         id = "openrouter",
         displayName = "OpenRouter",
         shortName = "OpenRouter",
-        defaultModel = "deepseek/deepseek-r1",
-        suggestedModels = listOf("deepseek/deepseek-r1", "google/gemini-2.5-flash", "anthropic/claude-sonnet-4")
+        defaultModel = "anthropic/claude-sonnet-4.6",
+        suggestedModels = listOf("anthropic/claude-sonnet-4.6", "google/gemini-3.1-pro-preview", "deepseek/deepseek-reasoner")
     ),
     DEEPSEEK(
         id = "deepseek",
         displayName = "DeepSeek",
         shortName = "DeepSeek",
-        defaultModel = "deepseek-chat",
+        defaultModel = "deepseek-reasoner",
         suggestedModels = listOf("deepseek-chat", "deepseek-reasoner")
     ),
     OPENAI(
         id = "openai",
         displayName = "OpenAI",
         shortName = "OpenAI",
-        defaultModel = "gpt-4o-mini",
-        suggestedModels = listOf("gpt-4o-mini", "gpt-4o", "o3-mini")
+        defaultModel = "gpt-5.4-mini",
+        suggestedModels = listOf("gpt-5.4", "gpt-5.4-mini", "o3", "gpt-4.1")
     ),
     CUSTOM(
         id = "custom",
         displayName = "Custom (OpenAI)",
         shortName = "Custom",
-        defaultModel = "gpt-4o-mini",
-        suggestedModels = emptyList()
+        defaultModel = "gpt-5.4-mini",
+        suggestedModels = listOf("gpt-5.4", "gpt-5.4-mini", "o3", "gpt-4.1")
     );
 
     companion object {

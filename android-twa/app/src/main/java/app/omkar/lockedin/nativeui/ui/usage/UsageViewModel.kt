@@ -37,6 +37,7 @@ data class AppUsageItem(
     val usageMinutes: Int,
     val usageMs: Long,
     val isProductive: Boolean,
+    val category: AppProductivityCategory = if (isProductive) AppProductivityCategory.PRODUCTIVE else AppProductivityCategory.DISTRACTING,
     val isBlocked: Boolean,
     val isProtected: Boolean,
     val isSystem: Boolean = false,
@@ -44,6 +45,19 @@ data class AppUsageItem(
 ) {
     val isOverLimit: Boolean
         get() = dailyLimitMinutes > 0 && usageMinutes >= dailyLimitMinutes
+}
+
+enum class AppProductivityCategory { PRODUCTIVE, DISTRACTING, NEUTRAL }
+
+internal object UsageProductivityLogic {
+    fun isValidCustomLimit(minutes: Int?): Boolean = minutes != null && minutes in 1..1440
+    fun percentages(items: List<AppUsageItem>): Pair<Int, Int> {
+        val used = items.filter { it.usageMs > 0L && !it.isSystem }
+        val total = used.sumOf { it.usageMs }.coerceAtLeast(1L)
+        val productive = used.filter { it.category == AppProductivityCategory.PRODUCTIVE }.sumOf { it.usageMs }
+        val distracting = used.filter { it.category == AppProductivityCategory.DISTRACTING }.sumOf { it.usageMs }
+        return ((productive * 100L / total).toInt()) to ((distracting * 100L / total).toInt())
+    }
 }
 
 data class UsageUiState(
@@ -56,6 +70,9 @@ data class UsageUiState(
     val blockedCount: Int = 0,
     val apps: List<AppUsageItem> = emptyList(),
     val searchQuery: String = "",
+    val appCategories: Map<String, AppProductivityCategory> = emptyMap(),
+    val categoryFilter: AppProductivityCategory? = null,
+    val showAllApps: Boolean = false,
     val isLoading: Boolean = true,
     val focusTodayMinutes: Int = 0,
     val focusWeekMinutes: Int = 0,
@@ -63,11 +80,14 @@ data class UsageUiState(
     val focusByIntent: Map<String, Int> = emptyMap(),
     val focusLastSevenDays: List<Pair<String, Int>> = emptyList()
 ) {
+    val displayProductiveMinutes: Int get() = apps.filter { it.usageMs > 0L && !it.isSystem && it.category == AppProductivityCategory.PRODUCTIVE }.sumOf { (it.usageMs / 60_000L).toInt() }
+    val displayDistractingMinutes: Int get() = apps.filter { it.usageMs > 0L && !it.isSystem && it.category == AppProductivityCategory.DISTRACTING }.sumOf { (it.usageMs / 60_000L).toInt() }
     val filteredApps: List<AppUsageItem>
         get() {
             val q = searchQuery.trim().lowercase(Locale.US)
-            if (q.isEmpty()) return apps
-            return apps.filter {
+            val base = apps.filter { (categoryFilter == null || it.category == categoryFilter) && (showAllApps || it.usageMinutes > 0 || it.isBlocked || it.dailyLimitMinutes > 0) }
+            if (q.isEmpty()) return base
+            return base.filter {
                 it.appName.lowercase(Locale.US).contains(q) ||
                     it.packageName.lowercase(Locale.US).contains(q)
             }
@@ -99,6 +119,17 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun setCategoryFilter(category: AppProductivityCategory?) { _uiState.update { it.copy(categoryFilter = category) } }
+    fun toggleShowAllApps() { _uiState.update { it.copy(showAllApps = !it.showAllApps) } }
+    fun setAppCategory(packageName: String, category: AppProductivityCategory) {
+        val ctx = getApplication<Application>()
+        val categories = HashMap(_uiState.value.appCategories).apply { put(packageName, category) }
+        ctx.getSharedPreferences("lockedin_usage_categories", Context.MODE_PRIVATE).edit().putString(packageName, category.name).apply()
+        _uiState.update { state -> state.copy(appCategories = categories, apps = state.apps.map { item ->
+            if (item.packageName == packageName) item.copy(category = category, isProductive = category == AppProductivityCategory.PRODUCTIVE) else item
+        }.sortedWith(compareByDescending<AppUsageItem> { it.usageMs }.thenBy { it.appName.lowercase(Locale.US) })) }
     }
 
     fun toggleAppBlocked(packageName: String, blocked: Boolean) {
@@ -153,6 +184,7 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         val allowSet = FocusConfigStore.getAllowlist(ctx)
         val protectedSet = FocusConfigStore.getProtectedPackages(ctx)
         val limitsMap = FocusConfigStore.getAppDailyLimits(ctx)
+        val savedCategories = ctx.getSharedPreferences("lockedin_usage_categories", Context.MODE_PRIVATE)
 
         val usageTotalsMs = if (hasUsage) queryTodayUsageTotals(ctx) else emptyMap()
 
@@ -186,7 +218,9 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
             val appName = resolveAppName(pm, pkg)
             val ms = (usageTotalsMs[pkg] ?: 0L).coerceAtLeast(0L)
             val mins = Math.round(ms / 60_000.0).toInt()
-            val isProductive = !isSystemLauncher && isProductivePackage(pkg, allowSet, blockedSet)
+            val category = runCatching { AppProductivityCategory.valueOf(savedCategories.getString(pkg, null) ?: "") }.getOrNull()
+                ?: if (isProductivePackage(pkg, allowSet, blockedSet)) AppProductivityCategory.PRODUCTIVE else AppProductivityCategory.DISTRACTING
+            val isProductive = !isSystemLauncher && category == AppProductivityCategory.PRODUCTIVE
             val isBlocked = !isSystemLauncher && blockedSet.contains(pkg)
 
             if (ms > 0L && !isSystemLauncher) {
@@ -211,6 +245,7 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
                     usageMinutes = mins,
                     usageMs = ms,
                     isProductive = isProductive,
+                    category = if (isSystemLauncher) AppProductivityCategory.NEUTRAL else category,
                     isBlocked = isBlocked,
                     isProtected = isProtected,
                     isSystem = isSystemLauncher,
@@ -230,6 +265,7 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         val distMins = (distractingMs / 60_000L).toInt()
 
         val focus = StudyHistoryStore.analytics(ctx)
+        val categories = items.associate { it.packageName to it.category }
         return UsageUiState(
             hasUsagePermission = hasUsage,
             hasAccessibilityPermission = hasA11y,
@@ -239,6 +275,7 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
             strictFocusMode = strictMode,
             blockedCount = sorted.count { it.isBlocked },
             apps = sorted,
+            appCategories = categories,
             focusTodayMinutes = focus.todayMinutes,
             focusWeekMinutes = focus.weekMinutes,
             focusBySubject = focus.todayBySubject,

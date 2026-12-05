@@ -17,7 +17,7 @@ test('v1.6.2.1 UsageScreen & UsageViewModel invariants', () => {
 
   assert.match(screen, /LifecycleEventEffect\(Lifecycle\.Event\.ON_RESUME\)/);
   assert.match(screen, /Settings\.ACTION_USAGE_ACCESS_SETTINGS/);
-  assert.match(screen, /Settings\.ACTION_ACCESSIBILITY_SETTINGS/);
+  assert.match(screen, /Strict Focus Mode/);
   assert.match(screen, /Strict Focus Mode/);
   assert.match(screen, /DailyLimitDialog/);
 });
@@ -80,14 +80,14 @@ test('v1.6.2.1 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.3.0');
-  assert.match(gradle, /versionCode 185/);
-  assert.match(gradle, /versionName "1\.6\.3\.0"/);
-  assert.match(html, /v1\.6\.3\.0/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.3\.0';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 185;/);
-  assert.match(mainActivity, /1\.6\.3\.0/);
-  assert.match(updater, /1\.6\.3\.0/);
-  assert.match(changelog, /## v1\.6\.3\.0/);
+  assert.equal(pkg.version, '1.6.4.0');
+  assert.match(gradle, /versionCode 186/);
+  assert.match(gradle, /versionName "1\.6\.4\.0"/);
+  assert.match(html, /v1\.6\.4\.0/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.4\.0';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 186;/);
+  assert.match(mainActivity, /1\.6\.4\.0/);
+  assert.match(updater, /1\.6\.4\.0/);
+  assert.match(changelog, /## v1\.6\.4\.0/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

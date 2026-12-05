@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -82,12 +84,16 @@ fun UsageScreen(
     onSearchQueryChange: (String) -> Unit,
     onToggleAppBlocked: (String, Boolean) -> Unit,
     onSetAppDailyLimit: (String, Int) -> Unit,
+    onSetAppCategory: (String, AppProductivityCategory) -> Unit = { _, _ -> },
+    onSetCategoryFilter: (AppProductivityCategory?) -> Unit = {},
+    onToggleShowAllApps: () -> Unit = {},
     onToggleStrictMode: (Boolean) -> Unit,
     onOpenAppPicker: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var limitTargetApp by remember { mutableStateOf<AppUsageItem?>(null) }
+    var categoryTarget by remember { mutableStateOf<AppUsageItem?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         onRefresh()
@@ -147,28 +153,20 @@ fun UsageScreen(
             }
         }
 
-        if (!uiState.hasAccessibilityPermission) {
-            item {
-                PermissionCard(
-                    icon = Icons.Rounded.Security,
-                    title = "Accessibility Guard Off",
-                    description = "Enable LOCKED-IN Accessibility Guard so blocked apps and Strict Focus Mode trigger the Focus Shield immediately.",
-                    buttonLabel = "Open Accessibility Settings",
-                    onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                )
-            }
-        }
-
         item {
             ScreenTimeSummaryCard(
                 totalMinutes = uiState.totalMinutes,
-                productiveMinutes = uiState.productiveMinutes,
-                distractingMinutes = uiState.distractingMinutes
+                productiveMinutes = uiState.displayProductiveMinutes,
+                distractingMinutes = uiState.displayDistractingMinutes
             )
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(null to "All Apps", AppProductivityCategory.PRODUCTIVE to "Productive", AppProductivityCategory.DISTRACTING to "Distracting", AppProductivityCategory.NEUTRAL to "Others").forEach { (category, label) ->
+                    FilterChipPill(label, uiState.categoryFilter == category) { onSetCategoryFilter(category) }
+                }
+            }
         }
 
         item {
@@ -243,6 +241,11 @@ fun UsageScreen(
                 }
             }
         } else {
+            if (!uiState.showAllApps) item {
+                OutlinedButton(onClick = onToggleShowAllApps, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                    Text("Show All Apps (${uiState.apps.count { it.usageMinutes <= 0 }})", color = IndigoBright)
+                }
+            }
             val filtered = uiState.filteredApps
             if (filtered.isEmpty()) {
                 item {
@@ -268,7 +271,9 @@ fun UsageScreen(
                         item = app,
                         maxUsageMs = maxAppMs,
                         onToggleBlock = { blocked -> onToggleAppBlocked(app.packageName, blocked) },
-                        onOpenLimitPicker = { limitTargetApp = app }
+                        onOpenLimitPicker = { limitTargetApp = app },
+                        onSetCategory = { onSetAppCategory(app.packageName, it) },
+                        onOpenCategoryPicker = { categoryTarget = app }
                     )
                 }
             }
@@ -276,7 +281,7 @@ fun UsageScreen(
     }
 
     limitTargetApp?.let { target ->
-        DailyLimitDialog(
+            DailyLimitDialog(
             app = target,
             onSelectLimit = { mins ->
                 onSetAppDailyLimit(target.packageName, mins)
@@ -284,6 +289,22 @@ fun UsageScreen(
             },
             onDismiss = { limitTargetApp = null }
         )
+    }
+    categoryTarget?.let { target ->
+        AlertDialog(onDismissRequest = { categoryTarget = null }, containerColor = SlateSurface,
+            title = { Text("Classify ${target.appName}", color = TextPrimary) },
+            text = { Column { AppProductivityCategory.entries.forEach { category ->
+                TextButton(onClick = { onSetAppCategory(target.packageName, category); categoryTarget = null }) {
+                    Text(when(category) { AppProductivityCategory.PRODUCTIVE -> "Productive (Study)"; AppProductivityCategory.DISTRACTING -> "Distracting"; AppProductivityCategory.NEUTRAL -> "Neutral / Other" })
+                }
+            } } }, confirmButton = { TextButton(onClick = { categoryTarget = null }) { Text("Close") } })
+    }
+}
+
+@Composable
+private fun FilterChipPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.clip(RoundedCornerShape(30.dp)).background(if (selected) IndigoDim else SlateSurface)) {
+        Text(label, color = if (selected) IndigoBright else TextSecondary, maxLines = 1)
     }
 }
 
@@ -518,7 +539,9 @@ private fun AppUsageRowCard(
     item: AppUsageItem,
     maxUsageMs: Long,
     onToggleBlock: (Boolean) -> Unit,
-    onOpenLimitPicker: () -> Unit
+    onOpenLimitPicker: () -> Unit,
+    onSetCategory: (AppProductivityCategory) -> Unit,
+    onOpenCategoryPicker: () -> Unit
 ) {
     val barFraction = (item.usageMs.toFloat() / maxUsageMs.toFloat()).coerceIn(0f, 1f)
     val barColor = when {
@@ -538,6 +561,7 @@ private fun AppUsageRowCard(
                 RoundedCornerShape(16.dp)
             )
             .padding(12.dp)
+            .clickable(onClick = onOpenCategoryPicker)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -747,6 +771,11 @@ private fun DailyLimitDialog(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                         )
                     }
+                }
+                var customMinutes by remember { mutableStateOf("") }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = customMinutes, onValueChange = { customMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Custom minutes") }, singleLine = true, modifier = Modifier.weight(1f))
+                    Button(onClick = { customMinutes.toIntOrNull()?.takeIf(UsageProductivityLogic::isValidCustomLimit)?.let(onSelectLimit) }, enabled = UsageProductivityLogic.isValidCustomLimit(customMinutes.toIntOrNull())) { Text("Set") }
                 }
             }
         },

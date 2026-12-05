@@ -126,6 +126,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun syncActiveRoomNow() {
+        val room = _uiState.value.activeRoom ?: return
+        roomSyncJob?.cancel()
+        startRoomLoops(room.id)
+    }
+
     fun updateJoinCode(raw: String) {
         val normalized = FirebaseRoomsRepository.normalizeRoomCode(raw).take(16)
         _uiState.update { it.copy(joinCodeInput = normalized, statusBanner = null) }
@@ -315,7 +321,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                         statusBanner = nextBanner
                     )
                 }
-                delay(3000L)
+                delay(2000L)
             }
         }
     }

@@ -76,6 +76,7 @@ class FirebaseRoomsRepository(context: Context) {
         private const val CONNECT_TIMEOUT_MS = 8000
         private const val READ_TIMEOUT_MS = 8000
         private const val ACTIVE_HEARTBEAT_MS = 90_000L
+        private const val FUTURE_HEARTBEAT_TOLERANCE_MS = 5 * 60_000L
         private const val EMPTY_ROOM_PRUNE_MS = 5 * 60_000L
         private const val MAIN_ROOM_ID = "MAIN-STUDY-HALL"
         private val RANDOM = SecureRandom()
@@ -124,7 +125,26 @@ class FirebaseRoomsRepository(context: Context) {
         }
 
         fun isParticipantHeartbeatActive(lastHeartbeatAtMs: Long, nowMs: Long): Boolean =
-            lastHeartbeatAtMs > 0L && nowMs - lastHeartbeatAtMs <= ACTIVE_HEARTBEAT_MS
+            lastHeartbeatAtMs > 0L && lastHeartbeatAtMs <= nowMs + FUTURE_HEARTBEAT_TOLERANCE_MS &&
+                nowMs - lastHeartbeatAtMs <= ACTIVE_HEARTBEAT_MS
+
+        /** Firestore may return a timestampValue or an epoch integer depending on document age/schema. */
+        fun parseHeartbeatTimestamp(fields: JSONObject): Long {
+            val value = fields.optJSONObject("lastHeartbeatAt")
+                ?: fields.optJSONObject("lastHeartbeat")
+                ?: fields.optJSONObject("lastSeen")
+                ?: return 0L
+            return parseHeartbeatValue(value.optString("integerValue", ""), value.optString("timestampValue", ""))
+                ?: 0L
+        }
+
+        fun parseHeartbeatValue(epochMillis: String, isoTimestamp: String): Long? =
+            epochMillis.toLongOrNull() ?: parseIsoTimestampMs(isoTimestamp)
+
+        private fun parseIsoTimestampMs(iso: String): Long? {
+            if (iso.isBlank()) return null
+            return try { java.time.Instant.parse(iso).toEpochMilli() } catch (_: Exception) { null }
+        }
 
         fun shouldPruneEmptyRoom(roomId: String, activeCount: Int, lastActivityAtMs: Long, nowMs: Long): Boolean =
             roomId != MAIN_ROOM_ID && activeCount == 0 && nowMs - lastActivityAtMs >= EMPTY_ROOM_PRUNE_MS
@@ -741,7 +761,7 @@ class FirebaseRoomsRepository(context: Context) {
         val docId = doc.optString("name", "").substringAfterLast('/')
         if (docId.isBlank()) return null
         val fields = doc.optJSONObject("fields") ?: return null
-        val heartbeat = readLong(fields, "lastHeartbeatAt", 0L)
+        val heartbeat = parseHeartbeatTimestamp(fields)
         if (!isParticipantHeartbeatActive(heartbeat, System.currentTimeMillis())) return null
         val peerId = readStr(fields, "peerId").ifBlank { docId }
         val name = readStr(fields, "displayName").ifBlank { readStr(fields, "callSign") }.ifBlank { "Scholar" }
@@ -773,7 +793,7 @@ class FirebaseRoomsRepository(context: Context) {
             val doc = docs.optJSONObject(i) ?: continue
             val name = doc.optString("name", "")
             val fields = doc.optJSONObject("fields") ?: continue
-            val heartbeat = readLong(fields, "lastHeartbeatAt", 0L)
+            val heartbeat = parseHeartbeatTimestamp(fields)
             newest = maxOf(newest, heartbeat)
             if (isParticipantHeartbeatActive(heartbeat, now)) active++
             else if (name.isNotBlank()) request("DELETE", name, null, token)

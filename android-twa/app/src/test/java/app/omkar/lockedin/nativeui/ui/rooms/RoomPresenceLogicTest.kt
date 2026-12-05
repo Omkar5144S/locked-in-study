@@ -4,6 +4,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.omkar.lockedin.nativeui.ui.usage.AppUsageItem
+import app.omkar.lockedin.nativeui.ui.usage.AppProductivityCategory
+import app.omkar.lockedin.nativeui.ui.usage.UsageProductivityLogic
 
 class RoomPresenceLogicTest {
     @Test
@@ -86,6 +89,34 @@ class RoomPresenceLogicTest {
         assertTrue(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 90_000L, now))
         assertFalse(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 90_001L, now))
         assertFalse(FirebaseRoomsRepository.isParticipantHeartbeatActive(0L, now))
+        assertTrue(FirebaseRoomsRepository.isParticipantHeartbeatActive(now + 60_000L, now))
+        assertFalse(FirebaseRoomsRepository.isParticipantHeartbeatActive(now + 6 * 60_000L, now))
+    }
+
+    @Test
+    fun heartbeatParserAcceptsEpochAndFirestoreIsoTimestamp() {
+        val now = 1_000_000L
+        assertEquals(now, FirebaseRoomsRepository.parseHeartbeatValue(now.toString(), ""))
+        assertEquals(java.time.Instant.parse("2026-12-05T12:30:45.123Z").toEpochMilli(),
+            FirebaseRoomsRepository.parseHeartbeatValue("", "2026-12-05T12:30:45.123Z"))
+        assertEquals(null, FirebaseRoomsRepository.parseHeartbeatValue("n/a", "bad"))
+    }
+
+    @Test
+    fun productivityPercentagesAggregateUsedTimeAcrossCategories() {
+        val common = AppUsageItem(packageName = "p", appName = "App", icon = null, usageMinutes = 2, usageMs = 120_000L,
+            isProductive = true, isBlocked = false, isProtected = false, dailyLimitMinutes = 0)
+        val items = listOf(
+            common.copy(packageName = "study", category = AppProductivityCategory.PRODUCTIVE),
+            common.copy(packageName = "social", category = AppProductivityCategory.DISTRACTING),
+            common.copy(packageName = "other", category = AppProductivityCategory.NEUTRAL),
+            common.copy(packageName = "system", isSystem = true, category = AppProductivityCategory.NEUTRAL)
+        )
+        assertEquals(33 to 33, UsageProductivityLogic.percentages(items))
+        assertTrue(UsageProductivityLogic.isValidCustomLimit(90))
+        assertFalse(UsageProductivityLogic.isValidCustomLimit(0))
+        assertFalse(UsageProductivityLogic.isValidCustomLimit(1441))
+        assertFalse(UsageProductivityLogic.isValidCustomLimit(null))
     }
 
     @Test

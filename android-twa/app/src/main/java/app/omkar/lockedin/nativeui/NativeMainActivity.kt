@@ -201,6 +201,9 @@ class NativeMainActivity : ComponentActivity() {
                                     onSearchQueryChange = usageViewModel::updateSearchQuery,
                                     onToggleAppBlocked = usageViewModel::toggleAppBlocked,
                                     onSetAppDailyLimit = usageViewModel::setAppDailyLimit,
+                                    onSetAppCategory = usageViewModel::setAppCategory,
+                                    onSetCategoryFilter = usageViewModel::setCategoryFilter,
+                                    onToggleShowAllApps = usageViewModel::toggleShowAllApps,
                                     onToggleStrictMode = { enabled ->
                                         val ok = usageViewModel.setStrictFocusMode(enabled)
                                         focusViewModel.refreshFromPrefs()
@@ -227,6 +230,7 @@ class NativeMainActivity : ComponentActivity() {
                                     webRtcClient = roomsViewModel.webRtcClient,
                                     onRefreshDirectory = roomsViewModel::refreshDirectory,
                                     onRefreshIdentity = roomsViewModel::refreshIdentity,
+                                    onSyncRoom = roomsViewModel::syncActiveRoomNow,
                                     onJoinCodeChange = roomsViewModel::updateJoinCode,
                                     onJoinByCode = { roomsViewModel.joinByCode() },
                                     onJoinPublicRoom = roomsViewModel::joinPublicRoom,

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.6.4.0 — Milestone 5 Study Collaboration & Usage Polish (2026-12-05)
+
+- Bumped Android build to `versionCode 186` / `versionName 1.6.4.0` and aligned app package/UI identity.
+- Improved Firestore participant heartbeat compatibility for integer and ISO-8601 timestamps, tolerated bounded device clock skew, and changed active room synchronization to 2-second intervals.
+- Added manual room sync affordance, room invite sharing, quick room whiteboard canvas, and compact audio route picker.
+- Added per-app Productive / Distracting / Neutral classification, filters, zero-minute app expansion and custom-minute daily limit input.
+- Updated profile targets and BYOK provider presets to requested model IDs.
+- Added unit coverage for heartbeat parsing and usage category percentage aggregation.
+
 ## v1.6.3.0 — Milestone 3/4 Native Study Sanctuary & Updater Alignment (2026-12-05)
 
 - Bumped Android release identity to `versionName 1.6.3.0` / `versionCode 185` so installed-version comparison detects the release tag.
@@ -365,3 +374,11 @@
 ### Class 11 JEE Complete & Performance Hardening
 - **Class 11 JEE Suite**: Physics, Chemistry, and Maths Formula Vault with Desk Pinning, `+4/-1` timed Mini-Tests across all 14 chapters, Auto-Mistake logging + Re-Drill mastery loop, YouTube Study Player, Public/Private study rooms, Vlog Privacy mask, and `9:16` Focus Receipt.
 - **Performance & Memory Hardening**: Converted Formula Vault (`premium-features.js`), Topic Weightage (`study-hub.js`), and Syllabus Subject Tabs (`study-suite.js`) to `DocumentFragment` batching, event delegation, and debounced search (`120ms`) to eliminate duplicate listeners and redundant DOM reflows.
+## v1.6.4.0 — Milestone 5 Study Collaboration & Usage Polish (2026-12-05)
+
+- Bumped Android build to `versionCode 186` / `versionName 1.6.4.0` and aligned app package/UI identity.
+- Improved Firestore participant heartbeat compatibility for integer and ISO-8601 timestamps, tolerated bounded device clock skew, and changed active room synchronization to 2-second intervals.
+- Added manual room sync affordance, room invite sharing, quick room whiteboard canvas, and compact audio route picker.
+- Added persistent per-app Productive / Distracting / Neutral classification, filters, zero-minute app expansion and custom-minute daily limit input.
+- Updated profile targets and BYOK provider presets to requested model IDs.
+- Added unit coverage for heartbeat parsing and usage category percentage aggregation.

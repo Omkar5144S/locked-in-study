@@ -96,7 +96,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
-private val TARGET_PRESETS = listOf("JEE 2027", "NEET", "Boards", "Coding/General")
+private val TARGET_PRESETS = listOf("Class 11", "Class 12", "Dropper", "JEE 2027", "NEET", "Boards", "Coding")
 private val POMODORO_PRESETS = listOf(15, 25, 45, 50, 60)
 private val BREAK_PRESETS = listOf(5, 10, 15)
 

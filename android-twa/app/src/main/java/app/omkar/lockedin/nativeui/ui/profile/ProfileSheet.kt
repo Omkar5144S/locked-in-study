@@ -61,6 +61,13 @@ import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 private val TARGET_PRESETS = listOf(
     "Class 11 • JEE 2027",
     "Class 12 • JEE 2026",
+    "Class 11",
+    "Class 12",
+    "Dropper",
+    "JEE 2027",
+    "NEET",
+    "Boards",
+    "Coding",
     "NEET 2027",
     "Boards / College"
 )

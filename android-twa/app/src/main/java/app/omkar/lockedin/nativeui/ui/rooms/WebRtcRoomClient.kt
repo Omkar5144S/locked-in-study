@@ -49,6 +49,7 @@ data class RoomMediaState(
     val batterySaver: Boolean = false,
     val audioRoute: String = "Speaker",
     val peerHealth: Map<String, Int> = emptyMap(),
+    val peerConnectionStates: Map<String, String> = emptyMap(),
     val videoStalled: Set<String> = emptySet()
 )
 
@@ -84,6 +85,7 @@ class WebRtcRoomClient(context: Context) {
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
     private var peerConnection: PeerConnection? = null
     private val peerConnections = ConcurrentHashMap<String, PeerEntry>()
+    private val peerConnectedSinceMs = ConcurrentHashMap<String, Long>()
     private val rendererMirrors = ConcurrentHashMap<SurfaceViewRenderer, Boolean>()
     private val signalingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _remoteVideoTracks = MutableStateFlow<Map<String, VideoTrack>>(emptyMap())
@@ -184,6 +186,16 @@ class WebRtcRoomClient(context: Context) {
             override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 val entry = holder[0]
+                val label = when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> "Connected"
+                    PeerConnection.IceConnectionState.DISCONNECTED, PeerConnection.IceConnectionState.FAILED -> "Reconnecting…"
+                    PeerConnection.IceConnectionState.CHECKING -> "Negotiating P2P…"
+                    else -> "Joining…"
+                }
+                if (state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED) peerConnectedSinceMs.putIfAbsent(remoteUid, System.currentTimeMillis())
+                else peerConnectedSinceMs.remove(remoteUid)
+                val renderedStatus = if (label == "Connected") "Connected • ${(_mediaState.value.peerHealth[remoteUid] ?: 0)}%" else label
+                _mediaState.update { old -> old.copy(peerConnectionStates = old.peerConnectionStates + (remoteUid to renderedStatus)) }
                 if (state == PeerConnection.IceConnectionState.DISCONNECTED && entry != null) {
                     entry.disconnectJob?.cancel()
                     val waitMs = RoomSessionLogic.iceRetryDelayMs(entry.disconnectAttempts)

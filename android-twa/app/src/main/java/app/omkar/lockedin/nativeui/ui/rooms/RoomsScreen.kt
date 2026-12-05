@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
 import android.content.ClipData
+import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
@@ -69,6 +70,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,8 +86,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
 import androidx.compose.ui.viewinterop.AndroidView
@@ -145,6 +153,7 @@ fun RoomsScreen(
     onChatInputChange: (String) -> Unit,
     onSendMessage: () -> Unit,
     onSaveRoomSession: (Int, String, String) -> Unit = { _, _, _ -> },
+    onSyncRoom: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -191,8 +200,37 @@ fun RoomsScreen(
             onChatInputChange = onChatInputChange,
             onSendMessage = onSendMessage,
             onSaveRoomSession = onSaveRoomSession,
+            onSyncRoom = onSyncRoom,
             modifier = modifier
         )
+    }
+}
+
+private data class BoardStroke(val points: List<Offset>, val color: Color, val width: Float)
+
+@Composable
+private fun SharedWhiteboard(modifier: Modifier = Modifier) {
+    val strokes = remember { mutableStateListOf<BoardStroke>() }
+    var color by remember { mutableStateOf(Color.White) }
+    val palette = listOf(Color.White, Color(0xFFFFC857), Color(0xFF42D9E8), Color(0xFFFF5C72))
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF101722)).border(1.dp, SlateBorder, RoundedCornerShape(12.dp))) {
+        Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            palette.forEach { swatch -> Box(Modifier.padding(4.dp).size(20.dp).clip(CircleShape).background(swatch).clickable { color = swatch }) }
+            TextButton(onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) }) { Text("Undo") }
+            TextButton(onClick = { strokes.clear() }) { Text("Clear") }
+        }
+        Canvas(Modifier.fillMaxWidth().weight(1f).pointerInput(color) {
+            detectDragGestures(onDragStart = { point -> strokes.add(BoardStroke(listOf(point), color, 4f)) }, onDrag = { change, _ ->
+                change.consume()
+                val old = strokes.lastOrNull() ?: return@detectDragGestures
+                strokes[strokes.lastIndex] = old.copy(points = old.points + change.position)
+            })
+        }) {
+            strokes.forEach { stroke ->
+                if (stroke.points.size == 1) drawCircle(stroke.color, stroke.width, stroke.points.first())
+                else for (i in 1 until stroke.points.size) drawLine(stroke.color, stroke.points[i - 1], stroke.points[i], stroke.width, cap = StrokeCap.Round)
+            }
+        }
     }
 }
 
@@ -706,6 +744,7 @@ private fun ActiveRoomContent(
     onChatInputChange: (String) -> Unit,
     onSendMessage: () -> Unit,
     onSaveRoomSession: (Int, String, String) -> Unit,
+    onSyncRoom: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
@@ -799,6 +838,10 @@ private fun ActiveRoomContent(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Leave", maxLines = 1, softWrap = false)
                     }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Participants ${uiState.participants.size}", color = EmeraldFocus, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onSyncRoom) { Icon(Icons.Rounded.Refresh, contentDescription = null); Text("Sync") }
                 }
 
                 // Copyable Room Code Pill
@@ -982,16 +1025,26 @@ private fun ActiveRoomContent(
                         modifier = Modifier.weight(1f)
                     )
                     MediaControlPill(
-                        label = if (mediaState.isTimerShared) "Shared" else "Share",
-                        active = mediaState.isTimerShared,
-                        icon = if (mediaState.isTimerShared) Icons.AutoMirrored.Rounded.StopScreenShare else Icons.AutoMirrored.Rounded.ScreenShare,
-                        onClick = onToggleTimerShare,
+                        label = "Invite",
+                        active = false,
+                        icon = Icons.Rounded.Groups,
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, "Join my LOCKED-IN study room ${room.code}")
+                            context.startActivity(Intent.createChooser(intent, "Invite a study partner"))
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
                 if (controlsVisible) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Bluetooth", "Wired", "Speaker", "Earpiece").forEach { route ->
-                        TextButton(onClick = { onSetAudioRoute(route) }) { Text(route, color = if (mediaState.audioRoute == route) EmeraldFocus else TextMuted) }
+                    var routeMenuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        TextButton(onClick = { routeMenuOpen = true }) { Text("Audio · ${mediaState.audioRoute} ▾", color = EmeraldFocus) }
+                        androidx.compose.material3.DropdownMenu(expanded = routeMenuOpen, onDismissRequest = { routeMenuOpen = false }) {
+                            listOf("Bluetooth", "Wired", "Speaker", "Earpiece").forEach { route ->
+                                androidx.compose.material3.DropdownMenuItem(text = { Text(route) }, onClick = { onSetAudioRoute(route); routeMenuOpen = false })
+                            }
+                        }
                     }
                 }
                 if (controlsVisible) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1031,6 +1084,9 @@ private fun ActiveRoomContent(
                     uiState.participants.filter { it.peerId == pinnedPeer } + uiState.participants.filterNot { it.peerId == pinnedPeer }
                 }
                 val pinned = ordered.firstOrNull()
+                val rtcStates = mediaState.peerConnectionStates
+                val rosterStatus = if (uiState.participants.size <= 1) "Waiting for another learner…" else "${uiState.participants.size - 1} peer${if (uiState.participants.size == 2) "" else "s"} in room"
+                Text(rosterStatus, color = TextMuted, style = MaterialTheme.typography.labelSmall)
                 androidx.compose.animation.AnimatedContent(targetState = pinnedPeer, label = "spotlight") {
                     if (pinned != null) {
                         ParticipantCard(peer = pinned, mediaState = mediaState, webRtcClient = webRtcClient,
@@ -1060,7 +1116,8 @@ private fun ActiveRoomContent(
                 Text("Session intention", color = AmberStreak, style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(sessionGoal, { sessionGoal = it.take(100) }, label = { Text("Chapter / problem set goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = { onSaveRoomSession(0, room.subject, sessionGoal) }) { Text("Save goal", color = EmeraldFocus) }
-                OutlinedTextField(scratchpad, { scratchpad = it.take(500) }, label = { Text("Formula scratchpad / quick doubt") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                SharedWhiteboard(modifier = Modifier.fillMaxWidth().height(220.dp))
+                OutlinedTextField(scratchpad, { scratchpad = it.take(500) }, label = { Text("Quick text / math note") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
             }
         }
 
@@ -1323,6 +1380,8 @@ private fun ParticipantCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(peer.studyIntent, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, maxLines = 1)
+                if (!peer.isSelf) Text(mediaState.peerConnectionStates[peer.peerId] ?: "Joining…", style = MaterialTheme.typography.labelSmall,
+                    color = if (mediaState.peerConnectionStates[peer.peerId] == "Connected") EmeraldFocus else AmberStreak, maxLines = 1)
             }
             Icon(
                 imageVector = if (micOn) Icons.Rounded.Mic else Icons.Rounded.MicOff,
