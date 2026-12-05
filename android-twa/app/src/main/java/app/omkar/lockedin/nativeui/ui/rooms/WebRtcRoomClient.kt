@@ -292,10 +292,25 @@ class WebRtcRoomClient(context: Context) {
                         entry.previousReceivedFrames = receivedFrames
                         entry.previousDecodedFrames = decodedFrames
                         val health = RoomSessionLogic.connectionHealth(receivedDelta, decodedDelta)
-                        val stalled = if (RoomSessionLogic.isVideoStalled(receivedDelta, decodedDelta)) old.videoStalled + remoteUid else old.videoStalled - remoteUid
-                        old.copy(peerHealth = old.peerHealth + (remoteUid to health), videoStalled = stalled)
+                        val isStalled = RoomSessionLogic.isVideoStalled(receivedDelta, decodedDelta)
+                        val prevHealth = old.peerHealth[remoteUid]
+                        val wasStalled = remoteUid in old.videoStalled
+                        if (prevHealth == health && wasStalled == isStalled) {
+                            old
+                        } else {
+                            val stalled = if (isStalled) old.videoStalled + remoteUid else old.videoStalled - remoteUid
+                            old.copy(peerHealth = old.peerHealth + (remoteUid to health), videoStalled = stalled)
+                        }
                     }
-                    activeSpeakers.update { it + (remoteUid to audio.toFloat()) }
+                    val level = audio.toFloat()
+                    activeSpeakers.update { prevMap ->
+                        val prevLevel = prevMap[remoteUid] ?: 0f
+                        if (kotlin.math.abs(prevLevel - level) < 0.05f && (prevLevel > 0.12f) == (level > 0.12f)) {
+                            prevMap
+                        } else {
+                            prevMap + (remoteUid to level)
+                        }
+                    }
                 }
             }
         }

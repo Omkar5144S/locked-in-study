@@ -15,6 +15,8 @@ import './formula-vault.js';
 import './room-health.js';
 import './firebase-config.js';
 import './leaderboard.js';
+import './phone-down.js';
+import './whiteboard.js';
 import './timer.js';
 import './break-loop.js';
 import './webrtc-room.js';

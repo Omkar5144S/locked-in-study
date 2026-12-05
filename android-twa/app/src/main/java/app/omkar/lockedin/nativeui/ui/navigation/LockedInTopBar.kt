@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
@@ -50,6 +51,7 @@ fun LockedInTopBar(
     coins: Int = 0,
     onAvatarClick: () -> Unit,
     onCoinsClick: () -> Unit = {},
+    onLeaderboardClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
     isSoundscapePlaying: Boolean = false,
     onSoundscapesClick: () -> Unit = {},
@@ -166,11 +168,27 @@ fun LockedInTopBar(
                 }
             }
 
-            // Right Anchor: Soundscapes Quick Pill + Settings Gear Button
+            // Right Anchor: Leaderboard + Soundscapes Quick Pill + Settings Gear Button
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                IconButton(
+                    onClick = onLeaderboardClick,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(SlateSurface)
+                        .border(1.dp, SlateBorder, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = "Leaderboard",
+                        tint = AmberStreak,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))

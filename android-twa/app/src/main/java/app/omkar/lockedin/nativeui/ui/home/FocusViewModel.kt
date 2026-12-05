@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.omkar.lockedin.FocusAccessibilityService
@@ -13,6 +14,7 @@ import app.omkar.lockedin.FocusMonitorService
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import kotlinx.coroutines.Job
@@ -20,10 +22,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -45,6 +47,13 @@ data class FocusUiState(
     val subjectTag: String = "",
     val strictModeEnabled: Boolean = false,
     val accessibilityEnabled: Boolean = false,
+    val hasUsagePermission: Boolean = false,
+    val hasOverlayPermission: Boolean = false,
+    val allowYouTubeStudy: Boolean = true,
+    val allowPhysicsWallah: Boolean = true,
+    val blockShortsInFocus: Boolean = true,
+    val isPhoneDownActive: Boolean = false,
+    val phoneDownMinutesSession: Int = 0,
     val streakDays: Int = 0,
     val todayFocusMinutes: Int = 0,
     val studentInitials: String = "OM",
@@ -91,6 +100,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val phoneDownMonitor = PhoneDownSensorMonitor(application)
+    val leaderboardRepository = LeaderboardRepository(application)
+
     private val _uiState = MutableStateFlow(loadInitialState())
     val uiState: StateFlow<FocusUiState> = _uiState.asStateFlow()
 
@@ -99,8 +111,23 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private var anchorRemainingMs: Long = 0L
     private var anchorStopwatchMs: Long = 0L
     private var sessionAccumulatedMs: Long = 0L
+    private var phoneDownAccumulatedMs: Long = 0L
+    private var lastTickWallMs: Long = 0L
+
+    init {
+        viewModelScope.launch {
+            phoneDownMonitor.isPhoneDownActive.collectLatest { active ->
+                _uiState.update { state ->
+                    val effective = active && state.isRunning
+                    if (state.isPhoneDownActive == effective) state
+                    else state.copy(isPhoneDownActive = effective)
+                }
+            }
+        }
+    }
 
     private fun loadInitialState(): FocusUiState {
+        val ctx = getApplication<Application>()
         val today = todayString()
         val savedDate = prefs.getString(KEY_TODAY_DATE, "") ?: ""
         val todayMins = if (savedDate == today) prefs.getInt(KEY_TODAY_MINUTES, 0) else 0
@@ -109,7 +136,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val customMins = prefs.getInt(KEY_CUSTOM_MINUTES, 35).coerceIn(5, 180)
-        val a11yEnabled = FocusAccessibilityService.isServiceEnabled(getApplication())
+        val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
         val strictPref = prefs.getBoolean(KEY_STRICT_MODE, false) && a11yEnabled
 
         return FocusUiState(
@@ -120,6 +147,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             subjectTag = prefs.getString(KEY_SUBJECT_TAG, "") ?: "",
             strictModeEnabled = strictPref,
             accessibilityEnabled = a11yEnabled,
+            hasUsagePermission = FocusMonitorService.hasUsageStatsPermission(ctx),
+            hasOverlayPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(ctx),
+            allowYouTubeStudy = FocusConfigStore.isAllowYouTubeStudy(ctx),
+            allowPhysicsWallah = FocusConfigStore.isAllowPhysicsWallah(ctx),
+            blockShortsInFocus = FocusConfigStore.isBlockShorts(ctx),
             streakDays = prefs.getInt(KEY_STREAK_DAYS, 0),
             todayFocusMinutes = todayMins,
             studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM",
@@ -130,11 +162,18 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAccessibilityStatus() {
         val ctx = getApplication<Application>()
         val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
+        val hasUsage = FocusMonitorService.hasUsageStatsPermission(ctx)
+        val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(ctx)
         val strictPref = (prefs.getBoolean(KEY_STRICT_MODE, false) || FocusConfigStore.isStrictFocusMode(ctx)) && a11yEnabled
         _uiState.update { state ->
             state.copy(
                 accessibilityEnabled = a11yEnabled,
-                strictModeEnabled = if (!a11yEnabled) false else strictPref
+                hasUsagePermission = hasUsage,
+                hasOverlayPermission = hasOverlay,
+                strictModeEnabled = if (!a11yEnabled) false else strictPref,
+                allowYouTubeStudy = FocusConfigStore.isAllowYouTubeStudy(ctx),
+                allowPhysicsWallah = FocusConfigStore.isAllowPhysicsWallah(ctx),
+                blockShortsInFocus = FocusConfigStore.isBlockShorts(ctx)
             )
         }
     }
@@ -147,6 +186,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val streak = StudyHistoryStore.computeCurrentStreak(dailyMap, today)
             .coerceAtLeast(prefs.getInt(KEY_STREAK_DAYS, 0))
         val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
+        val hasUsage = FocusMonitorService.hasUsageStatsPermission(ctx)
+        val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(ctx)
         val strictPref = (prefs.getBoolean(KEY_STRICT_MODE, false) || FocusConfigStore.isStrictFocusMode(ctx)) && a11yEnabled
         _uiState.update { state ->
             state.copy(
@@ -155,7 +196,12 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM",
                 streamSubjects = AcademicStreams.getSubjectsForStream(prefs),
                 accessibilityEnabled = a11yEnabled,
-                strictModeEnabled = strictPref
+                hasUsagePermission = hasUsage,
+                hasOverlayPermission = hasOverlay,
+                strictModeEnabled = strictPref,
+                allowYouTubeStudy = FocusConfigStore.isAllowYouTubeStudy(ctx),
+                allowPhysicsWallah = FocusConfigStore.isAllowPhysicsWallah(ctx),
+                blockShortsInFocus = FocusConfigStore.isBlockShorts(ctx)
             )
         }
     }
@@ -205,18 +251,43 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(subjectTag = sanitized) }
     }
 
+    fun setAllowYouTubeStudy(enabled: Boolean) {
+        val ctx = getApplication<Application>()
+        FocusConfigStore.setAllowYouTubeStudy(ctx, enabled)
+        _uiState.update { it.copy(allowYouTubeStudy = enabled) }
+    }
+
+    fun setAllowPhysicsWallah(enabled: Boolean) {
+        val ctx = getApplication<Application>()
+        FocusConfigStore.setAllowPhysicsWallah(ctx, enabled)
+        _uiState.update { it.copy(allowPhysicsWallah = enabled) }
+    }
+
+    fun setBlockShortsInFocus(enabled: Boolean) {
+        val ctx = getApplication<Application>()
+        FocusConfigStore.setBlockShorts(ctx, enabled)
+        _uiState.update { it.copy(blockShortsInFocus = enabled) }
+    }
+
     fun setStrictMode(enabled: Boolean): Boolean {
         val ctx = getApplication<Application>()
         val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
         if (enabled && !a11yEnabled) {
-            return false // Caller should prompt/open Accessibility Settings
+            return false // Caller should prompt/open Accessibility Setup Sheet
         }
         prefs.edit().putBoolean(KEY_STRICT_MODE, enabled).apply()
         FocusConfigStore.setStrictFocusMode(ctx, enabled)
         FocusConfigStore.setBlockShorts(ctx, enabled)
-        FocusConfigStore.setYoutubeStudyOnly(ctx, enabled)
+        // Do not force YouTube channel-only lockout when Study Apps Allowed mode is active
+        if (!enabled) {
+            FocusConfigStore.setYoutubeStudyOnly(ctx, false)
+        }
         _uiState.update {
-            it.copy(strictModeEnabled = enabled, accessibilityEnabled = a11yEnabled)
+            it.copy(
+                strictModeEnabled = enabled,
+                accessibilityEnabled = a11yEnabled,
+                blockShortsInFocus = FocusConfigStore.isBlockShorts(ctx)
+            )
         }
         return true
     }
@@ -229,20 +300,30 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         anchorElapsedRealtimeMs = now
         anchorRemainingMs = state.remainingMs
         anchorStopwatchMs = state.elapsedMs
+        lastTickWallMs = now
         if (!state.isPaused) {
             sessionAccumulatedMs = 0L
+            phoneDownAccumulatedMs = 0L
         }
 
         val ctx = getApplication<Application>()
-        val mins = if (state.mode == FocusMode.Stopwatch) 120 else ((state.remainingMs / 60_000L).toInt().coerceAtLeast(1))
+        val mins = if (state.mode == FocusMode.Stopwatch) 240 else ((state.remainingMs / 60_000L).toInt().coerceAtLeast(1))
         val secs = if (state.mode == FocusMode.Stopwatch) 0 else ((state.remainingMs / 1000L).toInt().coerceAtLeast(60))
         FocusConfigStore.startSession(ctx, mins, secs, null)
         FocusMonitorService.refreshAllowlistInMemory(ctx)
         sendMonitorServiceAction(FocusMonitorService.ACTION_START)
         SoundscapeController.onFocusTimerStarted(ctx)
         EconomyAndPetStore.setPetMood(PetMood.STUDYING)
+        phoneDownMonitor.startMonitoring()
 
-        _uiState.update { it.copy(isRunning = true, isPaused = false, sessionJustCompleted = false) }
+        _uiState.update {
+            it.copy(
+                isRunning = true,
+                isPaused = false,
+                sessionJustCompleted = false,
+                phoneDownMinutesSession = (phoneDownAccumulatedMs / 60_000L).toInt()
+            )
+        }
         startTicker()
     }
 
@@ -250,15 +331,17 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val state = _uiState.value
         if (!state.isRunning) return
         tickerJob?.cancel()
-        val delta = (SystemClock.elapsedRealtime() - anchorElapsedRealtimeMs).coerceAtLeast(0L)
+        val now = SystemClock.elapsedRealtime()
+        val delta = (now - anchorElapsedRealtimeMs).coerceAtLeast(0L)
         sessionAccumulatedMs += delta
+        phoneDownMonitor.stopMonitoring()
 
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
         SoundscapeController.onFocusTimerPausedOrCompleted(getApplication())
         EconomyAndPetStore.setPetMood(PetMood.SLEEPING)
 
-        _uiState.update { it.copy(isRunning = false, isPaused = true) }
+        _uiState.update { it.copy(isRunning = false, isPaused = true, isPhoneDownActive = false) }
     }
 
     fun reset() {
@@ -268,11 +351,14 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             val delta = (SystemClock.elapsedRealtime() - anchorElapsedRealtimeMs).coerceAtLeast(0L)
             sessionAccumulatedMs += delta
         }
+        phoneDownMonitor.stopMonitoring()
         val completedMins = (sessionAccumulatedMs / 60_000L).toInt()
+        val phoneDownMins = (phoneDownAccumulatedMs / 60_000L).toInt().coerceIn(0, completedMins.coerceAtLeast(0))
         if (completedMins > 0 && state.mode == FocusMode.Stopwatch) {
-            recordCompletedFocusMinutes(completedMins)
+            recordCompletedFocusMinutes(completedMins, phoneDownMins)
         }
         sessionAccumulatedMs = 0L
+        phoneDownAccumulatedMs = 0L
 
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
@@ -294,30 +380,49 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 elapsedMs = 0L,
                 isRunning = false,
                 isPaused = false,
+                isPhoneDownActive = false,
+                phoneDownMinutesSession = 0,
                 sessionJustCompleted = false
             )
         }
     }
 
+    /**
+     * Ticks at ~1Hz aligned to whole seconds to avoid 60Hz Compose recompositions
+     * across the screen while the ring animates smoothly on the render thread.
+     */
     private fun startTicker() {
         tickerJob?.cancel()
         tickerJob = viewModelScope.launch {
             while (true) {
+                delay(500L)
                 val now = SystemClock.elapsedRealtime()
+                val stepMs = (now - lastTickWallMs).coerceIn(0L, 5_000L)
+                lastTickWallMs = now
+                if (phoneDownMonitor.isPhoneDownActive.value) {
+                    phoneDownAccumulatedMs += stepMs
+                }
+                val phoneDownMins = (phoneDownAccumulatedMs / 60_000L).toInt()
                 val delta = (now - anchorElapsedRealtimeMs).coerceAtLeast(0L)
                 val current = _uiState.value
                 if (current.mode == FocusMode.Stopwatch) {
-                    _uiState.update { it.copy(elapsedMs = anchorStopwatchMs + delta) }
+                    val nextElapsed = anchorStopwatchMs + delta
+                    if (nextElapsed / 1000L != current.elapsedMs / 1000L || phoneDownMins != current.phoneDownMinutesSession) {
+                        _uiState.update {
+                            it.copy(elapsedMs = nextElapsed, phoneDownMinutesSession = phoneDownMins)
+                        }
+                    }
                 } else {
                     val remaining = (anchorRemainingMs - delta).coerceAtLeast(0L)
                     if (remaining <= 0L) {
                         onCountdownFinished()
                         break
-                    } else {
-                        _uiState.update { it.copy(remainingMs = remaining) }
+                    } else if ((remaining + 999L) / 1000L != (current.remainingMs + 999L) / 1000L || phoneDownMins != current.phoneDownMinutesSession) {
+                        _uiState.update {
+                            it.copy(remainingMs = remaining, phoneDownMinutesSession = phoneDownMins)
+                        }
                     }
                 }
-                delay(16L) // ~60–120Hz smooth ring interpolation
             }
         }
     }
@@ -325,8 +430,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private fun onCountdownFinished() {
         val state = _uiState.value
         val completedMinutes = (state.totalDurationMs / 60_000L).toInt().coerceAtLeast(1)
-        recordCompletedFocusMinutes(completedMinutes)
+        val phoneDownMins = (phoneDownAccumulatedMs / 60_000L).toInt().coerceIn(0, completedMinutes)
+        phoneDownMonitor.stopMonitoring()
+        recordCompletedFocusMinutes(completedMinutes, phoneDownMins)
         sessionAccumulatedMs = 0L
+        phoneDownAccumulatedMs = 0L
 
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
@@ -338,12 +446,14 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 remainingMs = resetDuration,
                 isRunning = false,
                 isPaused = false,
+                isPhoneDownActive = false,
+                phoneDownMinutesSession = 0,
                 sessionJustCompleted = true
             )
         }
     }
 
-    private fun recordCompletedFocusMinutes(minutes: Int) {
+    private fun recordCompletedFocusMinutes(minutes: Int, phoneDownMinutes: Int = 0) {
         if (minutes <= 0) return
         val state = _uiState.value
         val (newTodayMins, streak) = StudyHistoryStore.recordSession(
@@ -353,6 +463,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             mode = state.mode.label
         )
         EconomyAndPetStore.awardFocusCoins(getApplication(), minutes, streak)
+        leaderboardRepository.recordFocusSession(
+            totalMinutes = minutes,
+            phoneDownMinutes = phoneDownMinutes,
+            subjectGoal = state.subjectTag,
+            streak = streak
+        )
+        viewModelScope.launch {
+            runCatching { leaderboardRepository.syncAndFetch(app.omkar.lockedin.nativeui.data.LeaderboardPeriod.DAILY) }
+        }
 
         _uiState.update {
             it.copy(
@@ -380,14 +499,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private fun todayString(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
-    private fun yesterdayString(): String {
-        val cal = Calendar.getInstance()
-        cal.add(Calendar.DAY_OF_YEAR, -1)
-        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
-    }
-
     override fun onCleared() {
         tickerJob?.cancel()
+        phoneDownMonitor.stopMonitoring()
         super.onCleared()
     }
 }

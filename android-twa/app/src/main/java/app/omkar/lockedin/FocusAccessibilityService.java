@@ -43,7 +43,8 @@ public class FocusAccessibilityService extends AccessibilityService {
 
     private static final Set<String> YOUTUBE_PACKAGES = new HashSet<>(Arrays.asList(
             "com.google.android.youtube",
-            "com.google.android.apps.youtube.revanced"
+            "com.google.android.apps.youtube.revanced",
+            "app.revanced.android.youtube"
     ));
 
     private static final Set<String> BROWSER_PACKAGES = new HashSet<>(Arrays.asList(
@@ -60,6 +61,7 @@ public class FocusAccessibilityService extends AccessibilityService {
     private long lastOverlayMs = 0L;
     private long nonStudyDetectedAtMs = 0L;
     private String lastNonStudyKey = "";
+    private long lastVerifiedWatchAtMs = 0L;
     private boolean shortsScreenWasOpen = false;
     private WindowManager youtubeOverlayManager;
     private android.view.View youtubeOverlay;
@@ -102,7 +104,7 @@ public class FocusAccessibilityService extends AccessibilityService {
         }
 
         if (!FocusConfigStore.isFocusing(this)) {
-            shortsScreenWasOpen = false;
+            resetYouTubeTrackingState();
             removeYouTubeOverlay();
             return;
         }
@@ -110,7 +112,10 @@ public class FocusAccessibilityService extends AccessibilityService {
         if (now - lastScanMs < SCAN_DEBOUNCE_MS) return;
         lastScanMs = now;
 
-        if (!YOUTUBE_PACKAGES.contains(pkg)) removeYouTubeOverlay();
+        if (!YOUTUBE_PACKAGES.contains(pkg)) {
+            resetYouTubeTrackingState();
+            removeYouTubeOverlay();
+        }
         AccessibilityNodeInfo root = null;
         try {
             root = getRootInActiveWindow();
@@ -187,6 +192,14 @@ public class FocusAccessibilityService extends AccessibilityService {
 
         if (signals.isWatchPage) {
             if (signals.matchedAllowedChannel) {
+                lastVerifiedWatchAtMs = now;
+                removeYouTubeOverlay();
+                nonStudyDetectedAtMs = 0L;
+                lastNonStudyKey = "";
+                return;
+            }
+            if (app.omkar.lockedin.nativeui.data.StudyAppAllowlistLogic.shouldSuppressFullscreenChannelBlock(
+                    signals.channelText, signals.isWatchPage, lastVerifiedWatchAtMs, now, 30 * 60_000L)) {
                 removeYouTubeOverlay();
                 nonStudyDetectedAtMs = 0L;
                 lastNonStudyKey = "";
@@ -306,9 +319,9 @@ public class FocusAccessibilityService extends AccessibilityService {
                 if (viewId.contains("home_feed") || viewId.contains("browse_recycler_view")) {
                     signals.isDistractingFeed = true;
                 }
-                if ((signals.isDistractingFeed || viewId.contains("home_feed") || viewId.contains("browse_recycler_view"))
-                        && (descLower.contains("preview playing") || descLower.contains("autoplay")
-                        || descLower.contains("pause video") || viewId.contains("autoplay")
+                if (!signals.isWatchPage && !signals.isSearch
+                        && (signals.isDistractingFeed || viewId.contains("home_feed") || viewId.contains("browse_recycler_view"))
+                        && (descLower.contains("preview playing") || viewId.contains("autoplay")
                         || viewId.contains("inline_player") || viewId.contains("video_preview")
                         || viewId.contains("inline_video"))) {
                     signals.isInlineAutoplay = true;
@@ -639,11 +652,19 @@ public class FocusAccessibilityService extends AccessibilityService {
         return false;
     }
 
+    private void resetYouTubeTrackingState() {
+        shortsScreenWasOpen = false;
+        nonStudyDetectedAtMs = 0L;
+        lastNonStudyKey = "";
+        lastVerifiedWatchAtMs = 0L;
+    }
+
     @Override
     public void onInterrupt() {}
 
     @Override
     public void onDestroy() {
+        resetYouTubeTrackingState();
         removeYouTubeOverlay();
         super.onDestroy();
     }

@@ -3030,7 +3030,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (openLeaderboardBtn && leaderboardDrawer) {
     openLeaderboardBtn.addEventListener('click', () => {
       leaderboardDrawer.classList.remove('hidden');
-      window.Leaderboard.renderBoards();
+      window.Leaderboard?.renderBoards?.(true);
+      window.Leaderboard?.refreshFromCloud?.();
     });
   }
   if (closeLeaderboardBtn && leaderboardDrawer) {
@@ -3038,6 +3039,13 @@ document.addEventListener('DOMContentLoaded', () => {
       leaderboardDrawer.classList.add('hidden');
     });
   }
+
+  document.querySelectorAll('.board-period-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const period = btn.getAttribute('data-period') || 'daily';
+      window.Leaderboard?.setPeriod?.(period);
+    });
+  });
 
   // Leaderboard Tab Switching (Top Grinders vs Wall of Shame)
   document.querySelectorAll('.board-tab-btn').forEach(btn => {
@@ -5107,9 +5115,15 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-open-settings')?.click();
   });
 
+  let lastInStudyRoom = null;
+  let lastLumiState = '';
   window.setInterval(() => {
     const roomEl = document.getElementById('study-room-view') || document.getElementById('room-screen');
-    document.body.classList.toggle('in-study-room', !!(roomEl && !roomEl.classList.contains('hidden')));
+    const inStudyRoom = !!(roomEl && !roomEl.classList.contains('hidden'));
+    if (lastInStudyRoom !== inStudyRoom) {
+      lastInStudyRoom = inStudyRoom;
+      document.body.classList.toggle('in-study-room', inStudyRoom);
+    }
     if (document.body.classList.contains('exam-lockdown-mode')) {
       renderLockdownTimer();
     }
@@ -5119,8 +5133,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (wasFocusing && !focusing && String(timer?.mode).toUpperCase() === 'BREAK') celebrateLumi();
     wasFocusing = focusing;
     const state = Date.now() < celebrateUntil ? 'celebrate' : focusing ? 'focus' : 'idle';
-    lumi.dataset.state = state;
-    if (Date.now() - lastShieldCardRefresh > 3500) {
+    if (lastLumiState !== state) {
+      lastLumiState = state;
+      lumi.dataset.state = state;
+    }
+    if (!inStudyRoom && Date.now() - lastShieldCardRefresh > 5000) {
       updateHomeShieldCards();
       lastShieldCardRefresh = Date.now();
     }

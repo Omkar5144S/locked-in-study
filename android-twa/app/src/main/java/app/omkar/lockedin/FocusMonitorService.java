@@ -37,6 +37,7 @@ public class FocusMonitorService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock presenceWakeLock;
     private long lastNudgeEpochMs = 0L;
+    private String lastKnownForegroundPkg = null;
     private boolean polling = false;
     private static volatile Set<String> activeAllowlistCache = null;
 
@@ -140,7 +141,7 @@ public class FocusMonitorService extends Service {
         Set<String> allowlist = activeAllowlistCache != null
                 ? activeAllowlistCache
                 : FocusConfigStore.getAllowlist(this);
-        if (allowlist.contains(pkg)) return;
+        if (allowlist.contains(pkg) || FocusConfigStore.isPackageAllowedInFocus(this, pkg)) return;
 
         long now = System.currentTimeMillis();
         if (now - lastNudgeEpochMs < NUDGE_COOLDOWN_MS) return;
@@ -168,11 +169,11 @@ public class FocusMonitorService extends Service {
 
     private String queryRecentForegroundPackage() {
         UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
-        if (usm == null) return null;
+        if (usm == null) return lastKnownForegroundPkg;
         long end = System.currentTimeMillis();
-        long start = end - 10_000L;
+        long start = end - 60_000L;
         UsageEvents events = usm.queryEvents(start, end);
-        if (events == null) return null;
+        if (events == null) return lastKnownForegroundPkg;
 
         UsageEvents.Event ev = new UsageEvents.Event();
         String latestPkg = null;
@@ -183,7 +184,10 @@ public class FocusMonitorService extends Service {
                 latestPkg = ev.getPackageName();
             }
         }
-        return latestPkg;
+        if (latestPkg != null && !latestPkg.isEmpty()) {
+            lastKnownForegroundPkg = latestPkg;
+        }
+        return lastKnownForegroundPkg;
     }
 
     public static boolean hasUsageStatsPermission(Context ctx) {

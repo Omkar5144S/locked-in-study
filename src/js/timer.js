@@ -346,10 +346,14 @@ class StudyTimerManager {
         this._lastAwardedMinute += 1;
         this.sessionFocusMinutes += 1;
         const coinMult = window.__LOCKEDIN_CAM_VERIFIED__ ? 2 : 1;
+        const phoneDownMult = window.PhoneDownMonitor?.consumeMinuteMultiplier?.() || 1;
         this.sessionCoinsEarned += coinMult;
         if (window.Leaderboard) {
-          for (let c = 0; c < coinMult; c++) {
-            window.Leaderboard.awardCleanStudyMinute();
+          window.Leaderboard.awardCleanStudyMinute(phoneDownMult);
+          for (let c = 1; c < coinMult; c++) {
+            window.Leaderboard.currentUser.coins = (window.Leaderboard.currentUser.coins || 0) + 1;
+            window.Leaderboard.saveCurrentUser();
+            window.Leaderboard.renderHUD();
           }
         }
         // Camera-Off 25-minute gentle check-in
@@ -378,15 +382,7 @@ class StudyTimerManager {
         }
       } catch (e) {}
     }
-
-    if (window.WebRTCRoom && window.WebRTCRoom.isHost) {
-      window.WebRTCRoom.broadcastData({
-        type: 'TIMER_SYNC',
-        mode: this.mode,
-        secondsLeft: this.secondsLeft,
-        isRunning: this.isRunning
-      });
-    }
+    // Note: Room timer sync uses syncRoomTimerToFirestore() on start/pause/reset rather than per-second event writes.
   }
 
   handleCycleCompletion() {

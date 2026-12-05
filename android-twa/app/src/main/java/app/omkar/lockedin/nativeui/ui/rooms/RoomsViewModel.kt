@@ -4,16 +4,21 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.omkar.lockedin.PresenceAuth
+import app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer
 import app.omkar.lockedin.nativeui.data.AcademicStream
 import app.omkar.lockedin.nativeui.data.AcademicStreams
-import app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer
-import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.LeaderboardPeriod
+import app.omkar.lockedin.nativeui.data.LeaderboardRepository
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 
 data class RoomsUiState(
     val rooms: List<StudyRoom> = emptyList(),
@@ -35,9 +41,9 @@ data class RoomsUiState(
     val activeRoom: StudyRoom? = null,
     val participants: List<RoomParticipant> = emptyList(),
     val messages: List<RoomMessage> = emptyList(),
-    val chatInput: String = "",
     val roomRemainingSeconds: Int = 25 * 60,
     val roomTimerRunning: Boolean = false,
+    val chatInput: String = "",
     val studentName: String = "Scholar",
     val studentInitials: String = "OM",
     val studentSubject: String = "General",
@@ -53,8 +59,11 @@ data class RoomsUiState(
     val batterySaver: Boolean = false
 ) {
     val formattedRoomTimer: String
-        get() {
-            val s = roomRemainingSeconds.coerceAtLeast(0)
+        get() = formatRoomSeconds(roomRemainingSeconds)
+
+    companion object {
+        fun formatRoomSeconds(seconds: Int): String {
+            val s = seconds.coerceAtLeast(0)
             val h = s / 3600
             val m = (s % 3600) / 60
             val sec = s % 60
@@ -64,18 +73,45 @@ data class RoomsUiState(
                 String.format(Locale.US, "%02d:%02d", m, sec)
             }
         }
+    }
 }
 
 class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
+    companion object {
+        private const val WB_PREFS = "lockedin_personal_whiteboard_v1"
+        private const val KEY_PERSONAL_STROKES = "personal_strokes_json"
+    }
+
     private val prefs = application.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+    private val wbPrefs = application.getSharedPreferences(WB_PREFS, Context.MODE_PRIVATE)
     private val repository = FirebaseRoomsRepository(application)
+    private val leaderboardRepo = LeaderboardRepository(application)
     val webRtcClient = WebRtcRoomClient(application)
     val mediaState: StateFlow<RoomMediaState> = webRtcClient.mediaState
     private val noisePlayer = ProceduralNoisePlayer()
 
     private val _uiState = MutableStateFlow(loadIdentity(RoomsUiState()))
     val uiState: StateFlow<RoomsUiState> = _uiState.asStateFlow()
+
+    // Isolated hot-ticking flows so timer ticks & diagnostics never recompose the entire room LazyColumn
+    private val _roomRemainingSeconds = MutableStateFlow(25 * 60)
+    val roomRemainingSeconds: StateFlow<Int> = _roomRemainingSeconds.asStateFlow()
+
+    private val _diagnosticsText = MutableStateFlow("Waiting for room sync…")
+    val diagnosticsText: StateFlow<String> = _diagnosticsText.asStateFlow()
+
+    private val _whiteboardState = MutableStateFlow(
+        DualWhiteboardState(
+            personalStrokes = WhiteboardModel.deserializePersonalStrokes(
+                wbPrefs.getString(KEY_PERSONAL_STROKES, null)
+            )
+        )
+    )
+    val whiteboardState: StateFlow<DualWhiteboardState> = _whiteboardState.asStateFlow()
+
+    private val pendingSharedStrokes = CopyOnWriteArrayList<SharedStroke>()
+    private var wbFlushJob: Job? = null
 
     private var timerTickerJob: Job? = null
     private var roomSyncJob: Job? = null
@@ -207,6 +243,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private fun enterRoom(room: StudyRoom) {
         val state = _uiState.value
         val initialSeconds = computeInitialSeconds(room)
+        _roomRemainingSeconds.value = initialSeconds
+        pendingSharedStrokes.clear()
+        _whiteboardState.update { it.copy(sharedStrokes = emptyList(), clearEpoch = 0) }
         _uiState.update {
             it.copy(
                 isEnteringRoom = false,
@@ -247,13 +286,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 delay(1000L)
                 val current = _uiState.value
                 if (current.activeRoom == null) break
-                if (current.roomTimerRunning && current.roomRemainingSeconds > 0) {
-                    val next = current.roomRemainingSeconds - 1
-                    _uiState.update {
-                        it.copy(
-                            roomRemainingSeconds = next,
-                            roomTimerRunning = next > 0
-                        )
+                val curSec = _roomRemainingSeconds.value
+                if (current.roomTimerRunning && curSec > 0) {
+                    val next = curSec - 1
+                    _roomRemainingSeconds.value = next
+                    if (next == 0) {
+                        _uiState.update { it.copy(roomRemainingSeconds = 0, roomTimerRunning = false) }
                     }
                 }
             }
@@ -261,81 +299,257 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
         roomSyncJob = viewModelScope.launch {
             lastSyncedRemoteUpdatedAtMs = 0L
+            var cycleCount = 0
+            var lastRemoteIds: Set<String> = emptySet()
             while (true) {
                 val current = _uiState.value
                 val room = current.activeRoom ?: break
                 val status = if (current.roomTimerRunning) "FOCUSING" else "LOCKED_IN"
-                val (remoteRoom, participants, messages) = repository.syncRoomState(
-                    roomId = roomId,
-                    displayName = current.studentName,
-                    initials = current.studentInitials,
-                    subject = room.subject,
-                    status = status
-                )
+
+                val (syncTriple, wbPair) = coroutineScope {
+                    val roomSyncDeferred = async {
+                        repository.syncRoomState(
+                            roomId = roomId,
+                            displayName = current.studentName,
+                            initials = current.studentInitials,
+                            subject = room.subject,
+                            status = status
+                        )
+                    }
+                    val wbDeferred = async {
+                        if (!room.isOfflineFallback) repository.fetchWhiteboardState(roomId) else null
+                    }
+                    roomSyncDeferred.await() to wbDeferred.await()
+                }
+
+                val (remoteRoom, participants, messages) = syncTriple
                 val localPeerId = repository.getSelfPeerId()
                 val roster = mergeLocalParticipant(participants, localPeerId, current, room)
                 val activeRemoteIds = RoomSessionLogic.activeRemotePeerIds(roster, localPeerId)
-                val signals = repository.fetchRoomSignals(roomId)
-                webRtcClient.reconcilePeers(localPeerId, activeRemoteIds, signals) { from, to, offer, answer, candidates, forOfferer ->
-                    viewModelScope.launch {
-                        repository.upsertConnectionSignal(roomId, from, to, offer, answer, candidates, forOfferer)
+
+                // Poll WebRTC signals every cycle during peer negotiation, and every 3rd cycle once settled
+                val peerStates = mediaState.value.peerConnectionStates
+                val allPeersConnected = activeRemoteIds.isNotEmpty() && activeRemoteIds.all {
+                    peerStates[it]?.startsWith("Connected") == true
+                }
+                val shouldPollSignals = !allPeersConnected || activeRemoteIds != lastRemoteIds || (cycleCount % 3 == 0)
+                lastRemoteIds = activeRemoteIds
+
+                if (shouldPollSignals) {
+                    val signals = repository.fetchRoomSignals(roomId)
+                    webRtcClient.reconcilePeers(localPeerId, activeRemoteIds, signals) { from, to, offer, answer, candidates, forOfferer ->
+                        viewModelScope.launch {
+                            repository.upsertConnectionSignal(roomId, from, to, offer, answer, candidates, forOfferer)
+                        }
+                    }
+                    signals.filter { signal ->
+                        signal.fromUid == localPeerId || signal.toUid == localPeerId
+                    }.filter { signal ->
+                        val remoteId = if (signal.fromUid == localPeerId) signal.toUid else signal.fromUid
+                        remoteId !in activeRemoteIds
+                    }.forEach { signal ->
+                        repository.deleteConnectionSignal(roomId, signal.id)
                     }
                 }
-                signals.filter { signal ->
-                    signal.fromUid == localPeerId || signal.toUid == localPeerId
-                }.filter { signal ->
-                    val remoteId = if (signal.fromUid == localPeerId) signal.toUid else signal.fromUid
-                    remoteId !in activeRemoteIds
-                }.forEach { signal ->
-                    repository.deleteConnectionSignal(roomId, signal.id)
+
+                if (wbPair != null) {
+                    val (remoteStrokes, remoteEpoch) = wbPair
+                    _whiteboardState.update { wb ->
+                        WhiteboardModel.mergeRemoteShared(
+                            state = wb,
+                            remoteStrokes = remoteStrokes,
+                            remoteClearEpoch = remoteEpoch,
+                            pendingLocalStrokes = pendingSharedStrokes.toList()
+                        )
+                    }
                 }
+
+                val nextDiag = repository.connectionDiagnostics() + "\nWebRTC: " +
+                    (webRtcClient.peerDiagnostics().ifBlank { "no remote peers yet" })
+                if (_diagnosticsText.value != nextDiag) {
+                    _diagnosticsText.value = nextDiag
+                }
+
+                var nextRemaining = _roomRemainingSeconds.value
+                var nextRunning = current.roomTimerRunning
+                var nextOffline = current.isOfflineMode
+                var nextBanner = current.statusBanner
+
+                if (remoteRoom != null) {
+                    nextOffline = false
+                    nextBanner = null
+                    val remoteNewerThanLocal = remoteRoom.updatedAtMs > lastLocalTimerActionMs ||
+                        lastLocalTimerActionMs == 0L
+                    val remoteChanged = remoteRoom.updatedAtMs == 0L ||
+                        remoteRoom.updatedAtMs != lastSyncedRemoteUpdatedAtMs
+                    if (remoteNewerThanLocal && remoteChanged) {
+                        if (remoteRoom.isRunning && remoteRoom.timerEndAtMs > System.currentTimeMillis()) {
+                            nextRemaining = ((remoteRoom.timerEndAtMs - System.currentTimeMillis()) / 1000L)
+                                .toInt()
+                                .coerceAtLeast(1)
+                            nextRunning = true
+                        } else if (!remoteRoom.isRunning) {
+                            nextRemaining = remoteRoom.timerDurationSec.coerceIn(0, 86400)
+                            nextRunning = false
+                        }
+                        if (remoteRoom.updatedAtMs > 0L) {
+                            lastSyncedRemoteUpdatedAtMs = remoteRoom.updatedAtMs
+                        }
+                    }
+                }
+                if (_roomRemainingSeconds.value != nextRemaining) {
+                    _roomRemainingSeconds.value = nextRemaining
+                }
+
                 _uiState.update { latest ->
                     if (latest.activeRoom?.id != roomId) return@update latest
                     val mergedMessages = mergeMessages(latest.messages, messages)
-                    var nextRemaining = latest.roomRemainingSeconds
-                    var nextRunning = latest.roomTimerRunning
-                    var nextOffline = latest.isOfflineMode
-                    var nextBanner = latest.statusBanner
-
-                    if (remoteRoom != null) {
-                        nextOffline = false
-                        nextBanner = null
-                        val remoteNewerThanLocal = remoteRoom.updatedAtMs > lastLocalTimerActionMs ||
-                            lastLocalTimerActionMs == 0L
-                        val remoteChanged = remoteRoom.updatedAtMs == 0L ||
-                            remoteRoom.updatedAtMs != lastSyncedRemoteUpdatedAtMs
-                        if (remoteNewerThanLocal && remoteChanged) {
-                            if (remoteRoom.isRunning && remoteRoom.timerEndAtMs > System.currentTimeMillis()) {
-                                nextRemaining = ((remoteRoom.timerEndAtMs - System.currentTimeMillis()) / 1000L)
-                                    .toInt()
-                                    .coerceAtLeast(1)
-                                nextRunning = true
-                            } else if (!remoteRoom.isRunning) {
-                                nextRemaining = remoteRoom.timerDurationSec.coerceIn(0, 86400)
-                                nextRunning = false
-                            }
-                            if (remoteRoom.updatedAtMs > 0L) {
-                                lastSyncedRemoteUpdatedAtMs = remoteRoom.updatedAtMs
-                            }
-                        }
+                    val nextRoom = remoteRoom ?: latest.activeRoom
+                    val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom!!)
+                    val nextErr = if (nextOffline) repository.lastSyncError else null
+                    if (latest.activeRoom == nextRoom &&
+                        latest.participants == nextRoster &&
+                        latest.messages == mergedMessages &&
+                        latest.roomTimerRunning == nextRunning &&
+                        latest.isOfflineMode == nextOffline &&
+                        latest.syncErrorReason == nextErr &&
+                        latest.statusBanner == nextBanner
+                    ) {
+                        latest
+                    } else {
+                        latest.copy(
+                            activeRoom = nextRoom,
+                            participants = nextRoster,
+                            messages = mergedMessages,
+                            roomRemainingSeconds = nextRemaining,
+                            roomTimerRunning = nextRunning,
+                            isOfflineMode = nextOffline,
+                            syncErrorReason = nextErr,
+                            statusBanner = nextBanner
+                        )
                     }
-
-                    latest.copy(
-                        connectionDiagnostics = repository.connectionDiagnostics() + "\nWebRTC: " +
-                            (webRtcClient.peerDiagnostics().ifBlank { "no remote peers yet" }),
-                        activeRoom = remoteRoom ?: latest.activeRoom,
-                        participants = mergeLocalParticipant(participants, repository.getSelfPeerId(), latest, remoteRoom ?: latest.activeRoom!!),
-                        messages = mergedMessages,
-                        roomRemainingSeconds = nextRemaining,
-                        roomTimerRunning = nextRunning,
-                        isOfflineMode = nextOffline,
-                        syncErrorReason = if (nextOffline) repository.lastSyncError else null,
-                        statusBanner = nextBanner
-                    )
                 }
-                delay(2000L)
+
+                cycleCount++
+                if (allPeersConnected) delay(3500L) else delay(2000L)
             }
         }
+    }
+
+    // ---- Dual-Mode Whiteboard Controls ----
+    fun setWhiteboardMode(mode: WhiteboardMode) {
+        _whiteboardState.update { it.copy(mode = mode) }
+    }
+
+    fun setWhiteboardTool(tool: WhiteboardTool) {
+        _whiteboardState.update { it.copy(tool = tool) }
+    }
+
+    fun setWhiteboardColor(colorArgb: Long) {
+        _whiteboardState.update { it.copy(selectedColorArgb = colorArgb, tool = WhiteboardTool.PEN) }
+    }
+
+    fun cycleWhiteboardThickness() {
+        _whiteboardState.update { state ->
+            val next = when {
+                state.strokeThickness < 3.5f -> 5.5f
+                state.strokeThickness < 7f -> 9f
+                else -> 3f
+            }
+            state.copy(strokeThickness = next)
+        }
+    }
+
+    fun toggleWhiteboardFullscreen() {
+        _whiteboardState.update { it.copy(isFullscreen = !it.isFullscreen, isCollapsed = false) }
+    }
+
+    fun toggleWhiteboardCollapsed() {
+        _whiteboardState.update { it.copy(isCollapsed = !it.isCollapsed) }
+    }
+
+    fun setWhiteboardHeightDp(heightDp: Int) {
+        _whiteboardState.update { it.copy(panelHeightDp = heightDp.coerceIn(150, 480)) }
+    }
+
+    fun commitWhiteboardStroke(points: List<NormalizedPoint>) {
+        if (points.isEmpty()) return
+        val wb = _whiteboardState.value
+        val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
+        val isEraser = wb.tool == WhiteboardTool.ERASER
+        val thickness = if (isEraser) (wb.strokeThickness * 3.5f).coerceAtLeast(12f) else wb.strokeThickness
+        val stroke = WhiteboardModel.newStroke(
+            colorArgb = if (isEraser) 0xFF101722L else wb.selectedColorArgb,
+            thickness = thickness,
+            points = points,
+            isEraser = isEraser,
+            authorUid = uid,
+            epoch = wb.clearEpoch
+        )
+        val modeAtCommit = wb.mode
+        _whiteboardState.update { WhiteboardModel.addStroke(it, stroke, modeAtCommit) }
+        if (modeAtCommit == WhiteboardMode.PERSONAL) {
+            persistPersonalWhiteboard()
+        } else {
+            val room = _uiState.value.activeRoom ?: return
+            if (!room.isOfflineFallback) {
+                pendingSharedStrokes.add(stroke)
+                scheduleSharedStrokeFlush(room.id, wb.clearEpoch)
+            }
+        }
+    }
+
+    private fun scheduleSharedStrokeFlush(roomId: String, epoch: Int) {
+        if (wbFlushJob?.isActive == true) return
+        wbFlushJob = viewModelScope.launch {
+            delay(220L)
+            val batch = pendingSharedStrokes.toList()
+            for (s in batch) {
+                val ok = repository.upsertWhiteboardStroke(roomId, s, epoch)
+                if (ok) pendingSharedStrokes.remove(s)
+            }
+        }
+    }
+
+    fun undoWhiteboardStroke() {
+        val wb = _whiteboardState.value
+        val uid = if (wb.mode == WhiteboardMode.SHARED) {
+            PresenceAuth.getUid(getApplication()).ifBlank { null }
+        } else null
+        val (nextState, removed) = WhiteboardModel.undoLast(wb, uid, wb.mode)
+        if (removed == null) return
+        _whiteboardState.value = nextState
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            persistPersonalWhiteboard()
+        } else {
+            pendingSharedStrokes.removeAll { it.id == removed.id }
+            val room = _uiState.value.activeRoom ?: return
+            if (!room.isOfflineFallback) {
+                viewModelScope.launch { repository.deleteWhiteboardStroke(room.id, removed.id) }
+            }
+        }
+    }
+
+    fun clearActiveWhiteboard() {
+        val wb = _whiteboardState.value
+        val mode = wb.mode
+        val nextState = WhiteboardModel.clearActive(wb, mode)
+        _whiteboardState.value = nextState
+        if (mode == WhiteboardMode.PERSONAL) {
+            persistPersonalWhiteboard()
+        } else {
+            pendingSharedStrokes.clear()
+            wbFlushJob?.cancel()
+            val room = _uiState.value.activeRoom ?: return
+            if (!room.isOfflineFallback) {
+                viewModelScope.launch { repository.clearWhiteboard(room.id, nextState.clearEpoch) }
+            }
+        }
+    }
+
+    private fun persistPersonalWhiteboard() {
+        val serialized = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
+        wbPrefs.edit().putString(KEY_PERSONAL_STROKES, serialized).apply()
     }
 
     private fun mergeMessages(local: List<RoomMessage>, remote: List<RoomMessage>): List<RoomMessage> {
@@ -380,9 +594,11 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val room = state.activeRoom ?: return
         val nextRunning = !state.roomTimerRunning
         if (nextRunning) roomSessionStartMs = System.currentTimeMillis()
-        val secs = if (state.roomRemainingSeconds <= 0) 25 * 60 else state.roomRemainingSeconds
+        val curSecs = _roomRemainingSeconds.value
+        val secs = if (curSecs <= 0) 25 * 60 else curSecs
         val endAt = if (nextRunning) System.currentTimeMillis() + secs * 1000L else 0L
         lastLocalTimerActionMs = System.currentTimeMillis()
+        _roomRemainingSeconds.value = secs
         _uiState.update {
             it.copy(
                 roomTimerRunning = nextRunning,
@@ -401,10 +617,13 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val durationMinutes = if (minutes > 0) minutes else
             ((System.currentTimeMillis() - roomSessionStartMs).coerceAtLeast(0L) / 60_000L).toInt()
         if (durationMinutes <= 0) { savedRoomSessions.remove(sessionKey); return }
-        val (todayMinutes, streak) = StudyHistoryStore.recordSession(
-            getApplication(), minutes = durationMinutes, subject = subject.ifBlank { _uiState.value.activeRoom?.subject ?: "General" }, mode = intent
+        val cleanSubj = subject.ifBlank { _uiState.value.activeRoom?.subject ?: "General" }
+        val (_, streak) = StudyHistoryStore.recordSession(
+            getApplication(), minutes = durationMinutes, subject = cleanSubj, mode = intent
         )
         EconomyAndPetStore.awardFocusCoins(getApplication(), durationMinutes, streak)
+        leaderboardRepo.recordFocusSession(durationMinutes, 0, cleanSubj, streak)
+        viewModelScope.launch { runCatching { leaderboardRepo.syncAndFetch(LeaderboardPeriod.DAILY) } }
         _uiState.update { it.copy(studyIntent = intent, statusBanner = "Session saved • $durationMinutes min") }
         refreshIdentity()
         refreshDirectory()
@@ -425,7 +644,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setTimerPreset(preset: String) {
-        val minutes = RoomSessionLogic.applyTimerPreset(_uiState.value.roomRemainingSeconds / 60, preset) ?: return
+        val minutes = RoomSessionLogic.applyTimerPreset(_roomRemainingSeconds.value / 60, preset) ?: return
         _uiState.update { it.copy(selectedTimerPreset = preset) }
         resetRoomTimer(minutes)
     }
@@ -453,6 +672,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val room = state.activeRoom ?: return
         val secs = minutes.coerceIn(5, 180) * 60
         lastLocalTimerActionMs = System.currentTimeMillis()
+        _roomRemainingSeconds.value = secs
         _uiState.update {
             it.copy(
                 roomTimerRunning = false,
@@ -539,6 +759,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         if (activeRoomSessionId == room.id) saveRoomSession(0, room.subject, _uiState.value.studyIntent)
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
+        wbFlushJob?.cancel()
+        pendingSharedStrokes.clear()
         webRtcClient.release()
         noisePlayer.stop()
         _uiState.update {
@@ -562,6 +784,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
+        wbFlushJob?.cancel()
         webRtcClient.release()
         noisePlayer.stop()
         if (roomId != null) {

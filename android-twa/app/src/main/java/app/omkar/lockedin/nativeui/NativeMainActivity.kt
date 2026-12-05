@@ -49,6 +49,7 @@ import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.ui.leaderboard.LeaderboardSheet
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
@@ -102,6 +103,7 @@ class NativeMainActivity : ComponentActivity() {
                 var showProfileSheet by remember { mutableStateOf(false) }
                 var showSoundscapesSheet by remember { mutableStateOf(false) }
                 var showStoreSheet by remember { mutableStateOf(false) }
+                var showLeaderboardSheet by remember { mutableStateOf(false) }
                 var profileName by remember {
                     mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar")
                 }
@@ -140,6 +142,7 @@ class NativeMainActivity : ComponentActivity() {
                                     showProfileSheet = true
                                 },
                                 onCoinsClick = { showStoreSheet = true },
+                                onLeaderboardClick = { showLeaderboardSheet = true },
                                 onSettingsClick = { showSettings = true },
                                 isSoundscapePlaying = soundscapeState.isPlaying,
                                 onSoundscapesClick = { showSoundscapesSheet = true }
@@ -186,6 +189,14 @@ class NativeMainActivity : ComponentActivity() {
                                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                         }
                                     },
+                                    onToggleAllowYouTube = focusViewModel::setAllowYouTubeStudy,
+                                    onToggleAllowPw = focusViewModel::setAllowPhysicsWallah,
+                                    onToggleBlockShorts = focusViewModel::setBlockShortsInFocus,
+                                    onOpenAppPicker = {
+                                        startActivity(Intent(this@NativeMainActivity, AppPickerActivity::class.java))
+                                    },
+                                    onRefreshPermissions = focusViewModel::refreshAccessibilityStatus,
+                                    onOpenLeaderboard = { showLeaderboardSheet = true },
                                     onFeedOrCheerPet = {
                                         val (_, msg) = EconomyAndPetStore.feedOrCheerPet(this@NativeMainActivity)
                                         Toast.makeText(this@NativeMainActivity, msg, Toast.LENGTH_SHORT).show()
@@ -228,6 +239,9 @@ class NativeMainActivity : ComponentActivity() {
                                     uiState = roomsState,
                                     mediaState = mediaState,
                                     webRtcClient = roomsViewModel.webRtcClient,
+                                    roomRemainingSecondsFlow = roomsViewModel.roomRemainingSeconds,
+                                    diagnosticsFlow = roomsViewModel.diagnosticsText,
+                                    whiteboardStateFlow = roomsViewModel.whiteboardState,
                                     onRefreshDirectory = roomsViewModel::refreshDirectory,
                                     onRefreshIdentity = roomsViewModel::refreshIdentity,
                                     onSyncRoom = roomsViewModel::syncActiveRoomNow,
@@ -278,7 +292,17 @@ class NativeMainActivity : ComponentActivity() {
                                     onSwitchCamera = roomsViewModel.webRtcClient::switchCamera,
                                     onChatInputChange = roomsViewModel::updateChatInput,
                                     onSendMessage = roomsViewModel::sendChatMessage,
-                                    onSaveRoomSession = roomsViewModel::saveRoomSession
+                                    onSaveRoomSession = roomsViewModel::saveRoomSession,
+                                    onWbSelectMode = roomsViewModel::setWhiteboardMode,
+                                    onWbSelectTool = roomsViewModel::setWhiteboardTool,
+                                    onWbSelectColor = roomsViewModel::setWhiteboardColor,
+                                    onWbCycleThickness = roomsViewModel::cycleWhiteboardThickness,
+                                    onWbCommitStroke = roomsViewModel::commitWhiteboardStroke,
+                                    onWbUndo = roomsViewModel::undoWhiteboardStroke,
+                                    onWbClear = roomsViewModel::clearActiveWhiteboard,
+                                    onWbToggleFullscreen = roomsViewModel::toggleWhiteboardFullscreen,
+                                    onWbToggleCollapsed = roomsViewModel::toggleWhiteboardCollapsed,
+                                    onWbResizeHeight = roomsViewModel::setWhiteboardHeightDp
                                 )
                             }
                             composable(LockedInDestination.Ai.route) {
@@ -323,6 +347,13 @@ class NativeMainActivity : ComponentActivity() {
                         StudyStoreSheet(
                             economyState = economyState,
                             onDismiss = { showStoreSheet = false }
+                        )
+                    }
+
+                    if (showLeaderboardSheet) {
+                        LeaderboardSheet(
+                            repository = focusViewModel.leaderboardRepository,
+                            onDismiss = { showLeaderboardSheet = false }
                         )
                     }
 

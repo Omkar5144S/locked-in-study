@@ -1,0 +1,301 @@
+package app.omkar.lockedin.nativeui.ui.leaderboard
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.PhonelinkLock
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.data.LeaderboardEntry
+import app.omkar.lockedin.nativeui.data.LeaderboardPeriod
+import app.omkar.lockedin.nativeui.data.LeaderboardRepository
+import app.omkar.lockedin.nativeui.data.LeaderboardSnapshot
+import app.omkar.lockedin.nativeui.ui.theme.AmberDim
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LeaderboardSheet(
+    repository: LeaderboardRepository,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    val scope = rememberCoroutineScope()
+    var period by remember { mutableStateOf(LeaderboardPeriod.DAILY) }
+    var snapshot by remember { mutableStateOf(LeaderboardSnapshot(period = LeaderboardPeriod.DAILY)) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    fun reload(target: LeaderboardPeriod) {
+        scope.launch {
+            isLoading = true
+            snapshot = repository.syncAndFetch(target)
+            isLoading = false
+        }
+    }
+
+    LaunchedEffect(period) {
+        reload(period)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surface,
+        contentColor = TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = AmberStreak)
+                    Column {
+                        Text("Focus Leaderboard", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (snapshot.isOffline) "Local rank • syncs when online" else "Verified deep-focus minutes & 1.5x Phone-Down bonus",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+                IconButton(onClick = { reload(period) }) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh leaderboard", tint = IndigoBright)
+                }
+            }
+
+            // Daily / Weekly Segmented Toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                LeaderboardPeriod.entries.forEach { tab ->
+                    val selected = tab == period
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (selected) IndigoPrimary else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { period = tab }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (selected) TextPrimary else TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // Personal Rank Card
+            val self = snapshot.selfEntry
+            if (self != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Brush.linearGradient(listOf(IndigoDim.copy(alpha = 0.45f), EmeraldDim.copy(alpha = 0.25f))))
+                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "${period.label.uppercase()} PERSONAL RANK",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "#${snapshot.selfRank} • ${self.displayName}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${self.points} pts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AmberStreak)
+                            Text(
+                                text = "${self.minutes}m • ${self.phoneDownMinutes}m 1.5x",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldFocus
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isLoading && snapshot.entries.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp), color = IndigoBright)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(snapshot.entries, key = { _, item -> item.uid }) { index, item ->
+                        LeaderboardRow(rank = index + 1, entry = item)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.padding(bottom = 12.dp))
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry) {
+    val rankLabel = when (rank) {
+        1 -> "🥇"
+        2 -> "🥈"
+        3 -> "🥉"
+        else -> "#$rank"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (entry.isSelf) IndigoDim.copy(alpha = 0.35f) else SlateElevated)
+            .border(
+                1.dp,
+                if (entry.isSelf) IndigoBright.copy(alpha = 0.55f) else SlateBorder,
+                RoundedCornerShape(12.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = rankLabel,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (rank <= 3) AmberStreak else TextSecondary,
+            modifier = Modifier.width(34.dp)
+        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (entry.isSelf) IndigoPrimary else SlateBorder),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = entry.initials.take(2).uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (entry.isSelf) "${entry.displayName} (You)" else entry.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "${entry.minutes}m • ${entry.subjectGoal}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (entry.phoneDownMinutes > 0) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(EmeraldDim.copy(alpha = 0.45f))
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(Icons.Rounded.PhonelinkLock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(10.dp))
+                        Text("${entry.phoneDownMinutes}m 1.5x", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(AmberDim.copy(alpha = 0.35f))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = "${entry.points} pts",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = AmberStreak
+            )
+        }
+    }
+}

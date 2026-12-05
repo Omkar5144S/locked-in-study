@@ -36,9 +36,23 @@ public final class FocusConfigStore {
     private static final String KEY_BLOCKED_PACKAGES = "blocked_packages_csv";
     private static final String KEY_APP_LIMITS_JSON = "app_daily_limits_json";
     private static final String KEY_STRICT_FOCUS_MODE = "strict_focus_mode";
+    private static final String KEY_ALLOW_YOUTUBE_STUDY = "allow_youtube_study";
+    private static final String KEY_ALLOW_PW_STUDY = "allow_physics_wallah_study";
 
     private static final String DEFAULT_ALLOWED_CHANNELS =
-            "Physics Wallah,Mohit Tyagi,3Blue1Brown,Khan Academy,Unacademy,MIT OpenCourseWare,Gate Smashers,Neso Academy,Apna College,CodeWithHarry,Jenny's Lectures";
+            "Physics Wallah,PW,Alakh Pandey,JEE Wallah,NEET Wallah,Competition Wallah,NCERT Wallah,Mohit Tyagi,3Blue1Brown,Khan Academy,Unacademy,MIT OpenCourseWare,Gate Smashers,Neso Academy,Apna College,CodeWithHarry,Jenny's Lectures";
+
+    private static final Set<String> YOUTUBE_STUDY_PACKAGES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "com.google.android.youtube",
+            "com.google.android.apps.youtube.revanced",
+            "app.revanced.android.youtube"
+    )));
+
+    private static final Set<String> PW_STUDY_PACKAGES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "xyz.penpencil.physicswala",
+            "com.penpencil.physicswala",
+            "com.physicswallah.app"
+    )));
 
     private static final Set<String> PROTECTED_PACKAGES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "app.omkar.lockedin",
@@ -56,7 +70,7 @@ public final class FocusConfigStore {
     )));
 
     private static final String DEFAULT_ALLOWLIST =
-            "app.omkar.lockedin,com.android.chrome,com.android.systemui,com.google.android.youtube";
+            "app.omkar.lockedin,com.android.chrome,com.android.systemui,com.google.android.youtube,xyz.penpencil.physicswala";
 
     private FocusConfigStore() {}
 
@@ -336,11 +350,72 @@ public final class FocusConfigStore {
                 .apply();
     }
 
+    public static boolean isYouTubePackage(String pkg) {
+        return pkg != null && YOUTUBE_STUDY_PACKAGES.contains(pkg.trim());
+    }
+
+    public static boolean isPhysicsWallahPackage(String pkg) {
+        return pkg != null && PW_STUDY_PACKAGES.contains(pkg.trim());
+    }
+
+    public static boolean isAllowYouTubeStudy(Context ctx) {
+        return ctx == null || prefs(ctx).getBoolean(KEY_ALLOW_YOUTUBE_STUDY, true);
+    }
+
+    public static void setAllowYouTubeStudy(Context ctx, boolean enabled) {
+        if (ctx == null) return;
+        prefs(ctx).edit().putBoolean(KEY_ALLOW_YOUTUBE_STUDY, enabled).commit();
+        if (enabled) {
+            Set<String> allow = getAllowlist(ctx);
+            Set<String> blocked = getBlockedPackages(ctx);
+            allow.addAll(YOUTUBE_STUDY_PACKAGES);
+            blocked.removeAll(YOUTUBE_STUDY_PACKAGES);
+            prefs(ctx).edit()
+                    .putString(KEY_ALLOWLIST, toCsv(allow))
+                    .putString(KEY_BLOCKED_PACKAGES, toCsv(blocked))
+                    .commit();
+        }
+        FocusMonitorService.refreshAllowlistInMemory(ctx);
+    }
+
+    public static boolean isAllowPhysicsWallah(Context ctx) {
+        return ctx == null || prefs(ctx).getBoolean(KEY_ALLOW_PW_STUDY, true);
+    }
+
+    public static void setAllowPhysicsWallah(Context ctx, boolean enabled) {
+        if (ctx == null) return;
+        prefs(ctx).edit().putBoolean(KEY_ALLOW_PW_STUDY, enabled).commit();
+        if (enabled) {
+            Set<String> allow = getAllowlist(ctx);
+            Set<String> blocked = getBlockedPackages(ctx);
+            allow.addAll(PW_STUDY_PACKAGES);
+            blocked.removeAll(PW_STUDY_PACKAGES);
+            prefs(ctx).edit()
+                    .putString(KEY_ALLOWLIST, toCsv(allow))
+                    .putString(KEY_BLOCKED_PACKAGES, toCsv(blocked))
+                    .commit();
+        }
+        FocusMonitorService.refreshAllowlistInMemory(ctx);
+    }
+
+    public static boolean isPackageAllowedInFocus(Context ctx, String pkg) {
+        if (ctx == null || pkg == null || pkg.trim().isEmpty()) return true;
+        String clean = pkg.trim();
+        if (isProtectedPackage(ctx, clean)) return true;
+        if (isAllowYouTubeStudy(ctx) && isYouTubePackage(clean)) return true;
+        if (isAllowPhysicsWallah(ctx) && isPhysicsWallahPackage(clean)) return true;
+        if (getBlockedPackages(ctx).contains(clean)) return false;
+        if (getAllowlist(ctx).contains(clean)) return true;
+        return !isFocusing(ctx) || !isStrictFocusMode(ctx);
+    }
+
     public static boolean shouldBlockPackageImmediately(Context ctx, String pkg) {
         if (ctx == null || pkg == null || pkg.trim().isEmpty()) return false;
         String clean = pkg.trim();
         if (isProtectedPackage(ctx, clean)) return false;
         if (isSnoozed(ctx)) return false;
+        if (isAllowYouTubeStudy(ctx) && isYouTubePackage(clean)) return false;
+        if (isAllowPhysicsWallah(ctx) && isPhysicsWallahPackage(clean)) return false;
         if (getBlockedPackages(ctx).contains(clean)) return true;
         return isFocusing(ctx) && isStrictFocusMode(ctx) && !getAllowlist(ctx).contains(clean);
     }

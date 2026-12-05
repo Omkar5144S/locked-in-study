@@ -166,7 +166,9 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         }
         FocusConfigStore.setStrictFocusMode(ctx, enabled)
         FocusConfigStore.setBlockShorts(ctx, enabled)
-        FocusConfigStore.setYoutubeStudyOnly(ctx, enabled)
+        if (!enabled) {
+            FocusConfigStore.setYoutubeStudyOnly(ctx, false)
+        }
         _uiState.update {
             it.copy(
                 strictFocusMode = enabled,

@@ -413,6 +413,7 @@ class WebRTCRoomManager {
     if (this.localOnlyRoom) {
       this.allRoomParticipants = new Map([[this.peerId, presencePayload]]);
       this.updateGridLayout();
+      window.StudyWhiteboard?.attachRoom?.(this.roomId, this.peerId, true);
       return true;
     }
 
@@ -481,6 +482,7 @@ class WebRTCRoomManager {
     }
 
       this.updateGridLayout();
+      window.StudyWhiteboard?.attachRoom?.(this.roomId, this.peerId, this.localOnlyRoom);
       if (this.videoQualityMode === 'auto') {
         this.startAdaptiveQualityMonitor();
       } else {
@@ -559,14 +561,22 @@ class WebRTCRoomManager {
       const existingTile = document.getElementById(`tile-${remotePeerId}`);
       if (existingTile) existingTile.__participant = p;
 
-      // Register remote participant on Leaderboard
-      if (window.Leaderboard && window.Leaderboard.upsertPeer) {
-        window.Leaderboard.upsertPeer({
-          uid: p.userId || remotePeerId,
-          displayName: p.callSign || p.displayName || 'Peer',
-          subject: p.deskStatus || 'Deep Work',
-          points: 150
-        });
+      // Register remote participant on Leaderboard without overwriting points or churning DOM
+      const peerUid = p.userId || remotePeerId;
+      const peerName = p.callSign || p.displayName || 'Peer';
+      const peerSubj = p.deskStatus || 'Deep Work';
+      const peerSig = `${peerName}|${peerSubj}|${p.nowPlaying || ''}`;
+      this._peerSigCache = this._peerSigCache || new Map();
+      const sigChanged = this._peerSigCache.get(remotePeerId) !== peerSig;
+      if (sigChanged) {
+        this._peerSigCache.set(remotePeerId, peerSig);
+        if (window.Leaderboard && window.Leaderboard.upsertPeer) {
+          window.Leaderboard.upsertPeer({
+            uid: peerUid,
+            displayName: peerName,
+            subject: peerSubj
+          });
+        }
       }
 
       const canNegotiateVideo = this.peers.has(remotePeerId) || videoPeerSlots < this.maxVideoPeers;
@@ -576,7 +586,7 @@ class WebRTCRoomManager {
 
         // Render remote tile immediately so both peers see each other even before video tracks arrive
         const rTile = this.renderRemoteTile(remotePeerId, p);
-        if (rTile) {
+        if (rTile && sigChanged) {
           const lBadge = rTile.querySelector('.listening-badge');
           if (lBadge) {
             if (p.nowPlaying) {
@@ -617,7 +627,6 @@ class WebRTCRoomManager {
 
     this.updateGridLayout();
     this.updateRoomParticipantCount();
-    this.updateGridLayout();
   }
 
   // CALLER: Creates RTCPeerConnection, adds tracks, writes offer, listens for answer & ICE
@@ -902,7 +911,6 @@ class WebRTCRoomManager {
     }
 
     this.updateGridLayout();
-    this.updateGridLayout();
     this.updateRoomParticipantCount();
   }
 
@@ -1064,27 +1072,27 @@ class WebRTCRoomManager {
     if (tile) tile.remove();
 
     this.updateGridLayout();
-    this.updateGridLayout();
     this.updateRoomParticipantCount();
   }
 
-  // Responsive Zoom-Style Grid System
+  // Responsive Zoom-Style Grid System (memoized to avoid redundant classList thrashing)
   updateGridLayout() {
     const grid = document.getElementById('study-grid');
     if (!grid) return;
 
     const totalActive = 1 + this.peers.size;
-    grid.classList.remove('grid-1-user', 'grid-2-users', 'grid-3-4-users', 'grid-5-8-users');
+    const nextClass = totalActive === 1
+      ? 'grid-1-user'
+      : totalActive === 2
+        ? 'grid-2-users'
+        : totalActive <= 4
+          ? 'grid-3-4-users'
+          : 'grid-5-8-users';
 
-    if (totalActive === 1) {
-      grid.classList.add('grid-1-user');
-    } else if (totalActive === 2) {
-      grid.classList.add('grid-2-users');
-    } else if (totalActive <= 4) {
-      grid.classList.add('grid-3-4-users');
-    } else {
-      grid.classList.add('grid-5-8-users');
-    }
+    if (this._lastGridClass === nextClass && grid.classList.contains(nextClass)) return;
+    this._lastGridClass = nextClass;
+    grid.classList.remove('grid-1-user', 'grid-2-users', 'grid-3-4-users', 'grid-5-8-users');
+    grid.classList.add(nextClass);
   }
 
   updateRoomParticipantCount() {
@@ -1142,9 +1150,13 @@ class WebRTCRoomManager {
     if (!grid) return;
     let strip = document.getElementById('presence-cards-strip');
     if (!overflowParticipants || overflowParticipants.length === 0) {
+      this._lastOverflowKey = '';
       if (strip) strip.remove();
       return;
     }
+    const overflowKey = overflowParticipants.map((p) => `${p.peerId || p.userId}:${p.callSign || p.displayName}:${p.deskStatus}`).join('|');
+    if (strip && this._lastOverflowKey === overflowKey) return;
+    this._lastOverflowKey = overflowKey;
     if (!strip) {
       strip = document.createElement('div');
       strip.id = 'presence-cards-strip';
@@ -2136,6 +2148,10 @@ class WebRTCRoomManager {
     this.releaseWakeLock();
     this.stopAdaptiveQualityMonitor();
     this.stopVideoFilterLoop();
+    window.StudyWhiteboard?.detachRoom?.();
+    this._peerSigCache?.clear?.();
+    this._lastGridClass = null;
+    this._lastOverflowKey = '';
 
     if (this.pingInterval) {
       clearInterval(this.pingInterval);

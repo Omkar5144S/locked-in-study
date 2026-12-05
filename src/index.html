@@ -923,6 +923,7 @@
             <span id="local-user-name" class="user-badge">You</span>
             <span id="local-subject-goal" class="subject-badge" style="pointer-events:auto; cursor:pointer;" title="Tap to cycle status">Deep Focus</span>
             <span id="cam-verified-badge" class="cam-verified-badge hidden" title="Active camera earns 2× Focus Coins"><svg class="li-icon" aria-hidden="true"><use href="#icon-check"/></svg> Cam Verified · 2×</span>
+            <span id="phone-down-badge" class="phone-down-badge hidden" aria-hidden="true" title="Phone placed flat &amp; still — earning 1.5x focus points">📵 Phone Down · 1.5x Active</span>
             <span id="local-listening-badge" class="listening-badge hidden"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Brown Noise</span>
             <span class="points-pill">Active</span>
             <button id="btn-cycle-filter" class="mod-btn" style="pointer-events:auto;" title="Cycle Camera Background / Privacy Filter"><svg class="li-icon" aria-hidden="true"><use href="#icon-sliders"/></svg> Filter: Off</button>
@@ -959,6 +960,43 @@
       </div>
 
       <!-- Remote peer tiles (1-7) injected dynamically here -->
+    </section>
+
+    <!-- Dual-Mode Resizable & Fullscreen Study Whiteboard -->
+    <section id="room-whiteboard-panel" class="room-whiteboard-panel" aria-label="Study Whiteboard">
+      <div class="wb-header">
+        <div class="wb-mode-toggle" role="group" aria-label="Whiteboard mode">
+          <button type="button" class="wb-mode-btn active" data-wbmode="personal" aria-pressed="true">Personal Scratchpad</button>
+          <button type="button" class="wb-mode-btn" data-wbmode="shared" aria-pressed="false">Shared Room Board</button>
+        </div>
+        <span id="wb-sync-status" class="wb-sync-status">🔒 Local Only (Private)</span>
+        <div class="wb-header-actions">
+          <button type="button" id="btn-wb-collapse" class="mod-btn wb-mini-btn">▴ Collapse</button>
+          <button type="button" id="btn-wb-fullscreen" class="mod-btn wb-mini-btn">⤢ Fullscreen</button>
+        </div>
+      </div>
+      <div class="wb-toolbar">
+        <div class="wb-colors">
+          <button type="button" class="wb-color-btn active" data-color="#f8fafc" style="background:#f8fafc;" aria-label="White ink"></button>
+          <button type="button" class="wb-color-btn" data-color="#fbbf24" style="background:#fbbf24;" aria-label="Amber ink"></button>
+          <button type="button" class="wb-color-btn" data-color="#38bdf8" style="background:#38bdf8;" aria-label="Cyan ink"></button>
+          <button type="button" class="wb-color-btn" data-color="#fb7185" style="background:#fb7185;" aria-label="Rose ink"></button>
+          <button type="button" class="wb-color-btn" data-color="#34d399" style="background:#34d399;" aria-label="Emerald ink"></button>
+        </div>
+        <div class="wb-tools">
+          <button type="button" id="btn-wb-pen" class="mod-btn wb-tool-btn active">Pen</button>
+          <button type="button" id="btn-wb-eraser" class="mod-btn wb-tool-btn">Eraser</button>
+          <button type="button" id="btn-wb-size" class="mod-btn wb-tool-btn">● Fine</button>
+          <button type="button" id="btn-wb-undo" class="mod-btn wb-tool-btn">Undo</button>
+          <button type="button" id="btn-wb-clear" class="mod-btn wb-tool-btn">Clear</button>
+        </div>
+      </div>
+      <div id="room-whiteboard-canvas-wrap" class="wb-canvas-wrap">
+        <canvas id="room-whiteboard-canvas" class="wb-canvas"></canvas>
+      </div>
+      <div id="wb-resize-handle" class="wb-resize-handle" title="Drag to resize whiteboard" aria-hidden="true">
+        <span></span>
+      </div>
     </section>
 
     <!-- Bottom Timer & Audio Dock (Zoom Style) -->
@@ -1037,6 +1075,9 @@
         </button>
         <button id="dock-room-btn" class="control-btn" title="Open Room Chat &amp; To-Do" aria-label="Open room chat, notes, and brain gym">
           <span aria-live="polite"><svg class="li-icon" aria-hidden="true"><use href="#icon-message-square"/></svg> <span class="dock-btn-label">Room</span><span id="room-unread-dot" class="room-unread-dot hidden"></span></span>
+        </button>
+        <button id="dock-board-btn" class="control-btn" title="Toggle Dual-Mode Whiteboard" aria-label="Toggle study whiteboard">
+          <span><svg class="li-icon" aria-hidden="true"><use href="#icon-pen-tool"/></svg> <span class="dock-btn-label">Board</span></span>
         </button>
         <button id="raise-hand-btn" class="control-btn" title="Ask a study doubt" aria-label="Raise hand to ask a study doubt">
           <span><svg class="li-icon" aria-hidden="true"><use href="#icon-hand"/></svg> <span class="dock-btn-label">Raise Hand</span></span>
@@ -1167,6 +1208,12 @@
     </div>
 
     <div class="drawer-body">
+      <div class="board-period-switcher" role="group" aria-label="Leaderboard Period">
+        <button type="button" class="board-period-btn active" data-period="daily" aria-pressed="true">Daily</button>
+        <button type="button" class="board-period-btn" data-period="weekly" aria-pressed="false">Weekly</button>
+      </div>
+      <div id="leaderboard-personal-rank-card" class="leaderboard-personal-rank-card"></div>
+
       <!-- Top Grinders Board -->
       <div id="tab-grinders">
         <table class="leaderboard-table">

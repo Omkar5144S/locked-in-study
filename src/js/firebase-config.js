@@ -555,6 +555,14 @@ class FirebaseManager {
       xp: Math.max(0, Math.min(100000000, Number(profile.xp || 0))),
       coins: Math.max(0, Math.min(10000000, Number(profile.coins ?? 50))),
       dailyStreak: Math.max(0, Math.min(10000, Number(profile.dailyStreak || 1))),
+      dailyMinutes: Math.max(0, Math.min(1000000, Number(profile.dailyMinutes || 0))),
+      dailyPoints: Math.max(0, Math.min(10000000, Number(profile.dailyPoints || 0))),
+      dailyDateKey: String(profile.dailyDateKey || new Date().toISOString().slice(0, 10)).slice(0, 20),
+      weeklyMinutes: Math.max(0, Math.min(1000000, Number(profile.weeklyMinutes || 0))),
+      weeklyPoints: Math.max(0, Math.min(10000000, Number(profile.weeklyPoints || 0))),
+      weeklyKey: String(profile.weeklyKey || '').slice(0, 20),
+      phoneDownMinutes: Math.max(0, Math.min(1000000, Number(profile.phoneDownMinutes || 0))),
+      phoneDownPoints: Math.max(0, Math.min(10000000, Number(profile.phoneDownPoints || 0))),
       lastStudyDate: String(profile.lastStudyDate || new Date().toISOString().slice(0, 10)).slice(0, 50),
       unlockedBadges: Array.isArray(profile.unlockedBadges) ? profile.unlockedBadges.slice(0, 100) : ['pioneer'],
       unlockedThemes: Array.isArray(profile.unlockedThemes) ? profile.unlockedThemes.slice(0, 30) : ['obsidian', 'paper'],
@@ -1584,6 +1592,172 @@ class FirebaseManager {
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
     }));
     return true;
+  }
+
+  // =========================================================
+  // Focus Leaderboard (Daily & Weekly Rankings)
+  // =========================================================
+  async syncLeaderboardEntry(period, entry) {
+    if (!['daily', 'weekly', 'all_time'].includes(period) || !entry) return false;
+    if (!(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return false;
+    const uid = this.auth.currentUser.uid;
+    try {
+      const payload = sanitizeFirebasePayload({
+        uid,
+        displayName: String(entry.displayName || 'Scholar').trim().slice(0, 50) || 'Scholar',
+        initials: String(entry.initials || 'ST').trim().slice(0, 4).toUpperCase() || 'ST',
+        subjectGoal: String(entry.subjectGoal || 'Deep Focus').trim().slice(0, 100),
+        minutes: Math.max(0, Math.min(1000000, Number(entry.minutes || 0))),
+        points: Math.max(0, Math.min(10000000, Number(entry.points || 0))),
+        phoneDownMinutes: Math.max(0, Math.min(1000000, Number(entry.phoneDownMinutes || 0))),
+        streak: Math.max(0, Math.min(10000, Number(entry.streak || 0))),
+        periodKey: String(entry.periodKey || '').slice(0, 30) || 'current',
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+      await this.db.collection('leaderboard').doc(period).collection('entries').doc(uid).set(payload, { merge: true });
+      return true;
+    } catch (err) {
+      console.warn(`[Firebase] syncLeaderboardEntry(${period}) warning:`, err?.code || err?.message || err);
+      return false;
+    }
+  }
+
+  async fetchLeaderboardEntries(period = 'daily', periodKey = null, limitCount = 50) {
+    if (!['daily', 'weekly', 'all_time'].includes(period)) return [];
+    if (!(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return [];
+    try {
+      const snap = await this.db
+        .collection('leaderboard')
+        .doc(period)
+        .collection('entries')
+        .orderBy('points', 'desc')
+        .limit(limitCount)
+        .get();
+      const list = [];
+      snap.forEach((doc) => {
+        const d = doc.data();
+        if (!d) return;
+        if (periodKey && d.periodKey && d.periodKey !== periodKey) return;
+        list.push({ id: doc.id, ...d });
+      });
+      return list;
+    } catch (err) {
+      console.warn(`[Firebase] fetchLeaderboardEntries(${period}) warning:`, err?.code || err?.message || err);
+      return [];
+    }
+  }
+
+  // =========================================================
+  // Shared Room Whiteboard (rooms/{roomId}/whiteboard)
+  // =========================================================
+  subscribeRoomWhiteboard(roomId, onUpdate, onError = () => {}) {
+    if (!roomId) return () => {};
+    const cleanRoom = this.resolveRoomDocId(roomId);
+    if (!cleanRoom) return () => {};
+    let innerUnsub = null;
+    let cancelled = false;
+
+    const attach = () => {
+      if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
+      try {
+        innerUnsub = this.db
+          .collection('rooms')
+          .doc(cleanRoom)
+          .collection('whiteboard')
+          .onSnapshot((snapshot) => {
+            const docs = [];
+            let clearEpoch = 0;
+            snapshot.forEach((doc) => {
+              const data = doc.data();
+              if (!data) return;
+              if (doc.id === '_meta' || data.type === 'meta') {
+                clearEpoch = Math.max(clearEpoch, Number(data.clearEpoch) || 0);
+              } else {
+                docs.push({ id: doc.id, ...data });
+              }
+            });
+            onUpdate({ docs, clearEpoch });
+          }, (err) => {
+            console.warn('[Firebase] Whiteboard listener error:', err?.code || err?.message || err);
+            onError(err);
+          });
+      } catch (err) {
+        onError(err);
+      }
+    };
+
+    this.waitForAuth().then(() => attach()).catch(onError);
+    return () => {
+      cancelled = true;
+      if (innerUnsub) {
+        innerUnsub();
+        innerUnsub = null;
+      }
+    };
+  }
+
+  async saveRoomWhiteboardStroke(roomId, stroke) {
+    if (!roomId || !stroke || !stroke.id) return false;
+    if (!(await this.init()) || !this.isConfigured || !this.db) return false;
+    const cleanRoom = this.resolveRoomDocId(roomId);
+    const uid = await this.ensureAuth();
+    const encoded = Array.isArray(stroke.points)
+      ? stroke.points.map((p) => `${Number(p.x).toFixed(4)},${Number(p.y).toFixed(4)}`).join(';').slice(0, 8000)
+      : String(stroke.pointsEncoded || '').slice(0, 8000);
+    if (!encoded) return false;
+    const cleanHex = String(stroke.color || '#f8fafc').replace('#', '').slice(0, 6);
+    const colorArgb = Number.isFinite(Number(stroke.colorArgb))
+      ? Number(stroke.colorArgb)
+      : ((0xFF000000 | (parseInt(cleanHex || 'f8fafc', 16) || 0xF8FAFC)) >>> 0);
+
+    await this.db.collection('rooms').doc(cleanRoom).collection('whiteboard').doc(String(stroke.id).slice(0, 100)).set(sanitizeFirebasePayload({
+      type: 'stroke',
+      id: String(stroke.id).slice(0, 100),
+      authorUid: uid,
+      peerId: String(stroke.peerId || '').slice(0, 100),
+      color: String(stroke.color || '#f8fafc').slice(0, 24),
+      colorArgb,
+      thickness: Math.max(0.5, Math.min(40, Number(stroke.thickness) || 3)),
+      isEraser: !!stroke.isEraser,
+      pointsEncoded: encoded,
+      epoch: Math.max(0, Number(stroke.epoch) || 0),
+      deleted: false,
+      createdAt: Number(stroke.createdAt) || Date.now(),
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+    }));
+    return true;
+  }
+
+  async deleteRoomWhiteboardStroke(roomId, strokeId) {
+    if (!roomId || !strokeId) return false;
+    if (!(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return false;
+    const cleanRoom = this.resolveRoomDocId(roomId);
+    try {
+      await this.db.collection('rooms').doc(cleanRoom).collection('whiteboard').doc(String(strokeId)).delete();
+      return true;
+    } catch (err) {
+      console.warn('[Firebase] deleteRoomWhiteboardStroke error:', err?.code || err?.message || err);
+      return false;
+    }
+  }
+
+  async clearRoomWhiteboard(roomId, clearEpoch) {
+    if (!roomId) return false;
+    if (!(await this.init()) || !this.isConfigured || !this.db || !this.auth?.currentUser) return false;
+    const cleanRoom = this.resolveRoomDocId(roomId);
+    const uid = this.auth.currentUser.uid;
+    try {
+      await this.db.collection('rooms').doc(cleanRoom).collection('whiteboard').doc('_meta').set(sanitizeFirebasePayload({
+        type: 'meta',
+        clearEpoch: Math.max(1, Number(clearEpoch) || 1),
+        updatedBy: uid,
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      }), { merge: true });
+      return true;
+    } catch (err) {
+      console.warn('[Firebase] clearRoomWhiteboard error:', err?.code || err?.message || err);
+      return false;
+    }
   }
 }
 

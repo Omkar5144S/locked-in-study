@@ -24,6 +24,14 @@ service cloud.firestore {
     //   - coins: number (optional, >= 0, <= 10000000) - Bounty / gamification coins
     //   - dailyStreak: number (optional, >= 0, <= 10000) - Daily streak count
     //   - lastStudyDate: string | timestamp | number (optional) - Date of last session
+    //   - dailyMinutes: number (optional, >= 0, <= 1000000) - Daily focus minutes
+    //   - dailyPoints: number (optional, >= 0, <= 10000000) - Daily focus points
+    //   - dailyDateKey: string (optional, 0-30 chars) - Current daily period key
+    //   - weeklyMinutes: number (optional, >= 0, <= 1000000) - Weekly focus minutes
+    //   - weeklyPoints: number (optional, >= 0, <= 10000000) - Weekly focus points
+    //   - weeklyKey: string (optional, 0-30 chars) - Current weekly period key
+    //   - phoneDownMinutes: number (optional, >= 0, <= 1000000) - Phone-down verified minutes
+    //   - phoneDownPoints: number (optional, >= 0, <= 10000000) - Phone-down verified points
     //   - unlockedBadges: list (optional, max 100 items) - Earned badge identifiers
     //   - createdAt: timestamp | number (required, immutable) - Account creation timestamp
     //   - updatedAt: timestamp | number (required) - Last profile sync timestamp
@@ -110,6 +118,25 @@ service cloud.firestore {
     //   - targetUserId: string (optional, 0-128 chars)
     //   - timestamp: timestamp | number (required)
     //
+    // Subcollection: rooms/{roomId}/whiteboard/{docId}
+    // Document ID: '_meta' or stroke ID
+    // Fields:
+    //   - type: string (required, 'meta' | 'stroke')
+    //   - clearEpoch: number (required for meta, 0-1000000)
+    //   - updatedBy: string (optional, <= 128 chars)
+    //   - id: string (required for stroke, 1-100 chars)
+    //   - authorUid: string (required for stroke, matches request.auth.uid, immutable)
+    //   - peerId: string (optional, <= 100 chars)
+    //   - color: string (optional, <= 24 chars)
+    //   - colorArgb: number (optional)
+    //   - thickness: number (required for stroke, > 0, <= 40)
+    //   - isEraser: bool (optional)
+    //   - pointsEncoded: string (required for stroke, 1-8000 chars)
+    //   - epoch: number (required for stroke, 0-1000000)
+    //   - deleted: bool (optional)
+    //   - createdAt: timestamp | number (required for stroke, immutable)
+    //   - updatedAt: timestamp | number (required for meta, optional for stroke)
+    //
     // Collection: doubts/{doubtId}
     // Document ID: Doubt ID
     // Fields:
@@ -157,6 +184,20 @@ service cloud.firestore {
     //   - type: string (required)
     //   - updatedAt: timestamp | number (required)
     //   - entries: list (max 100 items)
+    //
+    // Subcollection: leaderboard/{entryType}/entries/{userId}
+    // Document ID: Firebase Auth UID (for entryType in ['daily', 'weekly', 'all_time'])
+    // Fields:
+    //   - uid: string (required, matches userId)
+    //   - displayName: string (required, 1-50 chars)
+    //   - initials: string (optional, <= 4 chars)
+    //   - subjectGoal: string (optional, <= 100 chars)
+    //   - minutes: number (required, 0-1000000)
+    //   - points: number (required, 0-10000000)
+    //   - phoneDownMinutes: number (optional, 0-1000000)
+    //   - streak: number (optional, 0-10000)
+    //   - periodKey: string (required, 1-30 chars)
+    //   - updatedAt: timestamp | number (required)
     //
     // Collection: pyq_bank/{pyqId}
     // Document ID: Auto-generated or deterministic PYQ ID
@@ -230,6 +271,9 @@ service cloud.firestore {
         'displayName', 'callSign', 'photoURL', 'subjectGoal', 'isVerified',
         'totalPoints', 'cleanStudyMinutes', 'shameCount', 'topTrigger',
         'level', 'xp', 'coins', 'dailyStreak', 'lastStudyDate',
+        'dailyMinutes', 'dailyPoints', 'dailyDateKey',
+        'weeklyMinutes', 'weeklyPoints', 'weeklyKey',
+        'phoneDownMinutes', 'phoneDownPoints',
         'unlockedBadges', 'createdAt', 'updatedAt', 'isAnonymous', 'uid'
       ];
 
@@ -248,6 +292,14 @@ service cloud.firestore {
         (!('coins' in data) || (data.coins is number && data.coins >= 0 && data.coins <= 10000000)) &&
         (!('dailyStreak' in data) || (data.dailyStreak is number && data.dailyStreak >= 0 && data.dailyStreak <= 10000)) &&
         (!('lastStudyDate' in data) || (data.lastStudyDate is string && data.lastStudyDate.size() <= 50) || data.lastStudyDate is timestamp || data.lastStudyDate is number) &&
+        (!('dailyMinutes' in data) || (data.dailyMinutes is number && data.dailyMinutes >= 0 && data.dailyMinutes <= 1000000)) &&
+        (!('dailyPoints' in data) || (data.dailyPoints is number && data.dailyPoints >= 0 && data.dailyPoints <= 10000000)) &&
+        (!('dailyDateKey' in data) || (data.dailyDateKey is string && data.dailyDateKey.size() <= 30)) &&
+        (!('weeklyMinutes' in data) || (data.weeklyMinutes is number && data.weeklyMinutes >= 0 && data.weeklyMinutes <= 1000000)) &&
+        (!('weeklyPoints' in data) || (data.weeklyPoints is number && data.weeklyPoints >= 0 && data.weeklyPoints <= 10000000)) &&
+        (!('weeklyKey' in data) || (data.weeklyKey is string && data.weeklyKey.size() <= 30)) &&
+        (!('phoneDownMinutes' in data) || (data.phoneDownMinutes is number && data.phoneDownMinutes >= 0 && data.phoneDownMinutes <= 1000000)) &&
+        (!('phoneDownPoints' in data) || (data.phoneDownPoints is number && data.phoneDownPoints >= 0 && data.phoneDownPoints <= 10000000)) &&
         (!('unlockedBadges' in data) || (data.unlockedBadges is list && data.unlockedBadges.size() <= 100)) &&
         (data.createdAt is timestamp || data.createdAt is number) &&
         (data.updatedAt is timestamp || data.updatedAt is number) &&
@@ -457,6 +509,69 @@ service cloud.firestore {
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50 &&
         data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
         (data.clientTs is number || data.clientTs is timestamp);
+    }
+
+    // Validator for rooms/{roomId}/whiteboard/{docId} documents
+    function isValidWhiteboardDoc(data) {
+      let allowedFields = [
+        'type', 'id', 'authorUid', 'peerId', 'color', 'colorArgb',
+        'thickness', 'isEraser', 'pointsEncoded', 'epoch', 'clearEpoch',
+        'deleted', 'updatedBy', 'updatedAt', 'createdAt'
+      ];
+
+      return data.keys().hasOnly(allowedFields) &&
+        data.type is string &&
+        (
+          (
+            data.type == 'meta' &&
+            data.keys().hasOnly(['type', 'id', 'clearEpoch', 'updatedBy', 'updatedAt', 'createdAt']) &&
+            data.clearEpoch is number && data.clearEpoch >= 0 && data.clearEpoch <= 1000000 &&
+            (!('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 100)) &&
+            (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+            (data.updatedAt is timestamp || data.updatedAt is number) &&
+            (!('createdAt' in data) || data.createdAt is timestamp || data.createdAt is number)
+          ) ||
+          (
+            data.type == 'stroke' &&
+            data.keys().hasOnly([
+              'type', 'id', 'authorUid', 'peerId', 'color', 'colorArgb',
+              'thickness', 'isEraser', 'pointsEncoded', 'epoch', 'deleted',
+              'createdAt', 'updatedAt'
+            ]) &&
+            data.id is string && data.id.size() >= 1 && data.id.size() <= 100 &&
+            data.authorUid is string && data.authorUid == request.auth.uid &&
+            (!('peerId' in data) || (data.peerId is string && data.peerId.size() <= 100)) &&
+            (!('color' in data) || (data.color is string && data.color.size() <= 24)) &&
+            (!('colorArgb' in data) || data.colorArgb is number) &&
+            data.thickness is number && data.thickness > 0 && data.thickness <= 40 &&
+            (!('isEraser' in data) || data.isEraser is bool) &&
+            data.pointsEncoded is string && data.pointsEncoded.size() >= 1 && data.pointsEncoded.size() <= 8000 &&
+            data.epoch is number && data.epoch >= 0 && data.epoch <= 1000000 &&
+            (!('deleted' in data) || data.deleted is bool) &&
+            (data.createdAt is timestamp || data.createdAt is number) &&
+            (!('updatedAt' in data) || data.updatedAt is timestamp || data.updatedAt is number)
+          )
+        );
+    }
+
+    // Validator for leaderboard/{entryType}/entries/{userId} documents
+    function isValidLeaderboardEntry(data, userId) {
+      let allowedFields = [
+        'uid', 'displayName', 'initials', 'subjectGoal', 'minutes',
+        'points', 'phoneDownMinutes', 'streak', 'periodKey', 'updatedAt'
+      ];
+
+      return data.keys().hasOnly(allowedFields) &&
+        data.uid is string && data.uid == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+        (!('initials' in data) || (data.initials is string && data.initials.size() <= 4)) &&
+        (!('subjectGoal' in data) || (data.subjectGoal is string && data.subjectGoal.size() <= 100)) &&
+        data.minutes is number && data.minutes >= 0 && data.minutes <= 1000000 &&
+        data.points is number && data.points >= 0 && data.points <= 10000000 &&
+        (!('phoneDownMinutes' in data) || (data.phoneDownMinutes is number && data.phoneDownMinutes >= 0 && data.phoneDownMinutes <= 1000000)) &&
+        (!('streak' in data) || (data.streak is number && data.streak >= 0 && data.streak <= 10000)) &&
+        data.periodKey is string && data.periodKey.size() >= 1 && data.periodKey.size() <= 30 &&
+        (data.updatedAt is timestamp || data.updatedAt is number);
     }
 
     // Validator for doubts/{doubtId} documents
@@ -723,6 +838,20 @@ service cloud.firestore {
         allow delete: if isAuthenticated() &&
           (resource.data.uid == request.auth.uid || isAdmin());
       }
+
+      // 2e. Subcollection: Shared room whiteboard strokes and clear metadata
+      match /whiteboard/{docId} {
+        allow read: if isRoomMember(roomId);
+
+        allow create: if isRoomMember(roomId) &&
+          isValidWhiteboardDoc(request.resource.data);
+
+        allow update: if isRoomMember(roomId) &&
+          isValidWhiteboardDoc(request.resource.data) &&
+          areImmutableFieldsUnchanged(['type', 'authorUid', 'createdAt']);
+
+        allow delete: if isRoomMember(roomId);
+      }
     }
 
     // 3. Peer Doubt Board collection: Questions and community assistance
@@ -800,6 +929,17 @@ service cloud.firestore {
 
       // Only trusted system admin or Cloud Functions can update aggregate leaderboard records
       allow write: if isAdmin();
+
+      // 5a. Subcollection: Per-user focus leaderboard entries (daily, weekly, all_time)
+      match /entries/{userId} {
+        allow read: if isAuthenticated();
+
+        allow create, update: if isOwner(userId) &&
+          entryType in ['daily', 'weekly', 'all_time'] &&
+          isValidLeaderboardEntry(request.resource.data, userId);
+
+        allow delete: if isOwner(userId) || isAdmin();
+      }
     }
 
     // 6a. Native background presence (4.2.3): one doc per APK-owned anonymous user.

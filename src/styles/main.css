@@ -11534,3 +11534,242 @@ body.silent-library-mode #grace-warning-banner {
     padding: 12px;
   }
 }
+
+/* Phone-Down 1.5x Multiplier Badge */
+.phone-down-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  letter-spacing: 0.01em;
+}
+
+/* Focus Leaderboard Daily/Weekly & Personal Rank Card */
+.board-period-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.board-period-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.board-period-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.leaderboard-personal-rank-card {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), rgba(16, 185, 129, 0.1));
+  border: 1px solid rgba(99, 102, 241, 0.32);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.personal-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.personal-rank-label {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.personal-rank-num {
+  font-size: 1.25rem;
+  color: var(--text-primary);
+}
+
+.personal-rank-metrics {
+  display: flex;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* Dual-Mode Resizable & Fullscreen Whiteboard */
+.room-whiteboard-panel {
+  margin: 10px 14px 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.room-whiteboard-panel.is-fullscreen {
+  position: fixed;
+  inset: 10px;
+  margin: 0;
+  z-index: 1200;
+  border-radius: 16px;
+  background: #090a0f;
+}
+
+.room-whiteboard-panel.is-collapsed .wb-toolbar,
+.room-whiteboard-panel.is-collapsed .wb-canvas-wrap,
+.room-whiteboard-panel.is-collapsed .wb-resize-handle {
+  display: none;
+}
+
+.wb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+  flex-wrap: wrap;
+}
+
+.wb-mode-toggle {
+  display: inline-flex;
+  background: rgba(9, 10, 15, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.wb-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.wb-mode-btn.active {
+  background: #6366f1;
+  color: #fff;
+}
+
+.wb-sync-status {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.wb-header-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.wb-mini-btn {
+  font-size: 0.72rem;
+  padding: 4px 9px;
+}
+
+.wb-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  flex-wrap: wrap;
+}
+
+.wb-colors {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wb-color-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.wb-color-btn.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px #6366f1;
+}
+
+.wb-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.wb-tool-btn {
+  font-size: 0.72rem;
+  padding: 4px 8px;
+}
+
+.wb-tool-btn.active {
+  background: rgba(99, 102, 241, 0.28);
+  border-color: #818cf8;
+  color: #fff;
+}
+
+.wb-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 240px;
+  flex: 1 1 auto;
+  min-height: 150px;
+}
+
+.room-whiteboard-panel.is-fullscreen .wb-canvas-wrap {
+  height: calc(100vh - 140px);
+}
+
+.wb-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.wb-resize-handle {
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  background: rgba(9, 10, 15, 0.65);
+  touch-action: none;
+}
+
+.wb-resize-handle span {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.45);
+}

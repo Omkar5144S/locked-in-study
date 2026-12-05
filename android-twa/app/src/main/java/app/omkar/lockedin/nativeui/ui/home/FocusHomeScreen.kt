@@ -1,9 +1,13 @@
 package app.omkar.lockedin.nativeui.ui.home
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,23 +29,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -50,18 +63,27 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.omkar.lockedin.nativeui.data.EconomyState
+import app.omkar.lockedin.nativeui.ui.theme.AmberDim
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
@@ -87,14 +109,27 @@ fun FocusHomeScreen(
     onPause: () -> Unit,
     onReset: () -> Unit,
     onToggleStrictMode: (Boolean) -> Unit,
+    onToggleAllowYouTube: (Boolean) -> Unit = {},
+    onToggleAllowPw: (Boolean) -> Unit = {},
+    onToggleBlockShorts: (Boolean) -> Unit = {},
+    onOpenAppPicker: () -> Unit = {},
+    onRefreshPermissions: () -> Unit = {},
+    onOpenLeaderboard: () -> Unit = {},
     onFeedOrCheerPet: () -> Unit = {},
     onOpenStore: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    var showPermissionsSheet by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        onRefreshPermissions()
+    }
+
+    // Smooth GPU ring interpolation across 1Hz ViewModel ticks
     val animatedProgress by animateFloatAsState(
         targetValue = uiState.progress,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
         label = "focus_ring_progress"
     )
 
@@ -179,7 +214,7 @@ fun FocusHomeScreen(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        // 120Hz Circular Progress Ring + Tabular Timer
+        // Circular Progress Ring + Tabular Timer
         Box(
             modifier = Modifier.size(252.dp),
             contentAlignment = Alignment.Center
@@ -193,7 +228,6 @@ fun FocusHomeScreen(
                 val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                 val topLeft = Offset(inset, inset)
 
-                // Ambient glow ring
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(activeGlow, Color.Transparent),
@@ -204,7 +238,6 @@ fun FocusHomeScreen(
                     center = center
                 )
 
-                // Track
                 drawArc(
                     color = SlateElevated,
                     startAngle = -90f,
@@ -215,7 +248,6 @@ fun FocusHomeScreen(
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
 
-                // Progress arc
                 val sweep = (animatedProgress * 360f).coerceIn(0f, 360f)
                 if (sweep > 0f) {
                     drawArc(
@@ -252,30 +284,85 @@ fun FocusHomeScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-                        .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = EmeraldFocus,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = "${uiState.todayFocusMinutes}m today",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
-                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+                            .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = EmeraldFocus,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "${uiState.todayFocusMinutes}m today",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(AmberDim.copy(alpha = 0.25f))
+                            .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .clickable(onClick = onOpenLeaderboard)
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = "Open Focus Leaderboard",
+                            tint = AmberStreak,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Ranks",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AmberStreak,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        // Tactile Phone-Down 1.5x Multiplier Badge
+        AnimatedVisibility(visible = uiState.isPhoneDownActive) {
+            Row(
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(EmeraldDim.copy(alpha = 0.45f))
+                    .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PhonelinkLock,
+                    contentDescription = null,
+                    tint = EmeraldFocus,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = "Phone Down • 1.5x Active",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = EmeraldFocus
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
 
         // Subject / Task Tag Input
         OutlinedTextField(
@@ -427,9 +514,9 @@ fun FocusHomeScreen(
                     )
                     Text(
                         text = if (uiState.accessibilityEnabled) {
-                            "Blocks Shorts/Reels & non-study apps"
+                            "Blocks Shorts/Reels & distracting apps"
                         } else {
-                            "Tap switch to enable Accessibility Guard"
+                            "Tap switch or Setup Permissions below"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (uiState.accessibilityEnabled) TextSecondary else IndigoBright
@@ -438,7 +525,13 @@ fun FocusHomeScreen(
             }
             Switch(
                 checked = uiState.strictModeEnabled,
-                onCheckedChange = onToggleStrictMode,
+                onCheckedChange = { enabled ->
+                    if (enabled && !uiState.accessibilityEnabled) {
+                        showPermissionsSheet = true
+                    } else {
+                        onToggleStrictMode(enabled)
+                    }
+                },
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = ObsidianBg,
                     checkedTrackColor = EmeraldFocus,
@@ -447,6 +540,18 @@ fun FocusHomeScreen(
                 )
             )
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Study Apps Allowed (YouTube / PW) Control Card — accessible in setup & active timer
+        StudyAppsWhitelistCard(
+            uiState = uiState,
+            onToggleAllowYouTube = onToggleAllowYouTube,
+            onToggleAllowPw = onToggleAllowPw,
+            onToggleBlockShorts = onToggleBlockShorts,
+            onOpenAppPicker = onOpenAppPicker,
+            onOpenSetupSheet = { showPermissionsSheet = true }
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -526,5 +631,313 @@ fun FocusHomeScreen(
         }
 
         Spacer(modifier = Modifier.height(92.dp))
+    }
+
+    if (showPermissionsSheet) {
+        StudyAppsPermissionsSetupSheet(
+            hasAccessibility = uiState.accessibilityEnabled,
+            hasUsageAccess = uiState.hasUsagePermission,
+            hasOverlay = uiState.hasOverlayPermission,
+            onRefresh = onRefreshPermissions,
+            onDismiss = { showPermissionsSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun StudyAppsWhitelistCard(
+    uiState: FocusUiState,
+    onToggleAllowYouTube: (Boolean) -> Unit,
+    onToggleAllowPw: (Boolean) -> Unit,
+    onToggleBlockShorts: (Boolean) -> Unit,
+    onOpenAppPicker: () -> Unit,
+    onOpenSetupSheet: () -> Unit
+) {
+    val permsReady = uiState.accessibilityEnabled && uiState.hasUsagePermission
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(EmeraldDim.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.School,
+                        contentDescription = null,
+                        tint = EmeraldFocus,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "Study Apps Allowed (YouTube / PW)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = if (permsReady) "Guard ready • Lectures stay uninterrupted" else "Tap Setup to finish Accessibility & Usage Access",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (permsReady) EmeraldFocus else AmberStreak
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onOpenSetupSheet,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(if (permsReady) "Status" else "Setup", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AllowlistChipToggle(
+                label = "YouTube Lectures",
+                selected = uiState.allowYouTubeStudy,
+                onClick = { onToggleAllowYouTube(!uiState.allowYouTubeStudy) }
+            )
+            AllowlistChipToggle(
+                label = "Physics Wallah (PW)",
+                selected = uiState.allowPhysicsWallah,
+                onClick = { onToggleAllowPw(!uiState.allowPhysicsWallah) }
+            )
+            AllowlistChipToggle(
+                label = "Block Shorts",
+                selected = uiState.blockShortsInFocus,
+                onClick = { onToggleBlockShorts(!uiState.blockShortsInFocus) }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "A11y: ${if (uiState.accessibilityEnabled) "Active" else "Off"} • Usage: ${if (uiState.hasUsagePermission) "Active" else "Off"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted
+            )
+            OutlinedButton(
+                onClick = onOpenAppPicker,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("More Study Apps", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AllowlistChipToggle(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) EmeraldDim.copy(alpha = 0.55f) else SlateElevated)
+            .border(
+                width = 1.dp,
+                color = if (selected) EmeraldFocus.copy(alpha = 0.7f) else SlateBorder,
+                shape = RoundedCornerShape(50)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = if (selected) "✓ $label" else label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = if (selected) EmeraldFocus else TextSecondary,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StudyAppsPermissionsSetupSheet(
+    hasAccessibility: Boolean,
+    hasUsageAccess: Boolean,
+    hasOverlay: Boolean,
+    onRefresh: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        onRefresh()
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surface,
+        contentColor = TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Study-App Guard & Permissions",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Enable these Android permissions so LOCKED-IN blocks distracting apps & Shorts without interrupting YouTube lectures or Physics Wallah.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+
+            PermissionStepRow(
+                stepNumber = "1",
+                title = "Accessibility Guard",
+                subtitle = if (hasAccessibility) "Active — Shorts shield & app guard ready" else "Settings → Downloaded/Installed Apps → LOCKED-IN → Turn On",
+                granted = hasAccessibility,
+                icon = Icons.Rounded.AccessibilityNew,
+                buttonLabel = if (hasAccessibility) "Granted" else "Open Accessibility",
+                onAction = {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            )
+
+            PermissionStepRow(
+                stepNumber = "2",
+                title = "Usage Access",
+                subtitle = if (hasUsageAccess) "Active — accurately detects YouTube & PW sessions" else "Allow Usage Access for LOCKED-IN to detect study vs distracting apps",
+                granted = hasUsageAccess,
+                icon = Icons.Rounded.QueryStats,
+                buttonLabel = if (hasUsageAccess) "Granted" else "Open Usage Access",
+                onAction = {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            )
+
+            PermissionStepRow(
+                stepNumber = "3",
+                title = "Display Over Other Apps",
+                subtitle = if (hasOverlay) "Active — gentle return reminders enabled" else "Allows LOCKED-IN to show a gentle focus reminder card",
+                granted = hasOverlay,
+                icon = Icons.Rounded.Layers,
+                buttonLabel = if (hasOverlay) "Granted" else "Open Overlay",
+                onAction = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                }
+            )
+
+            Button(
+                onClick = {
+                    onRefresh()
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+            ) {
+                Text("Done")
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionStepRow(
+    stepNumber: String,
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    icon: ImageVector,
+    buttonLabel: String,
+    onAction: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(SlateElevated)
+            .border(
+                1.dp,
+                if (granted) EmeraldFocus.copy(alpha = 0.45f) else SlateBorder,
+                RoundedCornerShape(14.dp)
+            )
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (granted) EmeraldDim else IndigoDim.copy(alpha = 0.5f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (granted) EmeraldFocus else IndigoBright,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Step $stepNumber · $title",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (granted) EmeraldFocus else TextSecondary
+            )
+        }
+        OutlinedButton(
+            onClick = onAction,
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Text(buttonLabel, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }

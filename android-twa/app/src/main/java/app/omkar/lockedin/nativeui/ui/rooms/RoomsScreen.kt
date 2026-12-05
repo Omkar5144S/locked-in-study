@@ -86,19 +86,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloseFullscreen
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -125,6 +141,9 @@ fun RoomsScreen(
     uiState: RoomsUiState,
     mediaState: RoomMediaState = RoomMediaState(),
     webRtcClient: WebRtcRoomClient? = null,
+    roomRemainingSecondsFlow: StateFlow<Int>? = null,
+    diagnosticsFlow: StateFlow<String>? = null,
+    whiteboardStateFlow: StateFlow<DualWhiteboardState>? = null,
     onRefreshDirectory: () -> Unit,
     onRefreshIdentity: () -> Unit,
     onJoinCodeChange: (String) -> Unit,
@@ -152,6 +171,16 @@ fun RoomsScreen(
     onSendMessage: () -> Unit,
     onSaveRoomSession: (Int, String, String) -> Unit = { _, _, _ -> },
     onSyncRoom: () -> Unit = {},
+    onWbSelectMode: (WhiteboardMode) -> Unit = {},
+    onWbSelectTool: (WhiteboardTool) -> Unit = {},
+    onWbSelectColor: (Long) -> Unit = {},
+    onWbCycleThickness: () -> Unit = {},
+    onWbCommitStroke: (List<NormalizedPoint>) -> Unit = {},
+    onWbUndo: () -> Unit = {},
+    onWbClear: () -> Unit = {},
+    onWbToggleFullscreen: () -> Unit = {},
+    onWbToggleCollapsed: () -> Unit = {},
+    onWbResizeHeight: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -178,6 +207,9 @@ fun RoomsScreen(
             uiState = uiState,
             mediaState = mediaState,
             webRtcClient = webRtcClient,
+            roomRemainingSecondsFlow = roomRemainingSecondsFlow,
+            diagnosticsFlow = diagnosticsFlow,
+            whiteboardStateFlow = whiteboardStateFlow,
             onLeaveRoom = onLeaveRoom,
             onToggleRoomTimer = onToggleRoomTimer,
             onResetRoomTimer = onResetRoomTimer,
@@ -199,35 +231,340 @@ fun RoomsScreen(
             onSendMessage = onSendMessage,
             onSaveRoomSession = onSaveRoomSession,
             onSyncRoom = onSyncRoom,
+            onWbSelectMode = onWbSelectMode,
+            onWbSelectTool = onWbSelectTool,
+            onWbSelectColor = onWbSelectColor,
+            onWbCycleThickness = onWbCycleThickness,
+            onWbCommitStroke = onWbCommitStroke,
+            onWbUndo = onWbUndo,
+            onWbClear = onWbClear,
+            onWbToggleFullscreen = onWbToggleFullscreen,
+            onWbToggleCollapsed = onWbToggleCollapsed,
+            onWbResizeHeight = onWbResizeHeight,
             modifier = modifier
         )
     }
 }
 
-private data class BoardStroke(val points: List<Offset>, val color: Color, val width: Float)
-
 @Composable
-private fun SharedWhiteboard(modifier: Modifier = Modifier) {
-    val strokes = remember { mutableStateListOf<BoardStroke>() }
-    var color by remember { mutableStateOf(Color.White) }
-    val palette = listOf(Color.White, Color(0xFFFFC857), Color(0xFF42D9E8), Color(0xFFFF5C72))
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF101722)).border(1.dp, SlateBorder, RoundedCornerShape(12.dp))) {
-        Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            palette.forEach { swatch -> Box(Modifier.padding(4.dp).size(20.dp).clip(CircleShape).background(swatch).clickable { color = swatch }) }
-            TextButton(onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) }) { Text("Undo") }
-            TextButton(onClick = { strokes.clear() }) { Text("Clear") }
-        }
-        Canvas(Modifier.fillMaxWidth().weight(1f).pointerInput(color) {
-            detectDragGestures(onDragStart = { point -> strokes.add(BoardStroke(listOf(point), color, 4f)) }, onDrag = { change, _ ->
-                change.consume()
-                val old = strokes.lastOrNull() ?: return@detectDragGestures
-                strokes[strokes.lastIndex] = old.copy(points = old.points + change.position)
-            })
-        }) {
-            strokes.forEach { stroke ->
-                if (stroke.points.size == 1) drawCircle(stroke.color, stroke.width, stroke.points.first())
-                else for (i in 1 until stroke.points.size) drawLine(stroke.color, stroke.points[i - 1], stroke.points[i], stroke.width, cap = StrokeCap.Round)
+private fun DualModeWhiteboardPanel(
+    wbState: DualWhiteboardState,
+    isOfflineMode: Boolean,
+    onSelectMode: (WhiteboardMode) -> Unit,
+    onSelectTool: (WhiteboardTool) -> Unit,
+    onSelectColor: (Long) -> Unit,
+    onCycleThickness: () -> Unit,
+    onCommitStroke: (List<NormalizedPoint>) -> Unit,
+    onUndo: () -> Unit,
+    onClear: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onToggleCollapsed: () -> Unit,
+    onResizeHeight: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val paletteColors = listOf(0xFFFFFFFFL, 0xFFFFC857L, 0xFF42D9E8L, 0xFFFF5C72L, 0xFF34D399L)
+    val density = LocalDensity.current
+
+    @Composable
+    fun BoardBody(isFull: Boolean) {
+        var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
+        val activePoints = remember { mutableStateListOf<NormalizedPoint>() }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (isFull) Modifier.fillMaxSize() else Modifier)
+                .clip(RoundedCornerShape(if (isFull) 0.dp else 14.dp))
+                .background(Color(0xFF0E1420))
+                .border(1.dp, SlateBorder, RoundedCornerShape(if (isFull) 0.dp else 14.dp))
+        ) {
+            // Header: Mode Segmented Toggle + Sync Badge + Collapse / Fullscreen
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF131A29))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF090D16))
+                        .padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    WhiteboardMode.entries.forEach { mode ->
+                        val active = wbState.mode == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) IndigoPrimary else Color.Transparent)
+                                .clickable { onSelectMode(mode) }
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (mode == WhiteboardMode.PERSONAL) "Personal" else "Shared Room",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (active) TextPrimary else TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                if (!isFull) {
+                    IconButton(onClick = onToggleCollapsed, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = if (wbState.isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                            contentDescription = if (wbState.isCollapsed) "Expand whiteboard" else "Collapse whiteboard",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = if (isFull) Icons.Rounded.CloseFullscreen else Icons.Rounded.Fullscreen,
+                        contentDescription = if (isFull) "Exit fullscreen" else "Fullscreen whiteboard",
+                        tint = IndigoBright,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
+
+            if (!wbState.isCollapsed || isFull) {
+                // Status + Height Presets
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = when {
+                            wbState.mode == WhiteboardMode.PERSONAL -> "🔒 Local scratchpad (private)"
+                            isOfflineMode -> "📝 Shared board (offline local mode)"
+                            else -> "🟢 Live room board (${wbState.sharedStrokes.size} strokes)"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (wbState.mode == WhiteboardMode.SHARED && !isOfflineMode) EmeraldFocus else TextMuted
+                    )
+                    if (!isFull) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("S" to 180, "M" to 250, "L" to 360).forEach { (lbl, h) ->
+                                val activeH = kotlin.math.abs(wbState.panelHeightDp - h) < 25
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (activeH) IndigoDim else SlateElevated)
+                                        .clickable { onResizeHeight(h) }
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (activeH) IndigoBright else TextMuted)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Toolbar: Colors, Pen/Eraser, Width, Undo, Clear
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    paletteColors.forEach { argb ->
+                        val selected = wbState.tool == WhiteboardTool.PEN && wbState.selectedColorArgb == argb
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Color(argb))
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) IndigoBright else Color.White.copy(alpha = 0.25f),
+                                    shape = CircleShape
+                                )
+                                .clickable { onSelectColor(argb) }
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (wbState.tool == WhiteboardTool.PEN) IndigoDim else SlateElevated)
+                            .clickable { onSelectTool(WhiteboardTool.PEN) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("Pen", style = MaterialTheme.typography.labelSmall, color = TextPrimary)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (wbState.tool == WhiteboardTool.ERASER) IndigoDim else SlateElevated)
+                            .clickable { onSelectTool(WhiteboardTool.ERASER) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("Eraser", style = MaterialTheme.typography.labelSmall, color = TextPrimary)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(SlateElevated)
+                            .clickable(onClick = onCycleThickness)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        val sizeLabel = when {
+                            wbState.strokeThickness < 3.5f -> "Fine"
+                            wbState.strokeThickness < 7f -> "Med"
+                            else -> "Bold"
+                        }
+                        Text("• $sizeLabel", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    }
+                    IconButton(onClick = onUndo, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(onClick = onClear, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear board", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
+                    }
+                }
+
+                // Drawing Canvas
+                val strokes = wbState.activeStrokes
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (isFull) Modifier.weight(1f) else Modifier.height(wbState.panelHeightDp.dp))
+                        .background(Color(0xFF101722))
+                        .onSizeChanged { canvasSize = it }
+                        .pointerInput(wbState.mode, wbState.tool, wbState.selectedColorArgb, wbState.strokeThickness, canvasSize) {
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    activePoints.clear()
+                                    val nx = (offset.x / canvasSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    val ny = (offset.y / canvasSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    activePoints.add(NormalizedPoint(nx, ny))
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    val nx = (change.position.x / canvasSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    val ny = (change.position.y / canvasSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    val prev = activePoints.lastOrNull()
+                                    if (prev == null || kotlin.math.hypot((nx - prev.x).toDouble(), (ny - prev.y).toDouble()) >= 0.003) {
+                                        activePoints.add(NormalizedPoint(nx, ny))
+                                    }
+                                },
+                                onDragEnd = {
+                                    if (activePoints.isNotEmpty()) {
+                                        onCommitStroke(activePoints.toList())
+                                        activePoints.clear()
+                                    }
+                                },
+                                onDragCancel = {
+                                    activePoints.clear()
+                                }
+                            )
+                        }
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    for (stroke in strokes) {
+                        val color = if (stroke.isEraser) Color(0xFF101722) else Color(stroke.colorArgb)
+                        if (stroke.points.size == 1) {
+                            val p = stroke.points.first()
+                            drawCircle(color, stroke.thickness * 0.6f, Offset(p.x * w, p.y * h))
+                        } else if (stroke.points.size > 1) {
+                            val path = Path().apply {
+                                val first = stroke.points.first()
+                                moveTo(first.x * w, first.y * h)
+                                for (i in 1 until stroke.points.size) {
+                                    val prev = stroke.points[i - 1]
+                                    val cur = stroke.points[i]
+                                    val midX = (prev.x + cur.x) * 0.5f * w
+                                    val midY = (prev.y + cur.y) * 0.5f * h
+                                    quadraticTo(prev.x * w, prev.y * h, midX, midY)
+                                }
+                                val last = stroke.points.last()
+                                lineTo(last.x * w, last.y * h)
+                            }
+                            drawPath(
+                                path = path,
+                                color = color,
+                                style = Stroke(width = stroke.thickness, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                        }
+                    }
+                    if (activePoints.isNotEmpty()) {
+                        val previewColor = if (wbState.tool == WhiteboardTool.ERASER) Color(0xFF101722) else Color(wbState.selectedColorArgb)
+                        val previewWidth = if (wbState.tool == WhiteboardTool.ERASER) (wbState.strokeThickness * 3.5f).coerceAtLeast(12f) else wbState.strokeThickness
+                        if (activePoints.size == 1) {
+                            val p = activePoints.first()
+                            drawCircle(previewColor, previewWidth * 0.6f, Offset(p.x * w, p.y * h))
+                        } else {
+                            val path = Path().apply {
+                                val first = activePoints.first()
+                                moveTo(first.x * w, first.y * h)
+                                for (i in 1 until activePoints.size) {
+                                    val prev = activePoints[i - 1]
+                                    val cur = activePoints[i]
+                                    quadraticTo(prev.x * w, prev.y * h, (prev.x + cur.x) * 0.5f * w, (prev.y + cur.y) * 0.5f * h)
+                                }
+                            }
+                            drawPath(path, previewColor, style = Stroke(width = previewWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                    }
+                }
+
+                // Drag Resize Bar (in inline mode)
+                if (!isFull) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(18.dp)
+                            .background(Color(0xFF0A0E17))
+                            .pointerInput(wbState.panelHeightDp) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    val deltaDp = with(density) { dragAmount.y.toDp().value.toInt() }
+                                    if (deltaDp != 0) onResizeHeight(wbState.panelHeightDp + deltaDp)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(38.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(TextMuted.copy(alpha = 0.5f))
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (wbState.isFullscreen) {
+        Dialog(
+            onDismissRequest = onToggleFullscreen,
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(modifier = Modifier.fillMaxSize().background(ObsidianBg)) {
+                BoardBody(isFull = true)
+            }
+        }
+    } else {
+        Box(modifier = modifier) {
+            BoardBody(isFull = false)
         }
     }
 }
@@ -722,6 +1059,9 @@ private fun ActiveRoomContent(
     uiState: RoomsUiState,
     mediaState: RoomMediaState,
     webRtcClient: WebRtcRoomClient?,
+    roomRemainingSecondsFlow: StateFlow<Int>?,
+    diagnosticsFlow: StateFlow<String>?,
+    whiteboardStateFlow: StateFlow<DualWhiteboardState>?,
     onLeaveRoom: () -> Unit,
     onToggleRoomTimer: () -> Unit,
     onResetRoomTimer: () -> Unit,
@@ -743,12 +1083,18 @@ private fun ActiveRoomContent(
     onSendMessage: () -> Unit,
     onSaveRoomSession: (Int, String, String) -> Unit,
     onSyncRoom: () -> Unit,
+    onWbSelectMode: (WhiteboardMode) -> Unit,
+    onWbSelectTool: (WhiteboardTool) -> Unit,
+    onWbSelectColor: (Long) -> Unit,
+    onWbCycleThickness: () -> Unit,
+    onWbCommitStroke: (List<NormalizedPoint>) -> Unit,
+    onWbUndo: () -> Unit,
+    onWbClear: () -> Unit,
+    onWbToggleFullscreen: () -> Unit,
+    onWbToggleCollapsed: () -> Unit,
+    onWbResizeHeight: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(emptyMap()) }
-    val speakerLevels by webRtcClient?.speakerLevels?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(emptyMap()) }
     val context = LocalContext.current
     val hostView = LocalView.current
     var pinnedPeer by remember(room.id) { mutableStateOf<String?>(null) }
@@ -760,7 +1106,7 @@ private fun ActiveRoomContent(
     var scratchpad by remember(room.id) { mutableStateOf("") }
     var showLeaveSummary by remember { mutableStateOf(false) }
     var diagnosticsExpanded by remember(room.id) { mutableStateOf(false) }
-    var sessionStartedAt by remember(room.id) { mutableLongStateOf(System.currentTimeMillis()) }
+    val sessionStartedAt = remember(room.id) { System.currentTimeMillis() }
     LaunchedEffect(uiState.deskDimEnabled, lastTouchMs) {
         if (uiState.deskDimEnabled) {
             delay(8_000L)
@@ -886,6 +1232,8 @@ private fun ActiveRoomContent(
         }
 
         item {
+            val diagnosticsText by diagnosticsFlow?.collectAsStateWithLifecycle()
+                ?: remember(uiState.connectionDiagnostics) { mutableStateOf(uiState.connectionDiagnostics) }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SlateSurface)
                     .border(1.dp, SlateBorder, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
@@ -898,18 +1246,21 @@ private fun ActiveRoomContent(
                     }
                     TextButton(onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        cm?.setPrimaryClip(ClipData.newPlainText("Room connection diagnostics", uiState.connectionDiagnostics))
+                        cm?.setPrimaryClip(ClipData.newPlainText("Room connection diagnostics", diagnosticsText))
                         Toast.makeText(context, "Debug log copied", Toast.LENGTH_SHORT).show()
                     }) { Text("Copy Debug Log", color = EmeraldFocus, style = MaterialTheme.typography.labelSmall) }
                 }
-                if (diagnosticsExpanded) Text(uiState.connectionDiagnostics, color = TextSecondary,
+                if (diagnosticsExpanded) Text(diagnosticsText, color = TextSecondary,
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 8.dp))
             }
         }
 
-        // Live Synchronized Room Timer
+        // Live Synchronized Room Timer (isolated so 1Hz ticks don't recompose the whole room)
         item {
+            val remainingSeconds by roomRemainingSecondsFlow?.collectAsStateWithLifecycle()
+                ?: remember(uiState.roomRemainingSeconds) { mutableIntStateOf(uiState.roomRemainingSeconds) }
+            val formattedTimer = remember(remainingSeconds) { RoomsUiState.formatRoomSeconds(remainingSeconds) }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -923,7 +1274,7 @@ private fun ActiveRoomContent(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FocusOrb(running = uiState.roomTimerRunning, seconds = uiState.roomRemainingSeconds, modifier = Modifier.fillMaxWidth().height(78.dp))
+                FocusOrb(running = uiState.roomTimerRunning, modifier = Modifier.fillMaxWidth().height(78.dp))
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("25/5", "50/10", "Custom").forEach { preset ->
                         TextButton(onClick = {
@@ -957,7 +1308,7 @@ private fun ActiveRoomContent(
                         )
                     }
                     Text(
-                        text = uiState.formattedRoomTimer,
+                        text = formattedTimer,
                         style = MaterialTheme.typography.displaySmall.copy(
                             fontFeatureSettings = "tnum"
                         ),
@@ -1092,8 +1443,16 @@ private fun ActiveRoomContent(
             }
         }
 
-        // Participant Grid
+        // Participant Grid (isolated so remoteVideoTracks & speakerLevels only recompose cards)
         item {
+            val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
+                ?: remember { mutableStateOf(emptyMap()) }
+            val speakerLevels by webRtcClient?.speakerLevels?.collectAsStateWithLifecycle()
+                ?: remember { mutableStateOf(emptyMap()) }
+            val remainingSeconds by roomRemainingSecondsFlow?.collectAsStateWithLifecycle()
+                ?: remember(uiState.roomRemainingSeconds) { mutableIntStateOf(uiState.roomRemainingSeconds) }
+            val formattedTimer = remember(remainingSeconds) { RoomsUiState.formatRoomSeconds(remainingSeconds) }
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Participants (${uiState.participants.size})",
@@ -1102,43 +1461,62 @@ private fun ActiveRoomContent(
                     fontWeight = FontWeight.SemiBold
                 )
                 if (!controlsVisible) Text("Desk Dim • tap to wake", color = TextMuted, modifier = Modifier.fillMaxWidth())
-                val ordered = if (pinnedPeer == null) uiState.participants else {
-                    uiState.participants.filter { it.peerId == pinnedPeer } + uiState.participants.filterNot { it.peerId == pinnedPeer }
+                val ordered = remember(uiState.participants, pinnedPeer) {
+                    if (pinnedPeer == null) uiState.participants else {
+                        uiState.participants.filter { it.peerId == pinnedPeer } + uiState.participants.filterNot { it.peerId == pinnedPeer }
+                    }
                 }
                 val pinned = ordered.firstOrNull()
-                val rtcStates = mediaState.peerConnectionStates
                 val rosterStatus = if (uiState.participants.size <= 1) "Waiting for another learner…" else "${uiState.participants.size - 1} peer${if (uiState.participants.size == 2) "" else "s"} in room"
                 Text(rosterStatus, color = TextMuted, style = MaterialTheme.typography.labelSmall)
                 androidx.compose.animation.AnimatedContent(targetState = pinnedPeer, label = "spotlight") {
                     if (pinned != null) {
                         ParticipantCard(peer = pinned, mediaState = mediaState, webRtcClient = webRtcClient,
-                            remoteVideoTrack = remoteVideoTracks[pinned.peerId], formattedTimer = uiState.formattedRoomTimer,
+                            remoteVideoTrack = remoteVideoTracks[pinned.peerId], formattedTimer = formattedTimer,
                             speakerLevel = speakerLevels[pinned.peerId] ?: 0f, videoStalled = pinned.peerId in mediaState.videoStalled,
                             spotlight = pinnedPeer != null, onClick = { pinnedPeer = if (pinnedPeer == pinned.peerId) null else pinned.peerId },
-                            modifier = Modifier.fillMaxWidth().animateContentSize(androidx.compose.animation.core.spring()))
+                            modifier = Modifier.fillMaxWidth())
                     }
                 }
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ordered.drop(if (pinnedPeer != null) 1 else 0).forEach { peer ->
-                        ParticipantCard(peer = peer, mediaState = mediaState, webRtcClient = webRtcClient,
-                            remoteVideoTrack = remoteVideoTracks[peer.peerId], formattedTimer = uiState.formattedRoomTimer,
-                            speakerLevel = speakerLevels[peer.peerId] ?: 0f, videoStalled = peer.peerId in mediaState.videoStalled,
-                            spotlight = false, onClick = { pinnedPeer = if (pinnedPeer == peer.peerId) null else peer.peerId },
-                            modifier = Modifier.width(190.dp).animateContentSize(androidx.compose.animation.core.spring()))
+                        key(peer.peerId) {
+                            ParticipantCard(peer = peer, mediaState = mediaState, webRtcClient = webRtcClient,
+                                remoteVideoTrack = remoteVideoTracks[peer.peerId], formattedTimer = formattedTimer,
+                                speakerLevel = speakerLevels[peer.peerId] ?: 0f, videoStalled = peer.peerId in mediaState.videoStalled,
+                                spotlight = false, onClick = { pinnedPeer = if (pinnedPeer == peer.peerId) null else peer.peerId },
+                                modifier = Modifier.width(190.dp))
+                        }
                     }
                 }
             }
         }
 
         item {
+            val wbState by whiteboardStateFlow?.collectAsStateWithLifecycle()
+                ?: remember { mutableStateOf(DualWhiteboardState()) }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
                 .border(1.dp, AmberStreak.copy(alpha = 0.2f), RoundedCornerShape(16.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Session intention", color = AmberStreak, style = MaterialTheme.typography.titleSmall)
+                Text("Session intention & Whiteboard", color = AmberStreak, style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(sessionGoal, { sessionGoal = it.take(100) }, label = { Text("Chapter / problem set goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = { onSaveRoomSession(0, room.subject, sessionGoal) }) { Text("Save goal", color = EmeraldFocus) }
-                SharedWhiteboard(modifier = Modifier.fillMaxWidth().height(220.dp))
+                DualModeWhiteboardPanel(
+                    wbState = wbState,
+                    isOfflineMode = uiState.isOfflineMode,
+                    onSelectMode = onWbSelectMode,
+                    onSelectTool = onWbSelectTool,
+                    onSelectColor = onWbSelectColor,
+                    onCycleThickness = onWbCycleThickness,
+                    onCommitStroke = onWbCommitStroke,
+                    onUndo = onWbUndo,
+                    onClear = onWbClear,
+                    onToggleFullscreen = onWbToggleFullscreen,
+                    onToggleCollapsed = onWbToggleCollapsed,
+                    onResizeHeight = onWbResizeHeight,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(scratchpad, { scratchpad = it.take(500) }, label = { Text("Quick text / math note") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
             }
         }
@@ -1234,7 +1612,7 @@ private fun ActiveRoomContent(
 }
 
 @Composable
-private fun FocusOrb(running: Boolean, seconds: Int, modifier: Modifier = Modifier) {
+private fun FocusOrb(running: Boolean, modifier: Modifier = Modifier) {
     val pulse by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (running) 1.08f else 0.96f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -1243,6 +1621,17 @@ private fun FocusOrb(running: Boolean, seconds: Int, modifier: Modifier = Modifi
         ), label = "focus-orb-pulse"
     )
     val tint = if (running) Color(0xFFFFB94D) else Color(0xFF42D6B0)
+    val density = LocalDensity.current
+    val labelPaint = remember(density) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = with(density) { 10.sp.toPx() }
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            alpha = 220
+        }
+    }
+    val labelText = if (running) "FOCUS IN SESSION" else "ROOM AT REST"
     androidx.compose.foundation.Canvas(modifier = modifier) {
         val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
         val radius = size.height * 0.32f * pulse
@@ -1251,16 +1640,10 @@ private fun FocusOrb(running: Boolean, seconds: Int, modifier: Modifier = Modifi
         drawCircle(tint.copy(alpha = 0.8f), radius = radius, center = center, style = Stroke(width = 1.5.dp.toPx()))
         drawCircle(Color(0xFF090A0A), radius = radius * 0.70f, center = center)
         drawContext.canvas.nativeCanvas.drawText(
-            if (running) "FOCUS IN SESSION" else "ROOM AT REST",
+            labelText,
             center.x,
             center.y + 4.dp.toPx(),
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.WHITE
-                textAlign = android.graphics.Paint.Align.CENTER
-                textSize = 10.sp.toPx()
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                alpha = 220
-            }
+            labelPaint
         )
     }
 }
@@ -1325,7 +1708,6 @@ private fun ParticipantCard(
     Column(
         modifier = modifier
             .clickable(onClick = onClick)
-            .animateContentSize(androidx.compose.animation.core.spring())
             .clip(RoundedCornerShape(14.dp))
             .background(SlateSurface)
             .border(

@@ -3,6 +3,8 @@ package app.omkar.lockedin.nativeui.ui.rooms
 import android.content.Context
 import app.omkar.lockedin.PresenceAuth
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -555,55 +557,163 @@ class FirebaseRoomsRepository(context: Context) {
         val canonicalRoomId = normalizeRoomCode(roomId)
         val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
-        // Best-effort heartbeat
+        // Best-effort heartbeat (throttled to 30s internally)
         writeParticipant(canonicalRoomId, peerId, uid, displayName, initials, subject, status, token)
 
-        // Room doc
-        val roomDoc = request(
-            "GET",
-            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}?key=${urlEncode(WEB_API_KEY)}",
-            null,
-            token
-        )
-        val updatedRoom = roomDoc?.let { parseRoomDoc(it) }
+        coroutineScope {
+            val roomDeferred = async {
+                request(
+                    "GET",
+                    "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}?key=${urlEncode(WEB_API_KEY)}",
+                    null,
+                    token
+                )?.let { parseRoomDoc(it) }
+            }
+            val partDeferred = async {
+                val partRes = request(
+                    "GET",
+                    "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/participants?pageSize=100&key=${urlEncode(WEB_API_KEY)}",
+                    null,
+                    token
+                )
+                val participantHttpCode = lastHttpCode
+                val participantError = lastSyncError
+                val participants = mutableListOf<RoomParticipant>()
+                val partDocs = partRes?.optJSONArray("documents")
+                if (partDocs != null) {
+                    for (i in 0 until partDocs.length()) {
+                        val p = parseParticipantDoc(partDocs.optJSONObject(i) ?: continue, peerId)
+                        if (p != null) participants.add(p)
+                    }
+                }
+                lastParticipantReadDiagnostic = "room=$canonicalRoomId HTTP=$participantHttpCode raw=${partDocs?.length() ?: 0} filtered=${participants.size}" +
+                    (participantError?.let { " error=$it" } ?: "")
+                participants
+            }
+            val msgDeferred = async {
+                val msgRes = request(
+                    "GET",
+                    "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/messages?pageSize=50&key=${urlEncode(WEB_API_KEY)}",
+                    null,
+                    token
+                )
+                val messages = mutableListOf<RoomMessage>()
+                val msgDocs = msgRes?.optJSONArray("documents")
+                if (msgDocs != null) {
+                    for (i in 0 until msgDocs.length()) {
+                        val m = parseMessageDoc(msgDocs.optJSONObject(i) ?: continue, uid)
+                        if (m != null) messages.add(m)
+                    }
+                }
+                messages.sortBy { it.timestampMs }
+                messages
+            }
+            Triple(roomDeferred.await(), partDeferred.await(), msgDeferred.await())
+        }
+    }
 
-        // Participants
-        val partRes = request(
+    // Shared Room Whiteboard (rooms/{roomId}/whiteboard)
+    suspend fun fetchWhiteboardState(roomId: String): Pair<List<SharedStroke>, Int> = withContext(Dispatchers.IO) {
+        val canonicalRoomId = normalizeRoomCode(roomId)
+        val (token, _) = resolveAuthOrGuest()
+        val res = request(
             "GET",
-            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/participants?pageSize=100&key=${urlEncode(WEB_API_KEY)}",
+            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/whiteboard?pageSize=200",
             null,
             token
-        )
-        val participantHttpCode = lastHttpCode
-        val participantError = lastSyncError
-        val participants = mutableListOf<RoomParticipant>()
-        val partDocs = partRes?.optJSONArray("documents")
-        if (partDocs != null) {
-            for (i in 0 until partDocs.length()) {
-                val p = parseParticipantDoc(partDocs.optJSONObject(i) ?: continue, peerId)
-                if (p != null) participants.add(p)
+        ) ?: return@withContext emptyList<SharedStroke>() to 0
+        val docs = res.optJSONArray("documents") ?: return@withContext emptyList<SharedStroke>() to 0
+        var clearEpoch = 0
+        val strokes = mutableListOf<SharedStroke>()
+        for (i in 0 until docs.length()) {
+            val doc = docs.optJSONObject(i) ?: continue
+            val docId = doc.optString("name", "").substringAfterLast('/')
+            val fields = doc.optJSONObject("fields") ?: continue
+            val type = readStr(fields, "type")
+            if (docId == "_meta" || type == "meta") {
+                clearEpoch = maxOf(clearEpoch, readInt(fields, "clearEpoch", 0))
+            } else if (type == "stroke" && !readBool(fields, "deleted", false)) {
+                val id = readStr(fields, "id").ifBlank { docId }
+                val pts = WhiteboardModel.decodePoints(readStr(fields, "pointsEncoded"))
+                if (id.isNotBlank() && pts.isNotEmpty()) {
+                    val colorArgb = readLong(fields, "colorArgb", 0xFFFFFFFFL)
+                    val thickness = fields.optJSONObject("thickness")?.let { tObj ->
+                        tObj.optString("doubleValue", "").toFloatOrNull()
+                            ?: tObj.optString("integerValue", "").toFloatOrNull()
+                    } ?: 4f
+                    val epoch = readInt(fields, "epoch", 0)
+                    val createdAt = readTimestampOrLongMs(fields, "createdAt", 0L)
+                    strokes += SharedStroke(
+                        id = id,
+                        colorArgb = colorArgb,
+                        thickness = thickness.coerceAtLeast(0.5f),
+                        points = pts,
+                        isEraser = readBool(fields, "isEraser", false),
+                        authorUid = readStr(fields, "authorUid"),
+                        epoch = epoch,
+                        createdAtMs = createdAt
+                    )
+                }
             }
         }
-        lastParticipantReadDiagnostic = "room=$canonicalRoomId HTTP=$participantHttpCode raw=${partDocs?.length() ?: 0} filtered=${participants.size}" +
-            (participantError?.let { " error=$it" } ?: "")
-        // Messages
-        val msgRes = request(
-            "GET",
-            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/messages?pageSize=50&key=${urlEncode(WEB_API_KEY)}",
+        strokes to clearEpoch
+    }
+
+    suspend fun upsertWhiteboardStroke(roomId: String, stroke: SharedStroke, epoch: Int): Boolean = withContext(Dispatchers.IO) {
+        val canonicalRoomId = normalizeRoomCode(roomId)
+        val (token, uid) = resolveAuthOrGuest()
+        val encoded = WhiteboardModel.encodePoints(stroke.points).take(8000)
+        if (encoded.isBlank()) return@withContext false
+        val hex = String.format(Locale.US, "#%06x", (stroke.colorArgb and 0xFFFFFFL))
+        val fields = JSONObject().apply {
+            put("type", str("stroke"))
+            put("id", str(stroke.id.take(100)))
+            put("authorUid", str(uid))
+            put("peerId", str(getSelfPeerId()))
+            put("color", str(hex))
+            put("colorArgb", intVal(stroke.colorArgb))
+            put("thickness", JSONObject().put("doubleValue", stroke.thickness.toDouble()))
+            put("isEraser", boolVal(stroke.isEraser))
+            put("pointsEncoded", str(encoded))
+            put("epoch", intVal(epoch.coerceAtLeast(0)))
+            put("deleted", boolVal(false))
+            put("createdAt", intVal(if (stroke.createdAtMs > 0L) stroke.createdAtMs else System.currentTimeMillis()))
+            put("updatedAt", tsVal(isoTimestampNow()))
+        }
+        request(
+            "PATCH",
+            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/whiteboard/${urlEncode(stroke.id)}",
+            JSONObject().put("fields", fields).toString(),
+            token
+        ) != null
+    }
+
+    suspend fun deleteWhiteboardStroke(roomId: String, strokeId: String): Boolean = withContext(Dispatchers.IO) {
+        val canonicalRoomId = normalizeRoomCode(roomId)
+        val (token, _) = resolveAuthOrGuest()
+        request(
+            "DELETE",
+            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/whiteboard/${urlEncode(strokeId)}",
             null,
             token
-        )
-        val messages = mutableListOf<RoomMessage>()
-        val msgDocs = msgRes?.optJSONArray("documents")
-        if (msgDocs != null) {
-            for (i in 0 until msgDocs.length()) {
-                val m = parseMessageDoc(msgDocs.optJSONObject(i) ?: continue, uid)
-                if (m != null) messages.add(m)
-            }
-        }
-        messages.sortBy { it.timestampMs }
+        ) != null
+    }
 
-        Triple(updatedRoom, participants, messages)
+    suspend fun clearWhiteboard(roomId: String, nextEpoch: Int): Boolean = withContext(Dispatchers.IO) {
+        val canonicalRoomId = normalizeRoomCode(roomId)
+        val (token, uid) = resolveAuthOrGuest()
+        val fields = JSONObject().apply {
+            put("type", str("meta"))
+            put("clearEpoch", intVal(nextEpoch.coerceAtLeast(1)))
+            put("updatedBy", str(uid))
+            put("updatedAt", tsVal(isoTimestampNow()))
+        }
+        request(
+            "PATCH",
+            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/whiteboard/_meta",
+            JSONObject().put("fields", fields).toString(),
+            token
+        ) != null
     }
 
     suspend fun updateLocalMediaState(roomId: String, displayName: String, initials: String, subject: String,
