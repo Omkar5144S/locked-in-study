@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.FocusMonitorService
+import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -44,6 +45,7 @@ data class FocusUiState(
     val streakDays: Int = 0,
     val todayFocusMinutes: Int = 0,
     val studentInitials: String = "OM",
+    val streamSubjects: List<String> = AcademicStreams.SCIENCE_STREAM.subjects,
     val sessionJustCompleted: Boolean = false
 ) {
     val progress: Float
@@ -117,7 +119,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             accessibilityEnabled = a11yEnabled,
             streakDays = prefs.getInt(KEY_STREAK_DAYS, 0),
             todayFocusMinutes = todayMins,
-            studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM"
+            studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM",
+            streamSubjects = AcademicStreams.getSubjectsForStream(prefs)
         )
     }
 
@@ -147,6 +150,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 todayFocusMinutes = todayMins,
                 streakDays = streak,
                 studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM",
+                streamSubjects = AcademicStreams.getSubjectsForStream(prefs),
                 accessibilityEnabled = a11yEnabled,
                 strictModeEnabled = strictPref
             )

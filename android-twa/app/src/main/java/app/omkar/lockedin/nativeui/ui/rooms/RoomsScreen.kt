@@ -71,8 +71,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.omkar.lockedin.nativeui.data.AcademicStream
+import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
@@ -210,7 +213,73 @@ private fun RoomsLobbyContent(
             }
         }
 
-        if (!uiState.statusBanner.isNullOrBlank()) {
+        // Cloud Sync Status Badge + Retry Sync
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val isOffline = uiState.isOfflineMode
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (isOffline) AmberDim.copy(alpha = 0.28f)
+                            else EmeraldDim.copy(alpha = 0.35f)
+                        )
+                        .border(
+                            1.dp,
+                            if (isOffline) AmberStreak.copy(alpha = 0.55f)
+                            else EmeraldFocus.copy(alpha = 0.55f),
+                            RoundedCornerShape(50)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (isOffline) AmberStreak else EmeraldFocus)
+                    )
+                    Text(
+                        text = if (isOffline) "Offline Fallback" else "Live Cloud Sync",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isOffline) AmberStreak else EmeraldFocus,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                if (uiState.isOfflineMode) {
+                    OutlinedButton(
+                        onClick = onRefreshDirectory,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = AmberStreak
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Retry Sync",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AmberStreak,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!uiState.statusBanner.isNullOrBlank() && !uiState.isOfflineMode) {
             item {
                 Box(
                     modifier = Modifier
@@ -358,6 +427,8 @@ private fun RoomsLobbyContent(
     if (showCreateDialog) {
         CreateRoomDialog(
             defaultSubject = uiState.studentSubject,
+            streams = uiState.availableStreams,
+            initialStreamId = uiState.selectedStreamId,
             onCreate = { name, subject, isPrivate ->
                 showCreateDialog = false
                 onCreateRoom(name, subject, isPrivate)
@@ -394,7 +465,7 @@ private fun PublicRoomRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = TextPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Row(
@@ -482,7 +553,7 @@ private fun ActiveRoomContent(
                             style = MaterialTheme.typography.titleLarge,
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Row(
@@ -833,11 +904,30 @@ private fun ChatMessageBubble(msg: RoomMessage) {
 @Composable
 private fun CreateRoomDialog(
     defaultSubject: String,
+    streams: List<AcademicStream>,
+    initialStreamId: String,
     onCreate: (name: String, subject: String, isPrivate: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val effectiveStreams = streams.ifEmpty {
+        listOf(
+            AcademicStreams.SCIENCE_STREAM,
+            AcademicStreams.COMMERCE_STREAM,
+            AcademicStreams.ARTS_STREAM,
+            AcademicStreams.CODING_STREAM
+        )
+    }
+    var selectedStreamId by remember {
+        mutableStateOf(
+            effectiveStreams.firstOrNull { it.id == initialStreamId }?.id
+                ?: effectiveStreams.first().id
+        )
+    }
+    val activeStream = effectiveStreams.firstOrNull { it.id == selectedStreamId } ?: effectiveStreams.first()
+    val streamSubjects = activeStream.subjects.ifEmpty { SUBJECT_TAGS }
+
     var roomName by remember { mutableStateOf("") }
-    var subject by remember { mutableStateOf(defaultSubject.ifBlank { "General" }) }
+    var subject by remember { mutableStateOf(defaultSubject.ifBlank { streamSubjects.firstOrNull() ?: "General" }) }
     var isPrivate by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -852,11 +942,51 @@ private fun CreateRoomDialog(
                     value = roomName,
                     onValueChange = { roomName = it.take(50) },
                     label = { Text("Room Name") },
-                    placeholder = { Text("Late Night JEE Grind") },
+                    placeholder = { Text("Late Night Focus Grind") },
                     singleLine = true,
                     colors = roomFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text(
+                    text = "Academic Stream",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    effectiveStreams.forEach { stream ->
+                        val selected = stream.id == activeStream.id
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) EmeraldDim.copy(alpha = 0.65f) else SlateElevated)
+                                .border(
+                                    1.dp,
+                                    if (selected) EmeraldFocus else SlateBorder,
+                                    RoundedCornerShape(50)
+                                )
+                                .clickable {
+                                    selectedStreamId = stream.id
+                                    if (stream.subjects.isNotEmpty() && !stream.subjects.any { it.equals(subject, ignoreCase = true) }) {
+                                        subject = stream.subjects.first()
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = stream.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) EmeraldFocus else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = subject,
                     onValueChange = { subject = it.take(32) },
@@ -871,7 +1001,7 @@ private fun CreateRoomDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    SUBJECT_TAGS.forEach { tag ->
+                    streamSubjects.forEach { tag ->
                         val selected = subject.equals(tag, ignoreCase = true)
                         Box(
                             modifier = Modifier

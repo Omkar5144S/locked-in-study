@@ -13,6 +13,10 @@ import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 data class StudyRoom(
     val id: String,
@@ -25,6 +29,7 @@ data class StudyRoom(
     val timerDurationSec: Int = 25 * 60,
     val timerEndAtMs: Long = 0L,
     val isRunning: Boolean = false,
+    val updatedAtMs: Long = 0L,
     val isOfflineFallback: Boolean = false
 )
 
@@ -53,8 +58,8 @@ class FirebaseRoomsRepository(context: Context) {
         private const val BASE_URL =
             "https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default)/documents"
         private const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        private const val CONNECT_TIMEOUT_MS = 5000
-        private const val READ_TIMEOUT_MS = 5000
+        private const val CONNECT_TIMEOUT_MS = 8000
+        private const val READ_TIMEOUT_MS = 8000
         private val RANDOM = SecureRandom()
 
         fun normalizeRoomCode(raw: String): String {
@@ -81,6 +86,7 @@ class FirebaseRoomsRepository(context: Context) {
 
     private val appContext = context.applicationContext
     private val localRoomsCache = linkedMapOf<String, StudyRoom>()
+    private val joinedRooms = mutableSetOf<String>()
 
     init {
         PresenceAuth.configure(appContext, WEB_API_KEY)
@@ -104,8 +110,8 @@ class FirebaseRoomsRepository(context: Context) {
         if (auth == null) {
             return@withContext fallbackDirectory() to true
         }
-        val (token, _) = auth
-        val url = "$BASE_URL/rooms?pageSize=50&key=${urlEncode(WEB_API_KEY)}"
+        val (token, uid) = auth
+        val url = "$BASE_URL/rooms?pageSize=50"
         val res = request("GET", url, null, token)
         if (res == null) {
             return@withContext fallbackDirectory() to true
@@ -119,14 +125,59 @@ class FirebaseRoomsRepository(context: Context) {
                 parsed.add(room)
             }
         }
+        if (parsed.none { it.id == "MAIN-STUDY-HALL" }) {
+            val seeded = seedMainStudyHall(token, uid)
+            parsed.add(0, seeded)
+        }
         // Merge any local-only rooms not yet on server
         for ((id, localRoom) in localRoomsCache) {
             if (!localRoom.isPrivate && parsed.none { it.id.equals(id, ignoreCase = true) }) {
                 parsed.add(0, localRoom)
             }
         }
-        parsed.sortByDescending { it.activeCount }
+        parsed.sortWith(compareByDescending<StudyRoom> { it.id == "MAIN-STUDY-HALL" }.thenByDescending { it.activeCount })
         parsed to false
+    }
+
+    private fun seedMainStudyHall(token: String, uid: String): StudyRoom {
+        val nowIso = isoTimestampNow()
+        val timerFields = JSONObject().apply {
+            put("mode", str("POMODORO"))
+            put("duration", intVal(1500))
+            put("isPaused", boolVal(true))
+            put("remaining", intVal(1500))
+        }
+        val fields = JSONObject().apply {
+            put("roomId", str("MAIN-STUDY-HALL"))
+            put("title", str("Main Study Hall (24/7)"))
+            put("name", str("Main Study Hall (24/7)"))
+            put("sector", str("all"))
+            put("hostUid", str(uid))
+            put("hostId", str(uid))
+            put("activeCount", intVal(1))
+            put("participantCount", intVal(1))
+            put("visibility", str("public"))
+            put("isPrivate", boolVal(false))
+            put("timerState", JSONObject().put("mapValue", JSONObject().put("fields", timerFields)))
+            put("createdAt", tsVal(nowIso))
+            put("lastPing", tsVal(nowIso))
+            put("updatedAt", tsVal(nowIso))
+        }
+        val body = JSONObject().put("fields", fields).toString()
+        val res = request("PATCH", "$BASE_URL/rooms/MAIN-STUDY-HALL", body, token)
+        return StudyRoom(
+            id = "MAIN-STUDY-HALL",
+            code = "MAIN-STUDY-HALL",
+            name = "Main Study Hall (24/7)",
+            subject = "All Subjects",
+            isPrivate = false,
+            hostUid = uid,
+            activeCount = 1,
+            timerDurationSec = 25 * 60,
+            isRunning = false,
+            updatedAtMs = System.currentTimeMillis(),
+            isOfflineFallback = (res == null)
+        )
     }
 
     suspend fun createRoom(
@@ -163,8 +214,16 @@ class FirebaseRoomsRepository(context: Context) {
 
         val (token, uid) = auth
         val nowMs = System.currentTimeMillis()
+        val nowIso = isoTimestampNow(nowMs)
+        val timerFields = JSONObject().apply {
+            put("mode", str("FOCUS"))
+            put("duration", intVal(durationSec))
+            put("isPaused", boolVal(true))
+            put("remaining", intVal(durationSec))
+        }
         val fields = JSONObject().apply {
             put("roomId", str(code))
+            put("roomCode", str(code))
             put("title", str(cleanName))
             put("name", str(cleanName))
             put("sector", str(cleanSubject))
@@ -174,14 +233,13 @@ class FirebaseRoomsRepository(context: Context) {
             put("participantCount", intVal(1))
             put("visibility", str(if (isPrivate) "private" else "public"))
             put("isPrivate", boolVal(isPrivate))
-            put("timerMode", str("FOCUS"))
-            put("secondsLeft", intVal(durationSec))
-            put("isRunning", boolVal(false))
-            put("timerEndAt", intVal(0))
-            put("updatedAtMs", intVal(nowMs))
+            put("timerState", JSONObject().put("mapValue", JSONObject().put("fields", timerFields)))
+            put("createdAt", tsVal(nowIso))
+            put("lastPing", tsVal(nowIso))
+            put("updatedAt", tsVal(nowIso))
         }
         val body = JSONObject().put("fields", fields).toString()
-        val url = "$BASE_URL/rooms/${urlEncode(code)}?key=${urlEncode(WEB_API_KEY)}"
+        val url = "$BASE_URL/rooms/${urlEncode(code)}"
         val res = request("PATCH", url, body, token)
         val isOffline = (res == null)
 
@@ -199,6 +257,7 @@ class FirebaseRoomsRepository(context: Context) {
             activeCount = 1,
             timerDurationSec = durationSec,
             isRunning = false,
+            updatedAtMs = nowMs,
             isOfflineFallback = isOffline
         )
         localRoomsCache[code] = room
@@ -422,33 +481,45 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun updateRoomTimer(
         roomId: String,
+        durationSec: Int,
         secondsLeft: Int,
         isRunning: Boolean,
         timerEndAtMs: Long
-    ) = withContext(Dispatchers.IO) {
-        val auth = ensureAuthToken() ?: return@withContext
+    ): Boolean = withContext(Dispatchers.IO) {
+        val auth = ensureAuthToken() ?: return@withContext false
         val (token, _) = auth
+        val nowMs = System.currentTimeMillis()
+        val nowIso = isoTimestampNow(nowMs)
+        val timerFields = JSONObject().apply {
+            put("mode", str("FOCUS"))
+            put("duration", intVal(durationSec.coerceIn(60, 86400)))
+            put("isPaused", boolVal(!isRunning))
+            put("remaining", intVal(secondsLeft.coerceIn(0, 86400)))
+            if (isRunning && timerEndAtMs > 0L) {
+                put("startedAt", tsVal(nowIso))
+                put("endsAt", intVal(timerEndAtMs))
+            } else {
+                put("startedAt", JSONObject().put("nullValue", JSONObject.NULL))
+                put("endsAt", JSONObject().put("nullValue", JSONObject.NULL))
+            }
+        }
         val fields = JSONObject().apply {
-            put("secondsLeft", intVal(secondsLeft.toLong()))
-            put("isRunning", boolVal(isRunning))
-            put("timerEndAt", intVal(timerEndAtMs))
-            put("timerMode", str("FOCUS"))
+            put("timerState", JSONObject().put("mapValue", JSONObject().put("fields", timerFields)))
+            put("updatedAt", tsVal(nowIso))
         }
         val body = JSONObject().put("fields", fields).toString()
         val url = "$BASE_URL/rooms/${urlEncode(roomId)}" +
-            "?updateMask.fieldPaths=secondsLeft" +
-            "&updateMask.fieldPaths=isRunning" +
-            "&updateMask.fieldPaths=timerEndAt" +
-            "&updateMask.fieldPaths=timerMode" +
-            "&key=${urlEncode(WEB_API_KEY)}"
-        request("PATCH", url, body, token)
+            "?updateMask.fieldPaths=timerState" +
+            "&updateMask.fieldPaths=updatedAt"
+        request("PATCH", url, body, token) != null
     }
 
     suspend fun leaveRoom(roomId: String) = withContext(Dispatchers.IO) {
+        joinedRooms.remove(roomId)
         val auth = ensureAuthToken() ?: return@withContext
         val (token, _) = auth
         val peerId = getSelfPeerId()
-        val url = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}?key=${urlEncode(WEB_API_KEY)}"
+        val url = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}"
         request("DELETE", url, null, token)
     }
 
@@ -457,26 +528,51 @@ class FirebaseRoomsRepository(context: Context) {
         peerId: String,
         uid: String,
         displayName: String,
-        initials: String,
+        @Suppress("UNUSED_PARAMETER") initials: String,
         subject: String,
         status: String,
         token: String
     ): Boolean {
         val cleanName = displayName.trim().ifBlank { "Scholar" }.take(40)
-        val cleanInitials = initials.trim().ifBlank { deriveInitials(cleanName) }.take(2).uppercase()
+        val nowIso = isoTimestampNow()
+        val isFirstJoin = !joinedRooms.contains(roomId)
         val fields = JSONObject().apply {
             put("peerId", str(peerId))
             put("userId", str(uid))
             put("callSign", str(cleanName))
             put("displayName", str(cleanName))
-            put("initials", str(cleanInitials))
             put("nowPlaying", str(subject.trim().ifBlank { "General" }.take(40)))
-            put("status", str(status))
-            put("lastSeenMs", intVal(System.currentTimeMillis()))
+            put("status", str(status.take(28)))
+            if (isFirstJoin) {
+                put("joinedAt", tsVal(nowIso))
+            }
+            put("lastSeen", tsVal(nowIso))
+            put("lastHeartbeat", tsVal(nowIso))
+            put("isVerified", boolVal(false))
         }
         val body = JSONObject().put("fields", fields).toString()
-        val url = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}?key=${urlEncode(WEB_API_KEY)}"
-        return request("PATCH", url, body, token) != null
+        val basePath = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}"
+        val res = if (isFirstJoin) {
+            request("PATCH", basePath, body, token)
+                ?: request(
+                    "PATCH",
+                    "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat",
+                    body,
+                    token
+                )
+        } else {
+            request(
+                "PATCH",
+                "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat",
+                body,
+                token
+            )
+        }
+        if (res != null) {
+            joinedRooms.add(roomId)
+            return true
+        }
+        return false
     }
 
     private fun fallbackDirectory(): List<StudyRoom> {
@@ -508,7 +604,9 @@ class FirebaseRoomsRepository(context: Context) {
         val fields = doc.optJSONObject("fields") ?: return null
         val roomId = readStr(fields, "roomId").ifBlank { docId }
         val title = readStr(fields, "title").ifBlank { readStr(fields, "name") }.ifBlank { roomId }
-        val sector = readStr(fields, "sector").ifBlank { "General" }
+        val sector = readStr(fields, "sector").let {
+            if (it.isBlank() || it.equals("all", ignoreCase = true)) "All Subjects" else it
+        }
         val visibility = readStr(fields, "visibility")
         val isPrivate = readBool(fields, "isPrivate", false) || visibility.equals("private", ignoreCase = true)
         val hostUid = readStr(fields, "hostUid").ifBlank { readStr(fields, "hostId") }
@@ -516,9 +614,34 @@ class FirebaseRoomsRepository(context: Context) {
             readInt(fields, "activeCount", 0),
             readInt(fields, "participantCount", 1)
         ).coerceAtLeast(1)
-        val secondsLeft = readInt(fields, "secondsLeft", 25 * 60).coerceIn(60, 86400)
-        val isRunning = readBool(fields, "isRunning", false)
-        val timerEndAt = readLong(fields, "timerEndAt", 0L)
+
+        var secondsLeft = readInt(fields, "secondsLeft", 25 * 60).coerceIn(60, 86400)
+        var isRunning = readBool(fields, "isRunning", false)
+        var timerEndAt = readTimestampOrLongMs(fields, "timerEndAt", 0L)
+
+        val tsFields = fields.optJSONObject("timerState")
+            ?.optJSONObject("mapValue")
+            ?.optJSONObject("fields")
+        if (tsFields != null) {
+            val isPaused = readBool(tsFields, "isPaused", !isRunning)
+            isRunning = !isPaused
+            val duration = readInt(tsFields, "duration", secondsLeft).coerceIn(60, 86400)
+            secondsLeft = readInt(tsFields, "remaining", duration).coerceIn(0, 86400)
+            val endsAt = readTimestampOrLongMs(tsFields, "endsAt", 0L)
+            if (endsAt > 0L) {
+                timerEndAt = endsAt
+            } else if (isRunning) {
+                val startedAt = readTimestampOrLongMs(tsFields, "startedAt", 0L)
+                if (startedAt > 0L) {
+                    timerEndAt = startedAt + duration * 1000L
+                }
+            } else {
+                timerEndAt = 0L
+            }
+        }
+        val updatedAtMs = readTimestampOrLongMs(fields, "updatedAt", 0L)
+            .let { if (it > 0L) it else readLong(fields, "updatedAtMs", 0L) }
+
         return StudyRoom(
             id = docId,
             code = roomId,
@@ -530,6 +653,7 @@ class FirebaseRoomsRepository(context: Context) {
             timerDurationSec = secondsLeft,
             timerEndAtMs = timerEndAt,
             isRunning = isRunning,
+            updatedAtMs = updatedAtMs,
             isOfflineFallback = false
         )
     }
@@ -589,14 +713,62 @@ class FirebaseRoomsRepository(context: Context) {
         return obj.optString("integerValue", "").toLongOrNull() ?: default
     }
 
+    private fun readTimestampOrLongMs(fields: JSONObject, key: String, default: Long): Long {
+        val obj = fields.optJSONObject(key) ?: return default
+        val intStr = obj.optString("integerValue", "")
+        if (intStr.isNotBlank()) {
+            intStr.toLongOrNull()?.let { return it }
+        }
+        val tsStr = obj.optString("timestampValue", "")
+        if (tsStr.isNotBlank()) {
+            parseIsoTimestampMs(tsStr)?.let { return it }
+        }
+        return default
+    }
+
+    private fun parseIsoTimestampMs(iso: String): Long? {
+        return try {
+            val cleaned = iso.replace("Z", "")
+                .let { s ->
+                    val dotIdx = s.indexOf('.')
+                    if (dotIdx >= 0) {
+                        val frac = s.substring(dotIdx + 1).take(3).padEnd(3, '0')
+                        s.substring(0, dotIdx) + "." + frac
+                    } else {
+                        "$s.000"
+                    }
+                }
+            val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            fmt.parse(cleaned)?.time
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun isoTimestampNow(nowMs: Long = System.currentTimeMillis()): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        return fmt.format(Date(nowMs))
+    }
+
     private fun str(v: String) = JSONObject().put("stringValue", v)
     private fun intVal(v: Int) = JSONObject().put("integerValue", v.toString())
     private fun intVal(v: Long) = JSONObject().put("integerValue", v.toString())
     private fun boolVal(v: Boolean) = JSONObject().put("booleanValue", v)
+    private fun tsVal(iso: String) = JSONObject().put("timestampValue", iso)
 
     private fun urlEncode(v: String): String = URLEncoder.encode(v, "UTF-8")
 
-    private fun request(method: String, urlString: String, body: String?, token: String): JSONObject? {
+    private fun request(
+        method: String,
+        urlString: String,
+        body: String?,
+        token: String,
+        retryOnAuthError: Boolean = true
+    ): JSONObject? {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
@@ -616,6 +788,16 @@ class FirebaseRoomsRepository(context: Context) {
                 }
             }
             val code = conn.responseCode
+            if ((code == 401 || code == 403) && retryOnAuthError) {
+                conn.disconnect()
+                conn = null
+                PresenceAuth.invalidateToken(appContext)
+                val freshToken = PresenceAuth.getIdToken(appContext)
+                if (!freshToken.isNullOrBlank()) {
+                    return request(method, urlString, body, freshToken, retryOnAuthError = false)
+                }
+                return null
+            }
             if (code !in 200..299) return null
             if (method == "DELETE") return JSONObject()
             val input = conn.inputStream

@@ -290,6 +290,40 @@ fun FocusHomeScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        if (uiState.streamSubjects.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                uiState.streamSubjects.forEach { tag ->
+                    val selected = uiState.subjectTag.equals(tag, ignoreCase = true)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) IndigoPrimary else SlateSurface)
+                            .border(
+                                width = 1.dp,
+                                color = if (selected) IndigoBright else SlateBorder,
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable { onSubjectChange(tag) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) TextPrimary else TextSecondary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
         // Start / Pause / Reset Controls

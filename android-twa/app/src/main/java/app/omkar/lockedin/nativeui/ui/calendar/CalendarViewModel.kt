@@ -1,9 +1,12 @@
 package app.omkar.lockedin.nativeui.ui.calendar
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
+import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.DayStudySummary
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +35,8 @@ data class CalendarUiState(
     val activeDays12Weeks: Int = 0,
     val viewMode: CalendarViewMode = CalendarViewMode.Heatmap12Weeks,
     val displayedYear: Int = Calendar.getInstance().get(Calendar.YEAR),
-    val displayedMonth: Int = Calendar.getInstance().get(Calendar.MONTH)
+    val displayedMonth: Int = Calendar.getInstance().get(Calendar.MONTH),
+    val streamSubjects: List<String> = AcademicStreams.SCIENCE_STREAM.subjects
 )
 
 class CalendarViewModel(application: Application) : AndroidViewModel(application) {
@@ -65,6 +69,9 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             cal.add(Calendar.DAY_OF_YEAR, -1)
         }
 
+        val prefs = ctx.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        val subjects = AcademicStreams.getSubjectsForStream(prefs)
+
         _uiState.update {
             it.copy(
                 dailyMinutes = dailyMap,
@@ -73,7 +80,8 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 currentStreak = StudyHistoryStore.computeCurrentStreak(dailyMap, today),
                 longestStreak = StudyHistoryStore.computeLongestStreak(dailyMap),
                 total12WeekMinutes = total12W,
-                activeDays12Weeks = active12W
+                activeDays12Weeks = active12W,
+                streamSubjects = subjects
             )
         }
     }

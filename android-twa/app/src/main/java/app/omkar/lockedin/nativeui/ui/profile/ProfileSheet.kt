@@ -42,8 +42,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.data.AcademicStreamId
+import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
@@ -68,14 +71,43 @@ fun ProfileSheet(
     initialName: String,
     initialTarget: String,
     initialInitials: String,
+    initialStreamId: String = AcademicStreamId.SCIENCE_JEE_NEET.id,
+    initialCustomStreamName: String = "",
+    initialCustomSubjects: String = "",
     totalFocusMinutes: Int,
     streakDays: Int,
-    onSave: (displayName: String, examTarget: String, initials: String) -> Unit,
+    onSave: (
+        displayName: String,
+        examTarget: String,
+        initials: String,
+        streamId: String,
+        customStreamName: String,
+        customSubjectsRaw: String
+    ) -> Unit,
     onDismiss: () -> Unit
 ) {
     var displayName by remember(initialName) { mutableStateOf(initialName) }
     var examTarget by remember(initialTarget) { mutableStateOf(initialTarget) }
     var initials by remember(initialInitials) { mutableStateOf(initialInitials) }
+    var selectedStreamId by remember(initialStreamId) { mutableStateOf(initialStreamId) }
+    var customStreamName by remember(initialCustomStreamName) { mutableStateOf(initialCustomStreamName) }
+    var customSubjectsRaw by remember(initialCustomSubjects) { mutableStateOf(initialCustomSubjects) }
+
+    val streamChoices = remember {
+        listOf(
+            AcademicStreams.SCIENCE_STREAM,
+            AcademicStreams.COMMERCE_STREAM,
+            AcademicStreams.ARTS_STREAM,
+            AcademicStreams.CODING_STREAM
+        )
+    }
+    val activeTargetPresets = when (selectedStreamId) {
+        AcademicStreamId.COMMERCE.id -> AcademicStreams.COMMERCE_STREAM.targetPresets
+        AcademicStreamId.ARTS_HUMANITIES.id -> AcademicStreams.ARTS_STREAM.targetPresets
+        AcademicStreamId.CODING_CS_IP.id -> AcademicStreams.CODING_STREAM.targetPresets
+        AcademicStreamId.CUSTOM.id -> listOf("Custom Goal", "Self-Study", "Exam Prep", "Certification")
+        else -> TARGET_PRESETS
+    }
 
     val previewInitials = initials.ifBlank { deriveInitials(displayName) }.take(2).uppercase()
 
@@ -180,6 +212,90 @@ fun ProfileSheet(
                 )
             }
 
+            // Academic Stream Selector
+            Text(
+                text = "Academic Stream",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                streamChoices.forEach { stream ->
+                    val selected = selectedStreamId == stream.id
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) EmeraldDim.copy(alpha = 0.65f) else SlateElevated)
+                            .border(
+                                1.dp,
+                                if (selected) EmeraldFocus else SlateBorder,
+                                RoundedCornerShape(50)
+                            )
+                            .clickable {
+                                selectedStreamId = stream.id
+                                if (stream.targetPresets.isNotEmpty()) {
+                                    examTarget = stream.targetPresets.first()
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = stream.displayName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) EmeraldFocus else TextSecondary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+                val isCustomSelected = selectedStreamId == AcademicStreamId.CUSTOM.id
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isCustomSelected) EmeraldDim.copy(alpha = 0.65f) else SlateElevated)
+                        .border(
+                            1.dp,
+                            if (isCustomSelected) EmeraldFocus else SlateBorder,
+                            RoundedCornerShape(50)
+                        )
+                        .clickable { selectedStreamId = AcademicStreamId.CUSTOM.id }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = AcademicStreamId.CUSTOM.displayName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isCustomSelected) EmeraldFocus else TextSecondary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            if (selectedStreamId == AcademicStreamId.CUSTOM.id) {
+                OutlinedTextField(
+                    value = customStreamName,
+                    onValueChange = { customStreamName = it.take(36) },
+                    label = { Text("Custom Stream Name") },
+                    placeholder = { Text("e.g. Design & Architecture") },
+                    singleLine = true,
+                    colors = profileTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = customSubjectsRaw,
+                    onValueChange = { customSubjectsRaw = it.take(240) },
+                    label = { Text("Custom Subject Tags (comma-separated)") },
+                    placeholder = { Text("Sketching, CAD, History, Portfolio") },
+                    singleLine = true,
+                    colors = profileTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             // Editable Class / Exam Target
             OutlinedTextField(
                 value = examTarget,
@@ -198,7 +314,7 @@ fun ProfileSheet(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TARGET_PRESETS.forEach { preset ->
+                activeTargetPresets.forEach { preset ->
                     val selected = examTarget == preset
                     Box(
                         modifier = Modifier
@@ -240,7 +356,14 @@ fun ProfileSheet(
                         val cleanName = displayName.trim().ifBlank { "Scholar" }
                         val cleanTarget = examTarget.trim().ifBlank { "Class 11 • JEE 2027" }
                         val cleanInitials = initials.ifBlank { deriveInitials(cleanName) }.take(2).uppercase()
-                        onSave(cleanName, cleanTarget, cleanInitials)
+                        onSave(
+                            cleanName,
+                            cleanTarget,
+                            cleanInitials,
+                            selectedStreamId,
+                            customStreamName.trim(),
+                            customSubjectsRaw.trim()
+                        )
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),

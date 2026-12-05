@@ -32,6 +32,8 @@ import androidx.navigation.compose.rememberNavController
 import app.omkar.lockedin.AppPickerActivity
 import app.omkar.lockedin.OnboardingActivity
 import app.omkar.lockedin.StreamingApkUpdater
+import app.omkar.lockedin.nativeui.data.AcademicStreamId
+import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
@@ -294,22 +296,38 @@ class NativeMainActivity : ComponentActivity() {
                     }
 
                     if (showProfileSheet) {
+                        val savedStreamId = prefs.getString(
+                            AcademicStreams.KEY_ACADEMIC_STREAM,
+                            AcademicStreamId.SCIENCE_JEE_NEET.id
+                        ) ?: AcademicStreamId.SCIENCE_JEE_NEET.id
+                        val savedCustomStreamName = prefs.getString(AcademicStreams.KEY_CUSTOM_STREAM_NAME, "") ?: ""
+                        val savedCustomSubjects = prefs.getString(AcademicStreams.KEY_CUSTOM_SUBJECTS, "") ?: ""
                         ProfileSheet(
                             initialName = profileName,
                             initialTarget = profileTarget,
                             initialInitials = uiState.studentInitials,
+                            initialStreamId = savedStreamId,
+                            initialCustomStreamName = savedCustomStreamName,
+                            initialCustomSubjects = savedCustomSubjects,
                             totalFocusMinutes = profileTotalMinutes,
                             streakDays = uiState.streakDays,
-                            onSave = { name, target, initials ->
+                            onSave = { name, target, initials, streamId, customStreamName, customSubjectsRaw ->
                                 prefs.edit()
                                     .putString(FocusViewModel.KEY_STUDENT_NAME, name)
                                     .putString(FocusViewModel.KEY_STUDENT_TARGET, target)
                                     .putString(FocusViewModel.KEY_STUDENT_INITIALS, initials)
                                     .apply()
+                                AcademicStreams.saveSelectedStream(
+                                    prefs = prefs,
+                                    streamId = streamId,
+                                    customStreamName = customStreamName,
+                                    customSubjectsRaw = customSubjectsRaw
+                                )
                                 profileName = name
                                 profileTarget = target
                                 focusViewModel.refreshFromPrefs()
                                 roomsViewModel.refreshIdentity()
+                                calendarViewModel.refresh()
                                 showProfileSheet = false
                             },
                             onDismiss = { showProfileSheet = false }

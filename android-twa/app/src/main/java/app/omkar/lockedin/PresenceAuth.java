@@ -36,6 +36,13 @@ public final class PresenceAuth {
         prefs(ctx).edit().putString(KEY_API, apiKey.trim()).apply();
     }
 
+    public static synchronized void invalidateToken(Context ctx) {
+        prefs(ctx).edit()
+                .remove(KEY_ID_TOKEN)
+                .remove(KEY_EXPIRES_AT)
+                .apply();
+    }
+
     public static synchronized String getIdToken(Context ctx) {
         SharedPreferences p = prefs(ctx);
         String apiKey = p.getString(KEY_API, "");
@@ -49,13 +56,18 @@ public final class PresenceAuth {
         }
 
         String refresh = p.getString(KEY_REFRESH_TOKEN, "");
-        JSONObject result;
+        JSONObject result = null;
         if (refresh != null && !refresh.isEmpty()) {
             result = postForm(
                     "https://securetoken.googleapis.com/v1/token?key=" + apiKey,
                     "grant_type=refresh_token&refresh_token=" + refresh
             );
-        } else {
+            if (result == null) {
+                p.edit().remove(KEY_REFRESH_TOKEN).apply();
+                refresh = "";
+            }
+        }
+        if (result == null) {
             result = postJson(
                     "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + apiKey,
                     "{\"returnSecureToken\":true}"

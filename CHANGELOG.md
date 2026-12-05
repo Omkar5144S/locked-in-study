@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.6.2.3 — Live Online Firebase Rooms, Room Timer Auto-Sync & Multi-Stream Academics (2026-12-05)
+
+- **Live Online Firebase Rooms (`FirebaseRoomsRepository.kt`, `PresenceAuth.java`, `RoomsViewModel.kt`, `RoomsScreen.kt`)**:
+  - **Auth & Rules Sync Fix**: Added `PresenceAuth.invalidateToken` and automatic stale-refresh fallback to `accounts:signUp`, plus `401`/`403` token refresh + retry in `FirebaseRoomsRepository`. Aligned room creation, participant heartbeats, and `timerState` updates with `firestore.rules` so native rooms connect live online instead of falling back to offline mode.
+  - **Main Study Hall & Live Directory**: Ensures `MAIN-STUDY-HALL` exists in Firestore `rooms`, lists active public rooms with live participant counts, and surfaces a sleek Emerald `● Live Cloud Sync` vs. Amber `● Offline Fallback` badge with a `Retry Sync` button.
+  - **Room Timer Auto-Sync & Title Fix**: Host timer start, pause, and reset now persist `timerState` and `updatedAt` to Firestore so joined peers' timers auto-sync within 3 seconds. Fixed room title truncation (`maxLines = 2`) in both lobby rows and active room headers.
+- **Multi-Stream Academics & Subject Presets (`AcademicStreams.kt`, `ProfileSheet.kt`, `FocusHomeScreen.kt`, `CalendarScreen.kt`, `RoomsScreen.kt`)**:
+  - Added shared `AcademicStreams` registry supporting **5 streams**: **Science (JEE / NEET)**, **Commerce**, **Arts / Humanities**, **Coding / CS / IP**, and **Custom Stream** (with user-defined stream name and custom subject tags persisted in `SharedPreferences`).
+  - Wired stream and subject presets into `ProfileSheet`, `FocusHomeScreen` (quick subject tag chips below the task input), `CalendarScreen` (Quick-Log subject chips dynamically matching the user's selected stream), and `RoomsScreen` (`CreateRoomDialog` stream & subject selector).
+- **Version Alignment**: Bumped release to `v1.6.2.3` (`versionCode 178`) across `android-twa/app/build.gradle`, `package.json`, `src/index.html`, `src/js/app.js`, `MainActivity.java`, `StreamingApkUpdater.java`, and `CHANGELOG.md`.
+
+### Post-Release Continuous Improvement
+- Verify live multi-device Firestore room timer sync (start/pause/reset) between Android APK and web client on `MAIN-STUDY-HALL` and custom rooms (Device-Verification Needed).
+- Add JUnit unit tests for `AcademicStreams` custom subject parsing and `FirebaseRoomsRepository.parseRoomDoc` `timerState` decoding (Code-Verifiable).
+- Consider adding a room lobby stream filter chip row if public room volume grows beyond 10 concurrent rooms (Product-Polish).
+
 ## v1.6.2.2 — Milestone 3: Native Study Rooms, Student Profile & Full WebView Retirement (2026-12-05)
 
 - **Native Co-Study Rooms (`nativeui/ui/rooms/RoomsScreen.kt`, `RoomsViewModel.kt`, `FirebaseRoomsRepository.kt`)**: Replaced `RoomsPlaceholderScreen` with a full Obsidian-Indigo Jetpack Compose Study Rooms experience backed by Firebase Firestore REST APIs and Firebase Anonymous Auth (`PresenceAuth`), with instant local/offline fallback so room entry never stalls:

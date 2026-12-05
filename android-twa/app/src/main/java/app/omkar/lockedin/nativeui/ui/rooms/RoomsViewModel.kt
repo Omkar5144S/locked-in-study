@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.omkar.lockedin.nativeui.data.AcademicStream
+import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,7 +31,10 @@ data class RoomsUiState(
     val roomTimerRunning: Boolean = false,
     val studentName: String = "Scholar",
     val studentInitials: String = "OM",
-    val studentSubject: String = "General"
+    val studentSubject: String = "General",
+    val selectedStreamId: String = "",
+    val availableStreams: List<AcademicStream> = emptyList(),
+    val streamSubjects: List<String> = emptyList()
 ) {
     val formattedRoomTimer: String
         get() {
@@ -55,6 +60,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     private var timerTickerJob: Job? = null
     private var roomSyncJob: Job? = null
+    private var lastLocalTimerActionMs: Long = 0L
+    private var lastSyncedRemoteUpdatedAtMs: Long = 0L
 
     init {
         refreshDirectory()
@@ -64,10 +71,15 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val name = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar")?.ifBlank { "Scholar" } ?: "Scholar"
         val initials = prefs.getString(FocusViewModel.KEY_STUDENT_INITIALS, "OM")?.ifBlank { "OM" } ?: "OM"
         val subject = prefs.getString(FocusViewModel.KEY_SUBJECT_TAG, "General")?.ifBlank { "General" } ?: "General"
+        val selectedStream = AcademicStreams.getSelectedStream(prefs)
+        val streams = AcademicStreams.getAllStreams(prefs)
         return base.copy(
             studentName = name,
             studentInitials = initials,
-            studentSubject = subject
+            studentSubject = subject,
+            selectedStreamId = selectedStream.id,
+            availableStreams = streams,
+            streamSubjects = selectedStream.subjects
         )
     }
 
@@ -206,6 +218,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         roomSyncJob = viewModelScope.launch {
+            lastSyncedRemoteUpdatedAtMs = 0L
             while (true) {
                 val current = _uiState.value
                 val room = current.activeRoom ?: break
@@ -222,20 +235,43 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     val mergedMessages = mergeMessages(latest.messages, messages)
                     var nextRemaining = latest.roomRemainingSeconds
                     var nextRunning = latest.roomTimerRunning
-                    if (remoteRoom != null && !latest.isOfflineMode) {
-                        if (remoteRoom.isRunning && remoteRoom.timerEndAtMs > System.currentTimeMillis()) {
-                            nextRemaining = ((remoteRoom.timerEndAtMs - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(1)
-                            nextRunning = true
+                    var nextOffline = latest.isOfflineMode
+                    var nextBanner = latest.statusBanner
+
+                    if (remoteRoom != null) {
+                        nextOffline = false
+                        nextBanner = null
+                        val remoteNewerThanLocal = remoteRoom.updatedAtMs > lastLocalTimerActionMs ||
+                            lastLocalTimerActionMs == 0L
+                        val remoteChanged = remoteRoom.updatedAtMs == 0L ||
+                            remoteRoom.updatedAtMs != lastSyncedRemoteUpdatedAtMs
+                        if (remoteNewerThanLocal && remoteChanged) {
+                            if (remoteRoom.isRunning && remoteRoom.timerEndAtMs > System.currentTimeMillis()) {
+                                nextRemaining = ((remoteRoom.timerEndAtMs - System.currentTimeMillis()) / 1000L)
+                                    .toInt()
+                                    .coerceAtLeast(1)
+                                nextRunning = true
+                            } else if (!remoteRoom.isRunning) {
+                                nextRemaining = remoteRoom.timerDurationSec.coerceIn(0, 86400)
+                                nextRunning = false
+                            }
+                            if (remoteRoom.updatedAtMs > 0L) {
+                                lastSyncedRemoteUpdatedAtMs = remoteRoom.updatedAtMs
+                            }
                         }
                     }
+
                     latest.copy(
+                        activeRoom = remoteRoom ?: latest.activeRoom,
                         participants = participants,
                         messages = mergedMessages,
                         roomRemainingSeconds = nextRemaining,
-                        roomTimerRunning = nextRunning
+                        roomTimerRunning = nextRunning,
+                        isOfflineMode = nextOffline,
+                        statusBanner = nextBanner
                     )
                 }
-                delay(4000L)
+                delay(3000L)
             }
         }
     }
@@ -258,6 +294,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val nextRunning = !state.roomTimerRunning
         val secs = if (state.roomRemainingSeconds <= 0) 25 * 60 else state.roomRemainingSeconds
         val endAt = if (nextRunning) System.currentTimeMillis() + secs * 1000L else 0L
+        lastLocalTimerActionMs = System.currentTimeMillis()
         _uiState.update {
             it.copy(
                 roomTimerRunning = nextRunning,
@@ -265,7 +302,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         viewModelScope.launch {
-            repository.updateRoomTimer(room.id, secs, nextRunning, endAt)
+            repository.updateRoomTimer(room.id, room.timerDurationSec.coerceAtLeast(secs), secs, nextRunning, endAt)
         }
     }
 
@@ -273,6 +310,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val state = _uiState.value
         val room = state.activeRoom ?: return
         val secs = minutes.coerceIn(5, 180) * 60
+        lastLocalTimerActionMs = System.currentTimeMillis()
         _uiState.update {
             it.copy(
                 roomTimerRunning = false,
@@ -280,7 +318,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         viewModelScope.launch {
-            repository.updateRoomTimer(room.id, secs, false, 0L)
+            repository.updateRoomTimer(room.id, secs, secs, false, 0L)
         }
     }
 

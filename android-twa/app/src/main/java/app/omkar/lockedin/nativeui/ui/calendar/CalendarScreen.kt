@@ -184,6 +184,7 @@ fun CalendarScreen(
     if (showQuickLogDialog) {
         QuickLogSessionDialog(
             dateKey = uiState.selectedDateKey,
+            streamSubjects = uiState.streamSubjects,
             onConfirm = { mins, subject ->
                 onLogManualSession(uiState.selectedDateKey, mins, subject)
                 showQuickLogDialog = false
@@ -685,14 +686,15 @@ private fun SessionRow(session: StudySessionRecord) {
 @Composable
 private fun QuickLogSessionDialog(
     dateKey: String,
+    streamSubjects: List<String>,
     onConfirm: (minutes: Int, subject: String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val presets = listOf(15, 25, 45, 60, 90)
-    val subjectPresets = listOf("Physics", "Chemistry", "Maths", "CS / IP", "Revision")
+    val subjectPresets = streamSubjects.ifEmpty { listOf("Physics", "Chemistry", "Maths", "Revision") }
     var selectedMinutes by remember { mutableIntStateOf(25) }
     var customMinutesText by remember { mutableStateOf("25") }
-    var subjectText by remember { mutableStateOf("Physics") }
+    var subjectText by remember { mutableStateOf(subjectPresets.firstOrNull() ?: "General") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
