@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.3.0 — Milestone 3/4 Native Study Sanctuary & Updater Alignment (2026-12-05)
+
+- Bumped Android release identity to `versionName 1.6.3.0` / `versionCode 185` so installed-version comparison detects the release tag.
+- Updated About/version markers and the native bridge fallback values to report the actual release identity.
+- Made the signed Android release workflow run on pushes to `main`, publishing `v<versionName>` with `locked-in-<versionName>.apk` and stable `locked-in.apk` assets for the in-app updater.
+- Preserved the Milestone 3/4 unified screens, room telemetry and session summaries.
+
 ## v1.6.2.6 — Bug Fixes, Economy & Pets Store, WebRTC Audio/Video Rooms & Full Native Settings (2026-12-05)
 
 - **Study Rooms `HTTP 403` Actionable Banner & Setup Guide (`FirebaseRoomsRepository.kt`, `RoomsViewModel.kt`, `RoomsScreen.kt`)**:

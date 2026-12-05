@@ -10,6 +10,11 @@ public class GitHubReleaseUpdaterTest {
         assertFalse(GitHubReleaseUpdater.isNewerVersion("1.5.9", "1.5.9.1"));
     }
 
+    @Test public void milestoneReleaseIsNewerThanInstalledV1626() {
+        assertTrue(GitHubReleaseUpdater.isNewerVersion("v1.6.3.0", "1.6.2.6"));
+        assertFalse(GitHubReleaseUpdater.isNewerVersion("1.6.3.0", "1.6.3.0"));
+    }
+
     @Test public void missingComponentsAreZeroAndEqualVersionsAreNotNewer() {
         assertFalse(GitHubReleaseUpdater.isNewerVersion("1.5.9.0", "1.5.9"));
         assertFalse(GitHubReleaseUpdater.isNewerVersion("1.5.9", "1.5.9"));

@@ -2,6 +2,8 @@ name: Release Android APK
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -119,6 +121,8 @@ jobs:
             else
               TAG_NAME="v${VERSION_NAME}"
             fi
+          elif [ "${GITHUB_REF_TYPE}" = "branch" ]; then
+            TAG_NAME="v${VERSION_NAME}"
           fi
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
             gh release upload "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" locked-in.apk locked-in.apk.sha256 --clobber
