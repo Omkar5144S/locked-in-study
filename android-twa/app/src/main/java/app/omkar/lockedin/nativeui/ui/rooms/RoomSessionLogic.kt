@@ -2,6 +2,20 @@ package app.omkar.lockedin.nativeui.ui.rooms
 
 /** Small deterministic policies shared by the room UI and tests. */
 internal object RoomSessionLogic {
+    fun canonicalRoomId(raw: String): String = raw.trim().uppercase(java.util.Locale.US)
+        .replace(Regex("[^A-Z0-9-]"), "")
+
+    fun diagnosticError(httpCode: Int, body: String): String =
+        "HTTP $httpCode${if (body.isBlank()) "" else ": ${body.trim().take(180)}"}"
+
+    fun parseTwoPeerIds(documentIds: List<String>, localPeerId: String): Set<String> =
+        documentIds.filter { it.isNotBlank() && it != localPeerId }.toSet()
+
+    fun activeRemotePeerIds(participants: List<RoomParticipant>, localPeerId: String): Set<String> =
+        participants.asSequence().map { it.peerId }.filter { it.isNotBlank() && it != localPeerId }.toSet()
+
+    fun shouldQueueIce(remoteDescriptionSet: Boolean): Boolean = !remoteDescriptionSet
+
     fun applyTimerPreset(currentMinutes: Int, preset: String, customMinutes: Int = currentMinutes): Int? = when (preset) {
         "25/5" -> 25
         "50/10" -> 50

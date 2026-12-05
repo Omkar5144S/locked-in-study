@@ -108,14 +108,14 @@ test('app wires direct and delegated create handlers and activates the room afte
   assert.match(webRtc, /promiseWithTimeout\([\s\S]*setParticipantPresence/);
 });
 
-test('web and Android versions are aligned at v1.6.4.0', () => {
+test('web and Android versions are aligned at v1.6.4.1', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('src/index.html');
   const gradle = read('android-twa/app/build.gradle');
   const app = read('src/js/app.js');
-  assert.equal(pkg.version, '1.6.4.0');
-  assert.match(html, /id="app-version-marker">v1\.6\.4\.0</);
-  assert.match(app, /const APP_VERSION = '1\.6\.4\.0'/);
-  assert.match(gradle, /versionCode 186/);
-  assert.match(gradle, /versionName "1\.6\.4\.0"/);
+  assert.equal(pkg.version, '1.6.4.1');
+  assert.match(html, /id="app-version-marker">v1\.6\.4\.1</);
+  assert.match(app, /const APP_VERSION = '1\.6\.4\.1'/);
+  assert.match(gradle, /versionCode 187/);
+  assert.match(gradle, /versionName "1\.6\.4\.1"/);
 });

@@ -31,6 +31,7 @@ data class RoomsUiState(
     val isOfflineMode: Boolean = false,
     val isPermissionDenied: Boolean = false,
     val syncErrorReason: String? = null,
+    val connectionDiagnostics: String = "Waiting for room sync…",
     val activeRoom: StudyRoom? = null,
     val participants: List<RoomParticipant> = emptyList(),
     val messages: List<RoomMessage> = emptyList(),
@@ -261,10 +262,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val localPeerId = repository.getSelfPeerId()
                 val roster = mergeLocalParticipant(participants, localPeerId, current, room)
-                val activeRemoteIds = roster.asSequence()
-                    .filterNot { it.peerId == localPeerId }
-                    .map { it.peerId }
-                    .toSet()
+                val activeRemoteIds = RoomSessionLogic.activeRemotePeerIds(roster, localPeerId)
                 val signals = repository.fetchRoomSignals(roomId)
                 webRtcClient.reconcilePeers(localPeerId, activeRemoteIds, signals) { from, to, offer, answer, candidates, forOfferer ->
                     viewModelScope.launch {
@@ -311,6 +309,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     latest.copy(
+                        connectionDiagnostics = repository.connectionDiagnostics() + "\nWebRTC: " +
+                            (webRtcClient.peerDiagnostics().ifBlank { "no remote peers yet" }),
                         activeRoom = remoteRoom ?: latest.activeRoom,
                         participants = mergeLocalParticipant(participants, repository.getSelfPeerId(), latest, remoteRoom ?: latest.activeRoom!!),
                         messages = mergedMessages,

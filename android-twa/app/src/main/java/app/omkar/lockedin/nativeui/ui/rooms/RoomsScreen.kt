@@ -761,6 +761,7 @@ private fun ActiveRoomContent(
     var sessionGoal by remember(room.id) { mutableStateOf("") }
     var scratchpad by remember(room.id) { mutableStateOf("") }
     var showLeaveSummary by remember { mutableStateOf(false) }
+    var diagnosticsExpanded by remember(room.id) { mutableStateOf(false) }
     var sessionStartedAt by remember(room.id) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(uiState.deskDimEnabled, lastTouchMs) {
         if (uiState.deskDimEnabled) {
@@ -883,6 +884,29 @@ private fun ActiveRoomContent(
                         modifier = Modifier.size(20.dp)
                     )
                 }
+            }
+        }
+
+        item {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SlateSurface)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { diagnosticsExpanded = !diagnosticsExpanded }) {
+                        Text(if (diagnosticsExpanded) "▾ Connection Diagnostics" else "▸ Connection Diagnostics",
+                            color = IndigoBright, style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("Room connection diagnostics", uiState.connectionDiagnostics))
+                        Toast.makeText(context, "Debug log copied", Toast.LENGTH_SHORT).show()
+                    }) { Text("Copy Debug Log", color = EmeraldFocus, style = MaterialTheme.typography.labelSmall) }
+                }
+                if (diagnosticsExpanded) Text(uiState.connectionDiagnostics, color = TextSecondary,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 8.dp))
             }
         }
 

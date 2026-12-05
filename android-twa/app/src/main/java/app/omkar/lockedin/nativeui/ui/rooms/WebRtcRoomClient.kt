@@ -99,6 +99,10 @@ class WebRtcRoomClient(context: Context) {
         ).build() else null
     }
 
+    fun peerDiagnostics(): String = peerConnections.entries.sortedBy { it.key }.joinToString("; ") { (uid, entry) ->
+        "${uid.take(10)} sig=${entry.connection.signalingState()} ice=${entry.connection.iceConnectionState()} localIce=${localCandidateSnapshot(entry).size} queuedRemoteIce=${synchronized(entry.pendingCandidates) { entry.pendingCandidates.size }}"
+    }
+
     private val _mediaState = MutableStateFlow(
         RoomMediaState(
             hasAudioPermission = hasPermission(Manifest.permission.RECORD_AUDIO),
@@ -368,7 +372,9 @@ class WebRtcRoomClient(context: Context) {
         if (!entry.appliedCandidates.add(encoded)) return
         val candidate = decodeCandidate(encoded) ?: return
         if (entry.remoteDescriptionSet) entry.connection.addIceCandidate(candidate)
-        else synchronized(entry.pendingCandidates) { entry.pendingCandidates.add(candidate) }
+        else if (RoomSessionLogic.shouldQueueIce(entry.remoteDescriptionSet)) synchronized(entry.pendingCandidates) {
+            entry.pendingCandidates.add(candidate)
+        }
     }
 
     private fun encodeCandidate(candidate: IceCandidate) =

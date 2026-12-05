@@ -84,6 +84,29 @@ class RoomPresenceLogicTest {
     }
 
     @Test
+    fun canonicalRoomIdAndRestFailuresAreExplicit() {
+        assertEquals("MAIN-STUDY-HALL", RoomSessionLogic.canonicalRoomId("  main-study-hall "))
+        assertEquals("AB12CD", RoomSessionLogic.canonicalRoomId(" ab-12 cd ").replace("-", ""))
+        assertEquals("HTTP 403: PERMISSION_DENIED", RoomSessionLogic.diagnosticError(403, "PERMISSION_DENIED"))
+    }
+
+    @Test
+    fun twoPeerRosterExcludesOnlyLocalIdentity() {
+        assertEquals(setOf("native_uidB"), RoomSessionLogic.parseTwoPeerIds(listOf("native_uidA", "native_uidB"), "native_uidA"))
+        val parsed = listOf(
+            RoomParticipant("native_uidA", "A", "A", "Maths", "LOCKED_IN"),
+            RoomParticipant("native_uidB", "B", "B", "Physics", "LOCKED_IN")
+        )
+        assertEquals(setOf("native_uidB"), RoomSessionLogic.activeRemotePeerIds(parsed, "native_uidA"))
+    }
+
+    @Test
+    fun iceCandidatesQueueUntilRemoteDescriptionIsSet() {
+        assertTrue(RoomSessionLogic.shouldQueueIce(remoteDescriptionSet = false))
+        assertFalse(RoomSessionLogic.shouldQueueIce(remoteDescriptionSet = true))
+    }
+
+    @Test
     fun heartbeatIsActiveThroughNinetySecondsAndExpiresAfterward() {
         val now = 1_000_000L
         assertTrue(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 90_000L, now))

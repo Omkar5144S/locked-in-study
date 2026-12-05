@@ -104,7 +104,7 @@ class FirebaseRoomsRepository(context: Context) {
         """.trimIndent()
 
         fun normalizeRoomCode(raw: String): String {
-            return raw.trim().uppercase().replace(Regex("[^A-Z0-9-]"), "")
+            return RoomSessionLogic.canonicalRoomId(raw)
         }
 
         fun generateRoomCode(): String {
@@ -162,6 +162,20 @@ class FirebaseRoomsRepository(context: Context) {
     @Volatile
     var lastHttpCode: Int = 0
         private set
+
+    @Volatile var lastParticipantWriteDiagnostic: String = "Not written yet"
+        private set
+    @Volatile var lastParticipantReadDiagnostic: String = "Not queried yet"
+        private set
+    @Volatile private var lastSignalReadDiagnostic: String = "Not queried yet"
+    @Volatile private var lastRequestBearerAttached: Boolean = false
+
+    fun connectionDiagnostics(): String {
+        val uid = PresenceAuth.getUid(appContext).ifBlank { PresenceAuth.getOrCreateGuestUid(appContext) }
+        return "Auth uid=${uid.take(6)}… bearer=$lastRequestBearerAttached apiKey=${PresenceAuth.getApiKey(appContext).isNotBlank()}\n" +
+            "Write: $lastParticipantWriteDiagnostic\nRead: $lastParticipantReadDiagnostic\nSignals: $lastSignalReadDiagnostic\n" +
+            "Last HTTP=$lastHttpCode ${lastSyncError.orEmpty()}"
+    }
 
     val isPermissionDenied: Boolean
         get() = lastHttpCode == 403 ||
@@ -333,8 +347,8 @@ class FirebaseRoomsRepository(context: Context) {
         subject: String
     ): StudyRoom = withContext(Dispatchers.IO) {
         val cleanCode = normalizeRoomCode(rawCode)
-        val peerId = getSelfPeerId()
         val (token, uid) = resolveAuthOrGuest()
+        val peerId = getSelfPeerId()
         // 1. Direct lookup
         val directUrl = "$BASE_URL/rooms/${urlEncode(cleanCode)}?key=${urlEncode(WEB_API_KEY)}"
         val directDoc = request("GET", directUrl, null, token)
@@ -359,8 +373,10 @@ class FirebaseRoomsRepository(context: Context) {
         }
 
         if (found != null) {
-            writeParticipant(
-                found.id,
+            val canonicalId = normalizeRoomCode(found.id)
+            val parentOk = ensureParentRoom(canonicalId, uid, found.name, found.subject)
+            val participantOk = parentOk && writeParticipant(
+                canonicalId,
                 peerId,
                 uid,
                 displayName,
@@ -369,10 +385,22 @@ class FirebaseRoomsRepository(context: Context) {
                 "LOCKED_IN",
                 token
             )
-            return@withContext found.copy(isOfflineFallback = false)
+            return@withContext found.copy(id = canonicalId, code = canonicalId, isOfflineFallback = !participantOk)
         }
 
-        // Instant local/offline fallback so room entry never stalls
+        // Create the missing parent before the participant subcollection. Firestore may
+        // otherwise accept the nested write but listDocuments can still be misleading.
+        val parentOk = ensureParentRoom(cleanCode, uid, "Study Room $cleanCode", subject.ifBlank { "General" })
+        val participantOk = parentOk && writeParticipant(cleanCode, peerId, uid, displayName, initials,
+            subject.ifBlank { "General" }, "LOCKED_IN", token)
+        if (participantOk) {
+            val created = StudyRoom(cleanCode, cleanCode, "Study Room $cleanCode", subject.ifBlank { "General" },
+                false, uid, 1, isOfflineFallback = false)
+            localRoomsCache[cleanCode] = created
+            return@withContext created
+        }
+
+        // Explicit offline fallback retains the exact Firestore failure in diagnostics.
         val localRoom = localRoomsCache[cleanCode] ?: StudyRoom(
             id = cleanCode,
             code = cleanCode,
@@ -397,8 +425,10 @@ class FirebaseRoomsRepository(context: Context) {
     ): StudyRoom = withContext(Dispatchers.IO) {
         val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
-        val ok = writeParticipant(
-            room.id,
+        val canonicalRoomId = normalizeRoomCode(room.id)
+        val parentOk = ensureParentRoom(canonicalRoomId, uid, room.name, room.subject)
+        val ok = parentOk && writeParticipant(
+            canonicalRoomId,
             peerId,
             uid,
             displayName,
@@ -407,7 +437,7 @@ class FirebaseRoomsRepository(context: Context) {
             "LOCKED_IN",
             token
         )
-        room.copy(isOfflineFallback = !ok)
+        room.copy(id = canonicalRoomId, code = canonicalRoomId, isOfflineFallback = !ok)
     }
 
     suspend fun syncRoomState(
@@ -417,15 +447,16 @@ class FirebaseRoomsRepository(context: Context) {
         subject: String,
         status: String
     ): Triple<StudyRoom?, List<RoomParticipant>, List<RoomMessage>> = withContext(Dispatchers.IO) {
+        val canonicalRoomId = normalizeRoomCode(roomId)
         val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
         // Best-effort heartbeat
-        writeParticipant(roomId, peerId, uid, displayName, initials, subject, status, token)
+        writeParticipant(canonicalRoomId, peerId, uid, displayName, initials, subject, status, token)
 
         // Room doc
         val roomDoc = request(
             "GET",
-            "$BASE_URL/rooms/${urlEncode(roomId)}?key=${urlEncode(WEB_API_KEY)}",
+            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}?key=${urlEncode(WEB_API_KEY)}",
             null,
             token
         )
@@ -434,10 +465,12 @@ class FirebaseRoomsRepository(context: Context) {
         // Participants
         val partRes = request(
             "GET",
-            "$BASE_URL/rooms/${urlEncode(roomId)}/participants?pageSize=100&key=${urlEncode(WEB_API_KEY)}",
+            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/participants?pageSize=100&key=${urlEncode(WEB_API_KEY)}",
             null,
             token
         )
+        val participantHttpCode = lastHttpCode
+        val participantError = lastSyncError
         val participants = mutableListOf<RoomParticipant>()
         val partDocs = partRes?.optJSONArray("documents")
         if (partDocs != null) {
@@ -446,10 +479,12 @@ class FirebaseRoomsRepository(context: Context) {
                 if (p != null) participants.add(p)
             }
         }
+        lastParticipantReadDiagnostic = "room=$canonicalRoomId HTTP=$participantHttpCode raw=${partDocs?.length() ?: 0} filtered=${participants.size}" +
+            (participantError?.let { " error=$it" } ?: "")
         // Messages
         val msgRes = request(
             "GET",
-            "$BASE_URL/rooms/${urlEncode(roomId)}/messages?pageSize=50&key=${urlEncode(WEB_API_KEY)}",
+            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/messages?pageSize=50&key=${urlEncode(WEB_API_KEY)}",
             null,
             token
         )
@@ -540,8 +575,9 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun fetchRoomSignals(roomId: String): List<RoomConnectionSignal> = withContext(Dispatchers.IO) {
         val (token, _) = resolveAuthOrGuest()
-        val res = request("GET", "$BASE_URL/rooms/${urlEncode(roomId)}/connections?pageSize=100", null, token)
-            ?: return@withContext emptyList()
+        val canonicalRoomId = normalizeRoomCode(roomId)
+        val res = request("GET", "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/connections?pageSize=100", null, token)
+            ?: run { lastSignalReadDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode raw=0 error=${lastSyncError.orEmpty()}"; return@withContext emptyList() }
         val docs = res.optJSONArray("documents") ?: JSONArray()
         buildList {
             for (i in 0 until docs.length()) {
@@ -555,7 +591,7 @@ class FirebaseRoomsRepository(context: Context) {
                     readStringArray(fields, "offerIceCandidates"), readStringArray(fields, "answerIceCandidates"),
                     readLong(fields, "updatedAtMs", 0L)))
             }
-        }
+        }.also { lastSignalReadDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode raw=${docs.length()} parsed=${it.size}" }
     }
 
     suspend fun deleteConnectionSignal(roomId: String, connectionId: String): Boolean = withContext(Dispatchers.IO) {
@@ -654,7 +690,8 @@ class FirebaseRoomsRepository(context: Context) {
             put("isVerified", boolVal(false))
         }
         val body = JSONObject().put("fields", fields).toString()
-        val basePath = "$BASE_URL/rooms/${urlEncode(roomId)}/participants/${urlEncode(peerId)}"
+        val canonicalRoomId = normalizeRoomCode(roomId)
+        val basePath = "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/participants/${urlEncode(peerId)}"
         val res = if (isFirstJoin) {
             request("PATCH", basePath, body, token)
                 ?: request(
@@ -672,11 +709,29 @@ class FirebaseRoomsRepository(context: Context) {
             )
         }
         if (res != null) {
-            joinedRooms.add(roomId)
-            lastHeartbeatWriteMs[roomId] = nowMs
+            joinedRooms.add(canonicalRoomId)
+            lastHeartbeatWriteMs[canonicalRoomId] = nowMs
+            lastParticipantWriteDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode OK"
             return true
         }
+        lastParticipantWriteDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode ${lastSyncError.orEmpty()}"
         return false
+    }
+
+    private fun ensureParentRoom(roomId: String, uid: String, name: String, subject: String): Boolean {
+        val canonicalId = normalizeRoomCode(roomId)
+        val encoded = urlEncode(canonicalId)
+        val existing = request("GET", "$BASE_URL/rooms/$encoded", null, resolveAuthOrGuest().first)
+        if (existing != null && existing.has("fields")) return true
+        val now = isoTimestampNow()
+        val fields = JSONObject().apply {
+            put("roomId", str(canonicalId)); put("roomCode", str(canonicalId))
+            put("title", str(name.take(60))); put("name", str(name.take(60)))
+            put("sector", str(subject.take(32))); put("hostUid", str(uid)); put("hostId", str(uid))
+            put("visibility", str("public")); put("isPrivate", boolVal(false))
+            put("createdAt", tsVal(now)); put("lastPing", tsVal(now)); put("updatedAt", tsVal(now))
+        }
+        return request("PATCH", "$BASE_URL/rooms/$encoded", JSONObject().put("fields", fields).toString(), resolveAuthOrGuest().first) != null
     }
 
     private fun fallbackDirectory(): List<StudyRoom> {
@@ -908,6 +963,7 @@ class FirebaseRoomsRepository(context: Context) {
                 if (!token.isNullOrBlank()) {
                     setRequestProperty("Authorization", "Bearer $token")
                 }
+                lastRequestBearerAttached = !token.isNullOrBlank()
                 setRequestProperty("Accept", "application/json")
                 if (body != null) {
                     doOutput = true
@@ -933,8 +989,7 @@ class FirebaseRoomsRepository(context: Context) {
                 val detail = extractFirestoreError(errBody)
                 val authErr = PresenceAuth.getLastError()
                 lastSyncError = buildString {
-                    append("HTTP $code")
-                    if (detail.isNotBlank()) append(": $detail")
+                    append(RoomSessionLogic.diagnosticError(code, errBody.ifBlank { detail }))
                     if (token.isNullOrBlank() && authErr.isNotBlank()) {
                         append(" ($authErr)")
                     }
