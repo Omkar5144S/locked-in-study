@@ -134,20 +134,19 @@ import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
   }
 
   function getCoins() {
-    if (window.Leaderboard && typeof window.Leaderboard.coins === 'number') {
-      return window.Leaderboard.coins;
+    const cu = window.Leaderboard?.currentUser;
+    if (cu && typeof cu.coins === 'number') {
+      return cu.coins;
     }
     return parseInt(localStorage.getItem('lockedin_coins') || '50', 10) || 0;
   }
 
   function addCoins(delta) {
-    if (window.Leaderboard) {
-      window.Leaderboard.coins = Math.max(0, (window.Leaderboard.coins || 0) + delta);
-      if (window.Leaderboard.saveLocalState) window.Leaderboard.saveLocalState();
+    const cu = window.Leaderboard?.currentUser;
+    if (cu) {
+      cu.coins = Math.max(0, (Number(cu.coins) || 0) + delta);
+      if (window.Leaderboard.saveCurrentUser) window.Leaderboard.saveCurrentUser();
       if (window.Leaderboard.renderHUD) window.Leaderboard.renderHUD();
-      if (window.FirebaseSync && window.FirebaseSync.saveUserEconomy) {
-        window.FirebaseSync.saveUserEconomy(window.Leaderboard.getEconomyState());
-      }
     } else {
       const next = Math.max(0, getCoins() + delta);
       localStorage.setItem('lockedin_coins', String(next));
@@ -636,9 +635,7 @@ import { getLocalDateKey, groupSubjectMinutes } from './streak-utils.js';
         renderHomeSubjectBalance();
         if (window.Leaderboard?.currentUser) {
           window.Leaderboard.currentUser.subjectMinutes = subjMap;
-          if (window.FirebaseSync?.saveUserEconomy && window.Leaderboard.getEconomyState) {
-            window.FirebaseSync.saveUserEconomy(window.Leaderboard.getEconomyState());
-          }
+          if (window.Leaderboard.saveCurrentUser) window.Leaderboard.saveCurrentUser();
         }
 
         const hr = new Date().getHours();

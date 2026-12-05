@@ -320,35 +320,21 @@ document.addEventListener('DOMContentLoaded', () => {
     subjectGoalInput.value = localStorage.getItem('lockedin_subject_goal') || 'Deep Study & Practice';
   }
 
-  // Room Type Switcher (Among Us Style: Public, Private, Host)
-  const tabBtnPublic = document.getElementById('tab-btn-public');
-  const tabBtnPrivate = document.getElementById('tab-btn-private');
-  const tabBtnHost = document.getElementById('tab-btn-host');
+  // Lobby layout: the old Public / Private / Host tab switcher and its
+  // #section-private-room / #section-host-room panels no longer exist — the
+  // lobby renders Create + Join-by-code cards above one shared Active Rooms list.
   const secPublic = document.getElementById('section-public-room');
-  const secPrivate = document.getElementById('section-private-room');
-  const secHost = document.getElementById('section-host-room');
   const privateRoomInput = document.getElementById('input-private-room');
   const privatePasscodeInput = document.getElementById('input-private-passcode');
 
-  function setRoomMode(mode) {
-    [tabBtnPublic, tabBtnPrivate, tabBtnHost].forEach(b => b && b.classList.remove('active'));
-    [secPublic, secPrivate, secHost].forEach(s => s && s.classList.add('hidden'));
-
-    if (mode === 'private') {
-      if (tabBtnPrivate) tabBtnPrivate.classList.add('active');
-      if (secPrivate) secPrivate.classList.remove('hidden');
-    } else if (mode === 'host') {
-      if (tabBtnHost) tabBtnHost.classList.add('active');
-      if (secHost) secHost.classList.remove('hidden');
-    } else {
-      if (tabBtnPublic) tabBtnPublic.classList.add('active');
-      if (secPublic) secPublic.classList.remove('hidden');
-    }
+  // Surface the join-by-code card when a room turns out to need a passcode.
+  function focusPrivateJoinCode(roomCode = '') {
+    if (secPublic) secPublic.classList.remove('hidden');
+    if (roomCode && privateRoomInput) privateRoomInput.value = roomCode;
+    const joinCard = privateRoomInput?.closest('.quick-lobby-card');
+    joinCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    privatePasscodeInput?.focus();
   }
-
-  if (tabBtnPublic) tabBtnPublic.addEventListener('click', () => setRoomMode('public'));
-  if (tabBtnPrivate) tabBtnPrivate.addEventListener('click', () => setRoomMode('private'));
-  if (tabBtnHost) tabBtnHost.addEventListener('click', () => setRoomMode('host'));
 
   // Pre-fill & Handle Smart Room Invites from URL params
   if (roomParam) {
@@ -1220,7 +1206,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.StudyTimer) {
           window.StudyTimer.stopProblemSprint?.();
           window.StudyTimer.setPreset(mins, brk);
-          if (!window.StudyTimer.isRunning) window.StudyTimer.start();
+          if (!window.StudyTimer.isRunning) window.StudyTimer.startTimer();
         }
       });
     }
@@ -1507,14 +1493,6 @@ document.addEventListener('DOMContentLoaded', () => {
       } finally {
         setTimeout(() => refreshRoomsBtn.classList.remove('is-spinning'), 650);
       }
-    });
-  }
-
-  // Quick Join Public Lobby Button
-  const quickJoinPublicBtn = document.getElementById('btn-quick-join-public');
-  if (quickJoinPublicBtn) {
-    quickJoinPublicBtn.addEventListener('click', () => {
-      startStudySession('MAIN-STUDY-HALL', false, null);
     });
   }
 
@@ -1822,10 +1800,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (!localFallbackRequested && (roomInfo.isPrivate || isPrivate) && roomInfo.hasPasscodeHash) {
           if (!passcode) {
-            setRoomMode('private');
-            if (privateRoomInput) privateRoomInput.value = cleanRoom;
+            focusPrivateJoinCode(cleanRoom);
             showToast('🔑 This room is private. Enter the room passcode to join.', 4500);
-            if (privatePasscodeInput) privatePasscodeInput.focus();
             return;
           }
           let allowed = false;
@@ -2208,9 +2184,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (gotItBtn) {
       gotItBtn.onclick = () => {
-        if (window.Leaderboard) {
-          window.Leaderboard.coins = (window.Leaderboard.coins || 0) + 5;
-          window.Leaderboard.saveLocalState?.();
+        if (window.Leaderboard && window.Leaderboard.currentUser) {
+          const cu = window.Leaderboard.currentUser;
+          cu.coins = Math.max(0, (Number(cu.coins) || 0) + 5);
+          window.Leaderboard.saveCurrentUser?.();
           window.Leaderboard.renderHUD?.();
         }
         showToast('🧠 Active Recall nailed! +5 Coins');
@@ -3834,7 +3811,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // 12 Pure Web Audio Soundscape Buttons
+  // 14 Procedural Web Audio Soundscape Buttons
   document.querySelectorAll('.btn-noise-preset').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.btn-noise-preset').forEach(b => b.classList.remove('active'));

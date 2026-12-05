@@ -12,7 +12,7 @@
     focus: {
       title: '🎯 Focus & Pomodoro Path',
       steps: [
-        { selector: '#btn-quick-join-public, #public-room-list', label: 'Start or join a live focus room' },
+        { selector: '#public-room-list', label: 'Start or join a live focus room' },
         { selector: '#timer-start-btn', label: 'Run the Pomodoro timer inside a room' },
         { selector: '#dock-noise-btn, #btn-open-noise', label: 'Turn on focus soundscapes & study audio' }
       ]

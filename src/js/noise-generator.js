@@ -12,6 +12,10 @@ import {
   getYouTubeErrorMessage,
   getNextFallbackPreset
 } from './youtube-helpers.js';
+import {
+  SOUNDSCAPE_LIBRARY,
+  getSoundscape
+} from './soundscape-library.js';
 
 class StudyNoiseManager {
   constructor() {
@@ -25,6 +29,9 @@ class StudyNoiseManager {
     window.StudyPets?.renderDeskPet?.();
     this.currentMode = 'none'; // 'brown', 'white', 'pink', 'binaural', 'youtube', 'custom'
     this.currentTrackTitle = 'None';
+    // The 14 procedural offline soundscapes (see soundscape-library.js).
+    this.soundscapes = SOUNDSCAPE_LIBRARY;
+    this.currentSoundscapeId = '';
     this.volume = 0.5;
     this.pauseWhenHidden = localStorage.getItem('lockedin_pause_audio_when_minimized') !== 'false';
     this._resumeAfterHidden = false;
@@ -132,34 +139,192 @@ class StudyNoiseManager {
     if (this.gainNode && this.audioCtx) {
       this.gainNode.gain.setValueAtTime(this.volume * 0.4, this.audioCtx.currentTime);
     }
+    this._emitAudioEvent('study-noise:volume', { volume: this.volume });
+  }
+
+  // Shared WebAudio helpers -------------------------------------------------
+
+  // Broadcast audio state so other audio surfaces (e.g. the premium dual-layer
+  // mixer) can follow the master volume slider and the Stop Soundscape button.
+  _emitAudioEvent(name, detail = {}) {
+    const target = typeof window !== 'undefined' ? window : null;
+    if (!target || typeof target.dispatchEvent !== 'function') return;
+    try {
+      const event = typeof target.CustomEvent === 'function'
+        ? new target.CustomEvent(name, { detail })
+        : { type: name, detail };
+      target.dispatchEvent(event);
+    } catch (e) {}
+  }
+
+  // Shared stereo panner path for every binaural preset.
+  _startBinaural(hzLeft, hzRight) {
+    this.ensureAudio();
+    this.stopNoise();
+
+    const now = this.audioCtx.currentTime;
+    this.binauralOsc1 = this.audioCtx.createOscillator();
+    this.binauralOsc2 = this.audioCtx.createOscillator();
+    this.binauralOsc1.type = 'sine';
+    this.binauralOsc2.type = 'sine';
+    this.binauralOsc1.frequency.setValueAtTime(hzLeft, now);
+    this.binauralOsc2.frequency.setValueAtTime(hzRight, now);
+
+    this.gainNode = this._fadeInGain(this.volume * 0.22);
+
+    if (this.audioCtx.createStereoPanner) {
+      const panL = this.audioCtx.createStereoPanner();
+      const panR = this.audioCtx.createStereoPanner();
+      panL.pan.setValueAtTime(-1, now);
+      panR.pan.setValueAtTime(1, now);
+      this.binauralOsc1.connect(panL);
+      this.binauralOsc2.connect(panR);
+      panL.connect(this.gainNode);
+      panR.connect(this.gainNode);
+      this._extraNodes = [panL, panR];
+    } else {
+      this.binauralOsc1.connect(this.gainNode);
+      this.binauralOsc2.connect(this.gainNode);
+      this._extraNodes = [];
+    }
+
+    this.gainNode.connect(this.audioCtx.destination);
+    this.binauralOsc1.start();
+    this.binauralOsc2.start();
+    return this.gainNode;
+  }
+
+  // Gain that ramps up from silence so starting a sound never clicks.
+  _fadeInGain(target, rampSeconds = 0.35) {
+    const gain = this.audioCtx.createGain();
+    const now = this.audioCtx.currentTime;
+    const peak = Math.max(0.0002, target);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peak, now + Math.max(0.05, rampSeconds));
+    return gain;
+  }
+
+  // Build a seamlessly loopable buffer. `fill(i, seconds)` fills one sample;
+  // the buffer edges get a short ramped taper so loop seams stay click-free.
+  _createLoop(seconds, fill) {
+    const sr = this.audioCtx.sampleRate;
+    const frames = Math.max(1, Math.floor(sr * seconds));
+    const buffer = this.audioCtx.createBuffer(1, frames, sr);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i++) {
+      const value = fill(i, i / sr, sr);
+      data[i] = Math.max(-1, Math.min(1, Number.isFinite(value) ? value : 0));
+    }
+    const taper = Math.min(Math.floor(sr * 0.008), Math.floor(frames / 2));
+    for (let i = 0; i < taper; i++) {
+      const k = i / taper;
+      data[i] *= k;
+      data[frames - 1 - i] *= k;
+    }
+    return buffer;
+  }
+
+  // Play a looping buffer through an optional filter chain and LFOs.
+  _startLoop(buffer, { gain = 0.4, filters = [], gainLfo = null, filterLfo = null } = {}) {
+    const ctx = this.audioCtx;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+
+    let tail = source;
+    const filterNodes = filters.map((spec) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = spec.type || 'lowpass';
+      filter.frequency.setValueAtTime(spec.frequency || 1000, ctx.currentTime);
+      if (spec.Q != null) filter.Q.setValueAtTime(spec.Q, ctx.currentTime);
+      tail.connect(filter);
+      tail = filter;
+      return filter;
+    });
+
+    const gainNode = this._fadeInGain(gain);
+    tail.connect(gainNode);
+    gainNode.connect(ctx.destination);
+
+    const extra = [...filterNodes];
+    if (gainLfo && gainNode) {
+      const lfo = ctx.createOscillator();
+      lfo.frequency.setValueAtTime(gainLfo.rate || 0.1, ctx.currentTime);
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.setValueAtTime(Math.min(gain * 0.6, gainLfo.depth || gain * 0.25), ctx.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(gainNode.gain);
+      lfo.start();
+      extra.push(lfo, lfoGain);
+    }
+    if (filterLfo && filterNodes[0]) {
+      const lfo = ctx.createOscillator();
+      lfo.frequency.setValueAtTime(filterLfo.rate || 0.1, ctx.currentTime);
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.setValueAtTime(filterLfo.depth || 200, ctx.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(filterNodes[0].frequency);
+      lfo.start();
+      extra.push(lfo, lfoGain);
+    }
+
+    source.start();
+    this.noiseNode = source;
+    this.gainNode = gainNode;
+    this._extraNodes = extra;
+    return gainNode;
+  }
+
+  _finishSoundscape(mode, label) {
+    this.isPlaying = true;
+    this.currentMode = mode;
+    this.currentSoundscapeId = mode;
+    this.setNowListening(label, true);
+  }
+
+  // Public catalog for the UI: the 14 registered soundscapes with metadata.
+  getSoundscapes() {
+    return SOUNDSCAPE_LIBRARY.map((entry) => ({ ...entry }));
+  }
+
+  getCurrentSoundscape() {
+    return this.currentSoundscapeId ? getSoundscape(this.currentSoundscapeId) : null;
   }
 
   stopNoise() {
-    if (this.noiseNode) {
-      try { this.noiseNode.stop(); } catch (e) {}
-      try { this.noiseNode.disconnect(); } catch (e) {}
-      this.noiseNode = null;
+    const ctx = this.audioCtx;
+    // Fade the master gain out before the nodes stop so pausing never pops.
+    if (this.gainNode && ctx) {
+      try {
+        const now = ctx.currentTime;
+        const param = this.gainNode.gain;
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(Math.max(0.0001, param.value), now);
+        param.exponentialRampToValueAtTime(0.0001, now + 0.2);
+      } catch (e) {}
     }
-    if (this._lfoNode) {
-      try { this._lfoNode.stop(); } catch (e) {}
-      try { this._lfoNode.disconnect(); } catch (e) {}
-      this._lfoNode = null;
-    }
-    if (this._extraNodes && this._extraNodes.length) {
-      this._extraNodes.forEach(n => {
-        try { if (n.stop) n.stop(); } catch (e) {}
-        try { n.disconnect(); } catch (e) {}
-      });
-      this._extraNodes = [];
-    }
+    const stopAt = ctx ? ctx.currentTime + 0.22 : 0;
+    const stopNode = (node) => {
+      if (!node) return;
+      try { if (typeof node.stop === 'function') node.stop(stopAt); } catch (e) {}
+    };
+    stopNode(this.noiseNode);
+    stopNode(this._lfoNode);
+    if (this._extraNodes && this._extraNodes.length) this._extraNodes.forEach(stopNode);
     if (this.binauralOsc1) {
-      try { this.binauralOsc1.stop(); this.binauralOsc2.stop(); } catch (e) {}
-      try { this.binauralOsc1.disconnect(); this.binauralOsc2.disconnect(); } catch (e) {}
-      this.binauralOsc1 = null;
-      this.binauralOsc2 = null;
+      stopNode(this.binauralOsc1);
+      stopNode(this.binauralOsc2);
     }
+    this.noiseNode = null;
+    this._lfoNode = null;
+    this._extraNodes = [];
+    this.binauralOsc1 = null;
+    this.binauralOsc2 = null;
+    this.gainNode = null;
     this.isPlaying = false;
+    this.currentSoundscapeId = '';
     window.StudyPets?.renderDeskPet?.();
+    this._emitAudioEvent('study-noise:stop');
   }
 
   stopOtherSources(except = '') {
@@ -193,26 +358,29 @@ class StudyNoiseManager {
   }
 
   playSoundscape(type) {
-    try { localStorage.setItem('lockedin_focus_music_track', type); } catch (e) {}
-    this.stopOtherSources('noise');
+    const entry = getSoundscape(type);
+    if (entry) {
+      try { localStorage.setItem('lockedin_focus_music_track', entry.id); } catch (e) {}
+      this.stopOtherSources('noise');
+      const engine = typeof this[entry.engine] === 'function' ? entry.engine : 'playBrownNoise';
+      this[engine]();
+      this.currentSoundscapeId = entry.id;
+      return true;
+    }
+    // Legacy brainwave presets from older builds are still honoured.
     const binauralMap = {
       delta: { hz: 2, label: 'Delta (2Hz)' },
       theta: { hz: 6, label: 'Theta (6Hz)' },
       alpha: { hz: 10, label: 'Alpha (10Hz)' },
-      beta: { hz: 18, label: 'Beta (18Hz)' },
-      gamma: { hz: 40, label: 'Gamma (40Hz)' },
-      binaural: { hz: 40, label: 'Gamma (40Hz)' }
+      beta: { hz: 18, label: 'Beta (18Hz)' }
     };
     if (binauralMap[type]) {
-      return this.playBinauralBeats(binauralMap[type].hz, binauralMap[type].label, type);
+      try { localStorage.setItem('lockedin_focus_music_track', type); } catch (e) {}
+      this.stopOtherSources('noise');
+      this.playBinauralBeats(binauralMap[type].hz, binauralMap[type].label, type);
+      return true;
     }
-    if (type === 'brown') return this.playBrownNoise();
-    if (type === 'white') return this.playWhiteNoise();
-    if (type === 'pink') return this.playPinkNoise();
-    if (type === 'green') return this.playGreenNoise();
-    if (type === 'rain') return this.playSoftRain();
-    if (type === 'fireplace') return this.playFireplaceCrackle();
-    if (type === 'wind') return this.playMidnightWind();
+    return false;
   }
 
   // Real-time Brown Noise Generator (Brownian walk)
@@ -236,8 +404,7 @@ class StudyNoiseManager {
     this.noiseNode.buffer = buffer;
     this.noiseNode.loop = true;
 
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.setValueAtTime(this.volume * 0.45, this.audioCtx.currentTime);
+    this.gainNode = this._fadeInGain(this.volume * 0.45);
 
     this.noiseNode.connect(this.gainNode);
     this.gainNode.connect(this.audioCtx.destination);
@@ -265,8 +432,7 @@ class StudyNoiseManager {
     this.noiseNode.buffer = buffer;
     this.noiseNode.loop = true;
 
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.setValueAtTime(this.volume * 0.25, this.audioCtx.currentTime);
+    this.gainNode = this._fadeInGain(this.volume * 0.25);
 
     this.noiseNode.connect(this.gainNode);
     this.gainNode.connect(this.audioCtx.destination);
@@ -303,8 +469,7 @@ class StudyNoiseManager {
     this.noiseNode.buffer = buffer;
     this.noiseNode.loop = true;
 
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.setValueAtTime(this.volume * 0.35, this.audioCtx.currentTime);
+    this.gainNode = this._fadeInGain(this.volume * 0.35);
 
     this.noiseNode.connect(this.gainNode);
     this.gainNode.connect(this.audioCtx.destination);
@@ -334,8 +499,7 @@ class StudyNoiseManager {
     filter.frequency.setValueAtTime(500, this.audioCtx.currentTime);
     filter.Q.setValueAtTime(0.7, this.audioCtx.currentTime);
 
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.setValueAtTime(this.volume * 0.4, this.audioCtx.currentTime);
+    this.gainNode = this._fadeInGain(this.volume * 0.4);
 
     this.noiseNode.connect(filter);
     filter.connect(this.gainNode);
@@ -373,8 +537,7 @@ class StudyNoiseManager {
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(1400, this.audioCtx.currentTime);
 
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.setValueAtTime(this.volume * 0.45, this.audioCtx.currentTime);
+    this.gainNode = this._fadeInGain(this.volume * 0.45);
 
     this.noiseNode.connect(filter);
     filter.connect(this.gainNode);
@@ -412,8 +575,7 @@ class StudyNoiseManager {
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(1800, this.audioCtx.currentTime);
 
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.setValueAtTime(this.volume * 0.45, this.audioCtx.currentTime);
+    this.gainNode = this._fadeInGain(this.volume * 0.45);
 
     this.noiseNode.connect(filter);
     filter.connect(this.gainNode);
@@ -458,8 +620,7 @@ class StudyNoiseManager {
     lfoGain.connect(filter.frequency);
     this._lfoNode.start();
 
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.setValueAtTime(this.volume * 0.4, this.audioCtx.currentTime);
+    this.gainNode = this._fadeInGain(this.volume * 0.4);
 
     this.noiseNode.connect(filter);
     filter.connect(this.gainNode);
@@ -472,43 +633,240 @@ class StudyNoiseManager {
     this.setNowListening('Midnight Wind', true);
   }
 
-  // Binaural Focus Beats (True stereo left/right offset)
-  playBinauralBeats(beatHz = 40, label = 'Gamma (40Hz)', modeKey = 'gamma') {
+  // Heavy Rain (steady downpour + sparse droplets)
+  playHeavyRain() {
     this.ensureAudio();
     this.stopNoise();
+    const buffer = this._createLoop(3.5, (i, t) => {
+      const white = Math.random() * 2 - 1;
+      const drop = Math.random() < 0.003 ? (Math.random() * 2 - 1) * 0.45 : 0;
+      const gust = 0.8 + 0.2 * Math.sin(2 * Math.PI * 0.11 * t);
+      return white * 0.5 * gust + drop;
+    });
+    this._startLoop(buffer, {
+      gain: this.volume * 0.38,
+      filters: [
+        { type: 'highpass', frequency: 420, Q: 0.6 },
+        { type: 'lowpass', frequency: 2800, Q: 0.4 }
+      ]
+    });
+    this._finishSoundscape('heavy-rain', 'Heavy Rain');
+  }
 
+  // Distant Thunder (deep brown rumble with slow storm swells)
+  playDistantThunder() {
+    this.ensureAudio();
+    this.stopNoise();
+    let last = 0;
+    const buffer = this._createLoop(6, (i, t) => {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.018 * white) / 1.018;
+      const swell = 0.35 + 0.65 * Math.pow((Math.sin(2 * Math.PI * 0.05 * t - Math.PI / 2) + 1) / 2, 3);
+      return last * 3.2 * swell;
+    });
+    this._startLoop(buffer, {
+      gain: this.volume * 0.55,
+      filters: [{ type: 'lowpass', frequency: 220, Q: 0.7 }],
+      gainLfo: { rate: 0.05, depth: this.volume * 0.12 }
+    });
+    this._finishSoundscape('thunder', 'Distant Thunder');
+  }
+
+  // Deep Space Drone (detuned sub-bass through a slowly swept lowpass)
+  playDeepSpaceDrone() {
+    this.ensureAudio();
+    this.stopNoise();
+    const ctx = this.audioCtx;
+    const gainNode = this._fadeInGain(this.volume * 0.22, 0.8);
+    gainNode.connect(ctx.destination);
+
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.setValueAtTime(420, ctx.currentTime);
+    lowpass.Q.setValueAtTime(0.8, ctx.currentTime);
+    lowpass.connect(gainNode);
+
+    const extra = [lowpass];
+    [[55, 'sine'], [55.7, 'sine'], [110.3, 'triangle']].forEach(([hz, type]) => {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(hz, ctx.currentTime);
+      osc.connect(lowpass);
+      osc.start();
+      extra.push(osc);
+    });
+
+    const lfo = ctx.createOscillator();
+    lfo.frequency.setValueAtTime(0.05, ctx.currentTime);
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(90, ctx.currentTime);
+    lfo.connect(lfoGain);
+    lfoGain.connect(lowpass.frequency);
+    lfo.start();
+    extra.push(lfo, lfoGain);
+
+    this.gainNode = gainNode;
+    this._extraNodes = extra;
+    this._finishSoundscape('space-drone', 'Deep Space Drone');
+  }
+
+  // Library Ambience (quiet reading-room hush + page turns)
+  playLibraryAmbience() {
+    this.ensureAudio();
+    this.stopNoise();
+    let last = 0;
+    const buffer = this._createLoop(5, (i, t) => {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.012 * white) / 1.012;
+      const pageTurn = Math.random() < 0.0006 ? (Math.random() * 2 - 1) * 0.5 : 0;
+      return last * 2.4 + pageTurn;
+    });
+    this._startLoop(buffer, {
+      gain: this.volume * 0.18,
+      filters: [{ type: 'lowpass', frequency: 1100, Q: 0.5 }]
+    });
+    this._finishSoundscape('library', 'Library Ambience');
+  }
+
+  // Forest Wind (bandpass breeze with distant bird chirps)
+  playForestWind() {
+    this.ensureAudio();
+    this.stopNoise();
+    const buffer = this._createLoop(4.4, (i, t) => {
+      const white = Math.random() * 2 - 1;
+      const chirpPhase = (t / 1.1) % 1;
+      const chirpEnv = chirpPhase < 0.06 ? Math.sin(Math.PI * (chirpPhase / 0.06)) : 0;
+      const chirp = chirpEnv * Math.sin(2 * Math.PI * 1400 * t) * 0.07;
+      return white * 0.45 + chirp;
+    });
+    this._startLoop(buffer, {
+      gain: this.volume * 0.35,
+      filters: [{ type: 'lowpass', frequency: 2200, Q: 0.5 }],
+      filterLfo: { rate: 0.07, depth: 600 }
+    });
+    this._finishSoundscape('forest-wind', 'Forest Wind');
+  }
+
+  // Ocean Waves (brown surf with slow one-breath swells)
+  playOceanWaves() {
+    this.ensureAudio();
+    this.stopNoise();
+    let last = 0;
+    const buffer = this._createLoop(11, (i, t) => {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      const swell = 0.35 + 0.65 * Math.pow((Math.sin(2 * Math.PI * (t / 11) - Math.PI / 2) + 1) / 2, 2);
+      return last * 3.0 * swell;
+    });
+    this._startLoop(buffer, {
+      gain: this.volume * 0.45,
+      filters: [{ type: 'lowpass', frequency: 1200, Q: 0.5 }]
+    });
+    this._finishSoundscape('ocean-waves', 'Ocean Waves');
+  }
+
+  // Tibetan Singing Bowl (beating harmonic partials)
+  playSingingBowl() {
+    this.ensureAudio();
+    this.stopNoise();
+    const ctx = this.audioCtx;
+    const gainNode = this._fadeInGain(this.volume * 0.16, 0.9);
+    gainNode.connect(ctx.destination);
+
+    const extra = [];
+    [
+      { hz: 220, level: 1 },
+      { hz: 220.6, level: 0.9 },
+      { hz: 596, level: 0.45 },
+      { hz: 596.7, level: 0.4 },
+      { hz: 1136, level: 0.18 }
+    ].forEach((partial) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(partial.hz, ctx.currentTime);
+      const partialGain = ctx.createGain();
+      partialGain.gain.setValueAtTime(partial.level, ctx.currentTime);
+      osc.connect(partialGain);
+      partialGain.connect(gainNode);
+      osc.start();
+      extra.push(osc, partialGain);
+    });
+
+    const lfo = ctx.createOscillator();
+    lfo.frequency.setValueAtTime(0.18, ctx.currentTime);
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(this.volume * 0.05, ctx.currentTime);
+    lfo.connect(lfoGain);
+    lfoGain.connect(gainNode.gain);
+    lfo.start();
+    extra.push(lfo, lfoGain);
+
+    this.gainNode = gainNode;
+    this._extraNodes = extra;
+    this._finishSoundscape('singing-bowl', 'Tibetan Singing Bowl');
+  }
+
+  // 40Hz Gamma Binaural Focus (200Hz / 240Hz stereo pair)
+  playGammaBinaural() {
+    this._startBinaural(200, 240);
+    this.isPlaying = true;
+    this.currentMode = 'gamma-binaural';
+    this.currentSoundscapeId = 'gamma-binaural';
+    this.setNowListening('Binaural Gamma (40Hz)', true);
+  }
+
+  // Coffee Shop Murmur (café chatter + cup clinks)
+  playCoffeeShop() {
+    this.ensureAudio();
+    this.stopNoise();
+    let last = 0;
+    let clink = 0;
+    const buffer = this._createLoop(6, (i, t) => {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      if (Math.random() < 0.00035) clink = 1;
+      clink *= 0.9985;
+      const clinkTone = clink * Math.sin(2 * Math.PI * 2400 * t) * 0.22;
+      return last * 1.8 + clinkTone;
+    });
+    this._startLoop(buffer, {
+      gain: this.volume * 0.28,
+      filters: [
+        { type: 'highpass', frequency: 180, Q: 0.5 },
+        { type: 'lowpass', frequency: 3200, Q: 0.5 }
+      ],
+      gainLfo: { rate: 0.3, depth: this.volume * 0.08 }
+    });
+    this._finishSoundscape('coffee-shop', 'Coffee Shop Murmur');
+  }
+
+  // Night Crickets (rhythmic high-band chirps over a quiet night bed)
+  playNightCrickets() {
+    this.ensureAudio();
+    this.stopNoise();
+    const buffer = this._createLoop(4.4, (i, t) => {
+      const chirpPhase = (t / 1.1) % 1;
+      const env = chirpPhase < 0.09 ? Math.sin(Math.PI * (chirpPhase / 0.09)) : 0;
+      const trill = Math.sin(2 * Math.PI * 40 * t) > 0 ? 1 : 0.25;
+      const carrier = Math.sin(2 * Math.PI * 4500 * t);
+      const bed = (Math.random() * 2 - 1) * 0.015;
+      return carrier * env * trill * 0.18 + bed;
+    });
+    this._startLoop(buffer, {
+      gain: this.volume * 0.3,
+      filters: [{ type: 'bandpass', frequency: 4500, Q: 2.2 }]
+    });
+    this._finishSoundscape('night-crickets', 'Night Crickets');
+  }
+
+  // Binaural Focus Beats (True stereo left/right offset)
+  playBinauralBeats(beatHz = 40, label = 'Gamma (40Hz)', modeKey = 'gamma') {
     const baseHz = 200;
-    this.binauralOsc1 = this.audioCtx.createOscillator();
-    this.binauralOsc2 = this.audioCtx.createOscillator();
-    this.binauralOsc1.type = 'sine';
-    this.binauralOsc2.type = 'sine';
-    this.binauralOsc1.frequency.setValueAtTime(baseHz, this.audioCtx.currentTime);
-    this.binauralOsc2.frequency.setValueAtTime(baseHz + beatHz, this.audioCtx.currentTime);
-
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.setValueAtTime(this.volume * 0.22, this.audioCtx.currentTime);
-
-    if (this.audioCtx.createStereoPanner) {
-      const panL = this.audioCtx.createStereoPanner();
-      const panR = this.audioCtx.createStereoPanner();
-      panL.pan.setValueAtTime(-1, this.audioCtx.currentTime);
-      panR.pan.setValueAtTime(1, this.audioCtx.currentTime);
-      this.binauralOsc1.connect(panL);
-      this.binauralOsc2.connect(panR);
-      panL.connect(this.gainNode);
-      panR.connect(this.gainNode);
-      this._extraNodes = [panL, panR];
-    } else {
-      this.binauralOsc1.connect(this.gainNode);
-      this.binauralOsc2.connect(this.gainNode);
-    }
-
-    this.gainNode.connect(this.audioCtx.destination);
-    this.binauralOsc1.start();
-    this.binauralOsc2.start();
+    this._startBinaural(baseHz, baseHz + beatHz);
 
     this.isPlaying = true;
     this.currentMode = modeKey;
+    this.currentSoundscapeId = getSoundscape(modeKey) ? modeKey : '';
     this.setNowListening(`Binaural ${label}`, true);
   }
 

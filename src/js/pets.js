@@ -286,7 +286,7 @@ export function renderDeskPet() {
   const evo = getPetEvolution(meta.id);
   const isFocusing = !!(window.StudyTimer?.isRunning && window.StudyTimer?.mode !== 'BREAK');
   const isAudioPlaying = Boolean(
-    window.NoiseGenerator?.isPlaying ||
+    window.StudyNoise?.isPlaying ||
     document.getElementById('btn-focus-music-toggle')?.getAttribute('aria-pressed') === 'true'
   );
 
@@ -321,7 +321,7 @@ export function renderDeskPet() {
     const iconEl = document.getElementById('room-focus-pet-icon');
     const nameEl = document.getElementById('room-focus-pet-name');
     const levelEl = document.getElementById('room-focus-pet-level');
-    if (iconEl) iconEl.innerHTML = getPetSvg(meta.id, { size: 24, withHeadphones: isStudying, tier: evo.tier });
+    if (iconEl) iconEl.innerHTML = getPetSvg(meta.id, { size: 24, withHeadphones: isAudioPlaying, tier: evo.tier });
     if (nameEl) nameEl.textContent = meta.name;
     if (levelEl) levelEl.textContent = evo.badge;
     roomPetCard.title = `${meta.name} • ${evo.badge} (${Math.floor(evo.mins / 60)}h ${evo.mins % 60}m focused)`;

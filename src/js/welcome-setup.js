@@ -232,19 +232,21 @@
       const startBtn = document.getElementById('timer-start-btn');
       if (startBtn) {
         startBtn.click();
-      } else if (window.StudyTimer?.start) {
-        window.StudyTimer.start();
+      } else if (window.StudyTimer?.startTimer) {
+        window.StudyTimer.startTimer();
       }
     });
 
     document.getElementById('ws-btn-join-squad')?.addEventListener('click', () => {
       saveGoalAndSubjects();
       closeWelcomeSetup();
-      const quickJoinBtn = document.getElementById('btn-quick-join-public');
-      if (quickJoinBtn) {
-        quickJoinBtn.click();
+      const publicRoomList = document.getElementById('public-room-list');
+      const firstJoinableRoom = publicRoomList?.querySelector('.au-join-btn:not([disabled])');
+      if (firstJoinableRoom) {
+        firstJoinableRoom.click();
       } else {
-        document.getElementById('public-room-list')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (window.showToast) window.showToast('🎧 Pick a live focus room from the Active Rooms list below.', 4000);
+        publicRoomList?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     });
 

@@ -1609,7 +1609,7 @@
       <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
         <!-- Tab 1: 12 Pure Web Audio Soundscapes -->
         <div id="audio-tab-soundscapes" class="noise-panel-box">
-          <p style="font-size:0.75rem; color:var(--text-muted); margin:0 0 6px 0;">12 pure Web Audio soundscapes. Zero external MP3s.</p>
+          <p style="font-size:0.75rem; color:var(--text-muted); margin:0 0 6px 0;">14 procedural Web Audio soundscapes. Zero external MP3s, zero network calls.</p>
           <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; padding:8px 0 10px; border-bottom:1px solid rgba(255,255,255,0.06); margin-bottom:8px;">
             <span>
               <strong style="font-size:0.82rem;">Pause Audio When Minimized</strong>
@@ -1620,26 +1620,32 @@
 
           <div class="soundscape-group-label">Noise</div>
           <div class="noise-buttons-grid">
-            <button type="button" class="btn-noise-preset" data-noise="white"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> White Noise</button>
+            <button type="button" class="btn-noise-preset" data-noise="brown"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Brown Noise</button>
             <button type="button" class="btn-noise-preset" data-noise="pink"><svg class="li-icon" aria-hidden="true"><use href="#icon-sliders"/></svg> Pink Noise</button>
-            <button type="button" class="btn-noise-preset" data-noise="brown"><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Deep Brown (40Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="green"><svg class="li-icon" aria-hidden="true"><use href="#icon-leaf"/></svg> Green Noise</button>
+            <button type="button" class="btn-noise-preset" data-noise="white"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> White Noise</button>
           </div>
 
-          <div class="soundscape-group-label">Binaural Beats</div>
+          <div class="soundscape-group-label">Nature</div>
           <div class="noise-buttons-grid">
-            <button type="button" class="btn-noise-preset" data-noise="delta"><svg class="li-icon" aria-hidden="true"><use href="#icon-moon"/></svg> Delta (2Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="theta"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Theta (6Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="alpha"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> Alpha (10Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="beta"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Beta (18Hz)</button>
-            <button type="button" class="btn-noise-preset" data-noise="gamma"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Gamma (40Hz)</button>
+            <button type="button" class="btn-noise-preset" data-noise="heavy-rain"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Heavy Rain</button>
+            <button type="button" class="btn-noise-preset" data-noise="thunder"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Distant Thunder</button>
+            <button type="button" class="btn-noise-preset" data-noise="fireplace"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> Crackling Fireplace</button>
+            <button type="button" class="btn-noise-preset" data-noise="forest-wind"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg> Forest Wind</button>
+            <button type="button" class="btn-noise-preset" data-noise="ocean-waves"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> Ocean Waves</button>
+            <button type="button" class="btn-noise-preset" data-noise="night-crickets"><svg class="li-icon" aria-hidden="true"><use href="#icon-moon"/></svg> Night Crickets</button>
           </div>
 
           <div class="soundscape-group-label">Ambient</div>
           <div class="noise-buttons-grid">
-            <button type="button" class="btn-noise-preset" data-noise="rain"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Soft Rain</button>
-            <button type="button" class="btn-noise-preset" data-noise="fireplace"><svg class="li-icon" aria-hidden="true"><use href="#icon-flame"/></svg> Fireplace Crackle</button>
-            <button type="button" class="btn-noise-preset" data-noise="wind"><svg class="li-icon" aria-hidden="true"><use href="#icon-wind"/></svg> Midnight Wind</button>
+            <button type="button" class="btn-noise-preset" data-noise="space-drone"><svg class="li-icon" aria-hidden="true"><use href="#icon-globe"/></svg> Deep Space Drone</button>
+            <button type="button" class="btn-noise-preset" data-noise="library"><svg class="li-icon" aria-hidden="true"><use href="#icon-book-open"/></svg> Library Ambience</button>
+            <button type="button" class="btn-noise-preset" data-noise="singing-bowl"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Tibetan Singing Bowl</button>
+            <button type="button" class="btn-noise-preset" data-noise="coffee-shop"><svg class="li-icon" aria-hidden="true"><use href="#icon-coffee"/></svg> Coffee Shop Murmur</button>
+          </div>
+
+          <div class="soundscape-group-label">Binaural</div>
+          <div class="noise-buttons-grid">
+            <button type="button" class="btn-noise-preset" data-noise="gamma-binaural"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Binaural 40Hz Gamma</button>
           </div>
 
           <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px;">
@@ -1651,11 +1657,10 @@
           </div>
           <!-- Multi-Layer Soundscapes Mixer -->
           <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
-            <strong style="font-size:0.78rem; color:var(--text-secondary); display:block; margin-bottom:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sliders"/></svg> Layer Mixer (Blend Multiple Sounds)</strong>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
-              <label style="font-size:0.72rem; color:var(--text-muted);"><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Rain <input type="range" class="mixer-layer-slider" data-layer="rain" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
-              <label style="font-size:0.72rem; color:var(--text-muted);"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> Brown <input type="range" class="mixer-layer-slider" data-layer="brown" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
-              <label style="font-size:0.72rem; color:var(--text-muted);"><svg class="li-icon" aria-hidden="true"><use href="#icon-waves"/></svg> Alpha <input type="range" class="mixer-layer-slider" data-layer="alpha" min="0" max="1" step="0.05" value="0" style="width:100%;"></label>
+            <strong style="font-size:0.78rem; color:var(--text-secondary); display:block; margin-bottom:6px;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sliders"/></svg> Dual-Layer Mixer (Independent Volumes)</strong>
+            <div class="mixer-layer-grid">
+              <label class="mixer-layer-row"><span><svg class="li-icon" aria-hidden="true"><use href="#icon-cloud-rain"/></svg> Layer A · Heavy Rain</span><input type="range" class="mixer-layer-slider" data-layer="heavy-rain" min="0" max="1" step="0.05" value="0" aria-label="Heavy Rain layer volume"></label>
+              <label class="mixer-layer-row"><span><svg class="li-icon" aria-hidden="true"><use href="#icon-headphones"/></svg> Layer B · Brown Noise</span><input type="range" class="mixer-layer-slider" data-layer="brown" min="0" max="1" step="0.05" value="0" aria-label="Brown noise layer volume"></label>
             </div>
           </div>
         </div>

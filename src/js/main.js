@@ -118,7 +118,7 @@ if ('requestIdleCallback' in window) {
 }
 
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#btn-open-noise, #btn-open-syllabus, #btn-open-doubts, #btn-open-settings, #btn-open-breathe, #btn-find-study-buddy, [data-roomtab="brain"], #btn-join-private, #btn-quick-join-public, #btn-create-host-room')) {
+  if (e.target.closest('#btn-open-noise, #btn-open-syllabus, #btn-open-doubts, #btn-open-settings, #btn-open-breathe, #btn-find-study-buddy, [data-roomtab="brain"], #btn-join-private, #btn-create-host-room')) {
     loadSecondaryChunks();
     loadOptionalFeatureChunks();
   }

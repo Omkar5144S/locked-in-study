@@ -552,13 +552,26 @@ class StudyTimerManager {
       this.updateModePill();
     }
 
-    if (shouldRun && roomData.timerEndAt) {
-      const remaining = Math.max(0, Math.round((roomData.timerEndAt - Date.now()) / 1000));
+    if (shouldRun) {
+      const endAt = Number(roomData.timerEndAt) || 0;
+      let remaining = endAt > 0 ? Math.max(0, Math.ceil((endAt - Date.now()) / 1000)) : 0;
+      if (remaining <= 0) {
+        // Stale (already-elapsed) or missing host deadline: fall back to the
+        // host's own secondsLeft, then to a fresh full block. Without this the
+        // clock sat at 00:00 while the room still reported "running" and could
+        // not be started again, because startTimer() re-anchored a zero deadline.
+        const hostSeconds = Math.round(Number(roomData.secondsLeft) || 0);
+        remaining = hostSeconds > 0 ? hostSeconds : (this.totalSeconds || this.focusDurationMinutes * 60);
+      }
+      if (remaining > this.totalSeconds) this.totalSeconds = remaining;
       this.secondsLeft = remaining;
-      this.deadlineEpoch = Number(roomData.timerEndAt) || this.deadlineEpoch;
+      this.deadlineEpoch = Date.now() + remaining * 1000;
       this.renderDisplay();
       if (!this.isRunning) {
         this.startTimer(true);
+      } else {
+        this._lastAwardedMinute = Math.floor((this.totalSeconds - this.secondsLeft) / 60);
+        this.persistSnapshot();
       }
     } else {
       if (typeof roomData.secondsLeft === 'number') {
@@ -573,13 +586,37 @@ class StudyTimerManager {
     }
   }
 
+  // Apply the host's mode/remaining time, then drive the state through
+  // startTimer()/pauseTimer() so the interval and deadline always match the
+  // reported running flag (a bare isRunning assignment used to leave the
+  // display frozen while still claiming the session was running).
   syncFromHost(data) {
-    if (!this.isSyncedWithHost) return;
-    this.mode = data.mode;
-    this.secondsLeft = data.secondsLeft;
-    this.isRunning = data.isRunning;
+    if (!this.isSyncedWithHost || !data) return;
+    const nextMode = String(data.mode || this.mode).toUpperCase() === 'BREAK' ? 'BREAK' : 'FOCUS';
+    const nextSeconds = Math.max(0, Math.round(Number(data.secondsLeft) || 0));
+    const shouldRun = !!data.isRunning && nextSeconds > 0;
+
+    this.mode = nextMode;
+    this.secondsLeft = nextSeconds;
+    if (nextSeconds > this.totalSeconds) this.totalSeconds = nextSeconds;
     this.renderDisplay();
     this.updateModePill();
+
+    if (shouldRun) {
+      if (this.isRunning) {
+        // Already ticking — re-anchor the deadline to the host's remaining time.
+        this.deadlineEpoch = Date.now() + nextSeconds * 1000;
+        this._lastAwardedMinute = Math.floor((this.totalSeconds - nextSeconds) / 60);
+        this.persistSnapshot();
+      } else {
+        this.startTimer(true);
+      }
+    } else if (this.isRunning) {
+      this.pauseTimer(true);
+    } else {
+      this.deadlineEpoch = 0;
+      this.updateControlsUI();
+    }
   }
 
   renderDisplay() {

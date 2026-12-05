@@ -4124,20 +4124,6 @@ button:active,
   gap: var(--space-1);
 }
 
-/* Subtle quick-join footer link */
-#btn-quick-join-public {
-  background: transparent !important;
-  border: 1px dashed rgba(255, 255, 255, 0.14) !important;
-  color: var(--text-secondary) !important;
-  font-size: var(--text-xs) !important;
-}
-
-#btn-quick-join-public:hover {
-  color: var(--text-primary) !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  background: rgba(255, 255, 255, 0.04) !important;
-}
-
 @media (max-width: 639px) {
   .app-title-text {
     display: inline !important;
@@ -7134,10 +7120,6 @@ body.battery-saver button:active:not(:disabled) {
   background: rgba(129, 140, 248, 0.14);
   color: #818CF8;
 }
-.btn-noise-preset[data-noise="green"] .li-icon {
-  background: rgba(52, 211, 153, 0.14);
-  color: #34D399;
-}
 .btn-noise-preset[data-noise="delta"] .li-icon {
   background: rgba(129, 140, 248, 0.14);
   color: #818CF8;
@@ -7154,21 +7136,9 @@ body.battery-saver button:active:not(:disabled) {
   background: rgba(251, 191, 36, 0.14);
   color: #FBBF24;
 }
-.btn-noise-preset[data-noise="gamma"] .li-icon {
-  background: rgba(52, 211, 153, 0.14);
-  color: #34D399;
-}
-.btn-noise-preset[data-noise="rain"] .li-icon {
-  background: rgba(56, 189, 248, 0.14);
-  color: #38BDF8;
-}
 .btn-noise-preset[data-noise="fireplace"] .li-icon {
   background: rgba(251, 146, 60, 0.14);
   color: #FB923C;
-}
-.btn-noise-preset[data-noise="wind"] .li-icon {
-  background: rgba(45, 212, 191, 0.14);
-  color: #2DD4BF;
 }
 
 /* Subject Pills & Quick Actions */
@@ -11437,4 +11407,130 @@ body.silent-library-mode #grace-warning-banner {
   font-size: 1.05rem;
   font-weight: 700;
   text-align: center;
+}
+
+/* =========================================================
+   v1.6.6 — 14 Soundscapes: Obsidian Dark, 44px touch, no
+   horizontal overflow on narrow Android viewports.
+   ========================================================= */
+#audio-tab-soundscapes,
+#audio-tab-soundscapes .noise-buttons-grid {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+#study-noise-modal .modal-window {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#audio-tab-soundscapes p,
+#audio-tab-soundscapes strong,
+#audio-tab-soundscapes .soundscape-group-label {
+  overflow-wrap: anywhere;
+}
+
+.noise-buttons-grid {
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+}
+
+.btn-noise-preset {
+  min-height: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dual-layer mixer rows: full-width sliders with 44px touch targets */
+.mixer-layer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.mixer-layer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.mixer-layer-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mixer-layer-row .mixer-layer-slider {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: #818CF8;
+}
+
+/* Obsidian Dark surfaces (#0B0D12 base / #121620 cards) */
+[data-theme="dark"] .noise-panel-box {
+  background: #121620;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] #audio-tab-soundscapes .soundscape-group-label {
+  color: #9AA4B8;
+}
+
+[data-theme="dark"] #noise-volume-slider {
+  accent-color: #818CF8;
+}
+
+.btn-noise-preset[data-noise="heavy-rain"] .li-icon,
+.btn-noise-preset[data-noise="ocean-waves"] .li-icon {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38BDF8;
+}
+.btn-noise-preset[data-noise="thunder"] .li-icon {
+  background: rgba(251, 191, 36, 0.14);
+  color: #FBBF24;
+}
+.btn-noise-preset[data-noise="forest-wind"] .li-icon {
+  background: rgba(45, 212, 191, 0.14);
+  color: #2DD4BF;
+}
+.btn-noise-preset[data-noise="night-crickets"] .li-icon {
+  background: rgba(167, 139, 250, 0.14);
+  color: #A78BFA;
+}
+.btn-noise-preset[data-noise="space-drone"] .li-icon {
+  background: rgba(129, 140, 248, 0.14);
+  color: #818CF8;
+}
+.btn-noise-preset[data-noise="library"] .li-icon {
+  background: rgba(251, 146, 60, 0.14);
+  color: #FB923C;
+}
+.btn-noise-preset[data-noise="singing-bowl"] .li-icon {
+  background: rgba(192, 132, 252, 0.14);
+  color: #C084FC;
+}
+.btn-noise-preset[data-noise="coffee-shop"] .li-icon {
+  background: rgba(148, 163, 184, 0.18);
+  color: #CBD5E1;
+}
+.btn-noise-preset[data-noise="gamma-binaural"] .li-icon {
+  background: rgba(52, 211, 153, 0.14);
+  color: #34D399;
+}
+
+@media (max-width: 420px) {
+  .noise-buttons-grid {
+    grid-template-columns: 1fr;
+  }
+  .btn-noise-preset {
+    white-space: normal;
+  }
+  #audio-tab-soundscapes {
+    padding: 12px;
+  }
 }

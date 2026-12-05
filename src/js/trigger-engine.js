@@ -710,7 +710,8 @@ class TriggerEngine {
 
     this.peerVotes[targetUserId][triggerId].add(voterId);
     const voteCount = this.peerVotes[targetUserId][triggerId].size;
-    const roomSize = window.WebRTCRoom ? window.WebRTCRoom.getPeerCount() : 1;
+    const peers = window.WebRTCRoom?.peers;
+    const roomSize = peers && typeof peers.size === 'number' ? 1 + peers.size : 1;
 
     // Consensus rule: 1 vote in 2-person room, 2 votes in larger room, or Admin
     const isAdmin = window.Soundboard && window.Soundboard.isAdminAuthenticated;

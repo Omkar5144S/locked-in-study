@@ -322,8 +322,35 @@
   }
 
   // ---- 5. Multi-Layer Soundscapes Mixer (Web Audio API) ----
+  // Every blended layer plays through one master gain driven by
+  // StudyNoise.volume, so the main volume slider and "Stop Soundscape"
+  // also control (and silence) the blend.
   let mixCtx = null;
+  let mixMaster = null;
   const mixNodes = {};
+
+  function studyNoise() {
+    return (typeof window !== 'undefined' && window.StudyNoise) || null;
+  }
+
+  function mixerMasterLevel() {
+    const noise = studyNoise();
+    if (!noise) return 1;
+    const vol = Number(noise.volume);
+    return Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 1;
+  }
+
+  function applyMixerMasterLevel() {
+    if (!mixCtx || !mixMaster) return;
+    try { mixMaster.gain.setValueAtTime(mixerMasterLevel(), mixCtx.currentTime); } catch (e) {}
+  }
+
+  function stopMixer() {
+    Object.keys(mixNodes).forEach((layer) => {
+      try { mixNodes[layer].stop(); } catch (e) {}
+      delete mixNodes[layer];
+    });
+  }
 
   function updateMixerLayer(layer, vol) {
     if (vol <= 0.01) {
@@ -340,21 +367,27 @@
     }
     if (mixCtx.state === 'suspended') mixCtx.resume().catch(() => {});
 
+    if (!mixMaster) {
+      mixMaster = mixCtx.createGain();
+      mixMaster.gain.value = mixerMasterLevel();
+      mixMaster.connect(mixCtx.destination);
+    }
+
     if (!mixNodes[layer]) {
       const gain = mixCtx.createGain();
-      gain.gain.value = vol * 0.25;
-      gain.connect(mixCtx.destination);
+      gain.gain.value = vol * 0.25 * mixerMasterLevel();
+      gain.connect(mixMaster);
 
-      if (layer === 'alpha') {
+      if (layer === 'alpha' || layer === 'gamma-binaural') {
         const o1 = mixCtx.createOscillator();
         const o2 = mixCtx.createOscillator();
         o1.frequency.value = 200;
-        o2.frequency.value = 210;
+        o2.frequency.value = layer === 'gamma-binaural' ? 240 : 210;
         o1.connect(gain);
         o2.connect(gain);
         o1.start();
         o2.start();
-        mixNodes[layer] = { gain, stop: () => { o1.stop(); o2.stop(); } };
+        mixNodes[layer] = { gain, volume: vol, stop: () => { o1.stop(); o2.stop(); } };
       } else {
         const bufSize = mixCtx.sampleRate * 2;
         const buf = mixCtx.createBuffer(1, bufSize, mixCtx.sampleRate);
@@ -373,7 +406,7 @@
         const src = mixCtx.createBufferSource();
         src.buffer = buf;
         src.loop = true;
-        if (layer === 'rain') {
+        if (layer === 'rain' || layer === 'heavy-rain') {
           const filt = mixCtx.createBiquadFilter();
           filt.type = 'bandpass';
           filt.frequency.value = 1100;
@@ -383,10 +416,11 @@
           src.connect(gain);
         }
         src.start();
-        mixNodes[layer] = { gain, stop: () => src.stop() };
+        mixNodes[layer] = { gain, volume: vol, stop: () => src.stop() };
       }
     } else {
-      mixNodes[layer].gain.gain.value = vol * 0.25;
+      mixNodes[layer].volume = vol;
+      mixNodes[layer].gain.gain.setValueAtTime(vol * 0.25 * mixerMasterLevel(), mixCtx.currentTime);
     }
   }
 
@@ -455,6 +489,21 @@
           const val = parseFloat(sl.value) || 0;
           updateMixerLayer(layer, val);
         });
+      });
+
+      // Follow the master volume slider of the soundscape player.
+      window.addEventListener('study-noise:volume', applyMixerMasterLevel);
+      // "Stop Soundscape" silences the blend too. The deferred check keeps a
+      // blend alive when a preset button replaces the soundscape instead
+      // (playSoundscape -> stopNoise -> new engine, all in one tick).
+      window.addEventListener('study-noise:stop', () => {
+        setTimeout(() => {
+          if (studyNoise()?.isPlaying) return;
+          stopMixer();
+          document.querySelectorAll('.mixer-layer-slider').forEach((sl) => {
+            sl.value = 0;
+          });
+        }, 0);
       });
 
       renderAnalytics();
