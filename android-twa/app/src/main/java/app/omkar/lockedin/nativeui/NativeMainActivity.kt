@@ -14,24 +14,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -39,9 +30,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.omkar.lockedin.AppPickerActivity
-import app.omkar.lockedin.MainActivity
 import app.omkar.lockedin.OnboardingActivity
 import app.omkar.lockedin.StreamingApkUpdater
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
@@ -51,18 +42,19 @@ import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
-import app.omkar.lockedin.nativeui.ui.placeholders.RoomsPlaceholderScreen
-import app.omkar.lockedin.nativeui.ui.usage.UsageScreen
-import app.omkar.lockedin.nativeui.ui.usage.UsageViewModel
+import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
+import app.omkar.lockedin.nativeui.ui.rooms.RoomsScreen
+import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
-import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.usage.UsageScreen
+import app.omkar.lockedin.nativeui.ui.usage.UsageViewModel
 
 class NativeMainActivity : ComponentActivity() {
 
     private val focusViewModel: FocusViewModel by viewModels()
     private val usageViewModel: UsageViewModel by viewModels()
+    private val roomsViewModel: RoomsViewModel by viewModels()
     private val calendarViewModel: CalendarViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,12 +72,18 @@ class NativeMainActivity : ComponentActivity() {
                 val currentRoute = navBackStackEntry?.destination?.route
 
                 var showSettings by remember { mutableStateOf(false) }
-                var showProfileDialog by remember { mutableStateOf(false) }
-                var initialsDraft by remember { mutableStateOf(uiState.studentInitials) }
-
-                var useLegacyWebView by remember {
-                    mutableStateOf(prefs.getBoolean(FocusViewModel.KEY_USE_LEGACY_WEBVIEW, false))
+                var showProfileSheet by remember { mutableStateOf(false) }
+                var profileName by remember {
+                    mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar")
                 }
+                var profileTarget by remember {
+                    mutableStateOf(
+                        prefs.getString(FocusViewModel.KEY_STUDENT_TARGET, "Class 11 • JEE 2027")
+                            ?: "Class 11 • JEE 2027"
+                    )
+                }
+                var profileTotalMinutes by remember { mutableStateOf(0) }
+
                 var updateStatus by remember { mutableStateOf("") }
                 var updateProgress by remember { mutableStateOf<Int?>(null) }
                 var availableApkUrl by remember { mutableStateOf<String?>(null) }
@@ -103,8 +101,13 @@ class NativeMainActivity : ComponentActivity() {
                                 initials = uiState.studentInitials,
                                 streakDays = uiState.streakDays,
                                 onAvatarClick = {
-                                    initialsDraft = uiState.studentInitials
-                                    showProfileDialog = true
+                                    profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
+                                    profileTarget = prefs.getString(
+                                        FocusViewModel.KEY_STUDENT_TARGET,
+                                        "Class 11 • JEE 2027"
+                                    ) ?: "Class 11 • JEE 2027"
+                                    profileTotalMinutes = StudyHistoryStore.getTotalFocusMinutes(this@NativeMainActivity)
+                                    showProfileSheet = true
                                 },
                                 onSettingsClick = { showSettings = true }
                             )
@@ -177,8 +180,22 @@ class NativeMainActivity : ComponentActivity() {
                                 )
                             }
                             composable(LockedInDestination.Rooms.route) {
-                                RoomsPlaceholderScreen(
-                                    onOpenLegacyWebRooms = { openLegacyWebView() }
+                                val roomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                                RoomsScreen(
+                                    uiState = roomsState,
+                                    onRefreshDirectory = roomsViewModel::refreshDirectory,
+                                    onRefreshIdentity = roomsViewModel::refreshIdentity,
+                                    onJoinCodeChange = roomsViewModel::updateJoinCode,
+                                    onJoinByCode = { roomsViewModel.joinByCode() },
+                                    onJoinPublicRoom = roomsViewModel::joinPublicRoom,
+                                    onCreateRoom = { name, subject, isPrivate ->
+                                        roomsViewModel.createRoom(name, subject, isPrivate)
+                                    },
+                                    onLeaveRoom = roomsViewModel::leaveActiveRoom,
+                                    onToggleRoomTimer = roomsViewModel::toggleRoomTimer,
+                                    onResetRoomTimer = { roomsViewModel.resetRoomTimer() },
+                                    onChatInputChange = roomsViewModel::updateChatInput,
+                                    onSendMessage = roomsViewModel::sendChatMessage
                                 )
                             }
                             composable(LockedInDestination.Calendar.route) {
@@ -204,19 +221,10 @@ class NativeMainActivity : ComponentActivity() {
                     if (showSettings) {
                         NativeSettingsSheet(
                             appVersion = StreamingApkUpdater.getInstalledVersionName(this@NativeMainActivity),
-                            useLegacyWebView = useLegacyWebView,
                             updateStatus = updateStatus,
                             updateProgress = updateProgress,
                             availableApkUrl = availableApkUrl,
                             availableVersionLabel = availableVersionLabel,
-                            onToggleLegacyWebView = { enabled ->
-                                useLegacyWebView = enabled
-                                prefs.edit().putBoolean(FocusViewModel.KEY_USE_LEGACY_WEBVIEW, enabled).apply()
-                            },
-                            onOpenLegacyWebViewNow = {
-                                showSettings = false
-                                openLegacyWebView()
-                            },
                             onOpenSetupGuide = {
                                 showSettings = false
                                 startActivity(Intent(this@NativeMainActivity, OnboardingActivity::class.java))
@@ -285,17 +293,26 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (showProfileDialog) {
-                        StudentProfilePlaceholderDialog(
-                            initials = initialsDraft,
-                            onInitialsChange = { initialsDraft = it.take(2).uppercase() },
-                            onSave = {
-                                val cleaned = initialsDraft.ifBlank { "OM" }.take(2).uppercase()
-                                prefs.edit().putString(FocusViewModel.KEY_STUDENT_INITIALS, cleaned).apply()
-                                showProfileDialog = false
-                                recreate()
+                    if (showProfileSheet) {
+                        ProfileSheet(
+                            initialName = profileName,
+                            initialTarget = profileTarget,
+                            initialInitials = uiState.studentInitials,
+                            totalFocusMinutes = profileTotalMinutes,
+                            streakDays = uiState.streakDays,
+                            onSave = { name, target, initials ->
+                                prefs.edit()
+                                    .putString(FocusViewModel.KEY_STUDENT_NAME, name)
+                                    .putString(FocusViewModel.KEY_STUDENT_TARGET, target)
+                                    .putString(FocusViewModel.KEY_STUDENT_INITIALS, initials)
+                                    .apply()
+                                profileName = name
+                                profileTarget = target
+                                focusViewModel.refreshFromPrefs()
+                                roomsViewModel.refreshIdentity()
+                                showProfileSheet = false
                             },
-                            onDismiss = { showProfileDialog = false }
+                            onDismiss = { showProfileSheet = false }
                         )
                     }
                 }
@@ -307,14 +324,8 @@ class NativeMainActivity : ComponentActivity() {
         super.onResume()
         focusViewModel.refreshFromPrefs()
         usageViewModel.refresh()
+        roomsViewModel.refreshIdentity()
         calendarViewModel.refresh()
-    }
-
-    private fun openLegacyWebView() {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        startActivity(intent)
     }
 
     private fun requestHighestRefreshRate() {
@@ -334,38 +345,4 @@ class NativeMainActivity : ComponentActivity() {
             }
         }
     }
-}
-
-@Composable
-private fun StudentProfilePlaceholderDialog(
-    initials: String,
-    onInitialsChange: (String) -> Unit,
-    onSave: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = SlateSurface,
-        titleContentColor = TextPrimary,
-        textContentColor = TextPrimary,
-        title = { Text("Student Profile") },
-        text = {
-            Column {
-                Text("Customize your avatar initials (full Student Profile card arrives in Milestone 3).")
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = initials,
-                    onValueChange = onInitialsChange,
-                    label = { Text("Initials (2 letters)") },
-                    singleLine = true
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onSave) { Text("Save") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
 }

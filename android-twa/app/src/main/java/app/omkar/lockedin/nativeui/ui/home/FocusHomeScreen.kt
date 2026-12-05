@@ -114,12 +114,14 @@ fun FocusHomeScreen(
                             shape = RoundedCornerShape(50)
                         )
                         .clickable(enabled = !uiState.isRunning) { onSelectMode(mode) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
                 ) {
                     Text(
                         text = if (mode == FocusMode.Custom) "Custom (${uiState.customMinutes}m)" else mode.label,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) TextPrimary else TextSecondary
+                        color = if (selected) TextPrimary else TextSecondary,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

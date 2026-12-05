@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.6.2.2 — Milestone 3: Native Study Rooms, Student Profile & Full WebView Retirement (2026-12-05)
+
+- **Native Co-Study Rooms (`nativeui/ui/rooms/RoomsScreen.kt`, `RoomsViewModel.kt`, `FirebaseRoomsRepository.kt`)**: Replaced `RoomsPlaceholderScreen` with a full Obsidian-Indigo Jetpack Compose Study Rooms experience backed by Firebase Firestore REST APIs and Firebase Anonymous Auth (`PresenceAuth`), with instant local/offline fallback so room entry never stalls:
+  - **Create a Study Room**: Room name, subject tag selector, public/private toggle, instant 6-character room code generation, and immediate transition into the active native room view.
+  - **Join by Code & Public Rooms Directory**: Case-normalized code entry plus a live directory of active public rooms with one-tap join.
+  - **Active Native Room View**: Room header with tap-to-copy 6-character room code, live synchronized room timer, 2-column participant grid showing peers' initials, subject tags, and focus status, plus real-time room chat.
+- **Native Student Profile Sheet (`nativeui/ui/profile/ProfileSheet.kt`)**: Wired the top-left `OM` avatar button in `LockedInTopBar.kt` to open a native Material 3 bottom sheet displaying student avatar/initials, editable display name, class/exam target (e.g., `Class 11 • JEE 2027`), total focus minutes (`StudyHistoryStore.getTotalFocusMinutes`), and current streak persisted in `SharedPreferences`.
+- **UI Polish & Complete `WebView` Retirement**: Fixed mode pill horizontal padding / `maxLines = 1` on `Custom (55m)` in `FocusHomeScreen.kt` and `maxLines = 1` on `+ Quick Log` in `CalendarScreen.kt`. Removed `"Open in Web Fallback"` from `Rooms`, removed `"Legacy Web View (Fallback)"` from Settings, and routed `EntryGateActivity` and `LauncherActivity` directly to the 100% pure native Kotlin + Jetpack Compose app (`NativeMainActivity`) with zero `WebView` dependency.
+- **Version Alignment**: Bumped release to `v1.6.2.2` (`versionCode 177`) across `android-twa/app/build.gradle`, `package.json`, `src/index.html`, `src/js/app.js`, `MainActivity.java`, `StreamingApkUpdater.java`, and `CHANGELOG.md`.
+
+### Post-Release Continuous Improvement
+- Verify native `RoomsScreen` Firestore sync, tap-to-copy room code, and `ProfileSheet` persistence on physical devices (`iQOO 15` / `Vivo Y33s`) (Device-Verification Needed).
+- Add JUnit tests for `FirebaseRoomsRepository` code normalization/generation and `RoomsViewModel` offline fallback transitions (Code-Verifiable).
+- Evaluate pruning unused `MainActivity.java` WebView bridge classes in a future cleanup release once telemetry confirms zero legacy references (Code-Verifiable).
+
 ## v1.6.2.1 — Milestone 2: Native Phone Usage, App Blocker & Study Calendar (2026-12-05)
 
 - **Native Phone Usage & App Blocker (`nativeui/ui/usage/UsageScreen.kt`, `UsageViewModel.kt`)**: Replaced `UsagePlaceholderScreen` with a full Jetpack Compose screen wired to `UsageStatsCalculator` for today's total screen time, productive vs. distracting breakdown, and a sorted list of installed apps with real Android launcher icons (`PackageManager.getApplicationIcon`), usage duration bars, daily time limits, and per-app block toggles. Added Obsidian/Indigo permission cards opening `Settings.ACTION_USAGE_ACCESS_SETTINGS` / `Settings.ACTION_ACCESSIBILITY_SETTINGS` with `ON_RESUME` auto-refresh.

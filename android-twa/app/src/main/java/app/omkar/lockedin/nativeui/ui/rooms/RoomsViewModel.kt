@@ -1,0 +1,343 @@
+package app.omkar.lockedin.nativeui.ui.rooms
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+data class RoomsUiState(
+    val rooms: List<StudyRoom> = emptyList(),
+    val isLoadingDirectory: Boolean = false,
+    val joinCodeInput: String = "",
+    val isEnteringRoom: Boolean = false,
+    val statusBanner: String? = null,
+    val isOfflineMode: Boolean = false,
+    val activeRoom: StudyRoom? = null,
+    val participants: List<RoomParticipant> = emptyList(),
+    val messages: List<RoomMessage> = emptyList(),
+    val chatInput: String = "",
+    val roomRemainingSeconds: Int = 25 * 60,
+    val roomTimerRunning: Boolean = false,
+    val studentName: String = "Scholar",
+    val studentInitials: String = "OM",
+    val studentSubject: String = "General"
+) {
+    val formattedRoomTimer: String
+        get() {
+            val s = roomRemainingSeconds.coerceAtLeast(0)
+            val h = s / 3600
+            val m = (s % 3600) / 60
+            val sec = s % 60
+            return if (h > 0) {
+                String.format(Locale.US, "%02d:%02d:%02d", h, m, sec)
+            } else {
+                String.format(Locale.US, "%02d:%02d", m, sec)
+            }
+        }
+}
+
+class RoomsViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val prefs = application.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+    private val repository = FirebaseRoomsRepository(application)
+
+    private val _uiState = MutableStateFlow(loadIdentity(RoomsUiState()))
+    val uiState: StateFlow<RoomsUiState> = _uiState.asStateFlow()
+
+    private var timerTickerJob: Job? = null
+    private var roomSyncJob: Job? = null
+
+    init {
+        refreshDirectory()
+    }
+
+    private fun loadIdentity(base: RoomsUiState): RoomsUiState {
+        val name = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar")?.ifBlank { "Scholar" } ?: "Scholar"
+        val initials = prefs.getString(FocusViewModel.KEY_STUDENT_INITIALS, "OM")?.ifBlank { "OM" } ?: "OM"
+        val subject = prefs.getString(FocusViewModel.KEY_SUBJECT_TAG, "General")?.ifBlank { "General" } ?: "General"
+        return base.copy(
+            studentName = name,
+            studentInitials = initials,
+            studentSubject = subject
+        )
+    }
+
+    fun refreshIdentity() {
+        _uiState.update { loadIdentity(it) }
+    }
+
+    fun refreshDirectory() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingDirectory = true) }
+            val (list, offline) = repository.fetchPublicRooms()
+            _uiState.update {
+                it.copy(
+                    rooms = list,
+                    isLoadingDirectory = false,
+                    isOfflineMode = offline,
+                    statusBanner = if (offline) "Offline / local sync mode active" else null
+                )
+            }
+        }
+    }
+
+    fun updateJoinCode(raw: String) {
+        val normalized = FirebaseRoomsRepository.normalizeRoomCode(raw).take(16)
+        _uiState.update { it.copy(joinCodeInput = normalized, statusBanner = null) }
+    }
+
+    fun createRoom(
+        name: String,
+        subject: String,
+        isPrivate: Boolean,
+        focusMinutes: Int = 25
+    ) {
+        val state = _uiState.value
+        viewModelScope.launch {
+            _uiState.update { it.copy(isEnteringRoom = true, statusBanner = null) }
+            val room = repository.createRoom(
+                name = name,
+                subject = subject,
+                isPrivate = isPrivate,
+                hostName = state.studentName,
+                hostInitials = state.studentInitials,
+                focusMinutes = focusMinutes
+            )
+            enterRoom(room)
+        }
+    }
+
+    fun joinByCode(rawCode: String = _uiState.value.joinCodeInput) {
+        val clean = FirebaseRoomsRepository.normalizeRoomCode(rawCode)
+        if (clean.length < 3) {
+            _uiState.update { it.copy(statusBanner = "Enter a valid room code (at least 3 characters).") }
+            return
+        }
+        val state = _uiState.value
+        viewModelScope.launch {
+            _uiState.update { it.copy(isEnteringRoom = true, statusBanner = null) }
+            val room = repository.joinRoomByCode(
+                rawCode = clean,
+                displayName = state.studentName,
+                initials = state.studentInitials,
+                subject = state.studentSubject
+            )
+            enterRoom(room)
+        }
+    }
+
+    fun joinPublicRoom(room: StudyRoom) {
+        val state = _uiState.value
+        viewModelScope.launch {
+            _uiState.update { it.copy(isEnteringRoom = true, statusBanner = null) }
+            val joined = repository.joinPublicRoom(
+                room = room,
+                displayName = state.studentName,
+                initials = state.studentInitials,
+                subject = state.studentSubject
+            )
+            enterRoom(joined)
+        }
+    }
+
+    private fun enterRoom(room: StudyRoom) {
+        val state = _uiState.value
+        val initialSeconds = computeInitialSeconds(room)
+        val selfParticipant = RoomParticipant(
+            peerId = repository.getSelfPeerId(),
+            displayName = state.studentName,
+            initials = state.studentInitials,
+            subject = room.subject.ifBlank { state.studentSubject },
+            status = if (room.isRunning) "FOCUSING" else "LOCKED_IN",
+            isSelf = true
+        )
+        _uiState.update {
+            it.copy(
+                isEnteringRoom = false,
+                activeRoom = room,
+                participants = listOf(selfParticipant),
+                messages = emptyList(),
+                roomRemainingSeconds = initialSeconds,
+                roomTimerRunning = room.isRunning,
+                isOfflineMode = room.isOfflineFallback,
+                joinCodeInput = "",
+                statusBanner = if (room.isOfflineFallback) "Offline room mode (syncs when online)" else null
+            )
+        }
+        startRoomLoops(room.id)
+    }
+
+    private fun computeInitialSeconds(room: StudyRoom): Int {
+        if (room.isRunning && room.timerEndAtMs > System.currentTimeMillis()) {
+            val diffSec = ((room.timerEndAtMs - System.currentTimeMillis()) / 1000L).toInt()
+            if (diffSec > 0) return diffSec
+        }
+        return room.timerDurationSec.coerceIn(60, 86400)
+    }
+
+    private fun startRoomLoops(roomId: String) {
+        timerTickerJob?.cancel()
+        roomSyncJob?.cancel()
+
+        timerTickerJob = viewModelScope.launch {
+            while (true) {
+                delay(1000L)
+                val current = _uiState.value
+                if (current.activeRoom == null) break
+                if (current.roomTimerRunning && current.roomRemainingSeconds > 0) {
+                    val next = current.roomRemainingSeconds - 1
+                    _uiState.update {
+                        it.copy(
+                            roomRemainingSeconds = next,
+                            roomTimerRunning = next > 0
+                        )
+                    }
+                }
+            }
+        }
+
+        roomSyncJob = viewModelScope.launch {
+            while (true) {
+                val current = _uiState.value
+                val room = current.activeRoom ?: break
+                val status = if (current.roomTimerRunning) "FOCUSING" else "LOCKED_IN"
+                val (remoteRoom, participants, messages) = repository.syncRoomState(
+                    roomId = roomId,
+                    displayName = current.studentName,
+                    initials = current.studentInitials,
+                    subject = room.subject,
+                    status = status
+                )
+                _uiState.update { latest ->
+                    if (latest.activeRoom?.id != roomId) return@update latest
+                    val mergedMessages = mergeMessages(latest.messages, messages)
+                    var nextRemaining = latest.roomRemainingSeconds
+                    var nextRunning = latest.roomTimerRunning
+                    if (remoteRoom != null && !latest.isOfflineMode) {
+                        if (remoteRoom.isRunning && remoteRoom.timerEndAtMs > System.currentTimeMillis()) {
+                            nextRemaining = ((remoteRoom.timerEndAtMs - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(1)
+                            nextRunning = true
+                        }
+                    }
+                    latest.copy(
+                        participants = participants,
+                        messages = mergedMessages,
+                        roomRemainingSeconds = nextRemaining,
+                        roomTimerRunning = nextRunning
+                    )
+                }
+                delay(4000L)
+            }
+        }
+    }
+
+    private fun mergeMessages(local: List<RoomMessage>, remote: List<RoomMessage>): List<RoomMessage> {
+        if (remote.isEmpty()) return local
+        val byId = linkedMapOf<String, RoomMessage>()
+        for (m in remote) byId[m.id] = m
+        for (m in local) {
+            if (m.id.startsWith("local_") && remote.none { it.text == m.text && kotlin.math.abs(it.timestampMs - m.timestampMs) < 10_000L }) {
+                byId[m.id] = m
+            }
+        }
+        return byId.values.sortedBy { it.timestampMs }
+    }
+
+    fun toggleRoomTimer() {
+        val state = _uiState.value
+        val room = state.activeRoom ?: return
+        val nextRunning = !state.roomTimerRunning
+        val secs = if (state.roomRemainingSeconds <= 0) 25 * 60 else state.roomRemainingSeconds
+        val endAt = if (nextRunning) System.currentTimeMillis() + secs * 1000L else 0L
+        _uiState.update {
+            it.copy(
+                roomTimerRunning = nextRunning,
+                roomRemainingSeconds = secs
+            )
+        }
+        viewModelScope.launch {
+            repository.updateRoomTimer(room.id, secs, nextRunning, endAt)
+        }
+    }
+
+    fun resetRoomTimer(minutes: Int = 25) {
+        val state = _uiState.value
+        val room = state.activeRoom ?: return
+        val secs = minutes.coerceIn(5, 180) * 60
+        _uiState.update {
+            it.copy(
+                roomTimerRunning = false,
+                roomRemainingSeconds = secs
+            )
+        }
+        viewModelScope.launch {
+            repository.updateRoomTimer(room.id, secs, false, 0L)
+        }
+    }
+
+    fun updateChatInput(text: String) {
+        _uiState.update { it.copy(chatInput = text.take(200)) }
+    }
+
+    fun sendChatMessage() {
+        val state = _uiState.value
+        val room = state.activeRoom ?: return
+        val text = state.chatInput.trim()
+        if (text.isEmpty()) return
+
+        val optimistic = RoomMessage(
+            id = "local_${System.currentTimeMillis()}",
+            senderName = state.studentName,
+            text = text,
+            timestampMs = System.currentTimeMillis(),
+            isSelf = true
+        )
+        _uiState.update {
+            it.copy(
+                chatInput = "",
+                messages = it.messages + optimistic
+            )
+        }
+        viewModelScope.launch {
+            val saved = repository.sendMessage(room.id, state.studentName, text)
+            _uiState.update { latest ->
+                val replaced = latest.messages.map { if (it.id == optimistic.id) saved else it }
+                latest.copy(messages = replaced)
+            }
+        }
+    }
+
+    fun leaveActiveRoom() {
+        val room = _uiState.value.activeRoom ?: return
+        timerTickerJob?.cancel()
+        roomSyncJob?.cancel()
+        _uiState.update {
+            it.copy(
+                activeRoom = null,
+                participants = emptyList(),
+                messages = emptyList(),
+                roomTimerRunning = false,
+                statusBanner = null
+            )
+        }
+        viewModelScope.launch {
+            repository.leaveRoom(room.id)
+            refreshDirectory()
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        timerTickerJob?.cancel()
+        roomSyncJob?.cancel()
+    }
+}

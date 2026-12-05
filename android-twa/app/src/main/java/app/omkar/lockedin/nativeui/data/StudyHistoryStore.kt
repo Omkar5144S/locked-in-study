@@ -76,6 +76,8 @@ object StudyHistoryStore {
         return map
     }
 
+    fun getTotalFocusMinutes(ctx: Context): Int = getDailyMinutesMap(ctx).values.sum()
+
     fun getSessionsForDate(ctx: Context, dateKey: String): List<StudySessionRecord> {
         val raw = prefs(ctx).getString(KEY_SESSIONS_JSON, null) ?: return emptyList()
         return try {

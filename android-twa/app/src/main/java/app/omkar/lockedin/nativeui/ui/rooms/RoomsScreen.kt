@@ -1,0 +1,954 @@
+package app.omkar.lockedin.nativeui.ui.rooms
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.omkar.lockedin.nativeui.ui.theme.AmberDim
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+
+private val SUBJECT_TAGS = listOf("Physics", "Chemistry", "Maths", "Biology", "CS", "General")
+
+@Composable
+fun RoomsScreen(
+    uiState: RoomsUiState,
+    onRefreshDirectory: () -> Unit,
+    onRefreshIdentity: () -> Unit,
+    onJoinCodeChange: (String) -> Unit,
+    onJoinByCode: () -> Unit,
+    onJoinPublicRoom: (StudyRoom) -> Unit,
+    onCreateRoom: (name: String, subject: String, isPrivate: Boolean) -> Unit,
+    onLeaveRoom: () -> Unit,
+    onToggleRoomTimer: () -> Unit,
+    onResetRoomTimer: () -> Unit,
+    onChatInputChange: (String) -> Unit,
+    onSendMessage: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        onRefreshIdentity()
+        if (uiState.activeRoom == null) {
+            onRefreshDirectory()
+        }
+    }
+
+    val activeRoom = uiState.activeRoom
+    if (activeRoom == null) {
+        RoomsLobbyContent(
+            uiState = uiState,
+            onRefreshDirectory = onRefreshDirectory,
+            onJoinCodeChange = onJoinCodeChange,
+            onJoinByCode = onJoinByCode,
+            onJoinPublicRoom = onJoinPublicRoom,
+            onCreateRoom = onCreateRoom,
+            modifier = modifier
+        )
+    } else {
+        ActiveRoomContent(
+            room = activeRoom,
+            uiState = uiState,
+            onLeaveRoom = onLeaveRoom,
+            onToggleRoomTimer = onToggleRoomTimer,
+            onResetRoomTimer = onResetRoomTimer,
+            onChatInputChange = onChatInputChange,
+            onSendMessage = onSendMessage,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun RoomsLobbyContent(
+    uiState: RoomsUiState,
+    onRefreshDirectory: () -> Unit,
+    onJoinCodeChange: (String) -> Unit,
+    onJoinByCode: () -> Unit,
+    onJoinPublicRoom: (StudyRoom) -> Unit,
+    onCreateRoom: (name: String, subject: String, isPrivate: Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showCreateDialog by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    Text(
+                        text = "Study Rooms",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Live co-study & synchronized timers",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    IconButton(onClick = onRefreshDirectory) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh rooms",
+                            tint = TextSecondary
+                        )
+                    }
+                    Button(
+                        onClick = { showCreateDialog = true },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = IndigoPrimary,
+                            contentColor = TextPrimary
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Create",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!uiState.statusBanner.isNullOrBlank()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AmberDim.copy(alpha = 0.3f))
+                        .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = uiState.statusBanner,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak
+                    )
+                }
+            }
+        }
+
+        // Join by Code Card
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SlateSurface)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Join by Room Code",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = uiState.joinCodeInput,
+                        onValueChange = onJoinCodeChange,
+                        placeholder = { Text("e.g. X7K9M2") },
+                        singleLine = true,
+                        colors = roomFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = onJoinByCode,
+                        enabled = !uiState.isEnteringRoom && uiState.joinCodeInput.isNotBlank(),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = IndigoPrimary,
+                            contentColor = TextPrimary
+                        )
+                    ) {
+                        if (uiState.isEnteringRoom) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = TextPrimary
+                            )
+                        } else {
+                            Text("Join", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Directory Section Header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Public Study Rooms",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (uiState.isLoadingDirectory) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = IndigoBright
+                    )
+                } else {
+                    Text(
+                        text = "${uiState.rooms.size} active",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+        }
+
+        if (uiState.rooms.isEmpty() && !uiState.isLoadingDirectory) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(SlateSurface)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Groups,
+                        contentDescription = null,
+                        tint = IndigoBright,
+                        modifier = Modifier.size(32.dp)
+                    )
+                    Text(
+                        text = "No public rooms active right now",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "Tap Create to start a 6-character room and invite peers.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+        } else {
+            items(uiState.rooms, key = { it.id }) { room ->
+                PublicRoomRow(
+                    room = room,
+                    isEntering = uiState.isEnteringRoom,
+                    onJoin = { onJoinPublicRoom(room) }
+                )
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(72.dp)) }
+    }
+
+    if (showCreateDialog) {
+        CreateRoomDialog(
+            defaultSubject = uiState.studentSubject,
+            onCreate = { name, subject, isPrivate ->
+                showCreateDialog = false
+                onCreateRoom(name, subject, isPrivate)
+            },
+            onDismiss = { showCreateDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun PublicRoomRow(
+    room: StudyRoom,
+    isEntering: Boolean,
+    onJoin: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = room.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(IndigoDim.copy(alpha = 0.45f))
+                        .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = room.subject,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = IndigoBright,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = "${room.activeCount} studying",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EmeraldFocus
+                )
+                Text(
+                    text = "• ${room.code}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = TextMuted
+                )
+            }
+        }
+        Button(
+            onClick = onJoin,
+            enabled = !isEntering,
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = IndigoPrimary,
+                contentColor = TextPrimary
+            )
+        ) {
+            Text("Join", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+private fun ActiveRoomContent(
+    room: StudyRoom,
+    uiState: RoomsUiState,
+    onLeaveRoom: () -> Unit,
+    onToggleRoomTimer: () -> Unit,
+    onResetRoomTimer: () -> Unit,
+    onChatInputChange: (String) -> Unit,
+    onSendMessage: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Room Header with Copyable Room Code
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SlateSurface)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = room.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (room.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
+                                contentDescription = null,
+                                tint = IndigoBright,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "${room.subject} • ${if (room.isPrivate) "Private" else "Public"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onLeaveRoom,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Leave", maxLines = 1, softWrap = false)
+                    }
+                }
+
+                // Copyable Room Code Pill
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SlateElevated)
+                        .border(1.dp, IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Room Code", room.code))
+                            Toast.makeText(context, "Room code copied: ${room.code}", Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "ROOM CODE (TAP TO COPY)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
+                        Text(
+                            text = room.code,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 2.sp
+                            ),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = IndigoBright
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = "Copy room code",
+                        tint = IndigoBright,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+
+        // Live Synchronized Room Timer
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SlateSurface)
+                    .border(
+                        1.dp,
+                        if (uiState.roomTimerRunning) EmeraldFocus.copy(alpha = 0.6f) else SlateBorder,
+                        RoundedCornerShape(16.dp)
+                    )
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (uiState.roomTimerRunning) EmeraldFocus else AmberStreak)
+                        )
+                        Text(
+                            text = if (uiState.isOfflineMode) "LOCAL ROOM TIMER" else "SYNCED ROOM TIMER",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Text(
+                        text = uiState.formattedRoomTimer,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IconButton(onClick = onResetRoomTimer) {
+                        Icon(
+                            imageVector = Icons.Rounded.Replay,
+                            contentDescription = "Reset room timer",
+                            tint = TextSecondary
+                        )
+                    }
+                    FilledIconButton(
+                        onClick = onToggleRoomTimer,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = if (uiState.roomTimerRunning) AmberStreak else IndigoPrimary,
+                            contentColor = if (uiState.roomTimerRunning) ObsidianBg else TextPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.roomTimerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (uiState.roomTimerRunning) "Pause timer" else "Start timer"
+                        )
+                    }
+                }
+            }
+        }
+
+        // Participant Grid
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Peers in Room (${uiState.participants.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                val rows = uiState.participants.chunked(2)
+                rows.forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { peer ->
+                            ParticipantCard(
+                                peer = peer,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Real-time Room Chat
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SlateSurface)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Room Chat",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                if (uiState.messages.isEmpty()) {
+                    Text(
+                        text = "No messages yet. Say hi or share your study goal!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.messages.takeLast(8).forEach { msg ->
+                            ChatMessageBubble(msg)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = uiState.chatInput,
+                        onValueChange = onChatInputChange,
+                        placeholder = { Text("Send a message…") },
+                        singleLine = true,
+                        colors = roomFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledIconButton(
+                        onClick = onSendMessage,
+                        enabled = uiState.chatInput.isNotBlank(),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = IndigoPrimary,
+                            contentColor = TextPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = "Send message"
+                        )
+                    }
+                }
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(72.dp)) }
+    }
+}
+
+@Composable
+private fun ParticipantCard(
+    peer: RoomParticipant,
+    modifier: Modifier = Modifier
+) {
+    val focusing = peer.status.equals("FOCUSING", ignoreCase = true) ||
+        peer.status.equals("STUDYING", ignoreCase = true)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(SlateSurface)
+            .border(
+                1.dp,
+                if (peer.isSelf) IndigoPrimary.copy(alpha = 0.6f) else SlateBorder,
+                RoundedCornerShape(14.dp)
+            )
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(IndigoPrimary, IndigoBright))),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = peer.initials,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (peer.isSelf) "${peer.displayName} (You)" else peer.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = peer.subject,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (focusing) EmeraldFocus.copy(alpha = 0.18f)
+                    else IndigoDim.copy(alpha = 0.4f)
+                )
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        ) {
+            Text(
+                text = peer.status.replace('_', ' '),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (focusing) EmeraldFocus else IndigoBright,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatMessageBubble(msg: RoomMessage) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (msg.isSelf) IndigoDim.copy(alpha = 0.35f) else SlateElevated)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = if (msg.isSelf) "${msg.senderName} (You)" else msg.senderName,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (msg.isSelf) IndigoBright else EmeraldFocus
+        )
+        Text(
+            text = msg.text,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextPrimary
+        )
+    }
+}
+
+@Composable
+private fun CreateRoomDialog(
+    defaultSubject: String,
+    onCreate: (name: String, subject: String, isPrivate: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var roomName by remember { mutableStateOf("") }
+    var subject by remember { mutableStateOf(defaultSubject.ifBlank { "General" }) }
+    var isPrivate by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SlateSurface,
+        titleContentColor = TextPrimary,
+        textContentColor = TextPrimary,
+        title = { Text("Create Study Room", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = roomName,
+                    onValueChange = { roomName = it.take(50) },
+                    label = { Text("Room Name") },
+                    placeholder = { Text("Late Night JEE Grind") },
+                    singleLine = true,
+                    colors = roomFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = subject,
+                    onValueChange = { subject = it.take(32) },
+                    label = { Text("Subject Tag") },
+                    singleLine = true,
+                    colors = roomFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SUBJECT_TAGS.forEach { tag ->
+                        val selected = subject.equals(tag, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) IndigoPrimary else SlateElevated)
+                                .border(
+                                    1.dp,
+                                    if (selected) IndigoBright else SlateBorder,
+                                    RoundedCornerShape(50)
+                                )
+                                .clickable { subject = tag }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) TextPrimary else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Private Room",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Joinable only with 6-char room code",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Switch(
+                        checked = isPrivate,
+                        onCheckedChange = { isPrivate = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ObsidianBg,
+                            checkedTrackColor = IndigoPrimary
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onCreate(roomName, subject, isPrivate) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = IndigoPrimary,
+                    contentColor = TextPrimary
+                )
+            ) {
+                Text("Create & Enter")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun roomFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = TextPrimary,
+    unfocusedTextColor = TextPrimary,
+    focusedBorderColor = IndigoBright,
+    unfocusedBorderColor = SlateBorder,
+    focusedLabelColor = IndigoBright,
+    unfocusedLabelColor = TextSecondary,
+    cursorColor = IndigoBright,
+    focusedContainerColor = ObsidianBg.copy(alpha = 0.5f),
+    unfocusedContainerColor = ObsidianBg.copy(alpha = 0.35f)
+)

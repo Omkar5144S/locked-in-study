@@ -31,7 +31,7 @@ public class LauncherActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        android.content.Intent main = new android.content.Intent(this, MainActivity.class);
+        android.content.Intent main = new android.content.Intent(this, EntryGateActivity.class);
         if (getIntent() != null && getIntent().getData() != null) {
             main.setData(getIntent().getData());
         }

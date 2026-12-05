@@ -58,16 +58,17 @@ test('v1.6.2.1 CalendarScreen, CalendarViewModel & StudyHistoryStore invariants'
   assert.match(screen, /LifecycleEventEffect\(Lifecycle\.Event\.ON_RESUME\)/);
 });
 
-test('v1.6.2.1 NativeMainActivity navigation & Legacy WebView fallback invariants', () => {
+test('v1.6.2.1 NativeMainActivity navigation invariants', () => {
   const activity = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
   const placeholders = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
 
   assert.match(activity, /UsageScreen\(/);
   assert.match(activity, /CalendarScreen\(/);
-  assert.match(activity, /RoomsPlaceholderScreen\(/);
+  assert.match(activity, /RoomsScreen\(/);
   assert.doesNotMatch(activity, /UsagePlaceholderScreen\(/);
   assert.doesNotMatch(activity, /CalendarPlaceholderScreen\(/);
-  assert.match(placeholders, /Legacy Web View \(Fallback\)/);
+  assert.doesNotMatch(activity, /RoomsPlaceholderScreen\(/);
+  assert.doesNotMatch(placeholders, /Legacy Web View \(Fallback\)/);
 });
 
 test('v1.6.2.1 version alignment across web, Android and CHANGELOG', () => {
@@ -79,14 +80,14 @@ test('v1.6.2.1 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.2.1');
-  assert.match(gradle, /versionCode 176/);
-  assert.match(gradle, /versionName "1\.6\.2\.1"/);
-  assert.match(html, /v1\.6\.2\.1/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.1';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 176;/);
-  assert.match(mainActivity, /1\.6\.2\.1/);
-  assert.match(updater, /1\.6\.2\.1/);
-  assert.match(changelog, /## v1\.6\.2\.1/);
+  assert.equal(pkg.version, '1.6.2.2');
+  assert.match(gradle, /versionCode 177/);
+  assert.match(gradle, /versionName "1\.6\.2\.2"/);
+  assert.match(html, /v1\.6\.2\.2/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.2\.2';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 177;/);
+  assert.match(mainActivity, /1\.6\.2\.2/);
+  assert.match(updater, /1\.6\.2\.2/);
+  assert.match(changelog, /## v1\.6\.2\.2/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

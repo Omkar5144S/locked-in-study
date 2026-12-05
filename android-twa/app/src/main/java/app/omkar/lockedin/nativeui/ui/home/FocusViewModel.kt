@@ -81,7 +81,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         const val KEY_CUSTOM_MINUTES = "custom_minutes"
         const val KEY_STRICT_MODE = "strict_focus_mode"
         const val KEY_STUDENT_INITIALS = "student_initials"
-        const val KEY_USE_LEGACY_WEBVIEW = "use_legacy_webview"
+        const val KEY_STUDENT_NAME = "student_display_name"
+        const val KEY_STUDENT_TARGET = "student_exam_target"
     }
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -145,6 +146,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(
                 todayFocusMinutes = todayMins,
                 streakDays = streak,
+                studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM",
                 accessibilityEnabled = a11yEnabled,
                 strictModeEnabled = strictPref
             )

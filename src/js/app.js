@@ -62,8 +62,8 @@ window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
 
 // v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
-const APP_VERSION = '1.6.2.1';
-const APP_VERSION_CODE = 176;
+const APP_VERSION = '1.6.2.2';
+const APP_VERSION_CODE = 177;
 const UPDATE_SESSION_KEY = 'lockedin_update_checked_session';
 let pendingUpdateInfo = null;
 let manualUpdateRequested = false;
@@ -1165,11 +1165,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 2b. Dynamic App Version Footer & Quick Start Bar
   (function initVersionAndQuickStart() {
     // Native bridges may return an object; keep the visible release label canonical.
-    const displayVer = 'v1.6.2.1';
+    const displayVer = 'v1.6.2.2';
     const vMarker = document.getElementById('app-version-marker');
     const vAbout = document.getElementById('about-version-text');
     if (vMarker) vMarker.textContent = displayVer;
-    if (vAbout) vAbout.textContent = 'v1.6.2.1 (APK #176)';
+    if (vAbout) vAbout.textContent = 'v1.6.2.2 (APK #177)';
 
     const quickSubjSel = document.getElementById('quick-start-subject-select');
     const deskSubjSel = document.getElementById('desk-subject-select');
@@ -3410,13 +3410,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('btn-check-app-updates')?.addEventListener('click', () => {
       if (!requestNativeUpdateCheck(true)) {
-        showToast('ℹ️ In-app APK updates run inside the Android build. This web build is v1.6.2.1.');
+        showToast('ℹ️ In-app APK updates run inside the Android build. This web build is v1.6.2.2.');
       }
     });
     const nativeVer = native.getNativeAppVersion?.();
     if (nativeVer && nativeVer.versionName) {
       const verEl = document.getElementById('about-version-text');
-      if (verEl) verEl.textContent = `v1.6.2.1 (APK #176)`;
+      if (verEl) verEl.textContent = `v1.6.2.2 (APK #177)`;
     }
 
     const renderAllowlistUI = () => {
