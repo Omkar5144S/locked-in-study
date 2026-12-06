@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.6.1 — ML Kit Digital Ink 19.0.0 Build Fix, Header Cloud Backup, Notebook Hero Cards & Updater Hardening (2026-12-07)
+
+- **ML Kit Digital Ink 19.0.0 Compile Fix (`NotesStorage.kt`)**: Fixed unresolved `com.google.mlkit.vision.digitalink.*` imports to `com.google.mlkit.vision.digitalink.recognition.*` matching `com.google.mlkit:digital-ink-recognition:19.0.0` so Android Release/Debug APK builds succeed cleanly.
+- **Prominent Account / Cloud Backup & Subject Notebooks UI (`LockedInTopBar.kt`, `NativeMainActivity.kt`, `FocusHomeScreen.kt`, `RoomsScreen.kt`)**: Added a dedicated Account & Google Drive Backup icon button in the top header bar (opening `OnboardingAuthSheet` on demand even in Guest mode) and a 1-tap **"Subject Notebooks & Rough-Work Pad"** hero launch card at the top of both `FocusHomeScreen` and `RoomsScreen` opening `FullScreenNotebookDialog` directly.
+- **In-App Updater Hardening (`StreamingApkUpdater.java`)**: Switched release checks to `/repos/Omkar5144S/locked-in-study/releases?per_page=5` and filtered for non-draft releases with an attached `.apk` asset to avoid `/releases/latest` CDN caching delays.
+- Bumped web, Android, and updater release identity to `1.6.6.1` / `versionCode 198`.
+
 ## v1.6.6.0 — Pass 3: Inline Photo Bitmaps, Zoomed-Canvas Precision, One-Tap Drive OAuth & All-Systems Polish (2026-12-07)
 
 - **Inline Photo Bitmap Rendering & Zoomed-Canvas Touch Precision (`NotesStorage.kt`, `WhiteboardModel.kt`, `RoomsScreen.kt`)**: Picked notebook photo attachments are now copied and downsampled into `filesDir/notebooks/media/` so URI permissions never expire across reboots, and decoded asynchronously into `ImageBitmap` previews rendered directly on the Notebook and Whiteboard canvases. Replaced separate transform/drag detectors with a unified `awaitEachGesture` handler using `WhiteboardModel.mapScreenToNormalizedCanvas` (`0.5x`–`4.0x`) for exact zoomed/panned stroke mapping with zero accidental marks during two-finger pinch/pan.

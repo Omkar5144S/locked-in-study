@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('v1.6.6.0 folder GZIP notebook storage & ML Kit digital ink / shape snap', () => {
+test('v1.6.6.1 folder GZIP notebook storage & ML Kit digital ink / shape snap', () => {
   const notesStorage = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/NotesStorage.kt');
   const gradle = read('android-twa/app/build.gradle');
 
@@ -37,7 +37,7 @@ test('v1.6.6.0 folder GZIP notebook storage & ML Kit digital ink / shape snap', 
   assert.equal(restored.pages.length, 2);
 });
 
-test('v1.6.6.0 Pro Whiteboard Studio multi-page undo/redo, Bezier smoothing, zoom/pan & tools', () => {
+test('v1.6.6.1 Pro Whiteboard Studio multi-page undo/redo, Bezier smoothing, zoom/pan & tools', () => {
   const wbModel = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const roomsScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
@@ -59,7 +59,7 @@ test('v1.6.6.0 Pro Whiteboard Studio multi-page undo/redo, Bezier smoothing, zoo
   assert.match(roomsScreen, /"\+ New Folder"/);
 });
 
-test('v1.6.6.0 native WebRTC lockedin-sync DataChannel & opt-in live study activity', () => {
+test('v1.6.6.1 native WebRTC lockedin-sync DataChannel & opt-in live study activity', () => {
   const webrtc = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WebRtcRoomClient.kt');
   const roomsVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const roomsScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -79,7 +79,7 @@ test('v1.6.6.0 native WebRTC lockedin-sync DataChannel & opt-in live study activ
   assert.match(roomsScreen, /Share Live Study Activity/);
 });
 
-test('v1.6.6.0 Radial HUD 0.78f spring, scroll state preservation & 3 Obsidian themes', () => {
+test('v1.6.6.1 Radial HUD 0.78f spring, scroll state preservation & 3 Obsidian themes', () => {
   const hud = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/focus/RadialFocusHud.kt');
   const nativeMain = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
   const colorKt = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/theme/Color.kt');
@@ -100,7 +100,7 @@ test('v1.6.6.0 Radial HUD 0.78f spring, scroll state preservation & 3 Obsidian t
   }
 });
 
-test('v1.6.6.0 first-launch sign-in & Google Drive appDataFolder backup serialization', () => {
+test('v1.6.6.1 first-launch sign-in & Google Drive appDataFolder backup serialization', () => {
   const authSheet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/OnboardingAuthSheet.kt');
   const migration = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/AccountMigrationManager.kt');
   const nativeMain = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
@@ -119,7 +119,7 @@ test('v1.6.6.0 first-launch sign-in & Google Drive appDataFolder backup serializ
   assert.match(nativeMain, /OnboardingAuthSheet/);
 });
 
-test('v1.6.6.0 version alignment across web, Android, updater, and CHANGELOG', () => {
+test('v1.6.6.1 version alignment across web, Android, updater, and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
@@ -129,17 +129,17 @@ test('v1.6.6.0 version alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.6.0');
-  assert.equal(pkgLock.version, '1.6.6.0');
-  assert.match(gradle, /versionCode 197/);
-  assert.match(gradle, /versionName "1\.6\.6\.0"/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.0';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 197;/);
-  assert.match(html, /id="app-version-marker">v1\.6\.6\.0</);
-  assert.match(html, /id="about-version-text">v1\.6\.6\.0 \(APK #197\)</);
-  assert.match(mainAct, /\\"versionCode\\":197/);
-  assert.match(mainAct, /"1\.6\.6\.0"/);
-  assert.match(updater, /"1\.6\.6\.0"/);
+  assert.equal(pkg.version, '1.6.6.1');
+  assert.equal(pkgLock.version, '1.6.6.1');
+  assert.match(gradle, /versionCode 198/);
+  assert.match(gradle, /versionName "1\.6\.6\.1"/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.1';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 198;/);
+  assert.match(html, /id="app-version-marker">v1\.6\.6\.1</);
+  assert.match(html, /id="about-version-text">v1\.6\.6\.1 \(APK #198\)</);
+  assert.match(mainAct, /\\"versionCode\\":198/);
+  assert.match(mainAct, /"1\.6\.6\.1"/);
+  assert.match(updater, /"1\.6\.6\.1"/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must keep # Changelog on line 1');
-  assert.match(changelog, /## v1\.6\.6\.0/);
+  assert.match(changelog, /## v1\.6\.6\.1/);
 });

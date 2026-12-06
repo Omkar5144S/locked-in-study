@@ -312,36 +312,6 @@ fun RoomsScreen(
         )
     }
 
-    // Spring-animated Full-Screen Notebook Mode (accessible offline anytime)
-    if (uiState.isNotebookOpen) {
-        val wbState by whiteboardStateFlow?.collectAsStateWithLifecycle()
-            ?: remember { mutableStateOf(DualWhiteboardState()) }
-        FullScreenNotebookDialog(
-            uiState = uiState,
-            wbState = wbState,
-            onDismiss = onCloseNotebook,
-            onSelectFolder = onSelectNoteFolder,
-            onCreateFolder = onCreateNoteFolder,
-            onPrevPage = onPrevNotePage,
-            onNextPage = onNextNotePage,
-            onAddPage = onAddNotePage,
-            onSelectTool = onWbSelectTool,
-            onSelectColor = onWbSelectColor,
-            onCycleThickness = onWbCycleThickness,
-            onCycleGrid = onWbCycleGrid,
-            onCommitStroke = onWbCommitStroke,
-            onUndo = onWbUndo,
-            onRedo = onWbRedo,
-            onClear = onWbClear,
-            onZoomPan = onWbZoomPan,
-            onResetZoom = onWbResetZoom,
-            onCommitText = onWbCommitText,
-            onCommitPhoto = onWbCommitPhoto,
-            onEmitLaser = onWbEmitLaser,
-            onSnapShape = onWbSnapShape,
-            onRecognizeInk = onWbRecognizeInk
-        )
-    }
 }
 
 @Composable
@@ -1010,51 +980,77 @@ private fun RoomsLobbyContent(
             }
         }
 
-        // Offline Subject Notebooks & Pro Whiteboard Studio
+        // Hero Launch Card: Offline Subject Notebooks & Rough-Work Pad
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .tactilePressResistance()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SlateSurface)
-                    .border(1.dp, EmeraldFocus.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                EmeraldDim.copy(alpha = 0.35f),
+                                IndigoDim.copy(alpha = 0.45f)
+                            )
+                        )
+                    )
+                    .border(1.2.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
                     .clickable(onClick = onOpenNotebook)
-                    .padding(14.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MenuBook,
-                        contentDescription = null,
-                        tint = EmeraldFocus,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(EmeraldFocus.copy(alpha = 0.18f))
+                            .border(1.dp, EmeraldFocus.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MenuBook,
+                            contentDescription = null,
+                            tint = EmeraldFocus,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Subject Notebooks & Pro Whiteboard",
+                            text = "Subject Notebooks & Rough-Work Pad",
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Offline .json.gz slide decks • ${uiState.selectedFolder} • ML Kit Ink",
+                            text = "Offline .json.gz slide decks • ${uiState.selectedFolder} • + Photo • ML Kit Ink",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
                     }
                 }
-                Text(
-                    text = "Open",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = EmeraldFocus,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(EmeraldFocus.copy(alpha = 0.2f))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Open",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = EmeraldFocus,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
 
@@ -2752,7 +2748,7 @@ private suspend fun exportWhiteboardPngToGallery(
 }
 
 @Composable
-private fun FullScreenNotebookDialog(
+internal fun FullScreenNotebookDialog(
     uiState: RoomsUiState,
     wbState: DualWhiteboardState,
     onDismiss: () -> Unit,

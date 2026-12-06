@@ -35,11 +35,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.PhonelinkLock
@@ -131,6 +133,7 @@ fun FocusHomeScreen(
     onOpenStore: () -> Unit = {},
     onLogQuestionLap: () -> Unit = {},
     onFlagMistake: (String) -> Unit = {},
+    onOpenNotebook: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -163,6 +166,85 @@ fun FocusHomeScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Hero Launch Card: Subject Notebooks & Rough-Work Pad (1-tap FullScreenNotebookDialog)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+                .tactilePressResistance()
+                .clip(RoundedCornerShape(18.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            EmeraldDim.copy(alpha = 0.35f),
+                            IndigoDim.copy(alpha = 0.45f)
+                        )
+                    )
+                )
+                .border(1.2.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                .clickable(onClick = onOpenNotebook)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(EmeraldFocus.copy(alpha = 0.18f))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MenuBook,
+                        contentDescription = null,
+                        tint = EmeraldFocus,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Subject Notebooks & Rough-Work Pad",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Slide decks • + Photo • 0.5x–4.0x Zoom • ML Kit Ink",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(EmeraldFocus.copy(alpha = 0.2f))
+                    .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Open",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = EmeraldFocus,
+                    fontWeight = FontWeight.Bold
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ArrowForward,
+                    contentDescription = "Open Subject Notebooks",
+                    tint = EmeraldFocus,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+
         // Mode Pills
         Row(
             modifier = Modifier

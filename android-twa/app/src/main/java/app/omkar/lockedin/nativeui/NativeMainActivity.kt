@@ -65,6 +65,7 @@ import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
 import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
+import app.omkar.lockedin.nativeui.ui.rooms.FullScreenNotebookDialog
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsScreen
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
 import app.omkar.lockedin.nativeui.ui.store.StudyStoreSheet
@@ -163,6 +164,7 @@ class NativeMainActivity : ComponentActivity() {
                                 },
                                 onCoinsClick = { showStoreSheet = true },
                                 onLeaderboardClick = { showLeaderboardSheet = true },
+                                onAccountBackupClick = { showOnboardingAuth = true },
                                 onSettingsClick = { showSettings = true },
                                 isSoundscapePlaying = soundscapeState.isPlaying,
                                 onSoundscapesClick = { showSoundscapesSheet = true }
@@ -247,7 +249,8 @@ class NativeMainActivity : ComponentActivity() {
                                     },
                                     onOpenStore = { showStoreSheet = true },
                                     onLogQuestionLap = focusViewModel::logQuestionLap,
-                                    onFlagMistake = focusViewModel::flagSessionMistake
+                                    onFlagMistake = focusViewModel::flagSessionMistake,
+                                    onOpenNotebook = roomsViewModel::openNotebookMode
                                 )
                                 }
                                 LockedInDestination.Usage -> {
@@ -429,6 +432,36 @@ class NativeMainActivity : ComponentActivity() {
                                 Toast.makeText(this@NativeMainActivity, msg, Toast.LENGTH_SHORT).show()
                                 roomsViewModel.refreshIdentity()
                             }
+                        )
+                    }
+
+                    val globalRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                    if (globalRoomsState.isNotebookOpen) {
+                        val globalWbState by roomsViewModel.whiteboardState.collectAsStateWithLifecycle()
+                        FullScreenNotebookDialog(
+                            uiState = globalRoomsState,
+                            wbState = globalWbState,
+                            onDismiss = roomsViewModel::closeNotebookMode,
+                            onSelectFolder = roomsViewModel::selectNoteFolder,
+                            onCreateFolder = roomsViewModel::createNoteFolder,
+                            onPrevPage = roomsViewModel::prevNotePage,
+                            onNextPage = roomsViewModel::nextNotePage,
+                            onAddPage = roomsViewModel::addNotePage,
+                            onSelectTool = roomsViewModel::setWhiteboardTool,
+                            onSelectColor = roomsViewModel::setWhiteboardColor,
+                            onCycleThickness = roomsViewModel::cycleWhiteboardThickness,
+                            onCycleGrid = roomsViewModel::cycleWhiteboardGrid,
+                            onCommitStroke = roomsViewModel::commitWhiteboardStroke,
+                            onUndo = roomsViewModel::undoWhiteboardStroke,
+                            onRedo = roomsViewModel::redoWhiteboardStroke,
+                            onClear = roomsViewModel::clearActiveWhiteboard,
+                            onZoomPan = roomsViewModel::setWhiteboardZoomPan,
+                            onResetZoom = roomsViewModel::resetWhiteboardZoomPan,
+                            onCommitText = roomsViewModel::commitTextNote,
+                            onCommitPhoto = roomsViewModel::commitPhotoAttachment,
+                            onEmitLaser = roomsViewModel::emitLaserPointer,
+                            onSnapShape = roomsViewModel::snapLastStrokeGeometry,
+                            onRecognizeInk = roomsViewModel::recognizeInkToText
                         )
                     }
 

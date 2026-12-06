@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class StreamingApkUpdater {
     public static final String RELEASES_LATEST_URL =
             "https://api.github.com/repos/Omkar5144S/locked-in-study/releases/latest";
+    public static final String RELEASES_LIST_URL =
+            "https://api.github.com/repos/Omkar5144S/locked-in-study/releases?per_page=5";
 
     public static final class ReleaseInfo {
         public final String tagName;
@@ -64,9 +66,9 @@ public final class StreamingApkUpdater {
     public static String getInstalledVersionName(Context context) {
         try {
             PackageInfo pi = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "1.6.6.0";
+            return pi.versionName != null ? pi.versionName : "1.6.6.1";
         } catch (Exception e) {
-            return "1.6.6.0";
+            return "1.6.6.1";
         }
     }
 
@@ -98,7 +100,7 @@ public final class StreamingApkUpdater {
         EXECUTOR.execute(() -> {
             HttpURLConnection conn = null;
             try {
-                URL url = new URL(RELEASES_LATEST_URL);
+                URL url = new URL(RELEASES_LIST_URL);
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(10000);
@@ -118,23 +120,34 @@ public final class StreamingApkUpdater {
                     while ((line = reader.readLine()) != null) body.append(line);
                 }
 
-                JSONObject json = new JSONObject(body.toString());
-                String tag = json.optString("tag_name", "").trim();
-                String version = tag.replaceFirst("^[vV]", "");
-                String notes = json.optString("body", "").trim();
-                if (notes.length() > 500) notes = notes.substring(0, 500).trim() + "…";
-
+                JSONArray releases = new JSONArray(body.toString());
+                String tag = "";
+                String version = "";
+                String notes = "";
                 String apkUrl = "";
-                JSONArray assets = json.optJSONArray("assets");
-                if (assets != null) {
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.optJSONObject(i);
-                        if (asset == null) continue;
-                        String name = asset.optString("name", "");
-                        if (name.toLowerCase(Locale.US).endsWith(".apk")) {
-                            apkUrl = asset.optString("browser_download_url", "");
-                            break;
+                for (int r = 0; r < releases.length(); r++) {
+                    JSONObject rel = releases.optJSONObject(r);
+                    if (rel == null || rel.optBoolean("draft", false)) continue;
+                    String candidateApk = "";
+                    JSONArray assets = rel.optJSONArray("assets");
+                    if (assets != null) {
+                        for (int i = 0; i < assets.length(); i++) {
+                            JSONObject asset = assets.optJSONObject(i);
+                            if (asset == null) continue;
+                            String name = asset.optString("name", "");
+                            if (name.toLowerCase(Locale.US).endsWith(".apk")) {
+                                candidateApk = asset.optString("browser_download_url", "");
+                                break;
+                            }
                         }
+                    }
+                    if (!candidateApk.isEmpty()) {
+                        tag = rel.optString("tag_name", "").trim();
+                        version = tag.replaceFirst("^[vV]", "");
+                        notes = rel.optString("body", "").trim();
+                        if (notes.length() > 500) notes = notes.substring(0, 500).trim() + "…";
+                        apkUrl = candidateApk;
+                        break;
                     }
                 }
 
