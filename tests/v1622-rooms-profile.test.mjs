@@ -28,7 +28,7 @@ test('v1.6.5.3 Native Co-Study Rooms & FirebaseRoomsRepository invariants', () =
   assert.match(screen, /Join by Room Code/);
   assert.match(screen, /Public Study Rooms/);
   assert.match(screen, /CreateRoomDialog/);
-  assert.match(screen, /ROOM CODE \(TAP TO COPY\)/);
+  assert.match(screen, /Copy room code/);
   assert.match(screen, /Participants \(/);
   assert.match(screen, /Room Chat/);
 });

@@ -32,7 +32,13 @@ internal object RoomSessionLogic {
     }
     fun isVideoStalled(receivedFrames: Long, decodedFrames: Long): Boolean = receivedFrames > 0 && decodedFrames <= 0
     fun roster(participants: List<RoomParticipant>, self: RoomParticipant): List<RoomParticipant> {
-        val remote = participants.filterNot { it.peerId == self.peerId }
+        val seenPeerIds = LinkedHashSet<String>().apply {
+            if (self.peerId.isNotBlank()) add(self.peerId)
+        }
+        val remote = participants.filter { peer ->
+            val peerKey = peer.peerId.trim()
+            peerKey.isNotBlank() && peerKey != self.peerId && seenPeerIds.add(peerKey)
+        }
         return listOf(self.copy(isSelf = true)) + remote
     }
 

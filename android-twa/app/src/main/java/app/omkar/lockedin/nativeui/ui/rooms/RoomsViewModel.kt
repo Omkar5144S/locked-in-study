@@ -446,7 +446,21 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setWhiteboardColor(colorArgb: Long) {
-        _whiteboardState.update { it.copy(selectedColorArgb = colorArgb, tool = WhiteboardTool.PEN) }
+        _whiteboardState.update { state ->
+            val nextTool = if (state.tool == WhiteboardTool.ERASER) WhiteboardTool.PEN else state.tool
+            state.copy(selectedColorArgb = colorArgb, tool = nextTool)
+        }
+    }
+
+    fun cycleWhiteboardGrid() {
+        _whiteboardState.update { state ->
+            val next = when (state.gridMode) {
+                WhiteboardGridMode.NONE -> WhiteboardGridMode.DOTS
+                WhiteboardGridMode.DOTS -> WhiteboardGridMode.SQUARE
+                WhiteboardGridMode.SQUARE -> WhiteboardGridMode.NONE
+            }
+            state.copy(gridMode = next)
+        }
     }
 
     fun cycleWhiteboardThickness() {
@@ -478,13 +492,19 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
         val isEraser = wb.tool == WhiteboardTool.ERASER
         val thickness = if (isEraser) (wb.strokeThickness * 3.5f).coerceAtLeast(12f) else wb.strokeThickness
+        val shape = when (wb.tool) {
+            WhiteboardTool.LINE -> "line"
+            WhiteboardTool.ARROW -> "arrow"
+            else -> "freehand"
+        }
         val stroke = WhiteboardModel.newStroke(
             colorArgb = if (isEraser) 0xFF101722L else wb.selectedColorArgb,
             thickness = thickness,
             points = points,
             isEraser = isEraser,
             authorUid = uid,
-            epoch = wb.clearEpoch
+            epoch = wb.clearEpoch,
+            shape = shape
         )
         val modeAtCommit = wb.mode
         _whiteboardState.update { WhiteboardModel.addStroke(it, stroke, modeAtCommit) }

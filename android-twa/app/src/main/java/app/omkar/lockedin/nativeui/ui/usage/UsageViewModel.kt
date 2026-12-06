@@ -234,9 +234,11 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // Skip obscure system packages with 0 usage unless they are in launcher or blocked
+            // Filter out raw unlabelled system packages / background services without launch intents
             val inLauncher = resolved.any { it.activityInfo?.packageName == pkg }
-            if (mins <= 0 && !inLauncher && !isBlocked) continue
+            val hasLaunchIntent = inLauncher || pm.getLaunchIntentForPackage(pkg) != null
+            if (!hasLaunchIntent && !isBlocked) continue
+            if (appName == pkg && !inLauncher && !isBlocked) continue
 
             val icon = getOrLoadIcon(pm, pkg)
             items.add(

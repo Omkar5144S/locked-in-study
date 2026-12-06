@@ -15,7 +15,8 @@ data class SharedStroke(
     val isEraser: Boolean = false,
     val authorUid: String = "",
     val epoch: Int = 0,
-    val createdAtMs: Long = 0L
+    val createdAtMs: Long = 0L,
+    val shape: String = "freehand"
 ) {
     init { require(id.isNotBlank() && thickness > 0f) }
 }
@@ -25,11 +26,18 @@ enum class WhiteboardMode(val label: String) {
     SHARED("Shared Room Board")
 }
 
-enum class WhiteboardTool { PEN, ERASER }
+enum class WhiteboardTool { PEN, LINE, ARROW, ERASER }
+
+enum class WhiteboardGridMode(val label: String) {
+    NONE("Grid Off"),
+    DOTS("Dot Grid"),
+    SQUARE("Graph Grid")
+}
 
 data class DualWhiteboardState(
     val mode: WhiteboardMode = WhiteboardMode.PERSONAL,
     val tool: WhiteboardTool = WhiteboardTool.PEN,
+    val gridMode: WhiteboardGridMode = WhiteboardGridMode.NONE,
     val selectedColorArgb: Long = 0xFFFFFFFF,
     val strokeThickness: Float = 4f,
     val personalStrokes: List<SharedStroke> = emptyList(),
@@ -57,16 +65,24 @@ object WhiteboardModel {
         points: List<NormalizedPoint>,
         isEraser: Boolean = false,
         authorUid: String = "",
-        epoch: Int = 0
+        epoch: Int = 0,
+        shape: String = "freehand"
     ) = SharedStroke(
         id = UUID.randomUUID().toString(),
         colorArgb = colorArgb,
         thickness = thickness.coerceAtLeast(0.5f),
-        points = decimatePoints(points),
+        points = if (shape == "line" || shape == "arrow") {
+            listOfNotNull(points.firstOrNull(), points.lastOrNull()).distinct().let {
+                if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
+            }
+        } else {
+            decimatePoints(points)
+        },
         isEraser = isEraser,
         authorUid = authorUid,
         epoch = epoch,
-        createdAtMs = System.currentTimeMillis()
+        createdAtMs = System.currentTimeMillis(),
+        shape = shape
     )
 
     fun decimatePoints(points: List<NormalizedPoint>, minDist: Float = 0.004f): List<NormalizedPoint> {
@@ -197,7 +213,11 @@ object WhiteboardModel {
         return strokes.takeLast(300).joinToString(separator = "\n") { s ->
             val safeId = s.id.replace("|", "_").replace("\n", "").replace("\r", "")
             val eraserFlag = if (s.isEraser) "1" else "0"
-            "$safeId|${s.colorArgb}|${s.thickness}|$eraserFlag|${s.createdAtMs}|${encodePoints(s.points)}"
+            val shapeTag = when (s.shape) {
+                "line", "arrow" -> s.shape
+                else -> "freehand"
+            }
+            "$safeId|${s.colorArgb}|${s.thickness}|$eraserFlag|${s.createdAtMs}|$shapeTag|${encodePoints(s.points)}"
         }
     }
 
@@ -206,7 +226,7 @@ object WhiteboardModel {
         return buildList {
             for (line in raw.lineSequence()) {
                 if (line.isBlank()) continue
-                val parts = line.split('|', limit = 6)
+                val parts = line.split('|')
                 if (parts.size < 6) continue
                 val id = parts[0].trim()
                 if (id.isBlank()) continue
@@ -214,7 +234,10 @@ object WhiteboardModel {
                 val thickness = (parts[2].toFloatOrNull() ?: 4f).coerceAtLeast(0.5f)
                 val isEraser = parts[3] == "1" || parts[3].equals("true", ignoreCase = true)
                 val ts = parts[4].toLongOrNull() ?: 0L
-                val pts = decodePoints(parts[5])
+                val hasShapeField = parts.size >= 7 && parts[5] in setOf("freehand", "line", "arrow")
+                val shape = if (hasShapeField) parts[5] else "freehand"
+                val ptsRaw = if (hasShapeField) parts.drop(6).joinToString("|") else parts.drop(5).joinToString("|")
+                val pts = decodePoints(ptsRaw)
                 if (pts.isEmpty()) continue
                 add(
                     SharedStroke(
@@ -223,7 +246,8 @@ object WhiteboardModel {
                         thickness = thickness,
                         points = pts,
                         isEraser = isEraser,
-                        createdAtMs = ts
+                        createdAtMs = ts,
+                        shape = shape
                     )
                 )
             }

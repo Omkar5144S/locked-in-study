@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.audio
 
 import android.content.ComponentName
 import android.content.Context
+import android.media.MediaPlayer
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -27,6 +28,10 @@ object SoundscapeController {
     private const val KEY_ACTIVE_TRACK = "soundscape_active_track"
     private const val KEY_VOLUME = "soundscape_volume"
     private const val KEY_AUTO_STOP_TIMER = "soundscape_auto_stop_with_timer"
+    private const val KEY_PRIMARY_VOLUME = "soundscape_primary_volume"
+    private const val KEY_SECONDARY_TRACK = "soundscape_secondary_track"
+    private const val KEY_SECONDARY_ENABLED = "soundscape_secondary_enabled"
+    private const val KEY_SECONDARY_VOLUME = "soundscape_secondary_volume"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -38,6 +43,8 @@ object SoundscapeController {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private var pendingAction: ((MediaController) -> Unit)? = null
+    private var secondaryPlayer: MediaPlayer? = null
+    private var secondaryLoadedTrack: SoundscapeTrack? = null
 
     fun init(context: Context) {
         val ctx = context.applicationContext
@@ -49,12 +56,22 @@ object SoundscapeController {
         val savedTrack = SoundscapeTrack.fromId(prefs.getString(KEY_ACTIVE_TRACK, null))
         val savedVolume = prefs.getFloat(KEY_VOLUME, 0.75f).coerceIn(0f, 1f)
         val savedAutoStop = prefs.getBoolean(KEY_AUTO_STOP_TIMER, false)
+        val savedPrimaryVol = prefs.getFloat(KEY_PRIMARY_VOLUME, 0.85f).coerceIn(0f, 1f)
+        val savedSecondaryTrack = SoundscapeTrack.fromId(
+            prefs.getString(KEY_SECONDARY_TRACK, SoundscapeTrack.MONSOON_RAIN.id)
+        )
+        val savedSecondaryEnabled = prefs.getBoolean(KEY_SECONDARY_ENABLED, false)
+        val savedSecondaryVol = prefs.getFloat(KEY_SECONDARY_VOLUME, 0.45f).coerceIn(0f, 1f)
 
         _state.value = SoundscapeState(
             activeTrack = savedTrack,
             isPlaying = false,
             volume = savedVolume,
-            autoStopWithTimer = savedAutoStop
+            autoStopWithTimer = savedAutoStop,
+            primaryVolume = savedPrimaryVol,
+            secondaryTrack = savedSecondaryTrack,
+            secondaryEnabled = savedSecondaryEnabled,
+            secondaryVolume = savedSecondaryVol
         )
 
         // Pre-generate offline WAV loops in background so playback starts instantaneously
@@ -73,9 +90,10 @@ object SoundscapeController {
             if (controller.currentMediaItemIndex != targetIdx) {
                 controller.seekToDefaultPosition(targetIdx)
             }
-            controller.volume = _state.value.volume
+            controller.volume = effectivePrimaryVolume()
             controller.play()
         }
+        syncSecondaryLayer(context, shouldPlay = true)
     }
 
     fun togglePlayPause(context: Context) {
@@ -96,6 +114,7 @@ object SoundscapeController {
             pendingAction = null
             _state.update { it.copy(isPlaying = false) }
         }
+        syncSecondaryLayer(context, shouldPlay = false)
     }
 
     fun nextTrack(context: Context) {
@@ -114,7 +133,104 @@ object SoundscapeController {
             .putFloat(KEY_VOLUME, clamped)
             .apply()
         _state.update { it.copy(volume = clamped) }
-        mediaController?.volume = clamped
+        mediaController?.volume = effectivePrimaryVolume()
+        updateSecondaryVolume()
+    }
+
+    fun setPrimaryVolume(context: Context, volume: Float) {
+        init(context)
+        val clamped = volume.coerceIn(0f, 1f)
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_PRIMARY_VOLUME, clamped)
+            .apply()
+        _state.update { it.copy(primaryVolume = clamped) }
+        mediaController?.volume = effectivePrimaryVolume()
+    }
+
+    fun setSecondaryEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SECONDARY_ENABLED, enabled)
+            .apply()
+        _state.update { it.copy(secondaryEnabled = enabled) }
+        syncSecondaryLayer(context, shouldPlay = _state.value.isPlaying)
+    }
+
+    fun setSecondaryTrack(context: Context, track: SoundscapeTrack) {
+        init(context)
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SECONDARY_TRACK, track.id)
+            .apply()
+        _state.update { it.copy(secondaryTrack = track, secondaryEnabled = true) }
+        syncSecondaryLayer(context, shouldPlay = _state.value.isPlaying)
+    }
+
+    fun setSecondaryVolume(context: Context, volume: Float) {
+        init(context)
+        val clamped = volume.coerceIn(0f, 1f)
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_SECONDARY_VOLUME, clamped)
+            .apply()
+        _state.update { it.copy(secondaryVolume = clamped) }
+        updateSecondaryVolume()
+    }
+
+    private fun effectivePrimaryVolume(): Float =
+        (_state.value.volume * _state.value.primaryVolume).coerceIn(0f, 1f)
+
+    private fun effectiveSecondaryVolume(): Float =
+        (_state.value.volume * _state.value.secondaryVolume).coerceIn(0f, 1f)
+
+    private fun updateSecondaryVolume() {
+        val vol = effectiveSecondaryVolume()
+        runCatching { secondaryPlayer?.setVolume(vol, vol) }
+    }
+
+    private fun syncSecondaryLayer(context: Context, shouldPlay: Boolean) {
+        val st = _state.value
+        if (!st.secondaryEnabled || !shouldPlay) {
+            runCatching {
+                if (secondaryPlayer?.isPlaying == true) secondaryPlayer?.pause()
+            }
+            return
+        }
+        val ctx = context.applicationContext
+        val targetTrack = st.secondaryTrack
+        scope.launch(Dispatchers.IO) {
+            val file = SoundscapePcmGenerator.ensureTrackFile(ctx, targetTrack)
+            scope.launch(Dispatchers.Main.immediate) {
+                val latest = _state.value
+                if (!latest.secondaryEnabled || !latest.isPlaying) return@launch
+                if (secondaryPlayer == null || secondaryLoadedTrack != targetTrack) {
+                    runCatching { secondaryPlayer?.release() }
+                    secondaryPlayer = runCatching {
+                        MediaPlayer().apply {
+                            setDataSource(file.absolutePath)
+                            isLooping = true
+                            prepare()
+                            val vol = effectiveSecondaryVolume()
+                            setVolume(vol, vol)
+                            start()
+                        }
+                    }.getOrNull()
+                    secondaryLoadedTrack = targetTrack
+                } else {
+                    val vol = effectiveSecondaryVolume()
+                    runCatching {
+                        secondaryPlayer?.setVolume(vol, vol)
+                        if (secondaryPlayer?.isPlaying != true) secondaryPlayer?.start()
+                    }
+                }
+            }
+        }
     }
 
     fun setAutoStopWithTimer(context: Context, enabled: Boolean) {
@@ -187,6 +303,7 @@ object SoundscapeController {
         controller.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.update { it.copy(isPlaying = isPlaying) }
+                appContext?.let { syncSecondaryLayer(it, shouldPlay = isPlaying) }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

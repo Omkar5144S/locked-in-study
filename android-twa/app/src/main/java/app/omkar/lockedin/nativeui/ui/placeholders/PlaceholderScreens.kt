@@ -13,6 +13,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -112,6 +114,7 @@ fun NativeSettingsSheet(
     strictModeEnabled: Boolean = false,
     onToggleStrictMode: (Boolean) -> Unit = {},
     onOpenStore: () -> Unit = {},
+    onOpenProfileSheet: () -> Unit = {},
     onProfileSaved: () -> Unit = {},
     onOpenSetupGuide: () -> Unit,
     onCheckUpdates: () -> Unit,
@@ -197,11 +200,11 @@ fun NativeSettingsSheet(
                     )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     TARGET_PRESETS.forEach { preset ->
                         val active = targetInput.equals(preset, ignoreCase = true)
@@ -213,11 +216,11 @@ fun NativeSettingsSheet(
                     }
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     AcademicStreams.getAllStreams(prefs).forEach { stream ->
                         FilterPill(
@@ -270,6 +273,14 @@ fun NativeSettingsSheet(
                 ) {
                     Text("Save Profile")
                 }
+
+                OutlinedButton(
+                    onClick = onOpenProfileSheet,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Open Profile & Custom Stream Card")
+                }
             }
 
             // 2. Appearance & Companion
@@ -279,11 +290,11 @@ fun NativeSettingsSheet(
                 icon = Icons.Rounded.Palette
             ) {
                 Text("Unlocked Themes", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     economyState.unlockedThemes.forEach { themeId ->
                         FilterPill(
@@ -295,11 +306,11 @@ fun NativeSettingsSheet(
                 }
 
                 Text("Unlocked Companions", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     economyState.unlockedPets.forEach { petId ->
                         FilterPill(
@@ -497,11 +508,11 @@ fun NativeSettingsSheet(
 
                 // Strict Per-Provider Model Presets ONLY
                 if (selectedProvider.suggestedModels.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         selectedProvider.suggestedModels.forEach { preset ->
                             FilterPill(

@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +64,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.audio.SoundscapeCategory
 import app.omkar.lockedin.nativeui.audio.SoundscapeState
 import app.omkar.lockedin.nativeui.audio.SoundscapeTrack
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
@@ -83,9 +89,14 @@ fun SoundscapesSheet(
     onTogglePlayPause: () -> Unit,
     onVolumeChange: (Float) -> Unit,
     onToggleAutoStopWithTimer: (Boolean) -> Unit,
+    onPrimaryVolumeChange: (Float) -> Unit = {},
+    onToggleSecondaryEnabled: (Boolean) -> Unit = {},
+    onSelectSecondaryTrack: (SoundscapeTrack) -> Unit = {},
+    onSecondaryVolumeChange: (Float) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedCategory by remember { mutableStateOf<SoundscapeCategory?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -142,7 +153,7 @@ fun SoundscapesSheet(
                             text = if (state.isPlaying) {
                                 "Playing • ${state.activeTrack.title}"
                             } else {
-                                "5 offline gapless loops • Ready"
+                                "${SoundscapeTrack.entries.size} offline gapless loops • Ready"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (state.isPlaying) EmeraldFocus else TextSecondary
@@ -170,22 +181,201 @@ fun SoundscapesSheet(
                 }
             }
 
-            // Track Cards
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SoundscapeTrack.entries.forEach { track ->
-                    val isSelected = state.activeTrack == track
-                    val isTrackPlaying = isSelected && state.isPlaying
-                    SoundscapeTrackCard(
-                        track = track,
-                        isSelected = isSelected,
-                        isPlaying = isTrackPlaying,
-                        onClick = {
-                            if (isTrackPlaying) {
-                                onTogglePlayPause()
-                            } else {
-                                onSelectTrack(track)
+            // Category Filter Chips (Noise, Nature, Ambient, Binaural)
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val allSelected = selectedCategory == null
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (allSelected) IndigoPrimary else SlateElevated)
+                        .border(1.dp, if (allSelected) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                        .clickable { selectedCategory = null }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "All (${SoundscapeTrack.entries.size})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (allSelected) TextPrimary else TextSecondary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                SoundscapeCategory.entries.forEach { cat ->
+                    val active = selectedCategory == cat
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (active) IndigoPrimary else SlateElevated)
+                            .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                            .clickable { selectedCategory = cat }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = cat.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) TextPrimary else TextSecondary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            // Grouped Track Cards
+            val visibleCategories = selectedCategory?.let { listOf(it) } ?: SoundscapeCategory.entries
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                visibleCategories.forEach { category ->
+                    val tracksInCat = SoundscapeTrack.entries.filter { it.category == category }
+                    if (tracksInCat.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = category.label.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = TextMuted
+                            )
+                            tracksInCat.forEach { track ->
+                                val isSelected = state.activeTrack == track
+                                val isTrackPlaying = isSelected && state.isPlaying
+                                SoundscapeTrackCard(
+                                    track = track,
+                                    isSelected = isSelected,
+                                    isPlaying = isTrackPlaying,
+                                    onClick = {
+                                        if (isTrackPlaying) {
+                                            onTogglePlayPause()
+                                        } else {
+                                            onSelectTrack(track)
+                                        }
+                                    }
+                                )
                             }
                         }
+                    }
+                }
+            }
+
+            // Dual-Layer Mixer Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(SlateElevated)
+                    .border(
+                        1.dp,
+                        if (state.secondaryEnabled) IndigoBright.copy(alpha = 0.5f) else SlateBorder,
+                        RoundedCornerShape(18.dp)
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Dual-Layer Mixer",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = if (state.secondaryEnabled) {
+                                "Blending ${state.activeTrack.title} + ${state.secondaryTrack.title}"
+                            } else {
+                                "Layer a second ambient sound under your primary track"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Switch(
+                        checked = state.secondaryEnabled,
+                        onCheckedChange = onToggleSecondaryEnabled,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = TextPrimary,
+                            checkedTrackColor = IndigoPrimary,
+                            uncheckedThumbColor = TextSecondary,
+                            uncheckedTrackColor = SlateSurface,
+                            uncheckedBorderColor = SlateBorder
+                        )
+                    )
+                }
+
+                // Primary layer level
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Primary: ${state.activeTrack.title}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text("${(state.primaryVolume * 100f).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                }
+                Slider(
+                    value = state.primaryVolume,
+                    onValueChange = onPrimaryVolumeChange,
+                    valueRange = 0f..1f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = IndigoBright,
+                        activeTrackColor = IndigoPrimary,
+                        inactiveTrackColor = SlateBorder
+                    )
+                )
+
+                if (state.secondaryEnabled) {
+                    Text(
+                        text = "Secondary Layer",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SoundscapeTrack.entries.filter { it != state.activeTrack }.forEach { candidate ->
+                            val active = state.secondaryTrack == candidate
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (active) EmeraldDim.copy(alpha = 0.6f) else SlateSurface)
+                                    .border(1.dp, if (active) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
+                                    .clickable { onSelectSecondaryTrack(candidate) }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = candidate.title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (active) TextPrimary else TextSecondary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Layer: ${state.secondaryTrack.title}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text("${(state.secondaryVolume * 100f).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
+                    }
+                    Slider(
+                        value = state.secondaryVolume,
+                        onValueChange = onSecondaryVolumeChange,
+                        valueRange = 0f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = EmeraldFocus,
+                            activeTrackColor = EmeraldFocus,
+                            inactiveTrackColor = SlateBorder
+                        )
                     )
                 }
             }
@@ -447,17 +637,26 @@ fun EqualizerPulse(
 }
 
 private fun trackIcon(track: SoundscapeTrack): ImageVector = when (track) {
-    SoundscapeTrack.DEEP_BROWN_NOISE -> Icons.Rounded.GraphicEq
-    SoundscapeTrack.MONSOON_RAIN -> Icons.Rounded.WaterDrop
-    SoundscapeTrack.LOFI_STUDY_WARMTH -> Icons.Rounded.MusicNote
+    SoundscapeTrack.DEEP_BROWN_NOISE,
+    SoundscapeTrack.PINK_NOISE,
+    SoundscapeTrack.WHITE_NOISE -> Icons.Rounded.GraphicEq
+    SoundscapeTrack.MONSOON_RAIN,
+    SoundscapeTrack.DISTANT_THUNDER,
+    SoundscapeTrack.FOREST_WIND,
+    SoundscapeTrack.OCEAN_WAVES,
+    SoundscapeTrack.NIGHT_CRICKETS -> Icons.Rounded.WaterDrop
     SoundscapeTrack.CRACKLING_FIREPLACE -> Icons.Rounded.LocalFireDepartment
+    SoundscapeTrack.LOFI_STUDY_WARMTH,
+    SoundscapeTrack.DEEP_SPACE_DRONE,
+    SoundscapeTrack.LIBRARY_AMBIENCE,
+    SoundscapeTrack.TIBETAN_SINGING_BOWL,
+    SoundscapeTrack.COFFEE_SHOP_MURMUR -> Icons.Rounded.MusicNote
     SoundscapeTrack.GAMMA_40HZ_BINAURAL -> Icons.Rounded.Psychology
 }
 
-private fun trackAccentColor(track: SoundscapeTrack): Color = when (track) {
-    SoundscapeTrack.DEEP_BROWN_NOISE -> IndigoBright
-    SoundscapeTrack.MONSOON_RAIN -> Color(0xFF38BDF8)
-    SoundscapeTrack.LOFI_STUDY_WARMTH -> Color(0xFFA78BFA)
-    SoundscapeTrack.CRACKLING_FIREPLACE -> AmberStreak
-    SoundscapeTrack.GAMMA_40HZ_BINAURAL -> EmeraldFocus
+private fun trackAccentColor(track: SoundscapeTrack): Color = when (track.category) {
+    SoundscapeCategory.NOISE -> IndigoBright
+    SoundscapeCategory.NATURE -> if (track == SoundscapeTrack.CRACKLING_FIREPLACE) AmberStreak else Color(0xFF38BDF8)
+    SoundscapeCategory.AMBIENT -> Color(0xFFA78BFA)
+    SoundscapeCategory.BINAURAL -> EmeraldFocus
 }

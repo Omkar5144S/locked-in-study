@@ -33,7 +33,7 @@ object AcademicStreams {
             "Organic Chem",
             "Inorganic Chem",
             "Maths",
-            "Biology"
+            "IP / Coding"
         ),
         targetPresets = listOf(
             "Class 11 • JEE 2027",

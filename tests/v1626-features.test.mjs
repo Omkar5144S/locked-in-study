@@ -86,7 +86,7 @@ test('v1.6.5.3 UsageScreen excludes system launcher and Settings has all 6 secti
   assert.match(usageVm, /ACTION_MAIN.*CATEGORY_HOME/);
   assert.match(usageVm, /isSystemLauncherPackage/);
   assert.match(usageScreen, /StatusChip\(label = "SYSTEM"/);
-  assert.match(usageScreen, /bottom = 96\.dp/);
+  assert.match(usageScreen, /bottom = 148\.dp/);
 
   for (const section of [
     'Profile & Academic Stream',

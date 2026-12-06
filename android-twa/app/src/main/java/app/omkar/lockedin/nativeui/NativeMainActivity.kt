@@ -297,6 +297,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onWbSelectTool = roomsViewModel::setWhiteboardTool,
                                     onWbSelectColor = roomsViewModel::setWhiteboardColor,
                                     onWbCycleThickness = roomsViewModel::cycleWhiteboardThickness,
+                                    onWbCycleGrid = roomsViewModel::cycleWhiteboardGrid,
                                     onWbCommitStroke = roomsViewModel::commitWhiteboardStroke,
                                     onWbUndo = roomsViewModel::undoWhiteboardStroke,
                                     onWbClear = roomsViewModel::clearActiveWhiteboard,
@@ -372,6 +373,18 @@ class NativeMainActivity : ComponentActivity() {
                             onToggleAutoStopWithTimer = { enabled ->
                                 SoundscapeController.setAutoStopWithTimer(this@NativeMainActivity, enabled)
                             },
+                            onPrimaryVolumeChange = { vol ->
+                                SoundscapeController.setPrimaryVolume(this@NativeMainActivity, vol)
+                            },
+                            onToggleSecondaryEnabled = { enabled ->
+                                SoundscapeController.setSecondaryEnabled(this@NativeMainActivity, enabled)
+                            },
+                            onSelectSecondaryTrack = { track ->
+                                SoundscapeController.setSecondaryTrack(this@NativeMainActivity, track)
+                            },
+                            onSecondaryVolumeChange = { vol ->
+                                SoundscapeController.setSecondaryVolume(this@NativeMainActivity, vol)
+                            },
                             onDismiss = { showSoundscapesSheet = false }
                         )
                     }
@@ -400,10 +413,17 @@ class NativeMainActivity : ComponentActivity() {
                                 showSettings = false
                                 showStoreSheet = true
                             },
+                            onOpenProfileSheet = {
+                                showSettings = false
+                                showProfileSheet = true
+                            },
                             onProfileSaved = {
+                                profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
+                                profileTarget = prefs.getString(FocusViewModel.KEY_STUDENT_TARGET, "JEE 2027") ?: "JEE 2027"
                                 focusViewModel.refreshFromPrefs()
                                 roomsViewModel.refreshIdentity()
                                 aiDoubtViewModel.refreshConfigAndStream()
+                                calendarViewModel.refresh()
                             },
                             onOpenSetupGuide = {
                                 showSettings = false

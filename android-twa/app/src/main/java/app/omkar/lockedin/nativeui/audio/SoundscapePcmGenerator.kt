@@ -46,9 +46,19 @@ object SoundscapePcmGenerator {
         val totalSamples = track.durationSeconds * SAMPLE_RATE
         val (left, right) = when (track) {
             SoundscapeTrack.DEEP_BROWN_NOISE -> generateBrownNoise(totalSamples)
+            SoundscapeTrack.PINK_NOISE -> generatePinkNoise(totalSamples)
+            SoundscapeTrack.WHITE_NOISE -> generateWhiteNoise(totalSamples)
             SoundscapeTrack.MONSOON_RAIN -> generateMonsoonRain(totalSamples)
-            SoundscapeTrack.LOFI_STUDY_WARMTH -> generateLofiWarmth(totalSamples)
+            SoundscapeTrack.DISTANT_THUNDER -> generateDistantThunder(totalSamples)
             SoundscapeTrack.CRACKLING_FIREPLACE -> generateFireplace(totalSamples)
+            SoundscapeTrack.FOREST_WIND -> generateForestWind(totalSamples)
+            SoundscapeTrack.OCEAN_WAVES -> generateOceanWaves(totalSamples)
+            SoundscapeTrack.NIGHT_CRICKETS -> generateNightCrickets(totalSamples)
+            SoundscapeTrack.LOFI_STUDY_WARMTH -> generateLofiWarmth(totalSamples)
+            SoundscapeTrack.DEEP_SPACE_DRONE -> generateDeepSpaceDrone(totalSamples)
+            SoundscapeTrack.LIBRARY_AMBIENCE -> generateLibraryAmbience(totalSamples)
+            SoundscapeTrack.TIBETAN_SINGING_BOWL -> generateSingingBowl(totalSamples)
+            SoundscapeTrack.COFFEE_SHOP_MURMUR -> generateCoffeeShop(totalSamples)
             SoundscapeTrack.GAMMA_40HZ_BINAURAL -> generateGamma40Hz(totalSamples)
         }
         writeStereoWav(tmp, left, right, totalSamples)
@@ -269,6 +279,219 @@ object SoundscapePcmGenerator {
             left[i] = (carrierL + warmSub).toFloat()
             right[i] = (carrierR + warmSub).toFloat()
         }
+        return left to right
+    }
+
+    private fun generatePinkNoise(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        val rng = Random(404)
+        var b0L = 0.0; var b1L = 0.0; var b2L = 0.0
+        var b0R = 0.0; var b1R = 0.0; var b2R = 0.0
+        for (i in 0 until len) {
+            val wL = rng.nextDouble(-1.0, 1.0)
+            val wR = rng.nextDouble(-1.0, 1.0)
+            b0L = 0.997 * b0L + wL * 0.029
+            b1L = 0.985 * b1L + wL * 0.032
+            b2L = 0.950 * b2L + wL * 0.048
+            b0R = 0.997 * b0R + wR * 0.029
+            b1R = 0.985 * b1R + wR * 0.032
+            b2R = 0.950 * b2R + wR * 0.048
+            left[i] = ((b0L + b1L + b2L + wL * 0.08) * 0.45).toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = ((b0R + b1R + b2R + wR * 0.08) * 0.45).toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
+        return left to right
+    }
+
+    private fun generateWhiteNoise(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        val rng = Random(505)
+        var lpL = 0.0
+        var lpR = 0.0
+        for (i in 0 until len) {
+            val wL = rng.nextDouble(-1.0, 1.0)
+            val wR = rng.nextDouble(-1.0, 1.0)
+            lpL += 0.45 * (wL - lpL)
+            lpR += 0.45 * (wR - lpR)
+            left[i] = (lpL * 0.28).toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = (lpR * 0.28).toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
+        return left to right
+    }
+
+    private fun generateDistantThunder(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        val rng = Random(606)
+        var brown = 0.0
+        var lp = 0.0
+        var rollEnv = 0.25
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE.toDouble()
+            val w = rng.nextDouble(-1.0, 1.0)
+            brown = (brown + 0.02 * w) / 1.02
+            lp += 0.025 * (brown - lp)
+            if (i % (SAMPLE_RATE * 3) == 0) rollEnv = 0.9
+            rollEnv = (rollEnv * 0.99992).coerceAtLeast(0.22)
+            val sub = sin(2.0 * PI * 42.0 * t) * 0.08 * rollEnv
+            val sample = (lp * 2.2 * rollEnv + sub).toFloat().coerceIn(-0.95f, 0.95f)
+            left[i] = sample
+            right[i] = (sample * 0.94f + (lp * 0.1f).toFloat()).coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
+        return left to right
+    }
+
+    private fun generateForestWind(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        val rng = Random(707)
+        var lpL = 0.0
+        var lpR = 0.0
+        var chirpEnv = 0.0
+        var chirpPhase = 0.0
+        var chirpFreq = 2600.0
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE.toDouble()
+            val swell = 0.45 + 0.35 * sin(2.0 * PI * 0.25 * t)
+            lpL += (0.04 + 0.05 * swell) * (rng.nextDouble(-1.0, 1.0) - lpL)
+            lpR += (0.04 + 0.05 * swell) * (rng.nextDouble(-1.0, 1.0) - lpR)
+            if (rng.nextInt(32000) == 0) {
+                chirpEnv = 0.18
+                chirpFreq = 2200.0 + rng.nextDouble(0.0, 900.0)
+            }
+            chirpPhase += 2.0 * PI * chirpFreq / SAMPLE_RATE
+            val chirp = sin(chirpPhase) * chirpEnv
+            chirpEnv *= 0.9985
+            left[i] = (lpL * 0.75 * swell + chirp * 0.4).toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = (lpR * 0.75 * swell + chirp * 0.6).toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
+        return left to right
+    }
+
+    private fun generateOceanWaves(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        val rng = Random(808)
+        var lpL = 0.0
+        var lpR = 0.0
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE.toDouble()
+            val waveL = 0.35 + 0.65 * (0.5 + 0.5 * sin(2.0 * PI * 0.125 * t))
+            val waveR = 0.35 + 0.65 * (0.5 + 0.5 * sin(2.0 * PI * 0.125 * t + 0.35))
+            lpL += 0.08 * (rng.nextDouble(-1.0, 1.0) - lpL)
+            lpR += 0.08 * (rng.nextDouble(-1.0, 1.0) - lpR)
+            left[i] = (lpL * waveL * 0.85).toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = (lpR * waveR * 0.85).toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
+        return left to right
+    }
+
+    private fun generateNightCrickets(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        val rng = Random(909)
+        var lp = 0.0
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE.toDouble()
+            lp += 0.03 * (rng.nextDouble(-1.0, 1.0) - lp)
+            val pulseGate = if ((t % 1.0) < 0.36) (0.5 + 0.5 * sin(2.0 * PI * 18.0 * t)) else 0.0
+            val cricket = sin(2.0 * PI * 4150.0 * t) * 0.09 * pulseGate
+            left[i] = (lp * 0.25 + cricket * 0.8).toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = (lp * 0.25 + cricket * 1.1).toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
+        return left to right
+    }
+
+    private fun generateDeepSpaceDrone(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val left = FloatArray(totalSamples)
+        val right = FloatArray(totalSamples)
+        for (i in 0 until totalSamples) {
+            val t = i.toDouble() / SAMPLE_RATE.toDouble()
+            val sweep = 0.6 + 0.4 * sin(2.0 * PI * 0.125 * t)
+            val d1 = sin(2.0 * PI * 55.0 * t) * 0.22
+            val d2 = sin(2.0 * PI * 82.5 * t) * 0.14 * sweep
+            val d3L = sin(2.0 * PI * 110.25 * t) * 0.08
+            val d3R = sin(2.0 * PI * 109.75 * t) * 0.08
+            left[i] = (d1 + d2 + d3L).toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = (d1 + d2 + d3R).toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        return left to right
+    }
+
+    private fun generateLibraryAmbience(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        val rng = Random(1010)
+        var hushL = 0.0
+        var hushR = 0.0
+        var pageEnv = 0.0
+        for (i in 0 until len) {
+            hushL += 0.04 * (rng.nextDouble(-1.0, 1.0) - hushL)
+            hushR += 0.04 * (rng.nextDouble(-1.0, 1.0) - hushR)
+            if (rng.nextInt(95000) == 0) pageEnv = 0.35
+            val page = rng.nextDouble(-1.0, 1.0) * pageEnv * 0.35
+            pageEnv *= 0.9985
+            left[i] = (hushL * 0.32 + page).toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = (hushR * 0.32 + page * 0.7).toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
+        return left to right
+    }
+
+    private fun generateSingingBowl(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE.toDouble()
+            val strikeT = t % 4.0
+            val env = exp(-strikeT * 0.65)
+            val f1 = sin(2.0 * PI * 220.0 * t) * 0.24
+            val f2 = sin(2.0 * PI * 441.5 * t) * 0.12
+            val f3 = sin(2.0 * PI * 659.0 * t) * 0.06
+            val l = (f1 + f2 + f3) * env
+            val r = (f1 + sin(2.0 * PI * 440.0 * t) * 0.12 + f3) * env
+            left[i] = l.toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = r.toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
+        return left to right
+    }
+
+    private fun generateCoffeeShop(totalSamples: Int): Pair<FloatArray, FloatArray> {
+        val len = totalSamples + CROSSFADE_SAMPLES
+        val left = FloatArray(len)
+        val right = FloatArray(len)
+        val rng = Random(1111)
+        var murL = 0.0
+        var murR = 0.0
+        var clinkEnv = 0.0
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE.toDouble()
+            val mod = 0.7 + 0.3 * sin(2.0 * PI * 0.6 * t)
+            murL += 0.09 * (rng.nextDouble(-1.0, 1.0) - murL)
+            murR += 0.09 * (rng.nextDouble(-1.0, 1.0) - murR)
+            if (rng.nextInt(80000) == 0) clinkEnv = 0.22
+            val clink = sin(2.0 * PI * 2850.0 * t) * clinkEnv
+            clinkEnv *= 0.996
+            left[i] = (murL * 0.55 * mod + clink * 0.6).toFloat().coerceIn(-0.95f, 0.95f)
+            right[i] = (murR * 0.55 * mod + clink * 0.9).toFloat().coerceIn(-0.95f, 0.95f)
+        }
+        applyLoopCrossfade(left, right, totalSamples)
         return left to right
     }
 
