@@ -1665,8 +1665,7 @@ private fun ActiveRoomContent(
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "Participants ${uiState.participants.size}",
@@ -2948,7 +2947,7 @@ internal fun ProNotebookStudio(
 
                         if (hitHandle != null && currentSelected != null) {
                             var prevNorm = startPt
-                            var workingStroke = currentSelected
+                            var workingStroke: SharedStroke = currentSelected
                             activeHandlePreview = workingStroke
                             while (true) {
                                 val event = awaitPointerEvent()
