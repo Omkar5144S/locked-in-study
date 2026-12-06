@@ -677,31 +677,54 @@ class FirebaseRoomsRepository(context: Context) {
         strokes to clearEpoch
     }
 
-    suspend fun upsertWhiteboardStroke(roomId: String, stroke: SharedStroke, epoch: Int): Boolean = withContext(Dispatchers.IO) {
+    suspend fun upsertWhiteboardStroke(roomId: String, stroke: SharedStroke, epoch: Int): Boolean =
+        upsertWhiteboardStrokesBatch(roomId, listOf(stroke), epoch)
+
+    suspend fun upsertWhiteboardStrokesBatch(
+        roomId: String,
+        strokes: List<SharedStroke>,
+        epoch: Int
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (strokes.isEmpty()) return@withContext true
         val canonicalRoomId = normalizeRoomCode(roomId)
         val (token, uid) = resolveAuthOrGuest()
-        val encoded = WhiteboardModel.encodePoints(stroke.points).take(8000)
-        if (encoded.isBlank()) return@withContext false
-        val hex = String.format(Locale.US, "#%06x", (stroke.colorArgb and 0xFFFFFFL))
-        val fields = JSONObject().apply {
-            put("type", str("stroke"))
-            put("id", str(stroke.id.take(100)))
-            put("authorUid", str(uid))
-            put("peerId", str(getSelfPeerId()))
-            put("color", str(hex))
-            put("colorArgb", intVal(stroke.colorArgb))
-            put("thickness", JSONObject().put("doubleValue", stroke.thickness.toDouble()))
-            put("isEraser", boolVal(stroke.isEraser))
-            put("pointsEncoded", str(encoded))
-            put("epoch", intVal(epoch.coerceAtLeast(0)))
-            put("deleted", boolVal(false))
-            put("createdAt", intVal(if (stroke.createdAtMs > 0L) stroke.createdAtMs else System.currentTimeMillis()))
-            put("updatedAt", tsVal(isoTimestampNow()))
+        val nowIso = isoTimestampNow()
+        val peerId = getSelfPeerId()
+        val writes = JSONArray()
+        for (stroke in strokes) {
+            val encoded = WhiteboardModel.encodePoints(stroke.points).take(8000)
+            if (encoded.isBlank()) continue
+            val hex = String.format(Locale.US, "#%06x", (stroke.colorArgb and 0xFFFFFFL))
+            val fields = JSONObject().apply {
+                put("type", str("stroke"))
+                put("id", str(stroke.id.take(100)))
+                put("authorUid", str(uid))
+                put("peerId", str(peerId))
+                put("color", str(hex))
+                put("colorArgb", intVal(stroke.colorArgb))
+                put("thickness", JSONObject().put("doubleValue", stroke.thickness.toDouble()))
+                put("isEraser", boolVal(stroke.isEraser))
+                put("pointsEncoded", str(encoded))
+                put("epoch", intVal(epoch.coerceAtLeast(0)))
+                put("deleted", boolVal(false))
+                put("createdAt", intVal(if (stroke.createdAtMs > 0L) stroke.createdAtMs else System.currentTimeMillis()))
+                put("updatedAt", tsVal(nowIso))
+            }
+            val docName = "projects/$PROJECT_ID/databases/(default)/documents/rooms/$canonicalRoomId/whiteboard/${stroke.id.take(100)}"
+            writes.put(
+                JSONObject().put(
+                    "update",
+                    JSONObject()
+                        .put("name", docName)
+                        .put("fields", fields)
+                )
+            )
         }
+        if (writes.length() == 0) return@withContext true
         request(
-            "PATCH",
-            "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/whiteboard/${urlEncode(stroke.id)}",
-            JSONObject().put("fields", fields).toString(),
+            "POST",
+            "$BASE_URL:commit",
+            JSONObject().put("writes", writes).toString(),
             token
         ) != null
     }

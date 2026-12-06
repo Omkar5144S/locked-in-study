@@ -372,8 +372,11 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                             studyIntent = current.studyIntent
                         )
                     }
+                    val wbSnapshot = _whiteboardState.value
+                    val shouldPollWhiteboard = !room.isOfflineFallback &&
+                        !(wbSnapshot.isCollapsed && wbSnapshot.mode == WhiteboardMode.PERSONAL)
                     val wbDeferred = async {
-                        if (!room.isOfflineFallback) repository.fetchWhiteboardState(roomId) else null
+                        if (shouldPollWhiteboard) repository.fetchWhiteboardState(roomId) else null
                     }
                     roomSyncDeferred.await() to wbDeferred.await()
                 }
@@ -612,9 +615,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun flushPendingSharedStrokes(roomId: String, epoch: Int) {
         val batch = pendingSharedStrokes.toList()
         if (batch.isEmpty()) return
-        for (s in batch) {
-            val ok = repository.upsertWhiteboardStroke(roomId, s, epoch)
-            if (ok) pendingSharedStrokes.remove(s)
+        val ok = repository.upsertWhiteboardStrokesBatch(roomId, batch, epoch)
+        if (ok) {
+            pendingSharedStrokes.removeAll(batch.toSet())
         }
     }
 

@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -113,6 +115,9 @@ fun NativeSettingsSheet(
     economyState: EconomyState = EconomyState(),
     strictModeEnabled: Boolean = false,
     onToggleStrictMode: (Boolean) -> Unit = {},
+    floatingHudEnabled: Boolean = true,
+    hasOverlayPermission: Boolean = false,
+    onToggleFloatingHud: (Boolean) -> Unit = {},
     onOpenStore: () -> Unit = {},
     onOpenProfileSheet: () -> Unit = {},
     onProfileSaved: () -> Unit = {},
@@ -384,6 +389,42 @@ fun NativeSettingsSheet(
                     Switch(
                         checked = strictModeEnabled,
                         onCheckedChange = onToggleStrictMode,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ObsidianBg,
+                            checkedTrackColor = EmeraldFocus
+                        )
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Floating HUD Bubble", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(
+                            if (hasOverlayPermission) "Radial timer orb while watching lectures" else "Tap to grant Display Over Other Apps",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Switch(
+                        checked = floatingHudEnabled && hasOverlayPermission,
+                        onCheckedChange = { enabled ->
+                            if (!hasOverlayPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:${context.packageName}")
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            } else {
+                                onToggleFloatingHud(enabled)
+                            }
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = ObsidianBg,
                             checkedTrackColor = EmeraldFocus

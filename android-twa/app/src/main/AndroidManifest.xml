@@ -329,5 +329,20 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".nativeui.focus.FocusTimerService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live Pomodoro timer notification with quick session controls." />
+        </service>
+
+        <service
+            android:name=".nativeui.focus.FocusOverlayService"
+            android:enabled="true"
+            android:exported="false" />
+
     </application>
 </manifest>

@@ -12,6 +12,10 @@ import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.FocusMonitorService
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
+import app.omkar.lockedin.nativeui.focus.FocusOverlayService
+import app.omkar.lockedin.nativeui.focus.FocusRemoteAction
+import app.omkar.lockedin.nativeui.focus.FocusSessionBridge
+import app.omkar.lockedin.nativeui.focus.FocusTimerService
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
@@ -63,7 +67,8 @@ data class FocusUiState(
     val questionLapElapsedMs: Long = 0L,
     val questionLapOverTwoMinutes: Boolean = false,
     val questionLapCueToken: Int = 0,
-    val sessionMistakeNotes: List<String> = emptyList()
+    val sessionMistakeNotes: List<String> = emptyList(),
+    val floatingHudEnabled: Boolean = true
 ) {
     val formattedQuestionLap: String
         get() {
@@ -109,6 +114,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         const val KEY_STUDENT_INITIALS = "student_initials"
         const val KEY_STUDENT_NAME = "student_display_name"
         const val KEY_STUDENT_TARGET = "student_exam_target"
+        const val KEY_FLOATING_HUD_ENABLED = "floating_hud_enabled"
     }
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -135,6 +141,39 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     val effective = active && state.isRunning
                     if (state.isPhoneDownActive == effective) state
                     else state.copy(isPhoneDownActive = effective)
+                }
+            }
+        }
+        viewModelScope.launch {
+            _uiState.collectLatest { state ->
+                FocusSessionBridge.updateFromFocusState(
+                    mode = state.mode,
+                    totalDurationMs = state.totalDurationMs,
+                    remainingMs = state.remainingMs,
+                    elapsedMs = state.elapsedMs,
+                    progress = state.progress,
+                    formattedTime = state.formattedTime,
+                    isRunning = state.isRunning,
+                    isPaused = state.isPaused,
+                    subjectTag = state.subjectTag,
+                    sessionQuestionsSolved = state.sessionQuestionsSolved,
+                    questionLapElapsedMs = state.questionLapElapsedMs,
+                    sessionMistakeNotesCount = state.sessionMistakeNotes.size,
+                    floatingHudEnabled = state.floatingHudEnabled
+                )
+            }
+        }
+        viewModelScope.launch {
+            FocusSessionBridge.actions.collect { action ->
+                when (action) {
+                    is FocusRemoteAction.TogglePauseResume -> {
+                        if (_uiState.value.isRunning) pause() else startOrResume()
+                    }
+                    is FocusRemoteAction.IncrementQuestionLap -> logQuestionLap()
+                    is FocusRemoteAction.FlagMistake -> flagSessionMistake(action.note)
+                    is FocusRemoteAction.ToggleSoundscape -> SoundscapeController.togglePlayPause(getApplication())
+                    is FocusRemoteAction.ShowOverlayBubble -> FocusOverlayService.sync(getApplication())
+                    is FocusRemoteAction.HideOverlayBubble -> Unit
                 }
             }
         }
@@ -169,7 +208,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             streakDays = prefs.getInt(KEY_STREAK_DAYS, 0),
             todayFocusMinutes = todayMins,
             studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM",
-            streamSubjects = AcademicStreams.getSubjectsForStream(prefs)
+            streamSubjects = AcademicStreams.getSubjectsForStream(prefs),
+            floatingHudEnabled = prefs.getBoolean(KEY_FLOATING_HUD_ENABLED, true)
         )
     }
 
@@ -283,6 +323,18 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(blockShortsInFocus = enabled) }
     }
 
+    fun setFloatingHudEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FLOATING_HUD_ENABLED, enabled).apply()
+        FocusSessionBridge.setFloatingHudEnabled(enabled)
+        _uiState.update { it.copy(floatingHudEnabled = enabled) }
+        FocusOverlayService.sync(getApplication())
+    }
+
+    fun setAppForeground(inForeground: Boolean) {
+        FocusSessionBridge.setAppForeground(inForeground)
+        FocusOverlayService.sync(getApplication())
+    }
+
     fun setStrictMode(enabled: Boolean): Boolean {
         val ctx = getApplication<Application>()
         val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
@@ -358,6 +410,23 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 phoneDownMinutesSession = (phoneDownAccumulatedMs / 60_000L).toInt()
             )
         }
+        FocusSessionBridge.updateFromFocusState(
+            mode = _uiState.value.mode,
+            totalDurationMs = _uiState.value.totalDurationMs,
+            remainingMs = _uiState.value.remainingMs,
+            elapsedMs = _uiState.value.elapsedMs,
+            progress = _uiState.value.progress,
+            formattedTime = _uiState.value.formattedTime,
+            isRunning = true,
+            isPaused = false,
+            subjectTag = _uiState.value.subjectTag,
+            sessionQuestionsSolved = _uiState.value.sessionQuestionsSolved,
+            questionLapElapsedMs = _uiState.value.questionLapElapsedMs,
+            sessionMistakeNotesCount = _uiState.value.sessionMistakeNotes.size,
+            floatingHudEnabled = _uiState.value.floatingHudEnabled
+        )
+        FocusTimerService.sync(ctx, isActiveSession = true)
+        FocusOverlayService.sync(ctx)
         startTicker()
     }
 
@@ -376,6 +445,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         EconomyAndPetStore.setPetMood(PetMood.SLEEPING)
 
         _uiState.update { it.copy(isRunning = false, isPaused = true, isPhoneDownActive = false) }
+        FocusTimerService.sync(getApplication(), isActiveSession = true)
+        FocusOverlayService.sync(getApplication())
     }
 
     fun reset() {
@@ -425,6 +496,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 sessionMistakeNotes = emptyList()
             )
         }
+        FocusTimerService.sync(getApplication(), isActiveSession = false)
+        FocusOverlayService.sync(getApplication())
     }
 
     /**
@@ -524,6 +597,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 sessionMistakeNotes = emptyList()
             )
         }
+        FocusTimerService.sync(getApplication(), isActiveSession = false)
+        FocusOverlayService.sync(getApplication())
     }
 
     private fun recordCompletedFocusMinutes(minutes: Int, phoneDownMinutes: Int = 0) {

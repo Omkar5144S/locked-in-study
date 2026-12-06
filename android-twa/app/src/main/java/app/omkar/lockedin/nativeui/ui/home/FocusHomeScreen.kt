@@ -122,6 +122,7 @@ fun FocusHomeScreen(
     onToggleAllowYouTube: (Boolean) -> Unit = {},
     onToggleAllowPw: (Boolean) -> Unit = {},
     onToggleBlockShorts: (Boolean) -> Unit = {},
+    onToggleFloatingHud: (Boolean) -> Unit = {},
     onOpenAppPicker: () -> Unit = {},
     onRefreshPermissions: () -> Unit = {},
     onOpenLeaderboard: () -> Unit = {},
@@ -647,6 +648,7 @@ fun FocusHomeScreen(
             onToggleAllowYouTube = onToggleAllowYouTube,
             onToggleAllowPw = onToggleAllowPw,
             onToggleBlockShorts = onToggleBlockShorts,
+            onToggleFloatingHud = onToggleFloatingHud,
             onOpenAppPicker = onOpenAppPicker,
             onOpenSetupSheet = { showPermissionsSheet = true }
         )
@@ -811,9 +813,11 @@ private fun StudyAppsWhitelistCard(
     onToggleAllowYouTube: (Boolean) -> Unit,
     onToggleAllowPw: (Boolean) -> Unit,
     onToggleBlockShorts: (Boolean) -> Unit,
+    onToggleFloatingHud: (Boolean) -> Unit,
     onOpenAppPicker: () -> Unit,
     onOpenSetupSheet: () -> Unit
 ) {
+    val context = LocalContext.current
     val permsReady = uiState.accessibilityEnabled && uiState.hasUsagePermission
     Column(
         modifier = Modifier
@@ -887,6 +891,24 @@ private fun StudyAppsWhitelistCard(
                 label = "Block Shorts",
                 selected = uiState.blockShortsInFocus,
                 onClick = { onToggleBlockShorts(!uiState.blockShortsInFocus) }
+            )
+            AllowlistChipToggle(
+                label = "Floating HUD Bubble",
+                selected = uiState.floatingHudEnabled && uiState.hasOverlayPermission,
+                onClick = {
+                    if (!uiState.hasOverlayPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    } else {
+                        onToggleFloatingHud(!uiState.floatingHudEnabled)
+                    }
+                }
             )
         }
 

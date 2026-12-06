@@ -197,6 +197,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onToggleAllowYouTube = focusViewModel::setAllowYouTubeStudy,
                                     onToggleAllowPw = focusViewModel::setAllowPhysicsWallah,
                                     onToggleBlockShorts = focusViewModel::setBlockShortsInFocus,
+                                    onToggleFloatingHud = focusViewModel::setFloatingHudEnabled,
                                     onOpenAppPicker = {
                                         startActivity(Intent(this@NativeMainActivity, AppPickerActivity::class.java))
                                     },
@@ -416,6 +417,9 @@ class NativeMainActivity : ComponentActivity() {
                                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                 }
                             },
+                            floatingHudEnabled = uiState.floatingHudEnabled,
+                            hasOverlayPermission = uiState.hasOverlayPermission,
+                            onToggleFloatingHud = focusViewModel::setFloatingHudEnabled,
                             onOpenStore = {
                                 showSettings = false
                                 showStoreSheet = true
@@ -549,6 +553,7 @@ class NativeMainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        focusViewModel.setAppForeground(true)
         roomsViewModel.setAppForeground(true)
         focusViewModel.refreshFromPrefs()
         usageViewModel.refresh()
@@ -559,6 +564,7 @@ class NativeMainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        focusViewModel.setAppForeground(false)
         roomsViewModel.setAppForeground(false)
     }
 
