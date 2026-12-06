@@ -1102,7 +1102,6 @@ private fun PublicRoomRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .weight(1f, fill = false)
                         .clip(RoundedCornerShape(50))
                         .background(IndigoDim.copy(alpha = 0.45f))
                         .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))

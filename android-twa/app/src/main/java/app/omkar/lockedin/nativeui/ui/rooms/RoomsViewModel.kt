@@ -149,7 +149,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingDirectory = true) }
             val (list, offline) = repository.fetchPublicRooms()
-            val errorReason = if (offline) repository.lastSyncError ?: "Sync unavailable" else null
+            val rawError = repository.lastSyncError
+            val errorReason = if (offline) formatSyncError(rawError) ?: "Sync unavailable" else null
             _uiState.update {
                 it.copy(
                     rooms = list,
@@ -157,7 +158,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     isOfflineMode = offline,
                     isPermissionDenied = offline && repository.isPermissionDenied,
                     syncErrorReason = errorReason,
-                    statusBanner = if (offline) "Offline / local sync mode: $errorReason" else null
+                    statusBanner = if (offline) {
+                        if (isQuotaExceededError(rawError)) errorReason else "Offline / local sync mode: $errorReason"
+                    } else null
                 )
             }
         }
@@ -255,11 +258,16 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 roomRemainingSeconds = initialSeconds,
                 roomTimerRunning = room.isRunning,
                 isOfflineMode = room.isOfflineFallback,
-                syncErrorReason = if (room.isOfflineFallback) repository.lastSyncError else null,
+                syncErrorReason = if (room.isOfflineFallback) formatSyncError(repository.lastSyncError) else null,
                 joinCodeInput = "",
                 statusBanner = if (room.isOfflineFallback) {
-                    val reason = repository.lastSyncError
-                    if (!reason.isNullOrBlank()) "Offline room mode ($reason)" else "Offline room mode (syncs when online)"
+                    val raw = repository.lastSyncError
+                    val reason = formatSyncError(raw)
+                    when {
+                        isQuotaExceededError(raw) -> reason
+                        !reason.isNullOrBlank() -> "Offline room mode ($reason)"
+                        else -> "Offline room mode (syncs when online)"
+                    }
                 } else null
             )
         }
@@ -300,6 +308,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         roomSyncJob = viewModelScope.launch {
             lastSyncedRemoteUpdatedAtMs = 0L
             var cycleCount = 0
+            var consecutiveQuotaErrors = 0
             var lastRemoteIds: Set<String> = emptySet()
             while (true) {
                 val current = _uiState.value
@@ -376,6 +385,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 var nextBanner = current.statusBanner
 
                 if (remoteRoom != null) {
+                    consecutiveQuotaErrors = 0
                     nextOffline = false
                     nextBanner = null
                     val remoteNewerThanLocal = remoteRoom.updatedAtMs > lastLocalTimerActionMs ||
@@ -396,6 +406,10 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                             lastSyncedRemoteUpdatedAtMs = remoteRoom.updatedAtMs
                         }
                     }
+                } else if (isQuotaExceededError(repository.lastSyncError)) {
+                    consecutiveQuotaErrors++
+                    nextOffline = true
+                    nextBanner = formatSyncError(repository.lastSyncError)
                 }
                 if (_roomRemainingSeconds.value != nextRemaining) {
                     _roomRemainingSeconds.value = nextRemaining
@@ -406,7 +420,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     val mergedMessages = mergeMessages(latest.messages, messages)
                     val nextRoom = remoteRoom ?: latest.activeRoom
                     val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom!!)
-                    val nextErr = if (nextOffline) repository.lastSyncError else null
+                    val nextErr = if (nextOffline) formatSyncError(repository.lastSyncError) else null
                     if (latest.activeRoom == nextRoom &&
                         latest.participants == nextRoster &&
                         latest.messages == mergedMessages &&
@@ -431,8 +445,29 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 cycleCount++
-                if (allPeersConnected) delay(3500L) else delay(2000L)
+                val delayMs = if (consecutiveQuotaErrors > 0) {
+                    (60_000L shl (consecutiveQuotaErrors - 1).coerceAtMost(2)).coerceAtMost(300_000L)
+                } else if (allPeersConnected) {
+                    3500L
+                } else {
+                    2000L
+                }
+                delay(delayMs)
             }
+        }
+    }
+
+    private fun isQuotaExceededError(raw: String?): Boolean {
+        if (raw.isNullOrBlank()) return false
+        return raw.contains("429") || raw.contains("RESOURCE_EXHAUSTED", ignoreCase = true)
+    }
+
+    private fun formatSyncError(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        return if (isQuotaExceededError(raw)) {
+            "Cloud quota paused • Using offline mode"
+        } else {
+            raw
         }
     }
 
