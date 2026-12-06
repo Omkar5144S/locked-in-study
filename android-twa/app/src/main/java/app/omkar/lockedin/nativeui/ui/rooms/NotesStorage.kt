@@ -1,6 +1,11 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.vision.digitalink.DigitalInkRecognition
@@ -45,10 +50,103 @@ data class NoteDeck(
 object NotesStorage {
     val DEFAULT_FOLDERS = listOf("Physics", "Chemistry", "Maths", "Informatics Practices")
     private const val DIR_NAME = "notebooks"
+    private const val MEDIA_DIR_NAME = "media"
     private const val FOLDERS_META = "_folders.json.gz"
 
     private fun notebooksDir(context: Context): File =
         File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
+
+    fun mediaDir(context: Context): File =
+        File(notebooksDir(context), MEDIA_DIR_NAME).apply { if (!exists()) mkdirs() }
+
+    /**
+     * Copies a picked photo URI into app-private `filesDir/notebooks/media/` so
+     * temporary SAF/GetContent URI permissions never expire across reboots.
+     */
+    fun cachePhotoAttachment(context: Context, sourceUri: Uri, maxDimensionPx: Int = 1280): String? {
+        return runCatching {
+            val destFile = File(mediaDir(context), "img_${UUID.randomUUID()}.jpg")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, bounds)
+            }
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                var sampleSize = 1
+                while (bounds.outWidth / sampleSize > maxDimensionPx * 2 ||
+                    bounds.outHeight / sampleSize > maxDimensionPx * 2
+                ) {
+                    sampleSize *= 2
+                }
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val decoded = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, decodeOpts)
+                }
+                if (decoded != null) {
+                    val scale = min(
+                        1f,
+                        maxDimensionPx.toFloat() / max(decoded.width, decoded.height).coerceAtLeast(1)
+                    )
+                    val finalBmp = if (scale < 0.99f) {
+                        val w = (decoded.width * scale).toInt().coerceAtLeast(1)
+                        val h = (decoded.height * scale).toInt().coerceAtLeast(1)
+                        Bitmap.createScaledBitmap(decoded, w, h, true).also {
+                            if (it !== decoded) decoded.recycle()
+                        }
+                    } else {
+                        decoded
+                    }
+                    destFile.outputStream().use { out ->
+                        finalBmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                    }
+                    finalBmp.recycle()
+                    return@runCatching destFile.absolutePath
+                }
+            }
+            // Fallback raw stream copy if BitmapFactory could not decode bounds
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                destFile.outputStream().use { out -> input.copyTo(out) }
+            }
+            if (destFile.exists() && destFile.length() > 0L) destFile.absolutePath else null
+        }.getOrNull()
+    }
+
+    /** Loads a downsampled ImageBitmap from a cached media file path (or fallback URI). */
+    fun loadDownsampledImageBitmap(
+        context: Context,
+        pathOrUri: String,
+        maxDimensionPx: Int = 640
+    ): ImageBitmap? {
+        if (pathOrUri.isBlank()) return null
+        return runCatching {
+            val file = File(pathOrUri)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            if (file.exists() && file.isFile) {
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+            } else {
+                val uri = Uri.parse(pathOrUri)
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, bounds)
+                }
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > maxDimensionPx * 2 ||
+                bounds.outHeight / sampleSize > maxDimensionPx * 2
+            ) {
+                sampleSize *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bmp = if (file.exists() && file.isFile) {
+                BitmapFactory.decodeFile(file.absolutePath, opts)
+            } else {
+                val uri = Uri.parse(pathOrUri)
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, opts)
+                }
+            }
+            bmp?.asImageBitmap()
+        }.getOrNull()
+    }
 
     private fun safeFileName(raw: String): String =
         raw.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "default" }

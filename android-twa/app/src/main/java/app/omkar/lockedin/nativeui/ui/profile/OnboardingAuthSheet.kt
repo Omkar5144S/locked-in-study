@@ -1,5 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.profile
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -58,9 +61,28 @@ fun OnboardingAuthSheet(
     var isCreateAccount by remember { mutableStateOf(true) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var driveToken by remember { mutableStateOf("") }
+    var driveToken by remember { mutableStateOf(AccountMigrationManager.getCachedDriveAccessToken(context)) }
+    var showManualToken by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
+
+    val driveAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { activityResult ->
+        val act = context as? Activity
+        if (act != null && activityResult.resultCode == Activity.RESULT_OK) {
+            val res = AccountMigrationManager.handleDriveAuthorizationResult(act, activityResult.data)
+            res.onSuccess { token ->
+                driveToken = token
+                statusMsg = "Google Drive appDataFolder authorized!"
+            }.onFailure { err ->
+                statusMsg = err.localizedMessage ?: "Drive authorization failed"
+            }
+        } else {
+            statusMsg = "Google Drive authorization cancelled."
+        }
+        isBusy = false
+    }
 
     Dialog(onDismissRequest = {
         AccountMigrationManager.dismissFirstLaunchCard(context, asGuest = true)
@@ -153,13 +175,61 @@ fun OnboardingAuthSheet(
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = driveToken,
-                    onValueChange = { driveToken = it },
-                    label = { Text("Optional Google Drive OAuth Token") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                OutlinedButton(
+                    onClick = {
+                        val act = context as? Activity
+                        if (act == null) {
+                            statusMsg = "Activity unavailable for Google Sign-In."
+                            return@OutlinedButton
+                        }
+                        if (isBusy) return@OutlinedButton
+                        isBusy = true
+                        scope.launch {
+                            val res = AccountMigrationManager.requestDriveAppDataAuthorization(
+                                activity = act,
+                                onResolutionRequired = { req -> driveAuthLauncher.launch(req) }
+                            )
+                            res.onSuccess { token ->
+                                if (token.isNotBlank()) {
+                                    driveToken = token
+                                    statusMsg = "Google Drive appDataFolder authorized!"
+                                    isBusy = false
+                                }
+                            }.onFailure { err ->
+                                statusMsg = err.localizedMessage ?: "Google Drive auth failed"
+                                isBusy = false
+                            }
+                        }
+                    },
+                    enabled = !isBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = if (driveToken.isNotBlank()) "Drive appDataFolder Authorized ✓" else "One-Tap Authorize Google Drive",
+                        color = if (driveToken.isNotBlank()) EmeraldFocus else TextPrimary
+                    )
+                }
+
+                TextButton(onClick = { showManualToken = !showManualToken }) {
+                    Text(
+                        text = if (showManualToken) "Hide manual OAuth token" else "Or paste OAuth token manually",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
+                }
+                if (showManualToken) {
+                    OutlinedTextField(
+                        value = driveToken,
+                        onValueChange = {
+                            driveToken = it
+                            AccountMigrationManager.cacheDriveAccessToken(context, it)
+                        },
+                        label = { Text("Optional Google Drive OAuth Token") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 if (!statusMsg.isNullOrBlank()) {
                     Text(statusMsg!!, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)

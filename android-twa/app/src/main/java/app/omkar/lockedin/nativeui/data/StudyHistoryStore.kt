@@ -31,8 +31,12 @@ data class FlaggedMistakeEntry(
     val dateKey: String,
     val subject: String,
     val note: String,
-    val timestampMs: Long = 0L
-)
+    val timestampMs: Long = 0L,
+    val isResolved: Boolean = false
+) {
+    val key: String
+        get() = StudyHistoryStore.mistakeEntryKey(dateKey, timestampMs, note)
+}
 
 data class MistakeLogSummary(
     val mistakes: List<FlaggedMistakeEntry>,
@@ -61,6 +65,27 @@ object StudyHistoryStore {
     const val KEY_TODAY_DATE = "today_date"
     private const val KEY_DAILY_MINUTES_JSON = "daily_focus_minutes_json"
     private const val KEY_SESSIONS_JSON = "study_sessions_json"
+    private const val KEY_RESOLVED_MISTAKES = "resolved_mistakes_v1"
+
+    fun mistakeEntryKey(dateKey: String, timestampMs: Long, note: String): String =
+        "${dateKey}|${timestampMs}|${note.trim()}"
+
+    fun getResolvedMistakeKeys(ctx: Context): Set<String> =
+        prefs(ctx).getStringSet(KEY_RESOLVED_MISTAKES, emptySet())?.toSet() ?: emptySet()
+
+    fun toggleMistakeResolved(ctx: Context, entry: FlaggedMistakeEntry): Boolean {
+        val current = getResolvedMistakeKeys(ctx).toMutableSet()
+        val k = entry.key
+        val nowResolved = if (current.contains(k)) {
+            current.remove(k)
+            false
+        } else {
+            current.add(k)
+            true
+        }
+        prefs(ctx).edit().putStringSet(KEY_RESOLVED_MISTAKES, current).apply()
+        return nowResolved
+    }
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -203,14 +228,17 @@ object StudyHistoryStore {
                 .filter { it.questionsSolved > 0 }
                 .sumOf { it.minutes } * 60
             val avgSecondsPerQuestion = if (totalQuestions > 0) questionSessionSeconds / totalQuestions else null
+            val resolvedKeys = getResolvedMistakeKeys(ctx)
             val mistakes = filtered
                 .flatMap { session ->
                     session.mistakeNotes.map { note ->
+                        val k = mistakeEntryKey(session.dateKey, session.timestampMs, note)
                         FlaggedMistakeEntry(
                             dateKey = session.dateKey,
                             subject = session.subject,
                             note = note,
-                            timestampMs = session.timestampMs
+                            timestampMs = session.timestampMs,
+                            isResolved = k in resolvedKeys
                         )
                     }
                 }

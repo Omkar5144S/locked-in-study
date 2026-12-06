@@ -1,10 +1,18 @@
 package app.omkar.lockedin.nativeui.data
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
@@ -15,7 +23,9 @@ object AccountMigrationManager {
     private const val KEY_ONBOARDING_DISMISSED = "onboarding_auth_dismissed"
     private const val KEY_SIGNED_IN_EMAIL = "signed_in_email"
     private const val KEY_IS_GUEST = "is_guest_mode"
+    private const val KEY_DRIVE_ACCESS_TOKEN = "drive_oauth_access_token"
     private const val DRIVE_BACKUP_NAME = "lockedin_backup.json.gz"
+    const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 
     fun shouldShowFirstLaunchCard(context: Context): Boolean {
         val p = context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE)
@@ -36,6 +46,69 @@ object AccountMigrationManager {
     fun isGuestMode(context: Context): Boolean =
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE)
             .getBoolean(KEY_IS_GUEST, true)
+
+    fun getCachedDriveAccessToken(context: Context): String =
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE)
+            .getString(KEY_DRIVE_ACCESS_TOKEN, "") ?: ""
+
+    fun cacheDriveAccessToken(context: Context, token: String) {
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
+            .putString(KEY_DRIVE_ACCESS_TOKEN, token.trim())
+            .apply()
+    }
+
+    fun clearDriveAccessToken(context: Context) {
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
+            .remove(KEY_DRIVE_ACCESS_TOKEN)
+            .apply()
+    }
+
+    /**
+     * One-tap Google Drive `appDataFolder` OAuth2 authorization via Play Services Identity AuthorizationClient.
+     * Returns the access token immediately if already granted, or invokes [onResolutionRequired] with an
+     * IntentSenderRequest for the user to approve with one tap.
+     */
+    suspend fun requestDriveAppDataAuthorization(
+        activity: Activity,
+        onResolutionRequired: (IntentSenderRequest) -> Unit
+    ): Result<String> = suspendCancellableCoroutine { cont ->
+        val authRequest = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(DRIVE_APPDATA_SCOPE)))
+            .build()
+        Identity.getAuthorizationClient(activity)
+            .authorize(authRequest)
+            .addOnSuccessListener { result ->
+                if (!cont.isActive) return@addOnSuccessListener
+                val token = result.accessToken
+                if (result.hasResolution() && result.pendingIntent != null) {
+                    val intentSenderReq = IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build()
+                    onResolutionRequired(intentSenderReq)
+                    cont.resume(Result.success(""))
+                } else if (!token.isNullOrBlank()) {
+                    cacheDriveAccessToken(activity, token)
+                    cont.resume(Result.success(token))
+                } else {
+                    cont.resume(Result.failure(IllegalStateException("Google Drive authorization returned no access token.")))
+                }
+            }
+            .addOnFailureListener { err ->
+                if (cont.isActive) {
+                    cont.resume(Result.failure(err))
+                }
+            }
+    }
+
+    fun handleDriveAuthorizationResult(activity: Activity, data: Intent?): Result<String> {
+        return runCatching {
+            val authResult = Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(data)
+            val token = authResult.accessToken
+            if (token.isNullOrBlank()) {
+                error("Google Drive authorization cancelled or no token granted.")
+            }
+            cacheDriveAccessToken(activity, token)
+            token
+        }
+    }
 
     suspend fun linkGuestOrSignIn(
         context: Context,

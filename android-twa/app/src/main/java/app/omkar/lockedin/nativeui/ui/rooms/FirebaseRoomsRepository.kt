@@ -1378,6 +1378,9 @@ class FirebaseRoomsRepository(context: Context) {
                 return request(method, urlString, body, freshToken, retryOnAuthError = false)
             }
             if (code !in 200..299) {
+                if (code == 429) {
+                    quotaGuard.tripRemoteCooldown()
+                }
                 val errBody = readStreamText(conn.errorStream)
                 val detail = extractFirestoreError(errBody)
                 val authErr = PresenceAuth.getLastError()

@@ -363,6 +363,26 @@ object WhiteboardModel {
         }
     }
 
+    fun mapScreenToNormalizedCanvas(
+        screenX: Float,
+        screenY: Float,
+        canvasWidth: Float,
+        canvasHeight: Float,
+        zoomScale: Float = 1f,
+        panOffsetX: Float = 0f,
+        panOffsetY: Float = 0f
+    ): NormalizedPoint {
+        val safeW = canvasWidth.coerceAtLeast(1f)
+        val safeH = canvasHeight.coerceAtLeast(1f)
+        val safeZoom = zoomScale.coerceIn(0.5f, 4.0f)
+        val cx = (screenX - safeW * 0.5f - panOffsetX) / safeZoom + safeW * 0.5f
+        val cy = (screenY - safeH * 0.5f - panOffsetY) / safeZoom + safeH * 0.5f
+        return NormalizedPoint(
+            x = (cx / safeW).coerceIn(0f, 1f),
+            y = (cy / safeH).coerceIn(0f, 1f)
+        )
+    }
+
     fun exportFileName(mode: WhiteboardMode, nowMs: Long = System.currentTimeMillis()): String {
         val tag = if (mode == WhiteboardMode.SHARED) "shared" else "personal"
         return "lockedin_whiteboard_${tag}_${nowMs}.png"

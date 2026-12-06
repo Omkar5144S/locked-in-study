@@ -26,9 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -42,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -91,8 +95,9 @@ fun CalendarScreen(
 ) {
     var showQuickLogDialog by remember { mutableStateOf(false) }
     var selectedMistakeSubject by remember { mutableStateOf("All") }
+    var mistakeRefreshTick by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
-    val mistakeLogSummary = remember(uiState, selectedMistakeSubject) {
+    val mistakeLogSummary = remember(uiState, selectedMistakeSubject, mistakeRefreshTick) {
         StudyHistoryStore.getAllFlaggedMistakes(
             ctx = context,
             subjectFilter = if (selectedMistakeSubject == "All") null else selectedMistakeSubject
@@ -196,7 +201,11 @@ fun CalendarScreen(
             MistakeLogCard(
                 summary = mistakeLogSummary,
                 selectedSubject = selectedMistakeSubject,
-                onSelectSubject = { selectedMistakeSubject = it }
+                onSelectSubject = { selectedMistakeSubject = it },
+                onToggleResolve = { entry ->
+                    StudyHistoryStore.toggleMistakeResolved(context, entry)
+                    mistakeRefreshTick++
+                }
             )
         }
     }
@@ -722,14 +731,26 @@ private fun SessionRow(session: StudySessionRecord) {
     }
 }
 
+private const val COLLAPSED_MISTAKE_LIMIT = 3
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MistakeLogCard(
     summary: MistakeLogSummary,
     selectedSubject: String,
-    onSelectSubject: (String) -> Unit
+    onSelectSubject: (String) -> Unit,
+    onToggleResolve: (FlaggedMistakeEntry) -> Unit
 ) {
-    val subjects = listOf("All", "Physics", "Chemistry", "Maths")
+    val subjects = remember { listOf("All", "Physics", "Chemistry", "Maths") }
+    var showAllMistakes by remember(selectedSubject) { mutableStateOf(false) }
+    val resolvedCount = remember(summary.mistakes) { summary.mistakes.count { it.isResolved } }
+    val visibleMistakes = remember(summary.mistakes, showAllMistakes) {
+        if (showAllMistakes || summary.mistakes.size <= COLLAPSED_MISTAKE_LIMIT) {
+            summary.mistakes
+        } else {
+            summary.mistakes.take(COLLAPSED_MISTAKE_LIMIT)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -751,7 +772,8 @@ private fun MistakeLogCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${summary.mistakes.size} flagged note${if (summary.mistakes.size == 1) "" else "s"}",
+                    text = "${summary.mistakes.size} flagged note${if (summary.mistakes.size == 1) "" else "s"}" +
+                        if (resolvedCount > 0) " · $resolvedCount resolved" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -832,8 +854,29 @@ private fun MistakeLogCard(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                summary.mistakes.forEach { entry ->
-                    MistakeNoteRow(entry = entry)
+                visibleMistakes.forEach { entry ->
+                    key(entry.key) {
+                        MistakeNoteRow(
+                            entry = entry,
+                            onToggleResolve = { onToggleResolve(entry) }
+                        )
+                    }
+                }
+                if (summary.mistakes.size > COLLAPSED_MISTAKE_LIMIT) {
+                    TextButton(
+                        onClick = { showAllMistakes = !showAllMistakes },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(
+                            text = if (showAllMistakes) {
+                                "Show less"
+                            } else {
+                                "Show all (${summary.mistakes.size})"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = IndigoBright
+                        )
+                    }
                 }
             }
         }
@@ -841,37 +884,55 @@ private fun MistakeLogCard(
 }
 
 @Composable
-private fun MistakeNoteRow(entry: FlaggedMistakeEntry) {
-    Column(
+private fun MistakeNoteRow(
+    entry: FlaggedMistakeEntry,
+    onToggleResolve: () -> Unit
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(SlateElevated)
+            .background(if (entry.isResolved) SlateElevated.copy(alpha = 0.55f) else SlateElevated)
+            .clickable(onClick = onToggleResolve)
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Icon(
+            imageVector = if (entry.isResolved) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = if (entry.isResolved) "Resolved" else "Mark resolved",
+            tint = if (entry.isResolved) EmeraldFocus else TextMuted,
+            modifier = Modifier.size(18.dp)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = entry.subject,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (entry.isResolved) TextMuted else IndigoBright,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = formatReadableDate(entry.dateKey),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+            }
             Text(
-                text = entry.subject,
-                style = MaterialTheme.typography.labelMedium,
-                color = IndigoBright,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = formatReadableDate(entry.dateKey),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted
+                text = "⚑ ${entry.note}",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    textDecoration = if (entry.isResolved) TextDecoration.LineThrough else TextDecoration.None
+                ),
+                color = if (entry.isResolved) TextMuted else AmberStreak
             )
         }
-        Text(
-            text = "⚑ ${entry.note}",
-            style = MaterialTheme.typography.bodySmall,
-            color = AmberStreak
-        )
     }
 }
 

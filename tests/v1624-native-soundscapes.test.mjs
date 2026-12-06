@@ -84,14 +84,14 @@ test('v1.6.5.6 version alignment across web, Android and CHANGELOG', () => {
   const changelog = read('CHANGELOG.md');
 
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(gradle, /versionCode 196/);
-  assert.match(gradle, /versionName "1\.6\.5\.9"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.5\.9</);
-  assert.match(html, /id="about-version-text">v1\.6\.5\.9 \(APK #196\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.9';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 196;/);
-  assert.match(mainActivity, /\\"versionCode\\":196/);
-  assert.match(updater, /"1\.6\.5\.9"/);
-  assert.match(changelog, /## v1\.6\.5\.9/);
+  assert.match(gradle, /versionCode 197/);
+  assert.match(gradle, /versionName "1\.6\.6\.0"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.6\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.6\.0 \(APK #197\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.0';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 197;/);
+  assert.match(mainActivity, /\\"versionCode\\":197/);
+  assert.match(updater, /"1\.6\.6\.0"/);
+  assert.match(changelog, /## v1\.6\.6\.0/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

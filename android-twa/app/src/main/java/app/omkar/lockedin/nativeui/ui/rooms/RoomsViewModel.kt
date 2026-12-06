@@ -607,14 +607,17 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun isQuotaExceededError(raw: String?): Boolean {
+        if (repository.lastHttpCode == 429) return true
         if (raw.isNullOrBlank()) return false
-        return raw.contains("429") || raw.contains("RESOURCE_EXHAUSTED", ignoreCase = true)
+        return raw.contains("429") ||
+            raw.contains("RESOURCE_EXHAUSTED", ignoreCase = true) ||
+            raw.contains("budget saved", ignoreCase = true)
     }
 
     private fun formatSyncError(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
         return if (isQuotaExceededError(raw)) {
-            "Cloud quota paused • Using offline mode"
+            FirestoreQuotaGuard.SAVED_MESSAGE
         } else {
             raw
         }

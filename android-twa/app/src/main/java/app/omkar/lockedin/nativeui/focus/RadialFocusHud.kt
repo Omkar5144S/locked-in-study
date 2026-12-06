@@ -410,17 +410,21 @@ fun ExpandedRadialFocusHud(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "hud_telemetry")
-    val runningTelemetryRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "telemetry_ring_rotation"
-    )
-    val telemetryRotation = if (snapshot.isPaused) 0f else runningTelemetryRotation
+    val telemetryRotation = if (!snapshot.isPaused && snapshot.isRunning) {
+        val infiniteTransition = rememberInfiniteTransition(label = "hud_telemetry")
+        val runningTelemetryRotation by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 18000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "telemetry_ring_rotation"
+        )
+        runningTelemetryRotation
+    } else {
+        0f
+    }
 
     LaunchedEffect(highlightedIndex) {
         if (highlightedIndex != null && highlightedIndex != previousHapticIndex) {
@@ -486,6 +490,16 @@ fun ExpandedRadialFocusHud(
             contentAlignment = Alignment.Center
         ) {
             // Laser-etched 45-degree chamfered circuit spokes & terminal micro-nodes
+            val tracePath = remember { Path() }
+            val bloomStroke = remember(density) {
+                Stroke(width = with(density) { 5.dp.toPx() }, cap = StrokeCap.Round, join = StrokeJoin.Miter)
+            }
+            val laserStroke = remember(density) {
+                Stroke(width = with(density) { 1.8.dp.toPx() }, cap = StrokeCap.Round, join = StrokeJoin.Miter)
+            }
+            val idleStroke = remember(density) {
+                Stroke(width = with(density) { 1.2.dp.toPx() }, cap = StrokeCap.Round, join = StrokeJoin.Miter)
+            }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val hubEdgePx = 46.dp.toPx()
@@ -512,13 +526,12 @@ fun ExpandedRadialFocusHud(
                     val p2 = p1 + u * abs(d) + perp * d
                     val p3 = end - u * abs(d) + perp * d
 
-                    val tracePath = Path().apply {
-                        moveTo(start.x, start.y)
-                        lineTo(p1.x, p1.y)
-                        lineTo(p2.x, p2.y)
-                        lineTo(p3.x, p3.y)
-                        lineTo(end.x, end.y)
-                    }
+                    tracePath.reset()
+                    tracePath.moveTo(start.x, start.y)
+                    tracePath.lineTo(p1.x, p1.y)
+                    tracePath.lineTo(p2.x, p2.y)
+                    tracePath.lineTo(p3.x, p3.y)
+                    tracePath.lineTo(end.x, end.y)
 
                     val activeLaserColor = if (nodes[idx].action == RadialHudAction.FLAG_MISTAKE) {
                         HudCrimson
@@ -531,11 +544,7 @@ fun ExpandedRadialFocusHud(
                         drawPath(
                             path = tracePath,
                             color = activeLaserColor.copy(alpha = 0.28f),
-                            style = Stroke(
-                                width = 5.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Miter
-                            )
+                            style = bloomStroke
                         )
                         // Full laser brightness pass
                         drawPath(
@@ -545,21 +554,13 @@ fun ExpandedRadialFocusHud(
                                 start = start,
                                 end = end
                             ),
-                            style = Stroke(
-                                width = 1.8.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Miter
-                            )
+                            style = laserStroke
                         )
                     } else {
                         drawPath(
                             path = tracePath,
                             color = HudIceBlue.copy(alpha = 0.28f),
-                            style = Stroke(
-                                width = 1.2.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Miter
-                            )
+                            style = idleStroke
                         )
                     }
 

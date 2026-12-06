@@ -15,13 +15,26 @@ class FirestoreQuotaGuard(context: Context) {
         private const val KEY_DAY = "day_pt"
         private const val KEY_READS = "reads"
         private const val KEY_WRITES = "writes"
+        private const val KEY_COOLDOWN_UNTIL_MS = "cooldown_until_ms"
         private val dayFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneId.of("America/Los_Angeles"))
     }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     @Synchronized
+    fun tripRemoteCooldown(durationMs: Long = 120_000L, nowMs: Long = System.currentTimeMillis()) {
+        val until = nowMs + durationMs.coerceIn(15_000L, 600_000L)
+        prefs.edit().putLong(KEY_COOLDOWN_UNTIL_MS, until).apply()
+    }
+
+    @Synchronized
+    fun isCooldownActive(nowMs: Long = System.currentTimeMillis()): Boolean {
+        return prefs.getLong(KEY_COOLDOWN_UNTIL_MS, 0L) > nowMs
+    }
+
+    @Synchronized
     fun tryConsume(isRead: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (isCooldownActive(nowMs)) return false
         val today = dayFormatter.format(Instant.ofEpochMilli(nowMs))
         if (prefs.getString(KEY_DAY, null) != today) {
             prefs.edit().putString(KEY_DAY, today).putInt(KEY_READS, 0).putInt(KEY_WRITES, 0).apply()
@@ -35,6 +48,7 @@ class FirestoreQuotaGuard(context: Context) {
     }
 
     fun status(nowMs: Long = System.currentTimeMillis()): String {
+        if (isCooldownActive(nowMs)) return SAVED_MESSAGE
         val today = dayFormatter.format(Instant.ofEpochMilli(nowMs))
         if (prefs.getString(KEY_DAY, null) != today) return "Cloud budget available"
         return if (prefs.getInt(KEY_READS, 0) >= READ_CAP || prefs.getInt(KEY_WRITES, 0) >= WRITE_CAP) SAVED_MESSAGE

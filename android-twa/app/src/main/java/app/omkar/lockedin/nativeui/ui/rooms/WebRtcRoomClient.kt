@@ -207,21 +207,26 @@ class WebRtcRoomClient(context: Context) {
                 else peerConnectedSinceMs.remove(remoteUid)
                 val renderedStatus = if (label == "Connected") "Connected • ${(_mediaState.value.peerHealth[remoteUid] ?: 0)}%" else label
                 _mediaState.update { old -> old.copy(peerConnectionStates = old.peerConnectionStates + (remoteUid to renderedStatus)) }
-                if (state == PeerConnection.IceConnectionState.DISCONNECTED && entry != null) {
-                    entry.disconnectJob?.cancel()
-                    val waitMs = RoomSessionLogic.iceRetryDelayMs(entry.disconnectAttempts)
-                    entry.disconnectAttempts = (entry.disconnectAttempts + 1).coerceAtMost(3)
-                    entry.disconnectJob = signalingScope.launch {
-                        delay(waitMs)
-                        if (entry.connection.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED) {
-                            entry.connection.restartIce()
+                if ((state == PeerConnection.IceConnectionState.DISCONNECTED || state == PeerConnection.IceConnectionState.FAILED) && entry != null) {
+                    if (state == PeerConnection.IceConnectionState.FAILED && entry.disconnectAttempts >= 2) {
+                        closePeer(remoteUid)
+                    } else {
+                        entry.disconnectJob?.cancel()
+                        val waitMs = RoomSessionLogic.iceRetryDelayMs(entry.disconnectAttempts)
+                        entry.disconnectAttempts = (entry.disconnectAttempts + 1).coerceAtMost(3)
+                        entry.disconnectJob = signalingScope.launch {
+                            delay(waitMs)
+                            val curState = entry.connection.iceConnectionState()
+                            if (curState == PeerConnection.IceConnectionState.DISCONNECTED || curState == PeerConnection.IceConnectionState.FAILED) {
+                                entry.connection.restartIce()
+                            }
                         }
                     }
                 } else if (state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED) {
                     entry?.disconnectJob?.cancel()
                     if (entry != null) entry.disconnectAttempts = 0
                 }
-                if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) closePeer(remoteUid)
+                if (state == PeerConnection.IceConnectionState.CLOSED) closePeer(remoteUid)
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
