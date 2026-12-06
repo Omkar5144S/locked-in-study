@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.5.8 — Tactile Spring UI, Instant Room Loader & Mistake Log Pace Fix (2026-12-07)
+
+- Replaced plain bottom-tab switches in `NativeMainActivity.kt` with directional horizontal slide + fade `AnimatedContent` transitions (`spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)`).
+- Added subtle press-resistance scale feedback (`0.97f` on press, `spring(dampingRatio = 0.64f)` release) via `TactileModifiers.kt` on primary action cards in `FocusHomeScreen.kt` and room/join cards in `RoomsScreen.kt`.
+- Added an immediate animated connecting loader (`"Joining room • Connecting P2P..."` / `"Creating room • Connecting P2P..."`) with duplicate-tap protection in `RoomsViewModel.kt` and `RoomsScreen.kt`, plus a compact live connection quality badge (**Connected • P2P**, **Syncing**, or **Offline Fallback**) inside active rooms.
+- Fixed `StudyHistoryStore.getAllFlaggedMistakes` so `avgSecondsPerQuestion` restricts its numerator strictly to sessions where `questionsSolved > 0`.
+- Bumped web, Android, and updater release identity to `1.6.5.8` / `versionCode 195`.
+
 ## v1.6.5.7 — P2P Sync, JEE Mistake Log, Quota Guard & HUD Polish (2026-12-07)
 
 - Added ordered `lockedin-sync` WebRTC DataChannel delivery for live shared-board strokes, undo, and clear across connected web peers, avoiding Firestore stroke writes while P2P delivery succeeds.

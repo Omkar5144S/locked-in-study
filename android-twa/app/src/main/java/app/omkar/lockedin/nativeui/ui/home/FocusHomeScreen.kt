@@ -107,6 +107,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 
 @Composable
 fun FocusHomeScreen(
@@ -457,6 +458,7 @@ fun FocusHomeScreen(
                 Row(
                     modifier = Modifier
                         .weight(1f)
+                        .tactilePressResistance()
                         .clip(RoundedCornerShape(50))
                         .background(
                             if (uiState.questionLapOverTwoMinutes) AmberDim.copy(alpha = 0.45f)
@@ -493,6 +495,7 @@ fun FocusHomeScreen(
 
                 Row(
                     modifier = Modifier
+                        .tactilePressResistance()
                         .clip(RoundedCornerShape(50))
                         .background(SlateElevated)
                         .border(1.dp, SlateBorder, RoundedCornerShape(50))
@@ -531,7 +534,8 @@ fun FocusHomeScreen(
                 onClick = if (uiState.isRunning) onPause else onStartOrResume,
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp),
+                    .height(52.dp)
+                    .tactilePressResistance(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (uiState.isRunning) SlateElevated else IndigoPrimary,
@@ -556,7 +560,9 @@ fun FocusHomeScreen(
 
             OutlinedButton(
                 onClick = onReset,
-                modifier = Modifier.height(52.dp),
+                modifier = Modifier
+                    .height(52.dp)
+                    .tactilePressResistance(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = SlateSurface,
@@ -575,6 +581,7 @@ fun FocusHomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .tactilePressResistance()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
                 .border(
@@ -659,6 +666,7 @@ fun FocusHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .tactilePressResistance()
                 .clip(RoundedCornerShape(16.dp))
                 .background(palette.surface)
                 .border(1.dp, palette.border, RoundedCornerShape(16.dp))
@@ -822,6 +830,7 @@ private fun StudyAppsWhitelistCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .tactilePressResistance()
             .clip(RoundedCornerShape(16.dp))
             .background(SlateSurface)
             .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))

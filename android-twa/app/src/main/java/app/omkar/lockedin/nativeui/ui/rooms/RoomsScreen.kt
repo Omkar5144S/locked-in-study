@@ -28,7 +28,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -145,6 +150,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 
 @Composable
 fun RoomsScreen(
@@ -739,6 +745,8 @@ private fun RoomsLobbyContent(
                     }
                     Button(
                         onClick = { showCreateDialog = true },
+                        enabled = !uiState.isEnteringRoom,
+                        modifier = Modifier.tactilePressResistance(),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -746,16 +754,66 @@ private fun RoomsLobbyContent(
                             contentColor = TextPrimary
                         )
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Create",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        if (uiState.isEnteringRoom) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = TextPrimary
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Joining…",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        } else {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Create",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
+                }
+            }
+        }
+
+        // Instant Room Joining / P2P Connecting Loader
+        item {
+            AnimatedVisibility(
+                visible = uiState.isEnteringRoom,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(IndigoDim.copy(alpha = 0.45f))
+                        .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.2.dp,
+                        color = IndigoBright
+                    )
+                    Text(
+                        text = uiState.enteringStatusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -917,6 +975,7 @@ private fun RoomsLobbyContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .tactilePressResistance()
                     .clip(RoundedCornerShape(16.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF090A0A))))
                     .border(1.dp, AmberStreak.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
@@ -945,6 +1004,7 @@ private fun RoomsLobbyContent(
                     Button(
                         onClick = onJoinByCode,
                         enabled = !uiState.isEnteringRoom && uiState.joinCodeInput.isNotBlank(),
+                        modifier = Modifier.tactilePressResistance(),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -1101,6 +1161,7 @@ private fun PublicRoomRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .tactilePressResistance()
             .clip(RoundedCornerShape(16.dp))
             .background(SlateSurface)
             .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
@@ -1161,6 +1222,7 @@ private fun PublicRoomRow(
         Button(
             onClick = onJoin,
             enabled = !isEntering,
+            modifier = Modifier.tactilePressResistance(),
             shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             colors = ButtonDefaults.buttonColors(
@@ -1168,7 +1230,15 @@ private fun PublicRoomRow(
                 contentColor = TextPrimary
             )
         ) {
-            Text("Join", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            if (isEntering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = TextPrimary
+                )
+            } else {
+                Text("Join", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
@@ -1314,6 +1384,50 @@ private fun ActiveRoomContent(
                         maxLines = 1,
                         softWrap = false
                     )
+                    // Compact Live Connection Quality Badge
+                    val isOffline = uiState.isOfflineMode || room.isOfflineFallback
+                    val hasConnectedP2p = !isOffline && mediaState.peerConnectionStates.values.any {
+                        it.startsWith("Connected", ignoreCase = true)
+                    }
+                    val badgeLabel = when {
+                        isOffline -> "Offline Fallback"
+                        hasConnectedP2p -> "Connected • P2P"
+                        else -> "Syncing"
+                    }
+                    val badgeTint = when {
+                        isOffline -> AmberStreak
+                        hasConnectedP2p -> EmeraldFocus
+                        else -> IndigoBright
+                    }
+                    val badgeBg = when {
+                        isOffline -> AmberDim.copy(alpha = 0.28f)
+                        hasConnectedP2p -> EmeraldDim.copy(alpha = 0.35f)
+                        else -> IndigoDim.copy(alpha = 0.35f)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(badgeBg)
+                            .border(1.dp, badgeTint.copy(alpha = 0.55f), RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(badgeTint)
+                        )
+                        Text(
+                            text = badgeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeTint,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                     // Compact Copyable Room Code Pill
                     Row(
                         modifier = Modifier

@@ -33,6 +33,7 @@ data class RoomsUiState(
     val isLoadingDirectory: Boolean = false,
     val joinCodeInput: String = "",
     val isEnteringRoom: Boolean = false,
+    val enteringStatusText: String = "Joining room...",
     val statusBanner: String? = null,
     val isOfflineMode: Boolean = false,
     val isPermissionDenied: Boolean = false,
@@ -224,29 +225,52 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         focusMinutes: Int = 25
     ) {
         val state = _uiState.value
-        viewModelScope.launch {
-            _uiState.update { it.copy(isEnteringRoom = true, statusBanner = null) }
-            val room = repository.createRoom(
-                name = name,
-                subject = subject,
-                isPrivate = isPrivate,
-                hostName = state.studentName,
-                hostInitials = state.studentInitials,
-                focusMinutes = focusMinutes
+        if (state.isEnteringRoom) return
+        _uiState.update {
+            it.copy(
+                isEnteringRoom = true,
+                enteringStatusText = "Creating room • Connecting P2P...",
+                statusBanner = null
             )
-            enterRoom(room)
+        }
+        viewModelScope.launch {
+            try {
+                val room = repository.createRoom(
+                    name = name,
+                    subject = subject,
+                    isPrivate = isPrivate,
+                    hostName = state.studentName,
+                    hostInitials = state.studentInitials,
+                    focusMinutes = focusMinutes
+                )
+                enterRoom(room)
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isEnteringRoom = false,
+                        statusBanner = error.message ?: "Unable to create room."
+                    )
+                }
+            }
         }
     }
 
     fun joinByCode(rawCode: String = _uiState.value.joinCodeInput) {
+        val state = _uiState.value
+        if (state.isEnteringRoom) return
         val clean = FirebaseRoomsRepository.normalizeRoomCode(rawCode)
         if (clean.length < 3) {
             _uiState.update { it.copy(statusBanner = "Enter a valid room code (at least 3 characters).") }
             return
         }
-        val state = _uiState.value
+        _uiState.update {
+            it.copy(
+                isEnteringRoom = true,
+                enteringStatusText = "Joining room • Connecting P2P...",
+                statusBanner = null
+            )
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(isEnteringRoom = true, statusBanner = null) }
             try {
                 val room = repository.joinRoomByCode(
                     rawCode = clean,
@@ -265,8 +289,15 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun joinPublicRoom(room: StudyRoom) {
         val state = _uiState.value
+        if (state.isEnteringRoom) return
+        _uiState.update {
+            it.copy(
+                isEnteringRoom = true,
+                enteringStatusText = "Joining room • Connecting P2P...",
+                statusBanner = null
+            )
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(isEnteringRoom = true, statusBanner = null) }
             try {
                 val joined = repository.joinPublicRoom(
                     room = room,

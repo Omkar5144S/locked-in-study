@@ -11,11 +11,20 @@ import android.view.Display
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,15 +34,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import app.omkar.lockedin.AppPickerActivity
 import app.omkar.lockedin.OnboardingActivity
 import app.omkar.lockedin.StreamingApkUpdater
@@ -96,9 +102,12 @@ class NativeMainActivity : ComponentActivity() {
                 val palette = LocalLockedInPalette.current
                 val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
-                val navController = rememberNavController()
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = navBackStackEntry?.destination?.route
+                var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
+                val currentRoute = currentDestination.route
+
+                BackHandler(enabled = currentDestination != LockedInDestination.Focus) {
+                    currentDestination = LockedInDestination.Focus
+                }
 
                 LaunchedEffect(currentRoute) {
                     roomsViewModel.setRoomsTabVisible(currentRoute == LockedInDestination.Rooms.route)
@@ -157,23 +166,44 @@ class NativeMainActivity : ComponentActivity() {
                             LockedInNavBar(
                                 currentRoute = currentRoute,
                                 onNavigate = { dest ->
-                                    navController.navigate(dest.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
+                                    currentDestination = dest
                                 }
                             )
                         }
                     ) { innerPadding ->
-                        NavHost(
-                            navController = navController,
-                            startDestination = LockedInDestination.Focus.route,
-                            modifier = Modifier.padding(innerPadding)
-                        ) {
-                            composable(LockedInDestination.Focus.route) {
+                        AnimatedContent(
+                            targetState = currentDestination,
+                            modifier = Modifier.padding(innerPadding),
+                            transitionSpec = {
+                                val forward = targetState.ordinal >= initialState.ordinal
+                                val slideSpec = spring<IntOffset>(
+                                    dampingRatio = 0.74f,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                                val fadeSpec = spring<Float>(
+                                    dampingRatio = 0.74f,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                                if (forward) {
+                                    (slideInHorizontally(animationSpec = slideSpec) { it / 4 } +
+                                        fadeIn(animationSpec = fadeSpec))
+                                        .togetherWith(
+                                            slideOutHorizontally(animationSpec = slideSpec) { -it / 4 } +
+                                                fadeOut(animationSpec = fadeSpec)
+                                        )
+                                } else {
+                                    (slideInHorizontally(animationSpec = slideSpec) { -it / 4 } +
+                                        fadeIn(animationSpec = fadeSpec))
+                                        .togetherWith(
+                                            slideOutHorizontally(animationSpec = slideSpec) { it / 4 } +
+                                                fadeOut(animationSpec = fadeSpec)
+                                        )
+                                }
+                            },
+                            label = "main_tab_transition"
+                        ) { dest ->
+                            when (dest) {
+                                LockedInDestination.Focus -> {
                                 FocusHomeScreen(
                                     uiState = uiState,
                                     economyState = economyState,
@@ -211,8 +241,8 @@ class NativeMainActivity : ComponentActivity() {
                                     onLogQuestionLap = focusViewModel::logQuestionLap,
                                     onFlagMistake = focusViewModel::flagSessionMistake
                                 )
-                            }
-                            composable(LockedInDestination.Usage.route) {
+                                }
+                                LockedInDestination.Usage -> {
                                 val usageState by usageViewModel.uiState.collectAsStateWithLifecycle()
                                 UsageScreen(
                                     uiState = usageState,
@@ -239,8 +269,8 @@ class NativeMainActivity : ComponentActivity() {
                                         startActivity(Intent(this@NativeMainActivity, AppPickerActivity::class.java))
                                     }
                                 )
-                            }
-                            composable(LockedInDestination.Rooms.route) {
+                                }
+                                LockedInDestination.Rooms -> {
                                 val roomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
                                 val mediaState by roomsViewModel.mediaState.collectAsStateWithLifecycle()
                                 RoomsScreen(
@@ -313,8 +343,8 @@ class NativeMainActivity : ComponentActivity() {
                                     onWbToggleCollapsed = roomsViewModel::toggleWhiteboardCollapsed,
                                     onWbResizeHeight = roomsViewModel::setWhiteboardHeightDp
                                 )
-                            }
-                            composable(LockedInDestination.Ai.route) {
+                                }
+                                LockedInDestination.Ai -> {
                                 val aiState by aiDoubtViewModel.uiState.collectAsStateWithLifecycle()
                                 AiDoubtScreen(
                                     uiState = aiState,
@@ -327,8 +357,8 @@ class NativeMainActivity : ComponentActivity() {
                                     onClearHistory = aiDoubtViewModel::clearHistory,
                                     onOpenByokSettings = { showSettings = true }
                                 )
-                            }
-                            composable(LockedInDestination.Calendar.route) {
+                                }
+                                LockedInDestination.Calendar -> {
                                 val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
                                 CalendarScreen(
                                     uiState = calendarState,
@@ -341,6 +371,7 @@ class NativeMainActivity : ComponentActivity() {
                                         focusViewModel.refreshFromPrefs()
                                     }
                                 )
+                                }
                             }
                         }
                     }

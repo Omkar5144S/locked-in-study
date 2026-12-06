@@ -171,7 +171,8 @@ object StudyHistoryStore {
 
     /**
      * Collects every flagged mistake note across all saved focus sessions (optionally filtered by subject)
-     * and computes average seconds per question (`totalSeconds / totalQuestions` when `totalQuestions > 0`).
+     * and computes average seconds per question (`questionSessionSeconds / totalQuestions` when
+     * `totalQuestions > 0`), restricting the numerator strictly to sessions where `questionsSolved > 0`.
      */
     fun getAllFlaggedMistakes(
         ctx: Context,
@@ -198,8 +199,10 @@ object StudyHistoryStore {
             }
             val totalMinutes = filtered.sumOf { it.minutes }
             val totalQuestions = filtered.sumOf { it.questionsSolved }
-            val totalSeconds = totalMinutes * 60
-            val avgSecondsPerQuestion = if (totalQuestions > 0) totalSeconds / totalQuestions else null
+            val questionSessionSeconds = filtered
+                .filter { it.questionsSolved > 0 }
+                .sumOf { it.minutes } * 60
+            val avgSecondsPerQuestion = if (totalQuestions > 0) questionSessionSeconds / totalQuestions else null
             val mistakes = filtered
                 .flatMap { session ->
                     session.mistakeNotes.map { note ->
