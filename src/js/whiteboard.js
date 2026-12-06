@@ -10,6 +10,43 @@ export const MIN_BOARD_HEIGHT = 150;
 export const MAX_BOARD_HEIGHT = 520;
 export const BOARD_COLORS = ['#f8fafc', '#fbbf24', '#38bdf8', '#fb7185', '#34d399'];
 
+/** Small page-deck state helper; each page owns its strokes and undo history. */
+export function createWhiteboardDeck(pages = [[]], pageIndex = 0, history = {}) {
+  const safePages = Array.isArray(pages) && pages.length
+    ? pages.map((page) => Array.isArray(page) ? [...page] : [])
+    : [[]];
+  return {
+    pages: safePages,
+    pageIndex: Math.max(0, Math.min(safePages.length - 1, Number(pageIndex) || 0)),
+    undo: Array.isArray(history?.undo) ? history.undo.map((page) => [...page]) : [],
+    redo: Array.isArray(history?.redo) ? history.redo.map((page) => [...page]) : []
+  };
+}
+
+export function applyWhiteboardAction(deck, action) {
+  const current = createWhiteboardDeck(deck?.pages, deck?.pageIndex, deck);
+  const page = current.pages[current.pageIndex];
+  if (action?.type === 'undo') {
+    if (!current.undo.length) return current;
+    const previous = current.undo.at(-1);
+    return { ...current, pages: current.pages.map((p, i) => i === current.pageIndex ? previous : p), undo: current.undo.slice(0, -1), redo: [...current.redo, page] };
+  }
+  if (action?.type === 'redo') {
+    if (!current.redo.length) return current;
+    const next = current.redo.at(-1);
+    return { ...current, pages: current.pages.map((p, i) => i === current.pageIndex ? next : p), redo: current.redo.slice(0, -1), undo: [...current.undo, page] };
+  }
+  if (action?.type === 'page') {
+    const index = Math.max(0, Math.min(current.pages.length - 1, Number(action.index) || 0));
+    return { ...current, pageIndex: index, undo: [], redo: [] };
+  }
+  if (action?.type === 'addPage') return { ...current, pages: [...current.pages, []], pageIndex: current.pages.length, undo: [], redo: [] };
+  const next = action?.type === 'clear' ? [] : [...page, action?.stroke].filter(Boolean);
+  return { ...current, pages: current.pages.map((p, i) => i === current.pageIndex ? next : p), undo: [...current.undo, page].slice(-100), redo: [] };
+}
+
+export const WHITEBOARD_TOOLS = Object.freeze(['pen', 'highlighter', 'rectangle', 'ellipse', 'dashed-line', 'text', 'laser']);
+
 export function clamp01(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
@@ -53,7 +90,7 @@ export function decodeNormalizedPoints(encoded) {
 export function createDualBoardState(initial = {}) {
   return {
     mode: initial.mode === 'shared' ? 'shared' : 'personal',
-    tool: initial.tool === 'eraser' ? 'eraser' : 'pen',
+    tool: ['eraser', ...WHITEBOARD_TOOLS].includes(initial.tool) ? initial.tool : 'pen',
     color: BOARD_COLORS.includes(initial.color) ? initial.color : '#f8fafc',
     thickness: Number(initial.thickness) > 0 ? Number(initial.thickness) : 3,
     clearEpoch: Math.max(0, Number(initial.clearEpoch) || 0),
@@ -235,6 +272,7 @@ class DualWhiteboardController {
     this._ctx = null;
     this._rafScheduled = false;
     this._batchQueue = new StrokeBatchQueue((strokes) => this._flushSharedBatch(strokes), 1800);
+    this._unsubscribeP2PSync = null;
   }
 
   _loadPersonalStrokes() {
@@ -414,9 +452,10 @@ class DualWhiteboardController {
       this._activeStroke = null;
       const modeAtDraw = this.state.mode;
       this.state = addStrokeToState(this.state, finished, modeAtDraw);
+      const sentPeerToPeer = modeAtDraw === 'shared' && (window.WebRTCRoom?.broadcastSync?.({ kind: 'stroke', stroke: finished }) || 0) > 0;
       if (modeAtDraw === 'personal') {
         this._savePersonalStrokes();
-      } else if (this.roomId && !this.localOnlyRoom) {
+      } else if (this.roomId && !this.localOnlyRoom && !sentPeerToPeer) {
         this._batchQueue.enqueue(finished);
       }
       this.scheduleDraw();
@@ -476,6 +515,12 @@ class DualWhiteboardController {
     this.detachRoom();
     this.roomId = roomId;
     this.peerId = peerId;
+    this._unsubscribeP2PSync = window.WebRTCRoom?.onSyncMessage?.((payload) => {
+      if (payload?.kind === 'stroke' && payload.stroke) this.state = addStrokeToState(this.state, payload.stroke, 'shared');
+      else if (payload?.kind === 'undo' && payload.strokeId) this.state = { ...this.state, sharedStrokes: this.state.sharedStrokes.filter((stroke) => stroke.id !== payload.strokeId) };
+      else if (payload?.kind === 'clear') this.state = { ...this.state, sharedStrokes: [] };
+      this.scheduleDraw();
+    }) || null;
     this.localOnlyRoom = !!localOnlyRoom;
     this.state = { ...this.state, sharedStrokes: [], clearEpoch: 0 };
     this._renderModeUI();
@@ -493,6 +538,8 @@ class DualWhiteboardController {
   }
 
   detachRoom() {
+    this._unsubscribeP2PSync?.();
+    this._unsubscribeP2PSync = null;
     if (this._unsubRemote) {
       try { this._unsubRemote(); } catch {}
       this._unsubRemote = null;
@@ -523,6 +570,10 @@ class DualWhiteboardController {
     const { nextState, removedStroke } = undoLastStrokeInState(this.state, uid, this.state.mode);
     if (!removedStroke) return;
     this.state = nextState;
+    if (this.state.mode === 'shared' && window.WebRTCRoom?.broadcastSync?.({ kind: 'undo', strokeId: removedStroke.id }) > 0) {
+      this.scheduleDraw();
+      return;
+    }
     if (this.state.mode === 'personal') {
       this._savePersonalStrokes();
     } else if (this.roomId && !this.localOnlyRoom && window.FirebaseSync?.deleteRoomWhiteboardStroke) {
@@ -534,6 +585,10 @@ class DualWhiteboardController {
   clear() {
     const mode = this.state.mode;
     this.state = clearBoardInState(this.state, mode);
+    if (mode === 'shared' && window.WebRTCRoom?.broadcastSync?.({ kind: 'clear' }) > 0) {
+      this.scheduleDraw();
+      return;
+    }
     if (mode === 'personal') {
       this._savePersonalStrokes();
     } else if (this.roomId && !this.localOnlyRoom && window.FirebaseSync?.clearRoomWhiteboard) {

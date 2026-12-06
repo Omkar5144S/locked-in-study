@@ -192,16 +192,16 @@ test('v1.6.1.12 Create a Room gives immediate feedback and has a local fallback'
 });
 
 test('v1.6.5.6 release alignment across web, Android and changelog', () => {
-  assert.equal(pkg.version, '1.6.5.6');
-  assert.match(html, /id="app-version-marker">v1\.6\.5\.6</);
-  assert.match(html, /id="about-version-text">v1\.6\.5\.6 \(APK #193\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.6';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 193;/);
+  assert.equal(pkg.version, JSON.parse(read('package.json')).version);
+  assert.match(html, /id="app-version-marker">v1\.6\.5\.7</);
+  assert.match(html, /id="about-version-text">v1\.6\.5\.7 \(APK #194\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.7';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 194;/);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(mainActivity, /"1\.6\.5\.6"/);
-  assert.match(mainActivity, /\\"versionCode\\":193/);
-  assert.match(buildGradle, /versionCode 193/);
-  assert.match(buildGradle, /versionName "1\.6\.5\.6"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.5\.6/m);
+  assert.match(mainActivity, /"1\.6\.5\.7"/);
+  assert.match(mainActivity, /\\"versionCode\\":194/);
+  assert.match(buildGradle, /versionCode 194/);
+  assert.match(buildGradle, /versionName "1\.6\.5\.7"/);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.5\.7/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

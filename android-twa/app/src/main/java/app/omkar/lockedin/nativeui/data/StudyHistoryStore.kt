@@ -27,6 +27,20 @@ data class DayStudySummary(
     val subjectMinutes: Map<String, Int>
 )
 
+data class FlaggedMistakeEntry(
+    val dateKey: String,
+    val subject: String,
+    val note: String,
+    val timestampMs: Long = 0L
+)
+
+data class MistakeLogSummary(
+    val mistakes: List<FlaggedMistakeEntry>,
+    val avgSecondsPerQuestion: Int?,
+    val totalQuestions: Int,
+    val totalMinutes: Int
+)
+
 data class StudyAnalytics(
     val todayMinutes: Int,
     val weekMinutes: Int,
@@ -113,41 +127,102 @@ object StudyHistoryStore {
         )
     }
 
+    private fun parseSessionsForDay(dateKey: String, arr: JSONArray): List<StudySessionRecord> {
+        val list = mutableListOf<StudySessionRecord>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val mins = item.optInt("minutes", 0)
+            if (mins <= 0) continue
+            val notesArr = item.optJSONArray("mistakeNotes")
+            val notes = buildList {
+                if (notesArr != null) {
+                    for (j in 0 until notesArr.length()) {
+                        val note = notesArr.optString(j, "").trim()
+                        if (note.isNotEmpty()) add(note)
+                    }
+                }
+            }
+            list.add(
+                StudySessionRecord(
+                    id = item.optString("id", "$dateKey-$i"),
+                    dateKey = dateKey,
+                    minutes = mins,
+                    subject = item.optString("subject", "").ifBlank { "General" },
+                    mode = item.optString("mode", "Focus"),
+                    timestampMs = item.optLong("timestampMs", 0L),
+                    questionsSolved = item.optInt("questionsSolved", 0).coerceAtLeast(0),
+                    mistakeNotes = notes
+                )
+            )
+        }
+        return list.sortedByDescending { it.timestampMs }
+    }
+
     fun getSessionsForDate(ctx: Context, dateKey: String): List<StudySessionRecord> {
         val raw = prefs(ctx).getString(KEY_SESSIONS_JSON, null) ?: return emptyList()
         return try {
             val root = JSONObject(raw)
             val arr = root.optJSONArray(dateKey) ?: return emptyList()
-            val list = mutableListOf<StudySessionRecord>()
-            for (i in 0 until arr.length()) {
-                val item = arr.optJSONObject(i) ?: continue
-                val mins = item.optInt("minutes", 0)
-                if (mins <= 0) continue
-                val notesArr = item.optJSONArray("mistakeNotes")
-                val notes = buildList {
-                    if (notesArr != null) {
-                        for (j in 0 until notesArr.length()) {
-                            val note = notesArr.optString(j, "").trim()
-                            if (note.isNotEmpty()) add(note)
-                        }
-                    }
-                }
-                list.add(
-                    StudySessionRecord(
-                        id = item.optString("id", "$dateKey-$i"),
-                        dateKey = dateKey,
-                        minutes = mins,
-                        subject = item.optString("subject", "").ifBlank { "General" },
-                        mode = item.optString("mode", "Focus"),
-                        timestampMs = item.optLong("timestampMs", 0L),
-                        questionsSolved = item.optInt("questionsSolved", 0).coerceAtLeast(0),
-                        mistakeNotes = notes
-                    )
-                )
-            }
-            list.sortedByDescending { it.timestampMs }
+            parseSessionsForDay(dateKey, arr)
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    /**
+     * Collects every flagged mistake note across all saved focus sessions (optionally filtered by subject)
+     * and computes average seconds per question (`totalSeconds / totalQuestions` when `totalQuestions > 0`).
+     */
+    fun getAllFlaggedMistakes(
+        ctx: Context,
+        subjectFilter: String? = null
+    ): MistakeLogSummary {
+        val raw = prefs(ctx).getString(KEY_SESSIONS_JSON, null)
+            ?: return MistakeLogSummary(emptyList(), null, 0, 0)
+        val normalizedFilter = subjectFilter
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("All", ignoreCase = true) }
+        return try {
+            val root = JSONObject(raw)
+            val allSessions = mutableListOf<StudySessionRecord>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val dateKey = keys.next()
+                val arr = root.optJSONArray(dateKey) ?: continue
+                allSessions.addAll(parseSessionsForDay(dateKey, arr))
+            }
+            val filtered = if (normalizedFilter == null) {
+                allSessions
+            } else {
+                allSessions.filter { it.subject.equals(normalizedFilter, ignoreCase = true) }
+            }
+            val totalMinutes = filtered.sumOf { it.minutes }
+            val totalQuestions = filtered.sumOf { it.questionsSolved }
+            val totalSeconds = totalMinutes * 60
+            val avgSecondsPerQuestion = if (totalQuestions > 0) totalSeconds / totalQuestions else null
+            val mistakes = filtered
+                .flatMap { session ->
+                    session.mistakeNotes.map { note ->
+                        FlaggedMistakeEntry(
+                            dateKey = session.dateKey,
+                            subject = session.subject,
+                            note = note,
+                            timestampMs = session.timestampMs
+                        )
+                    }
+                }
+                .sortedWith(
+                    compareByDescending<FlaggedMistakeEntry> { it.timestampMs }
+                        .thenByDescending { it.dateKey }
+                )
+            MistakeLogSummary(
+                mistakes = mistakes,
+                avgSecondsPerQuestion = avgSecondsPerQuestion,
+                totalQuestions = totalQuestions,
+                totalMinutes = totalMinutes
+            )
+        } catch (_: Exception) {
+            MistakeLogSummary(emptyList(), null, 0, 0)
         }
     }
 

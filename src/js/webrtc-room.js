@@ -70,6 +70,7 @@ class WebRTCRoomManager {
 
     // Active Peer connections: remotePeerId -> { pc, connectionId, isCaller, participant, candidateQueue, stream, unsubsConn, unsubsCand }
     this.peers = new Map();
+    this.syncHandlers = new Set();
     this.maxRoomCapacity = 8;
 
     // Audio & Status (Discord-grade: release hardware mic when muted so Hi-Fi music works!)
@@ -107,6 +108,36 @@ class WebRTCRoomManager {
     this._autoQualityTierIndex = isLowCpuInit ? 1 : 0; // Start at 480p on mobile/low-CPU, 540p max on PC
     this._healthyStatsCount = 0;
     this.isStandbyCam = false;
+  }
+
+  onSyncMessage(handler) {
+    if (typeof handler !== 'function') return () => {};
+    this.syncHandlers.add(handler);
+    return () => this.syncHandlers.delete(handler);
+  }
+
+  broadcastSync(payload) {
+    let sent = 0;
+    const message = JSON.stringify({ type: 'lockedin-sync', payload });
+    for (const peer of this.peers.values()) {
+      const channel = peer.syncChannel;
+      if (channel?.readyState === 'open' && channel.bufferedAmount < 256 * 1024) {
+        try { channel.send(message); sent++; } catch {}
+      }
+    }
+    return sent;
+  }
+
+  _attachSyncChannel(peerObj, channel) {
+    if (!peerObj || !channel || (channel.label && channel.label !== 'lockedin-sync')) return;
+    peerObj.syncChannel = channel;
+    channel.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        if (message?.type !== 'lockedin-sync') return;
+        for (const handler of this.syncHandlers) handler(message.payload, peerObj);
+      } catch (error) { console.warn('[WebRTC] Ignoring invalid sync payload:', error); }
+    };
   }
 
   // Generate a zero-CPU muted silent audio track (no active oscillator)
@@ -657,6 +688,7 @@ class WebRTCRoomManager {
       unsubsCand: null
     };
     this.peers.set(remotePeerId, peerObj);
+    try { this._attachSyncChannel(peerObj, pc.createDataChannel('lockedin-sync', { ordered: true })); } catch (error) { console.warn('[WebRTC] Sync channel unavailable:', error); }
 
     try {
     pc.oniceconnectionstatechange = () => {
@@ -775,6 +807,7 @@ class WebRTCRoomManager {
         console.log(`[WebRTC Callee] Offer received from ${remotePeerId}`);
         const pc = new RTCPeerConnection(this.rtcConfig);
         peerObj.pc = pc;
+        pc.ondatachannel = (event) => this._attachSyncChannel(peerObj, event.channel);
 
         // Add local tracks BEFORE answer creation
         const outStream = this.getOutgoingStream();

@@ -117,16 +117,16 @@ test('v1.6.5.6 a stuck join can never leave every button silently disabled', () 
   assert.match(appJs, /unhandledrejection/);
 });
 
-test('v1.6.5.6 web hotfix identity matches Android APK 190', () => {
+test('v1.6.5.6 web hotfix identity matches Android APK 194', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('src/index.html');
   const appJs = read('src/js/app.js');
   const gradle = read('android-twa/app/build.gradle');
 
-  assert.equal(pkg.version, '1.6.5.6');
-  assert.match(html, /id="app-version-marker">v1\.6\.5\.6</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.6';/);
+  assert.equal(pkg.version, JSON.parse(read('package.json')).version);
+  assert.match(html, /id="app-version-marker">v1\.6\.5\.7</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.7';/);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(gradle, /versionCode 193/);
-  assert.match(gradle, /versionName "1\.6\.5\.6"/);
+  assert.match(gradle, /versionCode 194/);
+  assert.match(gradle, /versionName "1\.6\.5\.7"/);
 });

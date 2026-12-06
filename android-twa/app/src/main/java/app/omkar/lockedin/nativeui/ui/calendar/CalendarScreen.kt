@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.omkar.lockedin.nativeui.data.DayStudySummary
+import app.omkar.lockedin.nativeui.data.FlaggedMistakeEntry
+import app.omkar.lockedin.nativeui.data.MistakeLogSummary
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.StudySessionRecord
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
@@ -87,6 +90,14 @@ fun CalendarScreen(
     modifier: Modifier = Modifier
 ) {
     var showQuickLogDialog by remember { mutableStateOf(false) }
+    var selectedMistakeSubject by remember { mutableStateOf("All") }
+    val context = LocalContext.current
+    val mistakeLogSummary = remember(uiState, selectedMistakeSubject) {
+        StudyHistoryStore.getAllFlaggedMistakes(
+            ctx = context,
+            subjectFilter = if (selectedMistakeSubject == "All") null else selectedMistakeSubject
+        )
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         onRefresh()
@@ -178,6 +189,14 @@ fun CalendarScreen(
             SelectedDayDetailCard(
                 summary = uiState.selectedDaySummary,
                 onOpenQuickLog = { showQuickLogDialog = true }
+            )
+        }
+
+        item {
+            MistakeLogCard(
+                summary = mistakeLogSummary,
+                selectedSubject = selectedMistakeSubject,
+                onSelectSubject = { selectedMistakeSubject = it }
             )
         }
     }
@@ -701,6 +720,166 @@ private fun SessionRow(session: StudySessionRecord) {
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MistakeLogCard(
+    summary: MistakeLogSummary,
+    selectedSubject: String,
+    onSelectSubject: (String) -> Unit
+) {
+    val subjects = listOf("All", "Physics", "Chemistry", "Maths")
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Mistake Log",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${summary.mistakes.size} flagged note${if (summary.mistakes.size == 1) "" else "s"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+            val avgSeconds = summary.avgSecondsPerQuestion
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (avgSeconds != null) IndigoDim.copy(alpha = 0.45f) else SlateElevated)
+                    .border(
+                        1.dp,
+                        if (avgSeconds != null) IndigoPrimary.copy(alpha = 0.45f) else SlateBorder,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = if (avgSeconds != null) {
+                        "Avg ${formatAvgSecondsPerQuestion(avgSeconds)}/Q"
+                    } else {
+                        "Avg --/Q"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (avgSeconds != null) IndigoBright else TextMuted,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            subjects.forEach { subject ->
+                val active = selectedSubject == subject
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) IndigoPrimary else SlateElevated)
+                        .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(10.dp))
+                        .clickable { onSelectSubject(subject) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = subject,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (active) TextPrimary else TextSecondary,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (summary.mistakes.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SlateElevated)
+                    .padding(14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (selectedSubject == "All") {
+                        "No flagged mistakes logged yet."
+                    } else {
+                        "No flagged mistakes for $selectedSubject yet."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                summary.mistakes.forEach { entry ->
+                    MistakeNoteRow(entry = entry)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MistakeNoteRow(entry: FlaggedMistakeEntry) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SlateElevated)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = entry.subject,
+                style = MaterialTheme.typography.labelMedium,
+                color = IndigoBright,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = formatReadableDate(entry.dateKey),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted
+            )
+        }
+        Text(
+            text = "⚑ ${entry.note}",
+            style = MaterialTheme.typography.bodySmall,
+            color = AmberStreak
+        )
+    }
+}
+
+private fun formatAvgSecondsPerQuestion(seconds: Int): String {
+    if (seconds < 60) return "${seconds}s"
+    val mins = seconds / 60
+    val rem = seconds % 60
+    return if (rem == 0) "${mins}m" else "${mins}m ${rem}s"
 }
 
 @OptIn(ExperimentalLayoutApi::class)

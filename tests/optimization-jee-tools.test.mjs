@@ -90,7 +90,13 @@ test('JEE study tools: 2-min question lap, mistake flag, and whiteboard PNG expo
   assert.match(focusHome, /Flag Mistake/);
   assert.match(historyStore, /questionsSolved/);
   assert.match(historyStore, /mistakeNotes/);
+  assert.match(historyStore, /fun getAllFlaggedMistakes/);
+  assert.match(historyStore, /avgSecondsPerQuestion/);
   assert.match(calendarScreen, /session\.mistakeNotes/);
+  assert.match(calendarScreen, /MistakeLogCard/);
+  assert.match(calendarScreen, /"Physics"/);
+  assert.match(calendarScreen, /"Chemistry"/);
+  assert.match(calendarScreen, /"Maths"/);
 
   assert.match(wbModel, /fun exportFileName/);
   assert.match(roomsScreen, /exportWhiteboardPngToGallery/);

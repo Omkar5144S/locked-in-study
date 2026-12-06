@@ -15,7 +15,10 @@ import {
   mergeRemoteWhiteboardDocs,
   encodeNormalizedPoints,
   decodeNormalizedPoints,
-  StrokeBatchQueue
+  StrokeBatchQueue,
+  createWhiteboardDeck,
+  applyWhiteboardAction,
+  WHITEBOARD_TOOLS
 } from '../src/js/whiteboard.js';
 
 import {
@@ -26,6 +29,20 @@ import {
 } from '../src/js/leaderboard.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+test('whiteboard deck isolates pages and supports undo/redo with expanded study tools', () => {
+  const first = { id: 'one' };
+  let deck = createWhiteboardDeck();
+  deck = applyWhiteboardAction(deck, { type: 'stroke', stroke: first });
+  deck = applyWhiteboardAction(deck, { type: 'undo' });
+  assert.deepEqual(deck.pages[0], []);
+  deck = applyWhiteboardAction(deck, { type: 'redo' });
+  assert.deepEqual(deck.pages[0], [first]);
+  deck = applyWhiteboardAction(deck, { type: 'addPage' });
+  assert.equal(deck.pageIndex, 1);
+  assert.deepEqual(deck.pages[1], []);
+  assert.ok(['highlighter', 'rectangle', 'ellipse', 'dashed-line', 'text', 'laser'].every((tool) => WHITEBOARD_TOOLS.includes(tool)));
+});
 
 test('Phone-Down detector accepts flat face-up/face-down still readings and rejects tilted or moving phone', () => {
   const flatFaceUp = { x: 0.1, y: -0.05, z: 9.8 };

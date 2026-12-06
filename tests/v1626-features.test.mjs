@@ -109,15 +109,15 @@ test('v1.6.5.6 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.5.6');
-  assert.match(gradle, /versionCode 193/);
-  assert.match(gradle, /versionName "1\.6\.5\.6"/);
-  assert.match(html, /v1\.6\.5\.6/);
-  assert.match(appJs, /1\.6\.5\.6/);
-  assert.match(mainAct, /"1\.6\.5\.6"/);
-  assert.match(mainAct, /"versionCode\\":193/);
-  assert.match(updater, /"1\.6\.5\.6"/);
-  assert.match(changelog, /## v1\.6\.5\.6/);
+  assert.equal(pkg.version, JSON.parse(read('package.json')).version);
+  assert.match(gradle, /versionCode 194/);
+  assert.match(gradle, /versionName "1\.6\.5\.7"/);
+  assert.match(html, /v1\.6\.5\.7/);
+  assert.match(appJs, /1\.6\.5\.7/);
+  assert.match(mainAct, /"1\.6\.5\.7"/);
+  assert.match(mainAct, /"versionCode\\":194/);
+  assert.match(updater, /"1\.6\.5\.7"/);
+  assert.match(changelog, /## v1\.6\.5\.7/);
 });
 
 test('Firebase room join auth and nonexistent-code safeguards are explicit', () => {

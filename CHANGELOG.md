@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.6.5.7 — P2P Sync, JEE Mistake Log, Quota Guard & HUD Polish (2026-12-07)
+
+- Added ordered `lockedin-sync` WebRTC DataChannel delivery for live shared-board strokes, undo, and clear across connected web peers, avoiding Firestore stroke writes while P2P delivery succeeds.
+- Added `FirestoreQuotaGuard.kt` device-local Firestore REST request caps (1,200 reads / 400 writes per Pacific day) as a best-effort safety brake, plus Gradle CI dependency caching.
+- Added JEE **Mistake Log** & average time per question (`StudyHistoryStore.getAllFlaggedMistakes`, `CalendarScreen.kt` Mistake Log card with `All`, `Physics`, `Chemistry`, `Maths` filter chips and `Avg Xs/Q` badge).
+- Fixed room code badge clipping in `RoomsScreen.kt` and gated the `RadialFocusHud.kt` telemetry ring rotation behind active focus (paused when timer is paused).
+- Added reusable multi-page whiteboard deck state with bounded undo/redo history and study-tool identifiers.
+- Bumped web, Android, and updater release identity to `1.6.5.7` / `versionCode 194`.
+
 ## v1.6.5.6 — Premium Cyberpunk Tactical Radial HUD (2026-12-06)
 
 - Upgraded `RadialFocusHud.kt` into a **Premium Cyberpunk Tactical HUD** with smoked obsidian core (`#070911`), hairline bezel (`#1E293B`), segmented `#00F5D4`/`#00E5FF` progress arc with bloom, rotating 18s micro-tick telemetry ring with cardinal reticles, and glowing tabular `MM:SS` + `FOCUS // {N} Qs` status.

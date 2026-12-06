@@ -1151,7 +1151,7 @@ private fun PublicRoomRow(
                 )
                 Text(
                     text = "• ${room.code}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
                     color = TextMuted,
                     maxLines = 1,
                     softWrap = false

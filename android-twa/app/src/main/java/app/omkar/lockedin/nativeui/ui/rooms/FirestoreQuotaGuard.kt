@@ -1,0 +1,43 @@
+package app.omkar.lockedin.nativeui.ui.rooms
+
+import android.content.Context
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** Local safety brake for Firestore REST traffic. Counters are device-local, not project-wide quotas. */
+class FirestoreQuotaGuard(context: Context) {
+    companion object {
+        const val READ_CAP = 1_200
+        const val WRITE_CAP = 400
+        const val SAVED_MESSAGE = "Daily cloud budget saved • P2P & Offline active"
+        private const val PREFS = "lockedin_firestore_daily_budget"
+        private const val KEY_DAY = "day_pt"
+        private const val KEY_READS = "reads"
+        private const val KEY_WRITES = "writes"
+        private val dayFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneId.of("America/Los_Angeles"))
+    }
+
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun tryConsume(isRead: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val today = dayFormatter.format(Instant.ofEpochMilli(nowMs))
+        if (prefs.getString(KEY_DAY, null) != today) {
+            prefs.edit().putString(KEY_DAY, today).putInt(KEY_READS, 0).putInt(KEY_WRITES, 0).apply()
+        }
+        val key = if (isRead) KEY_READS else KEY_WRITES
+        val cap = if (isRead) READ_CAP else WRITE_CAP
+        val used = prefs.getInt(key, 0)
+        if (used >= cap) return false
+        prefs.edit().putInt(key, used + 1).apply()
+        return true
+    }
+
+    fun status(nowMs: Long = System.currentTimeMillis()): String {
+        val today = dayFormatter.format(Instant.ofEpochMilli(nowMs))
+        if (prefs.getString(KEY_DAY, null) != today) return "Cloud budget available"
+        return if (prefs.getInt(KEY_READS, 0) >= READ_CAP || prefs.getInt(KEY_WRITES, 0) >= WRITE_CAP) SAVED_MESSAGE
+        else "Cloud budget available"
+    }
+}

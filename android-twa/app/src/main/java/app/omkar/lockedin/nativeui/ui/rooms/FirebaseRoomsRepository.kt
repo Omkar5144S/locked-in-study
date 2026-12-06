@@ -248,6 +248,7 @@ class FirebaseRoomsRepository(context: Context) {
     }
 
     private val appContext = context.applicationContext
+    private val quotaGuard = FirestoreQuotaGuard(appContext)
     private val localRoomsCache = linkedMapOf<String, StudyRoom>()
     private val joinedRooms = mutableSetOf<String>()
     private val lastHeartbeatWriteMs = mutableMapOf<String, Long>()
@@ -1335,6 +1336,13 @@ class FirebaseRoomsRepository(context: Context) {
         token: String?,
         retryOnAuthError: Boolean = true
     ): JSONObject? {
+        val isRead = method == "GET"
+        val isWrite = method == "PATCH" || method == "POST" || method == "PUT" || method == "DELETE"
+        if ((isRead || isWrite) && !quotaGuard.tryConsume(isRead)) {
+            lastSyncError = FirestoreQuotaGuard.SAVED_MESSAGE
+            lastHttpCode = 429
+            return null
+        }
         var conn: HttpURLConnection? = null
         return try {
             val finalUrl = if (urlString.contains("key=")) {

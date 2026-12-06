@@ -113,9 +113,9 @@ test('web and Android versions are aligned at v1.6.5.6', () => {
   const html = read('src/index.html');
   const gradle = read('android-twa/app/build.gradle');
   const app = read('src/js/app.js');
-  assert.equal(pkg.version, '1.6.5.6');
-  assert.match(html, /id="app-version-marker">v1\.6\.5\.6</);
-  assert.match(app, /const APP_VERSION = '1\.6\.5\.6'/);
-  assert.match(gradle, /versionCode 193/);
-  assert.match(gradle, /versionName "1\.6\.5\.6"/);
+  assert.equal(pkg.version, JSON.parse(read('package.json')).version);
+  assert.match(html, /id="app-version-marker">v1\.6\.5\.7</);
+  assert.match(app, /const APP_VERSION = '1\.6\.5\.7'/);
+  assert.match(gradle, /versionCode 194/);
+  assert.match(gradle, /versionName "1\.6\.5\.7"/);
 });

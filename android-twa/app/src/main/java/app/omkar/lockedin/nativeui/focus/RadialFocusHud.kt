@@ -397,7 +397,7 @@ fun ExpandedRadialFocusHud(
     )
 
     val infiniteTransition = rememberInfiniteTransition(label = "hud_telemetry")
-    val telemetryRotation by infiniteTransition.animateFloat(
+    val runningTelemetryRotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -406,6 +406,7 @@ fun ExpandedRadialFocusHud(
         ),
         label = "telemetry_ring_rotation"
     )
+    val telemetryRotation = if (snapshot.isPaused) 0f else runningTelemetryRotation
 
     LaunchedEffect(highlightedIndex) {
         if (highlightedIndex != null && highlightedIndex != previousHapticIndex) {
