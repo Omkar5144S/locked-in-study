@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('v1.6.5.5 web and native peers share participant ids, room fields, and WebRTC wire aliases', () => {
+test('v1.6.5.6 web and native peers share participant ids, room fields, and WebRTC wire aliases', () => {
   const webRtc = read('../src/js/webrtc-room.js');
   const firebase = read('../src/js/firebase-config.js');
   const native = read('../android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/FirebaseRoomsRepository.kt');

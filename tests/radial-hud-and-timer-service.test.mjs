@@ -22,11 +22,22 @@ test('Radial HUD floating overlay files and 6-node rotary wheel invariants', () 
   assert.match(bridge, /ShowOverlayBubble/);
   assert.match(bridge, /HideOverlayBubble/);
 
-  // Radial HUD Compose UI
-  assert.match(hud, /0xFF12141F/);
-  assert.match(hud, /0xFF6366F1/);
+  // Radial HUD Compose UI (Premium Cyberpunk Tactical HUD)
+  assert.match(hud, /0xFF070911/);
+  assert.match(hud, /0xFF0B0E1A/);
+  assert.match(hud, /0xFF1E293B/);
+  assert.match(hud, /0xFF00F5D4/);
+  assert.match(hud, /0xFF00E5FF/);
+  assert.match(hud, /0xFFFACC15/);
+  assert.match(hud, /0xFFFF2A85/);
+  assert.match(hud, /0xFFA855F7/);
   assert.match(hud, /0xFF38BDF8/);
-  assert.match(hud, /60\.dp/);
+  assert.match(hud, /0xFFF59E0B/);
+  assert.match(hud, /58\.dp/);
+  assert.match(hud, /drawSegmentedProgressArc/);
+  assert.match(hud, /rememberInfiniteTransition/);
+  assert.match(hud, /durationMillis = 18000/);
+  assert.match(hud, /DRAG TO SELECT \/\/ TAP OUTSIDE TO DOCK/);
   assert.match(hud, /fontFeatureSettings = "tnum"/);
   assert.match(hud, /1\.18f/);
   assert.match(hud, /HapticFeedbackConstants\.CLOCK_TICK/);

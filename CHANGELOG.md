@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.6.5.6 — Premium Cyberpunk Tactical Radial HUD (2026-12-06)
+
+- Upgraded `RadialFocusHud.kt` into a **Premium Cyberpunk Tactical HUD** with smoked obsidian core (`#070911`), hairline bezel (`#1E293B`), segmented `#00F5D4`/`#00E5FF` progress arc with bloom, rotating 18s micro-tick telemetry ring with cardinal reticles, and glowing tabular `MM:SS` + `FOCUS // {N} Qs` status.
+- Added laser-etched `45°` chamfered circuit spokes with `2.5.dp` illuminated terminal dots, 6 dual-tone smoked-glass satellite nodes with partial HUD arcs, active `1.18f` spring scale + neon halo + floating cyberpunk action badge, tactical corner-bracket footer, and matching `58.dp` docked edge orb.
+- Bumped web, Android, and in-app updater release identity to `1.6.5.6` / `versionCode 193`.
+
 ## v1.6.5.5 — Release Update (2026-12-06)
 
 - Chunked `upsertWhiteboardStrokesBatch` in `FirebaseRoomsRepository.kt` into 500-stroke Firestore `:commit` batches.

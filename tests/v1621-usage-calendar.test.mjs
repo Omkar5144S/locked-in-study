@@ -80,14 +80,14 @@ test('v1.6.2.1 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.5.5');
-  assert.match(gradle, /versionCode 192/);
-  assert.match(gradle, /versionName "1\.6\.5\.5"/);
-  assert.match(html, /v1\.6\.5\.5/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.5';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 192;/);
-  assert.match(mainActivity, /1\.6\.5\.5/);
-  assert.match(updater, /1\.6\.5\.5/);
-  assert.match(changelog, /## v1\.6\.5\.5/);
+  assert.equal(pkg.version, '1.6.5.6');
+  assert.match(gradle, /versionCode 193/);
+  assert.match(gradle, /versionName "1\.6\.5\.6"/);
+  assert.match(html, /v1\.6\.5\.6/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.6';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 193;/);
+  assert.match(mainActivity, /1\.6\.5\.6/);
+  assert.match(updater, /1\.6\.5\.6/);
+  assert.match(changelog, /## v1\.6\.5\.6/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });
