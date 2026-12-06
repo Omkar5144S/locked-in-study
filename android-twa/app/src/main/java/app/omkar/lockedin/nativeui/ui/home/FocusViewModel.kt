@@ -58,8 +58,20 @@ data class FocusUiState(
     val todayFocusMinutes: Int = 0,
     val studentInitials: String = "OM",
     val streamSubjects: List<String> = AcademicStreams.SCIENCE_STREAM.subjects,
-    val sessionJustCompleted: Boolean = false
+    val sessionJustCompleted: Boolean = false,
+    val sessionQuestionsSolved: Int = 0,
+    val questionLapElapsedMs: Long = 0L,
+    val questionLapOverTwoMinutes: Boolean = false,
+    val questionLapCueToken: Int = 0,
+    val sessionMistakeNotes: List<String> = emptyList()
 ) {
+    val formattedQuestionLap: String
+        get() {
+            val totalSeconds = (questionLapElapsedMs.coerceAtLeast(0L) / 1000L)
+            val minutes = totalSeconds / 60L
+            val seconds = totalSeconds % 60L
+            return String.format(Locale.US, "%d:%02d", minutes, seconds)
+        }
     val progress: Float
         get() = when {
             mode == FocusMode.Stopwatch -> ((elapsedMs % 60_000L) / 60_000f).coerceIn(0f, 1f)
@@ -112,6 +124,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private var anchorStopwatchMs: Long = 0L
     private var sessionAccumulatedMs: Long = 0L
     private var phoneDownAccumulatedMs: Long = 0L
+    private var questionLapAccumulatedMs: Long = 0L
+    private var questionLapCuedForCurrentLap: Boolean = false
     private var lastTickWallMs: Long = 0L
 
     init {
@@ -292,6 +306,26 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
+    fun logQuestionLap() {
+        questionLapAccumulatedMs = 0L
+        questionLapCuedForCurrentLap = false
+        _uiState.update {
+            it.copy(
+                sessionQuestionsSolved = it.sessionQuestionsSolved + 1,
+                questionLapElapsedMs = 0L,
+                questionLapOverTwoMinutes = false
+            )
+        }
+    }
+
+    fun flagSessionMistake(note: String) {
+        val clean = note.trim().take(120)
+        if (clean.isEmpty()) return
+        _uiState.update {
+            it.copy(sessionMistakeNotes = it.sessionMistakeNotes + clean)
+        }
+    }
+
     fun startOrResume() {
         val state = _uiState.value
         if (state.isRunning) return
@@ -359,6 +393,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
         sessionAccumulatedMs = 0L
         phoneDownAccumulatedMs = 0L
+        questionLapAccumulatedMs = 0L
+        questionLapCuedForCurrentLap = false
 
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
@@ -382,7 +418,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 isPaused = false,
                 isPhoneDownActive = false,
                 phoneDownMinutesSession = 0,
-                sessionJustCompleted = false
+                sessionJustCompleted = false,
+                sessionQuestionsSolved = 0,
+                questionLapElapsedMs = 0L,
+                questionLapOverTwoMinutes = false,
+                sessionMistakeNotes = emptyList()
             )
         }
     }
@@ -402,14 +442,31 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 if (phoneDownMonitor.isPhoneDownActive.value) {
                     phoneDownAccumulatedMs += stepMs
                 }
+                questionLapAccumulatedMs += stepMs
+                val lapOverTwoMins = questionLapAccumulatedMs >= 120_000L
+                val shouldTriggerLapCue = lapOverTwoMins && !questionLapCuedForCurrentLap
+                if (shouldTriggerLapCue) {
+                    questionLapCuedForCurrentLap = true
+                }
                 val phoneDownMins = (phoneDownAccumulatedMs / 60_000L).toInt()
                 val delta = (now - anchorElapsedRealtimeMs).coerceAtLeast(0L)
                 val current = _uiState.value
+                val lapSecChanged = (questionLapAccumulatedMs / 1000L) != (current.questionLapElapsedMs / 1000L)
                 if (current.mode == FocusMode.Stopwatch) {
                     val nextElapsed = anchorStopwatchMs + delta
-                    if (nextElapsed / 1000L != current.elapsedMs / 1000L || phoneDownMins != current.phoneDownMinutesSession) {
+                    if (nextElapsed / 1000L != current.elapsedMs / 1000L ||
+                        phoneDownMins != current.phoneDownMinutesSession ||
+                        lapSecChanged ||
+                        shouldTriggerLapCue
+                    ) {
                         _uiState.update {
-                            it.copy(elapsedMs = nextElapsed, phoneDownMinutesSession = phoneDownMins)
+                            it.copy(
+                                elapsedMs = nextElapsed,
+                                phoneDownMinutesSession = phoneDownMins,
+                                questionLapElapsedMs = questionLapAccumulatedMs,
+                                questionLapOverTwoMinutes = lapOverTwoMins,
+                                questionLapCueToken = if (shouldTriggerLapCue) it.questionLapCueToken + 1 else it.questionLapCueToken
+                            )
                         }
                     }
                 } else {
@@ -417,9 +474,19 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     if (remaining <= 0L) {
                         onCountdownFinished()
                         break
-                    } else if ((remaining + 999L) / 1000L != (current.remainingMs + 999L) / 1000L || phoneDownMins != current.phoneDownMinutesSession) {
+                    } else if ((remaining + 999L) / 1000L != (current.remainingMs + 999L) / 1000L ||
+                        phoneDownMins != current.phoneDownMinutesSession ||
+                        lapSecChanged ||
+                        shouldTriggerLapCue
+                    ) {
                         _uiState.update {
-                            it.copy(remainingMs = remaining, phoneDownMinutesSession = phoneDownMins)
+                            it.copy(
+                                remainingMs = remaining,
+                                phoneDownMinutesSession = phoneDownMins,
+                                questionLapElapsedMs = questionLapAccumulatedMs,
+                                questionLapOverTwoMinutes = lapOverTwoMins,
+                                questionLapCueToken = if (shouldTriggerLapCue) it.questionLapCueToken + 1 else it.questionLapCueToken
+                            )
                         }
                     }
                 }
@@ -435,6 +502,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         recordCompletedFocusMinutes(completedMinutes, phoneDownMins)
         sessionAccumulatedMs = 0L
         phoneDownAccumulatedMs = 0L
+        questionLapAccumulatedMs = 0L
+        questionLapCuedForCurrentLap = false
 
         FocusConfigStore.stopSession(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
@@ -448,7 +517,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 isPaused = false,
                 isPhoneDownActive = false,
                 phoneDownMinutesSession = 0,
-                sessionJustCompleted = true
+                sessionJustCompleted = true,
+                sessionQuestionsSolved = 0,
+                questionLapElapsedMs = 0L,
+                questionLapOverTwoMinutes = false,
+                sessionMistakeNotes = emptyList()
             )
         }
     }
@@ -460,7 +533,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             ctx = getApplication(),
             minutes = minutes,
             subject = state.subjectTag,
-            mode = state.mode.label
+            mode = state.mode.label,
+            questionsSolved = state.sessionQuestionsSolved,
+            mistakeNotes = state.sessionMistakeNotes
         )
         EconomyAndPetStore.awardFocusCoins(getApplication(), minutes, streak)
         leaderboardRepository.recordFocusSession(

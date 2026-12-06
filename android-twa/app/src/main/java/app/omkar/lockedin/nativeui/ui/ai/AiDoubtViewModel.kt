@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 data class DoubtHistoryEntry(
     val id: String,
@@ -51,7 +52,9 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
     companion object {
         private const val HISTORY_PREFS = "lockedin_ai_history_v1"
         private const val KEY_ENTRIES = "entries_json"
+        private const val KEY_RESPONSE_CACHE = "response_cache_lru_json"
         private const val MAX_HISTORY = 40
+        private const val MAX_CACHE_ENTRIES = 25
     }
 
     private val appContext = application.applicationContext
@@ -127,6 +130,24 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
         val cleanQuestion = state.questionInput.trim()
         if (cleanQuestion.isEmpty() || state.isLoading) return
 
+        val cached = lookupCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion)
+        if (cached != null) {
+            val now = System.currentTimeMillis()
+            val entry = cached.copy(id = "doubt_$now", timestampMs = now)
+            val updatedHistory = (listOf(entry) + _uiState.value.history.filterNot { it.id == cached.id }).take(MAX_HISTORY)
+            saveHistory(updatedHistory)
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    questionInput = "",
+                    activeEntry = entry,
+                    history = updatedHistory,
+                    errorMessage = null
+                )
+            }
+            return
+        }
+
         val config = ByokVault.getConfig(appContext)
         if (!config.isConfigured) {
             _uiState.update {
@@ -161,6 +182,7 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
                     providerName = config.provider.shortName,
                     modelName = config.model
                 )
+                putCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion, entry)
                 val updatedHistory = (listOf(entry) + _uiState.value.history).take(MAX_HISTORY)
                 saveHistory(updatedHistory)
                 _uiState.update {
@@ -181,6 +203,83 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+    }
+
+    private fun buildCacheKey(subject: String, mode: TutorMode, prompt: String): String {
+        val normSubject = subject.trim().lowercase(Locale.US)
+        val normPrompt = prompt.trim().lowercase(Locale.US).replace(Regex("\\s+"), " ")
+        return "$normSubject|${mode.id}|$normPrompt"
+    }
+
+    private fun loadCacheList(): MutableList<Pair<String, DoubtHistoryEntry>> {
+        val raw = historyPrefs.getString(KEY_RESPONSE_CACHE, null) ?: return mutableListOf()
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<Pair<String, DoubtHistoryEntry>>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val key = o.optString("cacheKey", "")
+                if (key.isBlank()) continue
+                val modeId = o.optString("mode", TutorMode.STEP_BY_STEP.id)
+                val mode = TutorMode.entries.firstOrNull { it.id == modeId } ?: TutorMode.STEP_BY_STEP
+                list.add(
+                    key to DoubtHistoryEntry(
+                        id = o.optString("id", "c_$i"),
+                        timestampMs = o.optLong("timestampMs", 0L),
+                        streamName = o.optString("streamName", "Science"),
+                        subject = o.optString("subject", "Physics"),
+                        mode = mode,
+                        question = o.optString("question", ""),
+                        answer = o.optString("answer", ""),
+                        providerName = o.optString("providerName", AiProvider.GEMINI.shortName),
+                        modelName = o.optString("modelName", AiProvider.GEMINI.defaultModel)
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            mutableListOf()
+        }
+    }
+
+    private fun saveCacheList(entries: List<Pair<String, DoubtHistoryEntry>>) {
+        val arr = JSONArray()
+        for ((key, e) in entries.take(MAX_CACHE_ENTRIES)) {
+            arr.put(
+                JSONObject().apply {
+                    put("cacheKey", key)
+                    put("id", e.id)
+                    put("timestampMs", e.timestampMs)
+                    put("streamName", e.streamName)
+                    put("subject", e.subject)
+                    put("mode", e.mode.id)
+                    put("question", e.question)
+                    put("answer", e.answer)
+                    put("providerName", e.providerName)
+                    put("modelName", e.modelName)
+                }
+            )
+        }
+        historyPrefs.edit().putString(KEY_RESPONSE_CACHE, arr.toString()).apply()
+    }
+
+    private fun lookupCachedEntry(subject: String, mode: TutorMode, prompt: String): DoubtHistoryEntry? {
+        val key = buildCacheKey(subject, mode, prompt)
+        val cache = loadCacheList()
+        val idx = cache.indexOfFirst { it.first == key }
+        if (idx < 0) return null
+        val hit = cache.removeAt(idx)
+        cache.add(0, hit)
+        saveCacheList(cache)
+        return hit.second
+    }
+
+    private fun putCachedEntry(subject: String, mode: TutorMode, prompt: String, entry: DoubtHistoryEntry) {
+        val key = buildCacheKey(subject, mode, prompt)
+        val cache = loadCacheList()
+        cache.removeAll { it.first == key }
+        cache.add(0, key to entry)
+        saveCacheList(cache.take(MAX_CACHE_ENTRIES))
     }
 
     private fun loadHistory(): List<DoubtHistoryEntry> {

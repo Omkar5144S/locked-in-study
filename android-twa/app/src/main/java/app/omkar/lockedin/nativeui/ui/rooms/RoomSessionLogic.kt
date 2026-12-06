@@ -63,4 +63,26 @@ internal object RoomSessionLogic {
     fun preferredBluetoothDeviceType(isMicEnabled: Boolean): Int =
         if (isMicEnabled) android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
         else android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+
+    const val ROOM_HEARTBEAT_INTERVAL_MS = 45_000L
+
+    data class HeartbeatSnapshot(
+        val roomId: String,
+        val isRunning: Boolean,
+        val subject: String,
+        val micEnabled: Boolean,
+        val camEnabled: Boolean,
+        val timerShared: Boolean,
+        val studyIntent: String
+    )
+
+    fun shouldWriteHeartbeat(
+        lastSnapshot: HeartbeatSnapshot?,
+        current: HeartbeatSnapshot,
+        lastWriteMs: Long,
+        nowMs: Long
+    ): Boolean {
+        if (lastSnapshot == null || lastSnapshot != current) return true
+        return (nowMs - lastWriteMs) >= ROOM_HEARTBEAT_INTERVAL_MS
+    }
 }

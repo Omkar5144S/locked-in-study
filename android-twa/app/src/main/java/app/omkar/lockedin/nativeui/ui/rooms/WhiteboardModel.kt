@@ -253,4 +253,9 @@ object WhiteboardModel {
             }
         }
     }
+
+    fun exportFileName(mode: WhiteboardMode, nowMs: Long = System.currentTimeMillis()): String {
+        val tag = if (mode == WhiteboardMode.SHARED) "shared" else "personal"
+        return "lockedin_whiteboard_${tag}_${nowMs}.png"
+    }
 }

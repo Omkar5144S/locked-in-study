@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,6 +99,10 @@ class NativeMainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
+
+                LaunchedEffect(currentRoute) {
+                    roomsViewModel.setRoomsTabVisible(currentRoute == LockedInDestination.Rooms.route)
+                }
 
                 var showSettings by remember { mutableStateOf(false) }
                 var showProfileSheet by remember { mutableStateOf(false) }
@@ -201,7 +206,9 @@ class NativeMainActivity : ComponentActivity() {
                                         val (_, msg) = EconomyAndPetStore.feedOrCheerPet(this@NativeMainActivity)
                                         Toast.makeText(this@NativeMainActivity, msg, Toast.LENGTH_SHORT).show()
                                     },
-                                    onOpenStore = { showStoreSheet = true }
+                                    onOpenStore = { showStoreSheet = true },
+                                    onLogQuestionLap = focusViewModel::logQuestionLap,
+                                    onFlagMistake = focusViewModel::flagSessionMistake
                                 )
                             }
                             composable(LockedInDestination.Usage.route) {
@@ -242,7 +249,7 @@ class NativeMainActivity : ComponentActivity() {
                                     roomRemainingSecondsFlow = roomsViewModel.roomRemainingSeconds,
                                     diagnosticsFlow = roomsViewModel.diagnosticsText,
                                     whiteboardStateFlow = roomsViewModel.whiteboardState,
-                                    onRefreshDirectory = roomsViewModel::refreshDirectory,
+                                    onRefreshDirectory = { roomsViewModel.refreshDirectory(force = true) },
                                     onRefreshIdentity = roomsViewModel::refreshIdentity,
                                     onSyncRoom = roomsViewModel::syncActiveRoomNow,
                                     onJoinCodeChange = roomsViewModel::updateJoinCode,
@@ -542,11 +549,17 @@ class NativeMainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        roomsViewModel.setAppForeground(true)
         focusViewModel.refreshFromPrefs()
         usageViewModel.refresh()
         roomsViewModel.refreshIdentity()
         aiDoubtViewModel.refreshConfigAndStream()
         calendarViewModel.refresh()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        roomsViewModel.setAppForeground(false)
     }
 
     private fun requestHighestRefreshRate() {

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Pets
@@ -49,7 +50,9 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -64,7 +67,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,7 +84,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -120,10 +127,21 @@ fun FocusHomeScreen(
     onOpenLeaderboard: () -> Unit = {},
     onFeedOrCheerPet: () -> Unit = {},
     onOpenStore: () -> Unit = {},
+    onLogQuestionLap: () -> Unit = {},
+    onFlagMistake: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val haptic = LocalHapticFeedback.current
     var showPermissionsSheet by remember { mutableStateOf(false) }
+    var showMistakeDialog by remember { mutableStateOf(false) }
+    var mistakeNoteInput by remember { mutableStateOf("") }
+
+    LaunchedEffect(uiState.questionLapCueToken) {
+        if (uiState.questionLapCueToken > 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         onRefreshPermissions()
@@ -426,6 +444,83 @@ fun FocusHomeScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // JEE Question Lap & Flag Mistake Row (shown while timer is running)
+        AnimatedVisibility(visible = uiState.isRunning) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (uiState.questionLapOverTwoMinutes) AmberDim.copy(alpha = 0.45f)
+                            else SlateElevated
+                        )
+                        .border(
+                            1.dp,
+                            if (uiState.questionLapOverTwoMinutes) AmberStreak else SlateBorder,
+                            RoundedCornerShape(50)
+                        )
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onLogQuestionLap()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Log question lap",
+                        tint = if (uiState.questionLapOverTwoMinutes) AmberStreak else EmeraldFocus,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "+1 Q (2:00 Lap) • ${uiState.sessionQuestionsSolved} (${uiState.formattedQuestionLap})",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (uiState.questionLapOverTwoMinutes) AmberStreak else TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(SlateElevated)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                        .clickable {
+                            mistakeNoteInput = ""
+                            showMistakeDialog = true
+                        }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Flag,
+                        contentDescription = "Flag mistake",
+                        tint = AmberStreak,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    val mistakeCount = uiState.sessionMistakeNotes.size
+                    Text(
+                        text = if (mistakeCount > 0) "Flag ($mistakeCount)" else "Flag Mistake",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
         // Start / Pause / Reset Controls
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -654,6 +749,58 @@ fun FocusHomeScreen(
             hasOverlay = uiState.hasOverlayPermission,
             onRefresh = onRefreshPermissions,
             onDismiss = { showPermissionsSheet = false }
+        )
+    }
+
+    if (showMistakeDialog) {
+        AlertDialog(
+            onDismissRequest = { showMistakeDialog = false },
+            containerColor = SlateSurface,
+            title = {
+                Text(
+                    text = "Flag Mistake",
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = mistakeNoteInput,
+                    onValueChange = { mistakeNoteInput = it.take(120) },
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = "e.g., Sign error in buffer pH",
+                            color = TextMuted
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = IndigoPrimary,
+                        unfocusedBorderColor = SlateBorder
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = mistakeNoteInput.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onFlagMistake(trimmed)
+                        }
+                        showMistakeDialog = false
+                    }
+                ) {
+                    Text("Save Note", color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMistakeDialog = false }) {
+                    Text("Cancel", color = TextSecondary)
+                }
+            }
         )
     }
 }

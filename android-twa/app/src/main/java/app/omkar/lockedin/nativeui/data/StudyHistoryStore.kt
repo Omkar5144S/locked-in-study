@@ -15,7 +15,9 @@ data class StudySessionRecord(
     val minutes: Int,
     val subject: String,
     val mode: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val questionsSolved: Int = 0,
+    val mistakeNotes: List<String> = emptyList()
 )
 
 data class DayStudySummary(
@@ -121,6 +123,15 @@ object StudyHistoryStore {
                 val item = arr.optJSONObject(i) ?: continue
                 val mins = item.optInt("minutes", 0)
                 if (mins <= 0) continue
+                val notesArr = item.optJSONArray("mistakeNotes")
+                val notes = buildList {
+                    if (notesArr != null) {
+                        for (j in 0 until notesArr.length()) {
+                            val note = notesArr.optString(j, "").trim()
+                            if (note.isNotEmpty()) add(note)
+                        }
+                    }
+                }
                 list.add(
                     StudySessionRecord(
                         id = item.optString("id", "$dateKey-$i"),
@@ -128,7 +139,9 @@ object StudyHistoryStore {
                         minutes = mins,
                         subject = item.optString("subject", "").ifBlank { "General" },
                         mode = item.optString("mode", "Focus"),
-                        timestampMs = item.optLong("timestampMs", 0L)
+                        timestampMs = item.optLong("timestampMs", 0L),
+                        questionsSolved = item.optInt("questionsSolved", 0).coerceAtLeast(0),
+                        mistakeNotes = notes
                     )
                 )
             }
@@ -164,7 +177,9 @@ object StudyHistoryStore {
         dateKey: String = todayKey(),
         minutes: Int,
         subject: String,
-        mode: String
+        mode: String,
+        questionsSolved: Int = 0,
+        mistakeNotes: List<String> = emptyList()
     ): Pair<Int, Int> {
         if (minutes <= 0) {
             val p = prefs(ctx)
@@ -192,12 +207,19 @@ object StudyHistoryStore {
         }
         val dayArr = sessionsRoot.optJSONArray(dateKey) ?: JSONArray()
         val nowMs = System.currentTimeMillis()
+        val cleanNotes = mistakeNotes.map { it.trim().take(120) }.filter { it.isNotEmpty() }
         val entry = JSONObject().apply {
             put("id", "${dateKey}_${nowMs}_${dayArr.length()}")
             put("minutes", minutes)
             put("subject", cleanSubject)
             put("mode", mode)
             put("timestampMs", nowMs)
+            if (questionsSolved > 0) put("questionsSolved", questionsSolved)
+            if (cleanNotes.isNotEmpty()) {
+                val arr = JSONArray()
+                cleanNotes.forEach { arr.put(it) }
+                put("mistakeNotes", arr)
+            }
         }
         dayArr.put(entry)
         sessionsRoot.put(dateKey, dayArr)

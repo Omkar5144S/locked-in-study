@@ -185,7 +185,7 @@ export function argbToCssColor(argb) {
  * so drawing never stalls UI threads or hammers Firestore.
  */
 export class StrokeBatchQueue {
-  constructor(flushFn, delayMs = 240) {
+  constructor(flushFn, delayMs = 1800) {
     this.flushFn = flushFn;
     this.delayMs = delayMs;
     this.pending = [];
@@ -195,9 +195,10 @@ export class StrokeBatchQueue {
   enqueue(stroke) {
     if (!stroke || !stroke.id) return;
     this.pending.push(stroke);
-    if (!this._timer) {
-      this._timer = setTimeout(() => this.flush(), this.delayMs);
+    if (this._timer) {
+      clearTimeout(this._timer);
     }
+    this._timer = setTimeout(() => this.flush(), this.delayMs);
   }
 
   async flush() {
@@ -233,7 +234,7 @@ class DualWhiteboardController {
     this._canvas = null;
     this._ctx = null;
     this._rafScheduled = false;
-    this._batchQueue = new StrokeBatchQueue((strokes) => this._flushSharedBatch(strokes), 220);
+    this._batchQueue = new StrokeBatchQueue((strokes) => this._flushSharedBatch(strokes), 1800);
   }
 
   _loadPersonalStrokes() {
@@ -496,7 +497,7 @@ class DualWhiteboardController {
       try { this._unsubRemote(); } catch {}
       this._unsubRemote = null;
     }
-    this._batchQueue.clear();
+    this._batchQueue.flush().catch(() => {});
     this.roomId = null;
     this.peerId = null;
     this.localOnlyRoom = true;
@@ -506,10 +507,11 @@ class DualWhiteboardController {
   }
 
   async _flushSharedBatch(strokes) {
-    if (!this.roomId || this.localOnlyRoom || !window.FirebaseSync?.saveRoomWhiteboardStroke) return;
+    const targetRoomId = this.roomId;
+    if (!targetRoomId || this.localOnlyRoom || !window.FirebaseSync?.saveRoomWhiteboardStroke) return;
     for (const stroke of strokes) {
       try {
-        await window.FirebaseSync.saveRoomWhiteboardStroke(this.roomId, stroke);
+        await window.FirebaseSync.saveRoomWhiteboardStroke(targetRoomId, stroke);
       } catch (err) {
         console.warn('[Whiteboard] Stroke sync warning:', err);
       }
@@ -535,8 +537,10 @@ class DualWhiteboardController {
     if (mode === 'personal') {
       this._savePersonalStrokes();
     } else if (this.roomId && !this.localOnlyRoom && window.FirebaseSync?.clearRoomWhiteboard) {
-      this._batchQueue.clear();
-      window.FirebaseSync.clearRoomWhiteboard(this.roomId, this.state.clearEpoch).catch(() => {});
+      const targetRoomId = this.roomId;
+      const nextEpoch = this.state.clearEpoch;
+      this._batchQueue.flush().catch(() => {});
+      window.FirebaseSync.clearRoomWhiteboard(targetRoomId, nextEpoch).catch(() => {});
     }
     this.scheduleDraw();
   }

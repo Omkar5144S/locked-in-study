@@ -251,6 +251,7 @@ class FirebaseRoomsRepository(context: Context) {
     private val localRoomsCache = linkedMapOf<String, StudyRoom>()
     private val joinedRooms = mutableSetOf<String>()
     private val lastHeartbeatWriteMs = mutableMapOf<String, Long>()
+    private val lastHeartbeatSnapshot = mutableMapOf<String, RoomSessionLogic.HeartbeatSnapshot>()
 
     @Volatile
     var lastSyncError: String? = null
@@ -299,7 +300,7 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun fetchPublicRooms(): Pair<List<StudyRoom>, Boolean> = withContext(Dispatchers.IO) {
         val (token, uid) = resolveAuthOrGuest()
-        val url = "$BASE_URL/rooms?pageSize=50"
+        val url = "$BASE_URL/rooms?pageSize=10"
         val res = request("GET", url, null, token)
         if (res == null) {
             return@withContext fallbackDirectory() to true
@@ -552,13 +553,30 @@ class FirebaseRoomsRepository(context: Context) {
         displayName: String,
         initials: String,
         subject: String,
-        status: String
+        status: String,
+        micEnabled: Boolean = false,
+        camEnabled: Boolean = false,
+        timerShared: Boolean = false,
+        studyIntent: String = "Deep Focus"
     ): Triple<StudyRoom?, List<RoomParticipant>, List<RoomMessage>> = withContext(Dispatchers.IO) {
         val canonicalRoomId = normalizeRoomCode(roomId)
         val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
-        // Best-effort heartbeat (throttled to 30s internally)
-        writeParticipant(canonicalRoomId, peerId, uid, displayName, initials, subject, status, token)
+        // Best-effort heartbeat (deduplicated + throttled to 45s internally)
+        writeParticipant(
+            roomId = canonicalRoomId,
+            peerId = peerId,
+            uid = uid,
+            displayName = displayName,
+            initials = initials,
+            subject = subject,
+            status = status,
+            token = token,
+            micEnabled = micEnabled,
+            camEnabled = camEnabled,
+            timerShared = timerShared,
+            studyIntent = studyIntent
+        )
 
         coroutineScope {
             val roomDeferred = async {
@@ -913,6 +931,7 @@ class FirebaseRoomsRepository(context: Context) {
     suspend fun leaveRoom(roomId: String) = withContext(Dispatchers.IO) {
         joinedRooms.remove(roomId)
         lastHeartbeatWriteMs.remove(roomId)
+        lastHeartbeatSnapshot.remove(normalizeRoomCode(roomId))
         val (token, uid) = resolveAuthOrGuest()
         val peerId = getSelfPeerId()
         fetchRoomSignals(roomId).filter { it.fromUid == peerId || it.toUid == peerId }
@@ -938,8 +957,27 @@ class FirebaseRoomsRepository(context: Context) {
         studyIntent: String = "Deep Focus"
     ): Boolean {
         val cleanName = displayName.trim().ifBlank { "Scholar" }.take(40)
+        val cleanSubject = subject.trim().ifBlank { "General" }.take(40)
+        val canonicalRoomId = normalizeRoomCode(roomId)
         val nowMs = System.currentTimeMillis()
-        if (!force && joinedRooms.contains(roomId) && nowMs - (lastHeartbeatWriteMs[roomId] ?: 0L) < 30_000L) return true
+        val snapshot = RoomSessionLogic.HeartbeatSnapshot(
+            roomId = canonicalRoomId,
+            isRunning = status == "FOCUSING",
+            subject = cleanSubject,
+            micEnabled = micEnabled,
+            camEnabled = camEnabled,
+            timerShared = timerShared,
+            studyIntent = studyIntent.take(32)
+        )
+        if (!force && joinedRooms.contains(canonicalRoomId) && !RoomSessionLogic.shouldWriteHeartbeat(
+                lastSnapshot = lastHeartbeatSnapshot[canonicalRoomId],
+                current = snapshot,
+                lastWriteMs = lastHeartbeatWriteMs[canonicalRoomId] ?: 0L,
+                nowMs = nowMs
+            )
+        ) {
+            return true
+        }
         val nowIso = isoTimestampNow(nowMs)
         val isFirstJoin = !joinedRooms.contains(roomId)
         val fields = JSONObject().apply {
@@ -963,7 +1001,6 @@ class FirebaseRoomsRepository(context: Context) {
             put("isVerified", boolVal(false))
         }
         val body = JSONObject().put("fields", fields).toString()
-        val canonicalRoomId = normalizeRoomCode(roomId)
         val basePath = "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/participants/${urlEncode(peerId)}"
         val res = if (isFirstJoin) {
             request("PATCH", basePath, body, token)
@@ -984,6 +1021,7 @@ class FirebaseRoomsRepository(context: Context) {
         if (res != null && writeRoomMembership(canonicalRoomId, uid, peerId, token)) {
             joinedRooms.add(canonicalRoomId)
             lastHeartbeatWriteMs[canonicalRoomId] = nowMs
+            lastHeartbeatSnapshot[canonicalRoomId] = snapshot
             lastParticipantWriteDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode OK"
             return true
         }

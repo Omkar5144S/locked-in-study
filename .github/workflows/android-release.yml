@@ -2,8 +2,6 @@ name: Release Android APK
 
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -110,11 +108,14 @@ jobs:
           echo "SHA-256 Fingerprint: ${FMT_SHA}"
 
       - name: Deploy Firestore Rules (when Firebase credentials are configured)
-        if: ${{ env.FIREBASE_SERVICE_ACCOUNT != '' || env.FIREBASE_TOKEN != '' }}
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] && [ -z "$FIREBASE_TOKEN" ]; then
+            echo "Skipping firestore.rules deploy (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
+            exit 0
+          fi
           if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
             printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
             export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"

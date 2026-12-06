@@ -1,9 +1,15 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +44,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Lock
@@ -73,6 +80,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -268,6 +276,8 @@ private fun DualModeWhiteboardPanel(
 ) {
     val paletteColors = listOf(0xFFFFFFFFL, 0xFFFFC857L, 0xFF42D9E8L, 0xFFFF5C72L, 0xFF34D399L)
     val density = LocalDensity.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     @Composable
     fun BoardBody(isFull: Boolean) {
@@ -463,6 +473,21 @@ private fun DualModeWhiteboardPanel(
                     }
                     IconButton(onClick = onUndo, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                val ok = exportWhiteboardPngToGallery(context, wbState)
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "Saved diagram to Gallery" else "Unable to save diagram",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = "Export PNG", tint = IndigoBright, modifier = Modifier.size(16.dp))
                     }
                     IconButton(onClick = onClear, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear board", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
@@ -2157,3 +2182,136 @@ private fun roomFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = ObsidianBg.copy(alpha = 0.5f),
     unfocusedContainerColor = ObsidianBg.copy(alpha = 0.35f)
 )
+
+private suspend fun exportWhiteboardPngToGallery(
+    context: Context,
+    wbState: DualWhiteboardState
+): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val width = 1600
+    val height = 1000
+    val bgColor = 0xFF12141F.toInt()
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    try {
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(bgColor)
+
+        val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val step = 48f
+        when (wbState.gridMode) {
+            WhiteboardGridMode.NONE -> Unit
+            WhiteboardGridMode.DOTS -> {
+                gridPaint.color = 0x24FFFFFF
+                gridPaint.style = Paint.Style.FILL
+                var gx = step
+                while (gx < width) {
+                    var gy = step
+                    while (gy < height) {
+                        canvas.drawCircle(gx, gy, 2.5f, gridPaint)
+                        gy += step
+                    }
+                    gx += step
+                }
+            }
+            WhiteboardGridMode.SQUARE -> {
+                gridPaint.style = Paint.Style.STROKE
+                gridPaint.strokeWidth = 1.5f
+                var ix = 1
+                var gx = step
+                while (gx < width) {
+                    gridPaint.color = if (ix % 4 == 0) 0x24FFFFFF else 0x12FFFFFF
+                    canvas.drawLine(gx, 0f, gx, height.toFloat(), gridPaint)
+                    gx += step
+                    ix++
+                }
+                var iy = 1
+                var gy = step
+                while (gy < height) {
+                    gridPaint.color = if (iy % 4 == 0) 0x24FFFFFF else 0x12FFFFFF
+                    canvas.drawLine(0f, gy, width.toFloat(), gy, gridPaint)
+                    gy += step
+                    iy++
+                }
+            }
+        }
+
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val scale = 2.0f
+        for (stroke in wbState.activeStrokes) {
+            val pts = stroke.points
+            if (pts.isEmpty()) continue
+            val strokeColor = if (stroke.isEraser) bgColor else stroke.colorArgb.toInt()
+            val strokeWidth = (stroke.thickness * scale).coerceAtLeast(2f)
+            strokePaint.color = strokeColor
+            strokePaint.strokeWidth = strokeWidth
+
+            if (pts.size == 1) {
+                strokePaint.style = Paint.Style.FILL
+                canvas.drawCircle(pts[0].x * width, pts[0].y * height, strokeWidth * 0.6f, strokePaint)
+            } else if (stroke.shape == "line" || stroke.shape == "arrow") {
+                strokePaint.style = Paint.Style.STROKE
+                val x0 = pts.first().x * width
+                val y0 = pts.first().y * height
+                val x1 = pts.last().x * width
+                val y1 = pts.last().y * height
+                canvas.drawLine(x0, y0, x1, y1, strokePaint)
+                if (stroke.shape == "arrow") {
+                    val dx = (x1 - x0).toDouble()
+                    val dy = (y1 - y0).toDouble()
+                    if (kotlin.math.hypot(dx, dy) > 8.0) {
+                        val angle = kotlin.math.atan2(dy, dx)
+                        val headLen = (strokeWidth * 3.2f).coerceIn(24f, 64f)
+                        val wing = Math.toRadians(28.0)
+                        val ax1 = x1 - (headLen * kotlin.math.cos(angle - wing)).toFloat()
+                        val ay1 = y1 - (headLen * kotlin.math.sin(angle - wing)).toFloat()
+                        val ax2 = x1 - (headLen * kotlin.math.cos(angle + wing)).toFloat()
+                        val ay2 = y1 - (headLen * kotlin.math.sin(angle + wing)).toFloat()
+                        canvas.drawLine(x1, y1, ax1, ay1, strokePaint)
+                        canvas.drawLine(x1, y1, ax2, ay2, strokePaint)
+                    }
+                }
+            } else {
+                strokePaint.style = Paint.Style.STROKE
+                val path = android.graphics.Path().apply {
+                    moveTo(pts.first().x * width, pts.first().y * height)
+                    for (i in 1 until pts.size) {
+                        val prev = pts[i - 1]
+                        val cur = pts[i]
+                        val midX = (prev.x + cur.x) * 0.5f * width
+                        val midY = (prev.y + cur.y) * 0.5f * height
+                        quadTo(prev.x * width, prev.y * height, midX, midY)
+                    }
+                    lineTo(pts.last().x * width, pts.last().y * height)
+                }
+                canvas.drawPath(path, strokePaint)
+            }
+        }
+
+        val fileName = WhiteboardModel.exportFileName(wbState.mode)
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/LOCKED-IN")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
+        val saved = resolver.openOutputStream(uri)?.use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        } ?: false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        }
+        saved
+    } catch (_: Exception) {
+        false
+    } finally {
+        bitmap.recycle()
+    }
+}

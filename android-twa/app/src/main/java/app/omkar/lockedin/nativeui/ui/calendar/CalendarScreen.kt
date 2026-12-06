@@ -634,51 +634,71 @@ private fun SelectedDayDetailCard(
 
 @Composable
 private fun SessionRow(session: StudySessionRecord) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(SlateElevated)
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(EmeraldFocus)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = session.subject,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.SemiBold
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(EmeraldFocus)
                 )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = session.subject,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    val subtitle = if (session.questionsSolved > 0) {
+                        "${session.mode} • ${session.questionsSolved} Qs"
+                    } else {
+                        session.mode
+                    }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Schedule,
+                    contentDescription = null,
+                    tint = IndigoBright,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = session.mode,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextMuted
+                    text = "${session.minutes}m",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = IndigoBright,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.Schedule,
-                contentDescription = null,
-                tint = IndigoBright,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = "${session.minutes}m",
-                style = MaterialTheme.typography.titleSmall,
-                color = IndigoBright,
-                fontWeight = FontWeight.Bold
-            )
+        if (session.mistakeNotes.isNotEmpty()) {
+            session.mistakeNotes.forEach { note ->
+                Text(
+                    text = "⚑ $note",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AmberStreak,
+                    modifier = Modifier.padding(start = 18.dp)
+                )
+            }
         }
     }
 }

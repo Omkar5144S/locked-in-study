@@ -81,6 +81,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val WB_PREFS = "lockedin_personal_whiteboard_v1"
         private const val KEY_PERSONAL_STROKES = "personal_strokes_json"
+        private const val DIRECTORY_CACHE_TTL_MS = 45_000L
+        private const val WHITEBOARD_DEBOUNCE_MS = 1800L
     }
 
     private val prefs = application.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
@@ -115,15 +117,15 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     private var timerTickerJob: Job? = null
     private var roomSyncJob: Job? = null
+    private var directoryPollJob: Job? = null
+    private var isRoomsTabVisible: Boolean = false
+    private var isAppForeground: Boolean = true
+    private var lastDirectoryFetchMs: Long = 0L
     private var lastLocalTimerActionMs: Long = 0L
     private var lastSyncedRemoteUpdatedAtMs: Long = 0L
     private var roomSessionStartMs: Long = 0L
     private var activeRoomSessionId: String? = null
     private val savedRoomSessions = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-
-    init {
-        refreshDirectory()
-    }
 
     private fun loadIdentity(base: RoomsUiState): RoomsUiState {
         val name = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar")?.ifBlank { "Scholar" } ?: "Scholar"
@@ -145,10 +147,48 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { loadIdentity(it) }
     }
 
-    fun refreshDirectory() {
+    fun setRoomsTabVisible(visible: Boolean) {
+        if (isRoomsTabVisible == visible) return
+        isRoomsTabVisible = visible
+        updateDirectoryPolling()
+    }
+
+    fun setAppForeground(foreground: Boolean) {
+        if (isAppForeground == foreground) return
+        isAppForeground = foreground
+        updateDirectoryPolling()
+    }
+
+    private fun updateDirectoryPolling() {
+        val shouldPoll = isRoomsTabVisible && isAppForeground && _uiState.value.activeRoom == null
+        if (!shouldPoll) {
+            directoryPollJob?.cancel()
+            directoryPollJob = null
+            return
+        }
+        if (directoryPollJob?.isActive == true) return
+        directoryPollJob = viewModelScope.launch {
+            while (isRoomsTabVisible && isAppForeground && _uiState.value.activeRoom == null) {
+                refreshDirectory(force = false)
+                delay(DIRECTORY_CACHE_TTL_MS)
+            }
+        }
+    }
+
+    fun refreshDirectory(force: Boolean = false) {
+        val nowMs = System.currentTimeMillis()
+        if (!force &&
+            _uiState.value.rooms.isNotEmpty() &&
+            (nowMs - lastDirectoryFetchMs) < DIRECTORY_CACHE_TTL_MS
+        ) {
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingDirectory = true) }
             val (list, offline) = repository.fetchPublicRooms()
+            if (!offline) {
+                lastDirectoryFetchMs = System.currentTimeMillis()
+            }
             val rawError = repository.lastSyncError
             val errorReason = if (offline) formatSyncError(rawError) ?: "Sync unavailable" else null
             _uiState.update {
@@ -274,6 +314,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         roomSessionStartMs = System.currentTimeMillis()
         activeRoomSessionId = room.id
         savedRoomSessions.remove(room.id)
+        directoryPollJob?.cancel()
+        directoryPollJob = null
         startRoomLoops(room.id)
     }
 
@@ -317,12 +359,17 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
                 val (syncTriple, wbPair) = coroutineScope {
                     val roomSyncDeferred = async {
+                        val media = mediaState.value
                         repository.syncRoomState(
                             roomId = roomId,
                             displayName = current.studentName,
                             initials = current.studentInitials,
                             subject = room.subject,
-                            status = status
+                            status = status,
+                            micEnabled = media.isMicEnabled,
+                            camEnabled = media.isCameraEnabled,
+                            timerShared = media.isTimerShared,
+                            studyIntent = current.studyIntent
                         )
                     }
                     val wbDeferred = async {
@@ -555,14 +602,19 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun scheduleSharedStrokeFlush(roomId: String, epoch: Int) {
-        if (wbFlushJob?.isActive == true) return
+        wbFlushJob?.cancel()
         wbFlushJob = viewModelScope.launch {
-            delay(220L)
-            val batch = pendingSharedStrokes.toList()
-            for (s in batch) {
-                val ok = repository.upsertWhiteboardStroke(roomId, s, epoch)
-                if (ok) pendingSharedStrokes.remove(s)
-            }
+            delay(WHITEBOARD_DEBOUNCE_MS)
+            flushPendingSharedStrokes(roomId, epoch)
+        }
+    }
+
+    private suspend fun flushPendingSharedStrokes(roomId: String, epoch: Int) {
+        val batch = pendingSharedStrokes.toList()
+        if (batch.isEmpty()) return
+        for (s in batch) {
+            val ok = repository.upsertWhiteboardStroke(roomId, s, epoch)
+            if (ok) pendingSharedStrokes.remove(s)
         }
     }
 
@@ -593,11 +645,15 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         if (mode == WhiteboardMode.PERSONAL) {
             persistPersonalWhiteboard()
         } else {
-            pendingSharedStrokes.clear()
             wbFlushJob?.cancel()
             val room = _uiState.value.activeRoom ?: return
             if (!room.isOfflineFallback) {
-                viewModelScope.launch { repository.clearWhiteboard(room.id, nextState.clearEpoch) }
+                viewModelScope.launch {
+                    flushPendingSharedStrokes(room.id, wb.clearEpoch)
+                    repository.clearWhiteboard(room.id, nextState.clearEpoch)
+                }
+            } else {
+                pendingSharedStrokes.clear()
             }
         }
     }
@@ -811,11 +867,11 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun leaveActiveRoom() {
         val room = _uiState.value.activeRoom ?: return
+        val wbEpoch = _whiteboardState.value.clearEpoch
         if (activeRoomSessionId == room.id) saveRoomSession(0, room.subject, _uiState.value.studyIntent)
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
         wbFlushJob?.cancel()
-        pendingSharedStrokes.clear()
         webRtcClient.release()
         noisePlayer.stop()
         _uiState.update {
@@ -828,9 +884,14 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         viewModelScope.launch {
+            if (!room.isOfflineFallback && pendingSharedStrokes.isNotEmpty()) {
+                flushPendingSharedStrokes(room.id, wbEpoch)
+            } else {
+                pendingSharedStrokes.clear()
+            }
             repository.leaveRoom(room.id)
             activeRoomSessionId = null
-            refreshDirectory()
+            updateDirectoryPolling()
         }
     }
 
@@ -839,6 +900,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
+        directoryPollJob?.cancel()
         wbFlushJob?.cancel()
         webRtcClient.release()
         noisePlayer.stop()

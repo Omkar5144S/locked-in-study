@@ -25,8 +25,8 @@ test('v1.6.5.4 Live Online Firebase Rooms & Timer Auto-Sync invariants', () => {
   assert.match(repo, /joinedAt/);
   assert.match(repo, /lastSeen/);
 
-  // 3-second peer timer auto-sync (both running & paused)
-  assert.match(vm, /delay\(2000L\)/);
+  // 2-3.5s peer timer auto-sync (both running & paused) with 429 backoff
+  assert.match(vm, /2000L/);
   assert.match(vm, /lastLocalTimerActionMs/);
   assert.match(vm, /lastSyncedRemoteUpdatedAtMs/);
   assert.match(vm, /remoteRoom\.isRunning/);

@@ -133,10 +133,11 @@ test('Firebase room join auth and nonexistent-code safeguards are explicit', () 
   assert.match(viewModel, /No active room found|error\.message/);
 });
 
-test('release updater publishing is wired to main and creates latest-download APK assets', () => {
+test('release updater publishing is wired to version tags and creates latest-download APK assets', () => {
   const workflow = read('.github/workflows/android-release.yml');
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/GitHubReleaseUpdater.java');
-  assert.match(workflow, /push:\s*\n\s*branches:\s*\n\s*- main/);
+  assert.match(workflow, /push:\s*\n\s*tags:\s*\n\s*- 'v\*'/);
+  assert.doesNotMatch(workflow, /branches:\s*\n\s*- main/);
   assert.match(workflow, /TAG_NAME="v\$\{VERSION_NAME\}"/);
   assert.match(workflow, /locked-in\.apk/);
   assert.match(workflow, /gh release create/);

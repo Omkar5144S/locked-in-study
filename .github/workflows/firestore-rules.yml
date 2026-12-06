@@ -22,22 +22,18 @@ jobs:
         with:
           node-version: 20
 
-      - name: Deploy firestore.rules (Service Account)
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+      - name: Deploy firestore.rules (when Firebase credentials are configured)
         env:
-          FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          echo "$FIREBASE_SA_JSON" > /tmp/firebase-sa.json
-          export GOOGLE_APPLICATION_CREDENTIALS=/tmp/firebase-sa.json
-          npx --yes firebase-tools deploy --only firestore:rules --non-interactive --project my-study-project-c37cd
-          rm -f /tmp/firebase-sa.json
-
-      - name: Deploy firestore.rules (Token fallback)
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT == '' && secrets.FIREBASE_TOKEN != '' }}
-        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: npx --yes firebase-tools deploy --only firestore:rules --non-interactive --project my-study-project-c37cd
-
-      - name: Skip if no Firebase credentials configured
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT == '' && secrets.FIREBASE_TOKEN == '' }}
-        run: echo "Skipping firestore.rules deploy (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-sa.json"
+            npx --yes firebase-tools deploy --only firestore:rules --non-interactive --project my-study-project-c37cd
+            rm -f "$RUNNER_TEMP/firebase-sa.json"
+          elif [ -n "$FIREBASE_TOKEN" ]; then
+            npx --yes firebase-tools deploy --only firestore:rules --non-interactive --project my-study-project-c37cd --token "$FIREBASE_TOKEN"
+          else
+            echo "Skipping firestore.rules deploy (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
+          fi
