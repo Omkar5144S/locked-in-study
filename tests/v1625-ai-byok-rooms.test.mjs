@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('v1.6.5.3 5-tab bottom navigation invariants', () => {
+test('v1.6.5.4 5-tab bottom navigation invariants', () => {
   const destinations = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInDestinations.kt');
   const navBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInNavBar.kt');
   const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
@@ -29,7 +29,7 @@ test('v1.6.5.3 5-tab bottom navigation invariants', () => {
   assert.match(mainAct, /composable\(LockedInDestination\.Ai\.route\)/);
 });
 
-test('v1.6.5.3 Encrypted BYOK Vault & Settings card invariants', () => {
+test('v1.6.5.4 Encrypted BYOK Vault & Settings card invariants', () => {
   const gradle = read('android-twa/app/build.gradle');
   const vault = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/ByokVault.kt');
   const settings = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
@@ -52,7 +52,7 @@ test('v1.6.5.3 Encrypted BYOK Vault & Settings card invariants', () => {
   assert.match(settings, /Connected/);
 });
 
-test('v1.6.5.3 Native AI Doubt Solver & Direct Provider REST Client invariants', () => {
+test('v1.6.5.4 Native AI Doubt Solver & Direct Provider REST Client invariants', () => {
   const client = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/AiRestClient.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/ai/AiDoubtViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/ai/AiDoubtScreen.kt');
@@ -74,7 +74,7 @@ test('v1.6.5.3 Native AI Doubt Solver & Direct Provider REST Client invariants',
   assert.match(screen, /Recent Doubts/);
 });
 
-test('v1.6.5.3 Live Rooms Cloud Sync fix & Firestore rules invariants', () => {
+test('v1.6.5.4 Live Rooms Cloud Sync fix & Firestore rules invariants', () => {
   const auth = read('android-twa/app/src/main/java/app/omkar/lockedin/PresenceAuth.java');
   const repo = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/FirebaseRoomsRepository.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
@@ -92,7 +92,7 @@ test('v1.6.5.3 Live Rooms Cloud Sync fix & Firestore rules invariants', () => {
   assert.match(rules, /match \/messages\/\{messageId\}/);
 });
 
-test('v1.6.5.3 version alignment across web, Android and CHANGELOG', () => {
+test('v1.6.5.4 version alignment across web, Android and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const gradle = read('android-twa/app/build.gradle');
   const html = read('src/index.html');
@@ -101,15 +101,15 @@ test('v1.6.5.3 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.5.3');
-  assert.match(gradle, /versionCode 190/);
-  assert.match(gradle, /versionName "1\.6\.5\.3"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.5\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.5\.3 \(APK #190\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.3';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 190;/);
-  assert.match(mainActivity, /\\"versionCode\\":190/);
-  assert.match(updater, /"1\.6\.5\.3"/);
-  assert.match(changelog, /## v1\.6\.5\.3/);
+  assert.equal(pkg.version, '1.6.5.4');
+  assert.match(gradle, /versionCode 191/);
+  assert.match(gradle, /versionName "1\.6\.5\.4"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.5\.4</);
+  assert.match(html, /id="about-version-text">v1\.6\.5\.4 \(APK #191\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.5\.4';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 191;/);
+  assert.match(mainActivity, /\\"versionCode\\":191/);
+  assert.match(updater, /"1\.6\.5\.4"/);
+  assert.match(changelog, /## v1\.6\.5\.4/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

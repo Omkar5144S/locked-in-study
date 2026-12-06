@@ -1,3 +1,7 @@
+## v1.6.5.4 — Release Update (2026-12-06)
+
+- Bumped web, Android, and in-app updater release identity to `1.6.5.4` / `versionCode 191`.
+
 # Changelog
 
 ## v1.6.5.3 — Cross-Client Study Rooms (2026-12-06)
