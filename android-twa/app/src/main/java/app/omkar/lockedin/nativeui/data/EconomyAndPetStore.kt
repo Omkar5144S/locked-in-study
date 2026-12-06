@@ -15,6 +15,9 @@ enum class AppThemeId(
     val subtitle: String
 ) {
     MIDNIGHT_OBSIDIAN("midnight_obsidian", "Midnight Obsidian", 0, "Default deep indigo & slate"),
+    CYBER_OBSIDIAN("cyber_obsidian", "Cyber Obsidian", 0, "Electric cyan (#00F5D4) on deep obsidian"),
+    MIDNIGHT_GOLD("midnight_gold", "Midnight Gold", 0, "Solar gold (#FACC15) on midnight black"),
+    EMERALD_STEALTH("emerald_stealth", "Emerald Stealth", 0, "Tactical emerald (#10B981) on stealth dark"),
     AMOLED_BLACK("amoled_black", "AMOLED Pitch Black", 0, "True #000000 battery saver"),
     CYBER_EMERALD("cyber_emerald", "Cyber Emerald", 150, "Neon matrix green & dark carbon"),
     SOLAR_AMBER("solar_amber", "Solar Amber", 250, "Warm gold & obsidian bronze"),
@@ -52,7 +55,13 @@ data class EconomyState(
     val coins: Int = 50,
     val totalXp: Int = 0,
     val streakFreezes: Int = 0,
-    val unlockedThemes: Set<AppThemeId> = setOf(AppThemeId.MIDNIGHT_OBSIDIAN, AppThemeId.AMOLED_BLACK),
+    val unlockedThemes: Set<AppThemeId> = setOf(
+        AppThemeId.MIDNIGHT_OBSIDIAN,
+        AppThemeId.CYBER_OBSIDIAN,
+        AppThemeId.MIDNIGHT_GOLD,
+        AppThemeId.EMERALD_STEALTH,
+        AppThemeId.AMOLED_BLACK
+    ),
     val activeTheme: AppThemeId = AppThemeId.MIDNIGHT_OBSIDIAN,
     val unlockedPets: Set<StudyPetId> = setOf(StudyPetId.EMBER_FOX),
     val activePet: StudyPetId = StudyPetId.EMBER_FOX,
@@ -105,10 +114,19 @@ object EconomyAndPetStore {
     }
 
     private fun readFromPrefs(p: SharedPreferences): EconomyState {
-        val defaultThemes = setOf(AppThemeId.MIDNIGHT_OBSIDIAN.id, AppThemeId.AMOLED_BLACK.id)
+        val defaultThemes = setOf(
+            AppThemeId.MIDNIGHT_OBSIDIAN.id,
+            AppThemeId.CYBER_OBSIDIAN.id,
+            AppThemeId.MIDNIGHT_GOLD.id,
+            AppThemeId.EMERALD_STEALTH.id,
+            AppThemeId.AMOLED_BLACK.id
+        )
         val rawThemes = p.getStringSet(KEY_UNLOCKED_THEMES, defaultThemes) ?: defaultThemes
         val unlockedThemes = rawThemes.map { AppThemeId.fromId(it) }.toMutableSet().apply {
             add(AppThemeId.MIDNIGHT_OBSIDIAN)
+            add(AppThemeId.CYBER_OBSIDIAN)
+            add(AppThemeId.MIDNIGHT_GOLD)
+            add(AppThemeId.EMERALD_STEALTH)
             add(AppThemeId.AMOLED_BLACK)
         }
 
@@ -289,7 +307,13 @@ object EconomyAndPetStore {
                 return false to "Unrecognized backup format."
             }
             val themesArr = obj.optJSONArray("unlockedThemes")
-            val themes = mutableSetOf(AppThemeId.MIDNIGHT_OBSIDIAN, AppThemeId.AMOLED_BLACK)
+            val themes = mutableSetOf(
+                AppThemeId.MIDNIGHT_OBSIDIAN,
+                AppThemeId.CYBER_OBSIDIAN,
+                AppThemeId.MIDNIGHT_GOLD,
+                AppThemeId.EMERALD_STEALTH,
+                AppThemeId.AMOLED_BLACK
+            )
             if (themesArr != null) {
                 for (i in 0 until themesArr.length()) {
                     themes.add(AppThemeId.fromId(themesArr.optString(i)))

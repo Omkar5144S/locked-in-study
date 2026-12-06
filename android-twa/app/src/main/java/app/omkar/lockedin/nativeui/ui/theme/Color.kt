@@ -19,6 +19,10 @@ val AmberDim = Color(0xFF78350F)
 
 val CrimsonAlert = Color(0xFFEF4444)
 
+val CyberObsidianAccent = Color(0xFF00F5D4)
+val MidnightGoldAccent = Color(0xFFFACC15)
+val EmeraldStealthAccent = Color(0xFF10B981)
+
 val TextPrimary = Color(0xFFF8FAFC)
 val TextSecondary = Color(0xFF94A3B8)
 val TextMuted = Color(0xFF64748B)

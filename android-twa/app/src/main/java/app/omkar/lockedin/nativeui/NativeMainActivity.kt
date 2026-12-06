@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +47,7 @@ import app.omkar.lockedin.StreamingApkUpdater
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtScreen
@@ -61,6 +63,7 @@ import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
+import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsScreen
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
@@ -118,6 +121,9 @@ class NativeMainActivity : ComponentActivity() {
                 var showSoundscapesSheet by remember { mutableStateOf(false) }
                 var showStoreSheet by remember { mutableStateOf(false) }
                 var showLeaderboardSheet by remember { mutableStateOf(false) }
+                var showOnboardingAuth by remember {
+                    mutableStateOf(AccountMigrationManager.shouldShowFirstLaunchCard(this@NativeMainActivity))
+                }
                 var profileName by remember {
                     mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar")
                 }
@@ -171,6 +177,7 @@ class NativeMainActivity : ComponentActivity() {
                             )
                         }
                     ) { innerPadding ->
+                        val saveableStateHolder = rememberSaveableStateHolder()
                         AnimatedContent(
                             targetState = currentDestination,
                             modifier = Modifier.padding(innerPadding),
@@ -202,7 +209,8 @@ class NativeMainActivity : ComponentActivity() {
                             },
                             label = "main_tab_transition"
                         ) { dest ->
-                            when (dest) {
+                            saveableStateHolder.SaveableStateProvider(dest.route) {
+                                when (dest) {
                                 LockedInDestination.Focus -> {
                                 FocusHomeScreen(
                                     uiState = uiState,
@@ -338,10 +346,33 @@ class NativeMainActivity : ComponentActivity() {
                                     onWbCycleGrid = roomsViewModel::cycleWhiteboardGrid,
                                     onWbCommitStroke = roomsViewModel::commitWhiteboardStroke,
                                     onWbUndo = roomsViewModel::undoWhiteboardStroke,
+                                    onWbRedo = roomsViewModel::redoWhiteboardStroke,
                                     onWbClear = roomsViewModel::clearActiveWhiteboard,
                                     onWbToggleFullscreen = roomsViewModel::toggleWhiteboardFullscreen,
                                     onWbToggleCollapsed = roomsViewModel::toggleWhiteboardCollapsed,
-                                    onWbResizeHeight = roomsViewModel::setWhiteboardHeightDp
+                                    onWbResizeHeight = roomsViewModel::setWhiteboardHeightDp,
+                                    onWbZoomPan = roomsViewModel::setWhiteboardZoomPan,
+                                    onWbResetZoom = roomsViewModel::resetWhiteboardZoomPan,
+                                    onWbCommitText = roomsViewModel::commitTextNote,
+                                    onWbCommitPhoto = roomsViewModel::commitPhotoAttachment,
+                                    onWbEmitLaser = roomsViewModel::emitLaserPointer,
+                                    onWbSnapShape = roomsViewModel::snapLastStrokeGeometry,
+                                    onWbRecognizeInk = roomsViewModel::recognizeInkToText,
+                                    onOpenNotebook = roomsViewModel::openNotebookMode,
+                                    onCloseNotebook = roomsViewModel::closeNotebookMode,
+                                    onSelectNoteFolder = roomsViewModel::selectNoteFolder,
+                                    onCreateNoteFolder = roomsViewModel::createNoteFolder,
+                                    onPrevNotePage = roomsViewModel::prevNotePage,
+                                    onNextNotePage = roomsViewModel::nextNotePage,
+                                    onAddNotePage = roomsViewModel::addNotePage,
+                                    onToggleShareLiveActivity = { enabled ->
+                                        val trackTitle = if (soundscapeState.isPlaying) {
+                                            soundscapeState.activeTrack.title
+                                        } else {
+                                            uiState.subjectTag
+                                        }
+                                        roomsViewModel.setShareLiveActivity(enabled, trackTitle)
+                                    }
                                 )
                                 }
                                 LockedInDestination.Ai -> {
@@ -375,6 +406,7 @@ class NativeMainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    }
 
                     // 120Hz Physics-Enabled Swept-Flame Arluna Mascot
                     ArlunaCanvasPet(
@@ -387,6 +419,16 @@ class NativeMainActivity : ComponentActivity() {
                         StudyStoreSheet(
                             economyState = economyState,
                             onDismiss = { showStoreSheet = false }
+                        )
+                    }
+
+                    if (showOnboardingAuth) {
+                        OnboardingAuthSheet(
+                            onDismiss = { showOnboardingAuth = false },
+                            onAuthSuccess = { msg ->
+                                Toast.makeText(this@NativeMainActivity, msg, Toast.LENGTH_SHORT).show()
+                                roomsViewModel.refreshIdentity()
+                            }
                         )
                     }
 

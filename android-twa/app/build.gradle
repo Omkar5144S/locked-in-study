@@ -59,8 +59,8 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 195
-        versionName "1.6.5.8"
+        versionCode 196
+        versionName "1.6.5.9"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name
@@ -267,6 +267,7 @@ dependencies {
     implementation 'androidx.media3:media3-session:1.5.1'
     implementation 'androidx.security:security-crypto:1.1.0-alpha06'
     implementation 'io.getstream:stream-webrtc-android:1.2.2'
+    implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
     testImplementation 'junit:junit:4.13.2'

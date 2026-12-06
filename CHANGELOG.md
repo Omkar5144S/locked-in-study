@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.5.9 — Native Notes & Pro Whiteboard Studio, WebRTC DataChannel P2P Sync, Curated Obsidian Themes & Drive Backup (2026-12-07)
+
+- **Native Notes & Pro Whiteboard Studio (`RoomsScreen.kt`, `WhiteboardModel.kt`, `NotesStorage.kt`)**: Added Subject Folders (`Physics`, `Chemistry`, `Maths`, `Informatics Practices`, plus `+ New Folder`) and Multi-Page Slide Decks (`Page 1 / N`, `+ Page`, `Prev/Next`) persisted offline as compressed `.json.gz` files in `filesDir/notebooks/`, accessible anytime in a Full-Screen Notebook Mode. Added pinch-to-zoom (`0.5x`–`4.0x`) and two-finger pan (`detectTransformGestures`) with a `100%` reset pill, quadratic Bezier stroke smoothing, multi-step Undo/Redo, Highlighter, Rectangle, Circle, Dashed Line, Arrow, Text Box, Local Photo Attachment, `1.5s` Laser Pointer, 6 color swatches, and 3 stroke widths.
+- **Native WebRTC `RTCDataChannel` P2P Sync & Opt-In Study Activity (`WebRtcRoomClient.kt`, `RoomsViewModel.kt`)**: Added ordered `lockedin-sync` DataChannel creation and acceptance on native `PeerConnection`s to stream whiteboard strokes, undo/clear, laser pointer, and timer state peer-to-peer. Added an opt-in **"Share Live Study Activity"** toggle (`Off` by default) in Study Rooms broadcasting active lecture/music titles over the P2P DataChannel (`0` Firestore quota).
+- **Radial HUD Micro-Motion, Scroll State Preservation & Curated Obsidian Themes (`RadialFocusHud.kt`, `NativeMainActivity.kt`, `Theme.kt`, `Color.kt`, `EconomyAndPetStore.kt`)**: Wrapped tab destinations in `rememberSaveableStateHolder()`, gave the Radial HUD wheel a `~180ms` spring pop-out (`dampingRatio = 0.78f`), and added **Cyber Obsidian** (`#00F5D4`), **Midnight Gold** (`#FACC15`), and **Emerald Stealth** (`#10B981`) to Settings → Appearance.
+- **First-Launch Sign-In, Google Drive `appDataFolder` Backup & ML Kit Ink/Shape Snap (`OnboardingAuthSheet.kt`, `AccountMigrationManager.kt`, `NotesStorage.kt`)**: Added a dismissible first-launch welcome card offering Sign In / Create Account vs. Continue as Guest, Guest-to-account linking (`accounts:update`), compressed `.json.gz` backup/restore to Google Drive `appDataFolder`, and `com.google.mlkit:digital-ink-recognition:19.0.0` handwriting-to-text + geometric shape snapping.
+- Bumped web, Android, and updater release identity to `1.6.5.9` / `versionCode 196`.
+
 ## v1.6.5.8 — Tactile Spring UI, Instant Room Loader & Mistake Log Pace Fix (2026-12-07)
 
 - Replaced plain bottom-tab switches in `NativeMainActivity.kt` with directional horizontal slide + fade `AnimatedContent` transitions (`spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)`).

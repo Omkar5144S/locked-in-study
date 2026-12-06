@@ -16,17 +16,31 @@ data class SharedStroke(
     val authorUid: String = "",
     val epoch: Int = 0,
     val createdAtMs: Long = 0L,
-    val shape: String = "freehand"
+    val shape: String = "freehand",
+    val isDashed: Boolean = false,
+    val alpha: Float = 1f,
+    val text: String = "",
+    val imageUri: String = ""
 ) {
     init { require(id.isNotBlank() && thickness > 0f) }
 }
+
+data class LaserPointerPulse(
+    val id: String = UUID.randomUUID().toString(),
+    val x: Float,
+    val y: Float,
+    val colorArgb: Long = 0xFFFF2A85,
+    val createdAtMs: Long = System.currentTimeMillis()
+)
 
 enum class WhiteboardMode(val label: String) {
     PERSONAL("Personal Scratchpad"),
     SHARED("Shared Room Board")
 }
 
-enum class WhiteboardTool { PEN, LINE, ARROW, ERASER }
+enum class WhiteboardTool {
+    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TEXT, PHOTO, LASER, ERASER
+}
 
 enum class WhiteboardGridMode(val label: String) {
     NONE("Grid Off"),
@@ -42,6 +56,11 @@ data class DualWhiteboardState(
     val strokeThickness: Float = 4f,
     val personalStrokes: List<SharedStroke> = emptyList(),
     val sharedStrokes: List<SharedStroke> = emptyList(),
+    val personalRedoStack: List<SharedStroke> = emptyList(),
+    val sharedRedoStack: List<SharedStroke> = emptyList(),
+    val zoomScale: Float = 1f,
+    val panOffsetX: Float = 0f,
+    val panOffsetY: Float = 0f,
     val clearEpoch: Int = 0,
     val isFullscreen: Boolean = false,
     val isCollapsed: Boolean = false,
@@ -49,6 +68,12 @@ data class DualWhiteboardState(
 ) {
     val activeStrokes: List<SharedStroke>
         get() = if (mode == WhiteboardMode.SHARED) sharedStrokes else personalStrokes
+
+    val canUndo: Boolean
+        get() = activeStrokes.isNotEmpty()
+
+    val canRedo: Boolean
+        get() = if (mode == WhiteboardMode.SHARED) sharedRedoStack.isNotEmpty() else personalRedoStack.isNotEmpty()
 }
 
 sealed interface WhiteboardEvent {
@@ -66,24 +91,60 @@ object WhiteboardModel {
         isEraser: Boolean = false,
         authorUid: String = "",
         epoch: Int = 0,
-        shape: String = "freehand"
+        shape: String = "freehand",
+        isDashed: Boolean = false,
+        alpha: Float = 1f,
+        text: String = "",
+        imageUri: String = ""
     ) = SharedStroke(
         id = UUID.randomUUID().toString(),
         colorArgb = colorArgb,
         thickness = thickness.coerceAtLeast(0.5f),
-        points = if (shape == "line" || shape == "arrow") {
-            listOfNotNull(points.firstOrNull(), points.lastOrNull()).distinct().let {
-                if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
+        points = when (shape) {
+            "line", "dashed_line", "arrow", "rectangle", "circle" -> {
+                listOfNotNull(points.firstOrNull(), points.lastOrNull()).distinct().let {
+                    if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
+                }
             }
-        } else {
-            decimatePoints(points)
+            "text", "photo" -> listOfNotNull(points.firstOrNull())
+            else -> smoothStrokeBezier(decimatePoints(points))
         },
         isEraser = isEraser,
         authorUid = authorUid,
         epoch = epoch,
         createdAtMs = System.currentTimeMillis(),
-        shape = shape
+        shape = shape,
+        isDashed = isDashed,
+        alpha = alpha.coerceIn(0.1f, 1f),
+        text = text,
+        imageUri = imageUri
     )
+
+    /** Quadratic Bezier midpoint smoothing for crisp, jitter-free hand-drawn strokes. */
+    fun smoothStrokeBezier(points: List<NormalizedPoint>): List<NormalizedPoint> {
+        if (points.size <= 3) return points
+        val out = ArrayList<NormalizedPoint>(points.size * 2)
+        out.add(points.first())
+        for (i in 1 until points.lastIndex) {
+            val p0 = points[i - 1]
+            val p1 = points[i]
+            val p2 = points[i + 1]
+            val mid1 = NormalizedPoint(
+                ((p0.x + p1.x) * 0.5f).coerceIn(0f, 1f),
+                ((p0.y + p1.y) * 0.5f).coerceIn(0f, 1f)
+            )
+            val mid2 = NormalizedPoint(
+                ((p1.x + p2.x) * 0.5f).coerceIn(0f, 1f),
+                ((p1.y + p2.y) * 0.5f).coerceIn(0f, 1f)
+            )
+            // Quadratic Bezier at t = 0.5 between mid1 -> p1 -> mid2
+            val bx = (0.25f * mid1.x + 0.5f * p1.x + 0.25f * mid2.x).coerceIn(0f, 1f)
+            val by = (0.25f * mid1.y + 0.5f * p1.y + 0.25f * mid2.y).coerceIn(0f, 1f)
+            out.add(NormalizedPoint(bx, by))
+        }
+        out.add(points.last())
+        return out
+    }
 
     fun decimatePoints(points: List<NormalizedPoint>, minDist: Float = 0.004f): List<NormalizedPoint> {
         if (points.size <= 2) return points.toList()
@@ -114,8 +175,12 @@ object WhiteboardModel {
     }
 
     fun encode(event: WhiteboardEvent): String = when (event) {
-        is WhiteboardEvent.Stroke -> "wb1|s|${event.value.id}|${event.value.colorArgb}|${event.value.thickness}|" +
-            event.value.points.joinToString(";") { "${it.x},${it.y}" }
+        is WhiteboardEvent.Stroke -> {
+            val s = event.value
+            val pts = s.points.joinToString(";") { "${it.x},${it.y}" }
+            val safeText = s.text.replace("|", " ").replace("\n", " ")
+            "wb1|s|${s.id}|${s.colorArgb}|${s.thickness}|$pts|${s.shape}|${if (s.isDashed) 1 else 0}|${s.alpha}|${if (s.isEraser) 1 else 0}|$safeText"
+        }
         is WhiteboardEvent.Undo -> "wb1|u|${event.strokeId}"
         WhiteboardEvent.Clear -> "wb1|c"
     }
@@ -127,12 +192,29 @@ object WhiteboardModel {
             "c" -> WhiteboardEvent.Clear
             "u" -> WhiteboardEvent.Undo(fields.getOrNull(2)?.takeIf(String::isNotBlank) ?: error("Missing stroke id"))
             "s" -> {
-                require(fields.size == 6)
+                require(fields.size >= 6)
                 val points = fields[5].takeIf(String::isNotEmpty)?.split(';')?.map { pair ->
                     val xy = pair.split(','); require(xy.size == 2)
-                    NormalizedPoint(xy[0].toFloat(), xy[1].toFloat())
+                    NormalizedPoint(xy[0].toFloat().coerceIn(0f, 1f), xy[1].toFloat().coerceIn(0f, 1f))
                 }.orEmpty()
-                WhiteboardEvent.Stroke(SharedStroke(fields[2], fields[3].toLong(), fields[4].toFloat(), points))
+                val shape = fields.getOrNull(6)?.takeIf { it.isNotBlank() } ?: "freehand"
+                val isDashed = fields.getOrNull(7) == "1"
+                val alpha = fields.getOrNull(8)?.toFloatOrNull()?.coerceIn(0.1f, 1f) ?: 1f
+                val isEraser = fields.getOrNull(9) == "1"
+                val text = fields.getOrNull(10) ?: ""
+                WhiteboardEvent.Stroke(
+                    SharedStroke(
+                        id = fields[2],
+                        colorArgb = fields[3].toLong(),
+                        thickness = fields[4].toFloat(),
+                        points = points,
+                        isEraser = isEraser,
+                        shape = shape,
+                        isDashed = isDashed,
+                        alpha = alpha,
+                        text = text
+                    )
+                )
             }
             else -> error("Unknown whiteboard event")
         }
@@ -154,10 +236,12 @@ object WhiteboardModel {
         targetMode: WhiteboardMode = state.mode
     ): DualWhiteboardState = when (targetMode) {
         WhiteboardMode.PERSONAL -> state.copy(
-            personalStrokes = apply(state.personalStrokes, WhiteboardEvent.Stroke(stroke)).takeLast(300)
+            personalStrokes = apply(state.personalStrokes, WhiteboardEvent.Stroke(stroke)).takeLast(300),
+            personalRedoStack = emptyList()
         )
         WhiteboardMode.SHARED -> state.copy(
-            sharedStrokes = apply(state.sharedStrokes, WhiteboardEvent.Stroke(stroke)).takeLast(300)
+            sharedStrokes = apply(state.sharedStrokes, WhiteboardEvent.Stroke(stroke)).takeLast(300),
+            sharedRedoStack = emptyList()
         )
     }
 
@@ -176,19 +260,46 @@ object WhiteboardModel {
         val removed = list[idx]
         val nextList = list.filterIndexed { i, _ -> i != idx }
         val nextState = if (targetMode == WhiteboardMode.SHARED) {
-            state.copy(sharedStrokes = nextList)
+            state.copy(
+                sharedStrokes = nextList,
+                sharedRedoStack = (state.sharedRedoStack + removed).takeLast(40)
+            )
         } else {
-            state.copy(personalStrokes = nextList)
+            state.copy(
+                personalStrokes = nextList,
+                personalRedoStack = (state.personalRedoStack + removed).takeLast(40)
+            )
         }
         return nextState to removed
+    }
+
+    fun redoLast(
+        state: DualWhiteboardState,
+        targetMode: WhiteboardMode = state.mode
+    ): Pair<DualWhiteboardState, SharedStroke?> {
+        val redoStack = if (targetMode == WhiteboardMode.SHARED) state.sharedRedoStack else state.personalRedoStack
+        val restored = redoStack.lastOrNull() ?: return state to null
+        val nextRedo = redoStack.dropLast(1)
+        val nextState = if (targetMode == WhiteboardMode.SHARED) {
+            state.copy(
+                sharedStrokes = apply(state.sharedStrokes, WhiteboardEvent.Stroke(restored)).takeLast(300),
+                sharedRedoStack = nextRedo
+            )
+        } else {
+            state.copy(
+                personalStrokes = apply(state.personalStrokes, WhiteboardEvent.Stroke(restored)).takeLast(300),
+                personalRedoStack = nextRedo
+            )
+        }
+        return nextState to restored
     }
 
     fun clearActive(
         state: DualWhiteboardState,
         targetMode: WhiteboardMode = state.mode
     ): DualWhiteboardState = when (targetMode) {
-        WhiteboardMode.PERSONAL -> state.copy(personalStrokes = emptyList())
-        WhiteboardMode.SHARED -> state.copy(clearEpoch = state.clearEpoch + 1, sharedStrokes = emptyList())
+        WhiteboardMode.PERSONAL -> state.copy(personalStrokes = emptyList(), personalRedoStack = emptyList())
+        WhiteboardMode.SHARED -> state.copy(clearEpoch = state.clearEpoch + 1, sharedStrokes = emptyList(), sharedRedoStack = emptyList())
     }
 
     fun mergeRemoteShared(
@@ -213,16 +324,14 @@ object WhiteboardModel {
         return strokes.takeLast(300).joinToString(separator = "\n") { s ->
             val safeId = s.id.replace("|", "_").replace("\n", "").replace("\r", "")
             val eraserFlag = if (s.isEraser) "1" else "0"
-            val shapeTag = when (s.shape) {
-                "line", "arrow" -> s.shape
-                else -> "freehand"
-            }
+            val shapeTag = s.shape.ifBlank { "freehand" }
             "$safeId|${s.colorArgb}|${s.thickness}|$eraserFlag|${s.createdAtMs}|$shapeTag|${encodePoints(s.points)}"
         }
     }
 
     fun deserializePersonalStrokes(raw: String?): List<SharedStroke> {
         if (raw.isNullOrBlank()) return emptyList()
+        val knownShapes = setOf("freehand", "line", "dashed_line", "arrow", "rectangle", "circle", "text", "photo")
         return buildList {
             for (line in raw.lineSequence()) {
                 if (line.isBlank()) continue
@@ -234,7 +343,7 @@ object WhiteboardModel {
                 val thickness = (parts[2].toFloatOrNull() ?: 4f).coerceAtLeast(0.5f)
                 val isEraser = parts[3] == "1" || parts[3].equals("true", ignoreCase = true)
                 val ts = parts[4].toLongOrNull() ?: 0L
-                val hasShapeField = parts.size >= 7 && parts[5] in setOf("freehand", "line", "arrow")
+                val hasShapeField = parts.size >= 7 && parts[5] in knownShapes
                 val shape = if (hasShapeField) parts[5] else "freehand"
                 val ptsRaw = if (hasShapeField) parts.drop(6).joinToString("|") else parts.drop(5).joinToString("|")
                 val pts = decodePoints(ptsRaw)

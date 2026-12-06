@@ -387,14 +387,28 @@ fun ExpandedRadialFocusHud(
     var highlightedIndex by remember { mutableStateOf<Int?>(null) }
     var previousHapticIndex by remember { mutableStateOf<Int?>(null) }
 
+    var wheelVisible by remember { mutableStateOf(false) }
+    val wheelScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { wheelVisible = true }
+
     val fanOutScale by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (wheelVisible) 1f else 0f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "radial_fan_out"
     )
+
+    val triggerCollapse: () -> Unit = {
+        if (wheelVisible) {
+            wheelVisible = false
+            wheelScope.launch {
+                delay(160L)
+                onCollapse()
+            }
+        }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "hud_telemetry")
     val runningTelemetryRotation by infiniteTransition.animateFloat(
@@ -422,7 +436,7 @@ fun ExpandedRadialFocusHud(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onCollapse
+                onClick = triggerCollapse
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -456,7 +470,7 @@ fun ExpandedRadialFocusHud(
                                 if (selected != null) {
                                     onExecuteAction(nodes[selected].action)
                                 } else if (!moved) {
-                                    onCollapse()
+                                    triggerCollapse()
                                 }
                                 break
                             }

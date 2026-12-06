@@ -57,7 +57,16 @@ data class RoomsUiState(
     val noiseEnabled: Boolean = false,
     val noiseVolume: Float = 0.18f,
     val noiseColor: ProceduralNoisePlayer.Color = ProceduralNoisePlayer.Color.BROWN,
-    val batterySaver: Boolean = false
+    val batterySaver: Boolean = false,
+    val shareLiveActivity: Boolean = false,
+    val peerActivities: Map<String, String> = emptyMap(),
+    val laserPulses: List<LaserPointerPulse> = emptyList(),
+    val folders: List<String> = NotesStorage.DEFAULT_FOLDERS,
+    val selectedFolder: String = "Physics",
+    val decks: List<NoteDeck> = emptyList(),
+    val activeDeck: NoteDeck? = null,
+    val isNotebookOpen: Boolean = false,
+    val inkStatusMessage: String? = null
 ) {
     val formattedRoomTimer: String
         get() = formatRoomSeconds(roomRemainingSeconds)
@@ -127,6 +136,65 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private var roomSessionStartMs: Long = 0L
     private var activeRoomSessionId: String? = null
     private val savedRoomSessions = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    init {
+        loadNotebooksState()
+        webRtcClient.onDataChannelMessage = { remoteUid, message ->
+            handleP2pDataChannelMessage(remoteUid, message)
+        }
+    }
+
+    private fun handleP2pDataChannelMessage(remoteUid: String, message: String) {
+        when {
+            message.startsWith("wb1|") -> {
+                val event = runCatching { WhiteboardModel.decode(message) }.getOrNull() ?: return
+                _whiteboardState.update { wb ->
+                    val nextShared = WhiteboardModel.apply(wb.sharedStrokes, event).takeLast(300)
+                    wb.copy(sharedStrokes = nextShared)
+                }
+            }
+            message.startsWith("laser|") -> {
+                val parts = message.split('|')
+                val x = parts.getOrNull(1)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
+                val y = parts.getOrNull(2)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
+                val color = parts.getOrNull(3)?.toLongOrNull() ?: 0xFFFF2A85
+                addLaserPulse(LaserPointerPulse(x = x, y = y, colorArgb = color))
+            }
+            message.startsWith("timer|") -> {
+                val parts = message.split('|')
+                val running = parts.getOrNull(1) == "1"
+                val remaining = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(0, 86400) ?: return
+                _roomRemainingSeconds.value = remaining
+                _uiState.update { it.copy(roomTimerRunning = running, roomRemainingSeconds = remaining) }
+            }
+            message.startsWith("activity|") -> {
+                val title = message.removePrefix("activity|").trim()
+                _uiState.update { state ->
+                    val next = if (title.isBlank()) {
+                        state.peerActivities - remoteUid
+                    } else {
+                        state.peerActivities + (remoteUid to title.take(64))
+                    }
+                    state.copy(peerActivities = next)
+                }
+            }
+        }
+    }
+
+    private fun addLaserPulse(pulse: LaserPointerPulse) {
+        _uiState.update { state ->
+            val now = System.currentTimeMillis()
+            val fresh = state.laserPulses.filter { now - it.createdAtMs < 1500L } + pulse
+            state.copy(laserPulses = fresh.takeLast(8))
+        }
+        viewModelScope.launch {
+            delay(1550L)
+            val now = System.currentTimeMillis()
+            _uiState.update { state ->
+                state.copy(laserPulses = state.laserPulses.filter { now - it.createdAtMs < 1500L })
+            }
+        }
+    }
 
     private fun loadIdentity(base: RoomsUiState): RoomsUiState {
         val name = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar")?.ifBlank { "Scholar" } ?: "Scholar"
@@ -582,12 +650,26 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     fun cycleWhiteboardThickness() {
         _whiteboardState.update { state ->
             val next = when {
-                state.strokeThickness < 3.5f -> 5.5f
-                state.strokeThickness < 7f -> 9f
+                state.strokeThickness < 3.5f -> 6f
+                state.strokeThickness < 7.5f -> 10f
                 else -> 3f
             }
             state.copy(strokeThickness = next)
         }
+    }
+
+    fun setWhiteboardZoomPan(zoomScale: Float, panOffsetX: Float, panOffsetY: Float) {
+        _whiteboardState.update { state ->
+            state.copy(
+                zoomScale = zoomScale.coerceIn(0.5f, 4.0f),
+                panOffsetX = panOffsetX,
+                panOffsetY = panOffsetY
+            )
+        }
+    }
+
+    fun resetWhiteboardZoomPan() {
+        _whiteboardState.update { it.copy(zoomScale = 1f, panOffsetX = 0f, panOffsetY = 0f) }
     }
 
     fun toggleWhiteboardFullscreen() {
@@ -605,12 +687,27 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     fun commitWhiteboardStroke(points: List<NormalizedPoint>) {
         if (points.isEmpty()) return
         val wb = _whiteboardState.value
+        if (wb.tool == WhiteboardTool.LASER) {
+            val pt = points.last()
+            emitLaserPointer(pt.x, pt.y)
+            return
+        }
         val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
         val isEraser = wb.tool == WhiteboardTool.ERASER
-        val thickness = if (isEraser) (wb.strokeThickness * 3.5f).coerceAtLeast(12f) else wb.strokeThickness
+        val isHighlighter = wb.tool == WhiteboardTool.HIGHLIGHTER
+        val thickness = when {
+            isEraser -> (wb.strokeThickness * 3.5f).coerceAtLeast(12f)
+            isHighlighter -> (wb.strokeThickness * 2.8f).coerceAtLeast(14f)
+            else -> wb.strokeThickness
+        }
         val shape = when (wb.tool) {
             WhiteboardTool.LINE -> "line"
+            WhiteboardTool.DASHED_LINE -> "dashed_line"
             WhiteboardTool.ARROW -> "arrow"
+            WhiteboardTool.RECTANGLE -> "rectangle"
+            WhiteboardTool.CIRCLE -> "circle"
+            WhiteboardTool.TEXT -> "text"
+            WhiteboardTool.PHOTO -> "photo"
             else -> "freehand"
         }
         val stroke = WhiteboardModel.newStroke(
@@ -620,15 +717,68 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             isEraser = isEraser,
             authorUid = uid,
             epoch = wb.clearEpoch,
-            shape = shape
+            shape = shape,
+            isDashed = wb.tool == WhiteboardTool.DASHED_LINE,
+            alpha = if (isHighlighter) 0.35f else 1f
         )
+        applyCommittedStroke(stroke)
+    }
+
+    fun commitTextNote(x: Float, y: Float, text: String) {
+        val clean = text.trim()
+        if (clean.isBlank()) return
+        val wb = _whiteboardState.value
+        val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
+        val stroke = WhiteboardModel.newStroke(
+            colorArgb = wb.selectedColorArgb,
+            thickness = wb.strokeThickness,
+            points = listOf(NormalizedPoint(x.coerceIn(0.05f, 0.9f), y.coerceIn(0.08f, 0.92f))),
+            authorUid = uid,
+            epoch = wb.clearEpoch,
+            shape = "text",
+            text = clean
+        )
+        applyCommittedStroke(stroke)
+    }
+
+    fun commitPhotoAttachment(x: Float, y: Float, uriString: String) {
+        if (uriString.isBlank()) return
+        val wb = _whiteboardState.value
+        val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
+        val stroke = WhiteboardModel.newStroke(
+            colorArgb = wb.selectedColorArgb,
+            thickness = wb.strokeThickness,
+            points = listOf(NormalizedPoint(x.coerceIn(0.1f, 0.85f), y.coerceIn(0.1f, 0.85f))),
+            authorUid = uid,
+            epoch = wb.clearEpoch,
+            shape = "photo",
+            imageUri = uriString
+        )
+        applyCommittedStroke(stroke)
+    }
+
+    fun emitLaserPointer(x: Float, y: Float) {
+        val color = _whiteboardState.value.selectedColorArgb
+        addLaserPulse(LaserPointerPulse(x = x.coerceIn(0f, 1f), y = y.coerceIn(0f, 1f), colorArgb = color))
+        if (_whiteboardState.value.mode == WhiteboardMode.SHARED) {
+            webRtcClient.sendDataChannelMessage("laser|${x.coerceIn(0f, 1f)}|${y.coerceIn(0f, 1f)}|$color")
+        }
+    }
+
+    private fun applyCommittedStroke(stroke: SharedStroke) {
+        val wb = _whiteboardState.value
         val modeAtCommit = wb.mode
         _whiteboardState.update { WhiteboardModel.addStroke(it, stroke, modeAtCommit) }
+        if (_uiState.value.isNotebookOpen) {
+            syncActiveDeckFromPersonalBoard()
+        }
         if (modeAtCommit == WhiteboardMode.PERSONAL) {
             persistPersonalWhiteboard()
         } else {
+            val encoded = WhiteboardModel.encode(WhiteboardEvent.Stroke(stroke))
+            val sentP2p = webRtcClient.sendDataChannelMessage(encoded)
             val room = _uiState.value.activeRoom ?: return
-            if (!room.isOfflineFallback) {
+            if (!room.isOfflineFallback && sentP2p == 0) {
                 pendingSharedStrokes.add(stroke)
                 scheduleSharedStrokeFlush(room.id, wb.clearEpoch)
             }
@@ -660,13 +810,37 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val (nextState, removed) = WhiteboardModel.undoLast(wb, uid, wb.mode)
         if (removed == null) return
         _whiteboardState.value = nextState
+        if (_uiState.value.isNotebookOpen) {
+            syncActiveDeckFromPersonalBoard()
+        }
         if (wb.mode == WhiteboardMode.PERSONAL) {
             persistPersonalWhiteboard()
         } else {
             pendingSharedStrokes.removeAll { it.id == removed.id }
+            val sentP2p = webRtcClient.sendDataChannelMessage(WhiteboardModel.encode(WhiteboardEvent.Undo(removed.id)))
             val room = _uiState.value.activeRoom ?: return
-            if (!room.isOfflineFallback) {
+            if (!room.isOfflineFallback && sentP2p == 0) {
                 viewModelScope.launch { repository.deleteWhiteboardStroke(room.id, removed.id) }
+            }
+        }
+    }
+
+    fun redoWhiteboardStroke() {
+        val wb = _whiteboardState.value
+        val (nextState, restored) = WhiteboardModel.redoLast(wb, wb.mode)
+        if (restored == null) return
+        _whiteboardState.value = nextState
+        if (_uiState.value.isNotebookOpen) {
+            syncActiveDeckFromPersonalBoard()
+        }
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            persistPersonalWhiteboard()
+        } else {
+            val sentP2p = webRtcClient.sendDataChannelMessage(WhiteboardModel.encode(WhiteboardEvent.Stroke(restored)))
+            val room = _uiState.value.activeRoom ?: return
+            if (!room.isOfflineFallback && sentP2p == 0) {
+                pendingSharedStrokes.add(restored)
+                scheduleSharedStrokeFlush(room.id, wb.clearEpoch)
             }
         }
     }
@@ -676,12 +850,16 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val mode = wb.mode
         val nextState = WhiteboardModel.clearActive(wb, mode)
         _whiteboardState.value = nextState
+        if (_uiState.value.isNotebookOpen) {
+            syncActiveDeckFromPersonalBoard()
+        }
         if (mode == WhiteboardMode.PERSONAL) {
             persistPersonalWhiteboard()
         } else {
             wbFlushJob?.cancel()
+            val sentP2p = webRtcClient.sendDataChannelMessage(WhiteboardModel.encode(WhiteboardEvent.Clear))
             val room = _uiState.value.activeRoom ?: return
-            if (!room.isOfflineFallback) {
+            if (!room.isOfflineFallback && sentP2p == 0) {
                 viewModelScope.launch {
                     flushPendingSharedStrokes(room.id, wb.clearEpoch)
                     repository.clearWhiteboard(room.id, nextState.clearEpoch)
@@ -690,6 +868,155 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 pendingSharedStrokes.clear()
             }
         }
+    }
+
+    // ---- Native Notes & Pro Whiteboard Studio (Subject Folders, Multi-Page Decks, ML Kit) ----
+    private fun loadNotebooksState() {
+        val ctx = getApplication<Application>()
+        val folders = NotesStorage.loadFolders(ctx)
+        val folder = _uiState.value.selectedFolder.takeIf { it in folders } ?: folders.firstOrNull() ?: "Physics"
+        val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+        val deck = decks.firstOrNull()
+        _uiState.update {
+            it.copy(folders = folders, selectedFolder = folder, decks = decks, activeDeck = deck)
+        }
+    }
+
+    fun openNotebookMode() {
+        loadNotebooksState()
+        val deck = _uiState.value.activeDeck
+        if (deck != null) {
+            _whiteboardState.update {
+                it.copy(
+                    mode = WhiteboardMode.PERSONAL,
+                    personalStrokes = deck.activePage.strokes,
+                    personalRedoStack = deck.activePage.redoStack,
+                    isFullscreen = true,
+                    isCollapsed = false
+                )
+            }
+        }
+        _uiState.update { it.copy(isNotebookOpen = true) }
+    }
+
+    fun closeNotebookMode() {
+        syncActiveDeckFromPersonalBoard()
+        _whiteboardState.update { it.copy(isFullscreen = false) }
+        _uiState.update { it.copy(isNotebookOpen = false, inkStatusMessage = null) }
+    }
+
+    fun selectNoteFolder(folder: String) {
+        val ctx = getApplication<Application>()
+        val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+        val deck = decks.firstOrNull()
+        _uiState.update { it.copy(selectedFolder = folder, decks = decks, activeDeck = deck) }
+        if (deck != null) {
+            _whiteboardState.update {
+                it.copy(
+                    mode = WhiteboardMode.PERSONAL,
+                    personalStrokes = deck.activePage.strokes,
+                    personalRedoStack = deck.activePage.redoStack
+                )
+            }
+        }
+    }
+
+    fun createNoteFolder(folderName: String) {
+        val clean = folderName.trim()
+        if (clean.isBlank()) return
+        val folders = NotesStorage.addFolder(getApplication(), clean)
+        _uiState.update { it.copy(folders = folders) }
+        selectNoteFolder(clean)
+    }
+
+    fun prevNotePage() {
+        val deck = _uiState.value.activeDeck ?: return
+        if (deck.safePageIndex <= 0) return
+        switchToDeckPage(deck, deck.safePageIndex - 1)
+    }
+
+    fun nextNotePage() {
+        val deck = _uiState.value.activeDeck ?: return
+        if (deck.safePageIndex >= deck.pages.lastIndex) return
+        switchToDeckPage(deck, deck.safePageIndex + 1)
+    }
+
+    fun addNotePage() {
+        val deck = _uiState.value.activeDeck ?: return
+        val updatedPages = deck.pages + NotePage()
+        val updatedDeck = deck.copy(pages = updatedPages, currentPageIndex = updatedPages.lastIndex)
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _uiState.update { it.copy(activeDeck = updatedDeck) }
+        _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList()) }
+    }
+
+    private fun switchToDeckPage(deck: NoteDeck, targetIdx: Int) {
+        val updated = deck.copy(currentPageIndex = targetIdx.coerceIn(0, deck.pages.lastIndex))
+        NotesStorage.saveDeck(getApplication(), updated)
+        _uiState.update { it.copy(activeDeck = updated) }
+        _whiteboardState.update {
+            it.copy(
+                personalStrokes = updated.activePage.strokes,
+                personalRedoStack = updated.activePage.redoStack
+            )
+        }
+    }
+
+    private fun syncActiveDeckFromPersonalBoard() {
+        val deck = _uiState.value.activeDeck ?: return
+        val wb = _whiteboardState.value
+        val idx = deck.safePageIndex
+        val nextPages = deck.pages.mapIndexed { i, page ->
+            if (i == idx) page.copy(strokes = wb.personalStrokes, redoStack = wb.personalRedoStack) else page
+        }
+        val updatedDeck = deck.copy(pages = nextPages, updatedAtMs = System.currentTimeMillis())
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _uiState.update { it.copy(activeDeck = updatedDeck) }
+    }
+
+    fun snapLastStrokeGeometry() {
+        val wb = _whiteboardState.value
+        val list = wb.activeStrokes
+        val last = list.lastOrNull() ?: return
+        val snapped = DigitalInkAndShapeHelper.snapRoughShape(last)
+        if (snapped == null) {
+            _uiState.update { it.copy(inkStatusMessage = "Draw a circle, rectangle, or straight arrow to snap.") }
+            return
+        }
+        val nextList = list.dropLast(1) + snapped
+        _whiteboardState.update { state ->
+            if (state.mode == WhiteboardMode.SHARED) state.copy(sharedStrokes = nextList)
+            else state.copy(personalStrokes = nextList)
+        }
+        if (_uiState.value.isNotebookOpen) syncActiveDeckFromPersonalBoard()
+        _uiState.update { it.copy(inkStatusMessage = "Snapped to ${snapped.shape}!") }
+    }
+
+    fun recognizeInkToText(canvasWidthPx: Float, canvasHeightPx: Float) {
+        val strokes = _whiteboardState.value.activeStrokes
+        DigitalInkAndShapeHelper.ensureModelAndRecognize(
+            strokes = strokes,
+            canvasWidthPx = canvasWidthPx,
+            canvasHeightPx = canvasHeightPx,
+            onStatus = { msg -> _uiState.update { it.copy(inkStatusMessage = msg) } },
+            onRecognized = { recognized ->
+                commitTextNote(0.12f, 0.16f, recognized)
+                _uiState.update { it.copy(inkStatusMessage = "Converted ink → \"$recognized\"") }
+            }
+        )
+    }
+
+    fun setShareLiveActivity(enabled: Boolean, currentTitle: String = "") {
+        _uiState.update { it.copy(shareLiveActivity = enabled) }
+        if (_uiState.value.activeRoom != null) {
+            val payload = if (enabled && currentTitle.isNotBlank()) "activity|$currentTitle" else "activity|"
+            webRtcClient.sendDataChannelMessage(payload)
+        }
+    }
+
+    fun broadcastLiveStudyActivity(title: String) {
+        if (!_uiState.value.shareLiveActivity || _uiState.value.activeRoom == null) return
+        webRtcClient.sendDataChannelMessage("activity|${title.trim().take(64)}")
     }
 
     private fun persistPersonalWhiteboard() {
@@ -750,6 +1077,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 roomRemainingSeconds = secs
             )
         }
+        webRtcClient.sendDataChannelMessage("timer|${if (nextRunning) 1 else 0}|$secs|${state.selectedTimerPreset}")
         viewModelScope.launch {
             repository.updateRoomTimer(room.id, room.timerDurationSec.coerceAtLeast(secs), secs, nextRunning, endAt)
         }
@@ -824,6 +1152,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 roomRemainingSeconds = secs
             )
         }
+        webRtcClient.sendDataChannelMessage("timer|0|$secs|${state.selectedTimerPreset}")
         viewModelScope.launch {
             repository.updateRoomTimer(room.id, secs, secs, false, 0L)
         }

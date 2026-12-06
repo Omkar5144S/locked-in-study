@@ -78,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.FocusMonitorService
 import app.omkar.lockedin.nativeui.ai.AiProvider
+import app.omkar.lockedin.nativeui.data.AccountMigrationManager
+import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.AcademicStreams
@@ -285,6 +287,29 @@ fun NativeSettingsSheet(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Open Profile & Custom Stream Card")
+                }
+
+                var showAccountMigration by remember { mutableStateOf(false) }
+                val signedInEmail = remember(showAccountMigration) {
+                    AccountMigrationManager.getSignedInEmail(context)
+                }
+                OutlinedButton(
+                    onClick = { showAccountMigration = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        if (signedInEmail.isNotBlank()) "Account ($signedInEmail) & Drive Backup"
+                        else "Link Guest Account & Drive Backup"
+                    )
+                }
+                if (showAccountMigration) {
+                    OnboardingAuthSheet(
+                        onDismiss = { showAccountMigration = false },
+                        onAuthSuccess = { msg ->
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    )
                 }
             }
 

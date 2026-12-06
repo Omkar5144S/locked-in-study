@@ -23,6 +23,7 @@ import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraVideoCapturer
+import org.webrtc.DataChannel
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
@@ -37,6 +38,7 @@ import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 
 data class RoomMediaState(
@@ -72,7 +74,8 @@ class WebRtcRoomClient(context: Context) {
         var previousDecodedFrames: Long = 0L,
         val localCandidates: MutableList<String> = mutableListOf(),
         val appliedCandidates: MutableSet<String> = mutableSetOf(),
-        val pendingCandidates: MutableList<IceCandidate> = mutableListOf()
+        val pendingCandidates: MutableList<IceCandidate> = mutableListOf(),
+        var dataChannel: DataChannel? = null
     )
 
     private val appContext = context.applicationContext
@@ -93,6 +96,7 @@ class WebRtcRoomClient(context: Context) {
     private val signalingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _remoteVideoTracks = MutableStateFlow<Map<String, VideoTrack>>(emptyMap())
     val remoteVideoTracks: StateFlow<Map<String, VideoTrack>> = _remoteVideoTracks.asStateFlow()
+    var onDataChannelMessage: ((remoteUid: String, message: String) -> Unit)? = null
     private val activeSpeakers = MutableStateFlow<Map<String, Float>>(emptyMap())
     val speakerLevels: StateFlow<Map<String, Float>> = activeSpeakers.asStateFlow()
     private val audioManager get() = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -239,7 +243,11 @@ class WebRtcRoomClient(context: Context) {
                 stream.videoTracks.firstOrNull()?.let { publishRemoteTrack(remoteUid, it) }
             }
             override fun onRemoveStream(stream: org.webrtc.MediaStream) { clearRemoteTrack(remoteUid) }
-            override fun onDataChannel(channel: org.webrtc.DataChannel) = Unit
+            override fun onDataChannel(channel: DataChannel) {
+                val entry = holder[0] ?: return
+                entry.dataChannel = channel
+                attachDataChannelObserver(remoteUid, channel)
+            }
             override fun onRenegotiationNeeded() = Unit
             override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {
                 when (val track = receiver.track()) {
@@ -276,6 +284,14 @@ class WebRtcRoomClient(context: Context) {
         }
         val entry = PeerEntry(pc, offerer)
         holder[0] = entry
+        if (offerer) {
+            runCatching {
+                val init = DataChannel.Init().apply { ordered = true }
+                val dc = pc.createDataChannel("lockedin-sync", init)
+                entry.dataChannel = dc
+                attachDataChannelObserver(remoteUid, dc)
+            }
+        }
         peerConnections[remoteUid] = entry
         entry.statsJob = signalingScope.launch {
             while (true) {
@@ -416,10 +432,44 @@ class WebRtcRoomClient(context: Context) {
         _remoteVideoTracks.update { it - uid }
     }
 
+    fun sendDataChannelMessage(message: String): Int {
+        val bytes = message.toByteArray(Charsets.UTF_8)
+        var sent = 0
+        for (entry in peerConnections.values) {
+            val ch = entry.dataChannel ?: continue
+            if (ch.state() == DataChannel.State.OPEN) {
+                val ok = runCatching {
+                    ch.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))
+                }.getOrDefault(false)
+                if (ok) sent++
+            }
+        }
+        return sent
+    }
+
+    fun hasOpenDataChannel(): Boolean =
+        peerConnections.values.any { it.dataChannel?.state() == DataChannel.State.OPEN }
+
+    private fun attachDataChannelObserver(remoteUid: String, channel: DataChannel) {
+        channel.registerObserver(object : DataChannel.Observer {
+            override fun onBufferedAmountChange(previousAmount: Long) = Unit
+            override fun onStateChange() = Unit
+            override fun onMessage(buffer: DataChannel.Buffer) {
+                if (buffer.binary) return
+                val data = buffer.data
+                val bytes = ByteArray(data.remaining())
+                data.get(bytes)
+                val msg = String(bytes, Charsets.UTF_8)
+                onDataChannelMessage?.invoke(remoteUid, msg)
+            }
+        })
+    }
+
     fun closePeer(remoteUid: String) {
         peerConnections.remove(remoteUid)?.let { entry ->
             entry.disconnectJob?.cancel()
             entry.statsJob?.cancel()
+            runCatching { entry.dataChannel?.close() }
             activeSpeakers.update { it - remoteUid }
             entry.connection.let {
             try { it.close(); it.dispose() } catch (_: Throwable) { }

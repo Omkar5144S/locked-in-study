@@ -53,6 +53,45 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = EmeraldDim,
         accent = AmberStreak
     )
+    AppThemeId.CYBER_OBSIDIAN -> LockedInPalette(
+        id = AppThemeId.CYBER_OBSIDIAN,
+        bg = Color(0xFF07090F),
+        surface = Color(0xFF0E121B),
+        elevated = Color(0xFF151B28),
+        border = Color(0xFF1F2A3D),
+        primary = CyberObsidianAccent,
+        primaryBright = Color(0xFF5EEAD4),
+        primaryDim = Color(0xFF0F3D38),
+        secondary = Color(0xFF00E5FF),
+        secondaryDim = Color(0xFF0B3A4A),
+        accent = MidnightGoldAccent
+    )
+    AppThemeId.MIDNIGHT_GOLD -> LockedInPalette(
+        id = AppThemeId.MIDNIGHT_GOLD,
+        bg = Color(0xFF08080C),
+        surface = Color(0xFF121219),
+        elevated = Color(0xFF1A1A24),
+        border = Color(0xFF2B281E),
+        primary = MidnightGoldAccent,
+        primaryBright = Color(0xFFFDE047),
+        primaryDim = Color(0xFF42340A),
+        secondary = Color(0xFFF59E0B),
+        secondaryDim = Color(0xFF452707),
+        accent = Color(0xFF38BDF8)
+    )
+    AppThemeId.EMERALD_STEALTH -> LockedInPalette(
+        id = AppThemeId.EMERALD_STEALTH,
+        bg = Color(0xFF060B09),
+        surface = Color(0xFF0D1612),
+        elevated = Color(0xFF14221C),
+        border = Color(0xFF1E352B),
+        primary = EmeraldStealthAccent,
+        primaryBright = Color(0xFF34D399),
+        primaryDim = Color(0xFF064E3B),
+        secondary = Color(0xFF059669),
+        secondaryDim = Color(0xFF063B2C),
+        accent = CyberObsidianAccent
+    )
     AppThemeId.AMOLED_BLACK -> LockedInPalette(
         id = AppThemeId.AMOLED_BLACK,
         bg = Color(0xFF000000),
