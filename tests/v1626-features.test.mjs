@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const read = (p) => fs.readFileSync(p, 'utf8');
 
-test('v1.6.5.4 ByokVault enforces strict per-provider presets and supports Custom OpenAI endpoint', () => {
+test('v1.6.5.5 ByokVault enforces strict per-provider presets and supports Custom OpenAI endpoint', () => {
   const vault = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/ByokVault.kt');
   const client = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/AiRestClient.kt');
   const settings = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
@@ -23,7 +23,7 @@ test('v1.6.5.4 ByokVault enforces strict per-provider presets and supports Custo
   assert.match(settings, /Base URL/);
 });
 
-test('v1.6.5.4 EconomyAndPetStore, StudyStoreSheet, and live Themes/Pets invariants', () => {
+test('v1.6.5.5 EconomyAndPetStore, StudyStoreSheet, and live Themes/Pets invariants', () => {
   const store = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/EconomyAndPetStore.kt');
   const sheet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/store/StudyStoreSheet.kt');
   const theme = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/theme/Theme.kt');
@@ -48,7 +48,7 @@ test('v1.6.5.4 EconomyAndPetStore, StudyStoreSheet, and live Themes/Pets invaria
   assert.match(topBar, /onCoinsClick/);
 });
 
-test('v1.6.5.4 Rooms HTTP 403 banner, WebRTC media controls, and permissions invariants', () => {
+test('v1.6.5.5 Rooms HTTP 403 banner, WebRTC media controls, and permissions invariants', () => {
   const repo = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/FirebaseRoomsRepository.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -78,7 +78,7 @@ test('v1.6.5.4 Rooms HTTP 403 banner, WebRTC media controls, and permissions inv
   assert.match(activity, /RequestMultiplePermissions/);
 });
 
-test('v1.6.5.4 UsageScreen excludes system launcher and Settings has all 6 sections', () => {
+test('v1.6.5.5 UsageScreen excludes system launcher and Settings has all 6 sections', () => {
   const usageVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/usage/UsageViewModel.kt');
   const usageScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/usage/UsageScreen.kt');
   const settings = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
@@ -100,7 +100,7 @@ test('v1.6.5.4 UsageScreen excludes system launcher and Settings has all 6 secti
   }
 });
 
-test('v1.6.5.4 version alignment across web, Android and CHANGELOG', () => {
+test('v1.6.5.5 version alignment across web, Android and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const gradle = read('android-twa/app/build.gradle');
   const html = read('src/index.html');
@@ -109,15 +109,15 @@ test('v1.6.5.4 version alignment across web, Android and CHANGELOG', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.5.4');
-  assert.match(gradle, /versionCode 191/);
-  assert.match(gradle, /versionName "1\.6\.5\.4"/);
-  assert.match(html, /v1\.6\.5\.4/);
-  assert.match(appJs, /1\.6\.5\.4/);
-  assert.match(mainAct, /"1\.6\.5\.4"/);
-  assert.match(mainAct, /"versionCode\\":191/);
-  assert.match(updater, /"1\.6\.5\.4"/);
-  assert.match(changelog, /## v1\.6\.5\.4/);
+  assert.equal(pkg.version, '1.6.5.5');
+  assert.match(gradle, /versionCode 192/);
+  assert.match(gradle, /versionName "1\.6\.5\.5"/);
+  assert.match(html, /v1\.6\.5\.5/);
+  assert.match(appJs, /1\.6\.5\.5/);
+  assert.match(mainAct, /"1\.6\.5\.5"/);
+  assert.match(mainAct, /"versionCode\\":192/);
+  assert.match(updater, /"1\.6\.5\.5"/);
+  assert.match(changelog, /## v1\.6\.5\.5/);
 });
 
 test('Firebase room join auth and nonexistent-code safeguards are explicit', () => {

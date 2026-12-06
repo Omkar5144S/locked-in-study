@@ -690,43 +690,48 @@ class FirebaseRoomsRepository(context: Context) {
         val (token, uid) = resolveAuthOrGuest()
         val nowIso = isoTimestampNow()
         val peerId = getSelfPeerId()
-        val writes = JSONArray()
-        for (stroke in strokes) {
-            val encoded = WhiteboardModel.encodePoints(stroke.points).take(8000)
-            if (encoded.isBlank()) continue
-            val hex = String.format(Locale.US, "#%06x", (stroke.colorArgb and 0xFFFFFFL))
-            val fields = JSONObject().apply {
-                put("type", str("stroke"))
-                put("id", str(stroke.id.take(100)))
-                put("authorUid", str(uid))
-                put("peerId", str(peerId))
-                put("color", str(hex))
-                put("colorArgb", intVal(stroke.colorArgb))
-                put("thickness", JSONObject().put("doubleValue", stroke.thickness.toDouble()))
-                put("isEraser", boolVal(stroke.isEraser))
-                put("pointsEncoded", str(encoded))
-                put("epoch", intVal(epoch.coerceAtLeast(0)))
-                put("deleted", boolVal(false))
-                put("createdAt", intVal(if (stroke.createdAtMs > 0L) stroke.createdAtMs else System.currentTimeMillis()))
-                put("updatedAt", tsVal(nowIso))
-            }
-            val docName = "projects/$PROJECT_ID/databases/(default)/documents/rooms/$canonicalRoomId/whiteboard/${stroke.id.take(100)}"
-            writes.put(
-                JSONObject().put(
-                    "update",
-                    JSONObject()
-                        .put("name", docName)
-                        .put("fields", fields)
+        var allSucceeded = true
+        for (chunk in strokes.chunked(500)) {
+            val writes = JSONArray()
+            for (stroke in chunk) {
+                val encoded = WhiteboardModel.encodePoints(stroke.points).take(8000)
+                if (encoded.isBlank()) continue
+                val hex = String.format(Locale.US, "#%06x", (stroke.colorArgb and 0xFFFFFFL))
+                val fields = JSONObject().apply {
+                    put("type", str("stroke"))
+                    put("id", str(stroke.id.take(100)))
+                    put("authorUid", str(uid))
+                    put("peerId", str(peerId))
+                    put("color", str(hex))
+                    put("colorArgb", intVal(stroke.colorArgb))
+                    put("thickness", JSONObject().put("doubleValue", stroke.thickness.toDouble()))
+                    put("isEraser", boolVal(stroke.isEraser))
+                    put("pointsEncoded", str(encoded))
+                    put("epoch", intVal(epoch.coerceAtLeast(0)))
+                    put("deleted", boolVal(false))
+                    put("createdAt", intVal(if (stroke.createdAtMs > 0L) stroke.createdAtMs else System.currentTimeMillis()))
+                    put("updatedAt", tsVal(nowIso))
+                }
+                val docName = "projects/$PROJECT_ID/databases/(default)/documents/rooms/$canonicalRoomId/whiteboard/${stroke.id.take(100)}"
+                writes.put(
+                    JSONObject().put(
+                        "update",
+                        JSONObject()
+                            .put("name", docName)
+                            .put("fields", fields)
+                    )
                 )
-            )
+            }
+            if (writes.length() == 0) continue
+            val ok = request(
+                "POST",
+                "$BASE_URL:commit",
+                JSONObject().put("writes", writes).toString(),
+                token
+            ) != null
+            if (!ok) allSucceeded = false
         }
-        if (writes.length() == 0) return@withContext true
-        request(
-            "POST",
-            "$BASE_URL:commit",
-            JSONObject().put("writes", writes).toString(),
-            token
-        ) != null
+        allSucceeded
     }
 
     suspend fun deleteWhiteboardStroke(roomId: String, strokeId: String): Boolean = withContext(Dispatchers.IO) {

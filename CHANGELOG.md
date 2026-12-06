@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.6.5.5 — Release Update (2026-12-06)
+
+- Chunked `upsertWhiteboardStrokesBatch` in `FirebaseRoomsRepository.kt` into 500-stroke Firestore `:commit` batches.
+- Bumped web, Android, and in-app updater release identity to `1.6.5.5` / `versionCode 192`.
+
 ## v1.6.5.4 — Release Update (2026-12-06)
 
 - Bumped web, Android, and in-app updater release identity to `1.6.5.4` / `versionCode 191`.

@@ -23,6 +23,8 @@
 
 ## Release Workflow
 
+- **Android Release Rule**: Whenever Android (`android-twa/`) code is modified, always bump the patch version + `versionCode`, update `CHANGELOG.md`, and push a new `v*` release tag so an installable APK is automatically published on GitHub Releases.
+
 ### Post-Release Continuous Improvement Rule (Mandatory for All Agents)
 At the end of every release or feature commit, include a brief **"Next-Release Recommendations"** section in your final response (do NOT modify extra files outside the current release scope):
 1. List 2–3 specific, high-impact improvements, edge-case fixes, or performance wins spotted in the files you just inspected or touched (with exact file paths and line numbers).
