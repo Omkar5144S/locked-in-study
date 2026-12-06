@@ -441,8 +441,9 @@ class NativeMainActivity : ComponentActivity() {
                                 startActivity(Intent(this@NativeMainActivity, OnboardingActivity::class.java))
                             },
                             onCheckUpdates = {
-                                updateStatus = "Checking GitHub releases…"
+                                updateStatus = "Checking for updates…"
                                 updateProgress = null
+                                Toast.makeText(this@NativeMainActivity, "Checking for updates...", Toast.LENGTH_SHORT).show()
                                 StreamingApkUpdater.checkLatestRelease(
                                     this@NativeMainActivity,
                                     object : StreamingApkUpdater.ReleaseCheckCallback {
@@ -454,10 +455,12 @@ class NativeMainActivity : ComponentActivity() {
                                                     availableApkUrl = info.apkUrl
                                                     availableVersionLabel = "v${info.version}"
                                                     updateStatus = "Update available: v${info.version}"
+                                                    Toast.makeText(this@NativeMainActivity, "Update available: v${info.version}", Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     availableApkUrl = null
                                                     availableVersionLabel = null
                                                     updateStatus = "You're on the latest version (v${info.installedVersion})."
+                                                    Toast.makeText(this@NativeMainActivity, "You're on the latest version (v${info.installedVersion})", Toast.LENGTH_SHORT).show()
                                                 }
                                             }
                                         }
@@ -465,6 +468,7 @@ class NativeMainActivity : ComponentActivity() {
                                         override fun onError(message: String) {
                                             runOnUiThread {
                                                 updateStatus = message
+                                                Toast.makeText(this@NativeMainActivity, message, Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     }
