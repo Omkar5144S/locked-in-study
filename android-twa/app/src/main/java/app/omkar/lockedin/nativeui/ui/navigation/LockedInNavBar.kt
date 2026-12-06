@@ -1,19 +1,67 @@
 package app.omkar.lockedin.nativeui.ui.navigation
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.nativeui.ui.theme.AmberDim
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import kotlin.math.roundToInt
 
 @Composable
 fun LockedInNavBar(
@@ -21,38 +69,384 @@ fun LockedInNavBar(
     onNavigate: (LockedInDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    NavigationBar(
-        modifier = modifier,
-        containerColor = SlateSurface,
-        tonalElevation = 0.dp
+    val palette = LocalLockedInPalette.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val destinations = LockedInDestination.entries
+    val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+    val latestOnNavigate by rememberUpdatedState(onNavigate)
+
+    var dockWidthPx by remember { mutableIntStateOf(0) }
+    var isScrubbing by remember { mutableStateOf(false) }
+    var scrubFraction by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var lastScrubIndex by remember { mutableIntStateOf(selectedIndex) }
+
+    val targetPillIndex = if (isScrubbing) scrubFraction else selectedIndex.toFloat()
+    val animatedPillIndex by animateFloatAsState(
+        targetValue = targetPillIndex,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "floating_glass_dock_pill"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        LockedInDestination.entries.forEach { destination ->
-            val selected = currentRoute == destination.route
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onNavigate(destination) },
-                icon = {
-                    Icon(
-                        imageVector = destination.icon,
-                        contentDescription = destination.label
-                    )
-                },
-                label = {
-                    Text(
-                        text = destination.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = IndigoBright,
-                    selectedTextColor = TextPrimary,
-                    indicatorColor = IndigoDim.copy(alpha = 0.55f),
-                    unselectedIconColor = TextMuted,
-                    unselectedTextColor = TextMuted
+        val dockShape = RoundedCornerShape(28.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = dockShape,
+                    ambientColor = palette.primary.copy(alpha = 0.35f),
+                    spotColor = palette.primary.copy(alpha = 0.35f)
                 )
-            )
+                .clip(dockShape)
+                .background(palette.surface.copy(alpha = 0.88f))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.09f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.14f), dockShape)
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .onSizeChanged { dockWidthPx = it.width }
+                .pointerInput(destinations.size) {
+                    detectTapGestures { offset ->
+                        val width = dockWidthPx.toFloat().coerceAtLeast(1f)
+                        val idx = ((offset.x / width) * destinations.size)
+                            .toInt()
+                            .coerceIn(0, destinations.lastIndex)
+                        if (idx != selectedIndex) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            latestOnNavigate(destinations[idx])
+                        }
+                    }
+                }
+                .pointerInput(destinations.size) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            isScrubbing = true
+                            val width = dockWidthPx.toFloat().coerceAtLeast(1f)
+                            val slotWidth = width / destinations.size
+                            val frac = ((offset.x / slotWidth) - 0.5f).coerceIn(0f, destinations.lastIndex.toFloat())
+                            scrubFraction = frac
+                            val idx = ((offset.x / width) * destinations.size)
+                                .toInt()
+                                .coerceIn(0, destinations.lastIndex)
+                            lastScrubIndex = idx
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            latestOnNavigate(destinations[idx])
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val width = dockWidthPx.toFloat().coerceAtLeast(1f)
+                            val slotWidth = width / destinations.size
+                            val x = change.position.x.coerceIn(0f, width)
+                            scrubFraction = ((x / slotWidth) - 0.5f).coerceIn(0f, destinations.lastIndex.toFloat())
+                            val idx = ((x / width) * destinations.size)
+                                .toInt()
+                                .coerceIn(0, destinations.lastIndex)
+                            if (idx != lastScrubIndex) {
+                                lastScrubIndex = idx
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                latestOnNavigate(destinations[idx])
+                            }
+                        },
+                        onDragEnd = { isScrubbing = false },
+                        onDragCancel = { isScrubbing = false }
+                    )
+                }
+        ) {
+            if (dockWidthPx > 0) {
+                val slotWidthPx = dockWidthPx.toFloat() / destinations.size
+                val slotWidthDp = with(density) { slotWidthPx.toDp() }
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset((animatedPillIndex * slotWidthPx).roundToInt(), 0) }
+                        .width(slotWidthDp)
+                        .fillMaxHeight()
+                        .padding(horizontal = 2.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    palette.primary.copy(alpha = 0.42f),
+                                    palette.primaryBright.copy(alpha = 0.25f)
+                                )
+                            )
+                        )
+                        .border(1.dp, palette.primaryBright.copy(alpha = 0.58f), RoundedCornerShape(22.dp))
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                destinations.forEachIndexed { index, destination ->
+                    val selected = index == selectedIndex
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = destination.icon,
+                            contentDescription = destination.label,
+                            tint = if (selected) palette.primaryBright else TextMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = destination.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (selected) TextPrimary else TextMuted,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LockedInLandscapeRail(
+    initials: String,
+    streakDays: Int,
+    coins: Int,
+    currentRoute: String?,
+    isSoundscapePlaying: Boolean,
+    onNavigate: (LockedInDestination) -> Unit,
+    onAvatarClick: () -> Unit,
+    onCoinsClick: () -> Unit,
+    onSoundscapesClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val destinations = LockedInDestination.entries
+    val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+    val latestOnNavigate by rememberUpdatedState(onNavigate)
+
+    var railHeightPx by remember { mutableIntStateOf(0) }
+    var isScrubbing by remember { mutableStateOf(false) }
+    var scrubFraction by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var lastScrubIndex by remember { mutableIntStateOf(selectedIndex) }
+
+    val targetPillIndex = if (isScrubbing) scrubFraction else selectedIndex.toFloat()
+    val animatedPillIndex by animateFloatAsState(
+        targetValue = targetPillIndex,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "landscape_rail_pill"
+    )
+
+    Column(
+        modifier = modifier
+            .width(60.dp)
+            .fillMaxHeight()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(vertical = 8.dp, horizontal = 6.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(palette.surface.copy(alpha = 0.90f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Top: OM Avatar + Compact Streak/Coins pill
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(palette.primary, palette.primaryBright)))
+                    .border(1.dp, palette.border, CircleShape)
+                    .clickable(onClick = onAvatarClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = initials.ifBlank { "OM" }.take(2).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(AmberDim.copy(alpha = 0.35f))
+                    .clickable(onClick = onCoinsClick)
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LocalFireDepartment,
+                    contentDescription = "Streak $streakDays, Coins $coins",
+                    tint = AmberStreak,
+                    modifier = Modifier.size(11.dp)
+                )
+                Text(
+                    text = "$streakDays",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = AmberStreak,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Middle: Vertical Scrubbable Navigation Icons
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(vertical = 6.dp)
+                .onSizeChanged { railHeightPx = it.height }
+                .pointerInput(destinations.size) {
+                    detectTapGestures { offset ->
+                        val h = railHeightPx.toFloat().coerceAtLeast(1f)
+                        val idx = ((offset.y / h) * destinations.size)
+                            .toInt()
+                            .coerceIn(0, destinations.lastIndex)
+                        if (idx != selectedIndex) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            latestOnNavigate(destinations[idx])
+                        }
+                    }
+                }
+                .pointerInput(destinations.size) {
+                    detectVerticalDragGestures(
+                        onDragStart = { offset ->
+                            isScrubbing = true
+                            val h = railHeightPx.toFloat().coerceAtLeast(1f)
+                            val slotH = h / destinations.size
+                            scrubFraction = ((offset.y / slotH) - 0.5f).coerceIn(0f, destinations.lastIndex.toFloat())
+                            val idx = ((offset.y / h) * destinations.size)
+                                .toInt()
+                                .coerceIn(0, destinations.lastIndex)
+                            lastScrubIndex = idx
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            latestOnNavigate(destinations[idx])
+                        },
+                        onVerticalDrag = { change, _ ->
+                            change.consume()
+                            val h = railHeightPx.toFloat().coerceAtLeast(1f)
+                            val slotH = h / destinations.size
+                            val y = change.position.y.coerceIn(0f, h)
+                            scrubFraction = ((y / slotH) - 0.5f).coerceIn(0f, destinations.lastIndex.toFloat())
+                            val idx = ((y / h) * destinations.size)
+                                .toInt()
+                                .coerceIn(0, destinations.lastIndex)
+                            if (idx != lastScrubIndex) {
+                                lastScrubIndex = idx
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                latestOnNavigate(destinations[idx])
+                            }
+                        },
+                        onDragEnd = { isScrubbing = false },
+                        onDragCancel = { isScrubbing = false }
+                    )
+                }
+        ) {
+            if (railHeightPx > 0) {
+                val slotHeightPx = railHeightPx.toFloat() / destinations.size
+                val slotHeightDp = with(density) { slotHeightPx.toDp() }
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(0, (animatedPillIndex * slotHeightPx).roundToInt()) }
+                        .fillMaxWidth()
+                        .height(slotHeightDp)
+                        .padding(vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.primary.copy(alpha = 0.36f))
+                        .border(1.dp, palette.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                )
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                destinations.forEachIndexed { index, dest ->
+                    val selected = index == selectedIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = dest.icon,
+                            contentDescription = dest.label,
+                            tint = if (selected) palette.primaryBright else TextMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Bottom: Soundscape & Settings
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(if (isSoundscapePlaying) EmeraldFocus.copy(alpha = 0.22f) else Color.Transparent)
+                    .clickable(onClick = onSoundscapesClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Headphones,
+                    contentDescription = "Soundscapes",
+                    tint = if (isSoundscapePlaying) EmeraldFocus else TextMuted,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onSettingsClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Settings",
+                    tint = TextMuted,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
         }
     }
 }

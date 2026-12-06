@@ -6,12 +6,12 @@ const repository = fs.readFileSync(new URL('../android-twa/app/src/main/java/app
 const gradle = fs.readFileSync(new URL('../android-twa/app/build.gradle', import.meta.url), 'utf8');
 const androidUnitTest = fs.readFileSync(new URL('../android-twa/app/src/test/java/app/omkar/lockedin/nativeui/ui/rooms/RoomPresenceLogicTest.kt', import.meta.url), 'utf8');
 
-test('native room presence expires heartbeats at 90 seconds, prunes empty rooms at five minutes, and uses build 198', () => {
+test('native room presence expires heartbeats at 90 seconds, prunes empty rooms at five minutes, and uses build 199', () => {
   assert.match(repository, /fun isParticipantHeartbeatActive\(lastHeartbeatAtMs: Long, nowMs: Long\)/);
   assert.match(repository, /nowMs - lastHeartbeatAtMs <= ACTIVE_HEARTBEAT_MS/);
   assert.match(repository, /fun shouldPruneEmptyRoom\(roomId: String, activeCount: Int, lastActivityAtMs: Long, nowMs: Long\)/);
   assert.match(repository, /nowMs - lastActivityAtMs >= EMPTY_ROOM_PRUNE_MS/);
   assert.match(androidUnitTest, /heartbeatIsActiveThroughNinetySecondsAndExpiresAfterward/);
   assert.match(androidUnitTest, /onlyEmptyNonPermanentRoomsArePrunedAfterFiveMinutes/);
-  assert.match(gradle, /versionCode 198/);
+  assert.match(gradle, /versionCode 199/);
 });

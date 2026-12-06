@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.profile
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
@@ -40,10 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
@@ -114,6 +118,15 @@ fun ProfileSheet(
         AcademicStreamId.CODING_CS_IP.id -> AcademicStreams.CODING_STREAM.targetPresets
         AcademicStreamId.CUSTOM.id -> listOf("Custom Goal", "Self-Study", "Exam Prep", "Certification")
         else -> TARGET_PRESETS
+    }
+
+    val context = LocalContext.current
+    var showAccountBackupSheet by remember { mutableStateOf(false) }
+    val signedInEmail = remember(showAccountBackupSheet) {
+        AccountMigrationManager.getSignedInEmail(context)
+    }
+    val hasDriveToken = remember(showAccountBackupSheet) {
+        !AccountMigrationManager.getCachedDriveAccessToken(context).isNullOrBlank()
     }
 
     val previewInitials = initials.ifBlank { deriveInitials(displayName) }.take(2).uppercase()
@@ -346,6 +359,51 @@ fun ProfileSheet(
                 }
             }
 
+            // Sign-In & One-Tap Google Drive appDataFolder Backup Card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(EmeraldDim.copy(alpha = 0.25f))
+                    .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .clickable { showAccountBackupSheet = true }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(EmeraldFocus.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudSync,
+                        contentDescription = "Account & Google Drive Backup",
+                        tint = EmeraldFocus,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (signedInEmail.isNotBlank()) "Signed in: $signedInEmail" else "Sign-In & Google Drive Backup",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (hasDriveToken) {
+                            "Google Drive appDataFolder connected • Tap to backup/restore"
+                        } else {
+                            "One-tap Google Drive appDataFolder backup & sync"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldFocus
+                    )
+                }
+            }
+
             // Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -385,6 +443,15 @@ fun ProfileSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showAccountBackupSheet) {
+        OnboardingAuthSheet(
+            onDismiss = { showAccountBackupSheet = false },
+            onAuthSuccess = { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 }
 

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -27,8 +28,11 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,14 +62,17 @@ import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.leaderboard.LeaderboardSheet
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
+import app.omkar.lockedin.nativeui.ui.navigation.LockedInLandscapeRail
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
 import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
 import app.omkar.lockedin.nativeui.ui.rooms.FullScreenNotebookDialog
+import app.omkar.lockedin.nativeui.ui.rooms.ProNotebookStudio
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsScreen
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
 import app.omkar.lockedin.nativeui.ui.store.StudyStoreSheet
@@ -82,6 +89,8 @@ class NativeMainActivity : ComponentActivity() {
     private val aiDoubtViewModel: AiDoubtViewModel by viewModels()
     private val calendarViewModel: CalendarViewModel by viewModels()
 
+    private var pendingRouteFromIntent by mutableStateOf<String?>(null)
+
     private var pendingMediaAction: (() -> Unit)? = null
     private val mediaPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -97,6 +106,7 @@ class NativeMainActivity : ComponentActivity() {
         requestHighestRefreshRate()
         SoundscapeController.init(this)
         EconomyAndPetStore.init(this)
+        pendingRouteFromIntent = intent?.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
 
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -108,6 +118,15 @@ class NativeMainActivity : ComponentActivity() {
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
                 val currentRoute = currentDestination.route
+                val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+                LaunchedEffect(pendingRouteFromIntent) {
+                    val target = pendingRouteFromIntent ?: return@LaunchedEffect
+                    LockedInDestination.entries.firstOrNull { it.route == target }?.let { dest ->
+                        currentDestination = dest
+                    }
+                    pendingRouteFromIntent = null
+                }
 
                 BackHandler(enabled = currentDestination != LockedInDestination.Focus) {
                     currentDestination = LockedInDestination.Focus
@@ -115,6 +134,9 @@ class NativeMainActivity : ComponentActivity() {
 
                 LaunchedEffect(currentRoute) {
                     roomsViewModel.setRoomsTabVisible(currentRoute == LockedInDestination.Rooms.route)
+                    if (currentRoute == LockedInDestination.Notes.route) {
+                        roomsViewModel.ensureNotebookLoaded()
+                    }
                 }
 
                 var showSettings by remember { mutableStateOf(false) }
@@ -141,6 +163,16 @@ class NativeMainActivity : ComponentActivity() {
                 var availableApkUrl by remember { mutableStateOf<String?>(null) }
                 var availableVersionLabel by remember { mutableStateOf<String?>(null) }
 
+                val openProfileAction = {
+                    profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
+                    profileTarget = prefs.getString(
+                        FocusViewModel.KEY_STUDENT_TARGET,
+                        "Class 11 • JEE 2027"
+                    ) ?: "Class 11 • JEE 2027"
+                    profileTotalMinutes = StudyHistoryStore.getTotalFocusMinutes(this@NativeMainActivity)
+                    showProfileSheet = true
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -149,40 +181,36 @@ class NativeMainActivity : ComponentActivity() {
                     Scaffold(
                         containerColor = Color.Transparent,
                         topBar = {
-                            LockedInTopBar(
-                                initials = uiState.studentInitials,
-                                streakDays = uiState.streakDays,
-                                coins = economyState.coins,
-                                onAvatarClick = {
-                                    profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
-                                    profileTarget = prefs.getString(
-                                        FocusViewModel.KEY_STUDENT_TARGET,
-                                        "Class 11 • JEE 2027"
-                                    ) ?: "Class 11 • JEE 2027"
-                                    profileTotalMinutes = StudyHistoryStore.getTotalFocusMinutes(this@NativeMainActivity)
-                                    showProfileSheet = true
-                                },
-                                onCoinsClick = { showStoreSheet = true },
-                                onLeaderboardClick = { showLeaderboardSheet = true },
-                                onAccountBackupClick = { showOnboardingAuth = true },
-                                onSettingsClick = { showSettings = true },
-                                isSoundscapePlaying = soundscapeState.isPlaying,
-                                onSoundscapesClick = { showSoundscapesSheet = true }
-                            )
+                            if (!isLandscape) {
+                                LockedInTopBar(
+                                    initials = uiState.studentInitials,
+                                    streakDays = uiState.streakDays,
+                                    coins = economyState.coins,
+                                    onAvatarClick = openProfileAction,
+                                    onCoinsClick = { showStoreSheet = true },
+                                    onLeaderboardClick = { showLeaderboardSheet = true },
+                                    onSettingsClick = { showSettings = true },
+                                    isSoundscapePlaying = soundscapeState.isPlaying,
+                                    onSoundscapesClick = { showSoundscapesSheet = true }
+                                )
+                            }
                         },
                         bottomBar = {
-                            LockedInNavBar(
-                                currentRoute = currentRoute,
-                                onNavigate = { dest ->
-                                    currentDestination = dest
-                                }
-                            )
+                            if (!isLandscape) {
+                                LockedInNavBar(
+                                    currentRoute = currentRoute,
+                                    onNavigate = { dest ->
+                                        currentDestination = dest
+                                    }
+                                )
+                            }
                         }
                     ) { innerPadding ->
                         val saveableStateHolder = rememberSaveableStateHolder()
+                        val contentPane: @Composable (Modifier) -> Unit = { paneModifier ->
                         AnimatedContent(
                             targetState = currentDestination,
-                            modifier = Modifier.padding(innerPadding),
+                            modifier = paneModifier,
                             transitionSpec = {
                                 val forward = targetState.ordinal >= initialState.ordinal
                                 val slideSpec = spring<IntOffset>(
@@ -378,6 +406,36 @@ class NativeMainActivity : ComponentActivity() {
                                     }
                                 )
                                 }
+                                LockedInDestination.Notes -> {
+                                val notesRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                                val notesWbState by roomsViewModel.whiteboardState.collectAsStateWithLifecycle()
+                                ProNotebookStudio(
+                                    uiState = notesRoomsState,
+                                    wbState = notesWbState,
+                                    showCloseButton = false,
+                                    onSelectFolder = roomsViewModel::selectNoteFolder,
+                                    onCreateFolder = roomsViewModel::createNoteFolder,
+                                    onPrevPage = roomsViewModel::prevNotePage,
+                                    onNextPage = roomsViewModel::nextNotePage,
+                                    onAddPage = roomsViewModel::addNotePage,
+                                    onSelectTool = roomsViewModel::setWhiteboardTool,
+                                    onSelectColor = roomsViewModel::setWhiteboardColor,
+                                    onCycleThickness = roomsViewModel::cycleWhiteboardThickness,
+                                    onCycleGrid = roomsViewModel::cycleWhiteboardGrid,
+                                    onCommitStroke = roomsViewModel::commitWhiteboardStroke,
+                                    onUpdateStroke = roomsViewModel::updateWhiteboardStroke,
+                                    onUndo = roomsViewModel::undoWhiteboardStroke,
+                                    onRedo = roomsViewModel::redoWhiteboardStroke,
+                                    onClear = roomsViewModel::clearActiveWhiteboard,
+                                    onZoomPan = roomsViewModel::setWhiteboardZoomPan,
+                                    onResetZoom = roomsViewModel::resetWhiteboardZoomPan,
+                                    onCommitText = roomsViewModel::commitTextNote,
+                                    onCommitPhoto = roomsViewModel::commitPhotoAttachment,
+                                    onEmitLaser = roomsViewModel::emitLaserPointer,
+                                    onSnapShape = roomsViewModel::snapLastStrokeGeometry,
+                                    onRecognizeInk = roomsViewModel::recognizeInkToText
+                                )
+                                }
                                 LockedInDestination.Ai -> {
                                 val aiState by aiDoubtViewModel.uiState.collectAsStateWithLifecycle()
                                 AiDoubtScreen(
@@ -408,7 +466,27 @@ class NativeMainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                    }
+                        }
+                        }
+                        if (isLandscape) {
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                LockedInLandscapeRail(
+                                    initials = uiState.studentInitials,
+                                    streakDays = uiState.streakDays,
+                                    coins = economyState.coins,
+                                    currentRoute = currentRoute,
+                                    isSoundscapePlaying = soundscapeState.isPlaying,
+                                    onNavigate = { dest -> currentDestination = dest },
+                                    onAvatarClick = openProfileAction,
+                                    onCoinsClick = { showStoreSheet = true },
+                                    onSoundscapesClick = { showSoundscapesSheet = true },
+                                    onSettingsClick = { showSettings = true }
+                                )
+                                contentPane(Modifier.weight(1f).fillMaxHeight())
+                            }
+                        } else {
+                            contentPane(Modifier.padding(innerPadding))
+                        }
                     }
 
                     // 120Hz Physics-Enabled Swept-Flame Arluna Mascot
@@ -452,6 +530,7 @@ class NativeMainActivity : ComponentActivity() {
                             onCycleThickness = roomsViewModel::cycleWhiteboardThickness,
                             onCycleGrid = roomsViewModel::cycleWhiteboardGrid,
                             onCommitStroke = roomsViewModel::commitWhiteboardStroke,
+                            onUpdateStroke = roomsViewModel::updateWhiteboardStroke,
                             onUndo = roomsViewModel::undoWhiteboardStroke,
                             onRedo = roomsViewModel::redoWhiteboardStroke,
                             onClear = roomsViewModel::clearActiveWhiteboard,
@@ -659,6 +738,12 @@ class NativeMainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingRouteFromIntent = intent.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
     }
 
     override fun onResume() {

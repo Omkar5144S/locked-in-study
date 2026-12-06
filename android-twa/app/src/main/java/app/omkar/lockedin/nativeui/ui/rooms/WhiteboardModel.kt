@@ -51,7 +51,7 @@ enum class WhiteboardGridMode(val label: String) {
 data class DualWhiteboardState(
     val mode: WhiteboardMode = WhiteboardMode.PERSONAL,
     val tool: WhiteboardTool = WhiteboardTool.PEN,
-    val gridMode: WhiteboardGridMode = WhiteboardGridMode.NONE,
+    val gridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
     val selectedColorArgb: Long = 0xFFFFFFFF,
     val strokeThickness: Float = 4f,
     val personalStrokes: List<SharedStroke> = emptyList(),
@@ -386,5 +386,173 @@ object WhiteboardModel {
     fun exportFileName(mode: WhiteboardMode, nowMs: Long = System.currentTimeMillis()): String {
         val tag = if (mode == WhiteboardMode.SHARED) "shared" else "personal"
         return "lockedin_whiteboard_${tag}_${nowMs}.png"
+    }
+
+    data class NormalizedBounds(
+        val left: Float,
+        val top: Float,
+        val right: Float,
+        val bottom: Float
+    ) {
+        val centerX: Float get() = (left + right) * 0.5f
+        val centerY: Float get() = (top + bottom) * 0.5f
+    }
+
+    enum class SelectionHandle {
+        TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, CENTER
+    }
+
+    fun isSelectableShapeOrItem(stroke: SharedStroke): Boolean =
+        stroke.shape in setOf("rectangle", "circle", "line", "dashed_line", "arrow", "text", "photo")
+
+    fun strokeBounds(stroke: SharedStroke): NormalizedBounds? {
+        if (stroke.points.isEmpty()) return null
+        return when (stroke.shape) {
+            "text" -> {
+                val p = stroke.points.first()
+                val estW = (stroke.text.length * 0.016f).coerceIn(0.12f, 0.45f)
+                NormalizedBounds(
+                    left = p.x.coerceIn(0f, 0.92f),
+                    top = (p.y - 0.045f).coerceIn(0f, 0.92f),
+                    right = (p.x + estW).coerceIn(0.05f, 1f),
+                    bottom = (p.y + 0.015f).coerceIn(0.05f, 1f)
+                )
+            }
+            "photo" -> {
+                if (stroke.points.size >= 2) {
+                    val p0 = stroke.points.first()
+                    val p1 = stroke.points.last()
+                    NormalizedBounds(
+                        left = minOf(p0.x, p1.x),
+                        top = minOf(p0.y, p1.y),
+                        right = maxOf(p0.x, p1.x),
+                        bottom = maxOf(p0.y, p1.y)
+                    )
+                } else {
+                    val p = stroke.points.first()
+                    NormalizedBounds(
+                        left = p.x,
+                        top = p.y,
+                        right = (p.x + 0.36f).coerceAtMost(1f),
+                        bottom = (p.y + 0.24f).coerceAtMost(1f)
+                    )
+                }
+            }
+            else -> {
+                if (stroke.points.size < 2) return null
+                val xs = stroke.points.map { it.x }
+                val ys = stroke.points.map { it.y }
+                NormalizedBounds(
+                    left = xs.min(),
+                    top = ys.min(),
+                    right = xs.max(),
+                    bottom = ys.max()
+                )
+            }
+        }
+    }
+
+    fun hitTestSelectionHandle(
+        pt: NormalizedPoint,
+        bounds: NormalizedBounds,
+        hitRadius: Float = 0.045f
+    ): SelectionHandle? {
+        val candidates = listOf(
+            SelectionHandle.TOP_LEFT to NormalizedPoint(bounds.left, bounds.top),
+            SelectionHandle.TOP_RIGHT to NormalizedPoint(bounds.right, bounds.top),
+            SelectionHandle.BOTTOM_LEFT to NormalizedPoint(bounds.left, bounds.bottom),
+            SelectionHandle.BOTTOM_RIGHT to NormalizedPoint(bounds.right, bounds.bottom),
+            SelectionHandle.CENTER to NormalizedPoint(bounds.centerX, bounds.centerY)
+        )
+        return candidates.minByOrNull { (_, handlePt) ->
+            hypot((pt.x - handlePt.x).toDouble(), (pt.y - handlePt.y).toDouble())
+        }?.takeIf { (_, handlePt) ->
+            hypot((pt.x - handlePt.x).toDouble(), (pt.y - handlePt.y).toDouble()) <= hitRadius
+        }?.first
+    }
+
+    fun transformStrokeByHandle(
+        stroke: SharedStroke,
+        handle: SelectionHandle,
+        deltaX: Float,
+        deltaY: Float
+    ): SharedStroke {
+        val bounds = strokeBounds(stroke) ?: return stroke
+        if (handle == SelectionHandle.CENTER) {
+            val clampedDx = deltaX.coerceIn(-bounds.left, 1f - bounds.right)
+            val clampedDy = deltaY.coerceIn(-bounds.top, 1f - bounds.bottom)
+            return stroke.copy(
+                points = stroke.points.map { p ->
+                    NormalizedPoint(
+                        (p.x + clampedDx).coerceIn(0f, 1f),
+                        (p.y + clampedDy).coerceIn(0f, 1f)
+                    )
+                }
+            )
+        }
+        val minSpan = 0.03f
+        val newLeft = when (handle) {
+            SelectionHandle.TOP_LEFT, SelectionHandle.BOTTOM_LEFT ->
+                (bounds.left + deltaX).coerceIn(0f, bounds.right - minSpan)
+            else -> bounds.left
+        }
+        val newRight = when (handle) {
+            SelectionHandle.TOP_RIGHT, SelectionHandle.BOTTOM_RIGHT ->
+                (bounds.right + deltaX).coerceIn(bounds.left + minSpan, 1f)
+            else -> bounds.right
+        }
+        val newTop = when (handle) {
+            SelectionHandle.TOP_LEFT, SelectionHandle.TOP_RIGHT ->
+                (bounds.top + deltaY).coerceIn(0f, bounds.bottom - minSpan)
+            else -> bounds.top
+        }
+        val newBottom = when (handle) {
+            SelectionHandle.BOTTOM_LEFT, SelectionHandle.BOTTOM_RIGHT ->
+                (bounds.bottom + deltaY).coerceIn(bounds.top + minSpan, 1f)
+            else -> bounds.bottom
+        }
+        return when (stroke.shape) {
+            "text" -> stroke.copy(
+                points = listOf(NormalizedPoint(newLeft.coerceIn(0f, 0.92f), (newTop + 0.045f).coerceIn(0.05f, 0.95f)))
+            )
+            "photo" -> stroke.copy(
+                points = listOf(
+                    NormalizedPoint(newLeft, newTop),
+                    NormalizedPoint(newRight, newBottom)
+                )
+            )
+            "line", "dashed_line", "arrow" -> {
+                val p0 = stroke.points.first()
+                val p1 = stroke.points.last()
+                val oldW = (bounds.right - bounds.left).coerceAtLeast(0.001f)
+                val oldH = (bounds.bottom - bounds.top).coerceAtLeast(0.001f)
+                val mapPt = { p: NormalizedPoint ->
+                    NormalizedPoint(
+                        (newLeft + ((p.x - bounds.left) / oldW) * (newRight - newLeft)).coerceIn(0f, 1f),
+                        (newTop + ((p.y - bounds.top) / oldH) * (newBottom - newTop)).coerceIn(0f, 1f)
+                    )
+                }
+                stroke.copy(points = listOf(mapPt(p0), mapPt(p1)))
+            }
+            else -> stroke.copy(
+                points = listOf(
+                    NormalizedPoint(newLeft, newTop),
+                    NormalizedPoint(newRight, newBottom)
+                )
+            )
+        }
+    }
+
+    fun updateStrokeInState(
+        state: DualWhiteboardState,
+        updated: SharedStroke,
+        targetMode: WhiteboardMode = state.mode
+    ): DualWhiteboardState = when (targetMode) {
+        WhiteboardMode.PERSONAL -> state.copy(
+            personalStrokes = state.personalStrokes.map { if (it.id == updated.id) updated else it }
+        )
+        WhiteboardMode.SHARED -> state.copy(
+            sharedStrokes = state.sharedStrokes.map { if (it.id == updated.id) updated else it }
+        )
     }
 }

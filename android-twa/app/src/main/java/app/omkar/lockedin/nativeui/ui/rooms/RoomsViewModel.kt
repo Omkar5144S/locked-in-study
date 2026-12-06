@@ -772,7 +772,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val wb = _whiteboardState.value
         val modeAtCommit = wb.mode
         _whiteboardState.update { WhiteboardModel.addStroke(it, stroke, modeAtCommit) }
-        if (_uiState.value.isNotebookOpen) {
+        if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
             syncActiveDeckFromPersonalBoard()
         }
         if (modeAtCommit == WhiteboardMode.PERSONAL) {
@@ -785,6 +785,18 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 pendingSharedStrokes.add(stroke)
                 scheduleSharedStrokeFlush(room.id, wb.clearEpoch)
             }
+        }
+    }
+
+    fun updateWhiteboardStroke(updated: SharedStroke) {
+        val wb = _whiteboardState.value
+        val modeAtUpdate = wb.mode
+        _whiteboardState.update { WhiteboardModel.updateStrokeInState(it, updated, modeAtUpdate) }
+        if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
+            syncActiveDeckFromPersonalBoard()
+        }
+        if (modeAtUpdate == WhiteboardMode.PERSONAL) {
+            persistPersonalWhiteboard()
         }
     }
 
@@ -882,6 +894,20 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val deck = decks.firstOrNull()
         _uiState.update {
             it.copy(folders = folders, selectedFolder = folder, decks = decks, activeDeck = deck)
+        }
+    }
+
+    fun ensureNotebookLoaded() {
+        if (_uiState.value.activeDeck == null) {
+            loadNotebooksState()
+        }
+        val deck = _uiState.value.activeDeck ?: return
+        _whiteboardState.update {
+            it.copy(
+                mode = WhiteboardMode.PERSONAL,
+                personalStrokes = deck.activePage.strokes,
+                personalRedoStack = deck.activePage.redoStack
+            )
         }
     }
 

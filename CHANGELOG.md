@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.6.2 — Scrubbable Glass Dock, Notes Tab, Pro Canvas Physics & Study-Deck Landscape Mode (2026-12-07)
+
+- **Futuristic Scrubbable Floating Glass Dock & Dedicated Notes Tab (`LockedInNavBar.kt`, `LockedInDestinations.kt`, `NativeMainActivity.kt`, `RadialFocusHud.kt`, `FocusOverlayService.kt`)**: Upgraded the bottom navigation bar into a 6-tab floating frosted-glass dock (**Focus**, **Rooms**, **Notes**, **AI**, **Usage**, **Calendar**) with true hold-and-slide thumb scrubbing (`detectHorizontalDragGestures` + `detectTapGestures`), spring-animated glowing liquid pill (`dampingRatio = 0.72f`), and `HapticFeedbackType.TextHandleMove` ticks on tab crossings. Added a **Notes / Scratchpad** spoke to the Tactical Radial HUD wheel.
+- **De-Cluttered Focus Home, 3-Icon Top Bar & Full-Width Room Code (`FocusHomeScreen.kt`, `LockedInTopBar.kt`, `ProfileSheet.kt`, `RoomsScreen.kt`)**: Removed the redundant Notebook hero card from `FocusHomeScreen` so the timer, subject chips, and `Start Focus` fit cleanly without scrolling; trimmed `LockedInTopBar` to 3 crisp icons (`Trophy`, `Audio`, `Settings`) and placed Sign-In & One-Tap Google Drive `appDataFolder` Backup inside the `OM` `ProfileSheet` and Settings; wrapped `MAIN-STUDY-HALL` room code badge in a `FlowRow` so it never truncates.
+- **Pro Canvas Rubber-Band Shapes, 4-Corner Resize Handles & Smooth Zoom (`WhiteboardModel.kt`, `RoomsViewModel.kt`, `RoomsScreen.kt`)**: Added live rubber-band geometric previews while dragging Rectangle, Circle, Line, Dashed Line, or Arrow; 4-corner resize handles + center move handle for the active shape, text box, or photo; a smoothly scaled dot-grid background (`0.5x`–`4.0x`); and double-tap `1.0x ↔ 2.0x` zoom toggle.
+- **SteamOS-Style "Study-Deck" Landscape Mode (`LockedInNavBar.kt`, `NativeMainActivity.kt`, `FocusHomeScreen.kt`, `RoomsScreen.kt`)**: Added `Configuration.ORIENTATION_LANDSCAPE` two-pane studio layout with a `60dp` Left Vertical Glass Rail (`OM` avatar, streak badge, vertical scrubbable nav icons) and widescreen split panes for Focus (desk-clock timer + controls/lap/mistake counter) and Notes (full-height dot-grid canvas + vertical tool dock).
+- Bumped web, Android, and updater release identity to `1.6.6.2` / `versionCode 199`.
+
 ## v1.6.6.1 — ML Kit Digital Ink 19.0.0 Build Fix, Header Cloud Backup, Notebook Hero Cards & Updater Hardening (2026-12-07)
 
 - **ML Kit Digital Ink 19.0.0 Compile Fix (`NotesStorage.kt`)**: Fixed unresolved `com.google.mlkit.vision.digitalink.*` imports to `com.google.mlkit.vision.digitalink.recognition.*` matching `com.google.mlkit:digital-ink-recognition:19.0.0` so Android Release/Debug APK builds succeed cleanly.

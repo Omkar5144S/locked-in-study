@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.home
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,6 +89,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -158,92 +161,295 @@ fun FocusHomeScreen(
         animationSpec = tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
         label = "focus_ring_progress"
     )
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    if (isLandscape) {
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left Pane: Large Landscape Desk-Clock Timer + Mode Pills
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FocusMode.entries.forEach { mode ->
+                        val selected = uiState.mode == mode
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) IndigoPrimary else SlateSurface)
+                                .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                                .clickable(enabled = !uiState.isRunning) { onSelectMode(mode) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = if (mode == FocusMode.Custom) "Custom (${uiState.customMinutes}m)" else mode.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) TextPrimary else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier.size(210.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val activeAccent = if (uiState.isRunning) EmeraldFocus else IndigoPrimary
+                    val activeGlow = if (uiState.isRunning) EmeraldFocus.copy(alpha = 0.22f) else IndigoPrimary.copy(alpha = 0.20f)
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeWidth = 12.dp.toPx()
+                        val inset = strokeWidth / 2f + 6.dp.toPx()
+                        val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                        val topLeft = Offset(inset, inset)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(activeGlow, Color.Transparent),
+                                center = center,
+                                radius = size.minDimension * 0.52f
+                            ),
+                            radius = size.minDimension * 0.52f,
+                            center = center
+                        )
+                        drawArc(
+                            color = SlateElevated,
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                        )
+                        val sweep = (animatedProgress * 360f).coerceIn(0f, 360f)
+                        if (sweep > 0f) {
+                            drawArc(
+                                brush = Brush.sweepGradient(colors = listOf(IndigoPrimary, activeAccent, IndigoBright)),
+                                startAngle = -90f,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = when {
+                                uiState.isRunning -> "FOCUSING"
+                                uiState.isPaused -> "PAUSED"
+                                uiState.sessionJustCompleted -> "COMPLETED"
+                                else -> "READY"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (uiState.isRunning) EmeraldFocus else TextSecondary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = uiState.formattedTime,
+                            style = MaterialTheme.typography.displayMedium,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "${uiState.todayFocusMinutes}m today",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldFocus
+                        )
+                    }
+                }
+            }
+
+            // Right Pane: Subject Tags + Start Focus + Live Question Lap / Mistake Counter
+            Column(
+                modifier = Modifier
+                    .weight(1.1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                OutlinedTextField(
+                    value = uiState.subjectTag,
+                    onValueChange = onSubjectChange,
+                    singleLine = true,
+                    placeholder = { Text("What are you studying?", color = TextMuted) },
+                    label = { Text("Subject / Task Tag") },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = SlateSurface,
+                        unfocusedContainerColor = SlateSurface,
+                        focusedBorderColor = IndigoPrimary,
+                        unfocusedBorderColor = SlateBorder,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedLabelColor = IndigoBright,
+                        unfocusedLabelColor = TextSecondary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (uiState.streamSubjects.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.streamSubjects.forEach { tag ->
+                            val selected = uiState.subjectTag.equals(tag, ignoreCase = true)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) IndigoPrimary else SlateSurface)
+                                    .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                                    .clickable { onSubjectChange(tag) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = tag,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) TextPrimary else TextSecondary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                // Live Question Lap & Mistake Counter
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .tactilePressResistance()
+                            .clip(RoundedCornerShape(50))
+                            .background(if (uiState.questionLapOverTwoMinutes) AmberDim.copy(alpha = 0.45f) else SlateElevated)
+                            .border(1.dp, if (uiState.questionLapOverTwoMinutes) AmberStreak else SlateBorder, RoundedCornerShape(50))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onLogQuestionLap()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Log question lap",
+                            tint = if (uiState.questionLapOverTwoMinutes) AmberStreak else EmeraldFocus,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "+1 Q • ${uiState.sessionQuestionsSolved} (${uiState.formattedQuestionLap})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (uiState.questionLapOverTwoMinutes) AmberStreak else TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .tactilePressResistance()
+                            .clip(RoundedCornerShape(50))
+                            .background(SlateElevated)
+                            .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                            .clickable {
+                                mistakeNoteInput = ""
+                                showMistakeDialog = true
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Flag, contentDescription = "Flag mistake", tint = AmberStreak, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        val mistakeCount = uiState.sessionMistakeNotes.size
+                        Text(
+                            text = if (mistakeCount > 0) "Flag ($mistakeCount)" else "Flag",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = if (uiState.isRunning) onPause else onStartOrResume,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .tactilePressResistance(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (uiState.isRunning) SlateElevated else IndigoPrimary,
+                            contentColor = TextPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = when {
+                                uiState.isRunning -> "Pause"
+                                uiState.isPaused -> "Resume"
+                                else -> "Start Focus"
+                            },
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onReset,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .tactilePressResistance(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = SlateSurface,
+                            contentColor = TextSecondary
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Reset", modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Reset")
+                    }
+                }
+            }
+        }
+    } else {
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Hero Launch Card: Subject Notebooks & Rough-Work Pad (1-tap FullScreenNotebookDialog)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp)
-                .tactilePressResistance()
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            EmeraldDim.copy(alpha = 0.35f),
-                            IndigoDim.copy(alpha = 0.45f)
-                        )
-                    )
-                )
-                .border(1.2.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                .clickable(onClick = onOpenNotebook)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(EmeraldFocus.copy(alpha = 0.18f))
-                        .border(1.dp, EmeraldFocus.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MenuBook,
-                        contentDescription = null,
-                        tint = EmeraldFocus,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Subject Notebooks & Rough-Work Pad",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Slide decks • + Photo • 0.5x–4.0x Zoom • ML Kit Ink",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(EmeraldFocus.copy(alpha = 0.2f))
-                    .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "Open",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = EmeraldFocus,
-                    fontWeight = FontWeight.Bold
-                )
-                Icon(
-                    imageVector = Icons.Rounded.ArrowForward,
-                    contentDescription = "Open Subject Notebooks",
-                    tint = EmeraldFocus,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
 
         // Mode Pills
         Row(
@@ -832,6 +1038,7 @@ fun FocusHomeScreen(
         }
 
         Spacer(modifier = Modifier.height(92.dp))
+    }
     }
 
     if (showPermissionsSheet) {

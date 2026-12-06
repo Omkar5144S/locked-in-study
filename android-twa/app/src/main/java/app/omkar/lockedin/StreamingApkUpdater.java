@@ -66,9 +66,9 @@ public final class StreamingApkUpdater {
     public static String getInstalledVersionName(Context context) {
         try {
             PackageInfo pi = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "1.6.6.1";
+            return pi.versionName != null ? pi.versionName : "1.6.6.2";
         } catch (Exception e) {
-            return "1.6.6.1";
+            return "1.6.6.2";
         }
     }
 

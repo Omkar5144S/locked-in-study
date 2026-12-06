@@ -48,6 +48,7 @@ class FocusOverlayService : Service() {
     companion object {
         const val ACTION_SHOW_OR_SYNC = "app.omkar.lockedin.OVERLAY_SYNC"
         const val ACTION_STOP = "app.omkar.lockedin.OVERLAY_STOP"
+        const val EXTRA_OPEN_DESTINATION = "open_destination"
 
         fun sync(context: Context) {
             val snapshot = FocusSessionBridge.snapshot.value
@@ -286,6 +287,17 @@ class FocusOverlayService : Service() {
                 )
             RadialHudAction.TOGGLE_SOUNDSCAPE ->
                 FocusSessionBridge.dispatchAction(FocusRemoteAction.ToggleSoundscape)
+            RadialHudAction.OPEN_NOTES -> {
+                val openNotesIntent = Intent(this, NativeMainActivity::class.java).apply {
+                    putExtra(EXTRA_OPEN_DESTINATION, "notes")
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    )
+                }
+                startActivity(openNotesIntent)
+            }
             RadialHudAction.OPEN_APP -> {
                 val openIntent = Intent(this, NativeMainActivity::class.java).apply {
                     addFlags(

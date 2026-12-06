@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -170,10 +169,10 @@ fun LockedInTopBar(
                 }
             }
 
-            // Right Anchor: Leaderboard + Soundscapes Quick Pill + Account/Drive Backup + Settings
+            // Right Anchor: 3 crisp icons — Trophy (Leaderboard) + Audio (Soundscapes) + Settings
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 IconButton(
                     onClick = onLeaderboardClick,
@@ -220,22 +219,6 @@ fun LockedInTopBar(
                             modifier = Modifier.size(17.dp)
                         )
                     }
-                }
-
-                IconButton(
-                    onClick = onAccountBackupClick,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(EmeraldDim.copy(alpha = 0.35f))
-                        .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CloudSync,
-                        contentDescription = "Account & Google Drive Backup",
-                        tint = EmeraldFocus,
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
 
                 IconButton(

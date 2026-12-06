@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -100,6 +101,7 @@ enum class RadialHudAction(val defaultLabel: String) {
     INCREMENT_QUESTION("+1 Question Lap"),
     FLAG_MISTAKE("Flag Mistake"),
     TOGGLE_SOUNDSCAPE("Soundscape"),
+    OPEN_NOTES("Notes / Scratchpad"),
     OPEN_APP("Open LOCKED-IN"),
     HIDE_BUBBLE("Hide Bubble")
 }
@@ -137,6 +139,12 @@ fun buildRadialNodes(isRunning: Boolean, isSoundscapePlaying: Boolean): List<Rad
         label = if (isSoundscapePlaying) "Mute Soundscape" else "Play Soundscape",
         icon = Icons.Rounded.Headphones,
         activeAccent = HudViolet
+    ),
+    RadialNodeSpec(
+        action = RadialHudAction.OPEN_NOTES,
+        label = "Notes / Scratchpad",
+        icon = Icons.Rounded.MenuBook,
+        activeAccent = HudCyanElectric
     ),
     RadialNodeSpec(
         action = RadialHudAction.OPEN_APP,
