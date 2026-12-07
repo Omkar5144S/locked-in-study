@@ -105,13 +105,15 @@ test('v1.6.7.4 first-launch sign-in & Google Drive appDataFolder backup serializ
   const migration = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/AccountMigrationManager.kt');
   const nativeMain = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
 
-  assert.match(authSheet, /Sign In \/ Create Account/);
+  assert.match(authSheet, /Sign In \(Email\)/);
+  assert.match(authSheet, /Create Account \(Email\)/);
+  assert.match(authSheet, /Continue with Google/);
   assert.match(authSheet, /Continue as Guest/);
   assert.match(authSheet, /appDataFolder/);
 
   assert.match(migration, /accounts:update/);
   assert.match(migration, /appDataFolder/);
-  assert.match(migration, /lockedin_backup\.json\.gz/);
+  assert.match(migration, /lockedin_backup\.json/);
   assert.match(migration, /lockedin_drive_backup_v1/);
   assert.match(migration, /buildCompressedBackupBytes/);
   assert.match(migration, /restoreFromCompressedBackupBytes/);
@@ -129,17 +131,17 @@ test('v1.6.7.4 version alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.4');
-  assert.equal(pkgLock.version, '1.6.7.4');
-  assert.match(gradle, /versionCode 207/);
-  assert.match(gradle, /versionName "1\.6\.7\.4"/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.4';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 207;/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.4</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.4 \(APK #207\)</);
+  assert.equal(pkg.version, '1.6.7.5');
+  assert.equal(pkgLock.version, '1.6.7.5');
+  assert.match(gradle, /versionCode 208/);
+  assert.match(gradle, /versionName "1\.6\.7\.5"/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.5';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 208;/);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.5</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.5 \(APK #208\)</);
   assert.match(mainAct, /\\"versionCode\\":200/);
-  assert.match(mainAct, /"1\.6\.7\.4"/);
-  assert.match(updater, /"1\.6\.7\.4"/);
+  assert.match(mainAct, /"1\.6\.7\.5"/);
+  assert.match(updater, /"1\.6\.7\.5"/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must keep # Changelog on line 1');
-  assert.match(changelog, /## v1\.6\.7\.4/);
+  assert.match(changelog, /## v1\.6\.7\.5/);
 });

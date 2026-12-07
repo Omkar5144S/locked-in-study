@@ -332,7 +332,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     syncErrorReason = errorReason,
                     statusBanner = if (offline) {
                         if (isQuotaExceededError(rawError)) errorReason else "Offline / local sync mode: $errorReason"
-                    } else null
+                    } else if (!rawError.isNullOrBlank()) "Cloud sync retrying: ${formatSyncError(rawError)}" else null
                 )
             }
         }

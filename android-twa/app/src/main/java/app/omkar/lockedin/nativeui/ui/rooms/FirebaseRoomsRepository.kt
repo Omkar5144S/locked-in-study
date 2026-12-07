@@ -1,6 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import app.omkar.lockedin.PresenceAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -300,11 +302,16 @@ class FirebaseRoomsRepository(context: Context) {
     }
 
     suspend fun fetchPublicRooms(): Pair<List<StudyRoom>, Boolean> = withContext(Dispatchers.IO) {
-        val (token, uid) = resolveAuthOrGuest()
-        val url = "$BASE_URL/rooms?pageSize=10"
+        val (token, uid) = try {
+            resolveAuthOrGuest()
+        } catch (error: Exception) {
+            lastSyncError = error.message ?: "Firebase authentication unavailable"
+            return@withContext fallbackDirectory() to !hasInternetConnection()
+        }
+        val url = "$BASE_URL/rooms?pageSize=100"
         val res = request("GET", url, null, token)
         if (res == null) {
-            return@withContext fallbackDirectory() to true
+            return@withContext fallbackDirectory() to !hasInternetConnection()
         }
         val docs = res.optJSONArray("documents") ?: JSONArray()
         val parsed = mutableListOf<StudyRoom>()
@@ -316,30 +323,55 @@ class FirebaseRoomsRepository(context: Context) {
                 persistActiveRoomCount(room.id, activeCount, token)
                 if (room.id == MAIN_ROOM_ID) {
                     parsed.add(room.copy(activeCount = activeCount))
-                } else if (activeCount > 0) {
+                } else if (activeCount > 0 || isSeededCommunityRoom(room.id)) {
                     parsed.add(room.copy(activeCount = activeCount))
                 } else if (shouldPruneEmptyRoom(room.id, activeCount, maxOf(room.updatedAtMs, newestHeartbeat), System.currentTimeMillis())) {
                     request("DELETE", "$BASE_URL/rooms/${urlEncode(room.id)}", null, token)
                 }
             }
         }
-        val pinned = listOf(
-            StudyRoom("MAIN-STUDY-HALL", "MAIN-STUDY-HALL", "Main Study Hall", "General", false, "community", 0),
-            StudyRoom("JEE-ASPIRANTS", "JEE-ASPIRANTS", "JEE Aspirants", "JEE 2028", false, "community", 0),
-            StudyRoom("NEET-GRIND", "NEET-GRIND", "NEET Grind", "NEET", false, "community", 0),
-            StudyRoom("NIGHT-OWLS", "NIGHT-OWLS", "Night Owls", "General", false, "community", 0)
-        )
+        val pinned = communityRoomDefinitions()
         for (hall in pinned.asReversed()) if (parsed.none { it.id == hall.id }) {
+            val seeded = seedCommunityRoom(hall, token, uid)
             val activeCount = countActiveParticipants(hall.id, token).first
-            parsed.add(0, hall.copy(activeCount = activeCount))
-        }
-        if (parsed.firstOrNull()?.id == MAIN_ROOM_ID && parsed.first().hostUid == "community") {
-            parsed[0] = seedMainStudyHall(token, uid).copy(activeCount = countActiveParticipants(MAIN_ROOM_ID, token).first)
+            parsed.add(0, seeded.copy(activeCount = activeCount))
         }
         val publicRooms = visiblePublicRooms(parsed).sortedWith(
             compareByDescending<StudyRoom> { it.id == "MAIN-STUDY-HALL" }.thenByDescending { it.activeCount }
         )
-        publicRooms to false
+        publicRooms.map { it.copy(maxParticipants = 16) } to false
+    }
+
+    private fun hasInternetConnection(): Boolean {
+        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun communityRoomDefinitions(): List<StudyRoom> {
+        val categories = listOf("Main Study Hall" to 4, "JEE" to 4, "NEET" to 4, "Night Owls" to 4, "Commerce" to 2, "Humanities" to 2)
+        return categories.flatMap { (category, count) -> (1..count).map { index ->
+            val id = "${category.uppercase(Locale.US).replace(' ', '-')}-${index.toString().padStart(2, '0')}"
+            StudyRoom(id, id, if (category == "Main Study Hall") "Main Study Hall $index (24/7)" else "$category $index (24/7)", category, false, "community", 0, maxParticipants = 16)
+        } }
+    }
+
+    private fun isSeededCommunityRoom(id: String): Boolean =
+        communityRoomDefinitions().any { it.id == id }
+
+    private fun seedCommunityRoom(room: StudyRoom, token: String?, uid: String): StudyRoom {
+        val now = isoTimestampNow()
+        val fields = JSONObject().apply {
+            put("roomId", str(room.id)); put("title", str(room.name)); put("name", str(room.name))
+            put("sector", str("all")); put("hostUid", str(uid)); put("hostId", str(uid))
+            put("activeCount", intVal(0)); put("participantCount", intVal(0)); put("visibility", str("public"))
+            put("isPublic", boolVal(true)); put("trackTag", str(room.subject)); put("maxParticipants", intVal(16))
+            put("isPrivate", boolVal(false)); put("createdAt", tsVal(now)); put("lastPing", tsVal(now)); put("updatedAt", tsVal(now))
+        }
+        request("PATCH", "$BASE_URL/rooms/${urlEncode(room.id)}", JSONObject().put("fields", fields).toString(), token)
+        return room.copy(hostUid = uid, maxParticipants = 16)
     }
 
     private fun seedMainStudyHall(token: String?, uid: String): StudyRoom {
@@ -362,7 +394,7 @@ class FirebaseRoomsRepository(context: Context) {
             put("visibility", str("public"))
             put("isPublic", boolVal(true))
             put("trackTag", str("General"))
-            put("maxParticipants", intVal(8))
+            put("maxParticipants", intVal(16))
             put("isPrivate", boolVal(false))
             put("timerState", JSONObject().put("mapValue", JSONObject().put("fields", timerFields)))
             put("createdAt", tsVal(nowIso))

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.7.5 — Rooms Sync, Guest Leaderboard & Partial Focus Rewards (2026-12-07)
+- **Live 16-seat Study Rooms (`FirebaseRoomsRepository.kt`, `RoomsScreen.kt`)**: Added persistent 24/7 public halls across Main, JEE, NEET, Night Owls, Commerce, and Humanities with category filters and 16-seat room capacity.
+- **Account and Leaderboard Sync (`AccountMigrationManager.kt`, `LeaderboardRepository.kt`)**: Persist Firebase email-auth sessions, use stable guest device IDs for leaderboard entries, and name Drive backups `lockedin_backup.json`.
+- **Partial Focus Rewards (`FocusViewModel.kt`, `EconomyAndPetStore.kt`)**: Credit sessions of five or more minutes proportionally and add a completion bonus.
+- **Updater Storage Cleanup (`MainActivity.java`, `GitHubReleaseUpdater.java`)**: Remove cached APKs at startup and after update checks.
+- Bumped Android release identity to `1.6.7.5` / `versionCode 208`.
+
 ## v1.6.7.4 — Focus Guard, Calendar & Navigation (2026-12-07)
 - **Focus and Notebook Navigation (`LockedInNavBar.kt`, `LockedInTopBar.kt`, `NativeMainActivity.kt`)**: Fixed stale-route tap handling so Focus can always be selected, and connected the Notes header gear to notebook settings.
 - **App Limits and Study Progress (`FocusConfigStore.java`, `FocusAccessibilityService.java`, `FocusMonitorService.java`, `UsageViewModel.kt`, `UsageScreen.kt`)**: Enforced daily app limits from on-device usage events, clarified the Accessibility Guard requirement, and added today/all-time study totals to Usage and the persistent focus notification.

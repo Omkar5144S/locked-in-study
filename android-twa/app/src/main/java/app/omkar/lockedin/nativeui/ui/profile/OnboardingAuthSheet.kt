@@ -66,6 +66,7 @@ fun OnboardingAuthSheet(
     var showManualToken by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
+    var googleSignInPending by remember { mutableStateOf(false) }
 
     val driveAuthLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -75,14 +76,28 @@ fun OnboardingAuthSheet(
             val res = AccountMigrationManager.handleDriveAuthorizationResult(act, activityResult.data)
             res.onSuccess { token ->
                 driveToken = token
-                statusMsg = "Google Drive appDataFolder authorized!"
+                if (googleSignInPending) {
+                    scope.launch {
+                        AccountMigrationManager.signInWithGoogleAccessToken(context, token)
+                            .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
+                            .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
+                        googleSignInPending = false
+                        isBusy = false
+                    }
+                } else {
+                    statusMsg = "Google Drive appDataFolder authorized!"
+                    isBusy = false
+                }
             }.onFailure { err ->
                 statusMsg = err.localizedMessage ?: "Drive authorization failed"
+                googleSignInPending = false
+                isBusy = false
             }
         } else {
-            statusMsg = "Google Drive authorization cancelled."
+            statusMsg = if (googleSignInPending) "Google Sign-In cancelled." else "Google Drive authorization cancelled."
+            googleSignInPending = false
+            isBusy = false
         }
-        isBusy = false
     }
 
     Dialog(onDismissRequest = {
@@ -135,12 +150,47 @@ fun OnboardingAuthSheet(
 
             if (!showEmailForm) {
                 Button(
-                    onClick = { showEmailForm = true },
+                    onClick = {
+                        val act = context as? Activity ?: run { statusMsg = "Activity unavailable for Google Sign-In."; return@Button }
+                        if (isBusy) return@Button
+                        isBusy = true
+                        googleSignInPending = true
+                        scope.launch {
+                            val result = AccountMigrationManager.requestDriveAppDataAuthorization(act) { request ->
+                                runCatching { driveAuthLauncher.launch(request) }.onFailure {
+                                    googleSignInPending = false; isBusy = false
+                                    statusMsg = "Google Sign-In could not be opened. Try again."
+                                }
+                            }
+                            result.onSuccess { token ->
+                                if (token.isNotBlank()) {
+                                    AccountMigrationManager.signInWithGoogleAccessToken(context, token)
+                                        .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
+                                        .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
+                                    googleSignInPending = false
+                                    isBusy = false
+                                }
+                            }.onFailure { error ->
+                                statusMsg = error.localizedMessage ?: "Google Sign-In failed"
+                                googleSignInPending = false; isBusy = false
+                            }
+                        }
+                    },
+                    enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
-                ) {
-                    Text("Sign In / Create Account", fontWeight = FontWeight.SemiBold)
+                ) { Text(if (isBusy && googleSignInPending) "Connecting Google…" else "Continue with Google", fontWeight = FontWeight.SemiBold) }
+
+                Button(
+                    onClick = { showEmailForm = true; isCreateAccount = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SlateSurface, contentColor = TextPrimary)
+                ) { Text("Sign In (Email)", fontWeight = FontWeight.SemiBold) }
+
+                OutlinedButton(onClick = { showEmailForm = true; isCreateAccount = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                    Text("Create Account (Email)", color = TextPrimary)
                 }
 
                 OutlinedButton(

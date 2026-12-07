@@ -619,7 +619,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         phoneDownMonitor.stopMonitoring()
         val completedMins = (sessionAccumulatedMs / 60_000L).toInt()
         val phoneDownMins = (phoneDownAccumulatedMs / 60_000L).toInt().coerceIn(0, completedMins.coerceAtLeast(0))
-        if (completedMins > 0 && state.mode == FocusMode.Stopwatch) {
+        if (completedMins >= 5) {
             recordCompletedFocusMinutes(completedMins, phoneDownMins)
         }
         sessionAccumulatedMs = 0L
@@ -737,6 +737,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val phoneDownMins = (phoneDownAccumulatedMs / 60_000L).toInt().coerceIn(0, completedMinutes)
         phoneDownMonitor.stopMonitoring()
         recordCompletedFocusMinutes(completedMinutes, phoneDownMins)
+        EconomyAndPetStore.awardSessionCompletionBonus(getApplication())
         sessionAccumulatedMs = 0L
         phoneDownAccumulatedMs = 0L
         questionLapAccumulatedMs = 0L

@@ -24,7 +24,7 @@ object AccountMigrationManager {
     private const val KEY_SIGNED_IN_EMAIL = "signed_in_email"
     private const val KEY_IS_GUEST = "is_guest_mode"
     private const val KEY_DRIVE_ACCESS_TOKEN = "drive_oauth_access_token"
-    private const val DRIVE_BACKUP_NAME = "lockedin_backup.json.gz"
+    private const val DRIVE_BACKUP_NAME = "lockedin_backup.json"
     const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 
     fun shouldShowFirstLaunchCard(context: Context): Boolean {
@@ -73,7 +73,7 @@ object AccountMigrationManager {
         onResolutionRequired: (IntentSenderRequest) -> Unit
     ): Result<String> = suspendCancellableCoroutine { cont ->
         val authRequest = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(DRIVE_APPDATA_SCOPE)))
+            .setRequestedScopes(listOf(Scope("openid"), Scope("email"), Scope("profile"), Scope(DRIVE_APPDATA_SCOPE)))
             .build()
         Identity.getAuthorizationClient(activity)
             .authorize(authRequest)
@@ -108,6 +108,28 @@ object AccountMigrationManager {
             cacheDriveAccessToken(activity, token)
             token
         }
+    }
+
+    suspend fun signInWithGoogleAccessToken(context: Context, accessToken: String): Result<String> = withContext(Dispatchers.IO) {
+        val apiKey = PresenceAuth.getApiKey(context)
+        if (apiKey.isBlank()) return@withContext Result.failure(IllegalStateException("Firebase Auth is not configured."))
+        val postBody = "access_token=${java.net.URLEncoder.encode(accessToken.trim(), "UTF-8")}&providerId=google.com"
+        val body = JSONObject().put("postBody", postBody).put("requestUri", "http://localhost")
+            .put("returnSecureToken", true).put("returnIdpCredential", true)
+        if (isGuestMode(context)) PresenceAuth.getIdToken(context)?.let { body.put("idToken", it) }
+        val response = postJson(
+            "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$apiKey",
+            body.toString()
+        ) ?: return@withContext Result.failure(IllegalStateException("Google Sign-In could not reach Firebase."))
+        if (response.has("error")) {
+            val message = response.optJSONObject("error")?.optString("message") ?: "Google Sign-In failed"
+            return@withContext Result.failure(IllegalStateException(message))
+        }
+        PresenceAuth.storeSession(context, response)
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SIGNED_IN_EMAIL, response.optString("email", ""))
+            .putBoolean(KEY_IS_GUEST, false).putBoolean(KEY_ONBOARDING_DISMISSED, true).apply()
+        Result.success("Signed in with Google")
     }
 
     suspend fun linkGuestOrSignIn(
@@ -154,6 +176,7 @@ object AccountMigrationManager {
             val msg = resp.optJSONObject("error")?.optString("message") ?: "Auth failed"
             return@withContext Result.failure(IllegalStateException(msg))
         }
+        PresenceAuth.storeSession(context, resp)
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
             .putString(KEY_SIGNED_IN_EMAIL, cleanEmail)
             .putBoolean(KEY_IS_GUEST, false)
@@ -169,12 +192,14 @@ object AccountMigrationManager {
             put("economy", JSONObject(EconomyAndPetStore.exportBackupJson(context)))
             put("notebooks", NotesStorage.exportAllDecksJson(context))
         }
-        return NotesStorage.gzipCompress(bundle.toString())
+        return bundle.toString().toByteArray(Charsets.UTF_8)
     }
 
     fun restoreFromCompressedBackupBytes(context: Context, gzBytes: ByteArray): Result<String> {
         return runCatching {
-            val raw = NotesStorage.gzipDecompress(gzBytes)
+            val raw = if (gzBytes.size >= 2 && gzBytes[0] == 0x1f.toByte() && gzBytes[1] == 0x8b.toByte()) {
+                NotesStorage.gzipDecompress(gzBytes)
+            } else gzBytes.toString(Charsets.UTF_8)
             val obj = JSONObject(raw)
             if (obj.optString("schema") != "lockedin_drive_backup_v1") {
                 error("Invalid backup archive.")
@@ -207,7 +232,7 @@ object AccountMigrationManager {
 
             val payload = ByteArrayOutputStream().apply {
                 write("--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metadata\r\n".toByteArray())
-                write("--$boundary\r\nContent-Type: application/gzip\r\n\r\n".toByteArray())
+                write("--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".toByteArray())
                 write(gzBytes)
                 write("\r\n--$boundary--\r\n".toByteArray())
             }.toByteArray()
@@ -230,7 +255,7 @@ object AccountMigrationManager {
                 if (code !in 200..299) {
                     error("Drive upload failed (HTTP $code)")
                 }
-                "Uploaded ${gzBytes.size / 1024 + 1} KB compressed backup to Drive appDataFolder."
+                "Uploaded ${gzBytes.size / 1024 + 1} KB backup to Drive appDataFolder."
             } finally {
                 conn.disconnect()
             }

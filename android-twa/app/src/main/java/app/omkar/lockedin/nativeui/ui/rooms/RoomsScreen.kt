@@ -1546,6 +1546,13 @@ private fun RoomsLobbyContent(
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var showRulesSetupDialog by remember { mutableStateOf(false) }
+    var selectedRoomCategory by rememberSaveable { mutableStateOf("All") }
+    val roomCategories = listOf("All", "Main", "JEE", "NEET", "Night Owls", "Commerce", "Humanities")
+    val visibleRooms = remember(uiState.rooms, selectedRoomCategory) {
+        if (selectedRoomCategory == "All") uiState.rooms else uiState.rooms.filter {
+            (if (it.subject == "Main Study Hall") "Main" else it.subject) == selectedRoomCategory
+        }
+    }
     val context = LocalContext.current
 
     LazyColumn(
@@ -1554,6 +1561,27 @@ private fun RoomsLobbyContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                roomCategories.forEach { category ->
+                    val selected = selectedRoomCategory == category
+                    Text(
+                        text = category,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) EmeraldDim else SlateSurface)
+                            .border(1.dp, if (selected) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
+                            .clickable { selectedRoomCategory = category }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        color = if (selected) EmeraldFocus else TextSecondary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1974,7 +2002,7 @@ private fun RoomsLobbyContent(
             }
         }
 
-        if (uiState.rooms.isEmpty() && !uiState.isLoadingDirectory) {
+        if (visibleRooms.isEmpty() && !uiState.isLoadingDirectory) {
             item {
                 Column(
                     modifier = Modifier
@@ -2006,7 +2034,7 @@ private fun RoomsLobbyContent(
             }
         } else {
             itemsIndexed(
-                items = uiState.rooms,
+                items = visibleRooms,
                 key = { _, room -> room.id },
                 contentType = { _, _ -> "public_room_row" }
             ) { index, room ->

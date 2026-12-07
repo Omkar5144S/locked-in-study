@@ -103,7 +103,7 @@ test('v1.6.7.4 Floating Focus HUD Overlay: Tap Quick-Card vs Long-Press Center F
   assert.match(hud, /Strict ON/);
 });
 
-test('v1.6.7.4 Spring Micro-Interactions & Full Release Version Alignment (versionCode 207)', () => {
+test('v1.6.7.4 Spring Micro-Interactions & Full Release Version Alignment (versionCode 208)', () => {
   const nav = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInNavBar.kt');
   const home = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
   const pkg = JSON.parse(read('package.json'));
@@ -118,17 +118,17 @@ test('v1.6.7.4 Spring Micro-Interactions & Full Release Version Alignment (versi
   assert.match(nav, /nav_tab_icon_scale_/);
   assert.match(home, /animateContentSize\(/);
 
-  assert.equal(pkg.version, '1.6.7.4');
-  assert.equal(pkgLock.version, '1.6.7.4');
-  assert.equal(pkgLock.packages[''].version, '1.6.7.4');
-  assert.match(gradle, /versionCode 207/);
-  assert.match(gradle, /versionName "1\.6\.7\.4"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.4</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.4 \(APK #207\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.4'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 207/);
-  assert.match(mainAct, /"1\.6\.7\.4"/);
-  assert.match(updater, /"1\.6\.7\.4"/);
+  assert.equal(pkg.version, '1.6.7.5');
+  assert.equal(pkgLock.version, '1.6.7.5');
+  assert.equal(pkgLock.packages[''].version, '1.6.7.5');
+  assert.match(gradle, /versionCode 208/);
+  assert.match(gradle, /versionName "1\.6\.7\.5"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.5</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.5 \(APK #208\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.5'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 208/);
+  assert.match(mainAct, /"1\.6\.7\.5"/);
+  assert.match(updater, /"1\.6\.7\.5"/);
   assert.ok(changelog.startsWith('# Changelog'));
-  assert.match(changelog, /## v1\.6\.7\.4 — /);
+  assert.match(changelog, /## v1\.6\.7\.5 — /);
 });

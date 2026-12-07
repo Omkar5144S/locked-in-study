@@ -157,6 +157,10 @@ public final class GitHubReleaseUpdater {
                 if (manual) showToastOnUi(activity, "Unable to reach GitHub Releases right now.");
             } finally {
                 if (conn != null) conn.disconnect();
+                MainActivity.deleteCachedApkFiles(activity.getCacheDir());
+                MainActivity.deleteCachedApkFiles(activity.getFilesDir());
+                File downloads = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (downloads != null) MainActivity.deleteCachedApkFiles(downloads);
             }
         }).start();
     }

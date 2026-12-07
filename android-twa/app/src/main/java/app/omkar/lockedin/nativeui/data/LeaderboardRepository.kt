@@ -167,6 +167,8 @@ class LeaderboardRepository(context: Context) {
 
     fun getLocalSelfEntry(period: LeaderboardPeriod): LeaderboardEntry {
         rollOverIfNeeded()
+        // Firebase's anonymous UID is persisted on device and is also the authenticated
+        // Firestore document owner, so guest entries remain writable across app restarts.
         val uid = PresenceAuth.getUid(appContext).ifBlank { PresenceAuth.getOrCreateGuestUid(appContext) }
         val name = nativePrefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar")?.ifBlank { "Scholar" } ?: "Scholar"
         val initials = nativePrefs.getString(FocusViewModel.KEY_STUDENT_INITIALS, "OM")?.ifBlank { "OM" } ?: "OM"

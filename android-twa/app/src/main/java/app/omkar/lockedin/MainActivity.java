@@ -114,6 +114,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        deleteCachedApkFiles(getCacheDir());
+        deleteCachedApkFiles(getFilesDir());
+        if (getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) != null) {
+            deleteCachedApkFiles(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS));
+        }
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         applySystemBarTheme("#090d16", false);
@@ -275,6 +280,20 @@ public class MainActivity extends Activity {
                 checkLatestReleaseNative();
             }
         }, 3000L);
+    }
+
+    public static void deleteCachedApkFiles(File directory) {
+        if (directory == null || !directory.exists()) return;
+        File[] files = directory.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (file.isDirectory()) deleteCachedApkFiles(file);
+            else if (file.getName().toLowerCase(java.util.Locale.US).endsWith(".apk")) {
+                // Ignore best-effort cleanup failures; update checks retry this cleanup.
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
+        }
     }
 
     private void requestHighestRefreshRate() {
@@ -484,7 +503,7 @@ public class MainActivity extends Activity {
             state.put("isNativeShell", true);
             state.put("packageName", getPackageName());
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.7.4");
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.7.5");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? pi.getLongVersionCode()
                     : pi.versionCode;
@@ -573,9 +592,9 @@ public class MainActivity extends Activity {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             return pi.versionName != null && !pi.versionName.trim().isEmpty()
                     ? pi.versionName.trim()
-                    : "1.6.7.4";
+                    : "1.6.7.5";
         } catch (Exception e) {
-            return "1.6.7.4";
+            return "1.6.7.5";
         }
     }
 
@@ -871,7 +890,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.7.4");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.7.5");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;

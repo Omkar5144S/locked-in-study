@@ -145,11 +145,11 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.4');
-  assert.equal(pkgLock.version, '1.6.7.4');
-  assert.match(gradle, /versionCode 207/);
-  assert.match(gradle, /versionName "1\.6\.7\.4"/);
-  assert.match(updater, /"1\.6\.7\.4"/);
+  assert.equal(pkg.version, '1.6.7.5');
+  assert.equal(pkgLock.version, '1.6.7.5');
+  assert.match(gradle, /versionCode 208/);
+  assert.match(gradle, /versionName "1\.6\.7\.5"/);
+  assert.match(updater, /"1\.6\.7\.5"/);
   assert.match(changelog, /^# Changelog\s/);
-  assert.match(changelog, /^## v1\.6\.7\.4/m);
+  assert.match(changelog, /^## v1\.6\.7\.5/m);
 });

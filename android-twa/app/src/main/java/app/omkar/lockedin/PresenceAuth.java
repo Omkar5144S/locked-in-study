@@ -80,6 +80,13 @@ public final class PresenceAuth {
                 .apply();
     }
 
+    public static synchronized void storeSession(Context ctx, JSONObject result) {
+        AuthSession session = parseSession(result, System.currentTimeMillis());
+        if (session == null) return;
+        prefs(ctx).edit().putString(KEY_UID, session.localId).putString(KEY_ID_TOKEN, session.idToken)
+                .putString(KEY_REFRESH_TOKEN, session.refreshToken).putLong(KEY_EXPIRES_AT, session.expiresAtMs).apply();
+    }
+
     public static synchronized String getIdToken(Context ctx) {
         SharedPreferences p = prefs(ctx);
         String apiKey = p.getString(KEY_API, "");

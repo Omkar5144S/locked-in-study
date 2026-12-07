@@ -204,6 +204,12 @@ object EconomyAndPetStore {
         return earnedCoins
     }
 
+    fun awardSessionCompletionBonus(context: Context) {
+        init(context)
+        val cur = _state.value
+        persist(context, cur.copy(coins = cur.coins + 10, totalXp = cur.totalXp + 20, petXp = cur.petXp + 10, petMood = PetMood.CELEBRATING))
+    }
+
     fun awardDoubtSolved(context: Context): Int {
         init(context)
         val earnedCoins = 10
