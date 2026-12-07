@@ -360,7 +360,7 @@ fun DockedFocusOrb(
             modifier = Modifier
                 .size(width = 118.dp, height = 44.dp)
                 .clip(RoundedCornerShape(50))
-                .background(HudObsidian.copy(alpha = 0.86f))
+                .background(HudObsidian.copy(alpha = 0.96f))
                 .border(
                     width = 1.dp,
                     brush = Brush.horizontalGradient(
@@ -485,7 +485,7 @@ fun FloatingQuickControlCard(
                 modifier = Modifier
                     .width(cardW)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(HudObsidian.copy(alpha = 0.94f))
+                    .background(HudObsidian.copy(alpha = 0.96f))
                     .border(1.2.dp, subjectColor.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -639,7 +639,7 @@ fun CenterFocusRingOverlay(
                     scaleY = ringScale.value
                 }
                 .clip(CircleShape)
-                .background(HudObsidian.copy(alpha = 0.94f))
+                .background(HudObsidian.copy(alpha = 0.96f))
                 .border(2.dp, subjectColor.copy(alpha = 0.7f), CircleShape)
                 .pointerInput(Unit) {
                     detectDragGestures(

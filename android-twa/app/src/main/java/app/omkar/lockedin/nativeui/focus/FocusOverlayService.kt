@@ -300,8 +300,9 @@ class FocusOverlayService : Service() {
 
         val dm = resources.displayMetrics
         screenWidthPx = dm.widthPixels
-        val maxX = (screenWidthPx - dockWidthPx).coerceAtLeast(0)
-        val targetX = if (dockedX + dockWidthPx / 2 < screenWidthPx / 2) 0 else maxX
+        val margin = (8f * dm.density).roundToInt()
+        val maxX = (screenWidthPx - dockWidthPx - margin).coerceAtLeast(margin)
+        val targetX = if (dockedX + dockWidthPx / 2 < screenWidthPx / 2) margin else maxX
 
         snapAnimator?.cancel()
         snapAnimator = ValueAnimator.ofInt(dockedX, targetX).apply {

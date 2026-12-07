@@ -2367,6 +2367,9 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.stroke();
       ctx.fillStyle = subjMeta.color;
       ctx.fillText(subjMeta.label, W / 2, 380);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 24px sans-serif';
+      ctx.fillText(`Subject split: ${subjMeta.label} · ${lastSessionRecap.cleanMinutes || 0}m`, W / 2, 438);
 
       // Hero Session Duration + Today's Total
       ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
@@ -2391,7 +2394,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // 3 Stat Tiles
       const statTiles = [
         { lbl: 'BLOCKS', val: `${lastSessionRecap.pomodoros || 0}`, col: '#ffffff' },
-        { lbl: 'TASKS', val: `${lastSessionRecap.tasksDone ?? 0}`, col: '#38bdf8' },
+        { lbl: 'QUESTIONS', val: `${lastSessionRecap.questionsSolved ?? lastSessionRecap.tasksDone ?? 0}`, col: '#38bdf8' },
         { lbl: 'COINS', val: `+${lastSessionRecap.coins || 0}`, col: '#f59e0b' }
       ];
       statTiles.forEach((st, idx) => {

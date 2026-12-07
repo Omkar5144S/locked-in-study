@@ -44,8 +44,7 @@ test('v1.6.5.6 Encrypted BYOK Vault & Settings card invariants', () => {
 
   assert.match(settings, /AI Key \/ BYOK/);
   assert.match(settings, /PasswordVisualTransformation/);
-  assert.match(vault, /gemini-2\.5-flash/);
-  assert.match(vault, /gemini-2\.5-pro/);
+  assert.match(vault, /gemini-4-hydrogen.*gemini-4-pro.*gemini-3\.1-pro-preview.*gemini-3-flash-preview/);
   assert.match(vault, /deepseek\/deepseek-reasoner/);
   assert.match(vault, /gpt-5\.4-mini/);
   assert.match(settings, /Test Key/);

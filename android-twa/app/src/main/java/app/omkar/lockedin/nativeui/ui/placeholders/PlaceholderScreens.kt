@@ -107,7 +107,7 @@ import kotlinx.coroutines.launch
 
 private val POMODORO_PRESETS = listOf(15, 25, 45, 50, 60)
 private val BREAK_PRESETS = listOf(5, 10, 15)
-private val EXPERIMENTAL_GEMINI_MODELS = setOf("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen")
+private val EXPERIMENTAL_GEMINI_MODELS = emptySet<String>()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -121,6 +121,15 @@ public final class UsageStatsCalculator {
             totals.put(pkg, Math.min(overallCap, totals.getOrDefault(pkg, 0L) + clipped));
         }
 
+        // Package totals can overlap when Android reports multiple resumed activities.
+        // Keep the reported device-wide total within the real time window.
+        long remaining = Math.min(overallCap, elapsedRange);
+        for (Map.Entry<String, Long> entry : totals.entrySet()) {
+            long clipped = Math.min(Math.max(0L, entry.getValue()), remaining);
+            entry.setValue(clipped);
+            remaining -= clipped;
+        }
+
         return totals;
     }
 

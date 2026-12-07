@@ -240,7 +240,7 @@ public class FocusMonitorService extends Service {
         String todayKey = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         int todayMinutes = StudyHistoryStore.INSTANCE.getDailyMinutesMap(this).getOrDefault(todayKey, 0);
         int allTimeMinutes = StudyHistoryStore.INSTANCE.getTotalFocusMinutes(this);
-        String progress = "Today " + formatDuration(todayMinutes) + " studied • All-time " + formatDuration(allTimeMinutes);
+        String progress = "Today: " + formatDuration(todayMinutes) + " studied · Screen: " + formatDuration(getTodayScreenMinutes());
         return builder
                 .setContentTitle("LOCKED-IN Focus Active")
                 .setContentText(progress)
@@ -254,9 +254,46 @@ public class FocusMonitorService extends Service {
     private void refreshProgressNotificationIfNeeded() {
         long now = System.currentTimeMillis();
         if (now - lastNotificationRefreshMs < NOTIFICATION_REFRESH_MS) return;
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && !pm.isInteractive()) return;
         lastNotificationRefreshMs = now;
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+    }
+
+    private int getTodayScreenMinutes() {
+        if (!hasUsageStatsPermission(this)) return 0;
+        UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+        if (usm == null) return 0;
+        java.util.Calendar midnight = java.util.Calendar.getInstance();
+        midnight.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        midnight.set(java.util.Calendar.MINUTE, 0);
+        midnight.set(java.util.Calendar.SECOND, 0);
+        midnight.set(java.util.Calendar.MILLISECOND, 0);
+        long start = midnight.getTimeInMillis();
+        long now = System.currentTimeMillis();
+        UsageEvents events = usm.queryEvents(start, now);
+        if (events == null) return 0;
+        java.util.ArrayList<UsageStatsCalculator.UsageEventRecord> records = new java.util.ArrayList<>();
+        UsageEvents.Event event = new UsageEvents.Event();
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event);
+            int type = event.getEventType();
+            boolean resumed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? type == UsageEvents.Event.ACTIVITY_RESUMED : type == UsageEvents.Event.MOVE_TO_FOREGROUND;
+            boolean paused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? type == UsageEvents.Event.ACTIVITY_PAUSED : type == UsageEvents.Event.MOVE_TO_BACKGROUND;
+            if (resumed) records.add(new UsageStatsCalculator.UsageEventRecord(event.getPackageName(), UsageStatsCalculator.EVENT_RESUMED, event.getTimeStamp()));
+            else if (paused) records.add(new UsageStatsCalculator.UsageEventRecord(event.getPackageName(), UsageStatsCalculator.EVENT_PAUSED, event.getTimeStamp()));
+        }
+        java.util.Map<String, Long> totals = UsageStatsCalculator.computeDailyTotals(records, start, now, start, 1);
+        long total = 0L;
+        for (java.util.Map.Entry<String, Long> item : totals.entrySet()) {
+            String pkg = item.getKey().toLowerCase(Locale.US);
+            if (pkg.equals(getPackageName()) || pkg.contains("launcher") || pkg.contains("systemui") || pkg.contains("inputmethod")) continue;
+            total += item.getValue();
+        }
+        return (int) (Math.min(Math.max(0L, now - start), total) / 60_000L);
     }
 
     private static String formatDuration(int minutes) {

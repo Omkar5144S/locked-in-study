@@ -6,17 +6,21 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Build;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 
 /**
  * Gentle "Come back / gentle ask" overlay activity shown when a distracting app
  * is opened during an active focus session.
  */
 public class FocusOverlayActivity extends Activity {
+    private TextToSpeech tts;
     public static final String EXTRA_DISTRACTING_PKG = "distracting_pkg";
     public static final String EXTRA_DISTRACTING_LABEL = "distracting_label";
     public static final String EXTRA_SHIELD_TITLE = "shield_title";
@@ -60,9 +64,10 @@ public class FocusOverlayActivity extends Activity {
         card.addView(title);
 
         TextView body = new TextView(this);
-        body.setText(shieldBody != null && !shieldBody.isEmpty()
-                ? shieldBody
-                : "Your LOCKED-IN focus session is still running.\n\nReady to head back to what you planned?");
+        String subject = getSharedPreferences("lockedin_focus", MODE_PRIVATE).getString("active_subject", "your study");
+        String question = shieldBody != null && !shieldBody.isEmpty()
+                ? shieldBody : "You opened " + appLabel + " mid-" + subject + " session—quick doubt or back to focus?\n\nTry explaining what you just studied in 10 seconds.";
+        body.setText(question);
         body.setTextColor(Color.parseColor("#CBD5E1"));
         body.setTextSize(15f);
         body.setLineSpacing(0f, 1.3f);
@@ -89,6 +94,35 @@ public class FocusOverlayActivity extends Activity {
             finish();
         });
         card.addView(backBtn);
+
+        Button logDoubt = new Button(this);
+        logDoubt.setText("✎ Log Doubt");
+        logDoubt.setAllCaps(false);
+        logDoubt.setTextColor(Color.parseColor("#93C5FD"));
+        logDoubt.setOnClickListener(v -> {
+            Intent home = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
+            home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            home.putExtra("open_doubt_log", true);
+            startActivity(home);
+            finish();
+        });
+        card.addView(logDoubt);
+
+        tts = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS || tts == null) return;
+            tts.setLanguage(new Locale("en", "IN"));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                android.speech.tts.Voice best = null;
+                for (android.speech.tts.Voice voice : tts.getVoices()) {
+                    Locale locale = voice.getLocale();
+                    if (locale != null && "en".equals(locale.getLanguage()) && "IN".equals(locale.getCountry())
+                            && !voice.isNetworkConnectionRequired()
+                            && (best == null || voice.getQuality() > best.getQuality())) best = voice;
+                }
+                if (best != null) tts.setVoice(best);
+                tts.speak(question, TextToSpeech.QUEUE_FLUSH, null, "jarvis-checkin");
+            }
+        });
 
         if (ytChannel != null && !ytChannel.trim().isEmpty()) {
             Button allowChannelBtn = new Button(this);
@@ -169,6 +203,11 @@ public class FocusOverlayActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT
         ));
         setContentView(root);
+    }
+
+    @Override protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
+        super.onDestroy();
     }
 
     private String resolveAppLabel(String pkg) {

@@ -17,7 +17,7 @@ enum class AiProvider(
         displayName = "Google Gemini",
         shortName = "Gemini",
         defaultModel = "gemini-3-flash-preview",
-        suggestedModels = listOf("gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen")
+        suggestedModels = listOf("gemini-4-hydrogen", "gemini-4-pro", "gemini-3.1-pro-preview", "gemini-3-flash-preview")
     ),
     OPENROUTER(
         id = "openrouter",

@@ -9,7 +9,7 @@ test('v1.6.5.6 ByokVault enforces strict per-provider presets and supports Custo
   const client = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/AiRestClient.kt');
   const settings = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
 
-  assert.match(vault, /"gemini-3\.1-pro-preview",\s*"gemini-3-flash-preview",\s*"gemini-2\.5-pro",\s*"gemini-2\.5-flash",\s*"gemini-4-carbon",\s*"gemini-4-neon",\s*"gemini-4-hydrogen"/);
+  assert.match(vault, /"gemini-4-hydrogen",\s*"gemini-4-pro",\s*"gemini-3\.1-pro-preview",\s*"gemini-3-flash-preview"/);
   assert.match(vault, /"anthropic\/claude-sonnet-4\.6",\s*"google\/gemini-3\.1-pro-preview",\s*"deepseek\/deepseek-reasoner"/);
   assert.match(vault, /"deepseek-chat",\s*"deepseek-reasoner"/);
   assert.match(vault, /"gpt-5\.4",\s*"gpt-5\.4-mini",\s*"o3",\s*"gpt-4\.1"/);
