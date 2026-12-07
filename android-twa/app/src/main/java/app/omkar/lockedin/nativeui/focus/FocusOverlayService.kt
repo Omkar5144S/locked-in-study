@@ -173,10 +173,10 @@ class FocusOverlayService : Service() {
                                 snapToHorizontalEdge()
                             },
                             onSingleTapRequested = {
-                                setOverlayMode(FocusOverlayMode.QUICK_CARD)
+                                switchOverlayMode(FocusOverlayMode.QUICK_CARD)
                             },
                             onLongPressRequested = {
-                                setOverlayMode(FocusOverlayMode.CENTER_RING)
+                                switchOverlayMode(FocusOverlayMode.CENTER_RING)
                             }
                         )
                     }
@@ -197,13 +197,13 @@ class FocusOverlayService : Service() {
                                 FocusSessionBridge.dispatchAction(
                                     FocusRemoteAction.FlagMistake("Quick Mistake @ ${snap.formattedTime}")
                                 )
-                                setOverlayMode(FocusOverlayMode.DOCKED)
+                                switchOverlayMode(FocusOverlayMode.DOCKED)
                             },
                             onReturnToApp = {
                                 executeHudAction(RadialHudAction.OPEN_APP, snap)
-                                setOverlayMode(FocusOverlayMode.DOCKED)
+                                switchOverlayMode(FocusOverlayMode.DOCKED)
                             },
-                            onDismiss = { setOverlayMode(FocusOverlayMode.DOCKED) }
+                            onDismiss = { switchOverlayMode(FocusOverlayMode.DOCKED) }
                         )
                     }
                     FocusOverlayMode.CENTER_RING -> {
@@ -222,9 +222,9 @@ class FocusOverlayService : Service() {
                                 val targetEdgeX = if (releaseScreenX < screenWidthPx / 2f) 0 else (screenWidthPx - dockWidthPx).coerceAtLeast(0)
                                 dockedX = targetEdgeX
                                 dockedY = (releaseScreenY.roundToInt() - dockHeightPx / 2).coerceIn(0, (screenHeightPx - dockHeightPx).coerceAtLeast(0))
-                                setOverlayMode(FocusOverlayMode.DOCKED)
+                                switchOverlayMode(FocusOverlayMode.DOCKED)
                             },
-                            onCollapse = { setOverlayMode(FocusOverlayMode.DOCKED) }
+                            onCollapse = { switchOverlayMode(FocusOverlayMode.DOCKED) }
                         )
                     }
                 }
@@ -242,7 +242,7 @@ class FocusOverlayService : Service() {
         }
     }
 
-    private fun setOverlayMode(mode: FocusOverlayMode) {
+    private fun switchOverlayMode(mode: FocusOverlayMode) {
         if (overlayMode == mode) return
         overlayMode = mode
         val wm = windowManager ?: return
