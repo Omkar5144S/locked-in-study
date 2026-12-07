@@ -93,14 +93,14 @@ test('v1.6.7.4 carriageReturnAdvance auto-carriage & corner viewfinder handle', 
   assert.ok(wrapped.top > nearRight.top);
 });
 
-test('v1.6.7.4 350ms Hold-to-Snap smart shapes & Visual Page Thumbnail Grid', () => {
+test('400ms post-lift Hold-to-Snap smart shapes & Visual Page Thumbnail Grid', () => {
   const wb = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
   assert.match(wb, /fun classifyHoldToSnapShape\(points: List<NormalizedPoint>\)/);
   assert.match(vm, /fun commitSnappedStroke\(/);
-  assert.match(screen, /delay\(350L\)/);
+  assert.match(screen, /System\.currentTimeMillis\(\) - lastPointerMoveAt >= 400L/);
   assert.match(screen, /WhiteboardModel\.classifyHoldToSnapShape\(/);
   assert.match(screen, /onCommitSnappedStroke\(/);
 

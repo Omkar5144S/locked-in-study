@@ -147,8 +147,10 @@ object WhiteboardModel {
             "triangle" -> if (points.size >= 3) points.take(3) else points
             "text", "photo", "mindmap_hub", "mindmap_branch" -> listOfNotNull(points.firstOrNull())
             else -> {
-                val decimated = decimatePoints(points, minDist = if (smartInkRefinement) 0.0025f else 0.004f)
-                if (smartInkRefinement) smoothStrokeBezier(decimated, passes = 2) else smoothStrokeBezier(decimated, passes = 1)
+                // Preserve short handwriting movements; the old 0.25–0.4% canvas
+                // threshold discarded equation details before the curve fit ran.
+                val decimated = decimatePoints(points, minDist = if (smartInkRefinement) 0.00065f else 0.0004f)
+                if (smartInkRefinement) smoothStrokeBezier(decimated, passes = 1) else smoothStrokeBezier(decimated, passes = 1)
             }
         }
         val finalWidths = if (shape == "freehand" && !isEraser && pointWidths.isNotEmpty()) {

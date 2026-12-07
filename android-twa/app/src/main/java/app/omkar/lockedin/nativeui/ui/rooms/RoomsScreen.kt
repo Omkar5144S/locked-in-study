@@ -4888,7 +4888,9 @@ internal fun ProNotebookStudio(
                 .onSizeChanged { canvasSize = it }
                 .pointerInput(canvasSize) {
                     awaitEachGesture {
-                        val firstDown = awaitFirstDown(requireUnconsumed = false)
+                        var downEvent = awaitPointerEvent()
+                        while (downEvent.changes.none { it.pressed }) downEvent = awaitPointerEvent()
+                        val firstDown = downEvent.changes.first { it.pressed }
                         val downPos = firstDown.position
                         val downTime = System.currentTimeMillis()
                         var inTransformGesture = false
@@ -4908,6 +4910,8 @@ internal fun ProNotebookStudio(
 
                         // "Hands = Scroll / Pan Only" when using a stylus: single-finger or multi-finger touch pans/zooms
                         val isStylusInput = firstDown.type == PointerType.Stylus
+                        val barrelLasso = isStylusInput &&
+                            (downEvent.buttons.isPrimaryPressed || downEvent.buttons.isSecondaryPressed)
                         if (latestPrefs.handsScrollPanOnly && !isStylusInput) {
                             var prevTouchPos = downPos
                             while (true) {
@@ -5112,6 +5116,14 @@ internal fun ProNotebookStudio(
                         // 3. Single-item 4-corner resize handles + center move handle
                         val currentSelected = latestStrokes.firstOrNull { it.id == latestSelectedId }
                         val selectedBounds = currentSelected?.let { WhiteboardModel.strokeBounds(it) }
+                        // A down outside the active item commits its current placement and
+                        // immediately becomes the beginning of the next ink gesture.
+                        if (currentSelected != null && selectedBounds != null &&
+                            (startPt.x !in selectedBounds.left..selectedBounds.right ||
+                                startPt.y !in selectedBounds.top..selectedBounds.bottom)
+                        ) {
+                            selectedStrokeId = null
+                        }
                         val hitHandle = if (currentSelected != null && selectedBounds != null) {
                             WhiteboardModel.hitTestSelectionHandle(startPt, selectedBounds)
                         } else null
@@ -5200,47 +5212,10 @@ internal fun ProNotebookStudio(
                         }
                         var lastScreenPos = downPos
                         var lastScreenTimeMs = downTime
-                        var lastHoldAnchorPos = downPos
+                        var lastPointerMoveAt = downTime
                         var maxPointerCount = 1
                         var multiFingerDownTime = 0L
                         var multiFingerMoved = 0f
-
-                        fun scheduleHoldSnap() {
-                            if (effectiveTool != WhiteboardTool.PEN) return
-                            holdSnapJob?.cancel()
-                            holdSnapJob = ioScope.launch {
-                                delay(350L)
-                                if (isDrawing && !inTransformGesture) {
-                                    if (isStylusInput && latestPrefs.barrelHoldAction != "None" && activePoints.size < 8) {
-                                        when (latestPrefs.barrelHoldAction) {
-                                            "Lasso" -> {
-                                                onSelectTool(WhiteboardTool.LASSO)
-                                                gestureToastText = "Hold → Lasso"
-                                            }
-                                            "Eraser" -> {
-                                                onSelectTool(WhiteboardTool.ERASER)
-                                                gestureToastText = "Hold → Eraser"
-                                            }
-                                            "Laser" -> {
-                                                onSelectTool(WhiteboardTool.LASER)
-                                                gestureToastText = "Hold → Laser"
-                                            }
-                                            "Snap Shape" -> {
-                                                onSnapShape()
-                                            }
-                                        }
-                                    } else if (activePoints.size >= 8) {
-                                        val snapped = WhiteboardModel.classifyHoldToSnapShape(activePoints.toList())
-                                        if (snapped != null) {
-                                            holdSnapPreview = snapped
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (isDrawing && effectiveTool == WhiteboardTool.PEN) {
-                            scheduleHoldSnap()
-                        }
 
                         while (true) {
                             val event = awaitPointerEvent()
@@ -5276,19 +5251,11 @@ internal fun ProNotebookStudio(
                             } else if (!inTransformGesture && isDrawing) {
                                 val ch = pressedChanges.first()
                                 ch.consume()
+                                lastPointerMoveAt = System.currentTimeMillis()
                                 movedDistance = maxOf(
                                     movedDistance,
                                     kotlin.math.hypot((ch.position.x - downPos.x).toDouble(), (ch.position.y - downPos.y).toDouble()).toFloat()
                                 )
-                                val moveSinceHold = kotlin.math.hypot(
-                                    (ch.position.x - lastHoldAnchorPos.x).toDouble(),
-                                    (ch.position.y - lastHoldAnchorPos.y).toDouble()
-                                ).toFloat()
-                                if (moveSinceHold >= 8f) {
-                                    lastHoldAnchorPos = ch.position
-                                    holdSnapPreview = null
-                                    scheduleHoldSnap()
-                                }
                                 val pt = WhiteboardModel.mapScreenToNormalizedCanvas(
                                     screenX = ch.position.x,
                                     screenY = ch.position.y,
@@ -5347,6 +5314,13 @@ internal fun ProNotebookStudio(
                             }
                         }
                         holdSnapJob?.cancel()
+                        // Shape recognition happens only after pen lift and a deliberate
+                        // pause, so natural writing never changes geometry mid-stroke.
+                        if (!inTransformGesture && isDrawing && effectiveTool == WhiteboardTool.PEN && activePoints.size >= 8) {
+                            if (System.currentTimeMillis() - lastPointerMoveAt >= 400L) {
+                                holdSnapPreview = WhiteboardModel.classifyHoldToSnapShape(activePoints.toList())
+                            }
+                        }
                         eraserCursorNorm = null
 
                         // Two-finger tap = Undo, Three-finger tap = Redo
@@ -5406,7 +5380,7 @@ internal fun ProNotebookStudio(
                                 attachedVm?.endEraseGesture()
                             } else if (activePoints.isNotEmpty() && effectiveTool != WhiteboardTool.LASER) {
                                 val snapped = holdSnapPreview
-                                if (effectiveTool == WhiteboardTool.LASSO) {
+                                if (effectiveTool == WhiteboardTool.LASSO || barrelLasso) {
                                     val hits = if (activePoints.size >= 3) {
                                         WhiteboardModel.selectStrokesByLasso(latestStrokes, activePoints.toList())
                                     } else emptyList()
@@ -5439,6 +5413,9 @@ internal fun ProNotebookStudio(
             val layoutDirection = LocalLayoutDirection.current
             val committedDrawScope = remember { CanvasDrawScope() }
             var committedLayerBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+            var bakedStrokeCount by remember { mutableIntStateOf(0) }
+            var bakedLastStrokeId by remember { mutableStateOf<String?>(null) }
+            var bakedViewportSignature by remember { mutableStateOf("") }
             val revealSnapshot = revealedItemIds.toMap()
             val activeCrossFade = uiState.inkCrossFade
             val crossFadeFraction = inkCrossFadeProgress.value
@@ -5465,7 +5442,11 @@ internal fun ProNotebookStudio(
                 if (cwInt <= 1 || chInt <= 1) return@remember null
                 val targetBmp = committedLayerBitmap?.takeIf { it.width == cwInt && it.height == chInt }
                     ?: ImageBitmap(cwInt, chInt).also { committedLayerBitmap = it }
-                targetBmp.asAndroidBitmap().eraseColor(android.graphics.Color.TRANSPARENT)
+                val viewportSignature = "$cwInt:$chInt:${wbState.zoomScale}:${wbState.panOffsetX}:${wbState.panOffsetY}:${wbState.gridMode}:${paperBgColor.toArgb()}"
+                val incrementalAppend = bakedViewportSignature == viewportSignature &&
+                    wbState.personalStrokes.size == bakedStrokeCount + 1 &&
+                    (bakedStrokeCount == 0 || wbState.personalStrokes.getOrNull(bakedStrokeCount - 1)?.id == bakedLastStrokeId)
+                if (!incrementalAppend) targetBmp.asAndroidBitmap().eraseColor(android.graphics.Color.TRANSPARENT)
                 val w = cwInt.toFloat()
                 val h = chInt.toFloat()
                 val z = wbState.zoomScale.coerceAtLeast(0.25f)
@@ -5485,14 +5466,15 @@ internal fun ProNotebookStudio(
                         translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
                         scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
                     }) {
-                        drawNotebookGrid(
+                        if (!incrementalAppend) drawNotebookGrid(
                             gridMode = wbState.gridMode,
                             paperColor = paperBgColor,
                             zoomScale = wbState.zoomScale,
                             minZoom = minZoom,
                             maxZoom = maxZoom
                         )
-                        for (stroke in wbState.personalStrokes) {
+                        val strokesToBake = if (incrementalAppend) wbState.personalStrokes.takeLast(1) else wbState.personalStrokes
+                        for (stroke in strokesToBake) {
                             val effective = groupPreviewById[stroke.id]
                                 ?: if (activeHandlePreview?.id == stroke.id) activeHandlePreview!! else stroke
                             if (isInfiniteBoard && !WhiteboardModel.isStrokeVisibleInViewport(effective, vpLeft, vpTop, vpRight, vpBottom)) {
@@ -5551,6 +5533,9 @@ internal fun ProNotebookStudio(
                         }
                     }
                 }
+                bakedStrokeCount = wbState.personalStrokes.size
+                bakedLastStrokeId = wbState.personalStrokes.lastOrNull()?.id
+                bakedViewportSignature = viewportSignature
                 targetBmp
             }
 
