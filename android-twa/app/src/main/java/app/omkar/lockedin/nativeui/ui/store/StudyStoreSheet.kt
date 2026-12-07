@@ -21,9 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.AppThemeId
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyState
+import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.StudyPetId
 import app.omkar.lockedin.nativeui.ui.home.StudyPetPreview
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
@@ -334,17 +337,56 @@ fun StudyStoreSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = petId.displayName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = petId.tagline,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.surface.copy(alpha = 0.72f))
+                                .border(
+                                    1.dp,
+                                    if (active) palette.primaryBright.copy(alpha = 0.7f) else palette.border.copy(alpha = 0.6f),
+                                    RoundedCornerShape(12.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            StudyPetPreview(
+                                petId = petId,
+                                petMood = if (!unlocked) PetMood.IDLE else if (active) economyState.petMood else PetMood.IDLE,
+                                petLevel = if (active) economyState.petLevel else 1,
+                                isLocked = !unlocked,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .alpha(if (unlocked) 1f else 0.78f)
+                            )
+                            if (!unlocked) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = "Locked companion",
+                                    tint = AmberStreak,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(2.dp)
+                                        .size(12.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = petId.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = petId.tagline,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
                     }
                     when {
                         active -> Text(

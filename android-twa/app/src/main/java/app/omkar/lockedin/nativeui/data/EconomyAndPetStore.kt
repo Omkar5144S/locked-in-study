@@ -39,8 +39,10 @@ enum class StudyPetId(
     val tagline: String
 ) {
     EMBER_FOX("ember_fox", "Ember Fox", 0, "Starter flame companion"),
-    ASTRO_AXOLOTL("astro_axolotl", "Astro Axolotl", 200, "Zero-G cosmic scholar"),
-    ZEN_OWL("zen_owl", "Zen Owl", 350, "Night-owl revision guardian"),
+    ASTRO_AXOLOTL("astro_axolotl", "Astro Axolotl", 200, "Bubbly zero-G cosmic scholar"),
+    ZEN_OWL("zen_owl", "Astro Owl", 350, "Celestial night-owl guardian"),
+    MECHA_CUBE("mecha_cube", "Mecha Cube", 450, "Beveled alloy focus core"),
+    SPROUT_DRAGON("sprout_dragon", "Sprout Dragon", 600, "Emerald botanical guardian"),
     CYBER_CAT("cyber_cat", "Cyber Cat", 500, "Neon circuit focus partner");
 
     companion object {
