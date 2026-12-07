@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.home
 
+import android.content.Context
+import android.os.PowerManager
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -24,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -37,16 +40,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.omkar.lockedin.nativeui.data.PetEvolutionTier
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.StudyPetId
 import kotlin.math.PI
@@ -71,31 +81,95 @@ private const val RESTITUTION = 0.62f
 private const val AIR_DRAG = 0.992f
 
 @Composable
+private fun rememberCompanionAnimationActive(isStandby: Boolean, petMood: PetMood): Boolean {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isResumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    var isInteractive by remember {
+        mutableStateOf(
+            runCatching {
+                (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+            }.getOrDefault(true)
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    isResumed = true
+                    isInteractive = runCatching {
+                        (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+                    }.getOrDefault(true)
+                }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    isResumed = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return isResumed && isInteractive && !isStandby && petMood != PetMood.SLEEPING
+}
+
+@Composable
 fun StudyPetPreview(
     petId: StudyPetId,
     petMood: PetMood,
+    petLevel: Int = 1,
+    isStandby: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "study_pet_preview")
-    val flicker by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
-        label = "preview_flicker"
-    )
-    val glow by transition.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse),
-        label = "preview_glow"
-    )
+    val shouldAnimate = rememberCompanionAnimationActive(isStandby = isStandby, petMood = petMood)
+    val flicker: Float
+    val glow: Float
+    val breathPhase: Float
+    val blinkCycle: Float
+    if (shouldAnimate) {
+        val transition = rememberInfiniteTransition(label = "study_pet_preview")
+        flicker = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+            label = "preview_flicker"
+        ).value
+        glow = transition.animateFloat(
+            initialValue = 0.9f,
+            targetValue = 1.1f,
+            animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse),
+            label = "preview_glow"
+        ).value
+        breathPhase = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+            label = "preview_breath"
+        ).value
+        blinkCycle = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
+            label = "preview_blink"
+        ).value
+    } else {
+        flicker = 0f
+        glow = 1f
+        breathPhase = 0f
+        blinkCycle = 0f
+    }
     Canvas(modifier = modifier) {
         drawArlunaFireball(
             flickerPhase = flicker,
             glowPulse = glow,
+            breathPhase = breathPhase,
+            blinkCycle = blinkCycle,
             isFocusing = petMood == PetMood.STUDYING,
             petId = petId,
             petMood = petMood,
+            petLevel = petLevel,
             velX = 0f,
             velY = 0f
         )
@@ -107,31 +181,64 @@ fun ArlunaCanvasPet(
     isFocusing: Boolean,
     petId: StudyPetId = StudyPetId.EMBER_FOX,
     petMood: PetMood = PetMood.IDLE,
+    petLevel: Int = 1,
+    petDisplayName: String = petId.displayName,
+    isStandby: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
     val petSizeDp = 76.dp
     val petSizePx = with(density) { petSizeDp.toPx() }
+    val shouldAnimate = rememberCompanionAnimationActive(isStandby = isStandby, petMood = petMood)
 
-    val infiniteTransition = rememberInfiniteTransition(label = "arluna_flame")
-    val flickerPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "flicker"
-    )
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow"
-    )
+    val flickerPhase: Float
+    val glowPulse: Float
+    val breathPhase: Float
+    val blinkCycle: Float
+    if (shouldAnimate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "arluna_flame")
+        flickerPhase = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "flicker"
+        ).value
+        glowPulse = infiniteTransition.animateFloat(
+            initialValue = 0.88f,
+            targetValue = 1.12f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "glow"
+        ).value
+        breathPhase = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "breath"
+        ).value
+        blinkCycle = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "blink"
+        ).value
+    } else {
+        flickerPhase = 0f
+        glowPulse = 1f
+        breathPhase = 0f
+        blinkCycle = 0f
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         var isCollapsed by rememberSaveable { mutableStateOf(false) }
@@ -166,7 +273,7 @@ fun ArlunaCanvasPet(
                         .background(if (isFocusing) Color(0xFF10B981) else Color(0xFFFF8A00))
                 )
                 Text(
-                    text = "‹ ${petId.displayName.substringBefore(' ')}",
+                    text = "‹ ${petDisplayName.substringBefore(' ')}",
                     color = Color(0xFFF8FAFC),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -192,8 +299,9 @@ fun ArlunaCanvasPet(
             if (!posY.isFinite()) posY = maxY else posY = posY.coerceIn(0f, maxY)
         }
 
-        // 120Hz physics + ember trail loop
-        LaunchedEffect(Unit) {
+        // 120Hz physics + ember trail loop (pauses completely when locked or in standby)
+        LaunchedEffect(shouldAnimate) {
+            if (!shouldAnimate) return@LaunchedEffect
             var prevNanos = withFrameNanos { it }
             var emberAccumulator = 0f
             while (true) {
@@ -341,9 +449,12 @@ fun ArlunaCanvasPet(
             drawArlunaFireball(
                 flickerPhase = flickerPhase,
                 glowPulse = glowPulse,
+                breathPhase = breathPhase,
+                blinkCycle = blinkCycle,
                 isFocusing = isFocusing || petMood == PetMood.STUDYING,
                 petId = petId,
                 petMood = petMood,
+                petLevel = petLevel,
                 velX = velX,
                 velY = velY
             )
@@ -354,17 +465,22 @@ fun ArlunaCanvasPet(
 private fun DrawScope.drawArlunaFireball(
     flickerPhase: Float,
     glowPulse: Float,
+    breathPhase: Float,
+    blinkCycle: Float,
     isFocusing: Boolean,
     petId: StudyPetId,
     petMood: PetMood,
+    petLevel: Int,
     velX: Float,
     velY: Float
 ) {
+    val tier = PetEvolutionTier.forLevel(petLevel)
+    val breathScale = 1f + sin(breathPhase) * 0.032f
     val w = size.width
     val h = size.height
     val cx = w * 0.5f
-    val cy = h * 0.56f
-    val baseRadius = w * 0.28f
+    val cy = h * 0.54f - sin(breathPhase) * (h * 0.014f)
+    val baseRadius = w * 0.275f * breathScale
 
     val sweepX = (-velX / MAX_VELOCITY * 9f).coerceIn(-10f, 10f)
     val flicker1 = sin(flickerPhase) * 3.5f
@@ -377,28 +493,59 @@ private fun DrawScope.drawArlunaFireball(
         StudyPetId.CYBER_CAT -> Color(0xFF22D3EE) to Color(0xFFA855F7)
     }
     val glowAlpha = when {
+        tier == PetEvolutionTier.CELESTIAL -> 0.56f
         petMood == PetMood.CELEBRATING -> 0.52f
         isFocusing -> 0.42f
-        petMood == PetMood.SLEEPING -> 0.18f
+        petMood == PetMood.SLEEPING -> 0.16f
         else -> 0.28f
     }
 
-    // Outer ambient glow
+    // 1. Depth drop shadow beneath companion
+    val shadowWidth = baseRadius * (2.05f - sin(breathPhase) * 0.08f)
+    val shadowHeight = baseRadius * 0.46f
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x88000000), Color(0x33000000), Color.Transparent),
+            center = Offset(cx, cy + baseRadius * 1.18f),
+            radius = shadowWidth * 0.7f
+        ),
+        topLeft = Offset(cx - shadowWidth * 0.5f, cy + baseRadius * 0.96f),
+        size = Size(shadowWidth, shadowHeight)
+    )
+
+    // 2. Outer ambient glow (intensified on higher evolution tiers)
+    val tierGlowMult = when (tier) {
+        PetEvolutionTier.SPARK -> 1.95f
+        PetEvolutionTier.FLAME -> 2.10f
+        PetEvolutionTier.NOVA -> 2.25f
+        PetEvolutionTier.CELESTIAL -> 2.45f
+    }
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
                 glowPrimary.copy(alpha = glowAlpha),
-                glowSecondary.copy(alpha = 0.14f),
+                glowSecondary.copy(alpha = 0.16f),
                 Color.Transparent
             ),
             center = Offset(cx, cy),
-            radius = baseRadius * 2.0f * glowPulse
+            radius = baseRadius * tierGlowMult * glowPulse
         ),
-        radius = baseRadius * 2.0f * glowPulse,
+        radius = baseRadius * tierGlowMult * glowPulse,
         center = Offset(cx, cy)
     )
 
-    // Swept-back outer crimson-orange flame silhouette
+    // Tier III (Lv.15+) & Tier IV (Lv.30+): Halo / Orbital Constellation Ring behind body
+    if (tier.minLevel >= PetEvolutionTier.NOVA.minLevel) {
+        val ringColor = if (tier == PetEvolutionTier.CELESTIAL) Color(0xFFFACC15) else glowPrimary
+        drawOval(
+            color = ringColor.copy(alpha = 0.42f),
+            topLeft = Offset(cx - baseRadius * 1.45f, cy - baseRadius * 0.42f),
+            size = Size(baseRadius * 2.9f, baseRadius * 0.84f),
+            style = Stroke(width = (baseRadius * 0.09f).coerceAtLeast(1.8f))
+        )
+    }
+
+    // 3. Swept-back outer silhouette with 3D procedural radial shading
     val outerFlame = Path().apply {
         moveTo(cx, cy + baseRadius * 0.95f)
         cubicTo(
@@ -421,14 +568,23 @@ private fun DrawScope.drawArlunaFireball(
         )
         close()
     }
+    val lightOrigin = Offset(cx - baseRadius * 0.34f, cy - baseRadius * 0.38f)
+    val (highlightCol, midCol, shadowCol) = when (petId) {
+        StudyPetId.EMBER_FOX -> Triple(Color(0xFFFFD166), Color(0xFFFF6B00), Color(0xFF991B1B))
+        StudyPetId.ASTRO_AXOLOTL -> Triple(Color(0xFFFBCFE8), Color(0xFFEC4899), Color(0xFF4338CA))
+        StudyPetId.ZEN_OWL -> Triple(Color(0xFFA7F3D0), Color(0xFF10B981), Color(0xFF0F766E))
+        StudyPetId.CYBER_CAT -> Triple(Color(0xFFA5F3FC), Color(0xFF06B6D4), Color(0xFF581C87))
+    }
     drawPath(
         path = outerFlame,
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFFFFB800), Color(0xFFFF5E00), Color(0xFFD9261C))
+        brush = Brush.radialGradient(
+            colors = listOf(highlightCol, midCol, shadowCol),
+            center = lightOrigin,
+            radius = baseRadius * 2.15f
         )
     )
 
-    // Inner bright amber-gold core
+    // 4. Inner 3D volumetric core + specular highlight
     val innerCore = Path().apply {
         moveTo(cx, cy + baseRadius * 0.72f)
         cubicTo(
@@ -445,10 +601,53 @@ private fun DrawScope.drawArlunaFireball(
     }
     drawPath(
         path = innerCore,
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFFFFF3B0), Color(0xFFFFB703), Color(0xFFFB8500))
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.92f), highlightCol, midCol.copy(alpha = 0.85f)),
+            center = Offset(cx - baseRadius * 0.24f, cy - baseRadius * 0.28f),
+            radius = baseRadius * 1.4f
         )
     )
+    // Specular 3D rim glint on upper-left shoulder
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+            center = Offset(cx - baseRadius * 0.35f, cy - baseRadius * 0.42f),
+            radius = baseRadius * 0.42f
+        ),
+        radius = baseRadius * 0.42f,
+        center = Offset(cx - baseRadius * 0.35f, cy - baseRadius * 0.42f)
+    )
+
+    // Tier II (Lv.5+): Orbiting Energy Wisps
+    if (tier.minLevel >= PetEvolutionTier.FLAME.minLevel) {
+        val wispCount = if (tier == PetEvolutionTier.CELESTIAL) 3 else 2
+        for (idx in 0 until wispCount) {
+            val angle = flickerPhase + (idx * (2f * PI.toFloat() / wispCount))
+            val wx = cx + cos(angle) * baseRadius * 1.28f
+            val wy = cy - baseRadius * 0.15f + sin(angle) * baseRadius * 0.48f
+            val wispColor = if (tier == PetEvolutionTier.CELESTIAL) Color(0xFFFDE047) else highlightCol
+            drawCircle(color = wispColor.copy(alpha = 0.85f), radius = baseRadius * 0.13f, center = Offset(wx, wy))
+        }
+    }
+
+    // Tier IV (Lv.30+): Celestial Prismatic Crown Crest
+    if (tier == PetEvolutionTier.CELESTIAL) {
+        val crownY = cy - baseRadius * 1.52f
+        val crown = Path().apply {
+            moveTo(cx - baseRadius * 0.38f, crownY + baseRadius * 0.22f)
+            lineTo(cx - baseRadius * 0.26f, crownY - baseRadius * 0.16f)
+            lineTo(cx - baseRadius * 0.08f, crownY + baseRadius * 0.06f)
+            lineTo(cx, crownY - baseRadius * 0.28f)
+            lineTo(cx + baseRadius * 0.08f, crownY + baseRadius * 0.06f)
+            lineTo(cx + baseRadius * 0.26f, crownY - baseRadius * 0.16f)
+            lineTo(cx + baseRadius * 0.38f, crownY + baseRadius * 0.22f)
+            close()
+        }
+        drawPath(
+            path = crown,
+            brush = Brush.linearGradient(listOf(Color(0xFFFEF08A), Color(0xFFFACC15), Color(0xFFF59E0B)))
+        )
+    }
 
     // Give each study companion a recognizable outline in addition to its palette.
     when (petId) {
@@ -510,13 +709,20 @@ private fun DrawScope.drawArlunaFireball(
         StudyPetId.EMBER_FOX -> Unit
     }
 
-    // Expressive eyes
+    // 5. Expressive eyes with natural blink physics
+    val isBlinking = petMood == PetMood.SLEEPING || (blinkCycle > 0.94f)
     val eyeOffsetX = baseRadius * 0.30f + (velX / MAX_VELOCITY * 2.5f).coerceIn(-3f, 3f)
     val eyeY = cy + baseRadius * 0.04f + (velY / MAX_VELOCITY * 1.5f).coerceIn(-2f, 2f)
     val eyeColor = Color(0xFF1A0D05)
-    drawCircle(color = eyeColor, radius = baseRadius * 0.14f, center = Offset(cx - eyeOffsetX, eyeY))
-    drawCircle(color = eyeColor, radius = baseRadius * 0.14f, center = Offset(cx + eyeOffsetX, eyeY))
-    // Eye sparkle
-    drawCircle(color = Color.White, radius = baseRadius * 0.05f, center = Offset(cx - eyeOffsetX - 1.5f, eyeY - 1.5f))
-    drawCircle(color = Color.White, radius = baseRadius * 0.05f, center = Offset(cx + eyeOffsetX - 1.5f, eyeY - 1.5f))
+    if (isBlinking) {
+        val eyeHalfW = baseRadius * 0.14f
+        drawLine(eyeColor, Offset(cx - eyeOffsetX - eyeHalfW, eyeY), Offset(cx - eyeOffsetX + eyeHalfW, eyeY), strokeWidth = (baseRadius * 0.07f).coerceAtLeast(1.8f))
+        drawLine(eyeColor, Offset(cx + eyeOffsetX - eyeHalfW, eyeY), Offset(cx + eyeOffsetX + eyeHalfW, eyeY), strokeWidth = (baseRadius * 0.07f).coerceAtLeast(1.8f))
+    } else {
+        drawCircle(color = eyeColor, radius = baseRadius * 0.14f, center = Offset(cx - eyeOffsetX, eyeY))
+        drawCircle(color = eyeColor, radius = baseRadius * 0.14f, center = Offset(cx + eyeOffsetX, eyeY))
+        // Eye sparkle
+        drawCircle(color = Color.White, radius = baseRadius * 0.05f, center = Offset(cx - eyeOffsetX - 1.5f, eyeY - 1.5f))
+        drawCircle(color = Color.White, radius = baseRadius * 0.05f, center = Offset(cx + eyeOffsetX - 1.5f, eyeY - 1.5f))
+    }
 }

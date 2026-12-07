@@ -41,10 +41,10 @@ test('v1.6.7.4 Infinite Canvas Board (0.15x-5.0x) & Spatial Bounding-Box Viewpor
   assert.match(model, /fun computeStrokeBounds/);
   assert.match(model, /fun isStrokeVisibleInViewport/);
 
-  assert.match(vm, /val minZ = if \(isInfinite\) 0\.15f else 0\.5f/);
+  assert.match(vm, /val minZ = if \(isInfinite\) 0\.25f else 0\.5f/);
   assert.match(vm, /val maxZ = if \(isInfinite\) 5\.0f else 4\.0f/);
 
-  assert.match(screen, /val minZoom = if \(isInfiniteBoard\) 0\.15f else 0\.5f/);
+  assert.match(screen, /val minZoom = if \(isInfiniteBoard\) 0\.25f else 0\.5f/);
   assert.match(screen, /val maxZoom = if \(isInfiniteBoard\) 5\.0f else 4\.0f/);
   assert.match(screen, /WhiteboardModel\.isStrokeVisibleInViewport/);
   assert.match(screen, /if \(isInfiniteBoard\)/);

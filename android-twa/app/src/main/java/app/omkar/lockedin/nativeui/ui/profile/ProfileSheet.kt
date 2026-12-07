@@ -53,6 +53,7 @@ import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.AppThemeId
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.ui.home.StudyPetPreview
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
@@ -127,6 +128,10 @@ fun ProfileSheet(
     }
 
     val context = LocalContext.current
+    val economyState by EconomyAndPetStore.state.collectAsState()
+    var petRenameInput by remember(economyState.petCustomName, economyState.activePet) {
+        mutableStateOf(economyState.petCustomName)
+    }
     var showAccountBackupSheet by remember { mutableStateOf(false) }
     val signedInEmail = remember(showAccountBackupSheet) {
         AccountMigrationManager.getSignedInEmail(context)
@@ -171,17 +176,86 @@ fun ProfileSheet(
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = displayName.ifBlank { "Scholar" },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = displayName.ifBlank { "Scholar" },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        if (economyState.hasMaxTierBadge) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(AmberDim.copy(alpha = 0.45f))
+                                    .border(1.dp, AmberStreak, RoundedCornerShape(50))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "✦ CELESTIAL Lv.30+",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AmberStreak,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = examTarget.ifBlank { "Class 11 • JEE 2028" },
                         style = MaterialTheme.typography.bodySmall,
                         color = IndigoBright
                     )
+                }
+            }
+
+            // Active Companion Evolution & Custom Naming Card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                StudyPetPreview(
+                    petId = economyState.activePet,
+                    petMood = economyState.petMood,
+                    petLevel = economyState.petLevel,
+                    modifier = Modifier.size(48.dp)
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "${economyState.effectivePetName} • Lv.${economyState.petLevel} (${economyState.petEvolutionTier.title})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = petRenameInput,
+                            onValueChange = { if (it.length <= 24) petRenameInput = it },
+                            placeholder = { Text(economyState.activePet.displayName) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val (_, msg) = EconomyAndPetStore.renamePet(context, petRenameInput)
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Rename", maxLines = 1)
+                        }
+                    }
                 }
             }
 

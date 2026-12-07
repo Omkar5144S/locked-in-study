@@ -85,7 +85,17 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
@@ -3944,6 +3954,587 @@ internal fun FullScreenNotebookDialog(
     }
 }
 
+private fun DrawScope.renderStudioStroke(
+    strokeId: String,
+    pts: List<NormalizedPoint>,
+    color: Color,
+    width: Float,
+    shape: String,
+    isDashed: Boolean,
+    text: String,
+    imageUri: String,
+    pointWidths: List<Float>,
+    penStyleId: String,
+    w: Float,
+    h: Float,
+    textMeasurer: TextMeasurer,
+    textPaint: Paint,
+    reusablePath: Path,
+    densityScale: Float,
+    photoBitmaps: Map<String, ImageBitmap?>,
+    revealedItemIds: Map<String, Boolean>,
+    recallViewEnabled: Boolean
+) {
+    if (shape == "text" && pts.isNotEmpty()) {
+        val p = pts.first()
+        val looksLikeFormula = text.contains("\\") || text.contains("$") || text.contains("^") || text.contains("_")
+        if (looksLikeFormula) {
+            val cleanLatex = text.trim().removePrefix("$$").removeSuffix("$$").removePrefix("$").removeSuffix("$")
+            val node = FormulaParser.parse(cleanLatex)
+            val fontSizePx = 15.sp.toPx()
+            val measured = FormulaRenderer.measure(node, textMeasurer, fontSizePx, densityScale)
+            FormulaRenderer.draw(
+                drawScope = this,
+                node = node,
+                textMeasurer = textMeasurer,
+                x = p.x * w,
+                baselineY = p.y * h,
+                fontSizePx = fontSizePx,
+                color = color,
+                density = densityScale
+            )
+            if (measured.width < 1f) {
+                drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
+            }
+        } else {
+            drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
+        }
+        return
+    }
+    if (shape == "plot" && pts.isNotEmpty()) {
+        val p0 = pts.first()
+        val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(p0.x + 0.48f, p0.y + 0.34f)
+        val rect = Rect(
+            left = minOf(p0.x, p1.x) * w,
+            top = minOf(p0.y, p1.y) * h,
+            right = maxOf(p0.x, p1.x) * w,
+            bottom = maxOf(p0.y, p1.y) * h
+        )
+        drawFunctionPlotToCanvas(
+            drawScope = this,
+            textMeasurer = textMeasurer,
+            bounds = rect,
+            expression = text.ifBlank { "sin(x)" },
+            curveColor = color
+        )
+        return
+    }
+    if (shape == "cloze" && pts.isNotEmpty()) {
+        val p0 = pts.first()
+        val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(p0.x + 0.24f, p0.y + 0.08f)
+        val left = minOf(p0.x, p1.x) * w
+        val top = minOf(p0.y, p1.y) * h
+        val rw = (kotlin.math.abs(p1.x - p0.x) * w).coerceAtLeast(96f)
+        val rh = (kotlin.math.abs(p1.y - p0.y) * h).coerceAtLeast(36f)
+        val isRevealed = revealedItemIds[strokeId] == true
+        if (isRevealed) {
+            drawRoundRect(
+                color = Color(0x336366F1),
+                topLeft = Offset(left, top),
+                size = Size(rw, rh),
+                cornerRadius = CornerRadius(12f, 12f)
+            )
+            drawRoundRect(
+                color = IndigoBright.copy(alpha = 0.7f),
+                topLeft = Offset(left, top),
+                size = Size(rw, rh),
+                cornerRadius = CornerRadius(12f, 12f),
+                style = Stroke(width = 1.5f)
+            )
+            val revealLabel = text.ifBlank { "Tap to hide" }
+            drawContext.canvas.nativeCanvas.drawText(revealLabel, left + 10f, top + rh * 0.62f, textPaint)
+        } else {
+            drawRoundRect(
+                color = Color(0xF0151824),
+                topLeft = Offset(left, top),
+                size = Size(rw, rh),
+                cornerRadius = CornerRadius(12f, 12f)
+            )
+            drawRoundRect(
+                color = IndigoPrimary.copy(alpha = 0.85f),
+                topLeft = Offset(left, top),
+                size = Size(rw, rh),
+                cornerRadius = CornerRadius(12f, 12f),
+                style = Stroke(width = 2f)
+            )
+            val pillRes = textMeasurer.measure(
+                text = "Reveal",
+                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            )
+            drawText(
+                textLayoutResult = pillRes,
+                color = IndigoBright,
+                topLeft = Offset(
+                    left + (rw - pillRes.size.width) / 2f,
+                    top + (rh - pillRes.size.height) / 2f
+                )
+            )
+        }
+        return
+    }
+    if ((shape == "mindmap_hub" || shape == "mindmap_branch") && pts.isNotEmpty()) {
+        val p = pts.first()
+        val hidden = recallViewEnabled && shape == "mindmap_branch" && revealedItemIds[strokeId] != true
+        val display = if (hidden) "Tap to recall" else text
+        val pillRes = textMeasurer.measure(
+            text = display,
+            style = TextStyle(
+                fontSize = if (shape == "mindmap_hub") 13.sp else 11.5.sp,
+                fontWeight = if (shape == "mindmap_hub") FontWeight.Bold else FontWeight.SemiBold
+            )
+        )
+        val padX = 14f
+        val padY = 8f
+        val bx = p.x * w - padX
+        val by = p.y * h - pillRes.size.height - padY
+        val bw = pillRes.size.width + padX * 2f
+        val bh = pillRes.size.height + padY * 2f
+        drawRoundRect(
+            color = if (hidden) Color(0xEE181C28) else Color(0xCC111726),
+            topLeft = Offset(bx, by),
+            size = Size(bw, bh),
+            cornerRadius = CornerRadius(18f, 18f)
+        )
+        drawRoundRect(
+            color = if (hidden) IndigoPrimary else color,
+            topLeft = Offset(bx, by),
+            size = Size(bw, bh),
+            cornerRadius = CornerRadius(18f, 18f),
+            style = Stroke(width = if (shape == "mindmap_hub") 2.5f else 1.5f)
+        )
+        drawText(
+            textLayoutResult = pillRes,
+            color = if (hidden) IndigoBright else color,
+            topLeft = Offset(bx + padX, by + padY)
+        )
+        return
+    }
+    if (shape == "photo" && pts.isNotEmpty()) {
+        val p0 = pts.first()
+        val rx = p0.x * w
+        val ry = p0.y * h
+        val bmp = photoBitmaps[imageUri]
+        val targetW = if (pts.size >= 2) {
+            (kotlin.math.abs(pts.last().x - p0.x) * w).coerceAtLeast(80f)
+        } else {
+            (w * 0.42f).coerceIn(140f, 400f)
+        }
+        val targetH = if (pts.size >= 2) {
+            (kotlin.math.abs(pts.last().y - p0.y) * h).coerceAtLeast(60f)
+        } else if (bmp != null) {
+            val aspect = bmp.height.toFloat() / bmp.width.coerceAtLeast(1).toFloat()
+            (targetW * aspect).coerceIn(90f, 360f)
+        } else 88f
+        if (bmp != null) {
+            drawImage(
+                image = bmp,
+                dstOffset = IntOffset(rx.roundToInt(), ry.roundToInt()),
+                dstSize = IntSize(targetW.roundToInt(), targetH.roundToInt())
+            )
+            drawRect(
+                color = Color.White.copy(alpha = 0.25f),
+                topLeft = Offset(rx, ry),
+                size = Size(targetW, targetH),
+                style = Stroke(1.5f)
+            )
+        } else {
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.14f),
+                topLeft = Offset(rx, ry),
+                size = Size(targetW, targetH),
+                cornerRadius = CornerRadius(12f, 12f)
+            )
+            val label = imageUri.substringAfterLast('/').take(14).ifBlank { "Photo" }
+            drawContext.canvas.nativeCanvas.drawText("🖼 $label", rx + 10f, ry + 50f, textPaint)
+        }
+        return
+    }
+    if (pts.size == 1) {
+        val p = pts.first()
+        drawCircle(color, width * 0.55f, Offset(p.x * w, p.y * h))
+        return
+    }
+    if (pts.size > 1) {
+        val dash = if (isDashed || shape == "dashed_line") {
+            PathEffect.dashPathEffect(floatArrayOf(18f, 12f), 0f)
+        } else null
+        when (shape) {
+            "line", "dashed_line", "arrow" -> {
+                val p0 = Offset(pts.first().x * w, pts.first().y * h)
+                val p1 = Offset(pts.last().x * w, pts.last().y * h)
+                drawLine(color, p0, p1, strokeWidth = width, cap = StrokeCap.Round, pathEffect = dash)
+                if (shape == "arrow") {
+                    val dx = (p1.x - p0.x).toDouble()
+                    val dy = (p1.y - p0.y).toDouble()
+                    if (kotlin.math.hypot(dx, dy) > 4.0) {
+                        val angle = kotlin.math.atan2(dy, dx)
+                        val headLen = (width * 3.2f).coerceIn(14f, 34f)
+                        val wing = Math.toRadians(28.0)
+                        val x1 = p1.x - (headLen * kotlin.math.cos(angle - wing)).toFloat()
+                        val y1 = p1.y - (headLen * kotlin.math.sin(angle - wing)).toFloat()
+                        val x2 = p1.x - (headLen * kotlin.math.cos(angle + wing)).toFloat()
+                        val y2 = p1.y - (headLen * kotlin.math.sin(angle + wing)).toFloat()
+                        drawLine(color, p1, Offset(x1, y1), strokeWidth = width, cap = StrokeCap.Round)
+                        drawLine(color, p1, Offset(x2, y2), strokeWidth = width, cap = StrokeCap.Round)
+                    }
+                }
+            }
+            "rectangle" -> {
+                val x0 = kotlin.math.min(pts.first().x, pts.last().x) * w
+                val y0 = kotlin.math.min(pts.first().y, pts.last().y) * h
+                val rw = kotlin.math.abs(pts.last().x - pts.first().x) * w
+                val rh = kotlin.math.abs(pts.last().y - pts.first().y) * h
+                drawRect(color, Offset(x0, y0), Size(rw, rh), style = Stroke(width, join = StrokeJoin.Round))
+            }
+            "circle" -> {
+                val x0 = kotlin.math.min(pts.first().x, pts.last().x) * w
+                val y0 = kotlin.math.min(pts.first().y, pts.last().y) * h
+                val rw = kotlin.math.abs(pts.last().x - pts.first().x) * w
+                val rh = kotlin.math.abs(pts.last().y - pts.first().y) * h
+                drawOval(color, Offset(x0, y0), Size(rw, rh), style = Stroke(width))
+            }
+            "triangle" -> {
+                if (pts.size >= 3) {
+                    reusablePath.reset()
+                    reusablePath.moveTo(pts[0].x * w, pts[0].y * h)
+                    reusablePath.lineTo(pts[1].x * w, pts[1].y * h)
+                    reusablePath.lineTo(pts[2].x * w, pts[2].y * h)
+                    reusablePath.close()
+                    drawPath(reusablePath, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            }
+            else -> {
+                val isBrushStyle = penStyleId == PenStyle.BRUSH.id && dash == null
+                if (isBrushStyle && pts.size >= 2) {
+                    reusablePath.reset()
+                    reusablePath.moveTo(pts.first().x * w, pts.first().y * h)
+                    for (i in 1 until pts.lastIndex) {
+                        val cx = pts[i].x * w
+                        val cy = pts[i].y * h
+                        val midX = (cx + pts[i + 1].x * w) * 0.5f
+                        val midY = (cy + pts[i + 1].y * h) * 0.5f
+                        reusablePath.quadraticTo(cx, cy, midX, midY)
+                    }
+                    reusablePath.lineTo(pts.last().x * w, pts.last().y * h)
+                    drawPath(
+                        reusablePath,
+                        color.copy(alpha = (color.alpha * 0.24f).coerceIn(0.05f, 0.3f)),
+                        style = Stroke(width * 1.45f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+                if (pointWidths.size == pts.size && pts.size >= 2 && dash == null && penStyleId != PenStyle.BALLPOINT.id) {
+                    if (pts.size == 2) {
+                        val segW = ((pointWidths[0] + pointWidths[1]) * 0.5f).coerceAtLeast(0.8f)
+                        drawLine(
+                            color = color,
+                            start = Offset(pts[0].x * w, pts[0].y * h),
+                            end = Offset(pts[1].x * w, pts[1].y * h),
+                            strokeWidth = segW,
+                            cap = StrokeCap.Round
+                        )
+                    } else {
+                        var prevMidX = pts[0].x * w
+                        var prevMidY = pts[0].y * h
+                        for (i in 1 until pts.lastIndex) {
+                            val curX = pts[i].x * w
+                            val curY = pts[i].y * h
+                            val nextX = pts[i + 1].x * w
+                            val nextY = pts[i + 1].y * h
+                            val midX = (curX + nextX) * 0.5f
+                            val midY = (curY + nextY) * 0.5f
+                            val segW = ((pointWidths[i - 1] + pointWidths[i] * 2f + pointWidths[i + 1]) * 0.25f).coerceAtLeast(0.8f)
+                            reusablePath.reset()
+                            reusablePath.moveTo(prevMidX, prevMidY)
+                            reusablePath.quadraticTo(curX, curY, midX, midY)
+                            drawPath(
+                                reusablePath,
+                                color,
+                                style = Stroke(segW, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                            prevMidX = midX
+                            prevMidY = midY
+                        }
+                        val lastW = pointWidths.last().coerceAtLeast(0.8f)
+                        drawLine(
+                            color = color,
+                            start = Offset(prevMidX, prevMidY),
+                            end = Offset(pts.last().x * w, pts.last().y * h),
+                            strokeWidth = lastW,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                } else {
+                    reusablePath.reset()
+                    reusablePath.moveTo(pts.first().x * w, pts.first().y * h)
+                    for (i in 1 until pts.lastIndex) {
+                        val cx = pts[i].x * w
+                        val cy = pts[i].y * h
+                        val midX = (cx + pts[i + 1].x * w) * 0.5f
+                        val midY = (cy + pts[i + 1].y * h) * 0.5f
+                        reusablePath.quadraticTo(cx, cy, midX, midY)
+                    }
+                    reusablePath.lineTo(pts.last().x * w, pts.last().y * h)
+                    drawPath(reusablePath, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfiniteCanvasMinimap(
+    strokes: List<SharedStroke>,
+    zoomScale: Float,
+    panOffsetX: Float,
+    panOffsetY: Float,
+    canvasSize: IntSize,
+    onFitView: () -> Unit,
+    onResetView: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val cw = canvasSize.width.coerceAtLeast(1).toFloat()
+    val ch = canvasSize.height.coerceAtLeast(1).toFloat()
+    val z = zoomScale.coerceAtLeast(0.25f)
+    val vpLeft = 0.5f - (0.5f + panOffsetX / cw) / z
+    val vpTop = 0.5f - (0.5f + panOffsetY / ch) / z
+    val vpRight = vpLeft + (1f / z)
+    val vpBottom = vpTop + (1f / z)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xD90E1320))
+            .border(1.dp, palette.border.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Canvas(
+            modifier = Modifier
+                .size(width = 96.dp, height = 62.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF070A12))
+        ) {
+            var worldMinX = minOf(0f, vpLeft)
+            var worldMinY = minOf(0f, vpTop)
+            var worldMaxX = maxOf(1f, vpRight)
+            var worldMaxY = maxOf(1f, vpBottom)
+            for (s in strokes) {
+                val b = WhiteboardModel.computeStrokeBounds(s) ?: continue
+                if (b.minX < worldMinX) worldMinX = b.minX
+                if (b.minY < worldMinY) worldMinY = b.minY
+                if (b.maxX > worldMaxX) worldMaxX = b.maxX
+                if (b.maxY > worldMaxY) worldMaxY = b.maxY
+            }
+            val spanX = (worldMaxX - worldMinX).coerceAtLeast(0.5f)
+            val spanY = (worldMaxY - worldMinY).coerceAtLeast(0.5f)
+            fun mapX(nx: Float): Float = ((nx - worldMinX) / spanX) * size.width
+            fun mapY(ny: Float): Float = ((ny - worldMinY) / spanY) * size.height
+
+            for (s in strokes) {
+                val b = WhiteboardModel.computeStrokeBounds(s) ?: continue
+                val sx = mapX(b.minX)
+                val sy = mapY(b.minY)
+                val sw = (mapX(b.maxX) - sx).coerceAtLeast(2f)
+                val sh = (mapY(b.maxY) - sy).coerceAtLeast(2f)
+                drawRect(
+                    color = Color(s.colorArgb).copy(alpha = 0.72f),
+                    topLeft = Offset(sx, sy),
+                    size = Size(sw, sh)
+                )
+            }
+            val vx = mapX(vpLeft)
+            val vy = mapY(vpTop)
+            val vw = (mapX(vpRight) - vx).coerceAtLeast(6f)
+            val vh = (mapY(vpBottom) - vy).coerceAtLeast(6f)
+            drawRect(
+                color = palette.primaryBright.copy(alpha = 0.16f),
+                topLeft = Offset(vx, vy),
+                size = Size(vw, vh)
+            )
+            drawRect(
+                color = palette.primaryBright,
+                topLeft = Offset(vx, vy),
+                size = Size(vw, vh),
+                style = Stroke(width = 1.6f)
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(IndigoDim.copy(alpha = 0.75f))
+                    .clickable(onClick = onFitView)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = "Fit View",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = IndigoBright,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(SlateElevated)
+                    .clickable(onClick = onResetView)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = "Reset",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImmersiveFloatingPenPill(
+    activeTool: WhiteboardTool,
+    selectedColorArgb: Long,
+    strokeThickness: Float,
+    canRedo: Boolean,
+    paletteColors: List<Long>,
+    onSelectTool: (WhiteboardTool) -> Unit,
+    onSelectColor: (Long) -> Unit,
+    onCycleThickness: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onExitFullscreen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var collapsed by rememberSaveable { mutableStateOf(false) }
+    val palette = LocalLockedInPalette.current
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xEE101522))
+            .border(1.dp, palette.border.copy(alpha = 0.85f), RoundedCornerShape(50))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(SlateElevated)
+                .clickable { collapsed = !collapsed },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (collapsed) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (collapsed) "Expand pen pill" else "Collapse pen pill",
+                tint = palette.primaryBright,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        if (collapsed) {
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(Color(selectedColorArgb))
+                    .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+            )
+            Text(
+                text = activeTool.name.lowercase().replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        } else {
+            listOf(
+                WhiteboardTool.PEN to "Pen",
+                WhiteboardTool.HIGHLIGHTER to "Hi",
+                WhiteboardTool.ERASER to "Eraser",
+                WhiteboardTool.LASSO to "Lasso"
+            ).forEach { (tool, label) ->
+                val active = activeTool == tool
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (active) IndigoDim else SlateElevated)
+                        .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                        .clickable { onSelectTool(tool) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (active) IndigoBright else palette.textPrimary,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .clickable(onClick = onCycleThickness)
+                    .padding(horizontal = 7.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "${strokeThickness.roundToInt()}px",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AmberStreak,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+            paletteColors.forEach { argb ->
+                val selected = selectedColorArgb == argb
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(Color(argb))
+                        .border(
+                            if (selected) 2.dp else 1.dp,
+                            if (selected) IndigoBright else Color.White.copy(alpha = 0.35f),
+                            CircleShape
+                        )
+                        .clickable { onSelectColor(argb) }
+                )
+            }
+            IconButton(onClick = onUndo, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = palette.textPrimary, modifier = Modifier.size(15.dp))
+            }
+            IconButton(onClick = onRedo, enabled = canRedo, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (canRedo) palette.textPrimary else TextMuted, modifier = Modifier.size(15.dp))
+            }
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(CrimsonAlert.copy(alpha = 0.18f))
+                .border(1.dp, CrimsonAlert.copy(alpha = 0.55f), RoundedCornerShape(50))
+                .clickable(onClick = onExitFullscreen)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(Icons.Rounded.FullscreenExit, contentDescription = "Exit Fullscreen", tint = CrimsonAlert, modifier = Modifier.size(14.dp))
+                Text("Exit", style = MaterialTheme.typography.labelSmall, color = CrimsonAlert, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+}
+
 @Composable
 internal fun ProNotebookStudio(
     uiState: RoomsUiState,
@@ -3994,6 +4585,8 @@ internal fun ProNotebookStudio(
     onCreateCustomNotebook: (String, String, Long, NotebookCanvasFormat, WhiteboardGridMode, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateNotebookPreferences: (NotebookUserPreferences) -> Unit = {},
     onSetPinnedFormula: (String?) -> Unit = {},
+    isImmersiveFullscreen: Boolean = false,
+    onToggleImmersiveFullscreen: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -4001,7 +4594,7 @@ internal fun ProNotebookStudio(
     val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE ||
         windowWidthTier(config.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
     val isInfiniteBoard = uiState.activeDeck?.isInfiniteCanvas == true
-    val minZoom = if (isInfiniteBoard) 0.15f else 0.5f
+    val minZoom = if (isInfiniteBoard) 0.25f else 0.5f
     val maxZoom = if (isInfiniteBoard) 5.0f else 4.0f
     val viewModelStoreOwner = LocalViewModelStoreOwner.current
     val attachedVm = remember(viewModelStoreOwner) {
@@ -4095,7 +4688,17 @@ internal fun ProNotebookStudio(
     val context = LocalContext.current
     val ioScope = rememberCoroutineScope()
     val photoBitmaps = remember { mutableStateMapOf<String, ImageBitmap?>() }
-    val paletteColors = listOf(0xFFFFFFFFL, 0xFF00F5D4L, 0xFFFACC15L, 0xFF42D9E8L, 0xFFFF5C72L, 0xFF34D399L)
+    val paletteColors = if (isLightPaper) {
+        WhiteboardModel.lightPaperInkPalette
+    } else {
+        WhiteboardModel.darkPaperInkPalette
+    }
+    LaunchedEffect(isLightPaper) {
+        val calibrated = WhiteboardModel.calibrateInkColorForPaper(wbState.selectedColorArgb, isLightPaper)
+        if (calibrated != wbState.selectedColorArgb) {
+            onSelectColor(calibrated)
+        }
+    }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             ioScope.launch {
@@ -4299,7 +4902,8 @@ internal fun ProNotebookStudio(
                             canvasHeight = canvasSize.height.toFloat(),
                             zoomScale = latestZoom,
                             panOffsetX = latestPanX,
-                            panOffsetY = latestPanY
+                            panOffsetY = latestPanY,
+                            unrestricted = isInfiniteBoard
                         )
 
                         // "Hands = Scroll / Pan Only" when using a stylus: single-finger or multi-finger touch pans/zooms
@@ -4482,14 +5086,16 @@ internal fun ProNotebookStudio(
                                         canvasHeight = canvasSize.height.toFloat(),
                                         zoomScale = latestZoom,
                                         panOffsetX = latestPanX,
-                                        panOffsetY = latestPanY
+                                        panOffsetY = latestPanY,
+                                        unrestricted = isInfiniteBoard
                                     )
                                     workingGroup = WhiteboardModel.transformGroupStrokes(
                                         strokes = workingGroup,
                                         groupBounds = workingBounds,
                                         handle = groupHandle,
                                         deltaX = curNorm.x - prevNorm.x,
-                                        deltaY = curNorm.y - prevNorm.y
+                                        deltaY = curNorm.y - prevNorm.y,
+                                        unrestricted = isInfiniteBoard
                                     )
                                     workingBounds = WhiteboardModel.unionBounds(workingGroup) ?: workingBounds
                                     activeGroupPreview = workingGroup
@@ -4542,13 +5148,15 @@ internal fun ProNotebookStudio(
                                         canvasHeight = canvasSize.height.toFloat(),
                                         zoomScale = latestZoom,
                                         panOffsetX = latestPanX,
-                                        panOffsetY = latestPanY
+                                        panOffsetY = latestPanY,
+                                        unrestricted = isInfiniteBoard
                                     )
                                     workingStroke = WhiteboardModel.transformStrokeByHandle(
                                         stroke = workingStroke,
                                         handle = hitHandle,
                                         deltaX = curNorm.x - prevNorm.x,
-                                        deltaY = curNorm.y - prevNorm.y
+                                        deltaY = curNorm.y - prevNorm.y,
+                                        unrestricted = isInfiniteBoard
                                     )
                                     activeHandlePreview = workingStroke
                                     prevNorm = curNorm
@@ -4688,7 +5296,8 @@ internal fun ProNotebookStudio(
                                     canvasHeight = canvasSize.height.toFloat(),
                                     zoomScale = latestZoom,
                                     panOffsetX = latestPanX,
-                                    panOffsetY = latestPanY
+                                    panOffsetY = latestPanY,
+                                    unrestricted = isInfiniteBoard
                                 )
                                 if (isErasingGesture) {
                                     eraserCursorNorm = pt
@@ -4827,400 +5436,138 @@ internal fun ProNotebookStudio(
                     }
                 }
         ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = wbState.zoomScale
-                        scaleY = wbState.zoomScale
-                        translationX = wbState.panOffsetX
-                        translationY = wbState.panOffsetY
-                    }
+            val layoutDirection = LocalLayoutDirection.current
+            val committedDrawScope = remember { CanvasDrawScope() }
+            var committedLayerBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+            val revealSnapshot = revealedItemIds.toMap()
+            val activeCrossFade = uiState.inkCrossFade
+            val crossFadeFraction = inkCrossFadeProgress.value
+            val loadedPhotoCount = photoBitmaps.size
+
+            val bakedCommittedBitmap = remember(
+                canvasSize,
+                wbState.personalStrokes,
+                wbState.zoomScale,
+                wbState.panOffsetX,
+                wbState.panOffsetY,
+                wbState.gridMode,
+                paperBgColor,
+                activeHandlePreview,
+                activeGroupPreview,
+                revealSnapshot,
+                recallViewEnabled,
+                activeCrossFade,
+                crossFadeFraction,
+                loadedPhotoCount
             ) {
+                val cwInt = canvasSize.width
+                val chInt = canvasSize.height
+                if (cwInt <= 1 || chInt <= 1) return@remember null
+                val targetBmp = committedLayerBitmap?.takeIf { it.width == cwInt && it.height == chInt }
+                    ?: ImageBitmap(cwInt, chInt).also { committedLayerBitmap = it }
+                targetBmp.asAndroidBitmap().eraseColor(android.graphics.Color.TRANSPARENT)
+                val w = cwInt.toFloat()
+                val h = chInt.toFloat()
+                val z = wbState.zoomScale.coerceAtLeast(0.25f)
+                val vpLeft = 0.5f - (0.5f + wbState.panOffsetX / w) / z
+                val vpTop = 0.5f - (0.5f + wbState.panOffsetY / h) / z
+                val vpRight = vpLeft + (1f / z)
+                val vpBottom = vpTop + (1f / z)
+                val groupPreviewById = activeGroupPreview?.associateBy { it.id }.orEmpty()
+
+                committedDrawScope.draw(
+                    density = density,
+                    layoutDirection = layoutDirection,
+                    canvas = androidx.compose.ui.graphics.Canvas(targetBmp),
+                    size = Size(w, h)
+                ) {
+                    withTransform({
+                        translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
+                        scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
+                    }) {
+                        drawNotebookGrid(
+                            gridMode = wbState.gridMode,
+                            paperColor = paperBgColor,
+                            zoomScale = wbState.zoomScale,
+                            minZoom = minZoom,
+                            maxZoom = maxZoom
+                        )
+                        for (stroke in wbState.personalStrokes) {
+                            val effective = groupPreviewById[stroke.id]
+                                ?: if (activeHandlePreview?.id == stroke.id) activeHandlePreview!! else stroke
+                            if (isInfiniteBoard && !WhiteboardModel.isStrokeVisibleInViewport(effective, vpLeft, vpTop, vpRight, vpBottom)) {
+                                continue
+                            }
+                            val base = if (effective.isEraser) paperBgColor else Color(effective.colorArgb)
+                            val fadeInMult = if (activeCrossFade?.createdTextId == effective.id) crossFadeFraction else 1f
+                            val color = base.copy(alpha = (effective.alpha.coerceIn(0.1f, 1f) * fadeInMult).coerceIn(0.02f, 1f))
+                            renderStudioStroke(
+                                strokeId = effective.id,
+                                pts = effective.points,
+                                color = color,
+                                width = effective.thickness,
+                                shape = effective.shape,
+                                isDashed = effective.isDashed,
+                                text = effective.text,
+                                imageUri = effective.imageUri,
+                                pointWidths = effective.pointWidths,
+                                penStyleId = effective.penStyle,
+                                w = w,
+                                h = h,
+                                textMeasurer = textMeasurer,
+                                textPaint = textPaint,
+                                reusablePath = reusablePath,
+                                densityScale = density.density,
+                                photoBitmaps = photoBitmaps,
+                                revealedItemIds = revealSnapshot,
+                                recallViewEnabled = recallViewEnabled
+                            )
+                        }
+                        if (activeCrossFade != null && crossFadeFraction < 0.99f) {
+                            val fadeOutAlpha = (1f - crossFadeFraction).coerceIn(0f, 1f)
+                            for (ghost in activeCrossFade.fadedOutStrokes) {
+                                renderStudioStroke(
+                                    strokeId = ghost.id,
+                                    pts = ghost.points,
+                                    color = Color(ghost.colorArgb).copy(alpha = (ghost.alpha * fadeOutAlpha).coerceIn(0f, 1f)),
+                                    width = ghost.thickness,
+                                    shape = ghost.shape,
+                                    isDashed = ghost.isDashed,
+                                    text = ghost.text,
+                                    imageUri = ghost.imageUri,
+                                    pointWidths = ghost.pointWidths,
+                                    penStyleId = ghost.penStyle,
+                                    w = w,
+                                    h = h,
+                                    textMeasurer = textMeasurer,
+                                    textPaint = textPaint,
+                                    reusablePath = reusablePath,
+                                    densityScale = density.density,
+                                    photoBitmaps = photoBitmaps,
+                                    revealedItemIds = revealSnapshot,
+                                    recallViewEnabled = recallViewEnabled
+                                )
+                            }
+                        }
+                    }
+                }
+                targetBmp
+            }
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
 
-                drawNotebookGrid(
-                    gridMode = wbState.gridMode,
-                    paperColor = paperBgColor,
-                    zoomScale = wbState.zoomScale,
-                    minZoom = minZoom,
-                    maxZoom = maxZoom
-                )
-
-                fun renderStudioStroke(
-                    strokeId: String,
-                    pts: List<NormalizedPoint>,
-                    color: Color,
-                    width: Float,
-                    shape: String,
-                    isDashed: Boolean,
-                    text: String,
-                    imageUri: String,
-                    pointWidths: List<Float> = emptyList(),
-                    penStyleId: String = "fountain"
-                ) {
-                    if (shape == "text" && pts.isNotEmpty()) {
-                        val p = pts.first()
-                        val looksLikeFormula = text.contains("\\") || text.contains("$") || text.contains("^") || text.contains("_")
-                        if (looksLikeFormula) {
-                            val cleanLatex = text.trim().removePrefix("$$").removeSuffix("$$").removePrefix("$").removeSuffix("$")
-                            val node = FormulaParser.parse(cleanLatex)
-                            val fontSizePx = 15.sp.toPx()
-                            val measured = FormulaRenderer.measure(node, textMeasurer, fontSizePx, density.density)
-                            FormulaRenderer.draw(
-                                drawScope = this,
-                                node = node,
-                                textMeasurer = textMeasurer,
-                                x = p.x * w,
-                                baselineY = p.y * h,
-                                fontSizePx = fontSizePx,
-                                color = color,
-                                density = density.density
-                            )
-                            if (measured.width < 1f) {
-                                drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
-                            }
-                        } else {
-                            drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
-                        }
-                        return
-                    }
-                    if (shape == "plot" && pts.isNotEmpty()) {
-                        val p0 = pts.first()
-                        val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(
-                            (p0.x + 0.48f).coerceAtMost(0.96f),
-                            (p0.y + 0.34f).coerceAtMost(0.94f)
-                        )
-                        val rect = Rect(
-                            left = minOf(p0.x, p1.x) * w,
-                            top = minOf(p0.y, p1.y) * h,
-                            right = maxOf(p0.x, p1.x) * w,
-                            bottom = maxOf(p0.y, p1.y) * h
-                        )
-                        drawFunctionPlotToCanvas(
-                            drawScope = this,
-                            textMeasurer = textMeasurer,
-                            bounds = rect,
-                            expression = text.ifBlank { "sin(x)" },
-                            curveColor = color
-                        )
-                        return
-                    }
-                    if (shape == "cloze" && pts.isNotEmpty()) {
-                        val p0 = pts.first()
-                        val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(
-                            (p0.x + 0.24f).coerceAtMost(0.96f),
-                            (p0.y + 0.08f).coerceAtMost(0.94f)
-                        )
-                        val left = minOf(p0.x, p1.x) * w
-                        val top = minOf(p0.y, p1.y) * h
-                        val rw = (kotlin.math.abs(p1.x - p0.x) * w).coerceAtLeast(96f)
-                        val rh = (kotlin.math.abs(p1.y - p0.y) * h).coerceAtLeast(36f)
-                        val isRevealed = revealedItemIds[strokeId] == true
-                        if (isRevealed) {
-                            drawRoundRect(
-                                color = Color(0x336366F1),
-                                topLeft = Offset(left, top),
-                                size = Size(rw, rh),
-                                cornerRadius = CornerRadius(12f, 12f)
-                            )
-                            drawRoundRect(
-                                color = IndigoBright.copy(alpha = 0.7f),
-                                topLeft = Offset(left, top),
-                                size = Size(rw, rh),
-                                cornerRadius = CornerRadius(12f, 12f),
-                                style = Stroke(width = 1.5f)
-                            )
-                            val revealLabel = text.ifBlank { "Tap to hide" }
-                            drawContext.canvas.nativeCanvas.drawText(revealLabel, left + 10f, top + rh * 0.62f, textPaint)
-                        } else {
-                            drawRoundRect(
-                                color = Color(0xF0151824),
-                                topLeft = Offset(left, top),
-                                size = Size(rw, rh),
-                                cornerRadius = CornerRadius(12f, 12f)
-                            )
-                            drawRoundRect(
-                                color = IndigoPrimary.copy(alpha = 0.85f),
-                                topLeft = Offset(left, top),
-                                size = Size(rw, rh),
-                                cornerRadius = CornerRadius(12f, 12f),
-                                style = Stroke(width = 2f)
-                            )
-                            val pillRes = textMeasurer.measure(
-                                text = "Reveal",
-                                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            )
-                            drawText(
-                                textLayoutResult = pillRes,
-                                color = IndigoBright,
-                                topLeft = Offset(
-                                    left + (rw - pillRes.size.width) / 2f,
-                                    top + (rh - pillRes.size.height) / 2f
-                                )
-                            )
-                        }
-                        return
-                    }
-                    if ((shape == "mindmap_hub" || shape == "mindmap_branch") && pts.isNotEmpty()) {
-                        val p = pts.first()
-                        val hidden = recallViewEnabled && shape == "mindmap_branch" && revealedItemIds[strokeId] != true
-                        val display = if (hidden) "Tap to recall" else text
-                        val pillRes = textMeasurer.measure(
-                            text = display,
-                            style = TextStyle(
-                                fontSize = if (shape == "mindmap_hub") 13.sp else 11.5.sp,
-                                fontWeight = if (shape == "mindmap_hub") FontWeight.Bold else FontWeight.SemiBold
-                            )
-                        )
-                        val padX = 14f
-                        val padY = 8f
-                        val bx = p.x * w - padX
-                        val by = p.y * h - pillRes.size.height - padY
-                        val bw = pillRes.size.width + padX * 2f
-                        val bh = pillRes.size.height + padY * 2f
-                        drawRoundRect(
-                            color = if (hidden) Color(0xEE181C28) else Color(0xCC111726),
-                            topLeft = Offset(bx, by),
-                            size = Size(bw, bh),
-                            cornerRadius = CornerRadius(18f, 18f)
-                        )
-                        drawRoundRect(
-                            color = if (hidden) IndigoPrimary else color,
-                            topLeft = Offset(bx, by),
-                            size = Size(bw, bh),
-                            cornerRadius = CornerRadius(18f, 18f),
-                            style = Stroke(width = if (shape == "mindmap_hub") 2.5f else 1.5f)
-                        )
-                        drawText(
-                            textLayoutResult = pillRes,
-                            color = if (hidden) IndigoBright else color,
-                            topLeft = Offset(bx + padX, by + padY)
-                        )
-                        return
-                    }
-                    if (shape == "photo" && pts.isNotEmpty()) {
-                        val p0 = pts.first()
-                        val rx = p0.x * w
-                        val ry = p0.y * h
-                        val bmp = photoBitmaps[imageUri]
-                        val targetW = if (pts.size >= 2) {
-                            (kotlin.math.abs(pts.last().x - p0.x) * w).coerceAtLeast(80f)
-                        } else {
-                            (w * 0.42f).coerceIn(140f, 400f)
-                        }
-                        val targetH = if (pts.size >= 2) {
-                            (kotlin.math.abs(pts.last().y - p0.y) * h).coerceAtLeast(60f)
-                        } else if (bmp != null) {
-                            val aspect = bmp.height.toFloat() / bmp.width.coerceAtLeast(1).toFloat()
-                            (targetW * aspect).coerceIn(90f, 360f)
-                        } else 88f
-                        if (bmp != null) {
-                            drawImage(
-                                image = bmp,
-                                dstOffset = IntOffset(rx.roundToInt(), ry.roundToInt()),
-                                dstSize = IntSize(targetW.roundToInt(), targetH.roundToInt())
-                            )
-                            drawRect(
-                                color = Color.White.copy(alpha = 0.25f),
-                                topLeft = Offset(rx, ry),
-                                size = androidx.compose.ui.geometry.Size(targetW, targetH),
-                                style = Stroke(1.5f)
-                            )
-                        } else {
-                            drawRoundRect(
-                                color = Color.White.copy(alpha = 0.14f),
-                                topLeft = Offset(rx, ry),
-                                size = androidx.compose.ui.geometry.Size(targetW, targetH),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f)
-                            )
-                            val label = imageUri.substringAfterLast('/').take(14).ifBlank { "Photo" }
-                            drawContext.canvas.nativeCanvas.drawText("🖼 $label", rx + 10f, ry + 50f, textPaint)
-                        }
-                        return
-                    }
-                    if (pts.size == 1) {
-                        val p = pts.first()
-                        drawCircle(color, width * 0.55f, Offset(p.x * w, p.y * h))
-                        return
-                    }
-                    if (pts.size > 1) {
-                        val dash = if (isDashed || shape == "dashed_line") {
-                            PathEffect.dashPathEffect(floatArrayOf(18f, 12f), 0f)
-                        } else null
-                        when (shape) {
-                            "line", "dashed_line", "arrow" -> {
-                                val p0 = Offset(pts.first().x * w, pts.first().y * h)
-                                val p1 = Offset(pts.last().x * w, pts.last().y * h)
-                                drawLine(color, p0, p1, strokeWidth = width, cap = StrokeCap.Round, pathEffect = dash)
-                                if (shape == "arrow") {
-                                    val dx = (p1.x - p0.x).toDouble()
-                                    val dy = (p1.y - p0.y).toDouble()
-                                    if (kotlin.math.hypot(dx, dy) > 4.0) {
-                                        val angle = kotlin.math.atan2(dy, dx)
-                                        val headLen = (width * 3.2f).coerceIn(14f, 34f)
-                                        val wing = Math.toRadians(28.0)
-                                        val x1 = p1.x - (headLen * kotlin.math.cos(angle - wing)).toFloat()
-                                        val y1 = p1.y - (headLen * kotlin.math.sin(angle - wing)).toFloat()
-                                        val x2 = p1.x - (headLen * kotlin.math.cos(angle + wing)).toFloat()
-                                        val y2 = p1.y - (headLen * kotlin.math.sin(angle + wing)).toFloat()
-                                        drawLine(color, p1, Offset(x1, y1), strokeWidth = width, cap = StrokeCap.Round)
-                                        drawLine(color, p1, Offset(x2, y2), strokeWidth = width, cap = StrokeCap.Round)
-                                    }
-                                }
-                            }
-                            "rectangle" -> {
-                                val x0 = kotlin.math.min(pts.first().x, pts.last().x) * w
-                                val y0 = kotlin.math.min(pts.first().y, pts.last().y) * h
-                                val rw = kotlin.math.abs(pts.last().x - pts.first().x) * w
-                                val rh = kotlin.math.abs(pts.last().y - pts.first().y) * h
-                                drawRect(color, Offset(x0, y0), androidx.compose.ui.geometry.Size(rw, rh), style = Stroke(width, join = StrokeJoin.Round))
-                            }
-                            "circle" -> {
-                                val x0 = kotlin.math.min(pts.first().x, pts.last().x) * w
-                                val y0 = kotlin.math.min(pts.first().y, pts.last().y) * h
-                                val rw = kotlin.math.abs(pts.last().x - pts.first().x) * w
-                                val rh = kotlin.math.abs(pts.last().y - pts.first().y) * h
-                                drawOval(color, Offset(x0, y0), androidx.compose.ui.geometry.Size(rw, rh), style = Stroke(width))
-                            }
-                            "triangle" -> {
-                                if (pts.size >= 3) {
-                                    reusablePath.reset()
-                                    reusablePath.moveTo(pts[0].x * w, pts[0].y * h)
-                                    reusablePath.lineTo(pts[1].x * w, pts[1].y * h)
-                                    reusablePath.lineTo(pts[2].x * w, pts[2].y * h)
-                                    reusablePath.close()
-                                    drawPath(reusablePath, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                                }
-                            }
-                            else -> {
-                                val isBrushStyle = penStyleId == PenStyle.BRUSH.id && dash == null
-                                if (isBrushStyle && pts.size >= 2) {
-                                    reusablePath.reset()
-                                    reusablePath.moveTo(pts.first().x * w, pts.first().y * h)
-                                    for (i in 1 until pts.lastIndex) {
-                                        val cx = pts[i].x * w
-                                        val cy = pts[i].y * h
-                                        val midX = (cx + pts[i + 1].x * w) * 0.5f
-                                        val midY = (cy + pts[i + 1].y * h) * 0.5f
-                                        reusablePath.quadraticTo(cx, cy, midX, midY)
-                                    }
-                                    reusablePath.lineTo(pts.last().x * w, pts.last().y * h)
-                                    drawPath(
-                                        reusablePath,
-                                        color.copy(alpha = (color.alpha * 0.24f).coerceIn(0.05f, 0.3f)),
-                                        style = Stroke(width * 1.45f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                                    )
-                                }
-                                if (pointWidths.size == pts.size && pts.size >= 2 && dash == null && penStyleId != PenStyle.BALLPOINT.id) {
-                                    if (pts.size == 2) {
-                                        val segW = ((pointWidths[0] + pointWidths[1]) * 0.5f).coerceAtLeast(0.8f)
-                                        drawLine(
-                                            color = color,
-                                            start = Offset(pts[0].x * w, pts[0].y * h),
-                                            end = Offset(pts[1].x * w, pts[1].y * h),
-                                            strokeWidth = segW,
-                                            cap = StrokeCap.Round
-                                        )
-                                    } else {
-                                        var prevMidX = pts[0].x * w
-                                        var prevMidY = pts[0].y * h
-                                        for (i in 1 until pts.lastIndex) {
-                                            val curX = pts[i].x * w
-                                            val curY = pts[i].y * h
-                                            val nextX = pts[i + 1].x * w
-                                            val nextY = pts[i + 1].y * h
-                                            val midX = (curX + nextX) * 0.5f
-                                            val midY = (curY + nextY) * 0.5f
-                                            val segW = ((pointWidths[i - 1] + pointWidths[i] * 2f + pointWidths[i + 1]) * 0.25f).coerceAtLeast(0.8f)
-                                            reusablePath.reset()
-                                            reusablePath.moveTo(prevMidX, prevMidY)
-                                            reusablePath.quadraticTo(curX, curY, midX, midY)
-                                            drawPath(
-                                                reusablePath,
-                                                color,
-                                                style = Stroke(segW, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                                            )
-                                            prevMidX = midX
-                                            prevMidY = midY
-                                        }
-                                        val lastW = pointWidths.last().coerceAtLeast(0.8f)
-                                        drawLine(
-                                            color = color,
-                                            start = Offset(prevMidX, prevMidY),
-                                            end = Offset(pts.last().x * w, pts.last().y * h),
-                                            strokeWidth = lastW,
-                                            cap = StrokeCap.Round
-                                        )
-                                    }
-                                } else {
-                                    reusablePath.reset()
-                                    reusablePath.moveTo(pts.first().x * w, pts.first().y * h)
-                                    for (i in 1 until pts.lastIndex) {
-                                        val cx = pts[i].x * w
-                                        val cy = pts[i].y * h
-                                        val midX = (cx + pts[i + 1].x * w) * 0.5f
-                                        val midY = (cy + pts[i + 1].y * h) * 0.5f
-                                        reusablePath.quadraticTo(cx, cy, midX, midY)
-                                    }
-                                    reusablePath.lineTo(pts.last().x * w, pts.last().y * h)
-                                    drawPath(reusablePath, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
-                                }
-                            }
-                        }
-                    }
+                // Layer 1: Baked committed strokes + grid (1:1 screen pixel blit)
+                if (bakedCommittedBitmap != null) {
+                    drawImage(bakedCommittedBitmap)
                 }
 
-                val groupPreviewById = activeGroupPreview?.associateBy { it.id }.orEmpty()
-                val cw = w.coerceAtLeast(1f)
-                val ch = h.coerceAtLeast(1f)
-                val z = wbState.zoomScale.coerceAtLeast(0.15f)
-                val vpLeft = (-wbState.panOffsetX / cw) / z
-                val vpTop = (-wbState.panOffsetY / ch) / z
-                val vpRight = vpLeft + (1f / z)
-                val vpBottom = vpTop + (1f / z)
-                val activeCrossFade = uiState.inkCrossFade
-                val crossFadeFraction = inkCrossFadeProgress.value
-                for (stroke in wbState.personalStrokes) {
-                    val effective = groupPreviewById[stroke.id]
-                        ?: if (activeHandlePreview?.id == stroke.id) activeHandlePreview!! else stroke
-                    if (isInfiniteBoard && !WhiteboardModel.isStrokeVisibleInViewport(effective, vpLeft, vpTop, vpRight, vpBottom)) {
-                        continue
-                    }
-                    val base = if (effective.isEraser) paperBgColor else Color(effective.colorArgb)
-                    val fadeInMult = if (activeCrossFade?.createdTextId == effective.id) crossFadeFraction else 1f
-                    val color = base.copy(alpha = (effective.alpha.coerceIn(0.1f, 1f) * fadeInMult).coerceIn(0.02f, 1f))
-                    renderStudioStroke(
-                        strokeId = effective.id,
-                        pts = effective.points,
-                        color = color,
-                        width = effective.thickness,
-                        shape = effective.shape,
-                        isDashed = effective.isDashed,
-                        text = effective.text,
-                        imageUri = effective.imageUri,
-                        pointWidths = effective.pointWidths,
-                        penStyleId = effective.penStyle
-                    )
-                }
-                if (activeCrossFade != null && crossFadeFraction < 0.99f) {
-                    val fadeOutAlpha = (1f - crossFadeFraction).coerceIn(0f, 1f)
-                    for (ghost in activeCrossFade.fadedOutStrokes) {
-                        renderStudioStroke(
-                            strokeId = ghost.id,
-                            pts = ghost.points,
-                            color = Color(ghost.colorArgb).copy(alpha = (ghost.alpha * fadeOutAlpha).coerceIn(0f, 1f)),
-                            width = ghost.thickness,
-                            shape = ghost.shape,
-                            isDashed = ghost.isDashed,
-                            text = ghost.text,
-                            imageUri = ghost.imageUri,
-                            pointWidths = ghost.pointWidths,
-                            penStyleId = ghost.penStyle
-                        )
-                    }
-                }
+                // Layer 2: Live active stroke, eraser cursor, lasso, handles & viewfinder
+                withTransform({
+                    translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
+                    scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
+                }) {
                 eraserCursorNorm?.let { ep ->
                     val rPx = ((0.014f + wbState.strokeThickness * 0.0022f) * minOf(w, h)).coerceIn(10f, 48f)
                     drawCircle(
@@ -5247,7 +5594,18 @@ internal fun ProNotebookStudio(
                         shape = activeHoldSnap.first,
                         isDashed = false,
                         text = "",
-                        imageUri = ""
+                        imageUri = "",
+                        pointWidths = emptyList(),
+                        penStyleId = wbState.penStyle.id,
+                        w = w,
+                        h = h,
+                        textMeasurer = textMeasurer,
+                        textPaint = textPaint,
+                        reusablePath = reusablePath,
+                        densityScale = density.density,
+                        photoBitmaps = photoBitmaps,
+                        revealedItemIds = revealSnapshot,
+                        recallViewEnabled = recallViewEnabled
                     )
                 } else if (activePoints.isNotEmpty()) {
                     if (wbState.tool == WhiteboardTool.LASSO) {
@@ -5292,7 +5650,16 @@ internal fun ProNotebookStudio(
                             text = "",
                             imageUri = "",
                             pointWidths = if (wbState.tool == WhiteboardTool.PEN) activePointWidths.toList() else emptyList(),
-                            penStyleId = wbState.penStyle.id
+                            penStyleId = wbState.penStyle.id,
+                            w = w,
+                            h = h,
+                            textMeasurer = textMeasurer,
+                            textPaint = textPaint,
+                            reusablePath = reusablePath,
+                            densityScale = density.density,
+                            photoBitmaps = photoBitmaps,
+                            revealedItemIds = revealSnapshot,
+                            recallViewEnabled = recallViewEnabled
                         )
                     }
                 }
@@ -5367,6 +5734,50 @@ internal fun ProNotebookStudio(
                     drawCircle(Color(pulse.colorArgb).copy(alpha = 0.25f), 22f, Offset(pulse.x * w, pulse.y * h))
                     drawCircle(Color(pulse.colorArgb), 8f, Offset(pulse.x * w, pulse.y * h))
                 }
+                } // end withTransform Layer 2
+            }
+
+            if (isInfiniteBoard) {
+                InfiniteCanvasMinimap(
+                    strokes = wbState.personalStrokes,
+                    zoomScale = wbState.zoomScale,
+                    panOffsetX = wbState.panOffsetX,
+                    panOffsetY = wbState.panOffsetY,
+                    canvasSize = canvasSize,
+                    onFitView = {
+                        val (fitZ, fitPx, fitPy) = WhiteboardModel.fitViewToStrokes(
+                            strokes = wbState.personalStrokes,
+                            canvasWidth = canvasSize.width.toFloat(),
+                            canvasHeight = canvasSize.height.toFloat(),
+                            minZoom = minZoom,
+                            maxZoom = maxZoom
+                        )
+                        onZoomPan(fitZ, fitPx, fitPy)
+                    },
+                    onResetView = onResetZoom,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 10.dp, bottom = if (isImmersiveFullscreen) 64.dp else 10.dp)
+                )
+            }
+
+            if (isImmersiveFullscreen) {
+                ImmersiveFloatingPenPill(
+                    activeTool = wbState.tool,
+                    selectedColorArgb = wbState.selectedColorArgb,
+                    strokeThickness = wbState.strokeThickness,
+                    canRedo = wbState.canRedo,
+                    paletteColors = (paletteColors + wbState.customColorSwatches).distinct(),
+                    onSelectTool = onSelectTool,
+                    onSelectColor = onSelectColor,
+                    onCycleThickness = onCycleThickness,
+                    onUndo = onUndo,
+                    onRedo = onRedo,
+                    onExitFullscreen = { onToggleImmersiveFullscreen(false) },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                )
             }
 
             // 2x Lecture Companion Quick-Capture Pill (opens Formula / Questions / Key Ideas drawers)
@@ -6481,7 +6892,11 @@ internal fun ProNotebookStudio(
             }
 
             NotesShelfLevel.CANVAS -> {
-                if (isLandscape) {
+                if (isImmersiveFullscreen) {
+                    Box(modifier = Modifier.fillMaxSize().background(paperBgColor)) {
+                        canvasComposable(Modifier.fillMaxSize())
+                    }
+                } else if (isLandscape) {
                     // Landscape Studio Mode: Slim single-row top bar + Left-edge vertical Primary Ink & Color Rail + Full-height Canvas
                     Column(
                         modifier = Modifier
@@ -6562,6 +6977,12 @@ internal fun ProNotebookStudio(
                                         .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text("Zoom ${String.format(Locale.US, "%.1f×", zoomDockScale)}", style = MaterialTheme.typography.labelSmall, color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright)
+                                }
+                                IconButton(
+                                    onClick = { onToggleImmersiveFullscreen(true) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Fullscreen, contentDescription = "Immersive Fullscreen", tint = palette.primaryBright, modifier = Modifier.size(18.dp))
                                 }
                                 Box {
                                     IconButton(onClick = { landscapeToolsMenuExpanded = true }, modifier = Modifier.size(28.dp)) {
@@ -6866,6 +7287,12 @@ internal fun ProNotebookStudio(
                             maxLines = 1,
                             softWrap = false
                         )
+                    }
+                    IconButton(
+                        onClick = { onToggleImmersiveFullscreen(true) },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(Icons.Rounded.Fullscreen, contentDescription = "Immersive Fullscreen", tint = palette.primaryBright, modifier = Modifier.size(18.dp))
                     }
                     Box {
                         IconButton(onClick = { toolsMenuExpanded = true }, modifier = Modifier.size(28.dp)) {

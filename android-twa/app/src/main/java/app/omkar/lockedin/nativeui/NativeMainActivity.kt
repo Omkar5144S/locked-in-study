@@ -18,6 +18,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -188,6 +190,28 @@ class NativeMainActivity : ComponentActivity() {
                 var availableVersionLabel by remember { mutableStateOf<String?>(null) }
                 var activeRevisionDeck by remember { mutableStateOf<RevisionDeck?>(null) }
                 var showCbtSimulator by remember { mutableStateOf(false) }
+                var isNotesImmersive by rememberSaveable { mutableStateOf(false) }
+
+                LaunchedEffect(currentDestination) {
+                    if (currentDestination != LockedInDestination.Notes && isNotesImmersive) {
+                        isNotesImmersive = false
+                    }
+                }
+
+                LaunchedEffect(isNotesImmersive) {
+                    val controller = WindowInsetsControllerCompat(window, window.decorView)
+                    if (isNotesImmersive) {
+                        controller.systemBarsBehavior =
+                            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        controller.hide(WindowInsetsCompat.Type.systemBars())
+                    } else {
+                        controller.show(WindowInsetsCompat.Type.systemBars())
+                    }
+                }
+
+                BackHandler(enabled = isNotesImmersive) {
+                    isNotesImmersive = false
+                }
 
                 val openProfileAction = {
                     profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
@@ -249,7 +273,7 @@ class NativeMainActivity : ComponentActivity() {
                     Scaffold(
                         containerColor = Color.Transparent,
                         topBar = {
-                            if (!isLandscape) {
+                            if (!isLandscape && !isNotesImmersive) {
                                 LockedInTopBar(
                                     initials = uiState.studentInitials,
                                     streakDays = uiState.streakDays,
@@ -266,7 +290,7 @@ class NativeMainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar = {
-                            if (!isLandscape) {
+                            if (!isLandscape && !isNotesImmersive) {
                                 LockedInNavBar(
                                     currentRoute = currentRoute,
                                     onNavigate = { dest ->
@@ -501,6 +525,8 @@ class NativeMainActivity : ComponentActivity() {
                                     uiState = notesRoomsState,
                                     wbState = notesWbState,
                                     showCloseButton = false,
+                                    isImmersiveFullscreen = isNotesImmersive,
+                                    onToggleImmersiveFullscreen = { isNotesImmersive = it },
                                     onSelectFolder = roomsViewModel::selectNoteFolder,
                                     onCreateFolder = roomsViewModel::createNoteFolder,
                                     onPrevPage = roomsViewModel::prevNotePage,
@@ -587,22 +613,24 @@ class NativeMainActivity : ComponentActivity() {
                         }
                         if (isLandscape) {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                LockedInLandscapeRail(
-                                    initials = uiState.studentInitials,
-                                    streakDays = uiState.streakDays,
-                                    coins = economyState.coins,
-                                    currentRoute = currentRoute,
-                                    isSoundscapePlaying = soundscapeState.isPlaying,
-                                    onNavigate = { dest -> currentDestination = dest },
-                                    onAvatarClick = openProfileAction,
-                                    onCoinsClick = { showStoreSheet = true },
-                                    onSoundscapesClick = { showSoundscapesSheet = true },
-                                    onSettingsClick = { showSettings = true }
-                                )
+                                if (!isNotesImmersive) {
+                                    LockedInLandscapeRail(
+                                        initials = uiState.studentInitials,
+                                        streakDays = uiState.streakDays,
+                                        coins = economyState.coins,
+                                        currentRoute = currentRoute,
+                                        isSoundscapePlaying = soundscapeState.isPlaying,
+                                        onNavigate = { dest -> currentDestination = dest },
+                                        onAvatarClick = openProfileAction,
+                                        onCoinsClick = { showStoreSheet = true },
+                                        onSoundscapesClick = { showSoundscapesSheet = true },
+                                        onSettingsClick = { showSettings = true }
+                                    )
+                                }
                                 contentPane(Modifier.weight(1f).fillMaxHeight())
                             }
                         } else {
-                            contentPane(Modifier.padding(innerPadding))
+                            contentPane(if (isNotesImmersive) Modifier.fillMaxSize() else Modifier.padding(innerPadding))
                         }
                     }
 
@@ -617,7 +645,10 @@ class NativeMainActivity : ComponentActivity() {
                         ArlunaCanvasPet(
                             isFocusing = uiState.isRunning,
                             petId = economyState.activePet,
-                            petMood = economyState.petMood
+                            petMood = economyState.petMood,
+                            petLevel = economyState.petLevel,
+                            petDisplayName = economyState.effectivePetName,
+                            isStandby = uiState.isPhoneDownActive
                         )
                     }
 
