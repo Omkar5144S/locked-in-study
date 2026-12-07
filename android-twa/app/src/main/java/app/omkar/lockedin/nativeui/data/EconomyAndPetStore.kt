@@ -116,6 +116,137 @@ data class EconomyState(
         get() = petLevel >= PetEvolutionTier.CELESTIAL.minLevel
 }
 
+/**
+ * Atomic, observable balance owner. Every economy mutation goes through this single ledger so the
+ * header pill, store sheet, pet card and JSON backup all read the same [StateFlow] snapshot.
+ *
+ * Persistence is synchronous: [onPersist] runs inside the same lock right after the value is
+ * published, before the award/purchase call returns, so coins cannot be lost if the process is
+ * killed immediately afterwards.
+ */
+class EconomyLedger(
+    initialState: EconomyState,
+    private val onPersist: (EconomyState) -> Unit = {}
+) {
+    private val lock = Any()
+    private val _state = MutableStateFlow(initialState)
+    val state: StateFlow<EconomyState> = _state.asStateFlow()
+
+    val value: EconomyState
+        get() = _state.value
+
+    /** Replace the ledger contents during cold start/import without re-persisting stale data. */
+    fun replace(initialState: EconomyState) {
+        synchronized(lock) {
+            _state.value = initialState
+        }
+    }
+
+    fun update(transform: (EconomyState) -> EconomyState): EconomyState =
+        updateWithResult { current ->
+            val next = transform(current)
+            next to next
+        }
+
+    fun <R> updateWithResult(transform: (EconomyState) -> Pair<EconomyState, R>): R =
+        synchronized(lock) {
+            val (next, result) = transform(_state.value)
+            if (next != _state.value) {
+                _state.value = next
+                onPersist(next)
+            }
+            result
+        }
+}
+
+data class FocusCoinAward(
+    val coins: Int,
+    val totalXp: Int,
+    val petXp: Int
+) {
+    companion object {
+        val NONE = FocusCoinAward(coins = 0, totalXp = 0, petXp = 0)
+    }
+}
+
+/**
+ * Pure economy rules shared by the runtime store, focus-session awards and unit tests.
+ */
+object EconomyLogic {
+    const val MIN_PARTIAL_SESSION_MINUTES = 5
+    const val COMPLETION_BONUS_COINS = 10
+    const val COMPLETION_BONUS_XP = 20
+    const val COMPLETION_BONUS_PET_XP = 10
+
+    fun focusCoinAward(focusMinutes: Int, streakDays: Int): FocusCoinAward {
+        if (focusMinutes <= 0) return FocusCoinAward.NONE
+        val multiplier = 1.0 + (streakDays.coerceIn(0, 10) * 0.05)
+        val coins = Math.round(focusMinutes * multiplier).toInt().coerceAtLeast(focusMinutes)
+        return FocusCoinAward(
+            coins = coins,
+            totalXp = focusMinutes * 2,
+            petXp = focusMinutes
+        )
+    }
+
+    fun applyFocusAward(state: EconomyState, award: FocusCoinAward): EconomyState =
+        if (award.coins <= 0 && award.totalXp <= 0 && award.petXp <= 0) {
+            state
+        } else {
+            state.copy(
+                coins = state.coins + award.coins,
+                totalXp = state.totalXp + award.totalXp,
+                petXp = state.petXp + award.petXp,
+                petMood = PetMood.CELEBRATING
+            )
+        }
+
+    fun applyCompletionBonus(state: EconomyState): EconomyState = state.copy(
+        coins = state.coins + COMPLETION_BONUS_COINS,
+        totalXp = state.totalXp + COMPLETION_BONUS_XP,
+        petXp = state.petXp + COMPLETION_BONUS_PET_XP,
+        petMood = PetMood.CELEBRATING
+    )
+
+    fun isPartialSessionEligible(minutes: Int): Boolean = minutes >= MIN_PARTIAL_SESSION_MINUTES
+
+    fun spendCoins(state: EconomyState, priceCoins: Int): EconomyState? = when {
+        priceCoins < 0 -> null
+        state.coins < priceCoins -> null
+        else -> state.copy(coins = state.coins - priceCoins)
+    }
+
+    fun purchaseTheme(state: EconomyState, themeId: AppThemeId): EconomyState? {
+        if (themeId in state.unlockedThemes) return state.copy(activeTheme = themeId)
+        return spendCoins(state, themeId.priceCoins)?.copy(
+            unlockedThemes = state.unlockedThemes + themeId,
+            activeTheme = themeId
+        )
+    }
+
+    fun purchasePet(state: EconomyState, petId: StudyPetId): EconomyState? {
+        if (petId in state.unlockedPets) {
+            return state.copy(activePet = petId, petMood = PetMood.CELEBRATING)
+        }
+        return spendCoins(state, petId.priceCoins)?.copy(
+            unlockedPets = state.unlockedPets + petId,
+            activePet = petId,
+            petMood = PetMood.CELEBRATING
+        )
+    }
+
+    fun buyStreakFreeze(state: EconomyState, priceCoins: Int = EconomyAndPetStore.STREAK_FREEZE_PRICE): EconomyState? =
+        spendCoins(state, priceCoins)?.copy(streakFreezes = state.streakFreezes + 1)
+
+    fun feedPet(state: EconomyState, nowMs: Long, priceCoins: Int = EconomyAndPetStore.PET_TREAT_PRICE): EconomyState? =
+        spendCoins(state, priceCoins)?.copy(
+            petXp = state.petXp + 25,
+            totalXp = state.totalXp + 10,
+            petMood = PetMood.CELEBRATING,
+            lastFedMs = nowMs
+        )
+}
+
 object EconomyAndPetStore {
 
     private const val PREFS_NAME = "lockedin_economy_store"
@@ -133,8 +264,13 @@ object EconomyAndPetStore {
     const val STREAK_FREEZE_PRICE = 100
     const val PET_TREAT_PRICE = 15
 
-    private val _state = MutableStateFlow(EconomyState())
-    val state: StateFlow<EconomyState> = _state.asStateFlow()
+    @Volatile
+    private var appContext: Context? = null
+
+    private val ledger = EconomyLedger(EconomyState(), ::persistSnapshot)
+
+    /** Single reactive source of truth for every coin/XP/theme/pet surface. */
+    val state: StateFlow<EconomyState> = ledger.state
 
     @Volatile
     private var initialized = false
@@ -143,7 +279,9 @@ object EconomyAndPetStore {
         if (!initialized) {
             synchronized(this) {
                 if (!initialized) {
-                    _state.value = readFromPrefs(prefs(context))
+                    val app = context.applicationContext
+                    appContext = app
+                    ledger.replace(readFromPrefs(prefs(app)))
                     initialized = true
                 }
             }
@@ -200,15 +338,20 @@ object EconomyAndPetStore {
             unlockedPets = unlockedPets,
             activePet = activePet,
             petXp = p.getInt(KEY_PET_XP, 0).coerceAtLeast(0),
-            petMood = _state.value.petMood,
+            petMood = PetMood.IDLE,
             lastFedMs = p.getLong(KEY_LAST_FED_MS, 0L),
             petCustomName = p.getString(KEY_PET_CUSTOM_NAME, "") ?: ""
         )
     }
 
-    private fun persist(context: Context, next: EconomyState) {
-        _state.value = next
-        prefs(context).edit()
+    /**
+     * Synchronous commit keeps the on-disk snapshot aligned with the in-memory ledger before the
+     * award/purchase call returns, so a process death immediately after spending or earning coins
+     * cannot roll the balance back.
+     */
+    private fun persistSnapshot(next: EconomyState) {
+        val ctx = appContext ?: return
+        prefs(ctx).edit()
             .putInt(KEY_COINS, next.coins)
             .putInt(KEY_TOTAL_XP, next.totalXp)
             .putInt(KEY_STREAK_FREEZES, next.streakFreezes)
@@ -219,133 +362,107 @@ object EconomyAndPetStore {
             .putInt(KEY_PET_XP, next.petXp)
             .putLong(KEY_LAST_FED_MS, next.lastFedMs)
             .putString(KEY_PET_CUSTOM_NAME, next.petCustomName.trim().take(24))
-            .apply()
+            .commit()
     }
 
     fun awardFocusCoins(context: Context, focusMinutes: Int, streakDays: Int): Int {
         init(context)
         if (focusMinutes <= 0) return 0
-        val multiplier = 1.0 + (streakDays.coerceIn(0, 10) * 0.05)
-        val earnedCoins = Math.round(focusMinutes * multiplier).toInt().coerceAtLeast(focusMinutes)
-        val earnedXp = focusMinutes * 2
-        val cur = _state.value
-        val next = cur.copy(
-            coins = cur.coins + earnedCoins,
-            totalXp = cur.totalXp + earnedXp,
-            petXp = cur.petXp + focusMinutes,
-            petMood = PetMood.CELEBRATING
-        )
-        persist(context, next)
-        return earnedCoins
+        val award = EconomyLogic.focusCoinAward(focusMinutes, streakDays)
+        return ledger.updateWithResult { cur ->
+            EconomyLogic.applyFocusAward(cur, award) to award.coins
+        }
     }
 
     fun awardSessionCompletionBonus(context: Context) {
         init(context)
-        val cur = _state.value
-        persist(context, cur.copy(coins = cur.coins + 10, totalXp = cur.totalXp + 20, petXp = cur.petXp + 10, petMood = PetMood.CELEBRATING))
+        ledger.update { EconomyLogic.applyCompletionBonus(it) }
     }
 
     fun awardDoubtSolved(context: Context): Int {
         init(context)
         val earnedCoins = 10
-        val cur = _state.value
-        val next = cur.copy(
-            coins = cur.coins + earnedCoins,
-            totalXp = cur.totalXp + 15,
-            petXp = cur.petXp + 10
-        )
-        persist(context, next)
+        ledger.update { cur ->
+            cur.copy(
+                coins = cur.coins + earnedCoins,
+                totalXp = cur.totalXp + 15,
+                petXp = cur.petXp + 10
+            )
+        }
         return earnedCoins
     }
 
     fun setPetMood(mood: PetMood) {
-        _state.value = _state.value.copy(petMood = mood)
+        ledger.update { it.copy(petMood = mood) }
     }
 
     fun feedOrCheerPet(context: Context): Pair<Boolean, String> {
         init(context)
-        val cur = _state.value
-        if (cur.coins < PET_TREAT_PRICE) {
-            // Free cheer still boosts mood without spending coins
-            _state.value = cur.copy(petMood = PetMood.CELEBRATING)
-            return true to "${cur.activePet.displayName} cheered you on! (Need $PET_TREAT_PRICE coins for a treat)"
+        return ledger.updateWithResult { cur ->
+            val fed = EconomyLogic.feedPet(cur, System.currentTimeMillis())
+            if (fed == null) {
+                // Free cheer still boosts mood without spending coins
+                cur.copy(petMood = PetMood.CELEBRATING) to
+                    (true to "${cur.activePet.displayName} cheered you on! (Need $PET_TREAT_PRICE coins for a treat)")
+            } else {
+                fed to (true to "Fed ${cur.activePet.displayName}! +25 Pet XP")
+            }
         }
-        val next = cur.copy(
-            coins = cur.coins - PET_TREAT_PRICE,
-            petXp = cur.petXp + 25,
-            totalXp = cur.totalXp + 10,
-            petMood = PetMood.CELEBRATING,
-            lastFedMs = System.currentTimeMillis()
-        )
-        persist(context, next)
-        return true to "Fed ${cur.activePet.displayName}! +25 Pet XP"
     }
 
     fun purchaseOrSelectTheme(context: Context, themeId: AppThemeId): Pair<Boolean, String> {
         init(context)
-        val cur = _state.value
-        if (themeId in cur.unlockedThemes) {
-            persist(context, cur.copy(activeTheme = themeId))
-            return true to "Theme set to ${themeId.displayName}"
+        return ledger.updateWithResult { cur ->
+            val alreadyUnlocked = themeId in cur.unlockedThemes
+            val next = EconomyLogic.purchaseTheme(cur, themeId)
+            when {
+                next == null -> cur to
+                    (false to "Need ${themeId.priceCoins - cur.coins} more coins to unlock ${themeId.displayName}")
+                alreadyUnlocked -> next to (true to "Theme set to ${themeId.displayName}")
+                else -> next to (true to "Unlocked & applied ${themeId.displayName}!")
+            }
         }
-        if (cur.coins < themeId.priceCoins) {
-            return false to "Need ${themeId.priceCoins - cur.coins} more coins to unlock ${themeId.displayName}"
-        }
-        val next = cur.copy(
-            coins = cur.coins - themeId.priceCoins,
-            unlockedThemes = cur.unlockedThemes + themeId,
-            activeTheme = themeId
-        )
-        persist(context, next)
-        return true to "Unlocked & applied ${themeId.displayName}!"
     }
 
     fun purchaseOrSelectPet(context: Context, petId: StudyPetId): Pair<Boolean, String> {
         init(context)
-        val cur = _state.value
-        if (petId in cur.unlockedPets) {
-            persist(context, cur.copy(activePet = petId, petMood = PetMood.CELEBRATING))
-            return true to "${petId.displayName} is now your companion!"
+        return ledger.updateWithResult { cur ->
+            val alreadyUnlocked = petId in cur.unlockedPets
+            val next = EconomyLogic.purchasePet(cur, petId)
+            when {
+                next == null -> cur to
+                    (false to "Need ${petId.priceCoins - cur.coins} more coins to adopt ${petId.displayName}")
+                alreadyUnlocked -> next to (true to "${petId.displayName} is now your companion!")
+                else -> next to (true to "Adopted ${petId.displayName}!")
+            }
         }
-        if (cur.coins < petId.priceCoins) {
-            return false to "Need ${petId.priceCoins - cur.coins} more coins to adopt ${petId.displayName}"
-        }
-        val next = cur.copy(
-            coins = cur.coins - petId.priceCoins,
-            unlockedPets = cur.unlockedPets + petId,
-            activePet = petId,
-            petMood = PetMood.CELEBRATING
-        )
-        persist(context, next)
-        return true to "Adopted ${petId.displayName}!"
     }
 
     fun buyStreakFreeze(context: Context): Pair<Boolean, String> {
         init(context)
-        val cur = _state.value
-        if (cur.coins < STREAK_FREEZE_PRICE) {
-            return false to "Need ${STREAK_FREEZE_PRICE - cur.coins} more coins for a Streak Freeze"
+        return ledger.updateWithResult { cur ->
+            val next = EconomyLogic.buyStreakFreeze(cur)
+            if (next == null) {
+                cur to (false to "Need ${STREAK_FREEZE_PRICE - cur.coins} more coins for a Streak Freeze")
+            } else {
+                next to (true to "Streak Freeze equipped! (${next.streakFreezes} active)")
+            }
         }
-        val next = cur.copy(
-            coins = cur.coins - STREAK_FREEZE_PRICE,
-            streakFreezes = cur.streakFreezes + 1
-        )
-        persist(context, next)
-        return true to "Streak Freeze equipped! (${next.streakFreezes} active)"
     }
 
     fun renamePet(context: Context, newName: String): Pair<Boolean, String> {
         init(context)
         val clean = newName.trim().replace(Regex("\\s+"), " ").take(24)
-        val cur = _state.value
-        persist(context, cur.copy(petCustomName = clean))
-        val display = clean.ifEmpty { cur.activePet.displayName }
-        return true to "Companion renamed to $display!"
+        return ledger.updateWithResult { cur ->
+            val next = cur.copy(petCustomName = clean)
+            val display = clean.ifEmpty { cur.activePet.displayName }
+            next to (true to "Companion renamed to $display!")
+        }
     }
 
     fun exportBackupJson(context: Context): String {
         init(context)
-        val cur = _state.value
+        val cur = ledger.value
         val studyPrefs = context.applicationContext.getSharedPreferences("lockedin_native_focus", Context.MODE_PRIVATE)
         return JSONObject().apply {
             put("schema", "lockedin_backup_v1")
@@ -393,22 +510,23 @@ object EconomyAndPetStore {
                     pets.add(StudyPetId.fromId(petsArr.optString(i)))
                 }
             }
-            val next = _state.value.copy(
-                coins = obj.optInt("coins", _state.value.coins).coerceAtLeast(0),
-                totalXp = obj.optInt("totalXp", _state.value.totalXp).coerceAtLeast(0),
-                streakFreezes = obj.optInt("streakFreezes", _state.value.streakFreezes).coerceAtLeast(0),
-                unlockedThemes = themes,
-                activeTheme = AppThemeId.fromId(obj.optString("activeTheme")).let {
-                    if (it in themes) it else AppThemeId.MIDNIGHT_OBSIDIAN
-                },
-                unlockedPets = pets,
-                activePet = StudyPetId.fromId(obj.optString("activePet")).let {
-                    if (it in pets) it else StudyPetId.EMBER_FOX
-                },
-                petXp = obj.optInt("petXp", _state.value.petXp).coerceAtLeast(0),
-                petCustomName = obj.optString("petCustomName", _state.value.petCustomName).trim().take(24)
-            )
-            persist(context, next)
+            val next = ledger.update { cur ->
+                cur.copy(
+                    coins = obj.optInt("coins", cur.coins).coerceAtLeast(0),
+                    totalXp = obj.optInt("totalXp", cur.totalXp).coerceAtLeast(0),
+                    streakFreezes = obj.optInt("streakFreezes", cur.streakFreezes).coerceAtLeast(0),
+                    unlockedThemes = themes,
+                    activeTheme = AppThemeId.fromId(obj.optString("activeTheme")).let {
+                        if (it in themes) it else AppThemeId.MIDNIGHT_OBSIDIAN
+                    },
+                    unlockedPets = pets,
+                    activePet = StudyPetId.fromId(obj.optString("activePet")).let {
+                        if (it in pets) it else StudyPetId.EMBER_FOX
+                    },
+                    petXp = obj.optInt("petXp", cur.petXp).coerceAtLeast(0),
+                    petCustomName = obj.optString("petCustomName", cur.petCustomName).trim().take(24)
+                )
+            }
 
             val studyPrefs = context.applicationContext.getSharedPreferences("lockedin_native_focus", Context.MODE_PRIVATE)
             studyPrefs.edit().apply {

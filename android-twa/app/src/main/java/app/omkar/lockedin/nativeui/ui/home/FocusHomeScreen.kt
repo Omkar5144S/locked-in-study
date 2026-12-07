@@ -110,6 +110,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.omkar.lockedin.nativeui.data.EconomyState
@@ -312,18 +313,52 @@ fun FocusHomeScreen(
                             fontWeight = FontWeight.Bold
                         )
                         if (isLandscape && uiState.mode != FocusMode.Stopwatch) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                TextButton(enabled = !uiState.strictLockActive, onClick = { onAdjustDurationMinutes(-5) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
-                                    Text("−5m", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                            val timerFontSp = FocusTimerLogic.landscapeTimerFontSizeSp(uiState.formattedTime)
+                            val landscapeTimerStyle = MaterialTheme.typography.displayMedium.copy(
+                                fontSize = timerFontSp.sp,
+                                lineHeight = (timerFontSp + 6f).sp,
+                                fontFeatureSettings = "tnum"
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                TextButton(
+                                    enabled = !uiState.strictLockActive,
+                                    onClick = { onAdjustDurationMinutes(-5) },
+                                    modifier = Modifier.size(width = 44.dp, height = 40.dp),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text(
+                                        "−5m",
+                                        color = TextSecondary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                                 RollingTimerDigits(
                                     formattedTime = uiState.formattedTime,
-                                    style = MaterialTheme.typography.displayMedium,
+                                    style = landscapeTimerStyle,
                                     color = TextPrimary,
                                     reducedMotion = rememberReducedMotionFlag()
                                 )
-                                TextButton(enabled = !uiState.strictLockActive, onClick = { onAdjustDurationMinutes(5) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
-                                    Text("+5m", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                                TextButton(
+                                    enabled = !uiState.strictLockActive,
+                                    onClick = { onAdjustDurationMinutes(5) },
+                                    modifier = Modifier.size(width = 44.dp, height = 40.dp),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text(
+                                        "+5m",
+                                        color = TextSecondary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
                         } else {
