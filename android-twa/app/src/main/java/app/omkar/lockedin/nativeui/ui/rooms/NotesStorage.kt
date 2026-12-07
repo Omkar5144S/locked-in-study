@@ -75,8 +75,8 @@ object NotesStorage {
      * temporary SAF/GetContent URI permissions never expire across reboots.
      */
     fun cachePhotoAttachment(context: Context, sourceUri: Uri, maxDimensionPx: Int = 1280): String? {
+        val destFile = File(mediaDir(context), "img_${UUID.randomUUID()}.jpg")
         return runCatching {
-            val destFile = File(mediaDir(context), "img_${UUID.randomUUID()}.jpg")
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 BitmapFactory.decodeStream(input, null, bounds)
@@ -106,18 +106,32 @@ object NotesStorage {
                     } else {
                         decoded
                     }
-                    destFile.outputStream().use { out ->
-                        finalBmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                    try {
+                        destFile.outputStream().use { out ->
+                            finalBmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                        }
+                    } finally {
+                        finalBmp.recycle()
                     }
-                    finalBmp.recycle()
-                    return@runCatching destFile.absolutePath
+                    if (destFile.exists() && destFile.length() > 0L) {
+                        return@runCatching destFile.absolutePath
+                    }
+                    destFile.delete()
+                    return@runCatching null
                 }
             }
             // Fallback raw stream copy if BitmapFactory could not decode bounds
             context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 destFile.outputStream().use { out -> input.copyTo(out) }
             }
-            if (destFile.exists() && destFile.length() > 0L) destFile.absolutePath else null
+            if (destFile.exists() && destFile.length() > 0L) {
+                destFile.absolutePath
+            } else {
+                destFile.delete()
+                null
+            }
+        }.onFailure {
+            if (destFile.exists()) destFile.delete()
         }.getOrNull()
     }
 
@@ -204,7 +218,10 @@ object NotesStorage {
             title = "$folderName Notes",
             pages = listOf(NotePage())
         )
-        saveDeck(context, starter)
+        // Never silently overwrite corrupt archives with an empty starter deck
+        if (files.isEmpty()) {
+            saveDeck(context, starter)
+        }
         return listOf(starter)
     }
 
@@ -505,8 +522,8 @@ object NotesStorage {
         pageIndex: Int,
         maxDimensionPx: Int = 1600
     ): String? {
+        val destFile = File(mediaDir(context), "dpp_${UUID.randomUUID()}.jpg")
         return runCatching {
-            val destFile = File(mediaDir(context), "dpp_${UUID.randomUUID()}.jpg")
             context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
                 val renderer = PdfRenderer(pfd)
                 try {
@@ -534,7 +551,14 @@ object NotesStorage {
                     renderer.close()
                 }
             }
-            if (destFile.exists() && destFile.length() > 0L) destFile.absolutePath else null
+            if (destFile.exists() && destFile.length() > 0L) {
+                destFile.absolutePath
+            } else {
+                destFile.delete()
+                null
+            }
+        }.onFailure {
+            if (destFile.exists()) destFile.delete()
         }.getOrNull()
     }
 
@@ -674,10 +698,37 @@ object NotesStorage {
     }
 
     private fun writeGzipText(file: File, text: String) {
-        file.writeBytes(gzipCompress(text))
+        val parent = file.parentFile
+        if (parent != null && !parent.exists()) parent.mkdirs()
+        val tmpFile = File(parent, "${file.name}.tmp")
+        val bakFile = File(parent, "${file.name}.bak")
+        val compressed = gzipCompress(text)
+        tmpFile.outputStream().use { fos ->
+            fos.write(compressed)
+            fos.flush()
+            runCatching { fos.fd.sync() }
+        }
+        if (file.exists() && file.length() > 0L) {
+            runCatching { file.copyTo(bakFile, overwrite = true) }
+        }
+        if (!tmpFile.renameTo(file)) {
+            tmpFile.copyTo(file, overwrite = true)
+            tmpFile.delete()
+        }
     }
 
-    private fun readGzipText(file: File): String = gzipDecompress(file.readBytes())
+    private fun readGzipText(file: File): String {
+        return try {
+            gzipDecompress(file.readBytes())
+        } catch (primaryErr: Throwable) {
+            val bakFile = File(file.parentFile, "${file.name}.bak")
+            if (bakFile.exists() && bakFile.length() > 0L) {
+                gzipDecompress(bakFile.readBytes())
+            } else {
+                throw primaryErr
+            }
+        }
+    }
 }
 
 /**

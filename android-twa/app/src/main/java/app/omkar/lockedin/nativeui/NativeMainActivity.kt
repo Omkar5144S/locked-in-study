@@ -47,6 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.AppPickerActivity
 import app.omkar.lockedin.OnboardingActivity
@@ -56,12 +63,15 @@ import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtScreen
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtViewModel
 import app.omkar.lockedin.nativeui.ui.audio.SoundscapesSheet
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
+import app.omkar.lockedin.nativeui.ui.cbt.CbtScreen
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
@@ -74,6 +84,7 @@ import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
 import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
+import app.omkar.lockedin.nativeui.ui.revision.RevisionScreen
 import app.omkar.lockedin.nativeui.ui.rooms.FullScreenNotebookDialog
 import app.omkar.lockedin.nativeui.ui.rooms.ProNotebookStudio
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsScreen
@@ -165,6 +176,8 @@ class NativeMainActivity : ComponentActivity() {
                 var updateProgress by remember { mutableStateOf<Int?>(null) }
                 var availableApkUrl by remember { mutableStateOf<String?>(null) }
                 var availableVersionLabel by remember { mutableStateOf<String?>(null) }
+                var activeRevisionDeck by remember { mutableStateOf<RevisionDeck?>(null) }
+                var showCbtSimulator by remember { mutableStateOf(false) }
 
                 val openProfileAction = {
                     profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
@@ -180,6 +193,48 @@ class NativeMainActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(palette.bg)
+                        .onKeyEvent { keyEvent ->
+                            if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
+                            when {
+                                keyEvent.isCtrlPressed && keyEvent.key == Key.Z && keyEvent.isShiftPressed -> {
+                                    if (currentDestination == LockedInDestination.Notes) {
+                                        roomsViewModel.redoWhiteboardStroke(); true
+                                    } else false
+                                }
+                                keyEvent.isCtrlPressed && keyEvent.key == Key.Z -> {
+                                    if (currentDestination == LockedInDestination.Notes) {
+                                        roomsViewModel.undoWhiteboardStroke(); true
+                                    } else false
+                                }
+                                keyEvent.isCtrlPressed && keyEvent.key == Key.Y -> {
+                                    if (currentDestination == LockedInDestination.Notes) {
+                                        roomsViewModel.redoWhiteboardStroke(); true
+                                    } else false
+                                }
+                                !keyEvent.isCtrlPressed && keyEvent.key == Key.Spacebar -> {
+                                    if (uiState.isRunning) focusViewModel.pause() else focusViewModel.startOrResume()
+                                    true
+                                }
+                                !keyEvent.isCtrlPressed && keyEvent.key in setOf(
+                                    Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six
+                                ) -> {
+                                    val idx = when (keyEvent.key) {
+                                        Key.One -> 0
+                                        Key.Two -> 1
+                                        Key.Three -> 2
+                                        Key.Four -> 3
+                                        Key.Five -> 4
+                                        Key.Six -> 5
+                                        else -> -1
+                                    }
+                                    LockedInDestination.entries.getOrNull(idx)?.let {
+                                        currentDestination = it
+                                    }
+                                    idx in LockedInDestination.entries.indices
+                                }
+                                else -> false
+                            }
+                        }
                 ) {
                     Scaffold(
                         containerColor = Color.Transparent,
@@ -289,7 +344,8 @@ class NativeMainActivity : ComponentActivity() {
                                     onOpenStore = { showStoreSheet = true },
                                     onLogQuestionLap = focusViewModel::logQuestionLap,
                                     onFlagMistake = focusViewModel::flagSessionMistake,
-                                    onOpenNotebook = roomsViewModel::openNotebookMode
+                                    onOpenNotebook = roomsViewModel::openNotebookMode,
+                                    onLaunchCbtMock = { showCbtSimulator = true }
                                 )
                                 }
                                 LockedInDestination.Usage -> {
@@ -445,7 +501,10 @@ class NativeMainActivity : ComponentActivity() {
                                     onCommitPhoto = roomsViewModel::commitPhotoAttachment,
                                     onEmitLaser = roomsViewModel::emitLaserPointer,
                                     onSnapShape = roomsViewModel::snapLastStrokeGeometry,
-                                    onRecognizeInk = roomsViewModel::recognizeInkToText
+                                    onRecognizeInk = roomsViewModel::recognizeInkToText,
+                                    onCommitCustomItem = roomsViewModel::commitCustomItem,
+                                    onCommitMindMap = roomsViewModel::commitMindMap,
+                                    onLaunchFlashcards = { deck -> activeRevisionDeck = deck }
                                 )
                                 }
                                 LockedInDestination.Ai -> {
@@ -473,6 +532,12 @@ class NativeMainActivity : ComponentActivity() {
                                     onLogManualSession = { dateKey, mins, subject ->
                                         calendarViewModel.logManualSession(dateKey, mins, subject)
                                         focusViewModel.refreshFromPrefs()
+                                    },
+                                    onLaunchTenMinRevision = { subjectFilter ->
+                                        activeRevisionDeck = RevisionDeckStore.syncMistakeRevisionDeck(
+                                            this@NativeMainActivity,
+                                            subjectFilter
+                                        )
                                     }
                                 )
                                 }
@@ -552,7 +617,27 @@ class NativeMainActivity : ComponentActivity() {
                             onCommitPhoto = roomsViewModel::commitPhotoAttachment,
                             onEmitLaser = roomsViewModel::emitLaserPointer,
                             onSnapShape = roomsViewModel::snapLastStrokeGeometry,
-                            onRecognizeInk = roomsViewModel::recognizeInkToText
+                            onRecognizeInk = roomsViewModel::recognizeInkToText,
+                            onCommitCustomItem = roomsViewModel::commitCustomItem,
+                            onCommitMindMap = roomsViewModel::commitMindMap,
+                            onLaunchFlashcards = { deck -> activeRevisionDeck = deck }
+                        )
+                    }
+
+                    activeRevisionDeck?.let { deck ->
+                        RevisionScreen(
+                            initialDeck = deck,
+                            onDismiss = { activeRevisionDeck = null }
+                        )
+                    }
+
+                    if (showCbtSimulator) {
+                        CbtScreen(
+                            onDismiss = { showCbtSimulator = false },
+                            onSessionLogged = {
+                                calendarViewModel.refresh()
+                                focusViewModel.refreshFromPrefs()
+                            }
                         )
                     }
 

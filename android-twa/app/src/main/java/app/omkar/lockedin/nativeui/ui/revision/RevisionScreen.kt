@@ -1,0 +1,483 @@
+package app.omkar.lockedin.nativeui.ui.revision
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.nativeui.data.FlashcardItem
+import app.omkar.lockedin.nativeui.data.ReviewGrade
+import app.omkar.lockedin.nativeui.data.ReviewScheduler
+import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+@Composable
+fun RevisionScreen(
+    initialDeck: RevisionDeck,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var deck by remember(initialDeck.deckId) { mutableStateOf(initialDeck) }
+    var includeAllCards by remember(initialDeck.deckId) { mutableStateOf(false) }
+    var currentIndex by remember(initialDeck.deckId) { mutableIntStateOf(0) }
+    var isFlipped by remember { mutableStateOf(false) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var reviewedCount by remember { mutableIntStateOf(0) }
+    var remainingSeconds by remember { mutableIntStateOf(10 * 60) }
+
+    LaunchedEffect(Unit) {
+        while (remainingSeconds > 0) {
+            delay(1000L)
+            remainingSeconds--
+        }
+    }
+
+    val queue: List<FlashcardItem> = remember(deck, includeAllCards) {
+        if (includeAllCards) deck.cards else ReviewScheduler.dueCards(deck.cards)
+    }
+    val activeCard = queue.getOrNull(currentIndex.coerceIn(0, (queue.size - 1).coerceAtLeast(0)))
+
+    val onGrade: (ReviewGrade) -> Unit = { grade ->
+        val card = activeCard
+        if (card != null) {
+            val updated = RevisionDeckStore.gradeCard(context, deck.deckId, card.id, grade)
+            if (updated != null) {
+                deck = updated
+            }
+            reviewedCount++
+            isFlipped = false
+            dragOffsetX = 0f
+            if (includeAllCards) {
+                currentIndex = if (queue.isEmpty()) 0 else (currentIndex + 1) % queue.size
+            } else {
+                currentIndex = 0
+            }
+        }
+    }
+
+    val flipAngle by animateFloatAsState(
+        targetValue = if (isFlipped) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "flashcard_flip_y"
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = ObsidianBg
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            // Top bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(IndigoDim.copy(alpha = 0.4f))
+                            .border(1.dp, IndigoPrimary.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Style, contentDescription = null, tint = IndigoBright)
+                    }
+                    Column {
+                        Text(
+                            text = deck.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "${queue.size} card${if (queue.size == 1) "" else "s"} due · $reviewedCount reviewed",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val mins = remainingSeconds / 60
+                    val secs = remainingSeconds % 60
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(SlateElevated)
+                            .border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "%02d:%02d".format(mins, secs),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = AmberStreak
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close revision", tint = TextPrimary)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (activeCard == null) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(SlateSurface)
+                            .border(1.dp, SlateBorder, RoundedCornerShape(22.dp))
+                            .padding(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = EmeraldFocus,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Text(
+                            text = if (deck.cards.isEmpty()) {
+                                "No cards in this deck yet"
+                            } else {
+                                "All due cards reviewed!"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = if (deck.cards.isEmpty()) {
+                                "Flag mistakes during focus sessions or select Notebook notes to build your deck."
+                            } else {
+                                "Great recall session. Your SM-2 intervals have been updated."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (deck.cards.isNotEmpty()) {
+                                Button(
+                                    onClick = {
+                                        includeAllCards = true
+                                        currentIndex = 0
+                                        isFlipped = false
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                                ) {
+                                    Text("Practice All (${deck.cards.size})")
+                                }
+                            }
+                            Button(
+                                onClick = onDismiss,
+                                colors = ButtonDefaults.buttonColors(containerColor = SlateElevated)
+                            ) {
+                                Text("Done", color = TextPrimary)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Swipe hint banner when flipped
+                Text(
+                    text = if (!isFlipped) {
+                        "Tap card to reveal answer"
+                    } else {
+                        "← Swipe left: Again  •  Swipe right: Good →"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 3D Y-axis spring card
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
+                        .graphicsLayer {
+                            rotationY = flipAngle
+                            cameraDistance = 12f * density
+                            rotationZ = (dragOffsetX / 36f).coerceIn(-10f, 10f)
+                        }
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF1A1D2B), Color(0xFF10131C))
+                            )
+                        )
+                        .border(
+                            width = 1.5.dp,
+                            color = when {
+                                dragOffsetX > 70f -> EmeraldFocus
+                                dragOffsetX < -70f -> CrimsonAlert
+                                isFlipped -> IndigoPrimary
+                                else -> SlateBorder
+                            },
+                            shape = RoundedCornerShape(24.dp)
+                        )
+                        .clickable { isFlipped = !isFlipped }
+                        .pointerInput(activeCard.id, isFlipped) {
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { _, dragAmount ->
+                                    if (isFlipped) {
+                                        dragOffsetX = (dragOffsetX + dragAmount).coerceIn(-260f, 260f)
+                                    }
+                                },
+                                onDragEnd = {
+                                    if (isFlipped && abs(dragOffsetX) > 130f) {
+                                        if (dragOffsetX > 0f) onGrade(ReviewGrade.GOOD)
+                                        else onGrade(ReviewGrade.AGAIN)
+                                    } else {
+                                        dragOffsetX = 0f
+                                    }
+                                },
+                                onDragCancel = { dragOffsetX = 0f }
+                            )
+                        }
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (flipAngle <= 90f) {
+                        // Front face
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = activeCard.subject.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = IndigoBright
+                                )
+                                Text(
+                                    text = "PROMPT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted
+                                )
+                            }
+                            Text(
+                                text = activeCard.front,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 28.sp
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Flip,
+                                    contentDescription = null,
+                                    tint = TextMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = activeCard.sourceTag,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted
+                                )
+                            }
+                        }
+                    } else {
+                        // Back face (un-mirrored)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { rotationY = 180f },
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = activeCard.subject.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EmeraldFocus
+                                )
+                                Text(
+                                    text = "ANSWER · EASE ${"%.2f".format(activeCard.easeFactor)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted
+                                )
+                            }
+                            Text(
+                                text = activeCard.back,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 26.sp
+                            )
+                            Text(
+                                text = "Reps: ${activeCard.reps} · Interval: ${ReviewScheduler.formatMinutes(activeCard.intervalMinutes.coerceAtLeast(1L))}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (!isFlipped) {
+                    Button(
+                        onClick = { isFlipped = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                    ) {
+                        Text("Reveal Answer", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    // Explicit 4-button grading bar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val gradeColors = mapOf(
+                            ReviewGrade.AGAIN to CrimsonAlert,
+                            ReviewGrade.HARD to AmberStreak,
+                            ReviewGrade.GOOD to EmeraldFocus,
+                            ReviewGrade.EASY to IndigoBright
+                        )
+                        ReviewGrade.entries.forEach { grade ->
+                            val accent = gradeColors[grade] ?: IndigoBright
+                            val step = ReviewScheduler.previewIntervalLabel(activeCard, grade)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(accent.copy(alpha = 0.16f))
+                                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                    .clickable { onGrade(grade) }
+                                    .padding(vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = grade.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
+                                )
+                                Text(
+                                    text = step,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

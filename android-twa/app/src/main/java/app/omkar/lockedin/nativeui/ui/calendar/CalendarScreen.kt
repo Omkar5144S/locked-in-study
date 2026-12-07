@@ -93,6 +93,7 @@ fun CalendarScreen(
     onSetViewMode: (CalendarViewMode) -> Unit,
     onShiftMonth: (Int) -> Unit,
     onLogManualSession: (dateKey: String, minutes: Int, subject: String) -> Unit,
+    onLaunchTenMinRevision: (subjectFilter: String?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showQuickLogDialog by remember { mutableStateOf(false) }
@@ -211,6 +212,9 @@ fun CalendarScreen(
                 onToggleResolve = { entry ->
                     StudyHistoryStore.toggleMistakeResolved(context, entry)
                     mistakeRefreshTick++
+                },
+                onLaunchTenMinRevision = {
+                    onLaunchTenMinRevision(if (selectedMistakeSubject == "All") null else selectedMistakeSubject)
                 }
             )
         }
@@ -745,11 +749,13 @@ private fun MistakeLogCard(
     summary: MistakeLogSummary,
     selectedSubject: String,
     onSelectSubject: (String) -> Unit,
-    onToggleResolve: (FlaggedMistakeEntry) -> Unit
+    onToggleResolve: (FlaggedMistakeEntry) -> Unit,
+    onLaunchTenMinRevision: () -> Unit = {}
 ) {
     val subjects = remember { listOf("All", "Physics", "Chemistry", "Maths") }
     var showAllMistakes by remember(selectedSubject) { mutableStateOf(false) }
     val resolvedCount = remember(summary.mistakes) { summary.mistakes.count { it.isResolved } }
+    val unresolvedCount = remember(summary.mistakes, resolvedCount) { summary.mistakes.size - resolvedCount }
     val visibleMistakes = remember(summary.mistakes, showAllMistakes) {
         if (showAllMistakes || summary.mistakes.size <= COLLAPSED_MISTAKE_LIMIT) {
             summary.mistakes
@@ -785,29 +791,53 @@ private fun MistakeLogCard(
                 )
             }
             val avgSeconds = summary.avgSecondsPerQuestion
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (avgSeconds != null) IndigoDim.copy(alpha = 0.45f) else SlateElevated)
-                    .border(
-                        1.dp,
-                        if (avgSeconds != null) IndigoPrimary.copy(alpha = 0.45f) else SlateBorder,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (avgSeconds != null) {
-                        "Avg ${formatAvgSecondsPerQuestion(avgSeconds)}/Q"
-                    } else {
-                        "Avg --/Q"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (avgSeconds != null) IndigoBright else TextMuted,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                if (unresolvedCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(EmeraldFocus.copy(alpha = 0.16f))
+                            .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .clickable(onClick = onLaunchTenMinRevision)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "10-Min Revision ($unresolvedCount)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = EmeraldFocus,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (avgSeconds != null) IndigoDim.copy(alpha = 0.45f) else SlateElevated)
+                        .border(
+                            1.dp,
+                            if (avgSeconds != null) IndigoPrimary.copy(alpha = 0.45f) else SlateBorder,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = if (avgSeconds != null) {
+                            "Avg ${formatAvgSecondsPerQuestion(avgSeconds)}/Q"
+                        } else {
+                            "Avg --/Q"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (avgSeconds != null) IndigoBright else TextMuted,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
 

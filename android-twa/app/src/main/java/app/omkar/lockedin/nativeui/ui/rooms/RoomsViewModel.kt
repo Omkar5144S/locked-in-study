@@ -711,6 +711,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             WhiteboardTool.CIRCLE -> "circle"
             WhiteboardTool.TEXT -> "text"
             WhiteboardTool.PHOTO -> "photo"
+            WhiteboardTool.CLOZE -> "cloze"
             else -> "freehand"
         }
         val stroke = WhiteboardModel.newStroke(
@@ -758,6 +759,62 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             imageUri = uriString
         )
         applyCommittedStroke(stroke)
+    }
+
+    fun commitCustomItem(
+        shape: String,
+        points: List<NormalizedPoint>,
+        text: String = "",
+        colorArgb: Long? = null,
+        isDashed: Boolean = false
+    ) {
+        if (points.isEmpty()) return
+        val wb = _whiteboardState.value
+        val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
+        val stroke = WhiteboardModel.newStroke(
+            colorArgb = colorArgb ?: wb.selectedColorArgb,
+            thickness = wb.strokeThickness,
+            points = points,
+            authorUid = uid,
+            epoch = wb.clearEpoch,
+            shape = shape,
+            isDashed = isDashed,
+            text = text
+        )
+        applyCommittedStroke(stroke)
+    }
+
+    fun commitMindMap(hubTitle: String, branches: List<String>) {
+        val cleanHub = hubTitle.trim()
+        val cleanBranches = branches.map { it.trim() }.filter { it.isNotBlank() }.take(8)
+        if (cleanHub.isBlank()) return
+        val centerX = 0.45f
+        val centerY = 0.50f
+        val radiusX = 0.28f
+        val radiusY = 0.28f
+        val count = cleanBranches.size.coerceAtLeast(1)
+        cleanBranches.forEachIndexed { idx, branch ->
+            val angle = (2.0 * Math.PI * idx / count) - Math.PI / 2.0
+            val bx = (centerX + radiusX * kotlin.math.cos(angle).toFloat()).coerceIn(0.08f, 0.85f)
+            val by = (centerY + radiusY * kotlin.math.sin(angle).toFloat()).coerceIn(0.12f, 0.88f)
+            commitCustomItem(
+                shape = "line",
+                points = listOf(NormalizedPoint(centerX, centerY), NormalizedPoint(bx, by)),
+                colorArgb = 0xFF6366F1L
+            )
+            commitCustomItem(
+                shape = "mindmap_branch",
+                points = listOf(NormalizedPoint(bx, by)),
+                text = branch,
+                colorArgb = 0xFF00F5D4L
+            )
+        }
+        commitCustomItem(
+            shape = "mindmap_hub",
+            points = listOf(NormalizedPoint(centerX, centerY)),
+            text = cleanHub,
+            colorArgb = 0xFFFACC15L
+        )
     }
 
     fun emitLaserPointer(x: Float, y: Float) {

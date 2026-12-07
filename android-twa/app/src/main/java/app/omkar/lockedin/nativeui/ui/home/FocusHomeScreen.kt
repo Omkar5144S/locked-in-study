@@ -138,6 +138,7 @@ fun FocusHomeScreen(
     onLogQuestionLap: () -> Unit = {},
     onFlagMistake: (String) -> Unit = {},
     onOpenNotebook: () -> Unit = {},
+    onLaunchCbtMock: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -204,6 +205,23 @@ fun FocusHomeScreen(
                                 softWrap = false
                             )
                         }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.45f))
+                            .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+                            .clickable(onClick = onLaunchCbtMock)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "CBT 180m",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -329,6 +347,23 @@ fun FocusHomeScreen(
                                 )
                             }
                         }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.45f))
+                            .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+                            .clickable(onClick = onLaunchCbtMock)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "CBT 180m",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -481,6 +516,23 @@ fun FocusHomeScreen(
                         softWrap = false
                     )
                 }
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(IndigoDim.copy(alpha = 0.45f))
+                    .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+                    .clickable(onClick = onLaunchCbtMock)
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = "CBT 180m",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = IndigoBright,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
 

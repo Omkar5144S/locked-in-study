@@ -4,8 +4,18 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +83,32 @@ fun Modifier.tactileSheetEntrance(): Modifier = composed {
         translationY = (1f - p) * 28f
         alpha = p.coerceIn(0f, 1f)
     }
+}
+
+/**
+ * Visible hover and hardware keyboard focus ring for desktop/tablet ergonomics.
+ */
+fun Modifier.ergonomicFocusAndHoverRing(
+    shape: Shape = RoundedCornerShape(12.dp)
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val ringColor = when {
+        isFocused -> IndigoBright
+        isHovered -> IndigoBright.copy(alpha = 0.45f)
+        else -> Color.Transparent
+    }
+    this
+        .hoverable(interactionSource)
+        .focusable(interactionSource = interactionSource)
+        .then(
+            if (isFocused || isHovered) {
+                Modifier.border(1.5.dp, ringColor, shape)
+            } else {
+                Modifier
+            }
+        )
 }
 
 /**

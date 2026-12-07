@@ -75,7 +75,8 @@ class WebRtcRoomClient(context: Context) {
         val localCandidates: MutableList<String> = mutableListOf(),
         val appliedCandidates: MutableSet<String> = mutableSetOf(),
         val pendingCandidates: MutableList<IceCandidate> = mutableListOf(),
-        var dataChannel: DataChannel? = null
+        var dataChannel: DataChannel? = null,
+        var dataChannelObserver: DataChannel.Observer? = null
     )
 
     private val appContext = context.applicationContext
@@ -437,12 +438,18 @@ class WebRtcRoomClient(context: Context) {
         _remoteVideoTracks.update { it - uid }
     }
 
+    companion object {
+        private const val MAX_DATA_CHANNEL_PAYLOAD_BYTES = 64 * 1024
+        private const val MAX_DATA_CHANNEL_BUFFERED_BYTES = 256 * 1024L
+    }
+
     fun sendDataChannelMessage(message: String): Int {
         val bytes = message.toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_DATA_CHANNEL_PAYLOAD_BYTES) return 0
         var sent = 0
         for (entry in peerConnections.values) {
             val ch = entry.dataChannel ?: continue
-            if (ch.state() == DataChannel.State.OPEN) {
+            if (ch.state() == DataChannel.State.OPEN && ch.bufferedAmount() < MAX_DATA_CHANNEL_BUFFERED_BYTES) {
                 val ok = runCatching {
                     ch.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))
                 }.getOrDefault(false)
@@ -456,7 +463,7 @@ class WebRtcRoomClient(context: Context) {
         peerConnections.values.any { it.dataChannel?.state() == DataChannel.State.OPEN }
 
     private fun attachDataChannelObserver(remoteUid: String, channel: DataChannel) {
-        channel.registerObserver(object : DataChannel.Observer {
+        val observer = object : DataChannel.Observer {
             override fun onBufferedAmountChange(previousAmount: Long) = Unit
             override fun onStateChange() = Unit
             override fun onMessage(buffer: DataChannel.Buffer) {
@@ -467,14 +474,22 @@ class WebRtcRoomClient(context: Context) {
                 val msg = String(bytes, Charsets.UTF_8)
                 onDataChannelMessage?.invoke(remoteUid, msg)
             }
-        })
+        }
+        peerConnections[remoteUid]?.dataChannelObserver?.let {
+            runCatching { channel.unregisterObserver() }
+        }
+        peerConnections[remoteUid]?.dataChannelObserver = observer
+        channel.registerObserver(observer)
     }
 
     fun closePeer(remoteUid: String) {
         peerConnections.remove(remoteUid)?.let { entry ->
             entry.disconnectJob?.cancel()
             entry.statsJob?.cancel()
+            runCatching { entry.dataChannel?.unregisterObserver() }
             runCatching { entry.dataChannel?.close() }
+            runCatching { entry.dataChannel?.dispose() }
+            entry.dataChannelObserver = null
             activeSpeakers.update { it - remoteUid }
             entry.connection.let {
             try { it.close(); it.dispose() } catch (_: Throwable) { }
@@ -802,8 +817,16 @@ class WebRtcRoomClient(context: Context) {
             audioSource?.dispose()
             audioDeviceModule?.release()
             peerConnection?.dispose()
-            peerConnections.values.forEach { it.disconnectJob?.cancel() }
-            peerConnections.values.forEach { it.statsJob?.cancel(); it.connection.close(); it.connection.dispose() }
+            peerConnections.values.forEach { entry ->
+                entry.disconnectJob?.cancel()
+                entry.statsJob?.cancel()
+                runCatching { entry.dataChannel?.unregisterObserver() }
+                runCatching { entry.dataChannel?.close() }
+                runCatching { entry.dataChannel?.dispose() }
+                entry.dataChannelObserver = null
+                entry.connection.close()
+                entry.connection.dispose()
+            }
             eglBase?.release()
             audioManager?.let { am ->
                 am.mode = AudioManager.MODE_NORMAL

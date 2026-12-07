@@ -66,6 +66,11 @@ import app.omkar.lockedin.nativeui.ai.TutorMode
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import app.omkar.lockedin.nativeui.ui.math.FormulaCanvas
+import app.omkar.lockedin.nativeui.ui.math.FormulaParser
+import app.omkar.lockedin.nativeui.ui.math.TextOrFormulaSegment
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
@@ -534,6 +539,40 @@ private fun FormattedMarkdownAnswer(markdown: String) {
                         color = EmeraldFocus
                     )
                 }
+            } else if (trimmed.startsWith("$$") || trimmed.startsWith("\\[")) {
+                val endMarker = if (trimmed.startsWith("$$")) "$$" else "\\]"
+                val mathLines = mutableListOf<String>()
+                val firstRemainder = trimmed.removePrefix("$$").removePrefix("\\[")
+                if (firstRemainder.endsWith(endMarker) && firstRemainder.length > endMarker.length) {
+                    mathLines.add(firstRemainder.removeSuffix(endMarker).trim())
+                } else {
+                    if (firstRemainder.isNotBlank()) mathLines.add(firstRemainder)
+                    i++
+                    while (i < lines.size) {
+                        val cur = lines[i].trim()
+                        if (cur.endsWith(endMarker)) {
+                            val before = cur.removeSuffix(endMarker).trim()
+                            if (before.isNotBlank()) mathLines.add(before)
+                            break
+                        }
+                        mathLines.add(lines[i])
+                        i++
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ObsidianBg)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    FormulaCanvas(
+                        latex = mathLines.joinToString(" "),
+                        color = IndigoBright,
+                        fontSizeSp = 17f
+                    )
+                }
             } else if (trimmed.startsWith("### ") || trimmed.startsWith("## ") || trimmed.startsWith("# ")) {
                 val heading = trimmed.dropWhile { it == '#' }.trim()
                 Text(
@@ -543,12 +582,43 @@ private fun FormattedMarkdownAnswer(markdown: String) {
                     color = IndigoBright
                 )
             } else if (trimmed.isNotEmpty()) {
-                Text(
-                    text = parseInlineMarkdown(trimmed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextPrimary,
-                    lineHeight = 21.sp
-                )
+                val segments = FormulaParser.splitTextAndFormulas(trimmed)
+                if (segments.any { it is TextOrFormulaSegment.Formula }) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        segments.forEach { seg ->
+                            when (seg) {
+                                is TextOrFormulaSegment.Plain -> {
+                                    if (seg.text.isNotEmpty()) {
+                                        Text(
+                                            text = parseInlineMarkdown(seg.text),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = TextPrimary,
+                                            lineHeight = 21.sp
+                                        )
+                                    }
+                                }
+                                is TextOrFormulaSegment.Formula -> {
+                                    FormulaCanvas(
+                                        latex = seg.latex,
+                                        color = IndigoBright,
+                                        fontSizeSp = if (seg.isDisplay) 17f else 15f
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = parseInlineMarkdown(trimmed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary,
+                        lineHeight = 21.sp
+                    )
+                }
             }
             i++
         }

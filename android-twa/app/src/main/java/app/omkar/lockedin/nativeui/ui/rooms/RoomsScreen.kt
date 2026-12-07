@@ -156,13 +156,34 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.ui.math.FormulaParser
+import app.omkar.lockedin.nativeui.ui.math.FormulaRenderer
+import app.omkar.lockedin.nativeui.ui.math.InteractiveFunctionPlotterDialog
+import app.omkar.lockedin.nativeui.ui.math.drawFunctionPlotToCanvas
+import app.omkar.lockedin.nativeui.ui.theme.ergonomicFocusAndHoverRing
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1048,6 +1069,45 @@ private fun DualModeWhiteboardPanel(
                                 .clip(RoundedCornerShape(50))
                                 .background(TextMuted.copy(alpha = 0.5f))
                         )
+                    }
+                }
+            }
+
+            // 2x Lecture Companion Quick-Capture Pill
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xDD111521))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                val lecMin = lectureElapsedSec / 60
+                val lecSec = lectureElapsedSec % 60
+                Text(
+                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
+                )
+                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
+                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.5f))
+                            .clickable {
+                                pendingTextInput = stamp
+                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
+                                showTextDialog = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
                     }
                 }
             }
@@ -2240,6 +2300,45 @@ private fun ActiveRoomContent(
                     }
                 }
             }
+
+            // 2x Lecture Companion Quick-Capture Pill
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xDD111521))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                val lecMin = lectureElapsedSec / 60
+                val lecSec = lectureElapsedSec % 60
+                Text(
+                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
+                )
+                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
+                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.5f))
+                            .clickable {
+                                pendingTextInput = stamp
+                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
+                                showTextDialog = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
+                    }
+                }
+            }
         }
     }
 
@@ -2348,6 +2447,45 @@ private fun ActiveRoomContent(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
                             contentDescription = "Send message"
                         )
+                    }
+                }
+            }
+
+            // 2x Lecture Companion Quick-Capture Pill
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xDD111521))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                val lecMin = lectureElapsedSec / 60
+                val lecSec = lectureElapsedSec % 60
+                Text(
+                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
+                )
+                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
+                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.5f))
+                            .clickable {
+                                pendingTextInput = stamp
+                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
+                                showTextDialog = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
                     }
                 }
             }
@@ -3003,7 +3141,10 @@ internal fun FullScreenNotebookDialog(
     onCommitPhoto: (Float, Float, String) -> Unit,
     onEmitLaser: (Float, Float) -> Unit,
     onSnapShape: () -> Unit,
-    onRecognizeInk: (Float, Float) -> Unit
+    onRecognizeInk: (Float, Float) -> Unit,
+    onCommitCustomItem: (shape: String, points: List<NormalizedPoint>, text: String, colorArgb: Long?) -> Unit = { _, _, _, _ -> },
+    onCommitMindMap: (hubTitle: String, branches: List<String>) -> Unit = { _, _ -> },
+    onLaunchFlashcards: (RevisionDeck) -> Unit = {}
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -3034,7 +3175,10 @@ internal fun FullScreenNotebookDialog(
             onCommitPhoto = onCommitPhoto,
             onEmitLaser = onEmitLaser,
             onSnapShape = onSnapShape,
-            onRecognizeInk = onRecognizeInk
+            onRecognizeInk = onRecognizeInk,
+            onCommitCustomItem = onCommitCustomItem,
+            onCommitMindMap = onCommitMindMap,
+            onLaunchFlashcards = onLaunchFlashcards
         )
     }
 }
@@ -3066,6 +3210,9 @@ internal fun ProNotebookStudio(
     onEmitLaser: (Float, Float) -> Unit,
     onSnapShape: () -> Unit,
     onRecognizeInk: (Float, Float) -> Unit,
+    onCommitCustomItem: (shape: String, points: List<NormalizedPoint>, text: String, colorArgb: Long?) -> Unit = { _, _, _, _ -> },
+    onCommitMindMap: (hubTitle: String, branches: List<String>) -> Unit = { _, _ -> },
+    onLaunchFlashcards: (RevisionDeck) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -3074,6 +3221,20 @@ internal fun ProNotebookStudio(
     var showTextDialog by remember { mutableStateOf(false) }
     var pendingTextInput by remember { mutableStateOf("") }
     var pendingTextNorm by remember { mutableStateOf(NormalizedPoint(0.15f, 0.2f)) }
+    var showPlotterDialog by remember { mutableStateOf(false) }
+    var showMindMapDialog by remember { mutableStateOf(false) }
+    var mindMapHubInput by remember { mutableStateOf("") }
+    var mindMapBranchesInput by remember { mutableStateOf("") }
+    var recallViewEnabled by remember { mutableStateOf(false) }
+    val revealedItemIds = remember { mutableStateMapOf<String, Boolean>() }
+    var lectureCaptureRunning by remember { mutableStateOf(false) }
+    var lectureElapsedSec by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lectureCaptureRunning) {
+        while (lectureCaptureRunning) {
+            delay(1000L)
+            lectureElapsedSec++
+        }
+    }
     var pendingPdfUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var pendingPdfPageCount by remember { mutableIntStateOf(0) }
     var selectedPdfPageInput by remember { mutableStateOf("1") }
@@ -3122,6 +3283,45 @@ internal fun ProNotebookStudio(
                     selectedPdfPageInput = "1"
                 }
             }
+
+            // 2x Lecture Companion Quick-Capture Pill
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xDD111521))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                val lecMin = lectureElapsedSec / 60
+                val lecSec = lectureElapsedSec % 60
+                Text(
+                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
+                )
+                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
+                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.5f))
+                            .clickable {
+                                pendingTextInput = stamp
+                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
+                                showTextDialog = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
+                    }
+                }
+            }
         }
     }
     val exportAndSharePdf: () -> Unit = {
@@ -3141,6 +3341,45 @@ internal fun ProNotebookStudio(
                     NotesStorage.sharePdfFile(context, pdfFile, baseDeck.title)
                 } else {
                     Toast.makeText(context, "Unable to export PDF", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            // 2x Lecture Companion Quick-Capture Pill
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xDD111521))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                val lecMin = lectureElapsedSec / 60
+                val lecSec = lectureElapsedSec % 60
+                Text(
+                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
+                )
+                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
+                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.5f))
+                            .clickable {
+                                pendingTextInput = stamp
+                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
+                                showTextDialog = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
+                    }
                 }
             }
         }
@@ -3174,6 +3413,8 @@ internal fun ProNotebookStudio(
     val latestTool by rememberUpdatedState(wbState.tool)
     val latestStrokes by rememberUpdatedState(wbState.personalStrokes)
     val latestSelectedId by rememberUpdatedState(selectedStrokeId)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
     val reusablePath = remember { Path() }
     val textPaint = remember {
         Paint().apply {
@@ -3190,6 +3431,75 @@ internal fun ProNotebookStudio(
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color(0xFF101722))
                 .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+                .ergonomicFocusAndHoverRing(RoundedCornerShape(14.dp))
+                .onKeyEvent { keyEvent ->
+                    if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    when {
+                        keyEvent.isCtrlPressed && keyEvent.key == Key.Z && keyEvent.isShiftPressed -> {
+                            onRedo(); true
+                        }
+                        keyEvent.isCtrlPressed && keyEvent.key == Key.Z -> {
+                            onUndo(); true
+                        }
+                        keyEvent.isCtrlPressed && keyEvent.key == Key.Y -> {
+                            onRedo(); true
+                        }
+                        !keyEvent.isCtrlPressed && keyEvent.key == Key.B -> {
+                            onSelectTool(WhiteboardTool.PEN); true
+                        }
+                        !keyEvent.isCtrlPressed && keyEvent.key == Key.H -> {
+                            onSelectTool(WhiteboardTool.HIGHLIGHTER); true
+                        }
+                        !keyEvent.isCtrlPressed && keyEvent.key == Key.R -> {
+                            onSelectTool(WhiteboardTool.RECTANGLE); true
+                        }
+                        !keyEvent.isCtrlPressed && keyEvent.key == Key.C -> {
+                            onSelectTool(WhiteboardTool.CIRCLE); true
+                        }
+                        !keyEvent.isCtrlPressed && keyEvent.key == Key.E -> {
+                            onSelectTool(WhiteboardTool.ERASER); true
+                        }
+                        keyEvent.key in setOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown) -> {
+                            val selected = latestStrokes.firstOrNull { it.id == latestSelectedId }
+                            if (selected != null) {
+                                val step = 0.015f
+                                val dx = when (keyEvent.key) {
+                                    Key.DirectionLeft -> -step
+                                    Key.DirectionRight -> step
+                                    else -> 0f
+                                }
+                                val dy = when (keyEvent.key) {
+                                    Key.DirectionUp -> -step
+                                    Key.DirectionDown -> step
+                                    else -> 0f
+                                }
+                                onUpdateStroke(
+                                    WhiteboardModel.transformStrokeByHandle(
+                                        selected,
+                                        WhiteboardModel.SelectionHandle.CENTER,
+                                        dx,
+                                        dy
+                                    )
+                                )
+                            } else {
+                                val panStep = 28f
+                                val px = when (keyEvent.key) {
+                                    Key.DirectionLeft -> panStep
+                                    Key.DirectionRight -> -panStep
+                                    else -> 0f
+                                }
+                                val py = when (keyEvent.key) {
+                                    Key.DirectionUp -> panStep
+                                    Key.DirectionDown -> -panStep
+                                    else -> 0f
+                                }
+                                onZoomPan(latestZoom, latestPanX + px, latestPanY + py)
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                }
                 .onSizeChanged { canvasSize = it }
                 .pointerInput(canvasSize) {
                     awaitEachGesture {
@@ -3337,6 +3647,18 @@ internal fun ProNotebookStudio(
                         // Double-tap 1.0x <-> 2.0x zoom toggle when user taps twice without dragging
                         val isQuickTap = movedDistance < 28f && (System.currentTimeMillis() - downTime) < 250L
                         if (!inTransformGesture && isQuickTap) {
+                            // Tap on cloze or mindmap_branch in Recall View toggles reveal
+                            val tappedRevealable = latestStrokes.lastOrNull { s ->
+                                (s.shape == "cloze" || (recallViewEnabled && s.shape == "mindmap_branch")) &&
+                                    WhiteboardModel.strokeBounds(s)?.let { b ->
+                                        startPt.x in b.left..b.right && startPt.y in b.top..b.bottom
+                                    } == true
+                            }
+                            if (tappedRevealable != null) {
+                                revealedItemIds[tappedRevealable.id] = !(revealedItemIds[tappedRevealable.id] ?: false)
+                                activePoints.clear()
+                                return@awaitEachGesture
+                            }
                             val sinceLastTap = downTime - lastTapTimeMs
                             val distFromLastTap = kotlin.math.hypot(
                                 (downPos.x - lastTapScreenPos.x).toDouble(),
@@ -3419,6 +3741,7 @@ internal fun ProNotebookStudio(
                 }
 
                 fun renderStudioStroke(
+                    strokeId: String,
                     pts: List<NormalizedPoint>,
                     color: Color,
                     width: Float,
@@ -3429,7 +3752,142 @@ internal fun ProNotebookStudio(
                 ) {
                     if (shape == "text" && pts.isNotEmpty()) {
                         val p = pts.first()
-                        drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
+                        val looksLikeFormula = text.contains("\\") || text.contains("$") || text.contains("^") || text.contains("_")
+                        if (looksLikeFormula) {
+                            val cleanLatex = text.trim().removePrefix("$$").removeSuffix("$$").removePrefix("$").removeSuffix("$")
+                            val node = FormulaParser.parse(cleanLatex)
+                            val fontSizePx = 15.sp.toPx()
+                            val measured = FormulaRenderer.measure(node, textMeasurer, fontSizePx, density.density)
+                            FormulaRenderer.draw(
+                                drawScope = this,
+                                node = node,
+                                textMeasurer = textMeasurer,
+                                x = p.x * w,
+                                baselineY = p.y * h,
+                                fontSizePx = fontSizePx,
+                                color = color,
+                                density = density.density
+                            )
+                            if (measured.width < 1f) {
+                                drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
+                            }
+                        } else {
+                            drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
+                        }
+                        return
+                    }
+                    if (shape == "plot" && pts.isNotEmpty()) {
+                        val p0 = pts.first()
+                        val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(
+                            (p0.x + 0.48f).coerceAtMost(0.96f),
+                            (p0.y + 0.34f).coerceAtMost(0.94f)
+                        )
+                        val rect = Rect(
+                            left = minOf(p0.x, p1.x) * w,
+                            top = minOf(p0.y, p1.y) * h,
+                            right = maxOf(p0.x, p1.x) * w,
+                            bottom = maxOf(p0.y, p1.y) * h
+                        )
+                        drawFunctionPlotToCanvas(
+                            drawScope = this,
+                            textMeasurer = textMeasurer,
+                            bounds = rect,
+                            expression = text.ifBlank { "sin(x)" },
+                            curveColor = color
+                        )
+                        return
+                    }
+                    if (shape == "cloze" && pts.isNotEmpty()) {
+                        val p0 = pts.first()
+                        val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(
+                            (p0.x + 0.24f).coerceAtMost(0.96f),
+                            (p0.y + 0.08f).coerceAtMost(0.94f)
+                        )
+                        val left = minOf(p0.x, p1.x) * w
+                        val top = minOf(p0.y, p1.y) * h
+                        val rw = (kotlin.math.abs(p1.x - p0.x) * w).coerceAtLeast(96f)
+                        val rh = (kotlin.math.abs(p1.y - p0.y) * h).coerceAtLeast(36f)
+                        val isRevealed = revealedItemIds[strokeId] == true
+                        if (isRevealed) {
+                            drawRoundRect(
+                                color = Color(0x336366F1),
+                                topLeft = Offset(left, top),
+                                size = Size(rw, rh),
+                                cornerRadius = CornerRadius(12f, 12f)
+                            )
+                            drawRoundRect(
+                                color = IndigoBright.copy(alpha = 0.7f),
+                                topLeft = Offset(left, top),
+                                size = Size(rw, rh),
+                                cornerRadius = CornerRadius(12f, 12f),
+                                style = Stroke(width = 1.5f)
+                            )
+                            val revealLabel = text.ifBlank { "Tap to hide" }
+                            drawContext.canvas.nativeCanvas.drawText(revealLabel, left + 10f, top + rh * 0.62f, textPaint)
+                        } else {
+                            drawRoundRect(
+                                color = Color(0xF0151824),
+                                topLeft = Offset(left, top),
+                                size = Size(rw, rh),
+                                cornerRadius = CornerRadius(12f, 12f)
+                            )
+                            drawRoundRect(
+                                color = IndigoPrimary.copy(alpha = 0.85f),
+                                topLeft = Offset(left, top),
+                                size = Size(rw, rh),
+                                cornerRadius = CornerRadius(12f, 12f),
+                                style = Stroke(width = 2f)
+                            )
+                            val pillRes = textMeasurer.measure(
+                                text = "Reveal",
+                                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            )
+                            drawText(
+                                textLayoutResult = pillRes,
+                                color = IndigoBright,
+                                topLeft = Offset(
+                                    left + (rw - pillRes.size.width) / 2f,
+                                    top + (rh - pillRes.size.height) / 2f
+                                )
+                            )
+                        }
+                        return
+                    }
+                    if ((shape == "mindmap_hub" || shape == "mindmap_branch") && pts.isNotEmpty()) {
+                        val p = pts.first()
+                        val hidden = recallViewEnabled && shape == "mindmap_branch" && revealedItemIds[strokeId] != true
+                        val display = if (hidden) "Tap to recall" else text
+                        val pillRes = textMeasurer.measure(
+                            text = display,
+                            style = TextStyle(
+                                fontSize = if (shape == "mindmap_hub") 13.sp else 11.5.sp,
+                                fontWeight = if (shape == "mindmap_hub") FontWeight.Bold else FontWeight.SemiBold
+                            )
+                        )
+                        val padX = 14f
+                        val padY = 8f
+                        val bx = p.x * w - padX
+                        val by = p.y * h - pillRes.size.height - padY
+                        val bw = pillRes.size.width + padX * 2f
+                        val bh = pillRes.size.height + padY * 2f
+                        drawRoundRect(
+                            color = if (hidden) Color(0xEE181C28) else Color(0xCC111726),
+                            topLeft = Offset(bx, by),
+                            size = Size(bw, bh),
+                            cornerRadius = CornerRadius(18f, 18f)
+                        )
+                        drawRoundRect(
+                            color = if (hidden) IndigoPrimary else color,
+                            topLeft = Offset(bx, by),
+                            size = Size(bw, bh),
+                            cornerRadius = CornerRadius(18f, 18f),
+                            style = Stroke(width = if (shape == "mindmap_hub") 2.5f else 1.5f)
+                        )
+                        drawText(
+                            textLayoutResult = pillRes,
+                            color = if (hidden) IndigoBright else color,
+                            topLeft = Offset(bx + padX, by + padY)
+                        )
                         return
                     }
                     if (shape == "photo" && pts.isNotEmpty()) {
@@ -3533,6 +3991,7 @@ internal fun ProNotebookStudio(
                     val base = if (effective.isEraser) Color(0xFF101722) else Color(effective.colorArgb)
                     val color = base.copy(alpha = effective.alpha.coerceIn(0.1f, 1f))
                     renderStudioStroke(
+                        strokeId = effective.id,
                         pts = effective.points,
                         color = color,
                         width = effective.thickness,
@@ -3560,9 +4019,11 @@ internal fun ProNotebookStudio(
                         WhiteboardTool.ARROW -> "arrow"
                         WhiteboardTool.RECTANGLE -> "rectangle"
                         WhiteboardTool.CIRCLE -> "circle"
+                        WhiteboardTool.CLOZE -> "cloze"
                         else -> "freehand"
                     }
                     renderStudioStroke(
+                        strokeId = "preview",
                         pts = activePoints,
                         color = previewColor,
                         width = previewWidth,
@@ -3609,6 +4070,45 @@ internal fun ProNotebookStudio(
                     drawCircle(Color(pulse.colorArgb), 8f, Offset(pulse.x * w, pulse.y * h))
                 }
             }
+
+            // 2x Lecture Companion Quick-Capture Pill
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xDD111521))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                val lecMin = lectureElapsedSec / 60
+                val lecSec = lectureElapsedSec % 60
+                Text(
+                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
+                )
+                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
+                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.5f))
+                            .clickable {
+                                pendingTextInput = stamp
+                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
+                                showTextDialog = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
+                    }
+                }
+            }
         }
     }
 
@@ -3623,6 +4123,7 @@ internal fun ProNotebookStudio(
         WhiteboardTool.ARROW to "Arrow",
         WhiteboardTool.RECTANGLE to "Rect",
         WhiteboardTool.CIRCLE to "Circle",
+        WhiteboardTool.CLOZE to "Cloze",
         WhiteboardTool.LASER to "Laser",
         WhiteboardTool.ERASER to "Eraser"
     )
@@ -3755,6 +4256,31 @@ internal fun ProNotebookStudio(
                     TextButton(onClick = onCycleGrid, contentPadding = PaddingValues(horizontal = 4.dp)) {
                         Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                     }
+                    TextButton(onClick = { showPlotterDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text("Plot", style = MaterialTheme.typography.labelSmall, color = CyanAccent)
+                    }
+                    TextButton(onClick = {
+                        val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
+                        if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder
+                        if (mindMapBranchesInput.isBlank() && existingTexts.isNotEmpty()) {
+                            mindMapBranchesInput = existingTexts.take(6).joinToString("\n")
+                        }
+                        showMindMapDialog = true
+                    }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text("Mind-Map", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                    }
+                    TextButton(onClick = { recallViewEnabled = !recallViewEnabled }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(if (recallViewEnabled) "Recall: ON" else "Recall", style = MaterialTheme.typography.labelSmall, color = if (recallViewEnabled) EmeraldFocus else TextSecondary)
+                    }
+                    TextButton(onClick = {
+                        val items = wbState.personalStrokes.filter {
+                            it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
+                        }
+                        val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
+                        onLaunchFlashcards(cardDeck)
+                    }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text("Flashcards", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
+                    }
                     IconButton(onClick = { selectedStrokeId = null; onClear() }, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
                     }
@@ -3762,6 +4288,45 @@ internal fun ProNotebookStudio(
                 if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
                     TextButton(onClick = onResetZoom) {
                         Text("Reset Zoom (${(wbState.zoomScale * 100).toInt()}%)", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                    }
+                }
+            }
+
+            // 2x Lecture Companion Quick-Capture Pill
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xDD111521))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                val lecMin = lectureElapsedSec / 60
+                val lecSec = lectureElapsedSec % 60
+                Text(
+                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
+                )
+                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
+                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(IndigoDim.copy(alpha = 0.5f))
+                            .clickable {
+                                pendingTextInput = stamp
+                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
+                                showTextDialog = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
                     }
                 }
             }
@@ -3931,6 +4496,31 @@ internal fun ProNotebookStudio(
                 IconButton(onClick = onCycleGrid, modifier = Modifier.size(30.dp)) {
                     Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                 }
+                TextButton(onClick = { showPlotterDialog = true }) {
+                    Text("Plot", style = MaterialTheme.typography.labelSmall, color = CyanAccent)
+                }
+                TextButton(onClick = {
+                    val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
+                    if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder
+                    if (mindMapBranchesInput.isBlank() && existingTexts.isNotEmpty()) {
+                        mindMapBranchesInput = existingTexts.take(6).joinToString("\n")
+                    }
+                    showMindMapDialog = true
+                }) {
+                    Text("Mind-Map", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                }
+                TextButton(onClick = { recallViewEnabled = !recallViewEnabled }) {
+                    Text(if (recallViewEnabled) "Recall: ON" else "Recall", style = MaterialTheme.typography.labelSmall, color = if (recallViewEnabled) EmeraldFocus else TextSecondary)
+                }
+                TextButton(onClick = {
+                    val items = wbState.personalStrokes.filter {
+                        it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
+                    }
+                    val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
+                    onLaunchFlashcards(cardDeck)
+                }) {
+                    Text("Flashcards", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
+                }
                 IconButton(onClick = { selectedStrokeId = null; onClear() }, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear Page", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
                 }
@@ -3993,6 +4583,57 @@ internal fun ProNotebookStudio(
             },
             dismissButton = {
                 TextButton(onClick = { showTextDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showPlotterDialog) {
+        InteractiveFunctionPlotterDialog(
+            onInsertPlot = { expr ->
+                onCommitCustomItem(
+                    "plot",
+                    listOf(NormalizedPoint(0.18f, 0.22f), NormalizedPoint(0.78f, 0.62f)),
+                    expr,
+                    0xFF00F5D4L
+                )
+                showPlotterDialog = false
+            },
+            onDismiss = { showPlotterDialog = false }
+        )
+    }
+
+    if (showMindMapDialog) {
+        AlertDialog(
+            onDismissRequest = { showMindMapDialog = false },
+            title = { Text("Spider-Node Mind-Map") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = mindMapHubInput,
+                        onValueChange = { mindMapHubInput = it },
+                        label = { Text("Central Topic") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = mindMapBranchesInput,
+                        onValueChange = { mindMapBranchesInput = it },
+                        label = { Text("Branches (one per line or comma-separated)") },
+                        minLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val branches = mindMapBranchesInput
+                        .split("\n", ",")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                    onCommitMindMap(mindMapHubInput.ifBlank { uiState.selectedFolder }, branches)
+                    showMindMapDialog = false
+                }) { Text("Generate") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMindMapDialog = false }) { Text("Cancel") }
             }
         )
     }

@@ -39,7 +39,7 @@ enum class WhiteboardMode(val label: String) {
 }
 
 enum class WhiteboardTool {
-    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TEXT, PHOTO, LASER, ERASER
+    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TEXT, PHOTO, CLOZE, LASER, ERASER
 }
 
 enum class WhiteboardGridMode(val label: String) {
@@ -101,12 +101,12 @@ object WhiteboardModel {
         colorArgb = colorArgb,
         thickness = thickness.coerceAtLeast(0.5f),
         points = when (shape) {
-            "line", "dashed_line", "arrow", "rectangle", "circle" -> {
+            "line", "dashed_line", "arrow", "rectangle", "circle", "plot", "cloze" -> {
                 listOfNotNull(points.firstOrNull(), points.lastOrNull()).distinct().let {
                     if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
                 }
             }
-            "text", "photo" -> listOfNotNull(points.firstOrNull())
+            "text", "photo", "mindmap_hub", "mindmap_branch" -> listOfNotNull(points.firstOrNull())
             else -> smoothStrokeBezier(decimatePoints(points))
         },
         isEraser = isEraser,
@@ -331,7 +331,10 @@ object WhiteboardModel {
 
     fun deserializePersonalStrokes(raw: String?): List<SharedStroke> {
         if (raw.isNullOrBlank()) return emptyList()
-        val knownShapes = setOf("freehand", "line", "dashed_line", "arrow", "rectangle", "circle", "text", "photo")
+        val knownShapes = setOf(
+            "freehand", "line", "dashed_line", "arrow", "rectangle", "circle",
+            "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch"
+        )
         return buildList {
             for (line in raw.lineSequence()) {
                 if (line.isBlank()) continue
@@ -403,12 +406,15 @@ object WhiteboardModel {
     }
 
     fun isSelectableShapeOrItem(stroke: SharedStroke): Boolean =
-        stroke.shape in setOf("rectangle", "circle", "line", "dashed_line", "arrow", "text", "photo")
+        stroke.shape in setOf(
+            "rectangle", "circle", "line", "dashed_line", "arrow",
+            "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch"
+        )
 
     fun strokeBounds(stroke: SharedStroke): NormalizedBounds? {
         if (stroke.points.isEmpty()) return null
         return when (stroke.shape) {
-            "text" -> {
+            "text", "mindmap_hub", "mindmap_branch" -> {
                 val p = stroke.points.first()
                 val estW = (stroke.text.length * 0.016f).coerceIn(0.12f, 0.45f)
                 NormalizedBounds(
@@ -418,7 +424,7 @@ object WhiteboardModel {
                     bottom = (p.y + 0.015f).coerceIn(0.05f, 1f)
                 )
             }
-            "photo" -> {
+            "photo", "plot", "cloze" -> {
                 if (stroke.points.size >= 2) {
                     val p0 = stroke.points.first()
                     val p1 = stroke.points.last()
@@ -512,10 +518,10 @@ object WhiteboardModel {
             else -> bounds.bottom
         }
         return when (stroke.shape) {
-            "text" -> stroke.copy(
+            "text", "mindmap_hub", "mindmap_branch" -> stroke.copy(
                 points = listOf(NormalizedPoint(newLeft.coerceIn(0f, 0.92f), (newTop + 0.045f).coerceIn(0.05f, 0.95f)))
             )
-            "photo" -> stroke.copy(
+            "photo", "plot", "cloze" -> stroke.copy(
                 points = listOf(
                     NormalizedPoint(newLeft, newTop),
                     NormalizedPoint(newRight, newBottom)

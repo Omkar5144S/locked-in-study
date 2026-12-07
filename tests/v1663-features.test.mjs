@@ -6,7 +6,7 @@ import path from 'node:path';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('v1.6.6.3 Compose phase deferral & LazyColumn optimizations across nav, home, usage, calendar, rooms', () => {
+test('v1.6.6.4 Compose phase deferral & LazyColumn optimizations across nav, home, usage, calendar, rooms', () => {
   const modifiers = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/theme/TactileModifiers.kt');
   const navBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInNavBar.kt');
   const focusHome = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
@@ -34,7 +34,7 @@ test('v1.6.6.3 Compose phase deferral & LazyColumn optimizations across nav, hom
   assert.match(rooms, /tactileStaggeredEntrance\(/);
 });
 
-test('v1.6.6.3 spatial physics transitions for tabs, sheets, and active room morph', () => {
+test('v1.6.6.4 spatial physics transitions for tabs, sheets, and active room morph', () => {
   const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
   const profile = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/ProfileSheet.kt');
   const onboarding = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/OnboardingAuthSheet.kt');
@@ -51,7 +51,7 @@ test('v1.6.6.3 spatial physics transitions for tabs, sheets, and active room mor
   assert.match(rooms, /scaleIn\(initialScale = 0\.95f/);
 });
 
-test('v1.6.6.3 NotesStorage orphaned media GC, A4 2x PDF export & PdfRenderer DPP import + ML Kit imports', () => {
+test('v1.6.6.4 NotesStorage orphaned media GC, A4 2x PDF export & PdfRenderer DPP import + ML Kit imports', () => {
   const storage = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/NotesStorage.kt');
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
@@ -79,7 +79,7 @@ test('v1.6.6.3 NotesStorage orphaned media GC, A4 2x PDF export & PdfRenderer DP
   assert.match(rooms, /Import DPP \/ PDF Page/);
 });
 
-test('v1.6.6.3 Pro Whiteboard parity in active rooms & landscape split view', () => {
+test('v1.6.6.4 Pro Whiteboard parity in active rooms & landscape split view', () => {
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
   const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
 
@@ -90,7 +90,7 @@ test('v1.6.6.3 Pro Whiteboard parity in active rooms & landscape split view', ()
   assert.match(rooms, /private fun ActiveRoomContent\([\s\S]*?Configuration\.ORIENTATION_LANDSCAPE/);
 });
 
-test('v1.6.6.3 release alignment across web, Android, updater, and CHANGELOG', () => {
+test('v1.6.6.4 release alignment across web, Android, updater, and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
@@ -100,16 +100,16 @@ test('v1.6.6.3 release alignment across web, Android, updater, and CHANGELOG', (
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.6.3');
-  assert.equal(pkgLock.version, '1.6.6.3');
-  assert.match(gradle, /versionCode 200/);
-  assert.match(gradle, /versionName "1\.6\.6\.3"/);
-  assert.match(mainAct, /"1\.6\.6\.3"/);
+  assert.equal(pkg.version, '1.6.6.4');
+  assert.equal(pkgLock.version, '1.6.6.4');
+  assert.match(gradle, /versionCode 201/);
+  assert.match(gradle, /versionName "1\.6\.6\.4"/);
+  assert.match(mainAct, /"1\.6\.6\.4"/);
   assert.match(mainAct, /\\"versionCode\\":200/);
-  assert.match(updater, /"1\.6\.6\.3"/);
-  assert.match(html, /v1\.6\.6\.3/);
-  assert.match(html, /APK #200/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.3';/);
+  assert.match(updater, /"1\.6\.6\.4"/);
+  assert.match(html, /v1\.6\.6\.4/);
+  assert.match(html, /APK #201/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.4';/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must start with # Changelog on line 1');
-  assert.match(changelog, /## v1\.6\.6\.3/);
+  assert.match(changelog, /## v1\.6\.6\.4/);
 });

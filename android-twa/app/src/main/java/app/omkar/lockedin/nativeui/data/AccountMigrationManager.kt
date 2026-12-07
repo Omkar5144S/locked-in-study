@@ -220,12 +220,20 @@ object AccountMigrationManager {
                 connectTimeout = 10_000
                 readTimeout = 15_000
             }
-            conn.outputStream.use { it.write(payload) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                error("Drive upload failed (HTTP $code)")
+            try {
+                conn.outputStream.use { it.write(payload) }
+                val code = conn.responseCode
+                if (code == 401) {
+                    clearDriveAccessToken(context)
+                    error("Re-authorize Google Drive (session expired, HTTP 401).")
+                }
+                if (code !in 200..299) {
+                    error("Drive upload failed (HTTP $code)")
+                }
+                "Uploaded ${gzBytes.size / 1024 + 1} KB compressed backup to Drive appDataFolder."
+            } finally {
+                conn.disconnect()
             }
-            "Uploaded ${gzBytes.size / 1024 + 1} KB compressed backup to Drive appDataFolder."
         }
     }
 
@@ -245,12 +253,21 @@ object AccountMigrationManager {
                 connectTimeout = 10_000
                 readTimeout = 10_000
             }
-            if (listConn.responseCode !in 200..299) {
-                error("Drive list failed (HTTP ${listConn.responseCode})")
+            val fileId = try {
+                val listCode = listConn.responseCode
+                if (listCode == 401) {
+                    clearDriveAccessToken(context)
+                    error("Re-authorize Google Drive (session expired, HTTP 401).")
+                }
+                if (listCode !in 200..299) {
+                    error("Drive list failed (HTTP $listCode)")
+                }
+                val listJson = JSONObject(listConn.inputStream.bufferedReader().readText())
+                val files = listJson.optJSONArray("files")
+                if (files != null && files.length() > 0) files.optJSONObject(0)?.optString("id") else null
+            } finally {
+                listConn.disconnect()
             }
-            val listJson = JSONObject(listConn.inputStream.bufferedReader().readText())
-            val files = listJson.optJSONArray("files")
-            val fileId = if (files != null && files.length() > 0) files.optJSONObject(0)?.optString("id") else null
             if (fileId.isNullOrBlank()) error("No backup found in Drive appDataFolder.")
 
             val dlConn = (URL("https://www.googleapis.com/drive/v3/files/$fileId?alt=media").openConnection() as HttpURLConnection).apply {
@@ -259,10 +276,19 @@ object AccountMigrationManager {
                 connectTimeout = 10_000
                 readTimeout = 15_000
             }
-            if (dlConn.responseCode !in 200..299) {
-                error("Drive download failed (HTTP ${dlConn.responseCode})")
+            val gzBytes = try {
+                val dlCode = dlConn.responseCode
+                if (dlCode == 401) {
+                    clearDriveAccessToken(context)
+                    error("Re-authorize Google Drive (session expired, HTTP 401).")
+                }
+                if (dlCode !in 200..299) {
+                    error("Drive download failed (HTTP $dlCode)")
+                }
+                dlConn.inputStream.readBytes()
+            } finally {
+                dlConn.disconnect()
             }
-            val gzBytes = dlConn.inputStream.readBytes()
             restoreFromCompressedBackupBytes(context, gzBytes).getOrThrow()
         }
     }
@@ -275,8 +301,12 @@ object AccountMigrationManager {
             connectTimeout = 10_000
             readTimeout = 10_000
         }
-        conn.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
-        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        JSONObject(stream.bufferedReader().readText())
+        try {
+            conn.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
+            val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+            JSONObject(stream.bufferedReader().readText())
+        } finally {
+            conn.disconnect()
+        }
     }.getOrNull()
 }
