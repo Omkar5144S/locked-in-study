@@ -1892,7 +1892,7 @@ private fun MilestoneStreakParticles(
         }
     }
     val progress = remember { Animatable(0f) }
-    var lastTriggeredToken by remember { mutableIntStateOf(-1) }
+    var lastTriggeredToken by remember { mutableStateOf(-1) }
     LaunchedEffect(completed, sessionToken) {
         if (completed && sessionToken != lastTriggeredToken) {
             lastTriggeredToken = sessionToken

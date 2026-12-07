@@ -575,14 +575,6 @@ private fun DualModeWhiteboardPanel(
                             Text(label, style = MaterialTheme.typography.labelSmall, color = TextPrimary, maxLines = 1, softWrap = false)
                         }
                     }
-                    TextButton(onClick = { zoomWindowEnabled = !zoomWindowEnabled }) {
-                    Text(
-                        text = if (zoomWindowEnabled) "Zoom 2.5×: ON" else "Zoom 2.5×",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
                 if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
                         Box(
                             modifier = Modifier
@@ -1089,7 +1081,8 @@ private fun DualModeWhiteboardPanel(
                     }
                 }
             }
-
+        }
+    }
 
     if (wbState.isFullscreen) {
         Dialog(
