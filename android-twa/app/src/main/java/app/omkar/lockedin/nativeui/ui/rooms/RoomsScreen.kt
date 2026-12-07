@@ -3477,7 +3477,6 @@ internal fun ProNotebookStudio(
     val palette = LocalLockedInPalette.current
     val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
     var zoomWindowEnabled by remember { mutableStateOf(false) }
-    var activeRoomTab by remember(room.id) { mutableStateOf(0) } // 0 = Desk & Timer, 1 = Board & Notes, 2 = Peers & Chat
     var zoomAutoAdvance by remember { mutableStateOf(false) }
     var zoomViewfinder by remember { mutableStateOf(WhiteboardModel.ZoomViewfinder()) }
     var zoomDockSize by remember { mutableStateOf(IntSize(1, 1)) }
