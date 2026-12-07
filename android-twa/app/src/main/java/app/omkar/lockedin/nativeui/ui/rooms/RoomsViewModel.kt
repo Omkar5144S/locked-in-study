@@ -42,6 +42,12 @@ data class SilentCheerPulse(
 
 enum class NotesShelfLevel { FOLDERS, NOTEBOOKS, CANVAS }
 
+data class InkCrossFadeTransition(
+    val fadedOutStrokes: List<SharedStroke>,
+    val createdTextId: String,
+    val startedAtMs: Long = System.currentTimeMillis()
+)
+
 data class RoomsUiState(
     val rooms: List<StudyRoom> = emptyList(),
     val isLoadingDirectory: Boolean = false,
@@ -86,7 +92,10 @@ data class RoomsUiState(
     val notebookPreferences: NotebookUserPreferences = NotebookUserPreferences(),
     val pinnedFormulaText: String? = null,
     val isNotebookOpen: Boolean = false,
-    val inkStatusMessage: String? = null
+    val isNotebookSettingsOpen: Boolean = false,
+    val inkStatusMessage: String? = null,
+    val inkCrossFade: InkCrossFadeTransition? = null,
+    val ocrExtractedText: String? = null
 ) {
     val formattedRoomTimer: String
         get() = formatRoomSeconds(roomRemainingSeconds)
@@ -160,6 +169,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val pendingSharedStrokes = CopyOnWriteArrayList<SharedStroke>()
     private var wbFlushJob: Job? = null
+    private var eraseGestureSnapshot: List<SharedStroke>? = null
+    private var eraseGestureChanged: Boolean = false
 
     private var timerTickerJob: Job? = null
     private var roomSyncJob: Job? = null
@@ -698,24 +709,73 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun cycleWhiteboardGrid() {
+    fun setPenStyle(penStyle: PenStyle) {
+        _whiteboardState.update { it.copy(penStyle = penStyle, tool = WhiteboardTool.PEN) }
+    }
+
+    fun setEraserMode(eraserMode: EraserMode) {
+        _whiteboardState.update { it.copy(eraserMode = eraserMode, tool = WhiteboardTool.ERASER) }
+    }
+
+    fun setStrokeThickness(thickness: Float) {
+        val clamped = thickness.coerceIn(1f, 24f)
+        _whiteboardState.update { it.copy(strokeThickness = clamped) }
+    }
+
+    fun addCustomColorSwatch(colorArgb: Long) {
+        val ctx = getApplication<Application>()
+        val currentPrefs = _uiState.value.notebookPreferences
+        val updatedSwatches = (listOf(colorArgb) + currentPrefs.customColorSwatches).distinct().take(12)
+        val nextPrefs = currentPrefs.copy(customColorSwatches = updatedSwatches)
+        NotesStorage.saveNotebookPreferences(ctx, nextPrefs)
+        _uiState.update { it.copy(notebookPreferences = nextPrefs) }
         _whiteboardState.update { state ->
-            val next = when (state.gridMode) {
-                WhiteboardGridMode.NONE -> WhiteboardGridMode.DOTS
-                WhiteboardGridMode.DOTS -> WhiteboardGridMode.RULED
-                WhiteboardGridMode.RULED -> WhiteboardGridMode.SQUARE
-                WhiteboardGridMode.SQUARE -> WhiteboardGridMode.NONE
-            }
-            state.copy(gridMode = next)
+            val nextTool = if (state.tool == WhiteboardTool.ERASER) WhiteboardTool.PEN else state.tool
+            state.copy(
+                selectedColorArgb = colorArgb,
+                customColorSwatches = updatedSwatches,
+                tool = nextTool
+            )
         }
+    }
+
+    fun setPaperBackgroundColor(colorArgb: Long) {
+        _whiteboardState.update { it.copy(paperBackgroundArgb = colorArgb) }
+        val deck = _uiState.value.activeDeck
+        if (deck != null) {
+            val updatedDeck = deck.copy(paperBackgroundArgb = colorArgb, updatedAtMs = System.currentTimeMillis())
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
+            _uiState.update { it.copy(activeDeck = updatedDeck) }
+        }
+    }
+
+    fun cycleWhiteboardGrid() {
+        val entries = WhiteboardGridMode.entries
+        val cur = _whiteboardState.value.gridMode
+        val next = entries[(entries.indexOf(cur) + 1) % entries.size]
+        setWhiteboardGridMode(next)
     }
 
     fun setWhiteboardGridMode(gridMode: WhiteboardGridMode) {
         _whiteboardState.update { it.copy(gridMode = gridMode) }
+        val deck = _uiState.value.activeDeck
+        if (deck != null) {
+            val updatedDeck = deck.copy(defaultGridMode = gridMode, updatedAtMs = System.currentTimeMillis())
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
+            _uiState.update { it.copy(activeDeck = updatedDeck) }
+        }
     }
 
     fun toggleZoomWindow() {
-        _whiteboardState.update { it.copy(zoomWindowEnabled = !it.zoomWindowEnabled) }
+        _whiteboardState.update { it.copy(zoomWindowEnabled = !it.zoomWindowEnabled, zoomWindowMinimized = false) }
+    }
+
+    fun toggleZoomWindowMinimized() {
+        _whiteboardState.update { it.copy(zoomWindowMinimized = !it.zoomWindowMinimized) }
+    }
+
+    fun setZoomDockScale(scale: Float) {
+        _whiteboardState.update { it.copy(zoomDockScale = scale.coerceIn(1.5f, 4.0f)) }
     }
 
     fun toggleZoomAutoAdvance() {
@@ -794,10 +854,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
         val isEraser = wb.tool == WhiteboardTool.ERASER
         val isHighlighter = wb.tool == WhiteboardTool.HIGHLIGHTER
+        val smartRefine = _uiState.value.activeDeck?.smartInkRefinement
+            ?: _uiState.value.notebookPreferences.smartInkRefinement
         val thickness = when {
-            isEraser -> (wb.strokeThickness * 3.5f).coerceAtLeast(12f)
-            isHighlighter -> (wb.strokeThickness * 2.8f).coerceAtLeast(14f)
-            else -> wb.strokeThickness
+            isEraser -> (wb.strokeThickness * 3.0f).coerceIn(10f, 56f)
+            isHighlighter -> (wb.strokeThickness * 2.2f).coerceIn(6f, 48f)
+            else -> wb.strokeThickness.coerceIn(1f, 24f)
         }
         val shape = when (wb.tool) {
             WhiteboardTool.LINE -> "line"
@@ -810,6 +872,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             WhiteboardTool.CLOZE -> "cloze"
             else -> "freehand"
         }
+        val effectiveWidths = if (shape == "freehand" && !isEraser && !isHighlighter && wb.penStyle != PenStyle.BALLPOINT) {
+            pointWidths
+        } else emptyList()
         val stroke = WhiteboardModel.newStroke(
             colorArgb = if (isEraser) 0xFF101722L else wb.selectedColorArgb,
             thickness = thickness,
@@ -820,9 +885,52 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             shape = shape,
             isDashed = wb.tool == WhiteboardTool.DASHED_LINE,
             alpha = if (isHighlighter) 0.35f else 1f,
-            pointWidths = if (shape == "freehand" && !isEraser && !isHighlighter) pointWidths else emptyList()
+            pointWidths = effectiveWidths,
+            penStyle = wb.penStyle.id,
+            smartInkRefinement = smartRefine
         )
         applyCommittedStroke(stroke)
+    }
+
+    fun beginEraseGesture() {
+        val wb = _whiteboardState.value
+        eraseGestureSnapshot = if (wb.mode == WhiteboardMode.PERSONAL) wb.personalStrokes else null
+        eraseGestureChanged = false
+    }
+
+    fun eraseAtPoint(pt: NormalizedPoint) {
+        val wb = _whiteboardState.value
+        val radius = (0.014f + wb.strokeThickness * 0.0022f).coerceIn(0.016f, 0.068f)
+        val current = wb.activeStrokes
+        val updated = when (wb.eraserMode) {
+            EraserMode.WHOLE_STROKE -> WhiteboardModel.eraseWholeStrokes(current, pt, hitRadius = radius)
+            EraserMode.PARTIAL_PIXEL -> WhiteboardModel.erasePartialStrokes(current, pt, hitRadius = radius)
+        }
+        if (updated == current) return
+        if (!eraseGestureChanged && wb.mode == WhiteboardMode.PERSONAL) {
+            pushPersonalUndoSnapshot(eraseGestureSnapshot ?: current)
+            eraseGestureChanged = true
+        }
+        _whiteboardState.update { state ->
+            if (state.mode == WhiteboardMode.SHARED) {
+                state.copy(sharedStrokes = updated)
+            } else {
+                state.copy(personalStrokes = updated, personalRedoStack = emptyList())
+            }
+        }
+    }
+
+    fun endEraseGesture() {
+        if (eraseGestureChanged) {
+            if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            if (_whiteboardState.value.mode == WhiteboardMode.PERSONAL) {
+                persistPersonalWhiteboard()
+            }
+        }
+        eraseGestureSnapshot = null
+        eraseGestureChanged = false
     }
 
     fun commitTextNote(x: Float, y: Float, text: String) {
@@ -1161,10 +1269,32 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         _whiteboardState.update {
             it.copy(
                 gridMode = deck?.defaultGridMode ?: prefs.defaultGridMode,
-                strokeThickness = prefs.defaultStrokeThickness,
-                palmGuardEnabled = prefs.defaultPalmGuard
+                paperBackgroundArgb = deck?.paperBackgroundArgb ?: prefs.defaultPaperBackgroundArgb,
+                strokeThickness = prefs.defaultStrokeThickness.coerceIn(1f, 24f),
+                palmGuardEnabled = prefs.defaultPalmGuard,
+                customColorSwatches = prefs.customColorSwatches
             )
         }
+    }
+
+    fun setNotebookSettingsOpen(open: Boolean) {
+        _uiState.update { it.copy(isNotebookSettingsOpen = open) }
+    }
+
+    fun openNotebookSettings() = setNotebookSettingsOpen(true)
+
+    fun closeNotebookSettings() = setNotebookSettingsOpen(false)
+
+    fun toggleNotebookSettings() {
+        _uiState.update { it.copy(isNotebookSettingsOpen = !it.isNotebookSettingsOpen) }
+    }
+
+    fun clearOcrExtractedText() {
+        _uiState.update { it.copy(ocrExtractedText = null) }
+    }
+
+    fun clearInkStatusMessage() {
+        _uiState.update { it.copy(inkStatusMessage = null) }
     }
 
     fun ensureNotebookLoaded() {
@@ -1215,6 +1345,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 personalRedoStack = deck.activePage.redoStack,
                 hasPersonalRedo = false,
                 gridMode = deck.defaultGridMode,
+                paperBackgroundArgb = deck.paperBackgroundArgb,
                 zoomScale = 1f,
                 panOffsetX = 0f,
                 panOffsetY = 0f
@@ -1257,6 +1388,26 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         gridMode: WhiteboardGridMode,
         smartInkRefinement: Boolean
     ) {
+        createCustomNotebook(
+            folderName = folderName,
+            title = title,
+            coverAccentArgb = coverAccentArgb,
+            canvasFormat = canvasFormat,
+            gridMode = gridMode,
+            paperBackgroundArgb = _uiState.value.notebookPreferences.defaultPaperBackgroundArgb,
+            smartInkRefinement = smartInkRefinement
+        )
+    }
+
+    fun createCustomNotebook(
+        folderName: String,
+        title: String,
+        coverAccentArgb: Long,
+        canvasFormat: NotebookCanvasFormat,
+        gridMode: WhiteboardGridMode,
+        paperBackgroundArgb: Long,
+        smartInkRefinement: Boolean
+    ) {
         val ctx = getApplication<Application>()
         val created = NotesStorage.createDeck(
             context = ctx,
@@ -1265,6 +1416,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             coverAccentArgb = coverAccentArgb,
             canvasFormat = canvasFormat,
             defaultGridMode = gridMode,
+            paperBackgroundArgb = paperBackgroundArgb,
             smartInkRefinement = smartInkRefinement
         )
         val decks = NotesStorage.loadDecksForFolder(ctx, folderName)
@@ -1286,8 +1438,10 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         _whiteboardState.update {
             it.copy(
                 gridMode = prefs.defaultGridMode,
-                strokeThickness = prefs.defaultStrokeThickness,
-                palmGuardEnabled = prefs.defaultPalmGuard
+                paperBackgroundArgb = if (it.paperBackgroundArgb == 0L) prefs.defaultPaperBackgroundArgb else it.paperBackgroundArgb,
+                strokeThickness = prefs.defaultStrokeThickness.coerceIn(1f, 24f),
+                palmGuardEnabled = prefs.defaultPalmGuard,
+                customColorSwatches = prefs.customColorSwatches
             )
         }
     }
@@ -1484,28 +1638,111 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val last = list.lastOrNull() ?: return
         val snapped = DigitalInkAndShapeHelper.snapRoughShape(last)
         if (snapped == null) {
-            _uiState.update { it.copy(inkStatusMessage = "Draw a circle, rectangle, or straight arrow to snap.") }
+            _uiState.update { it.copy(inkStatusMessage = "Draw a circle, triangle, rectangle, or straight arrow to snap.") }
             return
+        }
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            pushPersonalUndoSnapshot(wb.personalStrokes)
         }
         val nextList = list.dropLast(1) + snapped
         _whiteboardState.update { state ->
             if (state.mode == WhiteboardMode.SHARED) state.copy(sharedStrokes = nextList)
-            else state.copy(personalStrokes = nextList)
+            else state.copy(personalStrokes = nextList, personalRedoStack = emptyList())
         }
-        if (_uiState.value.isNotebookOpen) syncActiveDeckFromPersonalBoard()
+        if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) syncActiveDeckFromPersonalBoard()
+        if (wb.mode == WhiteboardMode.PERSONAL) persistPersonalWhiteboard()
         _uiState.update { it.copy(inkStatusMessage = "Snapped to ${snapped.shape}!") }
     }
 
     fun recognizeInkToText(canvasWidthPx: Float, canvasHeightPx: Float) {
-        val strokes = _whiteboardState.value.activeStrokes
-        DigitalInkAndShapeHelper.ensureModelAndRecognize(
-            strokes = strokes,
+        recognizeInkToText(canvasWidthPx, canvasHeightPx, emptySet())
+    }
+
+    fun recognizeInkToText(
+        canvasWidthPx: Float,
+        canvasHeightPx: Float,
+        targetStrokeIds: Set<String>
+    ) {
+        val wb = _whiteboardState.value
+        val allStrokes = wb.activeStrokes
+        val candidateStrokes = if (targetStrokeIds.isNotEmpty()) {
+            allStrokes.filter { it.id in targetStrokeIds }
+        } else {
+            allStrokes
+        }
+        DigitalInkAndShapeHelper.recognizeInkWithMetadata(
+            strokes = candidateStrokes,
             canvasWidthPx = canvasWidthPx,
             canvasHeightPx = canvasHeightPx,
             onStatus = { msg -> _uiState.update { it.copy(inkStatusMessage = msg) } },
-            onRecognized = { recognized ->
-                commitTextNote(0.12f, 0.16f, recognized)
-                _uiState.update { it.copy(inkStatusMessage = "Converted ink → \"$recognized\"") }
+            onRecognized = { recognized, convertedIds, bounds ->
+                val latestWb = _whiteboardState.value
+                val idSet = convertedIds.toSet()
+                val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
+                val textStroke = WhiteboardModel.newStroke(
+                    colorArgb = latestWb.selectedColorArgb,
+                    thickness = latestWb.strokeThickness.coerceIn(2f, 16f),
+                    points = listOf(
+                        NormalizedPoint(
+                            bounds.left.coerceIn(0.04f, 0.85f),
+                            ((bounds.top + bounds.bottom) * 0.5f).coerceIn(0.08f, 0.92f)
+                        )
+                    ),
+                    authorUid = uid,
+                    epoch = latestWb.clearEpoch,
+                    shape = "text",
+                    text = recognized
+                )
+                if (latestWb.mode == WhiteboardMode.PERSONAL) {
+                    val removedStrokes = latestWb.personalStrokes.filter { it.id in idSet }
+                    pushPersonalUndoSnapshot(latestWb.personalStrokes)
+                    val replaced = (latestWb.personalStrokes.filterNot { it.id in idSet } + textStroke).takeLast(300)
+                    _whiteboardState.update {
+                        it.copy(personalStrokes = replaced, personalRedoStack = emptyList())
+                    }
+                    if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
+                        syncActiveDeckFromPersonalBoard()
+                    }
+                    persistPersonalWhiteboard()
+                    val transition = InkCrossFadeTransition(
+                        fadedOutStrokes = removedStrokes,
+                        createdTextId = textStroke.id
+                    )
+                    _uiState.update {
+                        it.copy(
+                            inkStatusMessage = "Converted ink → \"$recognized\"",
+                            inkCrossFade = transition
+                        )
+                    }
+                    viewModelScope.launch {
+                        delay(480L)
+                        _uiState.update { cur ->
+                            if (cur.inkCrossFade?.createdTextId == textStroke.id) {
+                                cur.copy(inkCrossFade = null)
+                            } else cur
+                        }
+                    }
+                } else {
+                    applyCommittedStroke(textStroke)
+                    _uiState.update { it.copy(inkStatusMessage = "Converted ink → \"$recognized\"") }
+                }
+            }
+        )
+    }
+
+    fun recognizeDppImageOcr(imagePathOrUri: String) {
+        val ctx = getApplication<Application>()
+        DigitalInkAndShapeHelper.recognizeTextFromImageFile(
+            context = ctx,
+            imagePathOrUri = imagePathOrUri,
+            onStatus = { msg -> _uiState.update { it.copy(inkStatusMessage = msg) } },
+            onRecognized = { extracted ->
+                _uiState.update {
+                    it.copy(
+                        ocrExtractedText = extracted,
+                        inkStatusMessage = "OCR extracted ${extracted.lines().size} lines"
+                    )
+                }
             }
         )
     }

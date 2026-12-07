@@ -21,7 +21,8 @@ data class SharedStroke(
     val alpha: Float = 1f,
     val text: String = "",
     val imageUri: String = "",
-    val pointWidths: List<Float> = emptyList()
+    val pointWidths: List<Float> = emptyList(),
+    val penStyle: String = "fountain"
 ) {
     init { require(id.isNotBlank() && thickness > 0f) }
 }
@@ -43,18 +44,45 @@ enum class WhiteboardTool {
     PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TEXT, PHOTO, CLOZE, LASSO, LASER, ERASER
 }
 
+enum class PenStyle(val id: String, val label: String) {
+    FOUNTAIN("fountain", "Fountain"),
+    BALLPOINT("ballpoint", "Ballpoint"),
+    BRUSH("brush", "Brush");
+
+    companion object {
+        fun fromId(id: String?): PenStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: FOUNTAIN
+    }
+}
+
+enum class EraserMode(val id: String, val label: String) {
+    WHOLE_STROKE("whole", "Whole Stroke"),
+    PARTIAL_PIXEL("partial", "Partial / Pixel");
+
+    companion object {
+        fun fromId(id: String?): EraserMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: WHOLE_STROKE
+    }
+}
+
 enum class WhiteboardGridMode(val label: String) {
     NONE("Blank"),
     DOTS("Dot Grid"),
     RULED("Ruled"),
-    SQUARE("Graph")
+    CORNELL("Cornell"),
+    SQUARE("Graph"),
+    ISOMETRIC("Isometric")
 }
 
 data class DualWhiteboardState(
     val mode: WhiteboardMode = WhiteboardMode.PERSONAL,
     val tool: WhiteboardTool = WhiteboardTool.PEN,
+    val penStyle: PenStyle = PenStyle.FOUNTAIN,
+    val eraserMode: EraserMode = EraserMode.WHOLE_STROKE,
     val gridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
+    val paperBackgroundArgb: Long = 0L,
     val selectedColorArgb: Long = 0xFFFFFFFF,
+    val customColorSwatches: List<Long> = emptyList(),
     val strokeThickness: Float = 4f,
     val personalStrokes: List<SharedStroke> = emptyList(),
     val sharedStrokes: List<SharedStroke> = emptyList(),
@@ -68,6 +96,8 @@ data class DualWhiteboardState(
     val isCollapsed: Boolean = false,
     val panelHeightDp: Int = 240,
     val zoomWindowEnabled: Boolean = false,
+    val zoomWindowMinimized: Boolean = false,
+    val zoomDockScale: Float = 2.5f,
     val zoomAutoAdvance: Boolean = true,
     val zoomViewfinder: WhiteboardModel.ZoomViewfinder = WhiteboardModel.ZoomViewfinder(),
     val recallViewEnabled: Boolean = false,
@@ -104,7 +134,9 @@ object WhiteboardModel {
         alpha: Float = 1f,
         text: String = "",
         imageUri: String = "",
-        pointWidths: List<Float> = emptyList()
+        pointWidths: List<Float> = emptyList(),
+        penStyle: String = "fountain",
+        smartInkRefinement: Boolean = true
     ): SharedStroke {
         val finalPoints = when (shape) {
             "line", "dashed_line", "arrow", "rectangle", "circle", "plot", "cloze" -> {
@@ -112,8 +144,12 @@ object WhiteboardModel {
                     if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
                 }
             }
+            "triangle" -> if (points.size >= 3) points.take(3) else points
             "text", "photo", "mindmap_hub", "mindmap_branch" -> listOfNotNull(points.firstOrNull())
-            else -> smoothStrokeBezier(decimatePoints(points))
+            else -> {
+                val decimated = decimatePoints(points, minDist = if (smartInkRefinement) 0.0025f else 0.004f)
+                if (smartInkRefinement) smoothStrokeBezier(decimated, passes = 2) else smoothStrokeBezier(decimated, passes = 1)
+            }
         }
         val finalWidths = if (shape == "freehand" && !isEraser && pointWidths.isNotEmpty()) {
             resamplePointWidths(smoothPointWidths(pointWidths), finalPoints.size)
@@ -123,7 +159,7 @@ object WhiteboardModel {
         return SharedStroke(
             id = UUID.randomUUID().toString(),
             colorArgb = colorArgb,
-            thickness = thickness.coerceAtLeast(0.5f),
+            thickness = thickness.coerceIn(0.5f, 24f),
             points = finalPoints,
             isEraser = isEraser,
             authorUid = authorUid,
@@ -134,34 +170,66 @@ object WhiteboardModel {
             alpha = alpha.coerceIn(0.1f, 1f),
             text = text,
             imageUri = imageUri,
-            pointWidths = finalWidths
+            pointWidths = finalWidths,
+            penStyle = penStyle
         )
     }
 
-    /** Quadratic Bezier midpoint smoothing for crisp, jitter-free hand-drawn strokes. */
-    fun smoothStrokeBezier(points: List<NormalizedPoint>): List<NormalizedPoint> {
+    /**
+     * Corner-aware multi-pass Quadratic Bezier / Chaikin curve smoothing for crisp,
+     * jitter-free hand-drawn ink while preserving sharp corners on letters & equations.
+     */
+    fun smoothStrokeBezier(points: List<NormalizedPoint>): List<NormalizedPoint> =
+        smoothStrokeBezier(points, passes = 2, preserveCorners = true)
+
+    fun smoothStrokeBezier(
+        points: List<NormalizedPoint>,
+        passes: Int = 2,
+        preserveCorners: Boolean = true
+    ): List<NormalizedPoint> {
         if (points.size <= 3) return points
-        val out = ArrayList<NormalizedPoint>(points.size * 2)
-        out.add(points.first())
-        for (i in 1 until points.lastIndex) {
-            val p0 = points[i - 1]
-            val p1 = points[i]
-            val p2 = points[i + 1]
-            val mid1 = NormalizedPoint(
-                ((p0.x + p1.x) * 0.5f).coerceIn(0f, 1f),
-                ((p0.y + p1.y) * 0.5f).coerceIn(0f, 1f)
-            )
-            val mid2 = NormalizedPoint(
-                ((p1.x + p2.x) * 0.5f).coerceIn(0f, 1f),
-                ((p1.y + p2.y) * 0.5f).coerceIn(0f, 1f)
-            )
-            // Quadratic Bezier at t = 0.5 between mid1 -> p1 -> mid2
-            val bx = (0.25f * mid1.x + 0.5f * p1.x + 0.25f * mid2.x).coerceIn(0f, 1f)
-            val by = (0.25f * mid1.y + 0.5f * p1.y + 0.25f * mid2.y).coerceIn(0f, 1f)
-            out.add(NormalizedPoint(bx, by))
+        var cur = points
+        repeat(passes.coerceIn(1, 3)) {
+            val out = ArrayList<NormalizedPoint>(cur.size)
+            out.add(cur.first())
+            for (i in 1 until cur.lastIndex) {
+                val p0 = cur[i - 1]
+                val p1 = cur[i]
+                val p2 = cur[i + 1]
+                val v1x = p1.x - p0.x
+                val v1y = p1.y - p0.y
+                val v2x = p2.x - p1.x
+                val v2y = p2.y - p1.y
+                val d1 = hypot(v1x.toDouble(), v1y.toDouble()).toFloat()
+                val d2 = hypot(v2x.toDouble(), v2y.toDouble()).toFloat()
+                val isSharpCorner = if (preserveCorners && d1 > 1e-5f && d2 > 1e-5f) {
+                    val cosTheta = (v1x * v2x + v1y * v2y) / (d1 * d2)
+                    cosTheta < 0.25f
+                } else false
+
+                if (isSharpCorner) {
+                    // Keep sharp vertices crisp (lightly damped) so math symbols & letters stay sharp
+                    val kx = (0.12f * p0.x + 0.76f * p1.x + 0.12f * p2.x).coerceIn(0f, 1f)
+                    val ky = (0.12f * p0.y + 0.76f * p1.y + 0.12f * p2.y).coerceIn(0f, 1f)
+                    out.add(NormalizedPoint(kx, ky))
+                } else {
+                    val mid1 = NormalizedPoint(
+                        ((p0.x + p1.x) * 0.5f).coerceIn(0f, 1f),
+                        ((p0.y + p1.y) * 0.5f).coerceIn(0f, 1f)
+                    )
+                    val mid2 = NormalizedPoint(
+                        ((p1.x + p2.x) * 0.5f).coerceIn(0f, 1f),
+                        ((p1.y + p2.y) * 0.5f).coerceIn(0f, 1f)
+                    )
+                    val bx = (0.25f * mid1.x + 0.5f * p1.x + 0.25f * mid2.x).coerceIn(0f, 1f)
+                    val by = (0.25f * mid1.y + 0.5f * p1.y + 0.25f * mid2.y).coerceIn(0f, 1f)
+                    out.add(NormalizedPoint(bx, by))
+                }
+            }
+            out.add(cur.last())
+            cur = out
         }
-        out.add(points.last())
-        return out
+        return cur
     }
 
     fun decimatePoints(points: List<NormalizedPoint>, minDist: Float = 0.004f): List<NormalizedPoint> {
@@ -197,7 +265,7 @@ object WhiteboardModel {
             val s = event.value
             val pts = s.points.joinToString(";") { "${it.x},${it.y}" }
             val safeText = s.text.replace("|", " ").replace("\n", " ")
-            "wb1|s|${s.id}|${s.colorArgb}|${s.thickness}|$pts|${s.shape}|${if (s.isDashed) 1 else 0}|${s.alpha}|${if (s.isEraser) 1 else 0}|$safeText"
+            "wb1|s|${s.id}|${s.colorArgb}|${s.thickness}|$pts|${s.shape}|${if (s.isDashed) 1 else 0}|${s.alpha}|${if (s.isEraser) 1 else 0}|$safeText|${s.penStyle}"
         }
         is WhiteboardEvent.Undo -> "wb1|u|${event.strokeId}"
         WhiteboardEvent.Clear -> "wb1|c"
@@ -220,6 +288,7 @@ object WhiteboardModel {
                 val alpha = fields.getOrNull(8)?.toFloatOrNull()?.coerceIn(0.1f, 1f) ?: 1f
                 val isEraser = fields.getOrNull(9) == "1"
                 val text = fields.getOrNull(10) ?: ""
+                val penStyle = fields.getOrNull(11)?.takeIf { it.isNotBlank() } ?: "fountain"
                 WhiteboardEvent.Stroke(
                     SharedStroke(
                         id = fields[2],
@@ -230,7 +299,8 @@ object WhiteboardModel {
                         shape = shape,
                         isDashed = isDashed,
                         alpha = alpha,
-                        text = text
+                        text = text,
+                        penStyle = penStyle
                     )
                 )
             }
@@ -343,14 +413,15 @@ object WhiteboardModel {
             val safeId = s.id.replace("|", "_").replace("\n", "").replace("\r", "")
             val eraserFlag = if (s.isEraser) "1" else "0"
             val shapeTag = s.shape.ifBlank { "freehand" }
-            "$safeId|${s.colorArgb}|${s.thickness}|$eraserFlag|${s.createdAtMs}|$shapeTag|${encodePoints(s.points)}"
+            val styleTag = s.penStyle.ifBlank { "fountain" }
+            "$safeId|${s.colorArgb}|${s.thickness}|$eraserFlag|${s.createdAtMs}|$shapeTag|${encodePoints(s.points)}|$styleTag"
         }
     }
 
     fun deserializePersonalStrokes(raw: String?): List<SharedStroke> {
         if (raw.isNullOrBlank()) return emptyList()
         val knownShapes = setOf(
-            "freehand", "line", "dashed_line", "arrow", "rectangle", "circle",
+            "freehand", "line", "dashed_line", "arrow", "rectangle", "circle", "triangle",
             "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch"
         )
         return buildList {
@@ -366,7 +437,8 @@ object WhiteboardModel {
                 val ts = parts[4].toLongOrNull() ?: 0L
                 val hasShapeField = parts.size >= 7 && parts[5] in knownShapes
                 val shape = if (hasShapeField) parts[5] else "freehand"
-                val ptsRaw = if (hasShapeField) parts.drop(6).joinToString("|") else parts.drop(5).joinToString("|")
+                val ptsRaw = if (hasShapeField) parts[6] else parts.drop(5).joinToString("|")
+                val penStyle = if (hasShapeField && parts.size >= 8) parts[7].ifBlank { "fountain" } else "fountain"
                 val pts = decodePoints(ptsRaw)
                 if (pts.isEmpty()) continue
                 add(
@@ -377,7 +449,8 @@ object WhiteboardModel {
                         points = pts,
                         isEraser = isEraser,
                         createdAtMs = ts,
-                        shape = shape
+                        shape = shape,
+                        penStyle = penStyle
                     )
                 )
             }
@@ -425,7 +498,7 @@ object WhiteboardModel {
 
     fun isSelectableShapeOrItem(stroke: SharedStroke): Boolean =
         stroke.shape in setOf(
-            "rectangle", "circle", "line", "dashed_line", "arrow",
+            "rectangle", "circle", "triangle", "line", "dashed_line", "arrow",
             "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch"
         )
 
@@ -558,6 +631,18 @@ object WhiteboardModel {
                 }
                 stroke.copy(points = listOf(mapPt(p0), mapPt(p1)))
             }
+            "triangle" -> {
+                val oldW = (bounds.right - bounds.left).coerceAtLeast(0.001f)
+                val oldH = (bounds.bottom - bounds.top).coerceAtLeast(0.001f)
+                stroke.copy(
+                    points = stroke.points.map { p ->
+                        NormalizedPoint(
+                            (newLeft + ((p.x - bounds.left) / oldW) * (newRight - newLeft)).coerceIn(0f, 1f),
+                            (newTop + ((p.y - bounds.top) / oldH) * (newBottom - newTop)).coerceIn(0f, 1f)
+                        )
+                    }
+                )
+            }
             else -> stroke.copy(
                 points = listOf(
                     NormalizedPoint(newLeft, newTop),
@@ -594,6 +679,26 @@ object WhiteboardModel {
         val t = ((velocityPxPerMs - 0.25f) / 2.25f).coerceIn(0f, 1f)
         val factor = 1.28f - t * (1.28f - 0.48f)
         return (safeBase * factor).coerceIn(safeBase * 0.45f, safeBase * 1.35f)
+    }
+
+    fun computeStyledPointWidth(
+        baseThickness: Float,
+        penStyle: PenStyle,
+        screenDistancePx: Float,
+        deltaTimeMs: Long
+    ): Float {
+        val safeBase = baseThickness.coerceIn(0.5f, 24f)
+        return when (penStyle) {
+            PenStyle.BALLPOINT -> safeBase
+            PenStyle.FOUNTAIN -> computeVelocityTaperedWidth(safeBase, screenDistancePx, deltaTimeMs)
+            PenStyle.BRUSH -> {
+                val dt = deltaTimeMs.coerceAtLeast(1L).toFloat()
+                val velocityPxPerMs = (screenDistancePx.coerceAtLeast(0f) / dt).coerceIn(0f, 5f)
+                val t = ((velocityPxPerMs - 0.2f) / 2.4f).coerceIn(0f, 1f)
+                val factor = 1.55f - t * (1.55f - 0.58f)
+                (safeBase * factor).coerceIn(safeBase * 0.52f, (safeBase * 1.6f).coerceAtMost(32f))
+            }
+        }
     }
 
     fun smoothPointWidths(rawWidths: List<Float>): List<Float> {
@@ -747,8 +852,113 @@ object WhiteboardModel {
     }
 
     /**
-     * Classifies a motionless hold-to-snap freehand stroke into "line", "arrow", "circle", or "rectangle".
-     * Returns null when the stroke resembles regular handwriting.
+     * Snaps an endpoint relative to [anchor] to horizontal (0°/180°), vertical (90°/270°),
+     * or 45° diagonals when within [toleranceDeg].
+     */
+    fun snapEndpointAngle(
+        anchor: NormalizedPoint,
+        end: NormalizedPoint,
+        toleranceDeg: Double = 6.5
+    ): NormalizedPoint {
+        val dx = (end.x - anchor.x).toDouble()
+        val dy = (end.y - anchor.y).toDouble()
+        val len = hypot(dx, dy)
+        if (len < 0.02) return end
+        val angleDeg = Math.toDegrees(kotlin.math.atan2(dy, dx))
+        val snappedDeg = (kotlin.math.round(angleDeg / 45.0) * 45.0)
+        if (kotlin.math.abs(angleDeg - snappedDeg) <= toleranceDeg) {
+            val rad = Math.toRadians(snappedDeg)
+            return NormalizedPoint(
+                x = (anchor.x + (len * kotlin.math.cos(rad)).toFloat()).coerceIn(0f, 1f),
+                y = (anchor.y + (len * kotlin.math.sin(rad)).toFloat()).coerceIn(0f, 1f)
+            )
+        }
+        return end
+    }
+
+    /**
+     * Snaps a shape endpoint to nearby existing endpoints/centers on the canvas for clean
+     * Snap-to-Object diagrams (circuits, ray optics, triangles, free-body diagrams).
+     */
+    fun snapPointToExistingObjects(
+        pt: NormalizedPoint,
+        existingStrokes: List<SharedStroke>,
+        snapRadius: Float = 0.022f
+    ): NormalizedPoint {
+        var best = pt
+        var bestDist = snapRadius.toDouble()
+        for (s in existingStrokes) {
+            if (s.isEraser || s.points.isEmpty()) continue
+            val candidates = when (s.shape) {
+                "line", "dashed_line", "arrow" -> listOfNotNull(s.points.firstOrNull(), s.points.lastOrNull())
+                "triangle" -> s.points
+                "rectangle", "circle" -> {
+                    val b = strokeBounds(s) ?: continue
+                    listOf(
+                        NormalizedPoint(b.left, b.top),
+                        NormalizedPoint(b.right, b.top),
+                        NormalizedPoint(b.left, b.bottom),
+                        NormalizedPoint(b.right, b.bottom),
+                        NormalizedPoint(b.centerX, b.centerY)
+                    )
+                }
+                else -> emptyList()
+            }
+            for (c in candidates) {
+                val d = hypot((pt.x - c.x).toDouble(), (pt.y - c.y).toDouble())
+                if (d < bestDist) {
+                    bestDist = d
+                    best = c
+                }
+            }
+        }
+        return best
+    }
+
+    fun pointToSegmentDistance(
+        p: NormalizedPoint,
+        a: NormalizedPoint,
+        b: NormalizedPoint
+    ): Float {
+        val vx = b.x - a.x
+        val vy = b.y - a.y
+        val wx = p.x - a.x
+        val wy = p.y - a.y
+        val lenSq = vx * vx + vy * vy
+        if (lenSq <= 1e-8f) {
+            return hypot(wx.toDouble(), wy.toDouble()).toFloat()
+        }
+        val t = ((wx * vx + wy * vy) / lenSq).coerceIn(0f, 1f)
+        val projX = a.x + t * vx
+        val projY = a.y + t * vy
+        return hypot((p.x - projX).toDouble(), (p.y - projY).toDouble()).toFloat()
+    }
+
+    private fun rdpSimplify(points: List<NormalizedPoint>, epsilon: Float): List<NormalizedPoint> {
+        if (points.size <= 2) return points
+        var maxDist = 0f
+        var maxIdx = 0
+        val start = points.first()
+        val end = points.last()
+        for (i in 1 until points.lastIndex) {
+            val d = pointToSegmentDistance(points[i], start, end)
+            if (d > maxDist) {
+                maxDist = d
+                maxIdx = i
+            }
+        }
+        return if (maxDist > epsilon) {
+            val left = rdpSimplify(points.subList(0, maxIdx + 1), epsilon)
+            val right = rdpSimplify(points.subList(maxIdx, points.size), epsilon)
+            left.dropLast(1) + right
+        } else {
+            listOf(start, end)
+        }
+    }
+
+    /**
+     * Classifies a motionless hold-to-snap freehand stroke into "line", "arrow", "circle",
+     * "triangle", or "rectangle". Returns null when the stroke resembles regular handwriting.
      */
     fun classifyHoldToSnapShape(points: List<NormalizedPoint>): Pair<String, List<NormalizedPoint>>? {
         if (points.size < 8) return null
@@ -776,13 +986,18 @@ object WhiteboardModel {
         val last = points.last()
         val startEndDist = hypot((last.x - first.x).toDouble(), (last.y - first.y).toDouble()).toFloat()
 
-        // Straight line vs arrow (arrow has a small tip hook or slight backtrack near the end)
+        // 1. Straight line (chord ratio + perpendicular deviation check + magnetic 0/45/90° snap)
         val ratio = startEndDist / pathLen
-        if (ratio > 0.90f) {
-            return "line" to listOf(first, last)
+        if (ratio > 0.88f) {
+            val maxDev = points.maxOf { pointToSegmentDistance(it, first, last) }
+            if (maxDev <= (startEndDist * 0.075f).coerceAtLeast(0.014f)) {
+                val snappedEnd = snapEndpointAngle(first, last)
+                return "line" to listOf(first, snappedEnd)
+            }
         }
-        if (ratio in 0.72f..0.90f && startEndDist > diag * 0.75f) {
-            // Check if the first 70% of the stroke is mostly straight (shaft) + hook at the end (head)
+
+        // 2. Arrow (straight shaft + arrowhead tip hook)
+        if (ratio in 0.68f..0.91f && startEndDist > diag * 0.72f) {
             val shaftIdx = ((points.size - 1) * 0.68f).toInt().coerceIn(2, points.lastIndex)
             val shaftPt = points[shaftIdx]
             val shaftDist = hypot((shaftPt.x - first.x).toDouble(), (shaftPt.y - first.y).toDouble()).toFloat()
@@ -790,13 +1005,15 @@ object WhiteboardModel {
             for (i in 1..shaftIdx) {
                 shaftLen += hypot((points[i].x - points[i - 1].x).toDouble(), (points[i].y - points[i - 1].y).toDouble()).toFloat()
             }
-            if (shaftLen > 0f && shaftDist / shaftLen > 0.90f) {
-                return "arrow" to listOf(first, shaftPt)
+            val shaftMaxDev = (0..shaftIdx).maxOf { pointToSegmentDistance(points[it], first, shaftPt) }
+            if (shaftLen > 0f && shaftDist / shaftLen > 0.89f && shaftMaxDev <= (shaftDist * 0.08f).coerceAtLeast(0.015f)) {
+                val snappedTip = snapEndpointAngle(first, shaftPt)
+                return "arrow" to listOf(first, snappedTip)
             }
         }
 
-        // Closed loop -> Circle vs Rectangle
-        if (startEndDist < diag * 0.28f) {
+        // 3. Closed loop -> Circle / Ellipse vs Triangle vs Rectangle
+        if (startEndDist < diag * 0.30f) {
             val cx = (minX + maxX) * 0.5f
             val cy = (minY + maxY) * 0.5f
             val rx = w * 0.5f
@@ -806,10 +1023,181 @@ object WhiteboardModel {
                 val ny = (p.y - cy) / ry
                 kotlin.math.abs(hypot(nx.toDouble(), ny.toDouble()).toFloat() - 1f)
             }.average()
-            val shape = if (avgRadialErr < 0.22) "circle" else "rectangle"
-            return shape to listOf(NormalizedPoint(minX, minY), NormalizedPoint(maxX, maxY))
+            if (avgRadialErr < 0.21) {
+                val aspect = minOf(w, h) / maxOf(w, h)
+                return if (aspect >= 0.82f) {
+                    val r = ((w + h) * 0.25f).coerceAtLeast(0.02f)
+                    "circle" to listOf(
+                        NormalizedPoint((cx - r).coerceIn(0f, 1f), (cy - r).coerceIn(0f, 1f)),
+                        NormalizedPoint((cx + r).coerceIn(0f, 1f), (cy + r).coerceIn(0f, 1f))
+                    )
+                } else {
+                    "circle" to listOf(NormalizedPoint(minX, minY), NormalizedPoint(maxX, maxY))
+                }
+            }
+
+            // Check Triangle via RDP simplification
+            val simplified = rdpSimplify(points, epsilon = (diag * 0.085f).coerceAtLeast(0.015f))
+            val triVerts = if (simplified.size >= 4 &&
+                hypot((simplified.last().x - simplified.first().x).toDouble(), (simplified.last().y - simplified.first().y).toDouble()) < diag * 0.30f
+            ) {
+                simplified.dropLast(1)
+            } else {
+                simplified
+            }
+            if (triVerts.size == 3) {
+                val a = triVerts[0]
+                val b = triVerts[1]
+                val c = triVerts[2]
+                val avgTriErr = points.map { p ->
+                    minOf(
+                        pointToSegmentDistance(p, a, b),
+                        pointToSegmentDistance(p, b, c),
+                        pointToSegmentDistance(p, c, a)
+                    )
+                }.average()
+                if (avgTriErr < diag * 0.075) {
+                    return "triangle" to listOf(a, b, c)
+                }
+            }
+
+            // Check Rectangle via proximity to bounding box edges
+            val avgBoxErr = points.map { p ->
+                minOf(
+                    kotlin.math.abs(p.x - minX),
+                    kotlin.math.abs(p.x - maxX),
+                    kotlin.math.abs(p.y - minY),
+                    kotlin.math.abs(p.y - maxY)
+                )
+            }.average()
+            if (avgBoxErr < diag * 0.11) {
+                return "rectangle" to listOf(NormalizedPoint(minX, minY), NormalizedPoint(maxX, maxY))
+            }
         }
         return null
+    }
+
+    /**
+     * Whole-Stroke Eraser: deletes any stroke (freehand or shape) whose geometry or bounds
+     * comes within [hitRadius] of [eraserPt].
+     */
+    fun eraseWholeStrokes(
+        strokes: List<SharedStroke>,
+        eraserPt: NormalizedPoint,
+        hitRadius: Float = 0.032f
+    ): List<SharedStroke> {
+        return strokes.filterNot { stroke ->
+            if (stroke.isEraser || stroke.points.isEmpty()) return@filterNot false
+            when (stroke.shape) {
+                "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch" -> {
+                    val b = strokeBounds(stroke) ?: return@filterNot false
+                    eraserPt.x in (b.left - hitRadius)..(b.right + hitRadius) &&
+                        eraserPt.y in (b.top - hitRadius)..(b.bottom + hitRadius)
+                }
+                "rectangle" -> {
+                    val b = strokeBounds(stroke) ?: return@filterNot false
+                    val tl = NormalizedPoint(b.left, b.top)
+                    val tr = NormalizedPoint(b.right, b.top)
+                    val bl = NormalizedPoint(b.left, b.bottom)
+                    val br = NormalizedPoint(b.right, b.bottom)
+                    minOf(
+                        pointToSegmentDistance(eraserPt, tl, tr),
+                        pointToSegmentDistance(eraserPt, tr, br),
+                        pointToSegmentDistance(eraserPt, br, bl),
+                        pointToSegmentDistance(eraserPt, bl, tl)
+                    ) <= hitRadius
+                }
+                "triangle" -> {
+                    if (stroke.points.size < 3) return@filterNot false
+                    val a = stroke.points[0]
+                    val b = stroke.points[1]
+                    val c = stroke.points[2]
+                    minOf(
+                        pointToSegmentDistance(eraserPt, a, b),
+                        pointToSegmentDistance(eraserPt, b, c),
+                        pointToSegmentDistance(eraserPt, c, a)
+                    ) <= hitRadius
+                }
+                else -> {
+                    if (stroke.points.size == 1) {
+                        val p = stroke.points.first()
+                        hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= hitRadius
+                    } else {
+                        (0 until stroke.points.lastIndex).any { idx ->
+                            pointToSegmentDistance(eraserPt, stroke.points[idx], stroke.points[idx + 1]) <= hitRadius
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Partial / Pixel Eraser: carves out points of freehand strokes intersecting circle
+     * ([eraserPt], [hitRadius]) and splits remaining runs into clean vector fragments so
+     * Paper Background Colors never show mismatched eraser streaks.
+     */
+    fun erasePartialStrokes(
+        strokes: List<SharedStroke>,
+        eraserPt: NormalizedPoint,
+        hitRadius: Float = 0.028f
+    ): List<SharedStroke> {
+        val out = ArrayList<SharedStroke>(strokes.size)
+        for (stroke in strokes) {
+            if (stroke.isEraser || stroke.shape != "freehand" || stroke.points.isEmpty()) {
+                out.add(stroke)
+                continue
+            }
+            if (stroke.points.size == 1) {
+                val p = stroke.points.first()
+                if (hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) > hitRadius) {
+                    out.add(stroke)
+                }
+                continue
+            }
+            val segments = mutableListOf<Pair<MutableList<NormalizedPoint>, MutableList<Float>>>()
+            var curPts = mutableListOf<NormalizedPoint>()
+            var curWidths = mutableListOf<Float>()
+            val hasWidths = stroke.pointWidths.size == stroke.points.size
+            for (i in stroke.points.indices) {
+                val p = stroke.points[i]
+                val inside = hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= hitRadius
+                if (!inside) {
+                    curPts.add(p)
+                    if (hasWidths) curWidths.add(stroke.pointWidths[i])
+                } else {
+                    if (curPts.size >= 2) {
+                        segments.add(curPts to curWidths)
+                    }
+                    curPts = mutableListOf()
+                    curWidths = mutableListOf()
+                }
+            }
+            if (curPts.size >= 2) {
+                segments.add(curPts to curWidths)
+            }
+            segments.forEachIndexed { segIdx, (pts, widths) ->
+                out.add(
+                    stroke.copy(
+                        id = if (segIdx == 0) stroke.id else UUID.randomUUID().toString(),
+                        points = pts,
+                        pointWidths = if (hasWidths && widths.size == pts.size) widths else emptyList()
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    fun computeInkBounds(strokes: List<SharedStroke>): NormalizedBounds? {
+        val pts = strokes.flatMap { it.points }
+        if (pts.isEmpty()) return null
+        return NormalizedBounds(
+            left = pts.minOf { it.x }.coerceIn(0.03f, 0.90f),
+            top = pts.minOf { it.y }.coerceIn(0.03f, 0.90f),
+            right = pts.maxOf { it.x }.coerceIn(0.05f, 0.98f),
+            bottom = pts.maxOf { it.y }.coerceIn(0.05f, 0.96f)
+        )
     }
 
     // ---- Freehand Lasso Selection & Single-Step Group Transform ----
