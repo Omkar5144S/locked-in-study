@@ -3485,7 +3485,7 @@ internal fun ProNotebookStudio(
                         if (groupHandle != null && groupBounds != null && groupStrokes.isNotEmpty()) {
                             var prevNorm = startPt
                             var workingGroup = groupStrokes
-                            var workingBounds = groupBounds
+                            var workingBounds: WhiteboardModel.NormalizedBounds = groupBounds
                             activeGroupPreview = workingGroup
                             while (true) {
                                 val event = awaitPointerEvent()
