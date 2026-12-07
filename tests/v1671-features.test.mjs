@@ -14,7 +14,7 @@ test('v1.6.7.3 hides floating mascot on Notes, active Rooms, notebook dialog, an
   assert.match(mainActivity, /globalRoomsState\.activeRoom != null/);
   assert.match(mainActivity, /globalRoomsState\.isNotebookOpen/);
   assert.match(mainActivity, /showCbtSimulator/);
-  assert.match(mainActivity, /if \(!hideMascotOverlay\)/);
+  assert.match(mainActivity, /if \(!hideMascotOverlay && !uiState\.isPhoneDownActive\)/);
 
   assert.match(pet, /var isCollapsed by rememberSaveable/);
   assert.match(pet, /104\.dp\.toPx\(\)/);

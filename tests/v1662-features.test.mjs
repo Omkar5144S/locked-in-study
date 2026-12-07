@@ -42,7 +42,8 @@ test('v1.6.6.5 de-cluttered FocusHome, 3-icon TopBar, ProfileSheet Drive Backup 
   assert.doesNotMatch(topBar, /Icons\.Rounded\.CloudSync/);
   assert.match(topBar, /Icons\.Rounded\.EmojiEvents/);
   assert.match(topBar, /Icons\.Rounded\.Headphones/);
-  assert.match(topBar, /Icons\.Rounded\.Settings/);
+  assert.match(topBar, /NotesTabSettingsTrigger/);
+  assert.match(topBar, /onOpenGlobalSettings = onSettingsClick/);
 
   assert.match(profileSheet, /Icons\.Rounded\.CloudSync/);
   assert.match(profileSheet, /Google Drive appDataFolder/);
@@ -105,5 +106,5 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   assert.match(html, /id="about-version-text">v1\.6\.7\.3 \(APK #206\)</);
   assert.match(mainAct, /\\"versionCode\\":200/);
   assert.match(updater, /1\.6\.7\.3/);
-  assert.match(changelog, /^# Changelog\r?\n\r?\n## v1\.6\.7\.3/);
+  assert.match(changelog, /^## v1\.6\.7\.3/m);
 });

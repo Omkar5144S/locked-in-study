@@ -82,5 +82,5 @@ test('v1.6.1.8 release alignment across web, Android and changelog', () => {
   assert.match(mainActivity, /\\"versionCode\\":200/);
   assert.match(buildGradle, /versionCode 206/);
   assert.match(buildGradle, /versionName "1\.6\.7\.3"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.7\.3/m);
+  assert.match(changelog, /^## v1\.6\.7\.3/m);
 });

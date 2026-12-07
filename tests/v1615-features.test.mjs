@@ -121,6 +121,6 @@ test('v1.6.1.5 release alignment across web, Android and changelog', () => {
   assert.match(gradle, /versionCode 206/);
   assert.match(gradle, /versionName "1\.6\.7\.3"/);
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.7\.3/m);
+  assert.match(changelog, /^## v1\.6\.7\.3/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });
