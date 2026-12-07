@@ -93,7 +93,6 @@ public class FocusAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (FocusConfigStore.isSnoozed(this)) return;
         if (event == null || event.getPackageName() == null) return;
 
         String pkg = event.getPackageName().toString().trim();
@@ -108,6 +107,8 @@ public class FocusAccessibilityService extends AccessibilityService {
             }
             return;
         }
+
+        if (FocusConfigStore.isSnoozed(this)) return;
 
         if (!FocusConfigStore.isFocusing(this)) {
             resetYouTubeTrackingState();
@@ -656,10 +657,12 @@ public class FocusAccessibilityService extends AccessibilityService {
         i.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_PKG, pkg);
         i.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_LABEL, appLabel);
         i.putExtra(FocusOverlayActivity.EXTRA_SHIELD_TITLE, "⏸️ " + appLabel + " is Blocked");
-        i.putExtra(FocusOverlayActivity.EXTRA_SHIELD_BODY,
-                FocusConfigStore.isFocusing(this)
-                        ? "Your LOCKED-IN focus session is active. Stay locked in on your study goal!"
-                        : appLabel + " is on your LOCKED-IN blocklist. Unblock it in the Usage tab if you need access.");
+        String body = FocusConfigStore.isDailyLimitExceeded(this, pkg)
+                ? appLabel + " reached its daily usage limit. Change the limit in the Usage tab if needed."
+                : FocusConfigStore.isFocusing(this)
+                    ? "Your LOCKED-IN focus session is active. Stay locked in on your study goal!"
+                    : appLabel + " is on your LOCKED-IN blocklist. Unblock it in the Usage tab if you need access.";
+        i.putExtra(FocusOverlayActivity.EXTRA_SHIELD_BODY, body);
         startActivity(i);
     }
 

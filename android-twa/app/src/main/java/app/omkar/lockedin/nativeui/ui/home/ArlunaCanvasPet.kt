@@ -71,6 +71,38 @@ private const val RESTITUTION = 0.62f
 private const val AIR_DRAG = 0.992f
 
 @Composable
+fun StudyPetPreview(
+    petId: StudyPetId,
+    petMood: PetMood,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "study_pet_preview")
+    val flicker by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+        label = "preview_flicker"
+    )
+    val glow by transition.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse),
+        label = "preview_glow"
+    )
+    Canvas(modifier = modifier) {
+        drawArlunaFireball(
+            flickerPhase = flicker,
+            glowPulse = glow,
+            isFocusing = petMood == PetMood.STUDYING,
+            petId = petId,
+            petMood = petMood,
+            velX = 0f,
+            velY = 0f
+        )
+    }
+}
+
+@Composable
 fun ArlunaCanvasPet(
     isFocusing: Boolean,
     petId: StudyPetId = StudyPetId.EMBER_FOX,

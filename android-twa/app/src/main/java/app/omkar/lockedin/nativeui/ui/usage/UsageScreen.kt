@@ -1,6 +1,9 @@
 package app.omkar.lockedin.nativeui.ui.usage
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,6 +58,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,8 +105,19 @@ fun UsageScreen(
     val context = LocalContext.current
     var limitTargetApp by remember { mutableStateOf<AppUsageItem?>(null) }
     var categoryTarget by remember { mutableStateOf<AppUsageItem?>(null) }
+    var hasNotificationPermission by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasNotificationPermission = granted
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         onRefresh()
     }
 
@@ -165,6 +182,34 @@ fun UsageScreen(
             }
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
+            item {
+                PermissionCard(
+                    icon = Icons.Rounded.Security,
+                    title = "Allow Study Notifications",
+                    description = "Show the live focus timer and today's study progress in your notification shade.",
+                    buttonLabel = "Allow notifications",
+                    onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                )
+            }
+        }
+
+        if (!uiState.hasAccessibilityPermission && uiState.apps.any { it.dailyLimitMinutes > 0 || it.isBlocked }) {
+            item {
+                PermissionCard(
+                    icon = Icons.Rounded.Security,
+                    title = "Enable App Limit Guard",
+                    description = "Daily limits and blocked apps are enforced while LOCKED-IN Accessibility Guard is enabled.",
+                    buttonLabel = "Open Accessibility Settings",
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                )
+            }
+        }
+
         item {
             ScreenTimeSummaryCard(
                 totalMinutes = uiState.totalMinutes,
@@ -198,6 +243,7 @@ fun UsageScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Study rhythm", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
                 Text("Today  ${uiState.focusTodayMinutes / 60}h ${uiState.focusTodayMinutes % 60}m     •     7 days  ${uiState.focusWeekMinutes / 60}h ${uiState.focusWeekMinutes % 60}m", color = AmberStreak)
+                Text("All-time study  ${uiState.allTimeFocusMinutes / 60}h ${uiState.allTimeFocusMinutes % 60}m", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
                     uiState.focusLastSevenDays.forEach { (day, minutes) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {

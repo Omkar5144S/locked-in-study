@@ -670,7 +670,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         tickerJob?.cancel()
         tickerJob = viewModelScope.launch {
             while (true) {
-                delay(500L)
+                // Once the phone-down standby detector is active the screen is unattended.
+                // Keep deadlines based on elapsed realtime, but reduce Compose-visible ticks.
+                delay(if (phoneDownMonitor.isPhoneDownActive.value) 5_000L else 500L)
                 val now = SystemClock.elapsedRealtime()
                 val stepMs = (now - lastTickWallMs).coerceIn(0L, 5_000L)
                 lastTickWallMs = now

@@ -251,7 +251,9 @@ class NativeMainActivity : ComponentActivity() {
                                     onLeaderboardClick = { showLeaderboardSheet = true },
                                     onSettingsClick = { showSettings = true },
                                     isSoundscapePlaying = soundscapeState.isPlaying,
-                                    onSoundscapesClick = { showSoundscapesSheet = true }
+                                    onSoundscapesClick = { showSoundscapesSheet = true },
+                                    isNotesTabActive = currentDestination == LockedInDestination.Notes,
+                                    onNotebookSettingsClick = roomsViewModel::openNotebookSettings
                                 )
                             }
                         },
@@ -602,7 +604,7 @@ class NativeMainActivity : ComponentActivity() {
                         showCbtSimulator
 
                     // 120Hz Physics-Enabled Swept-Flame Arluna Mascot (hidden on workspace-intensive screens)
-                    if (!hideMascotOverlay) {
+                    if (!hideMascotOverlay && !uiState.isPhoneDownActive) {
                         ArlunaCanvasPet(
                             isFocusing = uiState.isRunning,
                             petId = economyState.activePet,

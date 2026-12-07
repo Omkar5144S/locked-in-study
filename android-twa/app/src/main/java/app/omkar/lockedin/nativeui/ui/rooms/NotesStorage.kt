@@ -20,11 +20,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions
 import com.google.mlkit.vision.digitalink.recognition.Ink
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -53,10 +56,16 @@ enum class NotebookCanvasFormat(val id: String, val label: String, val aspectRat
 data class NotebookUserPreferences(
     val smartInkRefinement: Boolean = true,
     val barrelPrimaryAction: String = "Eraser",
+    val barrelHoldAction: String = "Lasso",
+    val barrelSecondaryAction: String = "Pen ↔ Eraser",
+    val barrelExtraAction: String = "Undo",
     val barrelDoubleTapAction: String = "Pen ↔ Eraser",
+    val handsScrollPanOnly: Boolean = false,
     val defaultGridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
+    val defaultPaperBackgroundArgb: Long = 0L,
     val defaultStrokeThickness: Float = 4f,
-    val defaultPalmGuard: Boolean = false
+    val defaultPalmGuard: Boolean = false,
+    val customColorSwatches: List<Long> = emptyList()
 )
 
 data class SubjectFolderSummary(
@@ -81,6 +90,7 @@ data class NoteDeck(
     val coverAccentArgb: Long = 0xFF6366F1,
     val canvasFormat: NotebookCanvasFormat = NotebookCanvasFormat.A4_PORTRAIT,
     val defaultGridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
+    val paperBackgroundArgb: Long = 0L,
     val smartInkRefinement: Boolean = true
 ) {
     val safePageIndex: Int
@@ -101,22 +111,37 @@ object NotesStorage {
     private const val PREFS_NAME = "lockedin_notebook_prefs_v1"
     private const val KEY_SMART_INK = "smart_ink_refinement"
     private const val KEY_BARREL_PRIMARY = "barrel_primary_action"
+    private const val KEY_BARREL_HOLD = "barrel_hold_action"
+    private const val KEY_BARREL_SECONDARY = "barrel_secondary_action"
+    private const val KEY_BARREL_EXTRA = "barrel_extra_action"
     private const val KEY_BARREL_DOUBLE_TAP = "barrel_double_tap_action"
+    private const val KEY_HANDS_SCROLL_PAN_ONLY = "hands_scroll_pan_only"
     private const val KEY_DEFAULT_GRID = "default_grid_mode"
+    private const val KEY_DEFAULT_PAPER_BG = "default_paper_background_argb"
     private const val KEY_DEFAULT_THICKNESS = "default_stroke_thickness"
     private const val KEY_DEFAULT_PALM_GUARD = "default_palm_guard"
+    private const val KEY_CUSTOM_SWATCHES = "custom_color_swatches"
 
     fun loadNotebookPreferences(context: Context): NotebookUserPreferences {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val gridName = prefs.getString(KEY_DEFAULT_GRID, WhiteboardGridMode.DOTS.name) ?: WhiteboardGridMode.DOTS.name
         val gridMode = WhiteboardGridMode.entries.firstOrNull { it.name == gridName } ?: WhiteboardGridMode.DOTS
+        val rawSwatches = prefs.getString(KEY_CUSTOM_SWATCHES, "") ?: ""
+        val swatches = rawSwatches.split(',').mapNotNull { it.trim().toLongOrNull() }.distinct().take(12)
+        val doubleTap = prefs.getString(KEY_BARREL_DOUBLE_TAP, "Pen ↔ Eraser") ?: "Pen ↔ Eraser"
         return NotebookUserPreferences(
             smartInkRefinement = prefs.getBoolean(KEY_SMART_INK, true),
             barrelPrimaryAction = prefs.getString(KEY_BARREL_PRIMARY, "Eraser") ?: "Eraser",
-            barrelDoubleTapAction = prefs.getString(KEY_BARREL_DOUBLE_TAP, "Pen ↔ Eraser") ?: "Pen ↔ Eraser",
+            barrelHoldAction = prefs.getString(KEY_BARREL_HOLD, "Lasso") ?: "Lasso",
+            barrelSecondaryAction = prefs.getString(KEY_BARREL_SECONDARY, doubleTap) ?: doubleTap,
+            barrelExtraAction = prefs.getString(KEY_BARREL_EXTRA, "Undo") ?: "Undo",
+            barrelDoubleTapAction = doubleTap,
+            handsScrollPanOnly = prefs.getBoolean(KEY_HANDS_SCROLL_PAN_ONLY, false),
             defaultGridMode = gridMode,
-            defaultStrokeThickness = prefs.getFloat(KEY_DEFAULT_THICKNESS, 4f).coerceIn(2f, 14f),
-            defaultPalmGuard = prefs.getBoolean(KEY_DEFAULT_PALM_GUARD, false)
+            defaultPaperBackgroundArgb = prefs.getLong(KEY_DEFAULT_PAPER_BG, 0L),
+            defaultStrokeThickness = prefs.getFloat(KEY_DEFAULT_THICKNESS, 4f).coerceIn(1f, 24f),
+            defaultPalmGuard = prefs.getBoolean(KEY_DEFAULT_PALM_GUARD, false),
+            customColorSwatches = swatches
         )
     }
 
@@ -124,10 +149,16 @@ object NotesStorage {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_SMART_INK, prefsData.smartInkRefinement)
             .putString(KEY_BARREL_PRIMARY, prefsData.barrelPrimaryAction)
-            .putString(KEY_BARREL_DOUBLE_TAP, prefsData.barrelDoubleTapAction)
+            .putString(KEY_BARREL_HOLD, prefsData.barrelHoldAction)
+            .putString(KEY_BARREL_SECONDARY, prefsData.barrelSecondaryAction)
+            .putString(KEY_BARREL_EXTRA, prefsData.barrelExtraAction)
+            .putString(KEY_BARREL_DOUBLE_TAP, prefsData.barrelSecondaryAction)
+            .putBoolean(KEY_HANDS_SCROLL_PAN_ONLY, prefsData.handsScrollPanOnly)
             .putString(KEY_DEFAULT_GRID, prefsData.defaultGridMode.name)
-            .putFloat(KEY_DEFAULT_THICKNESS, prefsData.defaultStrokeThickness)
+            .putLong(KEY_DEFAULT_PAPER_BG, prefsData.defaultPaperBackgroundArgb)
+            .putFloat(KEY_DEFAULT_THICKNESS, prefsData.defaultStrokeThickness.coerceIn(1f, 24f))
             .putBoolean(KEY_DEFAULT_PALM_GUARD, prefsData.defaultPalmGuard)
+            .putString(KEY_CUSTOM_SWATCHES, prefsData.customColorSwatches.take(12).joinToString(","))
             .apply()
     }
 
@@ -294,6 +325,7 @@ object NotesStorage {
         coverAccentArgb: Long = 0xFF6366F1,
         canvasFormat: NotebookCanvasFormat = NotebookCanvasFormat.A4_PORTRAIT,
         defaultGridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
+        paperBackgroundArgb: Long = 0L,
         smartInkRefinement: Boolean = true
     ): NoteDeck {
         val cleanTitle = title.trim().ifBlank { "$folderName Notebook" }.take(48)
@@ -306,6 +338,7 @@ object NotesStorage {
             coverAccentArgb = coverAccentArgb,
             canvasFormat = canvasFormat,
             defaultGridMode = defaultGridMode,
+            paperBackgroundArgb = paperBackgroundArgb,
             smartInkRefinement = smartInkRefinement
         )
         saveDeck(context, deck)
@@ -425,26 +458,89 @@ object NotesStorage {
         val canvas = Canvas(bmp)
         val w = bmp.width.toFloat()
         val h = bmp.height.toFloat()
-        canvas.drawColor(Color.parseColor("#101722"))
+        val bgColor = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb.toInt() else Color.parseColor("#101722")
+        canvas.drawColor(bgColor)
+        val luminance = (0.299f * Color.red(bgColor) + 0.587f * Color.green(bgColor) + 0.114f * Color.blue(bgColor)) / 255f
+        val isLightPaper = luminance > 0.55f
+        val gridRgb = if (isLightPaper) Color.rgb(40, 48, 66) else Color.rgb(255, 255, 255)
 
-        // Subtle dot-grid background
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(36, 255, 255, 255)
+        val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(if (isLightPaper) 44 else 36, Color.red(gridRgb), Color.green(gridRgb), Color.blue(gridRgb))
+            strokeWidth = 1.8f
         }
-        val step = 48f
-        var gx = step
-        while (gx < w) {
-            var gy = step
-            while (gy < h) {
-                canvas.drawCircle(gx, gy, 2.2f, dotPaint)
-                gy += step
+        when (deck.defaultGridMode) {
+            WhiteboardGridMode.NONE -> Unit
+            WhiteboardGridMode.DOTS -> {
+                val step = 48f
+                var gx = step
+                while (gx < w) {
+                    var gy = step
+                    while (gy < h) {
+                        canvas.drawCircle(gx, gy, 2.2f, gridPaint)
+                        gy += step
+                    }
+                    gx += step
+                }
             }
-            gx += step
+            WhiteboardGridMode.RULED -> {
+                val step = 56f
+                var gy = step * 1.5f
+                while (gy < h) {
+                    canvas.drawLine(0f, gy, w, gy, gridPaint)
+                    gy += step
+                }
+            }
+            WhiteboardGridMode.CORNELL -> {
+                val headerY = h * 0.10f
+                val summaryY = h * 0.84f
+                val cueX = w * 0.27f
+                val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(110, 239, 68, 68)
+                    strokeWidth = 2.4f
+                }
+                canvas.drawLine(0f, headerY, w, headerY, accentPaint)
+                canvas.drawLine(cueX, headerY, cueX, summaryY, accentPaint)
+                canvas.drawLine(0f, summaryY, w, summaryY, accentPaint)
+                val step = 52f
+                var gy = headerY + step
+                while (gy < summaryY) {
+                    canvas.drawLine(cueX + 12f, gy, w - 16f, gy, gridPaint)
+                    gy += step
+                }
+            }
+            WhiteboardGridMode.SQUARE -> {
+                val step = 48f
+                var gx = step
+                while (gx < w) {
+                    canvas.drawLine(gx, 0f, gx, h, gridPaint)
+                    gx += step
+                }
+                var gy = step
+                while (gy < h) {
+                    canvas.drawLine(0f, gy, w, gy, gridPaint)
+                    gy += step
+                }
+            }
+            WhiteboardGridMode.ISOMETRIC -> {
+                val step = 56f
+                val dy = (step * kotlin.math.tan(Math.toRadians(30.0))).toFloat()
+                var gy = -h
+                while (gy < h * 2f) {
+                    canvas.drawLine(0f, gy, w, gy + w * kotlin.math.tan(Math.toRadians(30.0)).toFloat(), gridPaint)
+                    canvas.drawLine(0f, gy, w, gy - w * kotlin.math.tan(Math.toRadians(30.0)).toFloat(), gridPaint)
+                    gy += dy * 2f
+                }
+                var gx = step
+                while (gx < w) {
+                    canvas.drawLine(gx, 0f, gx, h, gridPaint)
+                    gx += step
+                }
+            }
         }
 
         // Header watermark
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(170, 200, 210, 230)
+            color = if (isLightPaper) Color.argb(170, 55, 65, 81) else Color.argb(170, 200, 210, 230)
             textSize = 24f
         }
         canvas.drawText(
@@ -465,7 +561,7 @@ object NotesStorage {
         for (s in page.strokes) {
             val pts = s.points
             if (pts.isEmpty()) continue
-            val baseColor = if (s.isEraser) Color.parseColor("#101722") else s.colorArgb.toInt()
+            val baseColor = if (s.isEraser) bgColor else s.colorArgb.toInt()
             val alphaInt = ((if (s.isEraser) 1f else s.alpha) * 255f).toInt().coerceIn(25, 255)
             val strokeColor = Color.argb(alphaInt, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
             val widthPx = (s.thickness * 2.2f).coerceAtLeast(2f)
@@ -653,6 +749,16 @@ object NotesStorage {
                     val bottom = max(pts.first().y, pts.last().y) * h
                     canvas.drawOval(RectF(left, top, right, bottom), strokePaint)
                 }
+                "triangle" -> {
+                    if (pts.size >= 3) {
+                        path.reset()
+                        path.moveTo(pts[0].x * w, pts[0].y * h)
+                        path.lineTo(pts[1].x * w, pts[1].y * h)
+                        path.lineTo(pts[2].x * w, pts[2].y * h)
+                        path.close()
+                        canvas.drawPath(path, strokePaint)
+                    }
+                }
                 else -> {
                     path.reset()
                     path.moveTo(pts.first().x * w, pts.first().y * h)
@@ -830,6 +936,7 @@ object NotesStorage {
             put("coverAccentArgb", deck.coverAccentArgb)
             put("canvasFormat", deck.canvasFormat.id)
             put("defaultGridMode", deck.defaultGridMode.name)
+            put("paperBackgroundArgb", deck.paperBackgroundArgb)
             put("smartInkRefinement", deck.smartInkRefinement)
             put("pages", pagesArr)
         }
@@ -870,6 +977,7 @@ object NotesStorage {
             coverAccentArgb = obj.optLong("coverAccentArgb", 0xFF6366F1),
             canvasFormat = NotebookCanvasFormat.fromId(obj.optString("canvasFormat", NotebookCanvasFormat.A4_PORTRAIT.id)),
             defaultGridMode = gridMode,
+            paperBackgroundArgb = obj.optLong("paperBackgroundArgb", 0L),
             smartInkRefinement = obj.optBoolean("smartInkRefinement", true)
         )
     }
@@ -887,6 +995,7 @@ object NotesStorage {
         put("alpha", s.alpha.toDouble())
         put("text", s.text)
         put("imageUri", s.imageUri)
+        put("penStyle", s.penStyle)
         put("points", WhiteboardModel.encodePoints(s.points))
     }
 
@@ -907,7 +1016,8 @@ object NotesStorage {
             isDashed = obj.optBoolean("isDashed", false),
             alpha = obj.optDouble("alpha", 1.0).toFloat().coerceIn(0.1f, 1f),
             text = obj.optString("text", ""),
-            imageUri = obj.optString("imageUri", "")
+            imageUri = obj.optString("imageUri", ""),
+            penStyle = obj.optString("penStyle", "fountain")
         )
     }
 
@@ -958,8 +1068,8 @@ object NotesStorage {
 }
 
 /**
- * Offline ML Kit Digital Ink Recognition (~20 MB on-demand model) + geometric shape snapping
- * for rough circles, rectangles, and lines/arrows.
+ * Offline ML Kit Digital Ink Recognition (~20 MB on-demand model), ML Kit Text Recognition OCR
+ * for imported DPP PDFs/images, and geometric fallback for offline handwriting & shapes.
  */
 object DigitalInkAndShapeHelper {
     private val modelIdentifier: DigitalInkRecognitionModelIdentifier? by lazy {
@@ -973,14 +1083,36 @@ object DigitalInkAndShapeHelper {
         onStatus: (String) -> Unit,
         onRecognized: (String) -> Unit
     ) {
-        val handStrokes = strokes.filter { !it.isEraser && it.shape == "freehand" && it.points.size >= 2 }
+        recognizeInkWithMetadata(
+            strokes = strokes,
+            canvasWidthPx = canvasWidthPx,
+            canvasHeightPx = canvasHeightPx,
+            onStatus = onStatus,
+            onRecognized = { text, _, _ -> onRecognized(text) }
+        )
+    }
+
+    fun recognizeInkWithMetadata(
+        strokes: List<SharedStroke>,
+        canvasWidthPx: Float,
+        canvasHeightPx: Float,
+        onStatus: (String) -> Unit,
+        onRecognized: (text: String, convertedIds: List<String>, bounds: WhiteboardModel.NormalizedBounds) -> Unit
+    ) {
+        val handStrokes = strokes
+            .filter { !it.isEraser && it.shape == "freehand" && it.points.size >= 2 }
+            .takeLast(32)
         if (handStrokes.isEmpty()) {
             onStatus("Draw handwriting first to convert to text.")
             return
         }
+        val convertedIds = handStrokes.map { it.id }
+        val bounds = WhiteboardModel.computeInkBounds(handStrokes)
+            ?: WhiteboardModel.NormalizedBounds(0.12f, 0.16f, 0.45f, 0.25f)
+
         val id = modelIdentifier
         if (id == null) {
-            onStatus("Digital Ink model unavailable on this device.")
+            runRasterizedOcrOrGeometricFallback(handStrokes, convertedIds, bounds, onStatus, onRecognized)
             return
         }
         val model = DigitalInkRecognitionModel.builder(id).build()
@@ -988,36 +1120,38 @@ object DigitalInkAndShapeHelper {
         remoteModelManager.isModelDownloaded(model)
             .addOnSuccessListener { downloaded ->
                 if (downloaded) {
-                    runRecognition(model, handStrokes, canvasWidthPx, canvasHeightPx, onStatus, onRecognized)
+                    runDigitalInkRecognition(model, handStrokes, convertedIds, bounds, canvasWidthPx, canvasHeightPx, onStatus, onRecognized)
                 } else {
                     onStatus("Downloading offline ML Kit Ink model (~20 MB)...")
                     remoteModelManager.download(model, DownloadConditions.Builder().build())
                         .addOnSuccessListener {
-                            runRecognition(model, handStrokes, canvasWidthPx, canvasHeightPx, onStatus, onRecognized)
+                            runDigitalInkRecognition(model, handStrokes, convertedIds, bounds, canvasWidthPx, canvasHeightPx, onStatus, onRecognized)
                         }
-                        .addOnFailureListener { err ->
-                            onStatus("Ink model download failed: ${err.localizedMessage ?: "network error"}")
+                        .addOnFailureListener {
+                            runRasterizedOcrOrGeometricFallback(handStrokes, convertedIds, bounds, onStatus, onRecognized)
                         }
                 }
             }
-            .addOnFailureListener { err ->
-                onStatus("Ink recognition check failed: ${err.localizedMessage ?: "unknown"}")
+            .addOnFailureListener {
+                runRasterizedOcrOrGeometricFallback(handStrokes, convertedIds, bounds, onStatus, onRecognized)
             }
     }
 
-    private fun runRecognition(
+    private fun runDigitalInkRecognition(
         model: DigitalInkRecognitionModel,
         strokes: List<SharedStroke>,
+        convertedIds: List<String>,
+        bounds: WhiteboardModel.NormalizedBounds,
         canvasWidthPx: Float,
         canvasHeightPx: Float,
         onStatus: (String) -> Unit,
-        onRecognized: (String) -> Unit
+        onRecognized: (text: String, convertedIds: List<String>, bounds: WhiteboardModel.NormalizedBounds) -> Unit
     ) {
         val inkBuilder = Ink.builder()
         val w = canvasWidthPx.coerceAtLeast(100f)
         val h = canvasHeightPx.coerceAtLeast(100f)
         var t = 0L
-        for (s in strokes.takeLast(25)) {
+        for (s in strokes) {
             val sb = Ink.Stroke.builder()
             for (pt in s.points) {
                 sb.addPoint(Ink.Point.create(pt.x * w, pt.y * h, t))
@@ -1030,19 +1164,205 @@ object DigitalInkAndShapeHelper {
             .addOnSuccessListener { result ->
                 val text = result.candidates.firstOrNull()?.text?.trim().orEmpty()
                 if (text.isNotBlank()) {
-                    onRecognized(text)
+                    onRecognized(text, convertedIds, bounds)
                 } else {
-                    onStatus("No handwriting text recognized.")
+                    runRasterizedOcrOrGeometricFallback(strokes, convertedIds, bounds, onStatus, onRecognized)
                 }
             }
-            .addOnFailureListener { err ->
-                onStatus("Recognition failed: ${err.localizedMessage ?: "error"}")
+            .addOnFailureListener {
+                runRasterizedOcrOrGeometricFallback(strokes, convertedIds, bounds, onStatus, onRecognized)
             }
     }
 
     /**
-     * Classifies a rough freehand stroke into crisp vector geometry ("line", "arrow", "circle", or "rectangle")
-     * when it closely matches a closed loop or straight segment. Returns null for regular handwriting.
+     * Offline fallback when Digital Ink model is unavailable/offline:
+     * 1) Rasterize strokes and run ML Kit Text Recognition OCR;
+     * 2) Fall back to clean deterministic geometric symbol recognition (`○`, `□`, `△`, `→`, `=`, `+`, `—`).
+     */
+    private fun runRasterizedOcrOrGeometricFallback(
+        strokes: List<SharedStroke>,
+        convertedIds: List<String>,
+        bounds: WhiteboardModel.NormalizedBounds,
+        onStatus: (String) -> Unit,
+        onRecognized: (text: String, convertedIds: List<String>, bounds: WhiteboardModel.NormalizedBounds) -> Unit
+    ) {
+        val bmpW = 720
+        val bmpH = 420
+        val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = 7f
+        }
+        val spanW = (bounds.right - bounds.left).coerceAtLeast(0.05f)
+        val spanH = (bounds.bottom - bounds.top).coerceAtLeast(0.05f)
+        val pad = 36f
+        val drawW = bmpW - pad * 2f
+        val drawH = bmpH - pad * 2f
+        val path = Path()
+        for (s in strokes) {
+            if (s.points.size < 2) continue
+            path.reset()
+            val p0 = s.points.first()
+            path.moveTo(
+                pad + ((p0.x - bounds.left) / spanW) * drawW,
+                pad + ((p0.y - bounds.top) / spanH) * drawH
+            )
+            for (i in 1 until s.points.size) {
+                val p = s.points[i]
+                path.lineTo(
+                    pad + ((p.x - bounds.left) / spanW) * drawW,
+                    pad + ((p.y - bounds.top) / spanH) * drawH
+                )
+            }
+            canvas.drawPath(path, paint)
+        }
+        val image = InputImage.fromBitmap(bmp, 0)
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        recognizer.process(image)
+            .addOnSuccessListener { visionText ->
+                bmp.recycle()
+                val text = visionText.text.trim()
+                if (text.isNotBlank()) {
+                    onRecognized(text, convertedIds, bounds)
+                } else {
+                    val geo = geometricInkFallback(strokes)
+                    if (geo != null) {
+                        onRecognized(geo, convertedIds, bounds)
+                    } else {
+                        onStatus("Offline: connect once to download Ink model, or draw clearer block letters.")
+                    }
+                }
+            }
+            .addOnFailureListener {
+                bmp.recycle()
+                val geo = geometricInkFallback(strokes)
+                if (geo != null) {
+                    onRecognized(geo, convertedIds, bounds)
+                } else {
+                    onStatus("Offline: Ink model unavailable for this stroke.")
+                }
+            }
+    }
+
+    /** Clean deterministic geometric fallback for basic math/diagram symbols when completely offline. */
+    fun geometricInkFallback(strokes: List<SharedStroke>): String? {
+        if (strokes.isEmpty()) return null
+        if (strokes.size == 1) {
+            val pts = strokes.first().points
+            val snapped = WhiteboardModel.classifyHoldToSnapShape(pts)
+            return when (snapped?.first) {
+                "circle" -> "○"
+                "rectangle" -> "□"
+                "triangle" -> "△"
+                "arrow" -> "→"
+                "line" -> {
+                    val p0 = pts.first()
+                    val p1 = pts.last()
+                    val dx = abs(p1.x - p0.x)
+                    val dy = abs(p1.y - p0.y)
+                    when {
+                        dx > dy * 2.5f -> "—"
+                        dy > dx * 2.5f -> "|"
+                        else -> "/"
+                    }
+                }
+                else -> null
+            }
+        }
+        if (strokes.size == 2) {
+            val s0 = WhiteboardModel.classifyHoldToSnapShape(strokes[0].points)
+            val s1 = WhiteboardModel.classifyHoldToSnapShape(strokes[1].points)
+            if (s0?.first == "line" && s1?.first == "line") {
+                val p0a = strokes[0].points.first()
+                val p0b = strokes[0].points.last()
+                val p1a = strokes[1].points.first()
+                val p1b = strokes[1].points.last()
+                val horiz0 = abs(p0b.x - p0a.x) > abs(p0b.y - p0a.y) * 2.2f
+                val horiz1 = abs(p1b.x - p1a.x) > abs(p1b.y - p1a.y) * 2.2f
+                val vert0 = abs(p0b.y - p0a.y) > abs(p0b.x - p0a.x) * 2.2f
+                val vert1 = abs(p1b.y - p1a.y) > abs(p1b.x - p1a.x) * 2.2f
+                return when {
+                    horiz0 && horiz1 -> "="
+                    (horiz0 && vert1) || (vert0 && horiz1) -> "+"
+                    else -> "×"
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Runs on-device ML Kit Text Recognition OCR on an imported DPP PDF page or attached image.
+     */
+    fun recognizeTextFromImageFile(
+        context: Context,
+        imagePathOrUri: String,
+        onStatus: (String) -> Unit,
+        onRecognized: (String) -> Unit
+    ) {
+        if (imagePathOrUri.isBlank()) {
+            onStatus("No image or DPP page selected for OCR.")
+            return
+        }
+        val bmp = loadBitmapForOcr(context, imagePathOrUri, maxDimensionPx = 1600)
+        if (bmp == null) {
+            onStatus("Unable to decode image for OCR.")
+            return
+        }
+        onStatus("Scanning DPP / image with ML Kit OCR...")
+        val image = InputImage.fromBitmap(bmp, 0)
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        recognizer.process(image)
+            .addOnSuccessListener { visionText ->
+                bmp.recycle()
+                val extracted = visionText.text.trim()
+                if (extracted.isNotBlank()) {
+                    onRecognized(extracted)
+                } else {
+                    onStatus("No readable text detected in this DPP / image.")
+                }
+            }
+            .addOnFailureListener { err ->
+                bmp.recycle()
+                onStatus("OCR failed: ${err.localizedMessage ?: "unavailable"}")
+            }
+    }
+
+    private fun loadBitmapForOcr(context: Context, pathOrUri: String, maxDimensionPx: Int): Bitmap? {
+        return runCatching {
+            val file = File(pathOrUri)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            if (file.exists() && file.isFile) {
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+            } else {
+                context.contentResolver.openInputStream(Uri.parse(pathOrUri))?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sample = 1
+            while (bounds.outWidth / sample > maxDimensionPx * 2 || bounds.outHeight / sample > maxDimensionPx * 2) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            if (file.exists() && file.isFile) {
+                BitmapFactory.decodeFile(file.absolutePath, opts)
+            } else {
+                context.contentResolver.openInputStream(Uri.parse(pathOrUri))?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
+                }
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Classifies a rough freehand stroke into crisp vector geometry ("line", "arrow", "circle",
+     * "triangle", or "rectangle") when it closely matches a closed loop or straight segment.
      */
     fun snapRoughShape(stroke: SharedStroke): SharedStroke? {
         if (stroke.isEraser || stroke.shape != "freehand") return null

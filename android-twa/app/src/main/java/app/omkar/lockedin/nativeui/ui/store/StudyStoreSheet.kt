@@ -49,6 +49,7 @@ import app.omkar.lockedin.nativeui.data.AppThemeId
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.StudyPetId
+import app.omkar.lockedin.nativeui.ui.home.StudyPetPreview
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
@@ -162,18 +163,20 @@ fun StudyStoreSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Pets,
-                            contentDescription = null,
-                            tint = palette.primaryBright,
-                            modifier = Modifier.size(18.dp)
+                        StudyPetPreview(
+                            petId = economyState.activePet,
+                            petMood = economyState.petMood,
+                            modifier = Modifier.size(44.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "${economyState.activePet.displayName} (Lv.${economyState.petLevel})",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = "${economyState.activePet.displayName} (Lv.${economyState.petLevel})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text("Active study companion", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        }
                     }
                     Text(
                         text = economyState.petMood.label,
