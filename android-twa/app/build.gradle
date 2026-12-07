@@ -59,8 +59,8 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 199
-        versionName "1.6.6.2"
+        versionCode 200
+        versionName "1.6.6.3"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name

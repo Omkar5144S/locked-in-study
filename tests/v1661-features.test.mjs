@@ -6,7 +6,7 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('v1.6.6.2 fixes ML Kit Digital Ink 19.0.0 recognition package imports in NotesStorage.kt', () => {
+test('v1.6.6.3 fixes ML Kit Digital Ink 19.0.0 recognition package imports in NotesStorage.kt', () => {
   const notes = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/NotesStorage.kt');
   assert.match(notes, /import com\.google\.mlkit\.vision\.digitalink\.recognition\.DigitalInkRecognition/);
   assert.match(notes, /import com\.google\.mlkit\.vision\.digitalink\.recognition\.DigitalInkRecognitionModel/);
@@ -16,7 +16,7 @@ test('v1.6.6.2 fixes ML Kit Digital Ink 19.0.0 recognition package imports in No
   assert.doesNotMatch(notes, /import com\.google\.mlkit\.vision\.digitalink\.(DigitalInk|Ink)/);
 });
 
-test('v1.6.6.2 surfaces Account & Cloud Backup in ProfileSheet and OnboardingAuthSheet on demand', () => {
+test('v1.6.6.3 surfaces Account & Cloud Backup in ProfileSheet and OnboardingAuthSheet on demand', () => {
   const profileSheet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/ProfileSheet.kt');
   const nativeMain = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
   assert.match(profileSheet, /Icons\.Rounded\.CloudSync/);
@@ -25,7 +25,7 @@ test('v1.6.6.2 surfaces Account & Cloud Backup in ProfileSheet and OnboardingAut
   assert.match(nativeMain, /OnboardingAuthSheet\(/);
 });
 
-test('v1.6.6.2 surfaces Subject Notebooks & Rough-Work Pad in RoomsScreen and FullScreenNotebookDialog', () => {
+test('v1.6.6.3 surfaces Subject Notebooks & Rough-Work Pad in RoomsScreen and FullScreenNotebookDialog', () => {
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
   const nativeMain = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
 
@@ -35,14 +35,14 @@ test('v1.6.6.2 surfaces Subject Notebooks & Rough-Work Pad in RoomsScreen and Fu
   assert.match(nativeMain, /FullScreenNotebookDialog\(/);
 });
 
-test('v1.6.6.2 hardens StreamingApkUpdater to query releases?per_page=5 and filter non-draft APK releases', () => {
+test('v1.6.6.3 hardens StreamingApkUpdater to query releases?per_page=5 and filter non-draft APK releases', () => {
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   assert.match(updater, /releases\?per_page=5/);
   assert.match(updater, /optBoolean\("draft",\s*false\)/);
   assert.match(updater, /new JSONArray\(body\.toString\(\)\)/);
 });
 
-test('v1.6.6.2 release alignment across web, Android, updater, and CHANGELOG', () => {
+test('v1.6.6.3 release alignment across web, Android, updater, and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
@@ -52,14 +52,14 @@ test('v1.6.6.2 release alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.6.2');
-  assert.equal(pkgLock.version, '1.6.6.2');
-  assert.match(gradle, /versionCode 199/);
-  assert.match(gradle, /versionName "1\.6\.6\.2"/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.2';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 199;/);
-  assert.match(html, /id="about-version-text">v1\.6\.6\.2 \(APK #199\)</);
-  assert.match(mainAct, /\\"versionCode\\":199/);
-  assert.match(updater, /1\.6\.6\.2/);
-  assert.match(changelog, /^# Changelog\r?\n\r?\n## v1\.6\.6\.2/);
+  assert.equal(pkg.version, '1.6.6.3');
+  assert.equal(pkgLock.version, '1.6.6.3');
+  assert.match(gradle, /versionCode 200/);
+  assert.match(gradle, /versionName "1\.6\.6\.3"/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.3';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 200;/);
+  assert.match(html, /id="about-version-text">v1\.6\.6\.3 \(APK #200\)</);
+  assert.match(mainAct, /\\"versionCode\\":200/);
+  assert.match(updater, /1\.6\.6\.3/);
+  assert.match(changelog, /^# Changelog\r?\n\r?\n## v1\.6\.6\.3/);
 });

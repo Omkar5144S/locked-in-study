@@ -48,6 +48,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
 import kotlinx.coroutines.launch
 
 @Composable
@@ -91,6 +92,7 @@ fun OnboardingAuthSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .tactileSheetEntrance()
                 .clip(RoundedCornerShape(20.dp))
                 .background(SlateSurface)
                 .border(1.dp, SlateBorder, RoundedCornerShape(20.dp))

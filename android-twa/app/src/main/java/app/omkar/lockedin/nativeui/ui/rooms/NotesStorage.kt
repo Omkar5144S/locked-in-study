@@ -1,11 +1,22 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition
@@ -207,6 +218,315 @@ object NotesStorage {
     fun deleteDeck(context: Context, deck: NoteDeck) {
         val file = File(notebooksDir(context), "${safeFileName(deck.folderName)}__${safeFileName(deck.id)}.json.gz")
         if (file.exists()) file.delete()
+        pruneOrphanedMedia(context)
+    }
+
+    /**
+     * Garbage-collects unreferenced `.jpg` media files in `filesDir/notebooks/media/`
+     * after a deck is deleted so orphaned photos and DPP pages do not leak storage.
+     */
+    fun pruneOrphanedMedia(context: Context): Int {
+        val dir = notebooksDir(context)
+        val media = mediaDir(context)
+        val referenced = HashSet<String>()
+        dir.listFiles { f -> f.isFile && f.name.endsWith(".json.gz") && f.name != FOLDERS_META }
+            ?.forEach { deckFile ->
+                runCatching { deserializeDeck(readGzipText(deckFile)) }.getOrNull()?.pages?.forEach { page ->
+                    page.strokes.forEach { stroke ->
+                        if (stroke.imageUri.isNotBlank()) {
+                            referenced.add(stroke.imageUri)
+                            referenced.add(File(stroke.imageUri).name)
+                        }
+                    }
+                }
+            }
+        var deleted = 0
+        media.listFiles { f -> f.isFile && f.extension.equals("jpg", ignoreCase = true) }?.forEach { file ->
+            if (file.absolutePath !in referenced && file.name !in referenced) {
+                if (file.delete()) deleted++
+            }
+        }
+        return deleted
+    }
+
+    /**
+     * Renders all pages of [deck] onto crisp A4 pages (595x842 pts) at 2x resolution
+     * (`1190x1684` px) and writes the resulting PDF into `cacheDir/exports/`.
+     */
+    fun exportDeckToPdf(context: Context, deck: NoteDeck): File? {
+        return runCatching {
+            val exportsDir = File(context.cacheDir, "exports").apply { if (!exists()) mkdirs() }
+            val pdfFile = File(exportsDir, "${safeFileName(deck.title)}_${System.currentTimeMillis()}.pdf")
+            val pageWidthPt = 595
+            val pageHeightPt = 842
+            val scale2x = 2
+            val bmpW = pageWidthPt * scale2x
+            val bmpH = pageHeightPt * scale2x
+            val dstRect = Rect(0, 0, pageWidthPt, pageHeightPt)
+            val drawPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+            val pdf = PdfDocument()
+            try {
+                val pages = deck.pages.ifEmpty { listOf(NotePage()) }
+                pages.forEachIndexed { index, page ->
+                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, index + 1).create()
+                    val pdfPage = pdf.startPage(pageInfo)
+                    val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+                    try {
+                        renderPageToBitmap(context, bmp, deck, page, index, pages.size)
+                        pdfPage.canvas.drawBitmap(bmp, null, dstRect, drawPaint)
+                    } finally {
+                        bmp.recycle()
+                    }
+                    pdf.finishPage(pdfPage)
+                }
+                pdfFile.outputStream().use { out -> pdf.writeTo(out) }
+            } finally {
+                pdf.close()
+            }
+            if (pdfFile.exists() && pdfFile.length() > 0L) pdfFile else null
+        }.getOrNull()
+    }
+
+    private fun renderPageToBitmap(
+        context: Context,
+        bmp: Bitmap,
+        deck: NoteDeck,
+        page: NotePage,
+        pageIndex: Int,
+        totalPages: Int
+    ) {
+        val canvas = Canvas(bmp)
+        val w = bmp.width.toFloat()
+        val h = bmp.height.toFloat()
+        canvas.drawColor(Color.parseColor("#101722"))
+
+        // Subtle dot-grid background
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(36, 255, 255, 255)
+        }
+        val step = 48f
+        var gx = step
+        while (gx < w) {
+            var gy = step
+            while (gy < h) {
+                canvas.drawCircle(gx, gy, 2.2f, dotPaint)
+                gy += step
+            }
+            gx += step
+        }
+
+        // Header watermark
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(170, 200, 210, 230)
+            textSize = 24f
+        }
+        canvas.drawText(
+            "${deck.folderName} • ${deck.title} (Page ${pageIndex + 1}/$totalPages)",
+            36f,
+            38f,
+            headerPaint
+        )
+
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val path = Path()
+
+        for (s in page.strokes) {
+            val pts = s.points
+            if (pts.isEmpty()) continue
+            val baseColor = if (s.isEraser) Color.parseColor("#101722") else s.colorArgb.toInt()
+            val alphaInt = ((if (s.isEraser) 1f else s.alpha) * 255f).toInt().coerceIn(25, 255)
+            val strokeColor = Color.argb(alphaInt, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+            val widthPx = (s.thickness * 2.2f).coerceAtLeast(2f)
+
+            if (s.shape == "photo" && s.imageUri.isNotBlank()) {
+                val p = pts.first()
+                val rx = p.x * w
+                val ry = p.y * h
+                val photoBmp = loadRawBitmapForPdf(context, s.imageUri, maxDimensionPx = 1400)
+                if (photoBmp != null) {
+                    val targetW = if (pts.size >= 2) {
+                        ((pts.last().x - p.x).let { kotlin.math.abs(it) } * w).coerceAtLeast(160f)
+                    } else {
+                        (w * 0.65f).coerceIn(240f, w * 0.88f)
+                    }
+                    val aspect = photoBmp.height.toFloat() / photoBmp.width.coerceAtLeast(1).toFloat()
+                    val targetH = (targetW * aspect).coerceIn(120f, h * 0.85f)
+                    canvas.drawBitmap(photoBmp, null, RectF(rx, ry, rx + targetW, ry + targetH), Paint(Paint.FILTER_BITMAP_FLAG))
+                    photoBmp.recycle()
+                }
+                continue
+            }
+
+            if (s.shape == "text") {
+                val p = pts.first()
+                fillPaint.color = strokeColor
+                fillPaint.textSize = (widthPx * 3.8f).coerceIn(30f, 64f)
+                canvas.drawText(s.text, p.x * w, p.y * h, fillPaint)
+                continue
+            }
+
+            strokePaint.color = strokeColor
+            strokePaint.strokeWidth = widthPx
+            strokePaint.pathEffect = if (s.isDashed || s.shape == "dashed_line") {
+                DashPathEffect(floatArrayOf(24f, 16f), 0f)
+            } else null
+
+            if (pts.size == 1) {
+                fillPaint.color = strokeColor
+                canvas.drawCircle(pts.first().x * w, pts.first().y * h, widthPx * 0.55f, fillPaint)
+                continue
+            }
+
+            when (s.shape) {
+                "line", "dashed_line", "arrow" -> {
+                    val x0 = pts.first().x * w
+                    val y0 = pts.first().y * h
+                    val x1 = pts.last().x * w
+                    val y1 = pts.last().y * h
+                    canvas.drawLine(x0, y0, x1, y1, strokePaint)
+                    if (s.shape == "arrow") {
+                        val dx = (x1 - x0).toDouble()
+                        val dy = (y1 - y0).toDouble()
+                        if (hypot(dx, dy) > 6.0) {
+                            val angle = kotlin.math.atan2(dy, dx)
+                            val headLen = (widthPx * 3.2f).coerceIn(18f, 44f)
+                            val wing = Math.toRadians(28.0)
+                            val ax1 = x1 - (headLen * kotlin.math.cos(angle - wing)).toFloat()
+                            val ay1 = y1 - (headLen * kotlin.math.sin(angle - wing)).toFloat()
+                            val ax2 = x1 - (headLen * kotlin.math.cos(angle + wing)).toFloat()
+                            val ay2 = y1 - (headLen * kotlin.math.sin(angle + wing)).toFloat()
+                            canvas.drawLine(x1, y1, ax1, ay1, strokePaint)
+                            canvas.drawLine(x1, y1, ax2, ay2, strokePaint)
+                        }
+                    }
+                }
+                "rectangle" -> {
+                    val left = min(pts.first().x, pts.last().x) * w
+                    val top = min(pts.first().y, pts.last().y) * h
+                    val right = max(pts.first().x, pts.last().x) * w
+                    val bottom = max(pts.first().y, pts.last().y) * h
+                    canvas.drawRect(left, top, right, bottom, strokePaint)
+                }
+                "circle" -> {
+                    val left = min(pts.first().x, pts.last().x) * w
+                    val top = min(pts.first().y, pts.last().y) * h
+                    val right = max(pts.first().x, pts.last().x) * w
+                    val bottom = max(pts.first().y, pts.last().y) * h
+                    canvas.drawOval(RectF(left, top, right, bottom), strokePaint)
+                }
+                else -> {
+                    path.reset()
+                    path.moveTo(pts.first().x * w, pts.first().y * h)
+                    for (i in 1 until pts.size) {
+                        val prev = pts[i - 1]
+                        val cur = pts[i]
+                        val mx = ((prev.x + cur.x) * 0.5f) * w
+                        val my = ((prev.y + cur.y) * 0.5f) * h
+                        path.quadTo(prev.x * w, prev.y * h, mx, my)
+                    }
+                    path.lineTo(pts.last().x * w, pts.last().y * h)
+                    canvas.drawPath(path, strokePaint)
+                }
+            }
+        }
+    }
+
+    private fun loadRawBitmapForPdf(context: Context, pathOrUri: String, maxDimensionPx: Int): Bitmap? {
+        return runCatching {
+            val file = File(pathOrUri)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            if (file.exists() && file.isFile) {
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+            } else {
+                context.contentResolver.openInputStream(Uri.parse(pathOrUri))?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sample = 1
+            while (bounds.outWidth / sample > maxDimensionPx * 2 || bounds.outHeight / sample > maxDimensionPx * 2) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            if (file.exists() && file.isFile) {
+                BitmapFactory.decodeFile(file.absolutePath, opts)
+            } else {
+                context.contentResolver.openInputStream(Uri.parse(pathOrUri))?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
+                }
+            }
+        }.getOrNull()
+    }
+
+    fun sharePdfFile(context: Context, pdfFile: File, title: String): Boolean {
+        return runCatching {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(intent, "Share $title PDF").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Returns the number of pages in a picked PDF document, or 0 if unreadable. */
+    fun getPdfPageCount(context: Context, uri: Uri): Int {
+        return runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    renderer.pageCount
+                }
+            } ?: 0
+        }.getOrDefault(0)
+    }
+
+    /**
+     * Renders a selected PDF page (0-indexed) from a coaching DPP / textbook PDF via `PdfRenderer`
+     * into a high-resolution `.jpg` inside `filesDir/notebooks/media/` for offline canvas annotation.
+     */
+    fun importPdfPageAsMedia(
+        context: Context,
+        uri: Uri,
+        pageIndex: Int,
+        maxDimensionPx: Int = 1600
+    ): String? {
+        return runCatching {
+            val destFile = File(mediaDir(context), "dpp_${UUID.randomUUID()}.jpg")
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    if (renderer.pageCount <= 0) return@runCatching null
+                    val safeIdx = pageIndex.coerceIn(0, renderer.pageCount - 1)
+                    renderer.openPage(safeIdx).use { page ->
+                        val scale = maxDimensionPx.toFloat() / max(page.width, page.height).coerceAtLeast(1)
+                        val targetW = (page.width * scale).toInt().coerceAtLeast(1)
+                        val targetH = (page.height * scale).toInt().coerceAtLeast(1)
+                        val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                        try {
+                            bmp.eraseColor(Color.WHITE)
+                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            destFile.outputStream().use { out ->
+                                bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                            }
+                        } finally {
+                            bmp.recycle()
+                        }
+                    }
+                }
+            }
+            if (destFile.exists() && destFile.length() > 0L) destFile.absolutePath else null
+        }.getOrNull()
     }
 
     fun exportAllDecksJson(context: Context): JSONObject {

@@ -43,11 +43,13 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,6 +99,10 @@ fun CalendarScreen(
     var selectedMistakeSubject by remember { mutableStateOf("All") }
     var mistakeRefreshTick by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+    val latestUiState by rememberUpdatedState(uiState)
+    val isHeatmapMode by remember {
+        derivedStateOf { latestUiState.viewMode == CalendarViewMode.Heatmap12Weeks }
+    }
     val mistakeLogSummary = remember(uiState, selectedMistakeSubject, mistakeRefreshTick) {
         StudyHistoryStore.getAllFlaggedMistakes(
             ctx = context,
@@ -113,7 +119,7 @@ fun CalendarScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 148.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
+        item(contentType = "calendar_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -155,7 +161,7 @@ fun CalendarScreen(
             }
         }
 
-        item {
+        item(contentType = "streak_stats") {
             StreakStatsRow(
                 currentStreak = uiState.currentStreak,
                 longestStreak = uiState.longestStreak,
@@ -164,15 +170,15 @@ fun CalendarScreen(
             )
         }
 
-        item {
+        item(contentType = "view_mode_toggle") {
             ViewModeToggle(
                 selectedMode = uiState.viewMode,
                 onSelectMode = onSetViewMode
             )
         }
 
-        item {
-            if (uiState.viewMode == CalendarViewMode.Heatmap12Weeks) {
+        item(contentType = "calendar_grid") {
+            if (isHeatmapMode) {
                 TwelveWeekHeatmapCard(
                     dailyMinutes = uiState.dailyMinutes,
                     selectedDateKey = uiState.selectedDateKey,
@@ -190,14 +196,14 @@ fun CalendarScreen(
             }
         }
 
-        item {
+        item(contentType = "selected_day_detail") {
             SelectedDayDetailCard(
                 summary = uiState.selectedDaySummary,
                 onOpenQuickLog = { showQuickLogDialog = true }
             )
         }
 
-        item {
+        item(contentType = "mistake_log") {
             MistakeLogCard(
                 summary = mistakeLogSummary,
                 selectedSubject = selectedMistakeSubject,

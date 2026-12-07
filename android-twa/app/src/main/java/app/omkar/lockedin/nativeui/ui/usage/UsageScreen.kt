@@ -49,9 +49,11 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,8 +101,15 @@ fun UsageScreen(
         onRefresh()
     }
 
-    val maxAppMs = remember(uiState.apps) {
-        (uiState.apps.maxOfOrNull { it.usageMs } ?: 1L).coerceAtLeast(1L)
+    val latestUiState by rememberUpdatedState(uiState)
+    val maxAppMs by remember {
+        derivedStateOf { (latestUiState.apps.maxOfOrNull { it.usageMs } ?: 1L).coerceAtLeast(1L) }
+    }
+    val filteredApps by remember {
+        derivedStateOf { latestUiState.filteredApps }
+    }
+    val zeroUsageCount by remember {
+        derivedStateOf { latestUiState.apps.count { it.usageMinutes <= 0 } }
     }
 
     LazyColumn(
@@ -108,7 +117,7 @@ fun UsageScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 148.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(contentType = "usage_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -241,14 +250,13 @@ fun UsageScreen(
                 }
             }
         } else {
-            if (!uiState.showAllApps) item {
+            if (!uiState.showAllApps) item(contentType = "show_all_button") {
                 OutlinedButton(onClick = onToggleShowAllApps, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                    Text("Show All Apps (${uiState.apps.count { it.usageMinutes <= 0 }})", color = IndigoBright)
+                    Text("Show All Apps ($zeroUsageCount)", color = IndigoBright)
                 }
             }
-            val filtered = uiState.filteredApps
-            if (filtered.isEmpty()) {
-                item {
+            if (filteredApps.isEmpty()) {
+                item(contentType = "empty_usage_state") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -266,7 +274,11 @@ fun UsageScreen(
                     }
                 }
             } else {
-                items(filtered, key = { it.packageName }) { app ->
+                items(
+                    items = filteredApps,
+                    key = { it.packageName },
+                    contentType = { "app_usage_row" }
+                ) { app ->
                     AppUsageRowCard(
                         item = app,
                         maxUsageMs = maxAppMs,

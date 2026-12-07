@@ -23,6 +23,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -222,18 +224,26 @@ class NativeMainActivity : ComponentActivity() {
                                     dampingRatio = 0.74f,
                                     stiffness = Spring.StiffnessMediumLow
                                 )
+                                val scaleSpec = spring<Float>(
+                                    dampingRatio = 0.74f,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
                                 if (forward) {
                                     (slideInHorizontally(animationSpec = slideSpec) { it / 4 } +
+                                        scaleIn(initialScale = 0.94f, animationSpec = scaleSpec) +
                                         fadeIn(animationSpec = fadeSpec))
                                         .togetherWith(
                                             slideOutHorizontally(animationSpec = slideSpec) { -it / 4 } +
+                                                scaleOut(targetScale = 0.94f, animationSpec = scaleSpec) +
                                                 fadeOut(animationSpec = fadeSpec)
                                         )
                                 } else {
                                     (slideInHorizontally(animationSpec = slideSpec) { -it / 4 } +
+                                        scaleIn(initialScale = 0.94f, animationSpec = scaleSpec) +
                                         fadeIn(animationSpec = fadeSpec))
                                         .togetherWith(
                                             slideOutHorizontally(animationSpec = slideSpec) { it / 4 } +
+                                                scaleOut(targetScale = 0.94f, animationSpec = scaleSpec) +
                                                 fadeOut(animationSpec = fadeSpec)
                                         )
                                 }
@@ -377,6 +387,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onWbCycleThickness = roomsViewModel::cycleWhiteboardThickness,
                                     onWbCycleGrid = roomsViewModel::cycleWhiteboardGrid,
                                     onWbCommitStroke = roomsViewModel::commitWhiteboardStroke,
+                                    onWbUpdateStroke = roomsViewModel::updateWhiteboardStroke,
                                     onWbUndo = roomsViewModel::undoWhiteboardStroke,
                                     onWbRedo = roomsViewModel::redoWhiteboardStroke,
                                     onWbClear = roomsViewModel::clearActiveWhiteboard,

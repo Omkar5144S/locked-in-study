@@ -32,14 +32,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -61,10 +70,12 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.AlertDialog
@@ -85,12 +96,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -179,6 +192,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
+import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
 
 @Composable
 fun RoomsScreen(
@@ -221,6 +235,7 @@ fun RoomsScreen(
     onWbCycleThickness: () -> Unit = {},
     onWbCycleGrid: () -> Unit = {},
     onWbCommitStroke: (List<NormalizedPoint>) -> Unit = {},
+    onWbUpdateStroke: (SharedStroke) -> Unit = {},
     onWbUndo: () -> Unit = {},
     onWbRedo: () -> Unit = {},
     onWbClear: () -> Unit = {},
@@ -251,71 +266,88 @@ fun RoomsScreen(
         }
     }
 
-    val activeRoom = uiState.activeRoom
-    if (activeRoom == null) {
-        RoomsLobbyContent(
-            uiState = uiState,
-            onRefreshDirectory = onRefreshDirectory,
-            onJoinCodeChange = onJoinCodeChange,
-            onJoinByCode = onJoinByCode,
-            onJoinPublicRoom = onJoinPublicRoom,
-            onCreateRoom = onCreateRoom,
-            onOpenNotebook = onOpenNotebook,
-            modifier = modifier
-        )
-    } else {
-        ActiveRoomContent(
-            room = activeRoom,
-            uiState = uiState,
-            mediaState = mediaState,
-            webRtcClient = webRtcClient,
-            roomRemainingSecondsFlow = roomRemainingSecondsFlow,
-            diagnosticsFlow = diagnosticsFlow,
-            whiteboardStateFlow = whiteboardStateFlow,
-            onLeaveRoom = onLeaveRoom,
-            onToggleRoomTimer = onToggleRoomTimer,
-            onResetRoomTimer = onResetRoomTimer,
-            onResetCustomTimer = onResetCustomTimer,
-            onToggleMic = onToggleMic,
-            onToggleCamera = onToggleCamera,
-            onToggleSpeaker = onToggleSpeaker,
-            onToggleTimerShare = onToggleTimerShare,
-            onSetIntent = onSetIntent,
-            onSetPreset = onSetPreset,
-            onSetDeskDim = onSetDeskDim,
-            onSetNoise = onSetNoise,
-            onSetNoiseColor = onSetNoiseColor,
-            onSetNoiseVolume = onSetNoiseVolume,
-            onSetBatterySaver = onSetBatterySaver,
-            onSetAudioRoute = onSetAudioRoute,
-            onSwitchCamera = onSwitchCamera,
-            onChatInputChange = onChatInputChange,
-            onSendMessage = onSendMessage,
-            onSaveRoomSession = onSaveRoomSession,
-            onSyncRoom = onSyncRoom,
-            onWbSelectMode = onWbSelectMode,
-            onWbSelectTool = onWbSelectTool,
-            onWbSelectColor = onWbSelectColor,
-            onWbCycleThickness = onWbCycleThickness,
-            onWbCycleGrid = onWbCycleGrid,
-            onWbCommitStroke = onWbCommitStroke,
-            onWbUndo = onWbUndo,
-            onWbRedo = onWbRedo,
-            onWbClear = onWbClear,
-            onWbToggleFullscreen = onWbToggleFullscreen,
-            onWbToggleCollapsed = onWbToggleCollapsed,
-            onWbResizeHeight = onWbResizeHeight,
-            onWbZoomPan = onWbZoomPan,
-            onWbResetZoom = onWbResetZoom,
-            onWbCommitText = onWbCommitText,
-            onWbCommitPhoto = onWbCommitPhoto,
-            onWbEmitLaser = onWbEmitLaser,
-            onWbSnapShape = onWbSnapShape,
-            onWbRecognizeInk = onWbRecognizeInk,
-            onOpenNotebook = onOpenNotebook,
-            onToggleShareLiveActivity = onToggleShareLiveActivity,
-            modifier = modifier
-        )
+    AnimatedContent(
+        targetState = uiState.activeRoom,
+        transitionSpec = {
+            val springSpec = spring<Float>(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow)
+            val offsetSpec = spring<IntOffset>(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow)
+            (slideInVertically(animationSpec = offsetSpec) { it / 14 } +
+                scaleIn(initialScale = 0.95f, animationSpec = springSpec) +
+                fadeIn(animationSpec = springSpec))
+                .togetherWith(
+                    slideOutVertically(animationSpec = offsetSpec) { it / 14 } +
+                        scaleOut(targetScale = 0.95f, animationSpec = springSpec) +
+                        fadeOut(animationSpec = springSpec)
+                )
+        },
+        label = "active_room_morph"
+    ) { activeRoom ->
+        if (activeRoom == null) {
+            RoomsLobbyContent(
+                uiState = uiState,
+                onRefreshDirectory = onRefreshDirectory,
+                onJoinCodeChange = onJoinCodeChange,
+                onJoinByCode = onJoinByCode,
+                onJoinPublicRoom = onJoinPublicRoom,
+                onCreateRoom = onCreateRoom,
+                onOpenNotebook = onOpenNotebook,
+                modifier = modifier
+            )
+        } else {
+            ActiveRoomContent(
+                room = activeRoom,
+                uiState = uiState,
+                mediaState = mediaState,
+                webRtcClient = webRtcClient,
+                roomRemainingSecondsFlow = roomRemainingSecondsFlow,
+                diagnosticsFlow = diagnosticsFlow,
+                whiteboardStateFlow = whiteboardStateFlow,
+                onLeaveRoom = onLeaveRoom,
+                onToggleRoomTimer = onToggleRoomTimer,
+                onResetRoomTimer = onResetRoomTimer,
+                onResetCustomTimer = onResetCustomTimer,
+                onToggleMic = onToggleMic,
+                onToggleCamera = onToggleCamera,
+                onToggleSpeaker = onToggleSpeaker,
+                onToggleTimerShare = onToggleTimerShare,
+                onSetIntent = onSetIntent,
+                onSetPreset = onSetPreset,
+                onSetDeskDim = onSetDeskDim,
+                onSetNoise = onSetNoise,
+                onSetNoiseColor = onSetNoiseColor,
+                onSetNoiseVolume = onSetNoiseVolume,
+                onSetBatterySaver = onSetBatterySaver,
+                onSetAudioRoute = onSetAudioRoute,
+                onSwitchCamera = onSwitchCamera,
+                onChatInputChange = onChatInputChange,
+                onSendMessage = onSendMessage,
+                onSaveRoomSession = onSaveRoomSession,
+                onSyncRoom = onSyncRoom,
+                onWbSelectMode = onWbSelectMode,
+                onWbSelectTool = onWbSelectTool,
+                onWbSelectColor = onWbSelectColor,
+                onWbCycleThickness = onWbCycleThickness,
+                onWbCycleGrid = onWbCycleGrid,
+                onWbCommitStroke = onWbCommitStroke,
+                onWbUpdateStroke = onWbUpdateStroke,
+                onWbUndo = onWbUndo,
+                onWbRedo = onWbRedo,
+                onWbClear = onWbClear,
+                onWbToggleFullscreen = onWbToggleFullscreen,
+                onWbToggleCollapsed = onWbToggleCollapsed,
+                onWbResizeHeight = onWbResizeHeight,
+                onWbZoomPan = onWbZoomPan,
+                onWbResetZoom = onWbResetZoom,
+                onWbCommitText = onWbCommitText,
+                onWbCommitPhoto = onWbCommitPhoto,
+                onWbEmitLaser = onWbEmitLaser,
+                onWbSnapShape = onWbSnapShape,
+                onWbRecognizeInk = onWbRecognizeInk,
+                onOpenNotebook = onOpenNotebook,
+                onToggleShareLiveActivity = onToggleShareLiveActivity,
+                modifier = modifier
+            )
+        }
     }
 
 }
@@ -331,6 +363,7 @@ private fun DualModeWhiteboardPanel(
     onCycleThickness: () -> Unit,
     onCycleGrid: () -> Unit = {},
     onCommitStroke: (List<NormalizedPoint>) -> Unit,
+    onUpdateStroke: (SharedStroke) -> Unit = {},
     onUndo: () -> Unit,
     onRedo: () -> Unit = {},
     onClear: () -> Unit,
@@ -351,6 +384,15 @@ private fun DualModeWhiteboardPanel(
     fun BoardBody(isFull: Boolean) {
         var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
         val activePoints = remember { mutableStateListOf<NormalizedPoint>() }
+        var selectedStrokeId by remember { mutableStateOf<String?>(null) }
+        var activeHandlePreview by remember { mutableStateOf<SharedStroke?>(null) }
+        val latestZoom by rememberUpdatedState(wbState.zoomScale)
+        val latestPanX by rememberUpdatedState(wbState.panOffsetX)
+        val latestPanY by rememberUpdatedState(wbState.panOffsetY)
+        val latestTool by rememberUpdatedState(wbState.tool)
+        val latestStrokes by rememberUpdatedState(wbState.activeStrokes)
+        val latestSelectedId by rememberUpdatedState(selectedStrokeId)
+        val selectionDash = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f) }
 
         Column(
             modifier = Modifier
@@ -570,6 +612,12 @@ private fun DualModeWhiteboardPanel(
                 val inlineContext = LocalContext.current
                 val inlinePhotoBitmaps = remember { mutableStateMapOf<String, ImageBitmap?>() }
                 LaunchedEffect(strokes) {
+                    val lastSelectable = strokes.lastOrNull { WhiteboardModel.isSelectableShapeOrItem(it) }
+                    if (strokes.none { it.id == selectedStrokeId }) {
+                        selectedStrokeId = lastSelectable?.id
+                    } else if (lastSelectable != null && strokes.lastOrNull()?.id == lastSelectable.id) {
+                        selectedStrokeId = lastSelectable.id
+                    }
                     val uris = strokes.asSequence()
                         .filter { it.shape == "photo" && it.imageUri.isNotBlank() }
                         .map { it.imageUri }
@@ -585,54 +633,153 @@ private fun DualModeWhiteboardPanel(
                         }
                     }
                 }
-                Canvas(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (isFull) Modifier.weight(1f) else Modifier.height(wbState.panelHeightDp.dp))
+                        .clip(RoundedCornerShape(0.dp))
                         .background(Color(0xFF101722))
                         .onSizeChanged { canvasSize = it }
-                        .pointerInput(wbState.mode, wbState.tool, wbState.selectedColorArgb, wbState.strokeThickness, canvasSize) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    activePoints.clear()
-                                    val nx = (offset.x / canvasSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    val ny = (offset.y / canvasSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    activePoints.add(NormalizedPoint(nx, ny))
-                                },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    val nx = (change.position.x / canvasSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    val ny = (change.position.y / canvasSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    if (wbState.tool in setOf(
-                                            WhiteboardTool.LINE,
-                                            WhiteboardTool.DASHED_LINE,
-                                            WhiteboardTool.ARROW,
-                                            WhiteboardTool.RECTANGLE,
-                                            WhiteboardTool.CIRCLE
-                                        )
-                                    ) {
-                                        val start = activePoints.firstOrNull()
-                                        if (start != null) {
-                                            if (activePoints.size == 1) activePoints.add(NormalizedPoint(nx, ny))
-                                            else activePoints[1] = NormalizedPoint(nx, ny)
-                                        }
-                                    } else {
-                                        val prev = activePoints.lastOrNull()
-                                        if (prev == null || kotlin.math.hypot((nx - prev.x).toDouble(), (ny - prev.y).toDouble()) >= 0.003) {
-                                            activePoints.add(NormalizedPoint(nx, ny))
+                        .pointerInput(wbState.mode, canvasSize) {
+                            awaitEachGesture {
+                                val firstDown = awaitFirstDown(requireUnconsumed = false)
+                                var inTransformGesture = false
+                                var isDrawing = false
+
+                                val startPt = WhiteboardModel.mapScreenToNormalizedCanvas(
+                                    screenX = firstDown.position.x,
+                                    screenY = firstDown.position.y,
+                                    canvasWidth = canvasSize.width.toFloat(),
+                                    canvasHeight = canvasSize.height.toFloat(),
+                                    zoomScale = latestZoom,
+                                    panOffsetX = latestPanX,
+                                    panOffsetY = latestPanY
+                                )
+
+                                // Check 4-corner resize handles + center move handle on selected shape/text/photo
+                                val currentSelected = latestStrokes.firstOrNull { it.id == latestSelectedId }
+                                val selectedBounds = currentSelected?.let { WhiteboardModel.strokeBounds(it) }
+                                val hitHandle = if (currentSelected != null && selectedBounds != null) {
+                                    WhiteboardModel.hitTestSelectionHandle(startPt, selectedBounds)
+                                } else null
+
+                                if (hitHandle != null && currentSelected != null) {
+                                    var prevNorm = startPt
+                                    var workingStroke: SharedStroke = currentSelected
+                                    activeHandlePreview = workingStroke
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val pressed = event.changes.filter { it.pressed }
+                                        if (pressed.isEmpty()) break
+                                        if (pressed.size >= 2) {
+                                            inTransformGesture = true
+                                            activeHandlePreview = null
+                                            val zoomChange = event.calculateZoom()
+                                            val panChange = event.calculatePan()
+                                            if (zoomChange != 1f || panChange != Offset.Zero) {
+                                                val nextZoom = (latestZoom * zoomChange).coerceIn(0.5f, 4.0f)
+                                                onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
+                                            }
+                                            event.changes.forEach { it.consume() }
+                                        } else if (!inTransformGesture) {
+                                            val ch = pressed.first()
+                                            ch.consume()
+                                            val curNorm = WhiteboardModel.mapScreenToNormalizedCanvas(
+                                                screenX = ch.position.x,
+                                                screenY = ch.position.y,
+                                                canvasWidth = canvasSize.width.toFloat(),
+                                                canvasHeight = canvasSize.height.toFloat(),
+                                                zoomScale = latestZoom,
+                                                panOffsetX = latestPanX,
+                                                panOffsetY = latestPanY
+                                            )
+                                            workingStroke = WhiteboardModel.transformStrokeByHandle(
+                                                stroke = workingStroke,
+                                                handle = hitHandle,
+                                                deltaX = curNorm.x - prevNorm.x,
+                                                deltaY = curNorm.y - prevNorm.y
+                                            )
+                                            activeHandlePreview = workingStroke
+                                            prevNorm = curNorm
                                         }
                                     }
-                                },
-                                onDragEnd = {
-                                    if (activePoints.isNotEmpty()) {
-                                        onCommitStroke(activePoints.toList())
-                                        activePoints.clear()
+                                    if (!inTransformGesture) {
+                                        onUpdateStroke(workingStroke)
                                     }
-                                },
-                                onDragCancel = {
-                                    activePoints.clear()
+                                    activeHandlePreview = null
+                                    return@awaitEachGesture
                                 }
-                            )
+
+                                activePoints.clear()
+                                activePoints.add(startPt)
+                                isDrawing = true
+
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.isEmpty()) break
+                                    if (pressed.size >= 2) {
+                                        if (isDrawing) {
+                                            activePoints.clear()
+                                            isDrawing = false
+                                        }
+                                        inTransformGesture = true
+                                        val zoomChange = event.calculateZoom()
+                                        val panChange = event.calculatePan()
+                                        if (zoomChange != 1f || panChange != Offset.Zero) {
+                                            val nextZoom = (latestZoom * zoomChange).coerceIn(0.5f, 4.0f)
+                                            onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    } else if (!inTransformGesture && isDrawing) {
+                                        val ch = pressed.first()
+                                        ch.consume()
+                                        val pt = WhiteboardModel.mapScreenToNormalizedCanvas(
+                                            screenX = ch.position.x,
+                                            screenY = ch.position.y,
+                                            canvasWidth = canvasSize.width.toFloat(),
+                                            canvasHeight = canvasSize.height.toFloat(),
+                                            zoomScale = latestZoom,
+                                            panOffsetX = latestPanX,
+                                            panOffsetY = latestPanY
+                                        )
+                                        if (latestTool in setOf(
+                                                WhiteboardTool.LINE,
+                                                WhiteboardTool.DASHED_LINE,
+                                                WhiteboardTool.ARROW,
+                                                WhiteboardTool.RECTANGLE,
+                                                WhiteboardTool.CIRCLE
+                                            )
+                                        ) {
+                                            val start = activePoints.firstOrNull()
+                                            if (start != null) {
+                                                if (activePoints.size == 1) activePoints.add(pt)
+                                                else activePoints[1] = pt
+                                            }
+                                        } else {
+                                            val prev = activePoints.lastOrNull()
+                                            if (prev == null || kotlin.math.hypot((pt.x - prev.x).toDouble(), (pt.y - prev.y).toDouble()) >= 0.003) {
+                                                activePoints.add(pt)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (!inTransformGesture && isDrawing && activePoints.isNotEmpty()) {
+                                    onCommitStroke(activePoints.toList())
+                                }
+                                activePoints.clear()
+                            }
+                        }
+                ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = wbState.zoomScale
+                            scaleY = wbState.zoomScale
+                            translationX = wbState.panOffsetX
+                            translationY = wbState.panOffsetY
                         }
                 ) {
                     val w = size.width
@@ -814,10 +961,41 @@ private fun DualModeWhiteboardPanel(
                             }
                         }
                     }
-                    for (stroke in strokes) {
+                    for (rawStroke in strokes) {
+                        val stroke = if (activeHandlePreview?.id == rawStroke.id) activeHandlePreview!! else rawStroke
                         val baseColor = if (stroke.isEraser) Color(0xFF101722) else Color(stroke.colorArgb)
                         val color = baseColor.copy(alpha = stroke.alpha.coerceIn(0.1f, 1f))
                         drawShapeOrFreehand(stroke.points, color, stroke.thickness, stroke.shape, stroke.isDashed, stroke.text, stroke.imageUri)
+                    }
+                    // Selection bounding box + 4-corner resize handles + center move handle
+                    val selectedStroke = strokes.firstOrNull { it.id == selectedStrokeId }?.let {
+                        if (activeHandlePreview?.id == it.id) activeHandlePreview!! else it
+                    }
+                    if (selectedStroke != null) {
+                        val bounds = WhiteboardModel.strokeBounds(selectedStroke)
+                        val left = bounds.minX * w
+                        val top = bounds.minY * h
+                        val bw = ((bounds.maxX - bounds.minX) * w).coerceAtLeast(12f)
+                        val bh = ((bounds.maxY - bounds.minY) * h).coerceAtLeast(12f)
+                        drawRect(
+                            color = IndigoBright.copy(alpha = 0.7f),
+                            topLeft = Offset(left, top),
+                            size = androidx.compose.ui.geometry.Size(bw, bh),
+                            style = Stroke(width = 1.6f, pathEffect = selectionDash)
+                        )
+                        val handleRadius = 7.dp.toPx()
+                        listOf(
+                            Offset(left, top),
+                            Offset(left + bw, top),
+                            Offset(left, top + bh),
+                            Offset(left + bw, top + bh)
+                        ).forEach { corner ->
+                            drawCircle(Color.White, radius = handleRadius, center = corner)
+                            drawCircle(IndigoBright, radius = handleRadius, center = corner, style = Stroke(2.2f))
+                        }
+                        val centerPt = Offset(left + bw * 0.5f, top + bh * 0.5f)
+                        drawCircle(IndigoBright, radius = handleRadius * 0.9f, center = centerPt)
+                        drawCircle(Color.White, radius = handleRadius * 0.45f, center = centerPt)
                     }
                     if (activePoints.isNotEmpty()) {
                         val isHi = wbState.tool == WhiteboardTool.HIGHLIGHTER
@@ -843,6 +1021,7 @@ private fun DualModeWhiteboardPanel(
                         drawCircle(Color(pulse.colorArgb).copy(alpha = 0.25f), radius = 22f, center = center)
                         drawCircle(Color(pulse.colorArgb), radius = 8f, center = center)
                     }
+                }
                 }
 
                 // Drag Resize Bar (in inline mode)
@@ -1362,11 +1541,16 @@ private fun RoomsLobbyContent(
                 }
             }
         } else {
-            items(uiState.rooms, key = { it.id }) { room ->
+            itemsIndexed(
+                items = uiState.rooms,
+                key = { _, room -> room.id },
+                contentType = { _, _ -> "public_room_row" }
+            ) { index, room ->
                 PublicRoomRow(
                     room = room,
                     isEntering = uiState.isEnteringRoom,
-                    onJoin = { onJoinPublicRoom(room) }
+                    onJoin = { onJoinPublicRoom(room) },
+                    modifier = Modifier.tactileStaggeredEntrance(index)
                 )
             }
         }
@@ -1432,10 +1616,11 @@ private fun RoomsLobbyContent(
 private fun PublicRoomRow(
     room: StudyRoom,
     isEntering: Boolean,
-    onJoin: () -> Unit
+    onJoin: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .tactilePressResistance()
             .clip(RoundedCornerShape(16.dp))
@@ -1555,6 +1740,7 @@ private fun ActiveRoomContent(
     onWbCycleThickness: () -> Unit,
     onWbCycleGrid: () -> Unit = {},
     onWbCommitStroke: (List<NormalizedPoint>) -> Unit,
+    onWbUpdateStroke: (SharedStroke) -> Unit = {},
     onWbUndo: () -> Unit,
     onWbRedo: () -> Unit = {},
     onWbClear: () -> Unit,
@@ -1597,15 +1783,11 @@ private fun ActiveRoomContent(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onSetNoise(false) }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize().pointerInput(uiState.deskDimEnabled) {
-            detectTapGestures(onTap = { lastTouchMs = System.currentTimeMillis(); controlsVisible = true })
-        },
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    val headerAndControlsItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // Room Header with Copyable Room Code
-        item {
+        item(contentType = "room_header") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2006,7 +2188,7 @@ private fun ActiveRoomContent(
         }
 
         // Participant Grid (isolated so remoteVideoTracks & speakerLevels only recompose cards)
-        item {
+        item(contentType = "participant_grid") {
             val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
                 ?: remember { mutableStateOf(emptyMap()) }
             val speakerLevels by webRtcClient?.speakerLevels?.collectAsStateWithLifecycle()
@@ -2058,8 +2240,10 @@ private fun ActiveRoomContent(
                 }
             }
         }
+    }
 
-        item {
+    val whiteboardAndChatItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        item(contentType = "whiteboard_panel") {
             val wbState by whiteboardStateFlow?.collectAsStateWithLifecycle()
                 ?: remember { mutableStateOf(DualWhiteboardState()) }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -2079,6 +2263,7 @@ private fun ActiveRoomContent(
                     onCycleThickness = onWbCycleThickness,
                     onCycleGrid = onWbCycleGrid,
                     onCommitStroke = onWbCommitStroke,
+                    onUpdateStroke = onWbUpdateStroke,
                     onUndo = onWbUndo,
                     onRedo = onWbRedo,
                     onClear = onWbClear,
@@ -2100,7 +2285,7 @@ private fun ActiveRoomContent(
         }
 
         // Real-time Room Chat
-        item {
+        item(contentType = "room_chat") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2166,8 +2351,43 @@ private fun ActiveRoomContent(
                 }
             }
         }
+    }
 
-        item { Spacer(modifier = Modifier.height(72.dp)) }
+    if (isLandscape) {
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .pointerInput(uiState.deskDimEnabled) {
+                    detectTapGestures(onTap = { lastTouchMs = System.currentTimeMillis(); controlsVisible = true })
+                }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LazyColumn(
+                modifier = Modifier.weight(0.45f).fillMaxHeight(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = headerAndControlsItems
+            )
+            LazyColumn(
+                modifier = Modifier.weight(0.55f).fillMaxHeight(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = whiteboardAndChatItems
+            )
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier.fillMaxSize().pointerInput(uiState.deskDimEnabled) {
+                detectTapGestures(onTap = { lastTouchMs = System.currentTimeMillis(); controlsVisible = true })
+            },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            headerAndControlsItems()
+            whiteboardAndChatItems()
+            item(contentType = "bottom_spacer") { Spacer(modifier = Modifier.height(72.dp)) }
+        }
     }
     if (showLeaveSummary) {
         AlertDialog(
@@ -2853,6 +3073,10 @@ internal fun ProNotebookStudio(
     var showTextDialog by remember { mutableStateOf(false) }
     var pendingTextInput by remember { mutableStateOf("") }
     var pendingTextNorm by remember { mutableStateOf(NormalizedPoint(0.15f, 0.2f)) }
+    var pendingPdfUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingPdfPageCount by remember { mutableIntStateOf(0) }
+    var selectedPdfPageInput by remember { mutableStateOf("1") }
+    var isExportingPdf by remember { mutableStateOf(false) }
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
     val activePoints = remember { mutableStateListOf<NormalizedPoint>() }
     var selectedStrokeId by remember { mutableStateOf<String?>(null) }
@@ -2870,6 +3094,53 @@ internal fun ProNotebookStudio(
                     NotesStorage.cachePhotoAttachment(context, uri)
                 } ?: uri.toString()
                 onCommitPhoto(0.15f, 0.2f, cachedPath)
+            }
+        }
+    }
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            ioScope.launch {
+                val count = withContext(Dispatchers.IO) {
+                    NotesStorage.getPdfPageCount(context, uri)
+                }
+                if (count <= 0) {
+                    Toast.makeText(context, "Unable to read PDF pages", Toast.LENGTH_SHORT).show()
+                } else if (count == 1) {
+                    val imgPath = withContext(Dispatchers.IO) {
+                        NotesStorage.importPdfPageAsMedia(context, uri, 0)
+                    }
+                    if (imgPath != null) {
+                        onCommitPhoto(0.05f, 0.05f, imgPath)
+                        Toast.makeText(context, "Imported DPP page 1", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Failed to render PDF page", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    pendingPdfUri = uri
+                    pendingPdfPageCount = count
+                    selectedPdfPageInput = "1"
+                }
+            }
+        }
+    }
+    val exportAndSharePdf: () -> Unit = {
+        if (!isExportingPdf) {
+            isExportingPdf = true
+            ioScope.launch {
+                val baseDeck = uiState.activeDeck ?: NoteDeck(
+                    folderName = uiState.selectedFolder,
+                    title = "${uiState.selectedFolder} Notes",
+                    pages = listOf(NotePage(strokes = wbState.personalStrokes))
+                )
+                val pdfFile = withContext(Dispatchers.IO) {
+                    NotesStorage.exportDeckToPdf(context, baseDeck)
+                }
+                isExportingPdf = false
+                if (pdfFile != null) {
+                    NotesStorage.sharePdfFile(context, pdfFile, baseDeck.title)
+                } else {
+                    Toast.makeText(context, "Unable to export PDF", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -3460,6 +3731,12 @@ internal fun ProNotebookStudio(
                     IconButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Photo", tint = TextPrimary, modifier = Modifier.size(16.dp))
                     }
+                    IconButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Import DPP PDF", tint = AmberStreak, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(onClick = exportAndSharePdf, enabled = !isExportingPdf, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.Share, contentDescription = "Share PDF", tint = EmeraldFocus, modifier = Modifier.size(16.dp))
+                    }
                     IconButton(onClick = onSnapShape, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Rounded.AutoFixHigh, contentDescription = "Snap", tint = EmeraldFocus, modifier = Modifier.size(16.dp))
                     }
@@ -3609,6 +3886,30 @@ internal fun ProNotebookStudio(
                 IconButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Attach Photo", tint = TextPrimary, modifier = Modifier.size(16.dp))
                 }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(SlateElevated)
+                        .clickable { pdfPicker.launch(arrayOf("application/pdf")) }
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Import DPP PDF", tint = AmberStreak, modifier = Modifier.size(14.dp))
+                        Text("Import PDF", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(EmeraldDim.copy(alpha = 0.55f))
+                        .clickable(enabled = !isExportingPdf, onClick = exportAndSharePdf)
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Rounded.Share, contentDescription = "Share PDF", tint = EmeraldFocus, modifier = Modifier.size(14.dp))
+                        Text(if (isExportingPdf) "Exporting…" else "Share PDF", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
+                    }
+                }
                 IconButton(onClick = onSnapShape, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Rounded.AutoFixHigh, contentDescription = "Snap Shape", tint = EmeraldFocus, modifier = Modifier.size(16.dp))
                 }
@@ -3691,6 +3992,65 @@ internal fun ProNotebookStudio(
             },
             dismissButton = {
                 TextButton(onClick = { showTextDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    val pdfTargetUri = pendingPdfUri
+    if (pdfTargetUri != null && pendingPdfPageCount > 1) {
+        val currentPick = (selectedPdfPageInput.toIntOrNull() ?: 1).coerceIn(1, pendingPdfPageCount)
+        AlertDialog(
+            onDismissRequest = { pendingPdfUri = null },
+            title = { Text("Import DPP / PDF Page") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Select page (1 – $pendingPdfPageCount) to attach onto the current dot-grid slide:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TextButton(
+                            onClick = { selectedPdfPageInput = (currentPick - 1).coerceAtLeast(1).toString() },
+                            enabled = currentPick > 1
+                        ) { Text("Prev") }
+                        OutlinedTextField(
+                            value = selectedPdfPageInput,
+                            onValueChange = { v -> selectedPdfPageInput = v.filter { it.isDigit() }.take(4) },
+                            label = { Text("Page") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { selectedPdfPageInput = (currentPick + 1).coerceAtMost(pendingPdfPageCount).toString() },
+                            enabled = currentPick < pendingPdfPageCount
+                        ) { Text("Next") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val pageIdx = (currentPick - 1).coerceIn(0, pendingPdfPageCount - 1)
+                    val targetUri = pdfTargetUri
+                    pendingPdfUri = null
+                    ioScope.launch {
+                        val imgPath = withContext(Dispatchers.IO) {
+                            NotesStorage.importPdfPageAsMedia(context, targetUri, pageIdx)
+                        }
+                        if (imgPath != null) {
+                            onCommitPhoto(0.05f, 0.05f, imgPath)
+                            Toast.makeText(context, "Imported page ${pageIdx + 1}", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Failed to render PDF page", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text("Import Page") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPdfUri = null }) { Text("Cancel") }
             }
         )
     }

@@ -208,14 +208,14 @@ test('v1.6.1.9 silent startup release-check errors stay quiet unless manual', ()
 
 test('v1.6.1.9 release alignment across web, Android and changelog', () => {
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(html, /id="app-version-marker">v1\.6\.6\.2</);
-  assert.match(html, /id="about-version-text">v1\.6\.6\.2 \(APK #199\)</);
+  assert.match(html, /id="app-version-marker">v1\.6\.6\.3</);
+  assert.match(html, /id="about-version-text">v1\.6\.6\.3 \(APK #200\)</);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.2';/);
-  assert.match(mainActivity, /"1\.6\.6\.2"/);
-  assert.match(mainActivity, /\\"versionCode\\":199/);
-  assert.match(buildGradle, /versionCode 199/);
-  assert.match(buildGradle, /versionName "1\.6\.6\.2"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.6\.2/m);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.3';/);
+  assert.match(mainActivity, /"1\.6\.6\.3"/);
+  assert.match(mainActivity, /\\"versionCode\\":200/);
+  assert.match(buildGradle, /versionCode 200/);
+  assert.match(buildGradle, /versionName "1\.6\.6\.3"/);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.6\.3/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

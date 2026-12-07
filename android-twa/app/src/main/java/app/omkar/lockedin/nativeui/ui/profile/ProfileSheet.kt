@@ -61,6 +61,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
 
 private val TARGET_PRESETS = listOf(
     "Class 11 • JEE 2027",
@@ -139,6 +140,7 @@ fun ProfileSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)

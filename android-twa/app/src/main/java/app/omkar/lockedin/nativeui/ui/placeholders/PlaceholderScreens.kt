@@ -100,6 +100,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
 import kotlinx.coroutines.launch
 
 private val TARGET_PRESETS = listOf("Class 11", "Class 12", "Dropper", "JEE 2027", "NEET", "Boards", "Coding")
@@ -170,6 +171,7 @@ fun NativeSettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)

@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -82,13 +83,21 @@ fun LockedInNavBar(
     var lastScrubIndex by remember { mutableIntStateOf(selectedIndex) }
 
     val targetPillIndex = if (isScrubbing) scrubFraction else selectedIndex.toFloat()
-    val animatedPillIndex by animateFloatAsState(
+    val animatedPillState = animateFloatAsState(
         targetValue = targetPillIndex,
         animationSpec = spring(
             dampingRatio = 0.72f,
             stiffness = Spring.StiffnessMedium
         ),
         label = "floating_glass_dock_pill"
+    )
+    val scrubScaleState = animateFloatAsState(
+        targetValue = if (isScrubbing) 1.05f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.68f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "floating_glass_dock_scrub_scale"
     )
 
     Box(
@@ -174,7 +183,12 @@ fun LockedInNavBar(
                 val slotWidthDp = with(density) { slotWidthPx.toDp() }
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset((animatedPillIndex * slotWidthPx).roundToInt(), 0) }
+                        .offset { IntOffset((animatedPillState.value * slotWidthPx).roundToInt(), 0) }
+                        .graphicsLayer {
+                            val sx = scrubScaleState.value
+                            scaleX = sx
+                            scaleY = if (sx > 1.001f) 0.94f else 1f
+                        }
                         .width(slotWidthDp)
                         .fillMaxHeight()
                         .padding(horizontal = 2.dp)
@@ -255,13 +269,21 @@ fun LockedInLandscapeRail(
     var lastScrubIndex by remember { mutableIntStateOf(selectedIndex) }
 
     val targetPillIndex = if (isScrubbing) scrubFraction else selectedIndex.toFloat()
-    val animatedPillIndex by animateFloatAsState(
+    val animatedPillState = animateFloatAsState(
         targetValue = targetPillIndex,
         animationSpec = spring(
             dampingRatio = 0.72f,
             stiffness = Spring.StiffnessMedium
         ),
         label = "landscape_rail_pill"
+    )
+    val scrubScaleState = animateFloatAsState(
+        targetValue = if (isScrubbing) 1.05f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.68f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "landscape_rail_scrub_scale"
     )
 
     Column(
@@ -380,7 +402,12 @@ fun LockedInLandscapeRail(
                 val slotHeightDp = with(density) { slotHeightPx.toDp() }
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(0, (animatedPillIndex * slotHeightPx).roundToInt()) }
+                        .offset { IntOffset(0, (animatedPillState.value * slotHeightPx).roundToInt()) }
+                        .graphicsLayer {
+                            val sy = scrubScaleState.value
+                            scaleY = sy
+                            scaleX = if (sy > 1.001f) 0.94f else 1f
+                        }
                         .fillMaxWidth()
                         .height(slotHeightDp)
                         .padding(vertical = 2.dp)

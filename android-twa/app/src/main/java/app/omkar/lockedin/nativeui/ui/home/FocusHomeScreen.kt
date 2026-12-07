@@ -113,6 +113,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
+import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
 
 @Composable
 fun FocusHomeScreen(
@@ -155,8 +156,8 @@ fun FocusHomeScreen(
         onRefreshPermissions()
     }
 
-    // Smooth GPU ring interpolation across 1Hz ViewModel ticks
-    val animatedProgress by animateFloatAsState(
+    // Smooth GPU ring interpolation across 1Hz ViewModel ticks (read in Draw phase)
+    val animatedProgressState = animateFloatAsState(
         targetValue = uiState.progress,
         animationSpec = tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
         label = "focus_ring_progress"
@@ -235,7 +236,7 @@ fun FocusHomeScreen(
                             size = arcSize,
                             style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                         )
-                        val sweep = (animatedProgress * 360f).coerceIn(0f, 360f)
+                        val sweep = (animatedProgressState.value * 360f).coerceIn(0f, 360f)
                         if (sweep > 0f) {
                             drawArc(
                                 brush = Brush.sweepGradient(colors = listOf(IndigoPrimary, activeAccent, IndigoBright)),
@@ -869,6 +870,7 @@ fun FocusHomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .tactileStaggeredEntrance(0)
                 .tactilePressResistance()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
@@ -954,6 +956,7 @@ fun FocusHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .tactileStaggeredEntrance(2)
                 .tactilePressResistance()
                 .clip(RoundedCornerShape(16.dp))
                 .background(palette.surface)
@@ -1119,6 +1122,7 @@ private fun StudyAppsWhitelistCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .tactileStaggeredEntrance(1)
             .tactilePressResistance()
             .clip(RoundedCornerShape(16.dp))
             .background(SlateSurface)
