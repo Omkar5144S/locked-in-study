@@ -20,6 +20,10 @@ import android.os.PowerManager;
 import android.os.Process;
 import android.provider.Settings;
 import java.util.Set;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore;
 
 /**
  * ForegroundService skeleton that monitors the active foreground app via UsageStatsManager
@@ -33,12 +37,14 @@ public class FocusMonitorService extends Service {
     private static final int NOTIFICATION_ID = 1001;
     private static final long POLL_INTERVAL_MS = 2000L;
     private static final long NUDGE_COOLDOWN_MS = 15000L;
+    private static final long NOTIFICATION_REFRESH_MS = 60_000L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock presenceWakeLock;
     private long lastNudgeEpochMs = 0L;
     private String lastKnownForegroundPkg = null;
     private boolean polling = false;
+    private long lastNotificationRefreshMs = 0L;
     private static volatile Set<String> activeAllowlistCache = null;
 
     public static void refreshAllowlistInMemory(Context ctx) {
@@ -55,6 +61,7 @@ public class FocusMonitorService extends Service {
             }
             checkForegroundApp();
             reportPresence();
+            refreshProgressNotificationIfNeeded();
             handler.postDelayed(this, POLL_INTERVAL_MS);
         }
     };
@@ -132,16 +139,15 @@ public class FocusMonitorService extends Service {
     }
 
     private void checkForegroundApp() {
-        if (FocusConfigStore.isSnoozed(this) || !hasUsageStatsPermission(this)) {
+        if (!hasUsageStatsPermission(this)) {
             return;
         }
         String pkg = queryRecentForegroundPackage();
         if (pkg == null || pkg.isEmpty()) return;
 
-        Set<String> allowlist = activeAllowlistCache != null
-                ? activeAllowlistCache
-                : FocusConfigStore.getAllowlist(this);
-        if (allowlist.contains(pkg) || FocusConfigStore.isPackageAllowedInFocus(this, pkg)) return;
+        boolean dailyLimitReached = FocusConfigStore.isDailyLimitExceeded(this, pkg);
+        if (FocusConfigStore.isSnoozed(this) && !dailyLimitReached) return;
+        if (!dailyLimitReached && FocusConfigStore.isPackageAllowedInFocus(this, pkg)) return;
 
         long now = System.currentTimeMillis();
         if (now - lastNudgeEpochMs < NUDGE_COOLDOWN_MS) return;
@@ -153,6 +159,10 @@ public class FocusMonitorService extends Service {
             overlay.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             overlay.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_PKG, pkg);
             overlay.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_LABEL, appLabel);
+            if (dailyLimitReached) {
+                overlay.putExtra(FocusOverlayActivity.EXTRA_SHIELD_TITLE, appLabel + " daily limit reached");
+                overlay.putExtra(FocusOverlayActivity.EXTRA_SHIELD_BODY, "You reached the daily app limit set in the Usage tab.");
+            }
             startActivity(overlay);
         }
     }
@@ -227,13 +237,33 @@ public class FocusMonitorService extends Service {
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
 
+        String todayKey = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        int todayMinutes = StudyHistoryStore.INSTANCE.getDailyMinutesMap(this).getOrDefault(todayKey, 0);
+        int allTimeMinutes = StudyHistoryStore.INSTANCE.getTotalFocusMinutes(this);
+        String progress = "Today " + formatDuration(todayMinutes) + " studied • All-time " + formatDuration(allTimeMinutes);
         return builder
                 .setContentTitle("LOCKED-IN Focus Active")
-                .setContentText("Gentle distraction guard is keeping you on track.")
+                .setContentText(progress)
+                .setStyle(new Notification.BigTextStyle().bigText(progress + ". Gentle distraction guard is active."))
                 .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
                 .setContentIntent(pi)
                 .setOngoing(true)
                 .build();
+    }
+
+    private void refreshProgressNotificationIfNeeded() {
+        long now = System.currentTimeMillis();
+        if (now - lastNotificationRefreshMs < NOTIFICATION_REFRESH_MS) return;
+        lastNotificationRefreshMs = now;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+    }
+
+    private static String formatDuration(int minutes) {
+        int safeMinutes = Math.max(0, minutes);
+        int hours = safeMinutes / 60;
+        int remainder = safeMinutes % 60;
+        return hours > 0 ? hours + "h " + remainder + "m" : remainder + "m";
     }
 
     @Override

@@ -1,5 +1,12 @@
 package app.omkar.lockedin.nativeui.ui.calendar
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,14 +50,19 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,8 +98,11 @@ import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun CalendarScreen(
     uiState: CalendarUiState,
     onRefresh: () -> Unit,
@@ -98,10 +113,31 @@ fun CalendarScreen(
     onLaunchTenMinRevision: (subjectFilter: String?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var showQuickLogDialog by remember { mutableStateOf(false) }
+    var showCalendarExportDialog by remember { mutableStateOf(false) }
+    var selectedExportStartMs by remember {
+        val initial = Calendar.getInstance().apply {
+            add(Calendar.MINUTE, 15)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            set(Calendar.MINUTE, (get(Calendar.MINUTE) / 15) * 15)
+        }
+        mutableLongStateOf(initial.timeInMillis)
+    }
+    var selectedExportDuration by remember { mutableIntStateOf(25) }
+    var hasCalendarPermission by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var deviceEvents by remember { mutableStateOf<List<DeviceCalendarEvent>>(emptyList()) }
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasCalendarPermission = granted
+    }
     var selectedMistakeSubject by remember { mutableStateOf("All") }
     var mistakeRefreshTick by remember { mutableIntStateOf(0) }
-    val context = LocalContext.current
     val latestUiState by rememberUpdatedState(uiState)
     val isHeatmapMode by remember {
         derivedStateOf { latestUiState.viewMode == CalendarViewMode.Heatmap12Weeks }
@@ -114,7 +150,50 @@ fun CalendarScreen(
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasCalendarPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
         onRefresh()
+    }
+
+    LaunchedEffect(hasCalendarPermission) {
+        deviceEvents = if (!hasCalendarPermission) emptyList() else withContext(Dispatchers.IO) {
+            runCatching {
+                val now = System.currentTimeMillis()
+                val end = now + 7L * 24L * 60L * 60L * 1000L
+                val instancesUri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+                    .appendPath(now.toString())
+                    .appendPath(end.toString())
+                    .build()
+                val projection = arrayOf(
+                    CalendarContract.Instances.TITLE,
+                    CalendarContract.Instances.BEGIN,
+                    CalendarContract.Instances.END
+                )
+                context.contentResolver.query(
+                    instancesUri,
+                    projection,
+                    "${CalendarContract.Instances.VISIBLE}=1",
+                    null,
+                    "${CalendarContract.Instances.BEGIN} ASC"
+                )?.use { cursor ->
+                    val titleIndex = cursor.getColumnIndex(CalendarContract.Instances.TITLE)
+                    val startIndex = cursor.getColumnIndex(CalendarContract.Instances.BEGIN)
+                    val endIndex = cursor.getColumnIndex(CalendarContract.Instances.END)
+                    buildList {
+                        while (cursor.moveToNext() && size < 8) {
+                            val start = cursor.getLong(startIndex)
+                            add(
+                                DeviceCalendarEvent(
+                                    title = if (titleIndex >= 0) cursor.getString(titleIndex).orEmpty().ifBlank { "Calendar event" } else "Calendar event",
+                                    startMs = start,
+                                    endMs = if (endIndex >= 0) cursor.getLong(endIndex) else start
+                                )
+                            )
+                        }
+                    }
+                }.orEmpty()
+            }.getOrDefault(emptyList())
+        }
     }
 
     LazyColumn(
@@ -170,6 +249,31 @@ fun CalendarScreen(
                 longestStreak = uiState.longestStreak,
                 total12WeekMinutes = uiState.total12WeekMinutes,
                 activeDays = uiState.activeDays12Weeks
+            )
+        }
+
+        item(contentType = "calendar_export") {
+            Button(
+                onClick = { showCalendarExportDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SlateElevated, contentColor = IndigoBright)
+            ) {
+                Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(modifier = Modifier.width(7.dp))
+                Text("Add study session to device calendar", fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        item(contentType = "device_calendar_events") {
+            DeviceCalendarEventsCard(
+                hasPermission = hasCalendarPermission,
+                events = deviceEvents,
+                onRequestPermission = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                    }
+                }
             )
         }
 
@@ -243,6 +347,97 @@ fun CalendarScreen(
             },
             onDismiss = { showQuickLogDialog = false }
         )
+    }
+
+    if (showCalendarExportDialog) {
+        val startCalendar = Calendar.getInstance().apply { timeInMillis = selectedExportStartMs }
+        AlertDialog(
+            onDismissRequest = { showCalendarExportDialog = false },
+            title = { Text("Plan a study session") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Choose a start time and duration before opening your calendar.", color = TextSecondary)
+                    Button(
+                        onClick = {
+                            TimePickerDialog(
+                                context,
+                                { _, hour, minute ->
+                                    selectedExportStartMs = Calendar.getInstance().apply {
+                                        set(Calendar.HOUR_OF_DAY, hour)
+                                        set(Calendar.MINUTE, minute)
+                                        set(Calendar.SECOND, 0)
+                                        set(Calendar.MILLISECOND, 0)
+                                        if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+                                    }.timeInMillis
+                                },
+                                startCalendar.get(Calendar.HOUR_OF_DAY),
+                                startCalendar.get(Calendar.MINUTE),
+                                false
+                            ).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = SlateElevated, contentColor = IndigoBright)
+                    ) {
+                        Text("Start ${SimpleDateFormat("EEE, h:mm a", Locale.getDefault()).format(startCalendar.time)}")
+                    }
+                    Text("Duration", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(15, 25, 45, 60, 90).forEach { minutes ->
+                            TextButton(
+                                onClick = { selectedExportDuration = minutes },
+                                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                    contentColor = if (selectedExportDuration == minutes) IndigoBright else TextSecondary
+                                )
+                            ) { Text("${minutes}m") }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val start = Calendar.getInstance().apply { timeInMillis = selectedExportStartMs }
+                    if (start.timeInMillis <= System.currentTimeMillis()) start.add(Calendar.DAY_OF_YEAR, 1)
+                    val end = start.timeInMillis + selectedExportDuration * 60_000L
+                    val intent = Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI).apply {
+                        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.timeInMillis)
+                        putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+                        putExtra(CalendarContract.Events.TITLE, "LOCKED-IN Study Session")
+                        putExtra(CalendarContract.Events.DESCRIPTION, "Planned study session from LOCKED-IN Study.")
+                    }
+                    runCatching { context.startActivity(intent) }
+                        .onFailure { Toast.makeText(context, "No calendar app is available.", Toast.LENGTH_SHORT).show() }
+                    showCalendarExportDialog = false
+                }) { Text("Open calendar") }
+            },
+            dismissButton = { TextButton(onClick = { showCalendarExportDialog = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+private data class DeviceCalendarEvent(val title: String, val startMs: Long, val endMs: Long)
+
+@Composable
+private fun DeviceCalendarEventsCard(
+    hasPermission: Boolean,
+    events: List<DeviceCalendarEvent>,
+    onRequestPermission: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(SlateSurface).border(1.dp, SlateBorder, RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("Upcoming device events", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
+        when {
+            !hasPermission -> {
+                Text("Allow calendar access to see events from the next 7 days.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onRequestPermission) { Text("Allow calendar access") }
+            }
+            events.isEmpty() -> Text("No upcoming events in the next 7 days.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            else -> events.forEach { event ->
+                val start = SimpleDateFormat("EEE, h:mm a", Locale.getDefault()).format(java.util.Date(event.startMs))
+                Text("$start  •  ${event.title}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 

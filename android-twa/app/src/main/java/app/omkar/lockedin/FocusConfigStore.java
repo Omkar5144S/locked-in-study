@@ -5,6 +5,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.app.usage.UsageStatsManager;
+import android.app.usage.UsageEvents;
+import android.os.Build;
 import android.os.SystemClock;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -15,6 +18,8 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Persists focus session state, snooze timestamps, and allowed study packages.
@@ -73,6 +78,11 @@ public final class FocusConfigStore {
 
     private static final String DEFAULT_ALLOWLIST =
             "app.omkar.lockedin,com.android.chrome,com.android.systemui,com.google.android.youtube,xyz.penpencil.physicswala";
+
+    private static final long DAILY_LIMIT_CACHE_TTL_MS = 10_000L;
+    private static long dailyUsageCacheDayStartMs = -1L;
+    private static long dailyUsageCacheCheckedAtMs = 0L;
+    private static Map<String, Long> dailyUsageCache = Collections.emptyMap();
 
     private FocusConfigStore() {}
 
@@ -425,6 +435,7 @@ public final class FocusConfigStore {
         if (ctx == null || pkg == null || pkg.trim().isEmpty()) return true;
         String clean = pkg.trim();
         if (isProtectedPackage(ctx, clean)) return true;
+        if (isDailyLimitExceeded(ctx, clean)) return false;
         if (isAllowYouTubeStudy(ctx) && isYouTubePackage(clean)) return true;
         if (isAllowPhysicsWallah(ctx) && isPhysicsWallahPackage(clean)) return true;
         if (getBlockedPackages(ctx).contains(clean)) return false;
@@ -436,11 +447,70 @@ public final class FocusConfigStore {
         if (ctx == null || pkg == null || pkg.trim().isEmpty()) return false;
         String clean = pkg.trim();
         if (isProtectedPackage(ctx, clean)) return false;
+        if (isDailyLimitExceeded(ctx, clean)) return true;
         if (isSnoozed(ctx)) return false;
         if (isAllowYouTubeStudy(ctx) && isYouTubePackage(clean)) return false;
         if (isAllowPhysicsWallah(ctx) && isPhysicsWallahPackage(clean)) return false;
         if (getBlockedPackages(ctx).contains(clean)) return true;
         return isFocusing(ctx) && isStrictFocusMode(ctx) && !getAllowlist(ctx).contains(clean);
+    }
+
+    /** Enforces a configured per-app daily limit using on-device UsageStats data. */
+    public static boolean isDailyLimitExceeded(Context ctx, String pkg) {
+        if (ctx == null || pkg == null || pkg.trim().isEmpty()) return false;
+        String clean = pkg.trim();
+        if (isProtectedPackage(ctx, clean)) return false;
+        Integer limitMinutes = getAppDailyLimits(ctx).get(clean);
+        if (limitMinutes == null || limitMinutes <= 0 || !FocusMonitorService.hasUsageStatsPermission(ctx)) return false;
+
+        long now = System.currentTimeMillis();
+        java.util.Calendar dayStart = java.util.Calendar.getInstance();
+        dayStart.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        dayStart.set(java.util.Calendar.MINUTE, 0);
+        dayStart.set(java.util.Calendar.SECOND, 0);
+        dayStart.set(java.util.Calendar.MILLISECOND, 0);
+        long startMs = dayStart.getTimeInMillis();
+        long usageMs = todayUsageMs(ctx, clean, startMs, now);
+        return usageMs >= limitMinutes * 60_000L;
+    }
+
+    private static long todayUsageMs(Context ctx, String pkg, long dayStartMs, long nowMs) {
+        synchronized (FocusConfigStore.class) {
+            if (dailyUsageCacheDayStartMs != dayStartMs || nowMs - dailyUsageCacheCheckedAtMs >= DAILY_LIMIT_CACHE_TTL_MS) {
+                HashMap<String, Long> totals = new HashMap<>();
+                UsageStatsManager manager = (UsageStatsManager) ctx.getSystemService(Context.USAGE_STATS_SERVICE);
+                if (manager != null) {
+                    try {
+                        long queryStartMs = UsageStatsCalculator.lookbackStartMs(dayStartMs);
+                        UsageEvents events = manager.queryEvents(queryStartMs, nowMs);
+                        if (events != null) {
+                            List<UsageStatsCalculator.UsageEventRecord> records = new ArrayList<>();
+                            UsageEvents.Event event = new UsageEvents.Event();
+                            while (events.hasNextEvent()) {
+                                events.getNextEvent(event);
+                                int type = event.getEventType();
+                                boolean resumed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                                        ? type == UsageEvents.Event.ACTIVITY_RESUMED
+                                        : type == UsageEvents.Event.MOVE_TO_FOREGROUND;
+                                boolean paused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                                        ? type == UsageEvents.Event.ACTIVITY_PAUSED
+                                        : type == UsageEvents.Event.MOVE_TO_BACKGROUND;
+                                if (resumed) {
+                                    records.add(new UsageStatsCalculator.UsageEventRecord(event.getPackageName(), UsageStatsCalculator.EVENT_RESUMED, event.getTimeStamp()));
+                                } else if (paused) {
+                                    records.add(new UsageStatsCalculator.UsageEventRecord(event.getPackageName(), UsageStatsCalculator.EVENT_PAUSED, event.getTimeStamp()));
+                                }
+                            }
+                            totals.putAll(UsageStatsCalculator.computeDailyTotals(records, dayStartMs, nowMs, dayStartMs, 1));
+                        }
+                    } catch (Exception ignored) {}
+                }
+                dailyUsageCache = totals;
+                dailyUsageCacheDayStartMs = dayStartMs;
+                dailyUsageCacheCheckedAtMs = nowMs;
+            }
+            return dailyUsageCache.getOrDefault(pkg, 0L);
+        }
     }
 
     public static void syncFocusState(

@@ -79,6 +79,7 @@ fun LockedInNavBar(
     val destinations = LockedInDestination.entries
     val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val latestOnNavigate by rememberUpdatedState(onNavigate)
+    val latestCurrentRoute by rememberUpdatedState(currentRoute)
 
     var dockWidthPx by remember { mutableIntStateOf(0) }
     var isScrubbing by remember { mutableStateOf(false) }
@@ -143,7 +144,7 @@ fun LockedInNavBar(
                         val idx = ((offset.x / width) * destinations.size)
                             .toInt()
                             .coerceIn(0, destinations.lastIndex)
-                        if (idx != selectedIndex) {
+                        if (destinations[idx].route != latestCurrentRoute) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             latestOnNavigate(destinations[idx])
                         }
@@ -281,6 +282,7 @@ fun LockedInLandscapeRail(
     val destinations = LockedInDestination.entries
     val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val latestOnNavigate by rememberUpdatedState(onNavigate)
+    val latestCurrentRoute by rememberUpdatedState(currentRoute)
 
     var railHeightPx by remember { mutableIntStateOf(0) }
     var isScrubbing by remember { mutableStateOf(false) }
@@ -376,7 +378,7 @@ fun LockedInLandscapeRail(
                         val idx = ((offset.y / h) * destinations.size)
                             .toInt()
                             .coerceIn(0, destinations.lastIndex)
-                        if (idx != selectedIndex) {
+                        if (destinations[idx].route != latestCurrentRoute) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             latestOnNavigate(destinations[idx])
                         }

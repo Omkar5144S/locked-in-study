@@ -19,7 +19,6 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.nativeui.ui.audio.EqualizerPulse
+import app.omkar.lockedin.nativeui.ui.rooms.NotesTabSettingsTrigger
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
@@ -56,6 +56,8 @@ fun LockedInTopBar(
     onSettingsClick: () -> Unit,
     isSoundscapePlaying: Boolean = false,
     onSoundscapesClick: () -> Unit = {},
+    isNotesTabActive: Boolean = false,
+    onNotebookSettingsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -221,21 +223,11 @@ fun LockedInTopBar(
                     }
                 }
 
-                IconButton(
-                    onClick = onSettingsClick,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(palette.surface, palette.elevated)))
-                        .border(1.dp, SlateBorder, CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = "Settings",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+                NotesTabSettingsTrigger(
+                    isNotesTabActive = isNotesTabActive,
+                    onOpenNotebookSettings = onNotebookSettingsClick,
+                    onOpenGlobalSettings = onSettingsClick
+                )
             }
         }
     }

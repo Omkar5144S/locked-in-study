@@ -87,6 +87,7 @@ import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.ui.home.StudyPetPreview
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -255,6 +256,20 @@ fun NativeSettingsSheet(
                 subtitle = "${economyState.activeTheme.displayName} • ${economyState.activePet.displayName}",
                 icon = Icons.Rounded.Palette
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StudyPetPreview(
+                        petId = economyState.activePet,
+                        petMood = economyState.petMood,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Column {
+                        Text(economyState.activePet.displayName, fontWeight = FontWeight.SemiBold)
+                        Text("Lv.${economyState.petLevel} • ${economyState.petMood.label}", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
                 Text("Unlocked Themes", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Focus Guard, Calendar & Navigation
+- **Focus and Notebook Navigation (`LockedInNavBar.kt`, `LockedInTopBar.kt`, `NativeMainActivity.kt`)**: Fixed stale-route tap handling so Focus can always be selected, and connected the Notes header gear to notebook settings.
+- **App Limits and Study Progress (`FocusConfigStore.java`, `FocusAccessibilityService.java`, `FocusMonitorService.java`, `UsageViewModel.kt`, `UsageScreen.kt`)**: Enforced daily app limits from on-device usage events, clarified the Accessibility Guard requirement, and added today/all-time study totals to Usage and the persistent focus notification.
+- **Device Calendar (`CalendarScreen.kt`, `AndroidManifest.xml`)**: Added a selectable calendar export start time and duration, runtime calendar-read permission, and upcoming device event display.
+- **Standby and Companion Presentation (`FocusViewModel.kt`, `ArlunaCanvasPet.kt`, `StudyStoreSheet.kt`, `PlaceholderScreens.kt`)**: Reduced unattended timer recompositions and hid the animated mascot during phone-down standby; reused the animated pet preview in Settings and the Store.
+
 ## v1.6.7.3 — GoodNotes Document Library, Infinite Canvas & Upgraded Focus HUD (2026-12-07)
 - **GoodNotes-Style Document Library (`RoomsScreen.kt`, `NotesStorage.kt`, `RoomsViewModel.kt`)**: Replaced the flat Notes entry with a tactile 3-level **Document Shelf** (`AnimatedContent` fade + scale spring transitions): Subject Folders (`Physics`, `Chemistry`, `Maths`, `Informatics Practices`, `+ New Folder`) with notebook counts and timestamps → Chapter Notebooks with cover spines, `+ New Notebook` creator modal (`A4 Portrait`, `16:9 Lecture`, `Compact Flashcard`, `Infinite Canvas Board`, paper template, Smart Ink toggle) → **Notebook Settings (`⚙`)** with persistent `SharedPreferences` for Smart Ink Refinement, Stylus Barrel Button mapping, default grid mode, stroke thickness, and Palm Guard.
 - **Infinite Canvas Board & Spatial Viewport Culling (`RoomsScreen.kt`, `WhiteboardModel.kt`)**: Added unbounded pan/zoom (`0.15×` to `5.0×`) for `Infinite Canvas Board` notebooks with `isStrokeVisibleInViewport` bounding-box culling and hidden pagination controls.
