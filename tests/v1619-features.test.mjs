@@ -188,7 +188,7 @@ test('v1.6.1.9 silent startup release-check errors stay quiet unless manual', ()
 
   // Every failure branch must be gated by manualUpdateRequested and must never open the update banner.
   assert.match(releaseCheckedFn, /if \(!data \|\| typeof data !== 'object'\) \{\s*if \(manualUpdateRequested && window\.showToast\)/);
-  assert.match(releaseCheckedFn, /if \(data\.error\) \{\s*if \(manualUpdateRequested && window\.showToast\)/);
+  assert.match(releaseCheckedFn, /if \(data\.error\) \{[\s\S]*if \(manualUpdateRequested && window\.showToast\)/);
   assert.match(releaseCheckedFn, /if \(!version \|\| !apkUrl\) \{\s*if \(manualUpdateRequested && window\.showToast\)/);
 
   const errorBlock = releaseCheckedFn.slice(
@@ -208,14 +208,14 @@ test('v1.6.1.9 silent startup release-check errors stay quiet unless manual', ()
 
 test('v1.6.1.9 release alignment across web, Android and changelog', () => {
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(html, /id="app-version-marker">v1\.6\.6\.5</);
-  assert.match(html, /id="about-version-text">v1\.6\.6\.5 \(APK #202\)</);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.0 \(APK #203\)</);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.5';/);
-  assert.match(mainActivity, /"1\.6\.6\.5"/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.0';/);
+  assert.match(mainActivity, /"1\.6\.7\.0"/);
   assert.match(mainActivity, /\\"versionCode\\":200/);
-  assert.match(buildGradle, /versionCode 202/);
-  assert.match(buildGradle, /versionName "1\.6\.6\.5"/);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.6\.5/m);
+  assert.match(buildGradle, /versionCode 203/);
+  assert.match(buildGradle, /versionName "1\.6\.7\.0"/);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.7\.0/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

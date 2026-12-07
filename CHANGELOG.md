@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.6.7.0 — Flagship Gesture, Ink, Co-Presence & Rate-Limit-Free Updater (2026-12-07)
+
+- **Zero-Rate-Limit GitHub Updater Fallback (`StreamingApkUpdater.java`, `MainActivity.java`, `src/js/app.js`)**: Automatically falls back to `https://github.com/Omkar5144S/locked-in-study/releases/latest` redirect `Location` / `releases/tag/v...` parsing and `releases/latest/download/locked-in-<version>.apk` whenever `api.github.com` returns `HTTP 403` or `429` on shared mobile carrier IPs.
+- **GoodNotes-Style Precision Zoom Window (`ProNotebookStudio` in `RoomsScreen.kt`, `WhiteboardModel.kt`)**: Added a toggleable `2.5x` Zoom Window docked along the bottom of `ProNotebookStudio`, linked to a draggable, 4-corner-resizable normalized source viewfinder box with clean gesture ownership, `"Next Line"` button, and opt-in `"Auto-Next"` stroke-end advance.
+- **Freehand Lasso Selection & Single-Step Group Transform (`WhiteboardModel.kt`, `RoomsScreen.kt`, `RoomsViewModel.kt`)**: Added `WhiteboardTool.LASSO` using bounding-box pre-filtering, ray-casting `pointInPolygon`, and `segmentsIntersect` so circling freehand strokes, text, formulas, or plots selects them as a unified group with 4-corner scale handles, center move, contextual recolor swatch bar, and single-step atomic undo/redo.
+- **Flagship 120Hz Motion, Velocity-Tapered Ink & Theme Token Propagation (`FocusHomeScreen.kt`, `RoomsScreen.kt`, `WhiteboardModel.kt`)**: Added tabular (`tnum`) vertical rolling timer digits (`RollingTimerDigits`), bounded 32-particle `MilestoneStreakParticles` burst respecting reduced motion, velocity-tapered pen ink (`computeVelocityTaperedWidth` + `smoothPointWidths`), and `LocalLockedInPalette` theme propagation across `ProNotebookStudio` for E-Ink Paper, Nordic Slate, and Amber Terminal.
+- **Zero-Distraction Live Study Hall Presence Pills & Silent Cheers (`RoomsScreen.kt`, `RoomsViewModel.kt`)**: Extended `peerActivity` pills to show validated intent + elapsed minutes (`"Solving Rotational Motion • 42m"`) over WebRTC DataChannel with 45s deduped heartbeats and automatic leave/off cleanup, plus 3 rate-limited 1-tap silent cheer buttons (`🔥`, `⚡`, `🎯`) with float-up overlay and zero Firestore writes.
+- Bumped web, Android, and updater release identity to `1.6.7.0` / `versionCode 203`.
+
 ## v1.6.6.5 — Tactical Core & JEE Workflow Engine (2026-12-07)
 
 - **Permanent `.agents/` Rules & Skills Pack**: Added `.agents/rules/complete-and-verify.md` (`trigger: always_on`), `.agents/skills/jee-product-architect/SKILL.md`, and `.agents/skills/release-builder/SKILL.md`, all referenced in `AGENTS.md`.

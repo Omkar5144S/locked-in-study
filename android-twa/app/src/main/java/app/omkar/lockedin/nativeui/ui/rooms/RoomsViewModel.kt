@@ -28,6 +28,16 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
+data class PeerActivityEntry(
+    val intent: String,
+    val startedAtMs: Long
+)
+
+data class SilentCheerPulse(
+    val emoji: String,
+    val createdAtMs: Long = System.currentTimeMillis()
+)
+
 data class RoomsUiState(
     val rooms: List<StudyRoom> = emptyList(),
     val isLoadingDirectory: Boolean = false,
@@ -60,6 +70,8 @@ data class RoomsUiState(
     val batterySaver: Boolean = false,
     val shareLiveActivity: Boolean = false,
     val peerActivities: Map<String, String> = emptyMap(),
+    val peerActivityDetails: Map<String, PeerActivityEntry> = emptyMap(),
+    val activeCheers: Map<String, SilentCheerPulse> = emptyMap(),
     val laserPulses: List<LaserPointerPulse> = emptyList(),
     val folders: List<String> = NotesStorage.DEFAULT_FOLDERS,
     val selectedFolder: String = "Physics",
@@ -72,6 +84,13 @@ data class RoomsUiState(
         get() = formatRoomSeconds(roomRemainingSeconds)
 
     companion object {
+        fun formatPresencePill(intent: String, startedAtMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+            val clean = intent.trim().take(42)
+            if (clean.isBlank()) return ""
+            val elapsedMin = ((nowMs - startedAtMs).coerceAtLeast(0L) / 60_000L)
+            return "$clean • ${elapsedMin}m"
+        }
+
         fun formatRoomSeconds(seconds: Int): String {
             val s = seconds.coerceAtLeast(0)
             val h = s / 3600
@@ -93,7 +112,16 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_PERSONAL_STROKES = "personal_strokes_json"
         private const val DIRECTORY_CACHE_TTL_MS = 45_000L
         private const val WHITEBOARD_DEBOUNCE_MS = 1800L
+        private const val ACTIVITY_HEARTBEAT_MS = 45_000L
+        private const val CHEER_COOLDOWN_MS = 3_000L
     }
+
+    private val personalUndoSnapshots = ArrayDeque<List<SharedStroke>>()
+    private val personalRedoSnapshots = ArrayDeque<List<SharedStroke>>()
+    private var lastBroadcastActivityTitle: String = ""
+    private var lastBroadcastActivityMs: Long = 0L
+    private var lastBroadcastStartedAtMs: Long = 0L
+    private val lastCheerSentMsByPeer = mutableMapOf<String, Long>()
 
     private val prefs = application.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
     private val wbPrefs = application.getSharedPreferences(WB_PREFS, Context.MODE_PRIVATE)
@@ -168,14 +196,30 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(roomTimerRunning = running, roomRemainingSeconds = remaining) }
             }
             message.startsWith("activity|") -> {
-                val title = message.removePrefix("activity|").trim()
+                val payload = message.removePrefix("activity|")
+                val parts = payload.split('|')
+                val title = parts.getOrNull(0)?.trim().orEmpty()
+                val startedAtMs = parts.getOrNull(1)?.toLongOrNull() ?: System.currentTimeMillis()
                 _uiState.update { state ->
                     val next = if (title.isBlank()) {
                         state.peerActivities - remoteUid
                     } else {
                         state.peerActivities + (remoteUid to title.take(64))
                     }
-                    state.copy(peerActivities = next)
+                    val nextDetails = if (title.isBlank()) {
+                        state.peerActivityDetails - remoteUid
+                    } else {
+                        state.peerActivityDetails + (remoteUid to PeerActivityEntry(title.take(48), startedAtMs))
+                    }
+                    state.copy(peerActivities = next, peerActivityDetails = nextDetails)
+                }
+            }
+            message.startsWith("cheer|") -> {
+                val parts = message.split('|')
+                val targetPeerId = parts.getOrNull(1)?.trim().orEmpty()
+                val emoji = parts.getOrNull(2)?.trim().orEmpty()
+                if (targetPeerId.isNotBlank() && emoji in setOf("🔥", "⚡", "🎯")) {
+                    triggerCheerPulse(targetPeerId, emoji)
                 }
             }
         }
@@ -570,13 +614,18 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     val nextRoom = remoteRoom ?: latest.activeRoom
                     val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom!!)
                     val nextErr = if (nextOffline) formatSyncError(repository.lastSyncError) else null
-                    if (latest.activeRoom == nextRoom &&
+        val activePeerIds = nextRoster.map { it.peerId }.toSet()
+        val prunedActivities = latest.peerActivities.filterKeys { it in activePeerIds }
+        val prunedDetails = latest.peerActivityDetails.filterKeys { it in activePeerIds }
+        if (latest.activeRoom == nextRoom &&
                         latest.participants == nextRoster &&
                         latest.messages == mergedMessages &&
                         latest.roomTimerRunning == nextRunning &&
                         latest.isOfflineMode == nextOffline &&
                         latest.syncErrorReason == nextErr &&
-                        latest.statusBanner == nextBanner
+                        latest.statusBanner == nextBanner &&
+                        latest.peerActivities == prunedActivities &&
+                        latest.peerActivityDetails == prunedDetails
                     ) {
                         latest
                     } else {
@@ -588,7 +637,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                             roomTimerRunning = nextRunning,
                             isOfflineMode = nextOffline,
                             syncErrorReason = nextErr,
-                            statusBanner = nextBanner
+                            statusBanner = nextBanner,
+                            peerActivities = prunedActivities,
+                            peerActivityDetails = prunedDetails
                         )
                     }
                 }
@@ -688,11 +739,20 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun commitWhiteboardStroke(points: List<NormalizedPoint>) {
+        commitWhiteboardStrokeWithWidths(points, emptyList())
+    }
+
+    fun commitWhiteboardStrokeWithWidths(
+        points: List<NormalizedPoint>,
+        pointWidths: List<Float> = emptyList()
+    ) {
         if (points.isEmpty()) return
         val wb = _whiteboardState.value
-        if (wb.tool == WhiteboardTool.LASER) {
-            val pt = points.last()
-            emitLaserPointer(pt.x, pt.y)
+        if (wb.tool == WhiteboardTool.LASER || wb.tool == WhiteboardTool.LASSO) {
+            if (wb.tool == WhiteboardTool.LASER) {
+                val pt = points.last()
+                emitLaserPointer(pt.x, pt.y)
+            }
             return
         }
         val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
@@ -723,7 +783,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             epoch = wb.clearEpoch,
             shape = shape,
             isDashed = wb.tool == WhiteboardTool.DASHED_LINE,
-            alpha = if (isHighlighter) 0.35f else 1f
+            alpha = if (isHighlighter) 0.35f else 1f,
+            pointWidths = if (shape == "freehand" && !isEraser && !isHighlighter) pointWidths else emptyList()
         )
         applyCommittedStroke(stroke)
     }
@@ -825,9 +886,18 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun pushPersonalUndoSnapshot(strokes: List<SharedStroke>) {
+        if (personalUndoSnapshots.size >= 40) personalUndoSnapshots.removeFirst()
+        personalUndoSnapshots.addLast(strokes)
+        personalRedoSnapshots.clear()
+    }
+
     private fun applyCommittedStroke(stroke: SharedStroke) {
         val wb = _whiteboardState.value
         val modeAtCommit = wb.mode
+        if (modeAtCommit == WhiteboardMode.PERSONAL) {
+            pushPersonalUndoSnapshot(wb.personalStrokes)
+        }
         _whiteboardState.update { WhiteboardModel.addStroke(it, stroke, modeAtCommit) }
         if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
             syncActiveDeckFromPersonalBoard()
@@ -848,12 +918,36 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     fun updateWhiteboardStroke(updated: SharedStroke) {
         val wb = _whiteboardState.value
         val modeAtUpdate = wb.mode
+        if (modeAtUpdate == WhiteboardMode.PERSONAL) {
+            pushPersonalUndoSnapshot(wb.personalStrokes)
+        }
         _whiteboardState.update { WhiteboardModel.updateStrokeInState(it, updated, modeAtUpdate) }
         if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
             syncActiveDeckFromPersonalBoard()
         }
         if (modeAtUpdate == WhiteboardMode.PERSONAL) {
             persistPersonalWhiteboard()
+        }
+    }
+
+    /**
+     * Commits a lasso group move, scale, or recolor as a single atomic undo/redo transaction.
+     */
+    fun updateWhiteboardStrokeGroup(updatedGroup: List<SharedStroke>) {
+        if (updatedGroup.isEmpty()) return
+        val wb = _whiteboardState.value
+        val modeAtUpdate = wb.mode
+        if (modeAtUpdate == WhiteboardMode.PERSONAL) {
+            pushPersonalUndoSnapshot(wb.personalStrokes)
+            val nextStrokes = WhiteboardModel.replaceStrokesById(wb.personalStrokes, updatedGroup)
+            _whiteboardState.update { it.copy(personalStrokes = nextStrokes, personalRedoStack = emptyList()) }
+            if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+        } else {
+            val nextStrokes = WhiteboardModel.replaceStrokesById(wb.sharedStrokes, updatedGroup)
+            _whiteboardState.update { it.copy(sharedStrokes = nextStrokes) }
         }
     }
 
@@ -876,6 +970,17 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun undoWhiteboardStroke() {
         val wb = _whiteboardState.value
+        if (wb.mode == WhiteboardMode.PERSONAL && personalUndoSnapshots.isNotEmpty()) {
+            val prevSnapshot = personalUndoSnapshots.removeLast()
+            if (personalRedoSnapshots.size >= 40) personalRedoSnapshots.removeFirst()
+            personalRedoSnapshots.addLast(wb.personalStrokes)
+            _whiteboardState.update { it.copy(personalStrokes = prevSnapshot) }
+            if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+            return
+        }
         val uid = if (wb.mode == WhiteboardMode.SHARED) {
             PresenceAuth.getUid(getApplication()).ifBlank { null }
         } else null
@@ -899,6 +1004,17 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun redoWhiteboardStroke() {
         val wb = _whiteboardState.value
+        if (wb.mode == WhiteboardMode.PERSONAL && personalRedoSnapshots.isNotEmpty()) {
+            val nextSnapshot = personalRedoSnapshots.removeLast()
+            if (personalUndoSnapshots.size >= 40) personalUndoSnapshots.removeFirst()
+            personalUndoSnapshots.addLast(wb.personalStrokes)
+            _whiteboardState.update { it.copy(personalStrokes = nextSnapshot) }
+            if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+            return
+        }
         val (nextState, restored) = WhiteboardModel.redoLast(wb, wb.mode)
         if (restored == null) return
         _whiteboardState.value = nextState
@@ -1094,15 +1210,65 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setShareLiveActivity(enabled: Boolean, currentTitle: String = "") {
         _uiState.update { it.copy(shareLiveActivity = enabled) }
-        if (_uiState.value.activeRoom != null) {
-            val payload = if (enabled && currentTitle.isNotBlank()) "activity|$currentTitle" else "activity|"
-            webRtcClient.sendDataChannelMessage(payload)
+        val now = System.currentTimeMillis()
+        if (!enabled) {
+            lastBroadcastActivityTitle = ""
+            lastBroadcastActivityMs = 0L
+            lastBroadcastStartedAtMs = 0L
+            if (_uiState.value.activeRoom != null) {
+                webRtcClient.sendDataChannelMessage("activity|")
+            }
+            return
+        }
+        if (currentTitle.isNotBlank()) {
+            lastBroadcastStartedAtMs = now
+            lastBroadcastActivityTitle = currentTitle.trim().take(48)
+            lastBroadcastActivityMs = now
+            if (_uiState.value.activeRoom != null) {
+                webRtcClient.sendDataChannelMessage("activity|$lastBroadcastActivityTitle|$lastBroadcastStartedAtMs")
+            }
         }
     }
 
     fun broadcastLiveStudyActivity(title: String) {
         if (!_uiState.value.shareLiveActivity || _uiState.value.activeRoom == null) return
-        webRtcClient.sendDataChannelMessage("activity|${title.trim().take(64)}")
+        val clean = title.trim().take(48)
+        if (clean.isBlank()) return
+        val now = System.currentTimeMillis()
+        val changed = clean != lastBroadcastActivityTitle
+        if (!changed && (now - lastBroadcastActivityMs) < ACTIVITY_HEARTBEAT_MS) return
+        if (changed || lastBroadcastStartedAtMs == 0L) {
+            lastBroadcastStartedAtMs = now
+        }
+        lastBroadcastActivityTitle = clean
+        lastBroadcastActivityMs = now
+        webRtcClient.sendDataChannelMessage("activity|$clean|$lastBroadcastStartedAtMs")
+    }
+
+    fun sendSilentCheer(targetPeerId: String, emoji: String) {
+        if (targetPeerId.isBlank() || emoji !in setOf("🔥", "⚡", "🎯")) return
+        if (_uiState.value.activeRoom == null) return
+        val now = System.currentTimeMillis()
+        val lastSent = lastCheerSentMsByPeer[targetPeerId] ?: 0L
+        if (now - lastSent < CHEER_COOLDOWN_MS) return
+        lastCheerSentMsByPeer[targetPeerId] = now
+        webRtcClient.sendDataChannelMessage("cheer|$targetPeerId|$emoji")
+        triggerCheerPulse(targetPeerId, emoji)
+    }
+
+    private fun triggerCheerPulse(targetPeerId: String, emoji: String) {
+        val pulse = SilentCheerPulse(emoji = emoji, createdAtMs = System.currentTimeMillis())
+        _uiState.update { it.copy(activeCheers = it.activeCheers + (targetPeerId to pulse)) }
+        viewModelScope.launch {
+            delay(1800L)
+            val now = System.currentTimeMillis()
+            _uiState.update { state ->
+                val cur = state.activeCheers[targetPeerId]
+                if (cur != null && now - cur.createdAtMs >= 1750L) {
+                    state.copy(activeCheers = state.activeCheers - targetPeerId)
+                } else state
+            }
+        }
     }
 
     private fun persistPersonalWhiteboard() {
@@ -1329,7 +1495,10 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 participants = emptyList(),
                 messages = emptyList(),
                 roomTimerRunning = false,
-                statusBanner = null
+                statusBanner = null,
+                peerActivities = emptyMap(),
+                peerActivityDetails = emptyMap(),
+                activeCheers = emptyMap()
             )
         }
         viewModelScope.launch {

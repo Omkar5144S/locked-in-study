@@ -100,16 +100,16 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.6.5');
-  assert.equal(pkgLock.version, '1.6.6.5');
-  assert.match(gradle, /versionCode 202/);
-  assert.match(gradle, /versionName "1\.6\.6\.5"/);
-  assert.match(mainAct, /"1\.6\.6\.5"/);
+  assert.equal(pkg.version, '1.6.7.0');
+  assert.equal(pkgLock.version, '1.6.7.0');
+  assert.match(gradle, /versionCode 203/);
+  assert.match(gradle, /versionName "1\.6\.7\.0"/);
+  assert.match(mainAct, /"1\.6\.7\.0"/);
   assert.match(mainAct, /\\"versionCode\\":200/);
-  assert.match(updater, /"1\.6\.6\.5"/);
-  assert.match(html, /v1\.6\.6\.5/);
-  assert.match(html, /APK #202/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.5';/);
+  assert.match(updater, /"1\.6\.7\.0"/);
+  assert.match(html, /v1\.6\.7\.0/);
+  assert.match(html, /APK #203/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.0';/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must start with # Changelog on line 1');
-  assert.match(changelog, /## v1\.6\.6\.5/);
+  assert.match(changelog, /## v1\.6\.7\.0/);
 });

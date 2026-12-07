@@ -62,11 +62,61 @@ window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
 
 // v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
-const APP_VERSION = '1.6.6.5';
-const APP_VERSION_CODE = 200;
+const APP_VERSION = '1.6.7.0';
+const APP_VERSION_CODE = 203;
+const GITHUB_RELEASES_API_URL = 'https://api.github.com/repos/Omkar5144S/locked-in-study/releases/latest';
+const GITHUB_RELEASES_WEB_URL = 'https://github.com/Omkar5144S/locked-in-study/releases/latest';
+const GITHUB_RELEASES_DOWNLOAD_BASE = 'https://github.com/Omkar5144S/locked-in-study/releases/latest/download/';
 const UPDATE_SESSION_KEY = 'lockedin_update_checked_session';
 let pendingUpdateInfo = null;
 let manualUpdateRequested = false;
+
+function parseReleaseTagFromWebUrl(urlOrHtml) {
+  const match = String(urlOrHtml || '').match(/\/releases\/tag\/(v?[0-9]+(?:\.[0-9]+)+)/i);
+  if (!match) return null;
+  const rawTag = match[1];
+  const tag = /^[vV]/.test(rawTag) ? rawTag : `v${rawTag}`;
+  const version = tag.replace(/^[vV]/, '');
+  return {
+    tag_name: tag,
+    version,
+    apkUrl: `${GITHUB_RELEASES_DOWNLOAD_BASE}locked-in-${version}.apk`,
+    body: 'Latest GitHub Release (rate-limit-free mirror)'
+  };
+}
+
+async function fetchLatestReleaseWithFallback(fetchImpl = globalThis.fetch) {
+  if (typeof fetchImpl !== 'function') return null;
+  const apiRes = await fetchImpl(GITHUB_RELEASES_API_URL, {
+    headers: { Accept: 'application/vnd.github+json' }
+  });
+  if (apiRes && apiRes.ok) {
+    const json = await apiRes.json();
+    const tag = String(json?.tag_name || '').trim();
+    const version = tag.replace(/^[vV]/, '');
+    const assets = Array.isArray(json?.assets) ? json.assets : [];
+    const apkAsset = assets.find((a) => String(a?.name || '').toLowerCase().endsWith('.apk'));
+    return {
+      tag_name: tag,
+      version,
+      apkUrl: String(apkAsset?.browser_download_url || `${GITHUB_RELEASES_DOWNLOAD_BASE}locked-in-${version}.apk`),
+      body: String(json?.body || '').trim(),
+      fallback: false
+    };
+  }
+  if (apiRes && (apiRes.status === 403 || apiRes.status === 429)) {
+    const webRes = await fetchImpl(GITHUB_RELEASES_WEB_URL, { redirect: 'follow' });
+    const locationHeader = webRes?.headers?.get?.('location') || '';
+    const fromLocation = parseReleaseTagFromWebUrl(locationHeader) || parseReleaseTagFromWebUrl(webRes?.url || '');
+    if (fromLocation) return { ...fromLocation, fallback: true };
+    if (webRes && typeof webRes.text === 'function') {
+      const html = await webRes.text();
+      const fromHtml = parseReleaseTagFromWebUrl(html);
+      if (fromHtml) return { ...fromHtml, fallback: true };
+    }
+  }
+  throw new Error(`GitHub release check failed (HTTP ${apiRes?.status || 'network'})`);
+}
 
 function getNativeUpdateBridge() {
   if (typeof window === 'undefined') return null;
@@ -155,8 +205,27 @@ window.onNativeReleaseChecked = function onNativeReleaseChecked(payload) {
     return;
   }
   if (data.error) {
+    const errText = String(data.error);
+    if (/\b(403|429)\b/.test(errText) && typeof fetch === 'function') {
+      const wasManual = manualUpdateRequested;
+      manualUpdateRequested = false;
+      fetchLatestReleaseWithFallback(fetch)
+        .then((rel) => {
+          if (!rel || !rel.version || !isNewerVersion(rel.version, APP_VERSION)) {
+            if (wasManual && window.showToast) {
+              window.showToast(`You're on the latest version (v${APP_VERSION}).`, 3000);
+            }
+            return;
+          }
+          showUpdateBanner(rel.version, rel.body, rel.apkUrl);
+        })
+        .catch(() => {
+          if (wasManual && window.showToast) window.showToast(`⚠️ ${errText}`, 4200);
+        });
+      return;
+    }
     if (manualUpdateRequested && window.showToast) {
-      window.showToast(`⚠️ ${String(data.error)}`, 4200);
+      window.showToast(`⚠️ ${errText}`, 4200);
     }
     manualUpdateRequested = false;
     return;

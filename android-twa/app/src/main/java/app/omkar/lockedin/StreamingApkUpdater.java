@@ -18,6 +18,8 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -31,6 +33,12 @@ public final class StreamingApkUpdater {
             "https://api.github.com/repos/Omkar5144S/locked-in-study/releases/latest";
     public static final String RELEASES_LIST_URL =
             "https://api.github.com/repos/Omkar5144S/locked-in-study/releases?per_page=5";
+    public static final String RELEASES_WEB_LATEST_URL =
+            "https://github.com/Omkar5144S/locked-in-study/releases/latest";
+    public static final String RELEASES_DOWNLOAD_BASE =
+            "https://github.com/Omkar5144S/locked-in-study/releases/latest/download/";
+    private static final Pattern RELEASE_TAG_PATTERN =
+            Pattern.compile("/releases/tag/(v?[0-9]+(?:\\.[0-9]+)+)", Pattern.CASE_INSENSITIVE);
 
     public static final class ReleaseInfo {
         public final String tagName;
@@ -66,9 +74,9 @@ public final class StreamingApkUpdater {
     public static String getInstalledVersionName(Context context) {
         try {
             PackageInfo pi = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "1.6.6.5";
+            return pi.versionName != null ? pi.versionName : "1.6.7.0";
         } catch (Exception e) {
-            return "1.6.6.5";
+            return "1.6.7.0";
         }
     }
 
@@ -109,6 +117,11 @@ public final class StreamingApkUpdater {
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
 
                 int code = conn.getResponseCode();
+                if (code == 403 || code == 429) {
+                    ReleaseInfo fallback = resolveLatestReleaseViaWebRedirect(getInstalledVersionName(appCtx));
+                    callback.onResult(fallback);
+                    return;
+                }
                 if (code != 200) {
                     throw new IOException("GitHub API returned HTTP " + code);
                 }
@@ -165,6 +178,70 @@ public final class StreamingApkUpdater {
                 if (conn != null) conn.disconnect();
             }
         });
+    }
+
+    /**
+     * Parses a GitHub web redirect Location or release page URL containing /releases/tag/v...
+     * into a rate-limit-free ReleaseInfo pointing to releases/latest/download/locked-in-&lt;version&gt;.apk.
+     */
+    public static ReleaseInfo parseRedirectLocationToReleaseInfo(String locationOrBody, String installedVersion) {
+        if (locationOrBody == null || locationOrBody.isEmpty()) return null;
+        Matcher m = RELEASE_TAG_PATTERN.matcher(locationOrBody);
+        if (!m.find()) return null;
+        String rawTag = m.group(1);
+        if (rawTag == null || rawTag.isEmpty()) return null;
+        String tag = rawTag.startsWith("v") || rawTag.startsWith("V") ? rawTag : ("v" + rawTag);
+        String version = tag.replaceFirst("^[vV]", "");
+        String apkUrl = RELEASES_DOWNLOAD_BASE + "locked-in-" + version + ".apk";
+        return new ReleaseInfo(
+                tag,
+                version,
+                "Latest GitHub Release (rate-limit-free mirror)",
+                apkUrl,
+                installedVersion != null ? installedVersion : "1.6.7.0"
+        );
+    }
+
+    /**
+     * Zero-rate-limit fallback when api.github.com returns HTTP 403 or 429 on shared carrier IPs.
+     * Resolves https://github.com/Omkar5144S/locked-in-study/releases/latest via HTTP redirect Location header
+     * or HTML release tag link without consuming REST API quota.
+     */
+    public static ReleaseInfo resolveLatestReleaseViaWebRedirect(String installedVersion) throws IOException {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(RELEASES_WEB_LATEST_URL);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setRequestProperty("User-Agent", "LOCKED-IN-Android");
+            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String location = conn.getHeaderField("Location");
+                ReleaseInfo parsed = parseRedirectLocationToReleaseInfo(location, installedVersion);
+                if (parsed != null) return parsed;
+            }
+            if (code == 200) {
+                ReleaseInfo fromFinalUrl = parseRedirectLocationToReleaseInfo(conn.getURL().toString(), installedVersion);
+                if (fromFinalUrl != null) return fromFinalUrl;
+                StringBuilder html = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null && html.length() < 65536) {
+                        html.append(line);
+                    }
+                }
+                ReleaseInfo fromHtml = parseRedirectLocationToReleaseInfo(html.toString(), installedVersion);
+                if (fromHtml != null) return fromHtml;
+            }
+            throw new IOException("GitHub web release redirect returned HTTP " + code);
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     public static void downloadAndInstall(

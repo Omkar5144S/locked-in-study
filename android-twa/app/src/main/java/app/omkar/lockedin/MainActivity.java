@@ -484,7 +484,7 @@ public class MainActivity extends Activity {
             state.put("isNativeShell", true);
             state.put("packageName", getPackageName());
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.6.5");
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.7.0");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? pi.getLongVersionCode()
                     : pi.versionCode;
@@ -573,9 +573,9 @@ public class MainActivity extends Activity {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             return pi.versionName != null && !pi.versionName.trim().isEmpty()
                     ? pi.versionName.trim()
-                    : "1.6.6.5";
+                    : "1.6.7.0";
         } catch (Exception e) {
-            return "1.6.6.5";
+            return "1.6.7.0";
         }
     }
 
@@ -767,6 +767,24 @@ public class MainActivity extends Activity {
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
 
                 int code = conn.getResponseCode();
+                if (code == 403 || code == 429) {
+                    StreamingApkUpdater.ReleaseInfo fallback =
+                            StreamingApkUpdater.resolveLatestReleaseViaWebRedirect(getAppVersionName());
+                    latestReleaseTag = fallback.tagName;
+                    latestReleaseVersion = fallback.version;
+                    latestReleaseApkUrl = fallback.apkUrl;
+                    latestReleaseNotes = fallback.notes;
+
+                    JSONObject out = new JSONObject();
+                    out.put("tag_name", fallback.tagName);
+                    out.put("version", fallback.version);
+                    out.put("body", fallback.notes);
+                    out.put("apkUrl", fallback.apkUrl);
+                    out.put("apk_url", fallback.apkUrl);
+                    out.put("installedVersion", fallback.installedVersion);
+                    dispatchReleaseChecked(out.toString());
+                    return;
+                }
                 if (code != 200) {
                     throw new IOException("GitHub API returned HTTP " + code);
                 }
@@ -853,7 +871,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.6.5");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.7.0");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;

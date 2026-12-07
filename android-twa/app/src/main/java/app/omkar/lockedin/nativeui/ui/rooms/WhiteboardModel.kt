@@ -20,7 +20,8 @@ data class SharedStroke(
     val isDashed: Boolean = false,
     val alpha: Float = 1f,
     val text: String = "",
-    val imageUri: String = ""
+    val imageUri: String = "",
+    val pointWidths: List<Float> = emptyList()
 ) {
     init { require(id.isNotBlank() && thickness > 0f) }
 }
@@ -39,7 +40,7 @@ enum class WhiteboardMode(val label: String) {
 }
 
 enum class WhiteboardTool {
-    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TEXT, PHOTO, CLOZE, LASER, ERASER
+    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TEXT, PHOTO, CLOZE, LASSO, LASER, ERASER
 }
 
 enum class WhiteboardGridMode(val label: String) {
@@ -95,12 +96,10 @@ object WhiteboardModel {
         isDashed: Boolean = false,
         alpha: Float = 1f,
         text: String = "",
-        imageUri: String = ""
-    ) = SharedStroke(
-        id = UUID.randomUUID().toString(),
-        colorArgb = colorArgb,
-        thickness = thickness.coerceAtLeast(0.5f),
-        points = when (shape) {
+        imageUri: String = "",
+        pointWidths: List<Float> = emptyList()
+    ): SharedStroke {
+        val finalPoints = when (shape) {
             "line", "dashed_line", "arrow", "rectangle", "circle", "plot", "cloze" -> {
                 listOfNotNull(points.firstOrNull(), points.lastOrNull()).distinct().let {
                     if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
@@ -108,17 +107,29 @@ object WhiteboardModel {
             }
             "text", "photo", "mindmap_hub", "mindmap_branch" -> listOfNotNull(points.firstOrNull())
             else -> smoothStrokeBezier(decimatePoints(points))
-        },
-        isEraser = isEraser,
-        authorUid = authorUid,
-        epoch = epoch,
-        createdAtMs = System.currentTimeMillis(),
-        shape = shape,
-        isDashed = isDashed,
-        alpha = alpha.coerceIn(0.1f, 1f),
-        text = text,
-        imageUri = imageUri
-    )
+        }
+        val finalWidths = if (shape == "freehand" && !isEraser && pointWidths.isNotEmpty()) {
+            resamplePointWidths(smoothPointWidths(pointWidths), finalPoints.size)
+        } else {
+            emptyList()
+        }
+        return SharedStroke(
+            id = UUID.randomUUID().toString(),
+            colorArgb = colorArgb,
+            thickness = thickness.coerceAtLeast(0.5f),
+            points = finalPoints,
+            isEraser = isEraser,
+            authorUid = authorUid,
+            epoch = epoch,
+            createdAtMs = System.currentTimeMillis(),
+            shape = shape,
+            isDashed = isDashed,
+            alpha = alpha.coerceIn(0.1f, 1f),
+            text = text,
+            imageUri = imageUri,
+            pointWidths = finalWidths
+        )
+    }
 
     /** Quadratic Bezier midpoint smoothing for crisp, jitter-free hand-drawn strokes. */
     fun smoothStrokeBezier(points: List<NormalizedPoint>): List<NormalizedPoint> {
@@ -560,5 +571,327 @@ object WhiteboardModel {
         WhiteboardMode.SHARED -> state.copy(
             sharedStrokes = state.sharedStrokes.map { if (it.id == updated.id) updated else it }
         )
+    }
+
+    // ---- Velocity-Tapered Ink ----
+
+    fun computeVelocityTaperedWidth(
+        baseThickness: Float,
+        screenDistancePx: Float,
+        deltaTimeMs: Long
+    ): Float {
+        val safeBase = baseThickness.coerceAtLeast(0.5f)
+        val dt = deltaTimeMs.coerceAtLeast(1L).toFloat()
+        val velocityPxPerMs = (screenDistancePx.coerceAtLeast(0f) / dt).coerceIn(0f, 5f)
+        // Slower strokes -> slightly fuller ink (1.28x); fast flicks -> tapered tip (0.48x)
+        val t = ((velocityPxPerMs - 0.25f) / 2.25f).coerceIn(0f, 1f)
+        val factor = 1.28f - t * (1.28f - 0.48f)
+        return (safeBase * factor).coerceIn(safeBase * 0.45f, safeBase * 1.35f)
+    }
+
+    fun smoothPointWidths(rawWidths: List<Float>): List<Float> {
+        if (rawWidths.size <= 2) return rawWidths
+        return rawWidths.indices.map { i ->
+            val prev = rawWidths[(i - 1).coerceAtLeast(0)]
+            val cur = rawWidths[i]
+            val next = rawWidths[(i + 1).coerceAtMost(rawWidths.lastIndex)]
+            (prev + cur * 2f + next) * 0.25f
+        }
+    }
+
+    private fun resamplePointWidths(widths: List<Float>, targetSize: Int): List<Float> {
+        if (widths.isEmpty() || targetSize <= 0) return emptyList()
+        if (widths.size == targetSize) return widths
+        if (targetSize == 1) return listOf(widths.first())
+        return List(targetSize) { idx ->
+            val pos = idx.toFloat() / (targetSize - 1).toFloat() * (widths.size - 1).toFloat()
+            val lo = pos.toInt().coerceIn(0, widths.lastIndex)
+            val hi = (lo + 1).coerceIn(0, widths.lastIndex)
+            val frac = pos - lo
+            widths[lo] * (1f - frac) + widths[hi] * frac
+        }
+    }
+
+    // ---- GoodNotes-Style Precision Zoom Window ----
+
+    data class ZoomViewfinder(
+        val left: Float = 0.08f,
+        val top: Float = 0.25f,
+        val width: Float = 0.36f,
+        val height: Float = 0.16f
+    ) {
+        val right: Float get() = (left + width).coerceIn(0f, 1f)
+        val bottom: Float get() = (top + height).coerceIn(0f, 1f)
+        fun toBounds(): NormalizedBounds = NormalizedBounds(left, top, right, bottom)
+    }
+
+    fun clampZoomViewfinder(
+        vf: ZoomViewfinder,
+        minW: Float = 0.14f,
+        maxW: Float = 0.72f,
+        minH: Float = 0.08f,
+        maxH: Float = 0.45f
+    ): ZoomViewfinder {
+        val w = vf.width.coerceIn(minW, maxW)
+        val h = vf.height.coerceIn(minH, maxH)
+        val l = vf.left.coerceIn(0f, (1f - w).coerceAtLeast(0f))
+        val t = vf.top.coerceIn(0f, (1f - h).coerceAtLeast(0f))
+        return ZoomViewfinder(left = l, top = t, width = w, height = h)
+    }
+
+    fun mapZoomDockToNormalizedCanvas(
+        dockX: Float,
+        dockY: Float,
+        dockWidth: Float,
+        dockHeight: Float,
+        viewfinder: ZoomViewfinder
+    ): NormalizedPoint {
+        val safeW = dockWidth.coerceAtLeast(1f)
+        val safeH = dockHeight.coerceAtLeast(1f)
+        val u = (dockX / safeW).coerceIn(0f, 1f)
+        val v = (dockY / safeH).coerceIn(0f, 1f)
+        return NormalizedPoint(
+            x = (viewfinder.left + u * viewfinder.width).coerceIn(0f, 1f),
+            y = (viewfinder.top + v * viewfinder.height).coerceIn(0f, 1f)
+        )
+    }
+
+    fun transformZoomViewfinderByHandle(
+        vf: ZoomViewfinder,
+        handle: SelectionHandle,
+        deltaX: Float,
+        deltaY: Float
+    ): ZoomViewfinder {
+        val clamped = clampZoomViewfinder(vf)
+        if (handle == SelectionHandle.CENTER) {
+            return clampZoomViewfinder(
+                clamped.copy(
+                    left = (clamped.left + deltaX).coerceIn(0f, (1f - clamped.width).coerceAtLeast(0f)),
+                    top = (clamped.top + deltaY).coerceIn(0f, (1f - clamped.height).coerceAtLeast(0f))
+                )
+            )
+        }
+        val minW = 0.14f
+        val minH = 0.08f
+        val newLeft = when (handle) {
+            SelectionHandle.TOP_LEFT, SelectionHandle.BOTTOM_LEFT ->
+                (clamped.left + deltaX).coerceIn(0f, clamped.right - minW)
+            else -> clamped.left
+        }
+        val newRight = when (handle) {
+            SelectionHandle.TOP_RIGHT, SelectionHandle.BOTTOM_RIGHT ->
+                (clamped.right + deltaX).coerceIn(clamped.left + minW, 1f)
+            else -> clamped.right
+        }
+        val newTop = when (handle) {
+            SelectionHandle.TOP_LEFT, SelectionHandle.TOP_RIGHT ->
+                (clamped.top + deltaY).coerceIn(0f, clamped.bottom - minH)
+            else -> clamped.top
+        }
+        val newBottom = when (handle) {
+            SelectionHandle.BOTTOM_LEFT, SelectionHandle.BOTTOM_RIGHT ->
+                (clamped.bottom + deltaY).coerceIn(clamped.top + minH, 1f)
+            else -> clamped.bottom
+        }
+        return clampZoomViewfinder(
+            ZoomViewfinder(
+                left = newLeft,
+                top = newTop,
+                width = newRight - newLeft,
+                height = newBottom - newTop
+            )
+        )
+    }
+
+    fun advanceZoomViewfinderNextLine(
+        vf: ZoomViewfinder,
+        stepYFraction: Float = 0.85f,
+        marginLeft: Float = 0.08f
+    ): ZoomViewfinder {
+        val clamped = clampZoomViewfinder(vf)
+        val nextLeft = marginLeft.coerceIn(0f, (1f - clamped.width).coerceAtLeast(0f))
+        val nextTop = (clamped.top + clamped.height * stepYFraction).coerceIn(0f, (1f - clamped.height).coerceAtLeast(0f))
+        return clamped.copy(left = nextLeft, top = nextTop)
+    }
+
+    // ---- Freehand Lasso Selection & Single-Step Group Transform ----
+
+    fun pointInPolygon(pt: NormalizedPoint, polygon: List<NormalizedPoint>): Boolean {
+        if (polygon.size < 3) return false
+        var inside = false
+        var j = polygon.lastIndex
+        for (i in polygon.indices) {
+            val pi = polygon[i]
+            val pj = polygon[j]
+            val intersects = ((pi.y > pt.y) != (pj.y > pt.y)) &&
+                (pt.x < (pj.x - pi.x) * (pt.y - pi.y) / ((pj.y - pi.y).let { if (kotlin.math.abs(it) < 1e-7f) 1e-7f else it }) + pi.x)
+            if (intersects) inside = !inside
+            j = i
+        }
+        return inside
+    }
+
+    fun segmentsIntersect(
+        a: NormalizedPoint,
+        b: NormalizedPoint,
+        c: NormalizedPoint,
+        d: NormalizedPoint
+    ): Boolean {
+        fun orient(p: NormalizedPoint, q: NormalizedPoint, r: NormalizedPoint): Float =
+            (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+
+        fun onSegment(p: NormalizedPoint, q: NormalizedPoint, r: NormalizedPoint): Boolean =
+            q.x in minOf(p.x, r.x) - 1e-6f..maxOf(p.x, r.x) + 1e-6f &&
+                q.y in minOf(p.y, r.y) - 1e-6f..maxOf(p.y, r.y) + 1e-6f
+
+        val o1 = orient(a, b, c)
+        val o2 = orient(a, b, d)
+        val o3 = orient(c, d, a)
+        val o4 = orient(c, d, b)
+
+        if (((o1 > 0f && o2 < 0f) || (o1 < 0f && o2 > 0f)) &&
+            ((o3 > 0f && o4 < 0f) || (o3 < 0f && o4 > 0f))) {
+            return true
+        }
+        if (kotlin.math.abs(o1) < 1e-6f && onSegment(a, c, b)) return true
+        if (kotlin.math.abs(o2) < 1e-6f && onSegment(a, d, b)) return true
+        if (kotlin.math.abs(o3) < 1e-6f && onSegment(c, a, d)) return true
+        if (kotlin.math.abs(o4) < 1e-6f && onSegment(c, b, d)) return true
+        return false
+    }
+
+    private fun boundsOverlap(a: NormalizedBounds, b: NormalizedBounds): Boolean =
+        a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top
+
+    fun strokeIntersectsLasso(
+        stroke: SharedStroke,
+        lassoPolygon: List<NormalizedPoint>,
+        lassoBounds: NormalizedBounds
+    ): Boolean {
+        if (lassoPolygon.size < 3 || stroke.points.isEmpty()) return false
+        val sb = strokeBounds(stroke)
+        if (sb != null && !boundsOverlap(sb, lassoBounds)) return false
+
+        if (stroke.points.any { pointInPolygon(it, lassoPolygon) }) return true
+
+        // Check bounds corners inside lasso for box-shaped items (text, plot, cloze, photo)
+        if (sb != null) {
+            val corners = listOf(
+                NormalizedPoint(sb.left, sb.top),
+                NormalizedPoint(sb.right, sb.top),
+                NormalizedPoint(sb.left, sb.bottom),
+                NormalizedPoint(sb.right, sb.bottom)
+            )
+            if (corners.any { pointInPolygon(it, lassoPolygon) }) return true
+        }
+
+        // Segment-polygon intersection check
+        if (stroke.points.size >= 2) {
+            for (i in 0 until stroke.points.lastIndex) {
+                val p0 = stroke.points[i]
+                val p1 = stroke.points[i + 1]
+                var j = lassoPolygon.lastIndex
+                for (k in lassoPolygon.indices) {
+                    if (segmentsIntersect(p0, p1, lassoPolygon[j], lassoPolygon[k])) return true
+                    j = k
+                }
+            }
+        }
+        return false
+    }
+
+    fun selectStrokesByLasso(
+        strokes: List<SharedStroke>,
+        lassoPolygon: List<NormalizedPoint>
+    ): List<SharedStroke> {
+        if (lassoPolygon.size < 3) return emptyList()
+        val lassoBounds = NormalizedBounds(
+            left = lassoPolygon.minOf { it.x },
+            top = lassoPolygon.minOf { it.y },
+            right = lassoPolygon.maxOf { it.x },
+            bottom = lassoPolygon.maxOf { it.y }
+        )
+        return strokes.filter { !it.isEraser && strokeIntersectsLasso(it, lassoPolygon, lassoBounds) }
+    }
+
+    fun unionBounds(strokes: List<SharedStroke>): NormalizedBounds? {
+        val allBounds = strokes.mapNotNull { strokeBounds(it) }
+        if (allBounds.isEmpty()) return null
+        return NormalizedBounds(
+            left = allBounds.minOf { it.left },
+            top = allBounds.minOf { it.top },
+            right = allBounds.maxOf { it.right },
+            bottom = allBounds.maxOf { it.bottom }
+        )
+    }
+
+    fun transformGroupStrokes(
+        strokes: List<SharedStroke>,
+        groupBounds: NormalizedBounds,
+        handle: SelectionHandle,
+        deltaX: Float,
+        deltaY: Float
+    ): List<SharedStroke> {
+        if (strokes.isEmpty()) return strokes
+        if (handle == SelectionHandle.CENTER) {
+            val clampedDx = deltaX.coerceIn(-groupBounds.left, 1f - groupBounds.right)
+            val clampedDy = deltaY.coerceIn(-groupBounds.top, 1f - groupBounds.bottom)
+            return strokes.map { s ->
+                s.copy(
+                    points = s.points.map { p ->
+                        NormalizedPoint(
+                            (p.x + clampedDx).coerceIn(0f, 1f),
+                            (p.y + clampedDy).coerceIn(0f, 1f)
+                        )
+                    }
+                )
+            }
+        }
+        val minSpan = 0.04f
+        val newLeft = when (handle) {
+            SelectionHandle.TOP_LEFT, SelectionHandle.BOTTOM_LEFT ->
+                (groupBounds.left + deltaX).coerceIn(0f, groupBounds.right - minSpan)
+            else -> groupBounds.left
+        }
+        val newRight = when (handle) {
+            SelectionHandle.TOP_RIGHT, SelectionHandle.BOTTOM_RIGHT ->
+                (groupBounds.right + deltaX).coerceIn(groupBounds.left + minSpan, 1f)
+            else -> groupBounds.right
+        }
+        val newTop = when (handle) {
+            SelectionHandle.TOP_LEFT, SelectionHandle.TOP_RIGHT ->
+                (groupBounds.top + deltaY).coerceIn(0f, groupBounds.bottom - minSpan)
+            else -> groupBounds.top
+        }
+        val newBottom = when (handle) {
+            SelectionHandle.BOTTOM_LEFT, SelectionHandle.BOTTOM_RIGHT ->
+                (groupBounds.bottom + deltaY).coerceIn(groupBounds.top + minSpan, 1f)
+            else -> groupBounds.bottom
+        }
+        val oldW = (groupBounds.right - groupBounds.left).coerceAtLeast(0.001f)
+        val oldH = (groupBounds.bottom - groupBounds.top).coerceAtLeast(0.001f)
+        val newW = newRight - newLeft
+        val newH = newBottom - newTop
+        return strokes.map { s ->
+            s.copy(
+                points = s.points.map { p ->
+                    NormalizedPoint(
+                        (newLeft + ((p.x - groupBounds.left) / oldW) * newW).coerceIn(0f, 1f),
+                        (newTop + ((p.y - groupBounds.top) / oldH) * newH).coerceIn(0f, 1f)
+                    )
+                }
+            )
+        }
+    }
+
+    fun recolorGroupStrokes(strokes: List<SharedStroke>, colorArgb: Long): List<SharedStroke> =
+        strokes.map { it.copy(colorArgb = colorArgb) }
+
+    fun replaceStrokesById(
+        allStrokes: List<SharedStroke>,
+        updatedGroup: List<SharedStroke>
+    ): List<SharedStroke> {
+        val byId = updatedGroup.associateBy { it.id }
+        return allStrokes.map { byId[it.id] ?: it }
     }
 }

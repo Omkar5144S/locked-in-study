@@ -108,6 +108,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
@@ -152,6 +153,8 @@ import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -280,6 +283,7 @@ fun RoomsScreen(
     onNextNotePage: () -> Unit = {},
     onAddNotePage: () -> Unit = {},
     onToggleShareLiveActivity: (Boolean) -> Unit = {},
+    onSendSilentCheer: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -369,6 +373,7 @@ fun RoomsScreen(
                 onWbRecognizeInk = onWbRecognizeInk,
                 onOpenNotebook = onOpenNotebook,
                 onToggleShareLiveActivity = onToggleShareLiveActivity,
+                onSendSilentCheer = onSendSilentCheer,
                 modifier = modifier
             )
         }
@@ -387,7 +392,9 @@ private fun DualModeWhiteboardPanel(
     onCycleThickness: () -> Unit,
     onCycleGrid: () -> Unit = {},
     onCommitStroke: (List<NormalizedPoint>) -> Unit,
+    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>) -> Unit = { pts, _ -> onCommitStroke(pts) },
     onUpdateStroke: (SharedStroke) -> Unit = {},
+    onUpdateStrokeGroup: (List<SharedStroke>) -> Unit = {},
     onUndo: () -> Unit,
     onRedo: () -> Unit = {},
     onClear: () -> Unit,
@@ -568,7 +575,15 @@ private fun DualModeWhiteboardPanel(
                             Text(label, style = MaterialTheme.typography.labelSmall, color = TextPrimary, maxLines = 1, softWrap = false)
                         }
                     }
-                    if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
+                    TextButton(onClick = { zoomWindowEnabled = !zoomWindowEnabled }) {
+                    Text(
+                        text = if (zoomWindowEnabled) "Zoom 2.5×: ON" else "Zoom 2.5×",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -1074,8 +1089,7 @@ private fun DualModeWhiteboardPanel(
                     }
                 }
             }
-        }
-    }
+
 
     if (wbState.isFullscreen) {
         Dialog(
@@ -1780,6 +1794,7 @@ private fun ActiveRoomContent(
     onWbRecognizeInk: (Float, Float) -> Unit = { _, _ -> },
     onOpenNotebook: () -> Unit = {},
     onToggleShareLiveActivity: (Boolean) -> Unit = {},
+    onSendSilentCheer: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1807,7 +1822,17 @@ private fun ActiveRoomContent(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onSetNoise(false) }
 
+    val palette = LocalLockedInPalette.current
     val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    var zoomWindowEnabled by remember { mutableStateOf(false) }
+    var zoomAutoAdvance by remember { mutableStateOf(false) }
+    var zoomViewfinder by remember { mutableStateOf(WhiteboardModel.ZoomViewfinder()) }
+    var zoomDockSize by remember { mutableStateOf(IntSize(1, 1)) }
+    val dockActivePoints = remember { mutableStateListOf<NormalizedPoint>() }
+    val dockActiveWidths = remember { mutableStateListOf<Float>() }
+    var lassoSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var activeGroupPreview by remember { mutableStateOf<List<SharedStroke>?>(null) }
+    val activePointWidths = remember { mutableStateListOf<Float>() }
 
     val headerAndControlsItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // Room Header with Copyable Room Code
@@ -2246,6 +2271,9 @@ private fun ActiveRoomContent(
                             remoteVideoTrack = remoteVideoTracks[pinned.peerId], formattedTimer = formattedTimer,
                             speakerLevel = speakerLevels[pinned.peerId] ?: 0f, videoStalled = pinned.peerId in mediaState.videoStalled,
                             peerActivity = uiState.peerActivities[pinned.peerId],
+                            peerActivityDetail = uiState.peerActivityDetails[pinned.peerId],
+                            activeCheer = uiState.activeCheers[pinned.peerId],
+                            onSendSilentCheer = { emoji -> onSendSilentCheer(pinned.peerId, emoji) },
                             spotlight = true, onClick = { pinnedPeer = null },
                             modifier = Modifier.fillMaxWidth())
                     }
@@ -2257,14 +2285,16 @@ private fun ActiveRoomContent(
                                 remoteVideoTrack = remoteVideoTracks[peer.peerId], formattedTimer = formattedTimer,
                                 speakerLevel = speakerLevels[peer.peerId] ?: 0f, videoStalled = peer.peerId in mediaState.videoStalled,
                                 peerActivity = uiState.peerActivities[peer.peerId],
+                                peerActivityDetail = uiState.peerActivityDetails[peer.peerId],
+                                activeCheer = uiState.activeCheers[peer.peerId],
+                                onSendSilentCheer = { emoji -> onSendSilentCheer(peer.peerId, emoji) },
                                 spotlight = false, onClick = { pinnedPeer = if (pinnedPeer == peer.peerId) null else peer.peerId },
                                 modifier = Modifier.width(190.dp))
                         }
                     }
                 }
             }
-        }
-    }
+
 
     val whiteboardAndChatItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         item(contentType = "whiteboard_panel") {
@@ -2374,8 +2404,7 @@ private fun ActiveRoomContent(
                     }
                 }
             }
-        }
-    }
+
 
     if (isLandscape) {
         Row(
@@ -2522,6 +2551,9 @@ private fun ParticipantCard(
     speakerLevel: Float = 0f,
     videoStalled: Boolean = false,
     peerActivity: String? = null,
+    peerActivityDetail: PeerActivityEntry? = null,
+    activeCheer: SilentCheerPulse? = null,
+    onSendSilentCheer: (String) -> Unit = {},
     spotlight: Boolean = false,
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -2652,14 +2684,61 @@ private fun ParticipantCard(
                 )
             }
         }
-        if (!peerActivity.isNullOrBlank()) {
-            Text(
-                text = "🎧 $peerActivity",
-                style = MaterialTheme.typography.labelSmall,
-                color = IndigoBright,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        val formattedActivity = remember(peerActivity, peerActivityDetail) {
+            when {
+                peerActivityDetail != null && peerActivityDetail.intent.isNotBlank() ->
+                    RoomsUiState.formatPresencePill(peerActivityDetail.intent, peerActivityDetail.startedAtMs)
+                !peerActivity.isNullOrBlank() -> peerActivity
+                else -> ""
+            }
+        }
+        if (formattedActivity.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(IndigoDim.copy(alpha = 0.28f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "🎧 $formattedActivity",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = IndigoBright,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("🔥", "⚡", "🎯").forEach { emoji ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SlateElevated)
+                            .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                            .clickable { onSendSilentCheer(emoji) }
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                    ) {
+                        Text(text = emoji, fontSize = 11.sp)
+                    }
+                }
+            }
+            if (activeCheer != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(EmeraldFocus.copy(alpha = 0.22f))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(text = "${activeCheer.emoji}!", fontSize = 12.sp, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }
@@ -3016,7 +3095,9 @@ internal fun FullScreenNotebookDialog(
     onCycleThickness: () -> Unit,
     onCycleGrid: () -> Unit,
     onCommitStroke: (List<NormalizedPoint>) -> Unit,
+    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>) -> Unit = { pts, _ -> onCommitStroke(pts) },
     onUpdateStroke: (SharedStroke) -> Unit = {},
+    onUpdateStrokeGroup: (List<SharedStroke>) -> Unit = {},
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onClear: () -> Unit,
@@ -3050,7 +3131,9 @@ internal fun FullScreenNotebookDialog(
             onCycleThickness = onCycleThickness,
             onCycleGrid = onCycleGrid,
             onCommitStroke = onCommitStroke,
+            onCommitStrokeWithWidths = onCommitStrokeWithWidths,
             onUpdateStroke = onUpdateStroke,
+            onUpdateStrokeGroup = onUpdateStrokeGroup,
             onUndo = onUndo,
             onRedo = onRedo,
             onClear = onClear,
@@ -3084,7 +3167,9 @@ internal fun ProNotebookStudio(
     onCycleThickness: () -> Unit,
     onCycleGrid: () -> Unit,
     onCommitStroke: (List<NormalizedPoint>) -> Unit,
+    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>) -> Unit = { pts, _ -> onCommitStroke(pts) },
     onUpdateStroke: (SharedStroke) -> Unit = {},
+    onUpdateStrokeGroup: (List<SharedStroke>) -> Unit = {},
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onClear: () -> Unit,
@@ -3100,7 +3185,17 @@ internal fun ProNotebookStudio(
     onLaunchFlashcards: (RevisionDeck) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalLockedInPalette.current
     val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    var zoomWindowEnabled by remember { mutableStateOf(false) }
+    var zoomAutoAdvance by remember { mutableStateOf(false) }
+    var zoomViewfinder by remember { mutableStateOf(WhiteboardModel.ZoomViewfinder()) }
+    var zoomDockSize by remember { mutableStateOf(IntSize(1, 1)) }
+    val dockActivePoints = remember { mutableStateListOf<NormalizedPoint>() }
+    val dockActiveWidths = remember { mutableStateListOf<Float>() }
+    var lassoSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var activeGroupPreview by remember { mutableStateOf<List<SharedStroke>?>(null) }
+    val activePointWidths = remember { mutableStateListOf<Float>() }
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var newFolderName by remember { mutableStateOf("") }
     var showTextDialog by remember { mutableStateOf(false) }
@@ -3220,13 +3315,17 @@ internal fun ProNotebookStudio(
     val latestTool by rememberUpdatedState(wbState.tool)
     val latestStrokes by rememberUpdatedState(wbState.personalStrokes)
     val latestSelectedId by rememberUpdatedState(selectedStrokeId)
+    val latestThickness by rememberUpdatedState(wbState.strokeThickness)
+    val latestZoomWindowEnabled by rememberUpdatedState(zoomWindowEnabled)
+    val latestViewfinder by rememberUpdatedState(zoomViewfinder)
+    val latestLassoIds by rememberUpdatedState(lassoSelectedIds)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val reusablePath = remember { Path() }
-    val textPaint = remember {
+    val textPaint = remember(palette.textPrimary) {
         Paint().apply {
             isAntiAlias = true
-            color = android.graphics.Color.WHITE
+            color = palette.textPrimary.toArgb()
             textSize = 36f
         }
     }
@@ -3236,8 +3335,8 @@ internal fun ProNotebookStudio(
         Box(
             modifier = boxMod
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF101722))
-                .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+                .background(palette.bg)
+                .border(1.dp, palette.border, RoundedCornerShape(14.dp))
                 .ergonomicFocusAndHoverRing(RoundedCornerShape(14.dp))
                 .onKeyEvent { keyEvent ->
                     if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -3327,7 +3426,118 @@ internal fun ProNotebookStudio(
                             panOffsetY = latestPanY
                         )
 
-                        // Check 4-corner resize handles + center move handle on selected shape/text/photo
+                        // 1. Zoom Window viewfinder ownership (4 corners -> resize, interior -> move)
+                        if (latestZoomWindowEnabled) {
+                            val vf = latestViewfinder
+                            val vfBounds = vf.toBounds()
+                            val vfHandle = WhiteboardModel.hitTestSelectionHandle(startPt, vfBounds, hitRadius = 0.05f)
+                                ?: if (startPt.x in vfBounds.left..vfBounds.right && startPt.y in vfBounds.top..vfBounds.bottom) {
+                                    WhiteboardModel.SelectionHandle.CENTER
+                                } else null
+                            if (vfHandle != null) {
+                                var prevNorm = startPt
+                                var workingVf = vf
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.isEmpty()) break
+                                    if (pressed.size >= 2) {
+                                        inTransformGesture = true
+                                        val zoomChange = event.calculateZoom()
+                                        val panChange = event.calculatePan()
+                                        if (zoomChange != 1f || panChange != Offset.Zero) {
+                                            val nextZoom = (latestZoom * zoomChange).coerceIn(0.5f, 4.0f)
+                                            onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    } else if (!inTransformGesture) {
+                                        val ch = pressed.first()
+                                        ch.consume()
+                                        val curNorm = WhiteboardModel.mapScreenToNormalizedCanvas(
+                                            screenX = ch.position.x,
+                                            screenY = ch.position.y,
+                                            canvasWidth = canvasSize.width.toFloat(),
+                                            canvasHeight = canvasSize.height.toFloat(),
+                                            zoomScale = latestZoom,
+                                            panOffsetX = latestPanX,
+                                            panOffsetY = latestPanY
+                                        )
+                                        workingVf = WhiteboardModel.transformZoomViewfinderByHandle(
+                                            vf = workingVf,
+                                            handle = vfHandle,
+                                            deltaX = curNorm.x - prevNorm.x,
+                                            deltaY = curNorm.y - prevNorm.y
+                                        )
+                                        zoomViewfinder = workingVf
+                                        prevNorm = curNorm
+                                    }
+                                }
+                                return@awaitEachGesture
+                            }
+                        }
+
+                        // 2. Lasso group selection handles (4-corner scale + center move -> single atomic commit)
+                        val groupStrokes = if (latestLassoIds.isNotEmpty()) {
+                            latestStrokes.filter { it.id in latestLassoIds }
+                        } else emptyList()
+                        val groupBounds = if (groupStrokes.isNotEmpty()) WhiteboardModel.unionBounds(groupStrokes) else null
+                        val groupHandle = if (groupBounds != null) {
+                            WhiteboardModel.hitTestSelectionHandle(startPt, groupBounds)
+                                ?: if (startPt.x in groupBounds.left..groupBounds.right && startPt.y in groupBounds.top..groupBounds.bottom) {
+                                    WhiteboardModel.SelectionHandle.CENTER
+                                } else null
+                        } else null
+                        if (groupHandle != null && groupBounds != null && groupStrokes.isNotEmpty()) {
+                            var prevNorm = startPt
+                            var workingGroup = groupStrokes
+                            var workingBounds = groupBounds
+                            activeGroupPreview = workingGroup
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) break
+                                if (pressed.size >= 2) {
+                                    inTransformGesture = true
+                                    activeGroupPreview = null
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
+                                    if (zoomChange != 1f || panChange != Offset.Zero) {
+                                        val nextZoom = (latestZoom * zoomChange).coerceIn(0.5f, 4.0f)
+                                        onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                } else if (!inTransformGesture) {
+                                    val ch = pressed.first()
+                                    ch.consume()
+                                    val curNorm = WhiteboardModel.mapScreenToNormalizedCanvas(
+                                        screenX = ch.position.x,
+                                        screenY = ch.position.y,
+                                        canvasWidth = canvasSize.width.toFloat(),
+                                        canvasHeight = canvasSize.height.toFloat(),
+                                        zoomScale = latestZoom,
+                                        panOffsetX = latestPanX,
+                                        panOffsetY = latestPanY
+                                    )
+                                    workingGroup = WhiteboardModel.transformGroupStrokes(
+                                        strokes = workingGroup,
+                                        groupBounds = workingBounds,
+                                        handle = groupHandle,
+                                        deltaX = curNorm.x - prevNorm.x,
+                                        deltaY = curNorm.y - prevNorm.y
+                                    )
+                                    workingBounds = WhiteboardModel.unionBounds(workingGroup) ?: workingBounds
+                                    activeGroupPreview = workingGroup
+                                    prevNorm = curNorm
+                                }
+                            }
+                            if (!inTransformGesture) {
+                                onUpdateStrokeGroup(workingGroup)
+                            }
+                            activeGroupPreview = null
+                            return@awaitEachGesture
+                        }
+
+                        // 3. Single-item 4-corner resize handles + center move handle
                         val currentSelected = latestStrokes.firstOrNull { it.id == latestSelectedId }
                         val selectedBounds = currentSelected?.let { WhiteboardModel.strokeBounds(it) }
                         val hitHandle = if (currentSelected != null && selectedBounds != null) {
@@ -3386,7 +3596,11 @@ internal fun ProNotebookStudio(
                         }
 
                         activePoints.clear()
+                        activePointWidths.clear()
                         activePoints.add(startPt)
+                        activePointWidths.add(latestThickness)
+                        var lastScreenPos = downPos
+                        var lastScreenTimeMs = downTime
                         if (latestTool == WhiteboardTool.LASER) {
                             onEmitLaser(startPt.x, startPt.y)
                         }
@@ -3445,7 +3659,20 @@ internal fun ProNotebookStudio(
                                 } else {
                                     val prev = activePoints.lastOrNull()
                                     if (prev == null || kotlin.math.hypot((pt.x - prev.x).toDouble(), (pt.y - prev.y).toDouble()) >= 0.0025) {
+                                        val nowMs = System.currentTimeMillis()
+                                        val screenDist = kotlin.math.hypot(
+                                            (ch.position.x - lastScreenPos.x).toDouble(),
+                                            (ch.position.y - lastScreenPos.y).toDouble()
+                                        ).toFloat()
+                                        val taperedW = WhiteboardModel.computeVelocityTaperedWidth(
+                                            baseThickness = latestThickness,
+                                            screenDistancePx = screenDist,
+                                            deltaTimeMs = nowMs - lastScreenTimeMs
+                                        )
                                         activePoints.add(pt)
+                                        activePointWidths.add(taperedW)
+                                        lastScreenPos = ch.position
+                                        lastScreenTimeMs = nowMs
                                     }
                                 }
                             }
@@ -3487,12 +3714,27 @@ internal fun ProNotebookStudio(
                         }
 
                         if (!inTransformGesture && isDrawing && activePoints.isNotEmpty() && latestTool != WhiteboardTool.LASER) {
-                            val isTapOnly = activePoints.size == 1 && isQuickTap
-                            if (!isTapOnly || latestTool == WhiteboardTool.PEN || latestTool == WhiteboardTool.ERASER) {
-                                onCommitStroke(activePoints.toList())
+                            if (latestTool == WhiteboardTool.LASSO) {
+                                val hits = if (activePoints.size >= 3) {
+                                    WhiteboardModel.selectStrokesByLasso(latestStrokes, activePoints.toList())
+                                } else emptyList()
+                                lassoSelectedIds = hits.map { it.id }.toSet()
+                                if (lassoSelectedIds.isNotEmpty()) {
+                                    selectedStrokeId = null
+                                }
+                            } else {
+                                val isTapOnly = activePoints.size == 1 && isQuickTap
+                                if (!isTapOnly || latestTool == WhiteboardTool.PEN || latestTool == WhiteboardTool.ERASER) {
+                                    if (latestTool == WhiteboardTool.PEN && activePointWidths.size == activePoints.size) {
+                                        onCommitStrokeWithWidths(activePoints.toList(), activePointWidths.toList())
+                                    } else {
+                                        onCommitStroke(activePoints.toList())
+                                    }
+                                }
                             }
                         }
                         activePoints.clear()
+                        activePointWidths.clear()
                     }
                 }
         ) {
@@ -3509,6 +3751,7 @@ internal fun ProNotebookStudio(
                 val w = size.width
                 val h = size.height
 
+                val gridInk = if (palette.isLight) palette.textMuted else Color.White
                 // Smoothly scaled dot-grid / graph-grid background
                 when (wbState.gridMode) {
                     WhiteboardGridMode.NONE -> Unit
@@ -3519,7 +3762,7 @@ internal fun ProNotebookStudio(
                         while (gx < w) {
                             var gy = step
                             while (gy < h) {
-                                drawCircle(Color.White.copy(alpha = 0.16f), radius = dotRadius, center = Offset(gx, gy))
+                                drawCircle(gridInk.copy(alpha = if (palette.isLight) 0.28f else 0.16f), radius = dotRadius, center = Offset(gx, gy))
                                 gy += step
                             }
                             gx += step
@@ -3531,16 +3774,16 @@ internal fun ProNotebookStudio(
                         var ix = 1
                         var gx = step
                         while (gx < w) {
-                            val alpha = if (ix % 4 == 0) 0.14f else 0.07f
-                            drawLine(Color.White.copy(alpha = alpha), Offset(gx, 0f), Offset(gx, h), strokeWidth = lineW)
+                            val alpha = if (ix % 4 == 0) 0.18f else 0.08f
+                            drawLine(gridInk.copy(alpha = alpha), Offset(gx, 0f), Offset(gx, h), strokeWidth = lineW)
                             gx += step
                             ix++
                         }
                         var iy = 1
                         var gy = step
                         while (gy < h) {
-                            val alpha = if (iy % 4 == 0) 0.14f else 0.07f
-                            drawLine(Color.White.copy(alpha = alpha), Offset(0f, gy), Offset(w, gy), strokeWidth = lineW)
+                            val alpha = if (iy % 4 == 0) 0.18f else 0.08f
+                            drawLine(gridInk.copy(alpha = alpha), Offset(0f, gy), Offset(w, gy), strokeWidth = lineW)
                             gy += step
                             iy++
                         }
@@ -3555,7 +3798,8 @@ internal fun ProNotebookStudio(
                     shape: String,
                     isDashed: Boolean,
                     text: String,
-                    imageUri: String
+                    imageUri: String,
+                    pointWidths: List<Float> = emptyList()
                 ) {
                     if (shape == "text" && pts.isNotEmpty()) {
                         val p = pts.first()
@@ -3782,20 +4026,35 @@ internal fun ProNotebookStudio(
                                 drawOval(color, Offset(x0, y0), androidx.compose.ui.geometry.Size(rw, rh), style = Stroke(width))
                             }
                             else -> {
-                                reusablePath.reset()
-                                reusablePath.moveTo(pts.first().x * w, pts.first().y * h)
-                                for (i in 1 until pts.size) {
-                                    reusablePath.lineTo(pts[i].x * w, pts[i].y * h)
+                                if (pointWidths.size == pts.size && pts.size >= 2 && dash == null) {
+                                    for (i in 0 until pts.lastIndex) {
+                                        val segW = ((pointWidths[i] + pointWidths[i + 1]) * 0.5f).coerceAtLeast(0.8f)
+                                        drawLine(
+                                            color = color,
+                                            start = Offset(pts[i].x * w, pts[i].y * h),
+                                            end = Offset(pts[i + 1].x * w, pts[i + 1].y * h),
+                                            strokeWidth = segW,
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                } else {
+                                    reusablePath.reset()
+                                    reusablePath.moveTo(pts.first().x * w, pts.first().y * h)
+                                    for (i in 1 until pts.size) {
+                                        reusablePath.lineTo(pts[i].x * w, pts[i].y * h)
+                                    }
+                                    drawPath(reusablePath, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
                                 }
-                                drawPath(reusablePath, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
                             }
                         }
                     }
                 }
 
+                val groupPreviewById = activeGroupPreview?.associateBy { it.id }.orEmpty()
                 for (stroke in wbState.personalStrokes) {
-                    val effective = if (activeHandlePreview?.id == stroke.id) activeHandlePreview!! else stroke
-                    val base = if (effective.isEraser) Color(0xFF101722) else Color(effective.colorArgb)
+                    val effective = groupPreviewById[stroke.id]
+                        ?: if (activeHandlePreview?.id == stroke.id) activeHandlePreview!! else stroke
+                    val base = if (effective.isEraser) palette.bg else Color(effective.colorArgb)
                     val color = base.copy(alpha = effective.alpha.coerceIn(0.1f, 1f))
                     renderStudioStroke(
                         strokeId = effective.id,
@@ -3805,53 +4064,73 @@ internal fun ProNotebookStudio(
                         shape = effective.shape,
                         isDashed = effective.isDashed,
                         text = effective.text,
-                        imageUri = effective.imageUri
+                        imageUri = effective.imageUri,
+                        pointWidths = effective.pointWidths
                     )
                 }
 
-                // Live Rubber-Band Geometric Preview while dragging shapes
+                // Live Rubber-Band Geometric / Lasso / Tapered Ink Preview
                 if (activePoints.isNotEmpty()) {
-                    val isHi = wbState.tool == WhiteboardTool.HIGHLIGHTER
-                    val isEr = wbState.tool == WhiteboardTool.ERASER
-                    val previewColor = (if (isEr) Color(0xFF101722) else Color(wbState.selectedColorArgb))
-                        .copy(alpha = if (isHi) 0.35f else 1f)
-                    val previewWidth = when {
-                        isEr -> (wbState.strokeThickness * 3.5f).coerceAtLeast(12f)
-                        isHi -> (wbState.strokeThickness * 2.8f).coerceAtLeast(14f)
-                        else -> wbState.strokeThickness
+                    if (wbState.tool == WhiteboardTool.LASSO) {
+                        if (activePoints.size >= 2) {
+                            reusablePath.reset()
+                            reusablePath.moveTo(activePoints.first().x * w, activePoints.first().y * h)
+                            for (i in 1 until activePoints.size) {
+                                reusablePath.lineTo(activePoints[i].x * w, activePoints[i].y * h)
+                            }
+                            drawPath(
+                                reusablePath,
+                                palette.primaryBright,
+                                style = Stroke(2.2f, cap = StrokeCap.Round, pathEffect = selectionDash)
+                            )
+                        }
+                    } else {
+                        val isHi = wbState.tool == WhiteboardTool.HIGHLIGHTER
+                        val isEr = wbState.tool == WhiteboardTool.ERASER
+                        val previewColor = (if (isEr) palette.bg else Color(wbState.selectedColorArgb))
+                            .copy(alpha = if (isHi) 0.35f else 1f)
+                        val previewWidth = when {
+                            isEr -> (wbState.strokeThickness * 3.5f).coerceAtLeast(12f)
+                            isHi -> (wbState.strokeThickness * 2.8f).coerceAtLeast(14f)
+                            else -> wbState.strokeThickness
+                        }
+                        val activeShape = when (wbState.tool) {
+                            WhiteboardTool.LINE -> "line"
+                            WhiteboardTool.DASHED_LINE -> "dashed_line"
+                            WhiteboardTool.ARROW -> "arrow"
+                            WhiteboardTool.RECTANGLE -> "rectangle"
+                            WhiteboardTool.CIRCLE -> "circle"
+                            WhiteboardTool.CLOZE -> "cloze"
+                            else -> "freehand"
+                        }
+                        renderStudioStroke(
+                            strokeId = "preview",
+                            pts = activePoints,
+                            color = previewColor,
+                            width = previewWidth,
+                            shape = activeShape,
+                            isDashed = wbState.tool == WhiteboardTool.DASHED_LINE,
+                            text = "",
+                            imageUri = "",
+                            pointWidths = if (wbState.tool == WhiteboardTool.PEN) activePointWidths.toList() else emptyList()
+                        )
                     }
-                    val activeShape = when (wbState.tool) {
-                        WhiteboardTool.LINE -> "line"
-                        WhiteboardTool.DASHED_LINE -> "dashed_line"
-                        WhiteboardTool.ARROW -> "arrow"
-                        WhiteboardTool.RECTANGLE -> "rectangle"
-                        WhiteboardTool.CIRCLE -> "circle"
-                        WhiteboardTool.CLOZE -> "cloze"
-                        else -> "freehand"
-                    }
-                    renderStudioStroke(
-                        strokeId = "preview",
-                        pts = activePoints,
-                        color = previewColor,
-                        width = previewWidth,
-                        shape = activeShape,
-                        isDashed = wbState.tool == WhiteboardTool.DASHED_LINE,
-                        text = "",
-                        imageUri = ""
-                    )
                 }
 
-                // Subtle dashed bounding box + 4 corner drag handles + center move handle
+                // Unified Lasso Group Bounding Box OR Single-Item Bounding Box
+                val groupList = activeGroupPreview
+                    ?: if (lassoSelectedIds.isNotEmpty()) wbState.personalStrokes.filter { it.id in lassoSelectedIds } else emptyList()
+                val groupBounds = if (groupList.isNotEmpty()) WhiteboardModel.unionBounds(groupList) else null
                 val selectedStroke = activeHandlePreview
                     ?: wbState.personalStrokes.firstOrNull { it.id == selectedStrokeId }
-                val selBounds = selectedStroke?.let { WhiteboardModel.strokeBounds(it) }
+                val selBounds = groupBounds ?: selectedStroke?.let { WhiteboardModel.strokeBounds(it) }
                 if (selBounds != null) {
                     val bx = selBounds.left * w
                     val by = selBounds.top * h
                     val bw = ((selBounds.right - selBounds.left) * w).coerceAtLeast(12f)
                     val bh = ((selBounds.bottom - selBounds.top) * h).coerceAtLeast(12f)
                     drawRect(
-                        color = IndigoBright.copy(alpha = 0.85f),
+                        color = palette.primaryBright.copy(alpha = 0.85f),
                         topLeft = Offset(bx, by),
                         size = androidx.compose.ui.geometry.Size(bw, bh),
                         style = Stroke(width = 2f / wbState.zoomScale.coerceIn(0.5f, 4f), pathEffect = selectionDash)
@@ -3865,11 +4144,39 @@ internal fun ProNotebookStudio(
                     )
                     corners.forEach { pt ->
                         drawCircle(Color.White, radius = handleRadius, center = pt)
-                        drawCircle(IndigoBright, radius = handleRadius, center = pt, style = Stroke(2.2f))
+                        drawCircle(palette.primaryBright, radius = handleRadius, center = pt, style = Stroke(2.2f))
                     }
                     val centerPt = Offset(bx + bw * 0.5f, by + bh * 0.5f)
-                    drawCircle(EmeraldFocus.copy(alpha = 0.25f), radius = handleRadius * 1.4f, center = centerPt)
-                    drawCircle(EmeraldFocus, radius = handleRadius * 0.85f, center = centerPt)
+                    drawCircle(palette.secondary.copy(alpha = 0.25f), radius = handleRadius * 1.4f, center = centerPt)
+                    drawCircle(palette.secondary, radius = handleRadius * 0.85f, center = centerPt)
+                }
+
+                // GoodNotes-Style Precision Zoom Viewfinder Box
+                if (zoomWindowEnabled) {
+                    val vx = zoomViewfinder.left * w
+                    val vy = zoomViewfinder.top * h
+                    val vw = zoomViewfinder.width * w
+                    val vh = zoomViewfinder.height * h
+                    drawRect(
+                        color = palette.primaryBright.copy(alpha = 0.09f),
+                        topLeft = Offset(vx, vy),
+                        size = androidx.compose.ui.geometry.Size(vw, vh)
+                    )
+                    drawRect(
+                        color = palette.primaryBright.copy(alpha = 0.9f),
+                        topLeft = Offset(vx, vy),
+                        size = androidx.compose.ui.geometry.Size(vw, vh),
+                        style = Stroke(width = 2.2f / wbState.zoomScale.coerceIn(0.5f, 4f))
+                    )
+                    val vfR = (5.5.dp.toPx() / wbState.zoomScale.coerceIn(0.5f, 4f)).coerceIn(3f, 11f)
+                    listOf(
+                        Offset(vx, vy),
+                        Offset(vx + vw, vy),
+                        Offset(vx, vy + vh),
+                        Offset(vx + vw, vy + vh)
+                    ).forEach { pt ->
+                        drawCircle(palette.primaryBright, radius = vfR, center = pt)
+                    }
                 }
 
                 for (pulse in uiState.laserPulses) {
@@ -3916,6 +4223,242 @@ internal fun ProNotebookStudio(
                     }
                 }
             }
+
+            // Contextual Lasso Group Recolor Swatch Bar
+            if (lassoSelectedIds.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.surface.copy(alpha = 0.94f))
+                        .border(1.dp, palette.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "${lassoSelectedIds.size} sel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    paletteColors.forEach { argb ->
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(Color(argb))
+                                .border(1.dp, palette.border, CircleShape)
+                                .clickable {
+                                    val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
+                                    if (targets.isNotEmpty()) {
+                                        onUpdateStrokeGroup(WhiteboardModel.recolorGroupStrokes(targets, argb))
+                                    }
+                                }
+                        )
+                    }
+                    Text(
+                        text = "Done",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.primaryBright,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clickable { lassoSelectedIds = emptySet() }
+                            .padding(horizontal = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    val zoomDockComposable: @Composable (Modifier) -> Unit = { dockMod ->
+        Column(
+            modifier = dockMod
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.surface)
+                .border(1.dp, palette.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                .padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Zoom Window 2.5×",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.primaryBright,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (zoomAutoAdvance) palette.secondaryDim else palette.elevated)
+                            .border(1.dp, if (zoomAutoAdvance) palette.secondary else palette.border, RoundedCornerShape(50))
+                            .clickable { zoomAutoAdvance = !zoomAutoAdvance }
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (zoomAutoAdvance) "Auto-Next: ON" else "Auto-Next",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (zoomAutoAdvance) palette.secondary else palette.textSecondary,
+                            fontSize = 10.sp
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.primaryDim)
+                            .border(1.dp, palette.primaryBright.copy(alpha = 0.5f), RoundedCornerShape(50))
+                            .clickable {
+                                zoomViewfinder = WhiteboardModel.advanceZoomViewfinderNextLine(zoomViewfinder)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "Next Line ↵",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.primaryBright,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.sp
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close Zoom Window",
+                        tint = palette.textSecondary,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clickable { zoomWindowEnabled = false }
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clipToBounds()
+                    .background(palette.bg)
+                    .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+                    .onSizeChanged { zoomDockSize = it }
+                    .pointerInput(zoomDockSize, zoomViewfinder) {
+                        awaitEachGesture {
+                            val firstDown = awaitFirstDown(requireUnconsumed = false)
+                            firstDown.consume()
+                            dockActivePoints.clear()
+                            dockActiveWidths.clear()
+                            val startPt = WhiteboardModel.mapZoomDockToNormalizedCanvas(
+                                dockX = firstDown.position.x,
+                                dockY = firstDown.position.y,
+                                dockWidth = zoomDockSize.width.toFloat(),
+                                dockHeight = zoomDockSize.height.toFloat(),
+                                viewfinder = zoomViewfinder
+                            )
+                            dockActivePoints.add(startPt)
+                            dockActiveWidths.add(latestThickness)
+                            var lastPos = firstDown.position
+                            var lastTimeMs = System.currentTimeMillis()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) break
+                                val ch = pressed.first()
+                                ch.consume()
+                                val pt = WhiteboardModel.mapZoomDockToNormalizedCanvas(
+                                    dockX = ch.position.x,
+                                    dockY = ch.position.y,
+                                    dockWidth = zoomDockSize.width.toFloat(),
+                                    dockHeight = zoomDockSize.height.toFloat(),
+                                    viewfinder = zoomViewfinder
+                                )
+                                val prev = dockActivePoints.lastOrNull()
+                                if (prev == null || kotlin.math.hypot((pt.x - prev.x).toDouble(), (pt.y - prev.y).toDouble()) >= 0.0012) {
+                                    val nowMs = System.currentTimeMillis()
+                                    val distPx = kotlin.math.hypot(
+                                        (ch.position.x - lastPos.x).toDouble(),
+                                        (ch.position.y - lastPos.y).toDouble()
+                                    ).toFloat()
+                                    val w = WhiteboardModel.computeVelocityTaperedWidth(
+                                        baseThickness = latestThickness,
+                                        screenDistancePx = distPx,
+                                        deltaTimeMs = nowMs - lastTimeMs
+                                    )
+                                    dockActivePoints.add(pt)
+                                    dockActiveWidths.add(w)
+                                    lastPos = ch.position
+                                    lastTimeMs = nowMs
+                                }
+                            }
+                            if (dockActivePoints.isNotEmpty()) {
+                                val committed = dockActivePoints.toList()
+                                if (latestTool == WhiteboardTool.ERASER) {
+                                    onCommitStroke(committed)
+                                } else {
+                                    onCommitStrokeWithWidths(committed, dockActiveWidths.toList())
+                                }
+                                if (zoomAutoAdvance && committed.last().x >= zoomViewfinder.right - zoomViewfinder.width * 0.16f) {
+                                    zoomViewfinder = WhiteboardModel.advanceZoomViewfinderNextLine(zoomViewfinder)
+                                }
+                            }
+                            dockActivePoints.clear()
+                            dockActiveWidths.clear()
+                        }
+                    }
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val dw = size.width
+                    val dh = size.height
+                    val vf = zoomViewfinder
+                    fun mapX(nx: Float): Float = ((nx - vf.left) / vf.width.coerceAtLeast(0.01f)) * dw
+                    fun mapY(ny: Float): Float = ((ny - vf.top) / vf.height.coerceAtLeast(0.01f)) * dh
+                    val scaleBoost = (1f / vf.width.coerceAtLeast(0.14f)).coerceIn(1.5f, 3.2f)
+
+                    // Subtle ruled writing guide inside zoom dock
+                    val guideColor = if (palette.isLight) palette.textMuted.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.10f)
+                    drawLine(guideColor, Offset(0f, dh * 0.72f), Offset(dw, dh * 0.72f), strokeWidth = 1.2f)
+
+                    for (s in wbState.personalStrokes) {
+                        if (s.points.isEmpty()) continue
+                        val c = (if (s.isEraser) palette.bg else Color(s.colorArgb)).copy(alpha = s.alpha.coerceIn(0.1f, 1f))
+                        if (s.points.size == 1) {
+                            drawCircle(c, s.thickness * 0.5f * scaleBoost, Offset(mapX(s.points[0].x), mapY(s.points[0].y)))
+                        } else if (s.shape == "freehand" || s.isEraser) {
+                            val hasWidths = s.pointWidths.size == s.points.size
+                            for (i in 0 until s.points.lastIndex) {
+                                val segW = (if (hasWidths) (s.pointWidths[i] + s.pointWidths[i + 1]) * 0.5f else s.thickness) * scaleBoost
+                                drawLine(
+                                    color = c,
+                                    start = Offset(mapX(s.points[i].x), mapY(s.points[i].y)),
+                                    end = Offset(mapX(s.points[i + 1].x), mapY(s.points[i + 1].y)),
+                                    strokeWidth = segW.coerceAtLeast(1f),
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        }
+                    }
+                    if (dockActivePoints.size >= 2) {
+                        val c = if (wbState.tool == WhiteboardTool.ERASER) palette.bg else Color(wbState.selectedColorArgb)
+                        val hasWidths = dockActiveWidths.size == dockActivePoints.size
+                        for (i in 0 until dockActivePoints.lastIndex) {
+                            val segW = (if (hasWidths) (dockActiveWidths[i] + dockActiveWidths[i + 1]) * 0.5f else wbState.strokeThickness) * scaleBoost
+                            drawLine(
+                                color = c,
+                                start = Offset(mapX(dockActivePoints[i].x), mapY(dockActivePoints[i].y)),
+                                end = Offset(mapX(dockActivePoints[i + 1].x), mapY(dockActivePoints[i + 1].y)),
+                                strokeWidth = segW.coerceAtLeast(1f),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -3931,6 +4474,7 @@ internal fun ProNotebookStudio(
         WhiteboardTool.RECTANGLE to "Rect",
         WhiteboardTool.CIRCLE to "Circle",
         WhiteboardTool.CLOZE to "Cloze",
+        WhiteboardTool.LASSO to "Lasso",
         WhiteboardTool.LASER to "Laser",
         WhiteboardTool.ERASER to "Eraser"
     )
@@ -3940,18 +4484,26 @@ internal fun ProNotebookStudio(
         Row(
             modifier = modifier
                 .fillMaxSize()
-                .background(ObsidianBg)
+                .background(palette.bg)
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            canvasComposable(Modifier.weight(1f).fillMaxHeight())
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                canvasComposable(Modifier.weight(1f).fillMaxWidth())
+                if (zoomWindowEnabled) {
+                    zoomDockComposable(Modifier.fillMaxWidth().height(126.dp))
+                }
+            }
             Column(
                 modifier = Modifier
                     .width(172.dp)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(SlateSurface)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+                    .background(palette.surface)
+                    .border(1.dp, palette.border, RoundedCornerShape(14.dp))
                     .verticalScroll(rememberScrollState())
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -4092,6 +4644,14 @@ internal fun ProNotebookStudio(
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
                     }
                 }
+                TextButton(onClick = { zoomWindowEnabled = !zoomWindowEnabled }) {
+                    Text(
+                        text = if (zoomWindowEnabled) "Zoom 2.5×: ON" else "Zoom 2.5×",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
                     TextButton(onClick = onResetZoom) {
                         Text("Reset Zoom (${(wbState.zoomScale * 100).toInt()}%)", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
@@ -4103,7 +4663,7 @@ internal fun ProNotebookStudio(
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(ObsidianBg)
+                .background(palette.bg)
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -4155,7 +4715,8 @@ internal fun ProNotebookStudio(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(SlateSurface)
+                    .background(palette.surface)
+                    .border(1.dp, palette.border, RoundedCornerShape(10.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -4163,14 +4724,22 @@ internal fun ProNotebookStudio(
                 Text(
                     text = "Page $pageNum / $pageCount",
                     style = MaterialTheme.typography.labelMedium,
-                    color = TextPrimary,
+                    color = palette.textPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onPrevPage, enabled = pageNum > 1) { Text("Prev") }
                     TextButton(onClick = onNextPage, enabled = pageNum < pageCount) { Text("Next") }
                     TextButton(onClick = onAddPage) { Text("+ Page", color = EmeraldFocus) }
-                    if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
+                    TextButton(onClick = { zoomWindowEnabled = !zoomWindowEnabled }) {
+                    Text(
+                        text = if (zoomWindowEnabled) "Zoom 2.5×: ON" else "Zoom 2.5×",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -4264,6 +4833,14 @@ internal fun ProNotebookStudio(
                 IconButton(onClick = onCycleGrid, modifier = Modifier.size(30.dp)) {
                     Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                 }
+                TextButton(onClick = { zoomWindowEnabled = !zoomWindowEnabled }) {
+                    Text(
+                        text = if (zoomWindowEnabled) "Zoom 2.5×: ON" else "Zoom 2.5×",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 TextButton(onClick = { showPlotterDialog = true }) {
                     Text("Plot", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00F5D4))
                 }
@@ -4303,8 +4880,12 @@ internal fun ProNotebookStudio(
             }
 
             canvasComposable(Modifier.fillMaxWidth().weight(1f))
+            if (zoomWindowEnabled) {
+                zoomDockComposable(Modifier.fillMaxWidth().height(148.dp))
+            }
         }
     }
+
 
     if (showNewFolderDialog) {
         AlertDialog(

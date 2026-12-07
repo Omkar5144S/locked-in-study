@@ -5,10 +5,19 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,6 +104,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -297,10 +307,11 @@ fun FocusHomeScreen(
                             color = if (uiState.isRunning) EmeraldFocus else TextSecondary,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = uiState.formattedTime,
+                        RollingTimerDigits(
+                            formattedTime = uiState.formattedTime,
                             style = MaterialTheme.typography.displayMedium,
-                            color = TextPrimary
+                            color = TextPrimary,
+                            reducedMotion = rememberReducedMotionFlag()
                         )
                         Text(
                             text = "${uiState.todayFocusMinutes}m today",
@@ -666,6 +677,14 @@ fun FocusHomeScreen(
                 }
             }
 
+            MilestoneStreakParticles(
+                completed = uiState.sessionJustCompleted,
+                sessionToken = uiState.todayFocusMinutes,
+                reducedMotion = rememberReducedMotionFlag(),
+                accentColor = EmeraldFocus,
+                modifier = Modifier.matchParentSize()
+            )
+
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = when {
@@ -679,10 +698,11 @@ fun FocusHomeScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = uiState.formattedTime,
+                RollingTimerDigits(
+                    formattedTime = uiState.formattedTime,
                     style = MaterialTheme.typography.displayLarge,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    reducedMotion = rememberReducedMotionFlag()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -1789,6 +1809,111 @@ private fun PermissionStepRow(
             shape = RoundedCornerShape(10.dp)
         ) {
             Text(buttonLabel, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun rememberReducedMotionFlag(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+}
+
+/**
+ * Tabular fixed-width timer digits where only changed digit slots animate with a vertical slide-flip.
+ */
+@Composable
+private fun RollingTimerDigits(
+    formattedTime: String,
+    style: TextStyle,
+    color: Color,
+    reducedMotion: Boolean = false
+) {
+    val tabularStyle = remember(style) { style.copy(fontFeatureSettings = "tnum") }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        formattedTime.forEachIndexed { index, ch ->
+            if (ch == ':') {
+                Text(text = ":", style = tabularStyle, color = color)
+            } else {
+                androidx.compose.runtime.key(index) {
+                    AnimatedContent(
+                        targetState = ch,
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (slideInVertically(animationSpec = tween(160)) { it / 2 } + fadeIn(tween(140)))
+                                    .togetherWith(slideOutVertically(animationSpec = tween(160)) { -it / 2 } + fadeOut(tween(120)))
+                            }
+                        },
+                        label = "timer_digit_$index"
+                    ) { digit ->
+                        Text(text = digit.toString(), style = tabularStyle, color = color)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private class StreakParticle(
+    val angleRad: Float,
+    val speedFactor: Float,
+    val radiusPx: Float,
+    val isAccent: Boolean
+)
+
+/**
+ * Bounded, pre-allocated 32-particle Canvas burst triggered once per completed session token.
+ */
+@Composable
+private fun MilestoneStreakParticles(
+    completed: Boolean,
+    sessionToken: Int,
+    reducedMotion: Boolean,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    if (reducedMotion) return
+    val particles = remember {
+        Array(32) { i ->
+            val angle = (2.0 * Math.PI * i / 32.0).toFloat()
+            val speed = 0.55f + ((i * 7) % 11) * 0.05f
+            val r = 2.5f + (i % 4) * 1.1f
+            StreakParticle(angleRad = angle, speedFactor = speed, radiusPx = r, isAccent = i % 3 != 0)
+        }
+    }
+    val progress = remember { Animatable(0f) }
+    var lastTriggeredToken by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(completed, sessionToken) {
+        if (completed && sessionToken != lastTriggeredToken) {
+            lastTriggeredToken = sessionToken
+            progress.snapTo(0f)
+            progress.animateTo(1f, animationSpec = tween(durationMillis = 880))
+        }
+    }
+    val p = progress.value
+    if (p <= 0f || p >= 1f) return
+    Canvas(modifier = modifier) {
+        val maxDist = size.minDimension * 0.46f
+        val alpha = (1f - p).coerceIn(0f, 1f)
+        for (particle in particles) {
+            val dist = maxDist * particle.speedFactor * p
+            val dx = kotlin.math.cos(particle.angleRad) * dist
+            val dy = kotlin.math.sin(particle.angleRad) * dist + (p * p * 18f)
+            drawCircle(
+                color = (if (particle.isAccent) accentColor else AmberStreak).copy(alpha = alpha),
+                radius = particle.radiusPx * (1f - p * 0.35f),
+                center = Offset(center.x + dx, center.y + dy)
+            )
         }
     }
 }

@@ -479,7 +479,8 @@ class NativeMainActivity : ComponentActivity() {
                                             uiState.subjectTag
                                         }
                                         roomsViewModel.setShareLiveActivity(enabled, trackTitle)
-                                    }
+                                    },
+                                    onSendSilentCheer = roomsViewModel::sendSilentCheer
                                 )
                                 }
                                 LockedInDestination.Notes -> {
@@ -499,7 +500,9 @@ class NativeMainActivity : ComponentActivity() {
                                     onCycleThickness = roomsViewModel::cycleWhiteboardThickness,
                                     onCycleGrid = roomsViewModel::cycleWhiteboardGrid,
                                     onCommitStroke = roomsViewModel::commitWhiteboardStroke,
+                                    onCommitStrokeWithWidths = roomsViewModel::commitWhiteboardStrokeWithWidths,
                                     onUpdateStroke = roomsViewModel::updateWhiteboardStroke,
+                                    onUpdateStrokeGroup = roomsViewModel::updateWhiteboardStrokeGroup,
                                     onUndo = roomsViewModel::undoWhiteboardStroke,
                                     onRedo = roomsViewModel::redoWhiteboardStroke,
                                     onClear = roomsViewModel::clearActiveWhiteboard,
@@ -615,7 +618,9 @@ class NativeMainActivity : ComponentActivity() {
                             onCycleThickness = roomsViewModel::cycleWhiteboardThickness,
                             onCycleGrid = roomsViewModel::cycleWhiteboardGrid,
                             onCommitStroke = roomsViewModel::commitWhiteboardStroke,
+                            onCommitStrokeWithWidths = roomsViewModel::commitWhiteboardStrokeWithWidths,
                             onUpdateStroke = roomsViewModel::updateWhiteboardStroke,
+                            onUpdateStrokeGroup = roomsViewModel::updateWhiteboardStrokeGroup,
                             onUndo = roomsViewModel::undoWhiteboardStroke,
                             onRedo = roomsViewModel::redoWhiteboardStroke,
                             onClear = roomsViewModel::clearActiveWhiteboard,
