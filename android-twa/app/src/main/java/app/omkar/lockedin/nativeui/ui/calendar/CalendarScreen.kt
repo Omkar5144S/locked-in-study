@@ -1315,7 +1315,7 @@ private fun Timeline24HourCard(
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(bgColor)
                                 .then(
-                                    if (isSelected) Modifier.border(1.5f.dp, TextPrimary, RoundedCornerShape(3.dp))
+                                    if (isSelected) Modifier.border(1.5.dp, TextPrimary, RoundedCornerShape(3.dp))
                                     else Modifier
                                 )
                                 .clickable(enabled = bucket != null) {
