@@ -62,6 +62,8 @@ import androidx.compose.material.icons.automirrored.rounded.StopScreenShare
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Groups
@@ -69,6 +71,7 @@ import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -1818,6 +1821,7 @@ private fun ActiveRoomContent(
     val palette = LocalLockedInPalette.current
     val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
     var zoomWindowEnabled by remember { mutableStateOf(false) }
+    var activeRoomTab by remember(room.id) { mutableStateOf(0) } // 0 = Desk & Timer, 1 = Board & Notes, 2 = Peers & Chat
     var zoomAutoAdvance by remember { mutableStateOf(false) }
     var zoomViewfinder by remember { mutableStateOf(WhiteboardModel.ZoomViewfinder()) }
     var zoomDockSize by remember { mutableStateOf(IntSize(1, 1)) }
@@ -1827,7 +1831,7 @@ private fun ActiveRoomContent(
     var activeGroupPreview by remember { mutableStateOf<List<SharedStroke>?>(null) }
     val activePointWidths = remember { mutableStateListOf<Float>() }
 
-    val headerAndControlsItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+    val roomHeaderItem: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // Room Header with Copyable Room Code
         item(contentType = "room_header") {
             Column(
@@ -1990,6 +1994,10 @@ private fun ActiveRoomContent(
             }
         }
 
+        }
+    }
+
+    val deskAndTimerItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         if (diagnosticsExpanded) {
             item {
                 val diagnosticsText by diagnosticsFlow?.collectAsStateWithLifecycle()
@@ -2047,18 +2055,52 @@ private fun ActiveRoomContent(
                 }
                 val isTimerIdle = !uiState.roomTimerRunning && remainingSeconds >= presetTotalSeconds
                 FocusOrb(running = uiState.roomTimerRunning, isIdle = isTimerIdle, modifier = Modifier.fillMaxWidth().height(78.dp))
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf("25/5", "50/10", "Custom").forEach { preset ->
-                        TextButton(onClick = {
-                            if (preset == "Custom") customMinutes.toIntOrNull()?.let(onResetCustomTimer)
-                            else onSetPreset(preset)
-                        }) { Text(preset, color = if (uiState.selectedTimerPreset == preset) AmberStreak else TextSecondary) }
+                        val activePreset = uiState.selectedTimerPreset == preset
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (activePreset) AmberDim.copy(alpha = 0.35f) else SlateElevated)
+                                .border(1.dp, if (activePreset) AmberStreak else SlateBorder, RoundedCornerShape(50))
+                                .clickable {
+                                    if (preset == "Custom") customMinutes.toIntOrNull()?.let(onResetCustomTimer)
+                                    else onSetPreset(preset)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = preset,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (activePreset) AmberStreak else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                     OutlinedTextField(customMinutes, { customMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("min") }, singleLine = true, modifier = Modifier.width(72.dp))
                 }
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Deep Focus", "Solving Problems", "Open for Doubts", "On Break").forEach { intent ->
-                        TextButton(onClick = { onSetIntent(intent) }) { Text(intent, color = if (intent == uiState.studyIntent) EmeraldFocus else TextSecondary, maxLines = 1) }
+                        val activeIntent = intent == uiState.studyIntent
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (activeIntent) EmeraldDim.copy(alpha = 0.4f) else SlateElevated)
+                                .border(1.dp, if (activeIntent) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
+                                .clickable { onSetIntent(intent) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = intent,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (activeIntent) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (activeIntent) EmeraldFocus else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -2192,11 +2234,71 @@ private fun ActiveRoomContent(
                         }
                     }
                 }
-                if (controlsVisible) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Desk Dim", color = TextSecondary)
-                    Switch(checked = uiState.deskDimEnabled, onCheckedChange = onSetDeskDim)
-                    TextButton(onClick = onSwitchCamera) { Text("Switch camera") }
-                    TextButton(onClick = { noiseDrawerExpanded = !noiseDrawerExpanded }) { Text("Focus sound") }
+                if (controlsVisible) Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (uiState.deskDimEnabled) IndigoDim.copy(alpha = 0.4f) else SlateElevated)
+                            .border(1.dp, if (uiState.deskDimEnabled) IndigoBright else SlateBorder, RoundedCornerShape(12.dp))
+                            .clickable { onSetDeskDim(!uiState.deskDimEnabled) }
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (uiState.deskDimEnabled) "Desk Dim: ON" else "Desk Dim",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (uiState.deskDimEnabled) IndigoBright else TextSecondary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SlateElevated)
+                            .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                            .clickable(onClick = onSwitchCamera)
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Switch cam",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (noiseDrawerExpanded) EmeraldDim.copy(alpha = 0.35f) else SlateElevated)
+                            .border(1.dp, if (noiseDrawerExpanded) EmeraldFocus else SlateBorder, RoundedCornerShape(12.dp))
+                            .clickable { noiseDrawerExpanded = !noiseDrawerExpanded }
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Focus sound",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (noiseDrawerExpanded) EmeraldFocus else IndigoBright,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
                 if (controlsVisible) Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2229,6 +2331,10 @@ private fun ActiveRoomContent(
             }
         }
 
+        }
+    }
+
+    val peersAndChatItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // Participant Grid (isolated so remoteVideoTracks & speakerLevels only recompose cards)
         item(contentType = "participant_grid") {
             val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
@@ -2290,7 +2396,7 @@ private fun ActiveRoomContent(
         }
     }
 
-    val whiteboardAndChatItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+    val boardAndNotesItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         item(contentType = "whiteboard_panel") {
             val wbState by whiteboardStateFlow?.collectAsStateWithLifecycle()
                 ?: remember { mutableStateOf(DualWhiteboardState()) }
@@ -2300,7 +2406,23 @@ private fun ActiveRoomContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Session intention & Whiteboard", color = AmberStreak, style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(sessionGoal, { sessionGoal = it.take(100) }, label = { Text("Chapter / problem set goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = { onSaveRoomSession(0, room.subject, sessionGoal) }) { Text("Save goal", color = EmeraldFocus) }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(EmeraldDim.copy(alpha = 0.4f))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
+                        .clickable { onSaveRoomSession(0, room.subject, sessionGoal) }
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "Save goal",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldFocus,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
                 DualModeWhiteboardPanel(
                     wbState = wbState,
                     isOfflineMode = uiState.isOfflineMode,
@@ -2323,15 +2445,36 @@ private fun ActiveRoomContent(
                     onSnapShape = onWbSnapShape,
                     modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(onClick = onOpenNotebook) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(EmeraldDim.copy(alpha = 0.35f))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
+                        .clickable(onClick = onOpenNotebook)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
                     Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Open Full-Screen Notebook (${uiState.selectedFolder})", color = EmeraldFocus)
+                    Text(
+                        text = "Open Full-Screen Notebook (${uiState.selectedFolder})",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = EmeraldFocus,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 OutlinedTextField(scratchpad, { scratchpad = it.take(500) }, label = { Text("Quick text / math note") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
             }
         }
+    }
 
+    // Real-time Room Chat appended to peersAndChatItems
+    val roomChatItem: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // Real-time Room Chat
         item(contentType = "room_chat") {
             Column(
@@ -2414,27 +2557,176 @@ private fun ActiveRoomContent(
             LazyColumn(
                 modifier = Modifier.weight(0.45f).fillMaxHeight(),
                 contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = headerAndControlsItems
-            )
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                roomHeaderItem()
+                deskAndTimerItems()
+                peersAndChatItems()
+            }
             LazyColumn(
                 modifier = Modifier.weight(0.55f).fillMaxHeight(),
                 contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = whiteboardAndChatItems
-            )
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                boardAndNotesItems()
+                roomChatItem()
+            }
         }
     } else {
-        LazyColumn(
-            modifier = modifier.fillMaxSize().pointerInput(uiState.deskDimEnabled) {
-                detectTapGestures(onTap = { lastTouchMs = System.currentTimeMillis(); controlsVisible = true })
-            },
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        val remainingSeconds by roomRemainingSecondsFlow?.collectAsStateWithLifecycle()
+            ?: remember(uiState.roomRemainingSeconds) { mutableIntStateOf(uiState.roomRemainingSeconds) }
+        val formattedTimer = remember(remainingSeconds) { RoomsUiState.formatRoomSeconds(remainingSeconds) }
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .pointerInput(uiState.deskDimEnabled) {
+                    detectTapGestures(onTap = { lastTouchMs = System.currentTimeMillis(); controlsVisible = true })
+                }
         ) {
-            headerAndControlsItems()
-            whiteboardAndChatItems()
-            item(contentType = "bottom_spacer") { Spacer(modifier = Modifier.height(72.dp)) }
+            // Pinned Compact Room Header + Timer Bar
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SlateSurface)
+                    .border(1.dp, SlateBorder)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = room.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = room.code,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = IndigoBright,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Room Code", room.code))
+                                    Toast.makeText(context, "Room code copied: ${room.code}", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                            Text("•", color = TextMuted, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                text = "${uiState.participants.size} in room",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldFocus
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (uiState.roomTimerRunning) EmeraldDim.copy(alpha = 0.45f) else SlateElevated)
+                                .border(
+                                    1.dp,
+                                    if (uiState.roomTimerRunning) EmeraldFocus else SlateBorder,
+                                    RoundedCornerShape(50)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = formattedTimer,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = if (uiState.roomTimerRunning) EmeraldFocus else TextPrimary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        FilledIconButton(
+                            onClick = onToggleRoomTimer,
+                            modifier = Modifier.size(32.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = if (uiState.roomTimerRunning) AmberStreak else IndigoPrimary,
+                                contentColor = if (uiState.roomTimerRunning) ObsidianBg else TextPrimary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.roomTimerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (uiState.roomTimerRunning) "Pause" else "Start",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        IconButton(onClick = { showLeaveSummary = true }, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
+                                contentDescription = "Leave room",
+                                tint = CrimsonAlert,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 3 Segmented Pills: Desk & Timer | Board & Notes | Peers & Chat
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("Desk & Timer", "Board & Notes", "Peers & Chat").forEachIndexed { idx, label ->
+                        val selected = activeRoomTab == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) IndigoDim else SlateElevated)
+                                .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                                .clickable { activeRoomTab = idx }
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) IndigoBright else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (activeRoomTab) {
+                    0 -> {
+                        deskAndTimerItems()
+                    }
+                    1 -> {
+                        boardAndNotesItems()
+                    }
+                    else -> {
+                        peersAndChatItems()
+                        roomChatItem()
+                    }
+                }
+                item(contentType = "bottom_spacer") { Spacer(modifier = Modifier.height(72.dp)) }
+            }
         }
     }
     if (showLeaveSummary) {
@@ -2704,34 +2996,40 @@ private fun ParticipantCard(
                 )
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("🔥", "⚡", "🎯").forEach { emoji ->
+        if (!peer.isSelf || activeCheer != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!peer.isSelf) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("🔥", "⚡", "🎯").forEach { emoji ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(SlateElevated)
+                                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                                    .clickable { onSendSilentCheer(emoji) }
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                            ) {
+                                Text(text = emoji, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
+                }
+                if (activeCheer != null) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(SlateElevated)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                            .clickable { onSendSilentCheer(emoji) }
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                            .background(EmeraldFocus.copy(alpha = 0.22f))
+                            .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text(text = emoji, fontSize = 11.sp)
+                        Text(text = "${activeCheer.emoji}!", fontSize = 12.sp, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                     }
-                }
-            }
-            if (activeCheer != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(EmeraldFocus.copy(alpha = 0.22f))
-                        .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(text = "${activeCheer.emoji}!", fontSize = 12.sp, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2787,7 +3085,7 @@ private fun CreateRoomDialog(
     val activeStream = effectiveStreams.firstOrNull { it.id == selectedStreamId } ?: effectiveStreams.first()
     var roomName by remember { mutableStateOf("") }
     var subject by remember {
-        mutableStateOf(defaultSubject.takeIf { it in listOf("JEE 2027", "NEET", "Boards", "Coding", "General") } ?: "General")
+        mutableStateOf(defaultSubject.takeIf { it in listOf("JEE 2028", "NEET", "Boards", "Coding", "General") } ?: "General")
     }
     var isPrivate by remember { mutableStateOf(false) }
 
@@ -2860,7 +3158,7 @@ private fun CreateRoomDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("JEE 2027", "NEET", "Boards", "Coding", "General").forEach { tag ->
+                    listOf("JEE 2028", "NEET", "Boards", "Coding", "General").forEach { tag ->
                         val selected = subject.equals(tag, ignoreCase = true)
                         Box(
                             modifier = Modifier
@@ -3183,6 +3481,7 @@ internal fun ProNotebookStudio(
     val palette = LocalLockedInPalette.current
     val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
     var zoomWindowEnabled by remember { mutableStateOf(false) }
+    var activeRoomTab by remember(room.id) { mutableStateOf(0) } // 0 = Desk & Timer, 1 = Board & Notes, 2 = Peers & Chat
     var zoomAutoAdvance by remember { mutableStateOf(false) }
     var zoomViewfinder by remember { mutableStateOf(WhiteboardModel.ZoomViewfinder()) }
     var zoomDockSize by remember { mutableStateOf(IntSize(1, 1)) }
@@ -3329,10 +3628,10 @@ internal fun ProNotebookStudio(
     val canvasComposable: @Composable (Modifier) -> Unit = { boxMod ->
         Box(
             modifier = boxMod
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(palette.bg)
-                .border(1.dp, palette.border, RoundedCornerShape(14.dp))
-                .ergonomicFocusAndHoverRing(RoundedCornerShape(14.dp))
+                .border(1.dp, palette.border.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                .ergonomicFocusAndHoverRing(RoundedCornerShape(16.dp))
                 .onKeyEvent { keyEvent ->
                     if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
                     when {
@@ -4655,104 +4954,307 @@ internal fun ProNotebookStudio(
             }
         }
     } else {
+        var toolsMenuExpanded by remember { mutableStateOf(false) }
+        var shapesMenuExpanded by remember { mutableStateOf(false) }
+        var foldersMenuExpanded by remember { mutableStateOf(false) }
+        val strokeSizeLabel = when {
+            wbState.strokeThickness < 3.5f -> "S"
+            wbState.strokeThickness < 7.5f -> "M"
+            else -> "L"
+        }
+        val isShapeTool = wbState.tool in setOf(
+            WhiteboardTool.LINE,
+            WhiteboardTool.DASHED_LINE,
+            WhiteboardTool.ARROW,
+            WhiteboardTool.RECTANGLE,
+            WhiteboardTool.CIRCLE,
+            WhiteboardTool.CLOZE,
+            WhiteboardTool.LASER
+        )
+
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .background(palette.bg)
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Top Bar: Folder Selector & Optional Close
+            // Row 1: Top Navigation Bar (Page X/Y + </> /+ Page | Undo/Redo | Single Zoom 2.5x + Tools ⋮)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.surface)
+                    .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                // Left: Compact Page X / Y + < / > / + Page
                 Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    uiState.folders.forEach { folder ->
-                        val selected = folder == uiState.selectedFolder
+                    if (showCloseButton) {
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.CloseFullscreen, contentDescription = "Close Notebook", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    Box {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (selected) IndigoDim else SlateElevated)
-                                .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
-                                .clickable { onSelectFolder(folder) }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .background(SlateElevated)
+                                .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                                .clickable { foldersMenuExpanded = true }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Text(folder, style = MaterialTheme.typography.labelSmall, color = if (selected) IndigoBright else TextSecondary)
+                            Text(
+                                text = "P$pageNum/$pageCount",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = foldersMenuExpanded,
+                            onDismissRequest = { foldersMenuExpanded = false }
+                        ) {
+                            uiState.folders.forEach { folder ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (folder == uiState.selectedFolder) "✓ $folder" else folder,
+                                            fontWeight = if (folder == uiState.selectedFolder) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        onSelectFolder(folder)
+                                        foldersMenuExpanded = false
+                                    }
+                                )
+                            }
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("+ New Folder", color = EmeraldFocus, fontWeight = FontWeight.SemiBold) },
+                                onClick = {
+                                    foldersMenuExpanded = false
+                                    showNewFolderDialog = true
+                                }
+                            )
                         }
                     }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(EmeraldDim.copy(alpha = 0.5f))
-                            .clickable { showNewFolderDialog = true }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .background(SlateElevated)
+                            .clickable(enabled = pageNum > 1, onClick = onPrevPage)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
                     ) {
-                        Text("+ New Folder", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
+                        Icon(
+                            Icons.Rounded.ChevronLeft,
+                            contentDescription = "Previous page",
+                            tint = if (pageNum > 1) palette.textPrimary else TextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SlateElevated)
+                            .clickable(enabled = pageNum < pageCount, onClick = onNextPage)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "Next page",
+                            tint = if (pageNum < pageCount) palette.textPrimary else TextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(EmeraldDim.copy(alpha = 0.45f))
+                            .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
+                            .clickable(onClick = onAddPage)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "+Pg",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldFocus,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
-                if (showCloseButton) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.CloseFullscreen, contentDescription = "Close Notebook", tint = TextPrimary)
-                    }
-                }
-            }
 
-            // Multi-Page Slide Deck Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.surface)
-                    .border(1.dp, palette.border, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Page $pageNum / $pageCount",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onPrevPage, enabled = pageNum > 1) { Text("Prev") }
-                    TextButton(onClick = onNextPage, enabled = pageNum < pageCount) { Text("Next") }
-                    TextButton(onClick = onAddPage) { Text("+ Page", color = EmeraldFocus) }
-                    TextButton(onClick = { zoomWindowEnabled = !zoomWindowEnabled }) {
-                    Text(
-                        text = if (zoomWindowEnabled) "Zoom 2.5×: ON" else "Zoom 2.5×",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                // Center: Pinned Undo & Redo
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(onClick = onUndo, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextPrimary, modifier = Modifier.size(17.dp))
+                    }
+                    IconButton(onClick = onRedo, enabled = wbState.canRedo, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) TextPrimary else TextMuted, modifier = Modifier.size(17.dp))
+                    }
                 }
-                if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
+
+                // Right: Single Zoom 2.5x toggle pill + Tools (⋮) overflow menu
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(IndigoDim)
                                 .clickable(onClick = onResetZoom)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = 7.dp, vertical = 4.dp)
                         ) {
-                            Text("100%", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                            Text("100%", style = MaterialTheme.typography.labelSmall, color = IndigoBright, maxLines = 1, softWrap = false)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (zoomWindowEnabled) palette.secondaryDim else SlateElevated)
+                            .border(1.dp, if (zoomWindowEnabled) palette.secondary else SlateBorder, RoundedCornerShape(50))
+                            .clickable { zoomWindowEnabled = !zoomWindowEnabled }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = if (zoomWindowEnabled) "Zoom 2.5× ON" else "Zoom 2.5×",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { toolsMenuExpanded = true }, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = "Tools", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = toolsMenuExpanded,
+                            onDismissRequest = { toolsMenuExpanded = false }
+                        ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Import PDF", color = AmberStreak) },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    pdfPicker.launch(arrayOf("application/pdf"))
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (isExportingPdf) "Exporting PDF…" else "Share PDF", color = EmeraldFocus) },
+                                enabled = !isExportingPdf,
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    exportAndSharePdf()
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Plot Function", color = Color(0xFF00F5D4)) },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    showPlotterDialog = true
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Mind-Map", color = IndigoBright) },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
+                                    if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder
+                                    if (mindMapBranchesInput.isBlank() && existingTexts.isNotEmpty()) {
+                                        mindMapBranchesInput = existingTexts.take(6).joinToString("\n")
+                                    }
+                                    showMindMapDialog = true
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (recallViewEnabled) "Recall: ON" else "Recall Mode", color = if (recallViewEnabled) EmeraldFocus else TextPrimary) },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    recallViewEnabled = !recallViewEnabled
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Flashcards", color = AmberStreak) },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    val items = wbState.personalStrokes.filter {
+                                        it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
+                                    }
+                                    val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
+                                    onLaunchFlashcards(cardDeck)
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Add Text Box") },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    showTextDialog = true
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Attach Photo") },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    photoPicker.launch("image/*")
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Snap Shape") },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    onSnapShape()
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Ink → Text") },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    onRecognizeInk(canvasSize.width.toFloat(), canvasSize.height.toFloat())
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Paper: ${wbState.gridMode.label}") },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    onCycleGrid()
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Clear Page", color = CrimsonAlert) },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    selectedStrokeId = null
+                                    onClear()
+                                }
+                            )
                         }
                     }
                 }
             }
 
-            // Pro Studio Toolbar
+            // Row 2: Primary Ink Dock (Single-line, zero-wrapping row)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.surface)
+                    .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -4760,109 +5262,116 @@ internal fun ProNotebookStudio(
                     val selected = wbState.selectedColorArgb == argb
                     Box(
                         modifier = Modifier
-                            .size(22.dp)
+                            .size(20.dp)
                             .clip(CircleShape)
                             .background(Color(argb))
                             .border(if (selected) 2.5.dp else 1.dp, if (selected) IndigoBright else Color.White.copy(alpha = 0.25f), CircleShape)
                             .clickable { onSelectColor(argb) }
                     )
                 }
-                toolPairs.forEach { (tool, label) ->
+                listOf(
+                    WhiteboardTool.PEN to "Pen",
+                    WhiteboardTool.HIGHLIGHTER to "Highlighter",
+                    WhiteboardTool.LASSO to "Lasso"
+                ).forEach { (tool, label) ->
+                    val active = wbState.tool == tool
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (wbState.tool == tool) IndigoDim else SlateElevated)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (active) IndigoDim else SlateElevated)
+                            .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { onSelectTool(tool) }
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
-                        Text(label, style = MaterialTheme.typography.labelSmall, color = TextPrimary)
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) IndigoBright else TextPrimary,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
-                IconButton(onClick = { showTextDialog = true }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.TextFields, contentDescription = "Add Text Box", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                }
-                IconButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Attach Photo", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (isShapeTool) IndigoDim else SlateElevated)
+                            .border(1.dp, if (isShapeTool) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                            .clickable { shapesMenuExpanded = true }
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Shapes",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isShapeTool) IndigoBright else TextPrimary,
+                            fontWeight = if (isShapeTool) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = shapesMenuExpanded,
+                        onDismissRequest = { shapesMenuExpanded = false }
+                    ) {
+                        listOf(
+                            WhiteboardTool.LINE to "Line",
+                            WhiteboardTool.DASHED_LINE to "Dashed Line",
+                            WhiteboardTool.ARROW to "Arrow",
+                            WhiteboardTool.RECTANGLE to "Rectangle",
+                            WhiteboardTool.CIRCLE to "Circle",
+                            WhiteboardTool.CLOZE to "Formula Cloze",
+                            WhiteboardTool.LASER to "Laser Pointer"
+                        ).forEach { (shapeTool, shapeLabel) ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (wbState.tool == shapeTool) "✓ $shapeLabel" else shapeLabel,
+                                        fontWeight = if (wbState.tool == shapeTool) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    onSelectTool(shapeTool)
+                                    shapesMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(SlateElevated)
-                        .clickable { pdfPicker.launch(arrayOf("application/pdf")) }
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (wbState.tool == WhiteboardTool.ERASER) CrimsonAlert.copy(alpha = 0.25f) else SlateElevated)
+                        .border(1.dp, if (wbState.tool == WhiteboardTool.ERASER) CrimsonAlert else SlateBorder, RoundedCornerShape(50))
+                        .clickable { onSelectTool(WhiteboardTool.ERASER) }
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Import DPP PDF", tint = AmberStreak, modifier = Modifier.size(14.dp))
-                        Text("Import PDF", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(EmeraldDim.copy(alpha = 0.55f))
-                        .clickable(enabled = !isExportingPdf, onClick = exportAndSharePdf)
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Rounded.Share, contentDescription = "Share PDF", tint = EmeraldFocus, modifier = Modifier.size(14.dp))
-                        Text(if (isExportingPdf) "Exporting…" else "Share PDF", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
-                    }
-                }
-                IconButton(onClick = onSnapShape, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = "Snap Shape", tint = EmeraldFocus, modifier = Modifier.size(16.dp))
-                }
-                TextButton(onClick = {
-                    onRecognizeInk(canvasSize.width.toFloat(), canvasSize.height.toFloat())
-                }) {
-                    Text("Ink→Text", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
-                }
-                IconButton(onClick = onUndo, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextSecondary, modifier = Modifier.size(16.dp))
-                }
-                IconButton(onClick = onRedo, enabled = wbState.canRedo, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) TextPrimary else TextMuted, modifier = Modifier.size(16.dp))
-                }
-                IconButton(onClick = onCycleThickness, modifier = Modifier.size(30.dp)) {
-                    Text("${wbState.strokeThickness.toInt()}px", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                }
-                IconButton(onClick = onCycleGrid, modifier = Modifier.size(30.dp)) {
-                    Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = IndigoBright)
-                }
-                TextButton(onClick = { zoomWindowEnabled = !zoomWindowEnabled }) {
                     Text(
-                        text = if (zoomWindowEnabled) "Zoom 2.5×: ON" else "Zoom 2.5×",
+                        text = "Eraser",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
-                        fontWeight = FontWeight.SemiBold
+                        color = if (wbState.tool == WhiteboardTool.ERASER) CrimsonAlert else TextPrimary,
+                        fontWeight = if (wbState.tool == WhiteboardTool.ERASER) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
-                TextButton(onClick = { showPlotterDialog = true }) {
-                    Text("Plot", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00F5D4))
-                }
-                TextButton(onClick = {
-                    val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
-                    if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder
-                    if (mindMapBranchesInput.isBlank() && existingTexts.isNotEmpty()) {
-                        mindMapBranchesInput = existingTexts.take(6).joinToString("\n")
-                    }
-                    showMindMapDialog = true
-                }) {
-                    Text("Mind-Map", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
-                }
-                TextButton(onClick = { recallViewEnabled = !recallViewEnabled }) {
-                    Text(if (recallViewEnabled) "Recall: ON" else "Recall", style = MaterialTheme.typography.labelSmall, color = if (recallViewEnabled) EmeraldFocus else TextSecondary)
-                }
-                TextButton(onClick = {
-                    val items = wbState.personalStrokes.filter {
-                        it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
-                    }
-                    val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
-                    onLaunchFlashcards(cardDeck)
-                }) {
-                    Text("Flashcards", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
-                }
-                IconButton(onClick = { selectedStrokeId = null; onClear() }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear Page", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(SlateElevated)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                        .clickable(onClick = onCycleThickness)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = strokeSizeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
@@ -4870,7 +5379,8 @@ internal fun ProNotebookStudio(
                 Text(
                     text = uiState.inkStatusMessage,
                     style = MaterialTheme.typography.labelSmall,
-                    color = EmeraldFocus
+                    color = EmeraldFocus,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
 

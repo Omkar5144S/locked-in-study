@@ -310,7 +310,7 @@ object EconomyAndPetStore {
             put("petXp", cur.petXp)
             put("studentName", studyPrefs.getString("student_name", "Scholar") ?: "Scholar")
             put("studentInitials", studyPrefs.getString("student_initials", "OM") ?: "OM")
-            put("studentTarget", studyPrefs.getString("student_target", "Class 11 • JEE 2027") ?: "Class 11 • JEE 2027")
+            put("studentTarget", studyPrefs.getString("student_target", "Class 11 • JEE 2028") ?: "Class 11 • JEE 2028")
             put("dailyGoalHours", studyPrefs.getInt("daily_goal_hours", 4))
         }.toString(2)
     }
@@ -362,7 +362,7 @@ object EconomyAndPetStore {
             studyPrefs.edit().apply {
                 if (obj.has("studentName")) putString("student_name", obj.optString("studentName", "Scholar"))
                 if (obj.has("studentInitials")) putString("student_initials", obj.optString("studentInitials", "OM"))
-                if (obj.has("studentTarget")) putString("student_target", obj.optString("studentTarget", "Class 11 • JEE 2027"))
+                if (obj.has("studentTarget")) putString("student_target", obj.optString("studentTarget", "Class 11 • JEE 2028"))
                 if (obj.has("dailyGoalHours")) putInt("daily_goal_hours", obj.optInt("dailyGoalHours", 4).coerceIn(1, 16))
             }.apply()
 

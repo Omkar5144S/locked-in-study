@@ -10,21 +10,22 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="manifest.json">
-  <title>LOCKED-IN — Dual-Feed Public Study Accountability</title>
-  <meta name="description" content="Hardcore public study accountability room with dual-feed WebRTC video, AI distraction detection, 25 meme sound triggers, and live leaderboards.">
+  <title>LOCKED-IN — Free Offline-First JEE &amp; NEET Study OS</title>
+  <meta name="description" content="A 100% free, offline-first Android Study OS for JEE and NEET 2028 aspirants. Zero ads, zero subscriptions, open source.">
   <link rel="canonical" href="https://omkar5144s.github.io/locked-in-study/">
   
   <!-- Open Graph / Facebook / Discord / WhatsApp (Drop a 1200x630 app screenshot at assets/og-preview.png) -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://omkar5144s.github.io/locked-in-study/">
-  <meta property="og:title" content="LOCKED-IN — Extreme Study Accountability Room">
-  <meta property="og:description" content="Dual-feed video, AI phone detection, 25 meme sound triggers, Wall of Shame, and Pomodoro focus timers. Lock in with your peers right now!">
+  <meta property="og:title" content="LOCKED-IN — Free Offline-First JEE &amp; NEET Study OS">
+  <meta property="og:description" content="Notebook, revision, focus tools and CBT practice in one free, offline-first Android Study OS.">
   <meta property="og:image" content="https://omkar5144s.github.io/locked-in-study/assets/og-preview.png">
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="LOCKED-IN — Extreme Study Accountability Room">
-  <meta name="twitter:description" content="Dual-feed video, AI phone detection, 25 meme sound triggers, Wall of Shame, and Pomodoro focus timers.">
+  <meta name="twitter:title" content="LOCKED-IN — Free Offline-First JEE &amp; NEET Study OS">
+  <meta name="twitter:description" content="Notebook, revision, focus tools and CBT practice in one free, offline-first Android Study OS.">
+  <link rel="stylesheet" href="./styles/landing.css">
   <meta name="twitter:image" content="https://omkar5144s.github.io/locked-in-study/assets/og-preview.png">
   <script>
     (function() {
@@ -71,22 +72,51 @@
     }
     @media (prefers-reduced-motion: reduce) { #break-breath-circle { animation: none; } }
   </style>
-  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="preload" href="/assets/fonts/115-PlusJakartaSans-latin-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/119-PlusJakartaSans-latin-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/123-PlusJakartaSans-latin-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/127-PlusJakartaSans-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/105-JetBrainsMono-latin-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/111-JetBrainsMono-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 
-  <!-- Firebase Web SDK v10 (Compat CDN) - deferred so the big SDK JS never blocks first paint
-       Self-hosted in /public/assets/ so it is same-origin + SW-cacheable (see _headers). -->
-  <script defer src="/locked-in-study/assets/firebase-app-compat.js"></script>
-  <script defer src="/locked-in-study/assets/firebase-auth-compat.js"></script>
-  <script defer src="/locked-in-study/assets/firebase-firestore-compat.js"></script>
 </head>
 <body>
+  <main id="product-landing" class="landing-page">
+    <header class="site-header wrap">
+      <a class="wordmark" href="#top" aria-label="LOCKED-IN home"><span class="brand-mark" aria-hidden="true">L</span> LOCKED-IN</a>
+      <nav aria-label="Main navigation"><a href="#features">Features</a><a href="#compare">Compare</a><a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener">Source</a></nav>
+      <a class="header-download" href="https://github.com/Omkar5144S/locked-in-study/releases/latest">Get the APK <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <section class="hero wrap" id="top">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span> BUILT FOR JEE &amp; NEET 2028</div>
+        <h1>The 100% Free, Offline-First Study OS for <em>JEE &amp; NEET Aspirants</em></h1>
+        <p class="hero-lede">Your notes, focus tools, revision system and exam practice—together in one Android app. Made to keep working when your internet doesn’t.</p>
+        <div class="hero-actions"><a class="button button-primary" id="apk-download" href="https://github.com/Omkar5144S/locked-in-study/releases/latest"><span aria-hidden="true">↓</span> Download latest APK <small id="release-tag">Free · Android</small></a><a class="button button-secondary" href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener">View source &amp; changelog <span aria-hidden="true">↗</span></a></div>
+        <p class="download-note" id="release-status" aria-live="polite">Direct from GitHub Releases · no account required</p>
+        <ul class="trust-list" aria-label="Product highlights"><li>Android 8.0+</li><li>100% Offline-First</li><li>Zero Ads / Zero Paywalls</li><li>Open Source</li></ul>
+      </div>
+      <div class="hero-art" aria-label="LOCKED-IN study dashboard preview" role="img">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="app-window"><div class="window-top"><span class="window-brand"><b>L</b> LOCKED-IN</span><span class="window-date">TUESDAY · 06:42</span><span class="window-live">● FOCUS</span></div><div class="window-body"><div class="window-greeting">GOOD EVENING, SCHOLAR <span>✦</span></div><h2>One block at a time.</h2><div class="focus-card"><div><span class="card-label">DEEP WORK · PHYSICS</span><strong>Electrostatics</strong><small>Gauss’s Law · 12 problems</small></div><div class="timer-ring"><span>42<small>:18</small></span></div></div><div class="mini-stats"><div><span>STUDY TODAY</span><b>04h 20m</b><i><u></u></i></div><div><span>STREAK</span><b>12 <small>days</small></b><div class="streak-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="schedule-row"><span class="schedule-time">07:00</span><span class="schedule-dot"></span><span>Revise mistakes</span><span class="schedule-pill">NEXT</span></div></div><div class="window-footer"><span>● SAVED ON DEVICE</span><span>SYNC PAUSED · OFFLINE</span></div></div>
+        <div class="float-chip chip-free"><span>₹</span><div><b>₹0. Forever.</b><small>No subscriptions</small></div></div><div class="float-chip chip-offline"><span>⌁</span><div><b>Works offline</b><small>Your study stays yours</small></div></div>
+      </div>
+      <div class="hero-bottom"><span>ONE APP. YOUR WHOLE STUDY LOOP.</span><span class="bottom-line"></span><a href="#features">Explore the toolkit <b>↓</b></a></div>
+    </section>
+
+    <section class="proof-strip"><div class="wrap proof-inner"><span>BUILT FOR THE LONG GAME</span><b>JEE Main + Advanced</b><i></i><b>NEET UG</b><i></i><b>Offline by default</b><i></i><b><strong>$0</strong> server bloat</b></div></section>
+
+    <section class="features-section wrap" id="features"><div class="section-heading"><div><div class="eyebrow">THE STUDY TOOLKIT</div><h2>Everything you need.<br><em>Nothing you have to pay for.</em></h2></div><p>Six focused tools designed around how serious exam prep actually works: learn, solve, review, protect your time, and repeat.</p></div>
+      <div class="feature-grid">
+        <article class="feature-card feature-large"><div class="feature-top"><span class="feature-icon">▤</span><span class="feature-number">01 / NOTES</span></div><h3>Pro Notebook Studio</h3><p>Bring your PDFs and DPPs. Write naturally, zoom in for precision, select groups with a lasso, then export clean A4 notes.</p><div class="feature-tags"><span>Offline PDF / DPP import</span><span>2.5× Precision Zoom</span><span>Freehand Lasso + group undo</span><span>1-tap A4 PDF export</span></div><div class="paper-preview"><div class="paper-grid"></div><span class="paper-caption">FIELD NOTES · ELECTROSTATICS</span><div class="paper-equation">∮ E · dA = <b>q<sub>enc</sub></b> / ε₀</div><svg viewBox="0 0 290 65" aria-hidden="true"><path d="M10 45 C40 44 38 12 74 14 S105 53 137 41 S174 7 207 20 S244 49 281 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M10 56H280M20 8V57" fill="none" stroke="currentColor" stroke-width="1" opacity=".25"/></svg></div></article>
+        <article class="feature-card"><div class="feature-top"><span class="feature-icon violet">∫</span><span class="feature-number">02 / THINK</span></div><h3>Native Offline Math &amp; Plotter</h3><p>Typeset math and chemistry without a web view. Explore functions and connect ideas visually.</p><div class="formula-sample"><span>∫<sub>a</sub><sup>b</sup> f(x) dx = F(b) − F(a)</span><span class="formula-chem">H₂SO₄ + 2NaOH → Na₂SO₄ + 2H₂O</span></div><div class="feature-tags"><span>LaTeX \\frac / \\int / \\ce{...}</span><span>Zoomable y = f(x)</span><span>Spider-Node Mind-Maps</span><span>Formula Cloze · Blur &amp; Reveal</span></div></article>
+        <article class="feature-card"><div class="feature-top"><span class="feature-icon orange">↻</span><span class="feature-number">03 / REPAIR</span></div><h3>Mistake-to-Repair Flashcards</h3><p>Turn every miss into the next thing you master. SM-2 spaced repetition brings weak spots back at the right time.</p><div class="error-chips"><span>Concept</span><span>Algebra</span><span>Units</span><span>Misread</span><span>Time Pressure</span></div><div class="flip-card"><span>FRONT · MISTAKE</span><b>Which assumption failed?</b><i>Tap to reveal the repair ↗</i></div></article>
+        <article class="feature-card"><div class="feature-top"><span class="feature-icon red">◉</span><span class="feature-number">04 / PROTECT</span></div><h3>Strict Focus, Smarter Blocking</h3><p>A monotonic countdown keeps focus honest. Block Shorts and Reels while keeping YouTube lectures and Physics Wallah available.</p><div class="block-demo"><div><span class="app-dot yt">▶</span><b>YouTube lecture</b><span class="allow">ALLOWED</span></div><div><span class="app-dot ig">▧</span><b>Instagram Reels</b><span class="blocked">BLOCKED</span></div><div class="focus-count"><span>FOCUS SESSION</span><strong>24:59</strong><small>Timer keeps its time.</small></div></div></article>
+        <article class="feature-card"><div class="feature-top"><span class="feature-icon cyan">▦</span><span class="feature-number">05 / RHYTHM</span></div><h3>Your Day, in 144 Slots</h3><p>See all 24 hours at a glance. Keep study blocks distinct from 10-minute power breaks, in a theme that feels right at 2 AM.</p><div class="timeline-label"><span>24-HOUR TIMELINE</span><span>10-MIN BREAKS MARKED</span></div><div class="timeline" id="landing-timeline" aria-label="144 ten-minute slots in a 24-hour day"></div><div class="theme-swatches"><span>Obsidian Tactical</span><span>E-Ink Paper</span><span>Nordic Slate</span><span>Amber Terminal (2 AM)</span></div></article>
+        <article class="feature-card"><div class="feature-top"><span class="feature-icon green">⌘</span><span class="feature-number">06 / SIMULATE</span></div><h3>NTA CBT + USB Study-Deck</h3><p>Practice a full 180-minute, 75-question exam with a question palette and per-question time tracking. Plug into a desktop for keyboard and mouse control.</p><div class="exam-preview"><div class="exam-head"><span>MOCK TEST · 180:00</span><span>QUESTION PALETTE</span></div><div class="question-dots"><i class="answered">1</i><i class="answered">2</i><i class="current">3</i><i>4</i><i>5</i><i class="marked">6</i><i>7</i><i>8</i><i>9</i><i>10</i><i>11</i><i>12</i></div></div><div class="key-hints"><span>Ctrl+Z</span><span>Space</span><span>1–6</span><span>B / H / R / C / E</span></div></article>
+      </div>
+    </section>
+
+    <section class="comparison-section" id="compare"><div class="wrap"><div class="section-heading compare-heading"><div><div class="eyebrow">A CLEARER TRADE-OFF</div><h2>Study tools should <em>stay in your corner.</em></h2></div><p>Keep your study stack simple. LOCKED-IN brings notes, focus and exam prep together without a recurring bill.</p></div><div class="comparison-wrap"><table><thead><tr><th>WHAT MATTERS</th><th class="ours">LOCKED-IN</th><th>GOODNOTES /<br>PAID NOTE APPS</th><th>YPT /<br>FOCUS TIMERS</th><th>REGAIN / APP<br>BLOCKERS</th></tr></thead><tbody><tr><th>Works offline</th><td class="ours"><b>✓</b> Core tools</td><td>Varies by app</td><td>Often limited</td><td>Often limited</td></tr><tr><th>JEE-specific tools</th><td class="ours"><b>✓</b> Built for prep</td><td>—</td><td>Study timer</td><td>—</td></tr><tr><th>Notes + revision + focus</th><td class="ours"><b>✓</b> One toolkit</td><td>Notes</td><td>Focus tracking</td><td>Blocking</td></tr><tr><th>Private by default</th><td class="ours"><b>✓</b> On-device first</td><td>Depends on service</td><td>Social features</td><td>Depends on service</td></tr><tr><th>Price</th><td class="ours price">₹0</td><td>May require payment</td><td>Free / paid tiers</td><td>Free / paid tiers</td></tr></tbody></table></div><p class="compare-footnote">Feature availability in other products varies by plan and version. Comparison is about the study workflow, not a claim that every app has the same feature set.</p></div></section>
+
+    <section class="closing-section wrap"><div class="closing-card"><div class="eyebrow"><span class="live-dot"></span> YOUR NEXT STUDY BLOCK STARTS HERE</div><h2>Ready to make your<br><em>focus count?</em></h2><p>Download the latest Android build. Free to use, open to inspect, ready for offline study.</p><a class="button button-primary" href="https://github.com/Omkar5144S/locked-in-study/releases/latest">↓ &nbsp;Get LOCKED-IN for Android</a><small>Android 8.0+ · Direct from GitHub Releases</small><div class="closing-orb" aria-hidden="true"></div></div></section>
+    <footer class="site-footer wrap"><a class="wordmark" href="#top"><span class="brand-mark">L</span> LOCKED-IN</a><span>Free to study. Open to everyone.</span><div><a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener">GitHub source</a><span>·</span><a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a></div></footer>
+  </main>
   <svg id="lucide-sprite" style="display:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="icon-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
     <symbol id="icon-unlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
@@ -794,7 +824,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.6.7.0</span>
+        <span id="app-version-marker">v1.6.7.1</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -1567,7 +1597,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-            <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.7.0 (APK #203)</span> · Built <span id="about-build-date">2026-12-07</span></div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.7.1 (APK #204)</span> · Built <span id="about-build-date">2026-12-07</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>
@@ -2912,7 +2942,7 @@
             <div class="student-profile-banner-glow" aria-hidden="true"></div>
             <div id="profile-avatar-large" class="profile-avatar-large">S</div>
             <h2 id="profile-display-name">Scholar</h2>
-            <span id="profile-exam-badge" class="profile-exam-badge">Class 11 · JEE 2027</span>
+            <span id="profile-exam-badge" class="profile-exam-badge">Class 11 · JEE 2028</span>
             <div id="profile-institution" class="profile-institution">Self-Study &amp; Coaching Track</div>
           </div>
 
@@ -2960,7 +2990,7 @@
           </label>
           <label class="profile-field">
             <span>Target Exam / Class</span>
-            <input type="text" id="profile-input-exam" class="form-input" maxlength="48" placeholder="Class 11 · JEE 2027">
+            <input type="text" id="profile-input-exam" class="form-input" maxlength="48" placeholder="Class 11 · JEE 2028">
           </label>
           <label class="profile-field">
             <span>School / Coaching Track</span>
@@ -3028,6 +3058,6 @@
   <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Vite Single Module Entry (PWA SW handled automatically by vite-plugin-pwa) -->
-  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/landing.js"></script>
 </body>
 </html>

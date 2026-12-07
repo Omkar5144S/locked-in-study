@@ -7,11 +7,22 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,9 +30,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -29,8 +43,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.StudyPetId
 import kotlin.math.PI
@@ -86,12 +102,48 @@ fun ArlunaCanvasPet(
     )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        var isCollapsed by rememberSaveable { mutableStateOf(false) }
         val maxWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(petSizePx)
         val maxHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(petSizePx)
-        // Keep the bubble clear of the bottom navigation and nearby action buttons.
-        val floorMarginPx = with(density) { 84.dp.toPx() }
+        // Keep the bubble clear of the bottom navigation and nearby interactive controls.
+        val floorMarginPx = with(density) { 104.dp.toPx() }
         val maxX = (maxWidthPx - petSizePx).coerceAtLeast(0f)
         val maxY = (maxHeightPx - petSizePx - floorMarginPx).coerceAtLeast(0f)
+
+        if (isCollapsed) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 112.dp)
+                    .clip(RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp))
+                    .background(Color(0xE6151926))
+                    .border(
+                        1.dp,
+                        Color(0xFFFF8A00).copy(alpha = 0.55f),
+                        RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp)
+                    )
+                    .clickable { isCollapsed = false }
+                    .padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (isFocusing) Color(0xFF10B981) else Color(0xFFFF8A00))
+                )
+                Text(
+                    text = "‹ ${petId.displayName.substringBefore(' ')}",
+                    color = Color(0xFFF8FAFC),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            return@BoxWithConstraints
+        }
 
         var posX by remember { mutableFloatStateOf((maxX - with(density) { 16.dp.toPx() }).coerceAtLeast(0f)) }
         var posY by remember { mutableFloatStateOf(maxY) }
@@ -211,6 +263,9 @@ fun ArlunaCanvasPet(
             modifier = Modifier
                 .offset { IntOffset(safeOffsetX, safeOffsetY) }
                 .size(petSizeDp)
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { isCollapsed = true })
+                }
                 .pointerInput(maxX, maxY) {
                     detectDragGestures(
                         onDragStart = {

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.7.1 — Real-Device UI/UX Overhaul, Two-Tier Studio & Data Consistency (2026-12-07)
+- **Floating Mascot Collision Fix (`NativeMainActivity.kt`, `ArlunaCanvasPet.kt`)**: Completely hid the floating Ember Fox / Lumi mascot on workspace-intensive screens (`Notes` studio, `Rooms` active lounge, full-screen notebook, and `JEE CBT Mock`), raised floor clearance, and added tap-to-collapse into a slim edge pill on `Focus`, `Usage`, `Calendar`, and `AI`.
+- **Two-Tier `ProNotebookStudio` (`RoomsScreen.kt`)**: Expanded the paper canvas edge-to-edge with `16.dp` rounded corners, eliminated the duplicate `Zoom 2.5×` button, and organized controls into a clean Top Navigation Bar (`P X/Y`, `<`, `>`, `+Pg`, pinned `Undo`/`Redo`, single `Zoom 2.5×`, `Tools ⋮` overflow menu) and single-line Primary Ink Dock (swatches, `Pen`, `Highlighter`, `Lasso`, `Shapes`, `Eraser`, `S/M/L` stroke width).
+- **Decluttered `Rooms` Study Lounge (`RoomsScreen.kt`)**: Added a pinned compact Room Header + Timer Bar with 3 segmented pills (`Desk & Timer`, `Board & Notes`, `Peers & Chat`), hid silent cheer buttons on `Scholar (You)`, fixed `"Open for Doubts"` chip sizing, aligned `Desk Dim` / `Switch cam` / `Focus sound` into a 3-column grid, and styled timer/goal/notebook actions as tactile pills.
+- **Unified Daily Study Minutes & CBT Insets (`StudyHistoryStore.kt`, `CalendarScreen.kt`, `UsageScreen.kt`, `CbtScreen.kt`)**: Added `getUnifiedDailyStudyMinutes` so `CalendarScreen` and `24-Hour 10m Timeline` always agree, and added `WindowInsets.safeDrawing` + top spacing on `JEE CBT Mock`.
+- **Profile vs. Settings Deduplication & `JEE 2028` Presets (`ProfileSheet.kt`, `PlaceholderScreens.kt`)**: Kept Identity, Exam Target (`Class 11 • JEE 2028` default), Streak Stats, and Drive Backup in `ProfileSheet`, removed duplicate fields from `Settings`, and tucked experimental `gemini-4-*` model IDs behind a collapsible `Advanced / Custom Model IDs` toggle.
+- Bumped web, Android, and updater release identity to `1.6.7.1` / `versionCode 204`.
+
 ## v1.6.7.0 — Flagship Gesture, Ink, Co-Presence & Rate-Limit-Free Updater (2026-12-07)
 
 - **Zero-Rate-Limit GitHub Updater Fallback (`StreamingApkUpdater.java`, `MainActivity.java`, `src/js/app.js`)**: Automatically falls back to `https://github.com/Omkar5144S/locked-in-study/releases/latest` redirect `Location` / `releases/tag/v...` parsing and `releases/latest/download/locked-in-<version>.apk` whenever `api.github.com` returns `HTTP 403` or `429` on shared mobile carrier IPs.

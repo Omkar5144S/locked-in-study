@@ -168,8 +168,8 @@ class NativeMainActivity : ComponentActivity() {
                 }
                 var profileTarget by remember {
                     mutableStateOf(
-                        prefs.getString(FocusViewModel.KEY_STUDENT_TARGET, "Class 11 • JEE 2027")
-                            ?: "Class 11 • JEE 2027"
+                        prefs.getString(FocusViewModel.KEY_STUDENT_TARGET, "Class 11 • JEE 2028")
+                            ?: "Class 11 • JEE 2028"
                     )
                 }
                 var profileTotalMinutes by remember { mutableStateOf(0) }
@@ -185,8 +185,8 @@ class NativeMainActivity : ComponentActivity() {
                     profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
                     profileTarget = prefs.getString(
                         FocusViewModel.KEY_STUDENT_TARGET,
-                        "Class 11 • JEE 2027"
-                    ) ?: "Class 11 • JEE 2027"
+                        "Class 11 • JEE 2028"
+                    ) ?: "Class 11 • JEE 2028"
                     profileTotalMinutes = StudyHistoryStore.getTotalFocusMinutes(this@NativeMainActivity)
                     showProfileSheet = true
                 }
@@ -577,12 +577,20 @@ class NativeMainActivity : ComponentActivity() {
                         }
                     }
 
-                    // 120Hz Physics-Enabled Swept-Flame Arluna Mascot
-                    ArlunaCanvasPet(
-                        isFocusing = uiState.isRunning,
-                        petId = economyState.activePet,
-                        petMood = economyState.petMood
-                    )
+                    val globalRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                    val hideMascotOverlay = currentDestination == LockedInDestination.Notes ||
+                        (currentDestination == LockedInDestination.Rooms && globalRoomsState.activeRoom != null) ||
+                        globalRoomsState.isNotebookOpen ||
+                        showCbtSimulator
+
+                    // 120Hz Physics-Enabled Swept-Flame Arluna Mascot (hidden on workspace-intensive screens)
+                    if (!hideMascotOverlay) {
+                        ArlunaCanvasPet(
+                            isFocusing = uiState.isRunning,
+                            petId = economyState.activePet,
+                            petMood = economyState.petMood
+                        )
+                    }
 
                     if (showStoreSheet) {
                         StudyStoreSheet(
@@ -601,7 +609,6 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
-                    val globalRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
                     if (globalRoomsState.isNotebookOpen) {
                         val globalWbState by roomsViewModel.whiteboardState.collectAsStateWithLifecycle()
                         FullScreenNotebookDialog(
@@ -725,7 +732,7 @@ class NativeMainActivity : ComponentActivity() {
                             },
                             onProfileSaved = {
                                 profileName = prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar"
-                                profileTarget = prefs.getString(FocusViewModel.KEY_STUDENT_TARGET, "JEE 2027") ?: "JEE 2027"
+                                profileTarget = prefs.getString(FocusViewModel.KEY_STUDENT_TARGET, "Class 11 • JEE 2028") ?: "Class 11 • JEE 2028"
                                 focusViewModel.refreshFromPrefs()
                                 roomsViewModel.refreshIdentity()
                                 aiDoubtViewModel.refreshConfigAndStream()

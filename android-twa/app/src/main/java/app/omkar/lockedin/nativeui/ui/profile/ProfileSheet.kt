@@ -69,16 +69,16 @@ import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
 
 private val TARGET_PRESETS = listOf(
-    "Class 11 • JEE 2027",
-    "Class 12 • JEE 2026",
+    "Class 11 • JEE 2028",
+    "Class 12 • JEE 2027",
     "Class 11",
     "Class 12",
     "Dropper",
-    "JEE 2027",
+    "JEE 2028",
     "NEET",
     "Boards",
     "Coding",
-    "NEET 2027",
+    "NEET 2028",
     "Boards / College"
 )
 
@@ -178,7 +178,7 @@ fun ProfileSheet(
                         color = TextPrimary
                     )
                     Text(
-                        text = examTarget.ifBlank { "Class 11 • JEE 2027" },
+                        text = examTarget.ifBlank { "Class 11 • JEE 2028" },
                         style = MaterialTheme.typography.bodySmall,
                         color = IndigoBright
                     )
@@ -328,7 +328,7 @@ fun ProfileSheet(
                 value = examTarget,
                 onValueChange = { examTarget = it.take(48) },
                 label = { Text("Class & Exam Target") },
-                placeholder = { Text("Class 11 • JEE 2027") },
+                placeholder = { Text("Class 11 • JEE 2028") },
                 singleLine = true,
                 colors = profileTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
@@ -473,7 +473,7 @@ fun ProfileSheet(
                 Button(
                     onClick = {
                         val cleanName = displayName.trim().ifBlank { "Scholar" }
-                        val cleanTarget = examTarget.trim().ifBlank { "Class 11 • JEE 2027" }
+                        val cleanTarget = examTarget.trim().ifBlank { "Class 11 • JEE 2028" }
                         val cleanInitials = initials.ifBlank { deriveInitials(cleanName) }.take(2).uppercase()
                         onSave(
                             cleanName,

@@ -103,9 +103,9 @@ import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
 import kotlinx.coroutines.launch
 
-private val TARGET_PRESETS = listOf("Class 11", "Class 12", "Dropper", "JEE 2027", "NEET", "Boards", "Coding")
 private val POMODORO_PRESETS = listOf(15, 25, 45, 50, 60)
 private val BREAK_PRESETS = listOf(5, 10, 15)
+private val EXPERIMENTAL_GEMINI_MODELS = setOf("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,10 +135,7 @@ fun NativeSettingsSheet(
     val palette = LocalLockedInPalette.current
     val prefs = remember { context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE) }
 
-    // 1. Profile & Stream state
-    var nameInput by remember { mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_NAME, "Scholar") ?: "Scholar") }
-    var initialsInput by remember { mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_INITIALS, "OM") ?: "OM") }
-    var targetInput by remember { mutableStateOf(prefs.getString(FocusViewModel.KEY_STUDENT_TARGET, "JEE 2027") ?: "JEE 2027") }
+    // 1. Stream & Daily Goal state (Identity & Drive Backup live in ProfileSheet)
     var dailyGoalHours by remember { mutableIntStateOf(prefs.getInt("daily_goal_hours", 4).coerceIn(1, 16)) }
     var selectedStreamId by remember { mutableStateOf(AcademicStreams.getSelectedStream(prefs).id) }
 
@@ -155,6 +152,7 @@ fun NativeSettingsSheet(
     var modelInput by remember { mutableStateOf(initialConfig.model) }
     var baseUrlInput by remember { mutableStateOf(initialConfig.baseUrl) }
     var showApiKey by remember { mutableStateOf(false) }
+    var showAdvancedModels by remember { mutableStateOf(initialConfig.model.trim() in EXPERIMENTAL_GEMINI_MODELS) }
     var isTestingKey by remember { mutableStateOf(false) }
     var keyTestStatus by remember { mutableStateOf<String?>(null) }
     var keyTestOk by remember { mutableStateOf<Boolean?>(null) }
@@ -182,49 +180,12 @@ fun NativeSettingsSheet(
                 fontWeight = FontWeight.Bold
             )
 
-            // 1. Profile & Academic Stream
+            // 1. Academic Stream & Daily Goal (Identity & Drive Backup live in Profile Sheet)
             SettingsSectionCard(
-                title = "Profile & Academic Stream",
-                subtitle = "Identity, exam target & daily focus goal",
+                title = "Academic Stream & Daily Goal",
+                subtitle = "Subjects & daily focus target (edit identity & backup in Profile)",
                 icon = Icons.Rounded.Person
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = nameInput,
-                        onValueChange = { nameInput = it.take(28) },
-                        modifier = Modifier.weight(2f),
-                        singleLine = true,
-                        label = { Text("Display Name") },
-                        colors = settingsFieldColors(palette.primaryBright, palette.border),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-                    OutlinedTextField(
-                        value = initialsInput,
-                        onValueChange = { initialsInput = it.uppercase().take(2) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        label = { Text("Initials") },
-                        colors = settingsFieldColors(palette.primaryBright, palette.border),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-                }
-
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    TARGET_PRESETS.forEach { preset ->
-                        val active = targetInput.equals(preset, ignoreCase = true)
-                        FilterPill(
-                            label = preset,
-                            selected = active,
-                            onClick = { targetInput = preset }
-                        )
-                    }
-                }
-
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -235,7 +196,11 @@ fun NativeSettingsSheet(
                         FilterPill(
                             label = stream.shortLabel,
                             selected = stream.id == selectedStreamId,
-                            onClick = { selectedStreamId = stream.id }
+                            onClick = {
+                                selectedStreamId = stream.id
+                                prefs.edit().putString(AcademicStreams.KEY_ACADEMIC_STREAM, stream.id).apply()
+                                onProfileSaved()
+                            }
                         )
                     }
                 }
@@ -252,35 +217,26 @@ fun NativeSettingsSheet(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = { if (dailyGoalHours > 1) dailyGoalHours-- },
+                            onClick = {
+                                if (dailyGoalHours > 1) {
+                                    dailyGoalHours--
+                                    prefs.edit().putInt("daily_goal_hours", dailyGoalHours).apply()
+                                    onProfileSaved()
+                                }
+                            },
                             shape = RoundedCornerShape(8.dp)
                         ) { Text("-") }
                         OutlinedButton(
-                            onClick = { if (dailyGoalHours < 16) dailyGoalHours++ },
+                            onClick = {
+                                if (dailyGoalHours < 16) {
+                                    dailyGoalHours++
+                                    prefs.edit().putInt("daily_goal_hours", dailyGoalHours).apply()
+                                    onProfileSaved()
+                                }
+                            },
                             shape = RoundedCornerShape(8.dp)
                         ) { Text("+") }
                     }
-                }
-
-                Button(
-                    onClick = {
-                        val cleanName = nameInput.trim().ifBlank { "Scholar" }
-                        val cleanInit = initialsInput.trim().ifBlank { cleanName.take(2) }.uppercase()
-                        prefs.edit()
-                            .putString(FocusViewModel.KEY_STUDENT_NAME, cleanName)
-                            .putString(FocusViewModel.KEY_STUDENT_INITIALS, cleanInit)
-                            .putString(FocusViewModel.KEY_STUDENT_TARGET, targetInput.trim().ifBlank { "JEE 2027" })
-                            .putInt("daily_goal_hours", dailyGoalHours)
-                            .putString(AcademicStreams.KEY_ACADEMIC_STREAM, selectedStreamId)
-                            .apply()
-                        onProfileSaved()
-                        Toast.makeText(context, "Profile & stream saved", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-                ) {
-                    Text("Save Profile")
                 }
 
                 OutlinedButton(
@@ -288,30 +244,7 @@ fun NativeSettingsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Open Profile & Custom Stream Card")
-                }
-
-                var showAccountMigration by remember { mutableStateOf(false) }
-                val signedInEmail = remember(showAccountMigration) {
-                    AccountMigrationManager.getSignedInEmail(context)
-                }
-                OutlinedButton(
-                    onClick = { showAccountMigration = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        if (signedInEmail.isNotBlank()) "Account ($signedInEmail) & Drive Backup"
-                        else "Link Guest Account & Drive Backup"
-                    )
-                }
-                if (showAccountMigration) {
-                    OnboardingAuthSheet(
-                        onDismiss = { showAccountMigration = false },
-                        onAuthSuccess = { msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                        }
-                    )
+                    Text("Edit Profile, Exam Target & Drive Backup")
                 }
             }
 
@@ -574,15 +507,25 @@ fun NativeSettingsSheet(
                     shape = RoundedCornerShape(10.dp)
                 )
 
-                // Strict Per-Provider Model Presets ONLY
-                if (selectedProvider.suggestedModels.isNotEmpty()) {
+                // Strict Per-Provider Model Presets ONLY (experimental models tucked behind toggle)
+                val defaultModels = if (selectedProvider == AiProvider.GEMINI) {
+                    selectedProvider.suggestedModels.filterNot { it in EXPERIMENTAL_GEMINI_MODELS }
+                } else {
+                    selectedProvider.suggestedModels
+                }
+                val experimentalModels = if (selectedProvider == AiProvider.GEMINI) {
+                    selectedProvider.suggestedModels.filter { it in EXPERIMENTAL_GEMINI_MODELS }
+                } else {
+                    emptyList()
+                }
+                if (defaultModels.isNotEmpty()) {
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        selectedProvider.suggestedModels.forEach { preset ->
+                        defaultModels.forEach { preset ->
                             FilterPill(
                                 label = preset,
                                 selected = modelInput.trim() == preset,
@@ -592,15 +535,44 @@ fun NativeSettingsSheet(
                     }
                 }
 
-                OutlinedTextField(
-                    value = modelInput,
-                    onValueChange = { modelInput = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Model ID") },
-                    colors = settingsFieldColors(palette.primaryBright, palette.border),
-                    shape = RoundedCornerShape(10.dp)
-                )
+                TextButton(
+                    onClick = { showAdvancedModels = !showAdvancedModels },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = if (showAdvancedModels) "▾ Hide Advanced / Custom Model IDs" else "▸ Advanced / Custom Model IDs",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.primaryBright
+                    )
+                }
+
+                if (showAdvancedModels) {
+                    if (experimentalModels.isNotEmpty()) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            experimentalModels.forEach { preset ->
+                                FilterPill(
+                                    label = preset,
+                                    selected = modelInput.trim() == preset,
+                                    onClick = { modelInput = preset }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = modelInput,
+                        onValueChange = { modelInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Custom Model ID") },
+                        colors = settingsFieldColors(palette.primaryBright, palette.border),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
 
                 if (!keyTestStatus.isNullOrBlank()) {
                     Row(

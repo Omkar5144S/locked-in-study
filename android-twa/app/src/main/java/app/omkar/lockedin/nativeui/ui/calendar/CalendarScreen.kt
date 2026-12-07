@@ -205,7 +205,8 @@ fun CalendarScreen(
             }
             Timeline24HourCard(
                 dateKey = uiState.selectedDateKey,
-                buckets = timelineBuckets
+                buckets = timelineBuckets,
+                totalStudyMinutes = uiState.selectedDaySummary.totalMinutes
             )
         }
 
@@ -1244,10 +1245,10 @@ private fun formatCompactDuration(minutes: Int): String {
 @Composable
 private fun Timeline24HourCard(
     dateKey: String,
-    buckets: List<TimelineBucket>
+    buckets: List<TimelineBucket>,
+    totalStudyMinutes: Int
 ) {
     var inspectedBucket by remember(dateKey) { mutableStateOf<TimelineBucket?>(null) }
-    val studyBucketsCount = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.STUDY } }
     val breakBucketsCount = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.POWER_BREAK } }
 
     Column(
@@ -1272,7 +1273,7 @@ private fun Timeline24HourCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${studyBucketsCount * 10}m study · ${breakBucketsCount * 10}m power break",
+                    text = "${totalStudyMinutes}m study · ${breakBucketsCount * 10}m power break",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary
                 )

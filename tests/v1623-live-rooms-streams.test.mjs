@@ -71,7 +71,7 @@ test('v1.6.5.6 Multi-Stream Academics & Subject Presets invariants', () => {
 
   // RoomsScreen CreateRoomDialog stream filter
   assert.match(rooms, /Academic Stream/);
-  assert.match(rooms, /listOf\("JEE 2027", "NEET", "Boards", "Coding", "General"\)\.forEach/);
+  assert.match(rooms, /listOf\("JEE 2028", "NEET", "Boards", "Coding", "General"\)\.forEach/);
 });
 
 test('v1.6.5.6 version alignment across web, Android and CHANGELOG', () => {
@@ -84,13 +84,13 @@ test('v1.6.5.6 version alignment across web, Android and CHANGELOG', () => {
   const changelog = read('CHANGELOG.md');
 
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(gradle, /versionCode 203/);
-  assert.match(gradle, /versionName "1\.6\.7\.0"/);
-  assert.match(html, /v1\.6\.7\.0/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.0';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 203;/);
-  assert.match(mainActivity, /1\.6\.7\.0/);
-  assert.match(updater, /1\.6\.7\.0/);
-  assert.match(changelog, /## v1\.6\.7\.0/);
+  assert.match(gradle, /versionCode 204/);
+  assert.match(gradle, /versionName "1\.6\.7\.1"/);
+  assert.match(html, /v1\.6\.7\.1/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.1';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 204;/);
+  assert.match(mainActivity, /1\.6\.7\.1/);
+  assert.match(updater, /1\.6\.7\.1/);
+  assert.match(changelog, /## v1\.6\.7\.1/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

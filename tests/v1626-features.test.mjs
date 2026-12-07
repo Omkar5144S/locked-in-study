@@ -18,7 +18,7 @@ test('v1.6.5.6 ByokVault enforces strict per-provider presets and supports Custo
   assert.match(client, /AiProvider\.CUSTOM/);
 
   assert.doesNotMatch(settings, /QUICK_MODEL_PRESETS/);
-  assert.match(settings, /selectedProvider\.suggestedModels\.forEach/);
+  assert.match(settings, /defaultModels\.forEach/);
   assert.match(settings, /mainProviders\.chunked\(2\)/);
   assert.match(settings, /Base URL/);
 });
@@ -89,7 +89,7 @@ test('v1.6.5.6 UsageScreen excludes system launcher and Settings has all 6 secti
   assert.match(usageScreen, /bottom = 148\.dp/);
 
   for (const section of [
-    'Profile & Academic Stream',
+    'Academic Stream & Daily Goal',
     'Appearance & Companion',
     'Focus & Blocker Preferences',
     'AI Key / BYOK',
@@ -110,14 +110,14 @@ test('v1.6.5.6 version alignment across web, Android and CHANGELOG', () => {
   const changelog = read('CHANGELOG.md');
 
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(gradle, /versionCode 203/);
-  assert.match(gradle, /versionName "1\.6\.7\.0"/);
-  assert.match(html, /v1\.6\.7\.0/);
-  assert.match(appJs, /1\.6\.7\.0/);
-  assert.match(mainAct, /"1\.6\.7\.0"/);
+  assert.match(gradle, /versionCode 204/);
+  assert.match(gradle, /versionName "1\.6\.7\.1"/);
+  assert.match(html, /v1\.6\.7\.1/);
+  assert.match(appJs, /1\.6\.7\.1/);
+  assert.match(mainAct, /"1\.6\.7\.1"/);
   assert.match(mainAct, /"versionCode\\":200/);
-  assert.match(updater, /"1\.6\.7\.0"/);
-  assert.match(changelog, /## v1\.6\.7\.0/);
+  assert.match(updater, /"1\.6\.7\.1"/);
+  assert.match(changelog, /## v1\.6\.7\.1/);
 });
 
 test('Firebase room join auth and nonexistent-code safeguards are explicit', () => {

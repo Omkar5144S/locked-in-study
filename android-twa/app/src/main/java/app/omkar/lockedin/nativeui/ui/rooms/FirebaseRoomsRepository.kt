@@ -325,7 +325,7 @@ class FirebaseRoomsRepository(context: Context) {
         }
         val pinned = listOf(
             StudyRoom("MAIN-STUDY-HALL", "MAIN-STUDY-HALL", "Main Study Hall", "General", false, "community", 0),
-            StudyRoom("JEE-ASPIRANTS", "JEE-ASPIRANTS", "JEE Aspirants", "JEE 2027", false, "community", 0),
+            StudyRoom("JEE-ASPIRANTS", "JEE-ASPIRANTS", "JEE Aspirants", "JEE 2028", false, "community", 0),
             StudyRoom("NEET-GRIND", "NEET-GRIND", "NEET Grind", "NEET", false, "community", 0),
             StudyRoom("NIGHT-OWLS", "NIGHT-OWLS", "Night Owls", "General", false, "community", 0)
         )

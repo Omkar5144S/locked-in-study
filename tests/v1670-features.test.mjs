@@ -6,7 +6,7 @@ import path from 'node:path';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('v1.6.7.0 zero-rate-limit GitHub updater fallback on HTTP 403/429', () => {
+test('v1.6.7.1 zero-rate-limit GitHub updater fallback on HTTP 403/429', () => {
   const updaterJava = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const mainJava = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const appJs = read('src/js/app.js');
@@ -27,20 +27,20 @@ test('v1.6.7.0 zero-rate-limit GitHub updater fallback on HTTP 403/429', () => {
 
   // Behavioral verification of redirect tag parsing
   const tagRegex = /\/releases\/tag\/(v?[0-9]+(?:\.[0-9]+)+)/i;
-  const loc = 'https://github.com/Omkar5144S/locked-in-study/releases/tag/v1.6.7.0';
+  const loc = 'https://github.com/Omkar5144S/locked-in-study/releases/tag/v1.6.7.1';
   const m = loc.match(tagRegex);
   assert.ok(m);
   const tag = m[1];
   const version = tag.replace(/^[vV]/, '');
-  assert.equal(tag, 'v1.6.7.0');
-  assert.equal(version, '1.6.7.0');
+  assert.equal(tag, 'v1.6.7.1');
+  assert.equal(version, '1.6.7.1');
   assert.equal(
     `https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in-${version}.apk`,
-    'https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in-1.6.7.0.apk'
+    'https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in-1.6.7.1.apk'
   );
 });
 
-test('v1.6.7.0 GoodNotes-style Precision Zoom Window & coordinate mapping', () => {
+test('v1.6.7.1 GoodNotes-style Precision Zoom Window & coordinate mapping', () => {
   const wbModel = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const roomsScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
@@ -70,7 +70,7 @@ test('v1.6.7.0 GoodNotes-style Precision Zoom Window & coordinate mapping', () =
   assert.ok(Math.abs(advancedTop - 0.84) < 1e-6);
 });
 
-test('v1.6.7.0 Freehand Lasso Selection, ray-casting, segment intersection & single-step group undo', () => {
+test('v1.6.7.1 Freehand Lasso Selection, ray-casting, segment intersection & single-step group undo', () => {
   const wbModel = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const roomsScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
   const roomsVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
@@ -113,7 +113,7 @@ test('v1.6.7.0 Freehand Lasso Selection, ray-casting, segment intersection & sin
   assert.equal(pointInPolygon({ x: 0.8, y: 0.8 }, square), false);
 });
 
-test('v1.6.7.0 Flagship 120Hz rolling timer digits, milestone particles, velocity-tapered ink & theme tokens', () => {
+test('v1.6.7.1 Flagship 120Hz rolling timer digits, milestone particles, velocity-tapered ink & theme tokens', () => {
   const focusHome = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
   const wbModel = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const roomsScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -148,7 +148,7 @@ test('v1.6.7.0 Flagship 120Hz rolling timer digits, milestone particles, velocit
   assert.ok(slowW <= 4 * 1.35 && fastW >= 4 * 0.45);
 });
 
-test('v1.6.7.0 Live Study Hall Presence Pills & Silent Cheers over WebRTC DataChannel', () => {
+test('v1.6.7.1 Live Study Hall Presence Pills & Silent Cheers over WebRTC DataChannel', () => {
   const roomsVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const roomsScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
@@ -164,7 +164,7 @@ test('v1.6.7.0 Live Study Hall Presence Pills & Silent Cheers over WebRTC DataCh
   assert.match(roomsScreen, /RoomsUiState\.formatPresencePill/);
 });
 
-test('v1.6.7.0 full release version alignment across web, Android, updater & CHANGELOG', () => {
+test('v1.6.7.1 full release version alignment across web, Android, updater & CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
@@ -174,17 +174,17 @@ test('v1.6.7.0 full release version alignment across web, Android, updater & CHA
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.0');
-  assert.equal(pkgLock.version, '1.6.7.0');
-  assert.equal(pkgLock.packages[''].version, '1.6.7.0');
-  assert.match(gradle, /versionCode 203/);
-  assert.match(gradle, /versionName "1\.6\.7\.0"/);
-  assert.match(updater, /"1\.6\.7\.0"/);
-  assert.match(mainAct, /"1\.6\.7\.0"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.0</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.0 \(APK #203\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.0'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 203/);
+  assert.equal(pkg.version, '1.6.7.1');
+  assert.equal(pkgLock.version, '1.6.7.1');
+  assert.equal(pkgLock.packages[''].version, '1.6.7.1');
+  assert.match(gradle, /versionCode 204/);
+  assert.match(gradle, /versionName "1\.6\.7\.1"/);
+  assert.match(updater, /"1\.6\.7\.1"/);
+  assert.match(mainAct, /"1\.6\.7\.1"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.1</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.1 \(APK #204\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.1'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 204/);
   assert.equal(changelog.split('\n')[0], '# Changelog');
-  assert.match(changelog, /^## v1\.6\.7\.0 —/m);
+  assert.match(changelog, /^## v1\.6\.7\.1 —/m);
 });

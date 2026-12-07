@@ -145,11 +145,11 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.0');
-  assert.equal(pkgLock.version, '1.6.7.0');
-  assert.match(gradle, /versionCode 203/);
-  assert.match(gradle, /versionName "1\.6\.7\.0"/);
-  assert.match(updater, /"1\.6\.7\.0"/);
+  assert.equal(pkg.version, '1.6.7.1');
+  assert.equal(pkgLock.version, '1.6.7.1');
+  assert.match(gradle, /versionCode 204/);
+  assert.match(gradle, /versionName "1\.6\.7\.1"/);
+  assert.match(updater, /"1\.6\.7\.1"/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must keep # Changelog on line 1');
-  assert.match(changelog, /^## v1\.6\.7\.0/m);
+  assert.match(changelog, /^## v1\.6\.7\.1/m);
 });

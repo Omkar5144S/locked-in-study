@@ -36,7 +36,7 @@ object AcademicStreams {
             "IP / Coding"
         ),
         targetPresets = listOf(
-            "Class 11 • JEE 2027",
+            "Class 11 • JEE 2028",
             "Class 12 • JEE 2026",
             "NEET 2027",
             "Boards • Science"

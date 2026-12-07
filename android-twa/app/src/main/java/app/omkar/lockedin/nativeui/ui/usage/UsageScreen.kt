@@ -177,7 +177,10 @@ fun UsageScreen(
             val todayBuckets = remember(uiState.totalMinutes) {
                 StudyHistoryStore.build24HourTimeline(context)
             }
-            UsageTimelineBarCard(buckets = todayBuckets)
+            val unifiedTodayStudyMins = remember(uiState.totalMinutes) {
+                StudyHistoryStore.getUnifiedDailyStudyMinutes(context)
+            }
+            UsageTimelineBarCard(buckets = todayBuckets, totalStudyMinutes = unifiedTodayStudyMins)
         }
 
         item {
@@ -819,9 +822,8 @@ private fun formatDuration(totalMinutes: Int): String {
 }
 
 @Composable
-private fun UsageTimelineBarCard(buckets: List<TimelineBucket>) {
+private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinutes: Int) {
     var inspected by remember { mutableStateOf<TimelineBucket?>(null) }
-    val studyMins = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.STUDY } * 10 }
     val breakMins = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.POWER_BREAK } * 10 }
     Column(
         modifier = Modifier
@@ -844,7 +846,7 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>) {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "${studyMins}m / ${breakMins}m brk",
+                text = "${totalStudyMinutes}m / ${breakMins}m brk",
                 style = MaterialTheme.typography.labelSmall,
                 color = EmeraldFocus
             )

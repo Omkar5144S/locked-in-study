@@ -353,6 +353,12 @@ object StudyHistoryStore {
         }
     }
 
+    fun getUnifiedDailyStudyMinutes(ctx: Context, dateKey: String = todayKey()): Int {
+        val sessions = getSessionsForDate(ctx, dateKey)
+        val dailyMap = getDailyMinutesMap(ctx)
+        return maxOf(dailyMap[dateKey] ?: 0, sessions.sumOf { it.minutes })
+    }
+
     fun getDaySummary(ctx: Context, dateKey: String): DayStudySummary {
         val sessions = getSessionsForDate(ctx, dateKey)
         val dailyMap = getDailyMinutesMap(ctx)
