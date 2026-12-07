@@ -2287,7 +2287,8 @@ private fun ActiveRoomContent(
                     }
                 }
             }
-
+        }
+    }
 
     val whiteboardAndChatItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         item(contentType = "whiteboard_panel") {
@@ -2397,7 +2398,8 @@ private fun ActiveRoomContent(
                     }
                 }
             }
-
+        }
+    }
 
     if (isLandscape) {
         Row(
