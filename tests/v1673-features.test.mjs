@@ -6,7 +6,7 @@ import path from 'node:path';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('v1.6.7.3 GoodNotes Document Library: Subject Folders -> Chapter Notebooks -> Custom Creator', () => {
+test('v1.6.7.4 GoodNotes Document Library: Subject Folders -> Chapter Notebooks -> Custom Creator', () => {
   const storage = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/NotesStorage.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -32,7 +32,7 @@ test('v1.6.7.3 GoodNotes Document Library: Subject Folders -> Chapter Notebooks 
   assert.match(screen, /goodnotes_shelf_transition/);
 });
 
-test('v1.6.7.3 Infinite Canvas Board (0.15x-5.0x) & Spatial Bounding-Box Viewport Culling', () => {
+test('v1.6.7.4 Infinite Canvas Board (0.15x-5.0x) & Spatial Bounding-Box Viewport Culling', () => {
   const model = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -50,7 +50,7 @@ test('v1.6.7.3 Infinite Canvas Board (0.15x-5.0x) & Spatial Bounding-Box Viewpor
   assert.match(screen, /if \(isInfiniteBoard\)/);
 });
 
-test('v1.6.7.3 Persistent NotebookUserPreferences (Smart Ink, Stylus Barrel, Grid, Palm Guard)', () => {
+test('v1.6.7.4 Persistent NotebookUserPreferences (Smart Ink, Stylus Barrel, Grid, Palm Guard)', () => {
   const storage = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/NotesStorage.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -67,7 +67,7 @@ test('v1.6.7.3 Persistent NotebookUserPreferences (Smart Ink, Stylus Barrel, Gri
   assert.match(screen, /Stylus Double-Tap Action/);
 });
 
-test('v1.6.7.3 Portrait/Landscape Desk Optimization, Rough Sheet & Accurate Shape Thumbnails', () => {
+test('v1.6.7.4 Portrait/Landscape Desk Optimization, Rough Sheet & Accurate Shape Thumbnails', () => {
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
   assert.match(screen, /Configuration\.ORIENTATION_LANDSCAPE/);
@@ -79,7 +79,7 @@ test('v1.6.7.3 Portrait/Landscape Desk Optimization, Rough Sheet & Accurate Shap
   assert.match(screen, /"line", "dashed_line", "arrow" ->/);
 });
 
-test('v1.6.7.3 Floating Focus HUD Overlay: Tap Quick-Card vs Long-Press Center Focus Ring', () => {
+test('v1.6.7.4 Floating Focus HUD Overlay: Tap Quick-Card vs Long-Press Center Focus Ring', () => {
   const bridge = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/focus/FocusSessionBridge.kt');
   const service = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/focus/FocusOverlayService.kt');
   const hud = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/focus/RadialFocusHud.kt');
@@ -103,7 +103,7 @@ test('v1.6.7.3 Floating Focus HUD Overlay: Tap Quick-Card vs Long-Press Center F
   assert.match(hud, /Strict ON/);
 });
 
-test('v1.6.7.3 Spring Micro-Interactions & Full Release Version Alignment (versionCode 206)', () => {
+test('v1.6.7.4 Spring Micro-Interactions & Full Release Version Alignment (versionCode 207)', () => {
   const nav = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInNavBar.kt');
   const home = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
   const pkg = JSON.parse(read('package.json'));
@@ -118,17 +118,17 @@ test('v1.6.7.3 Spring Micro-Interactions & Full Release Version Alignment (versi
   assert.match(nav, /nav_tab_icon_scale_/);
   assert.match(home, /animateContentSize\(/);
 
-  assert.equal(pkg.version, '1.6.7.3');
-  assert.equal(pkgLock.version, '1.6.7.3');
-  assert.equal(pkgLock.packages[''].version, '1.6.7.3');
-  assert.match(gradle, /versionCode 206/);
-  assert.match(gradle, /versionName "1\.6\.7\.3"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.3 \(APK #206\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.3'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 206/);
-  assert.match(mainAct, /"1\.6\.7\.3"/);
-  assert.match(updater, /"1\.6\.7\.3"/);
+  assert.equal(pkg.version, '1.6.7.4');
+  assert.equal(pkgLock.version, '1.6.7.4');
+  assert.equal(pkgLock.packages[''].version, '1.6.7.4');
+  assert.match(gradle, /versionCode 207/);
+  assert.match(gradle, /versionName "1\.6\.7\.4"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.4</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.4 \(APK #207\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.4'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 207/);
+  assert.match(mainAct, /"1\.6\.7\.4"/);
+  assert.match(updater, /"1\.6\.7\.4"/);
   assert.ok(changelog.startsWith('# Changelog'));
-  assert.match(changelog, /## v1\.6\.7\.3 — /);
+  assert.match(changelog, /## v1\.6\.7\.4 — /);
 });

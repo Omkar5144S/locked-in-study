@@ -74,13 +74,13 @@ test('v1.6.1.8 Fallback app-icon handling for invalid/unavailable package names'
 });
 
 test('v1.6.1.8 release alignment across web, Android and changelog', () => {
-  assert.equal(pkg.version, '1.6.7.3');
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.3 \(APK #206\)</);
+  assert.equal(pkg.version, '1.6.7.4');
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.4</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.4 \(APK #207\)</);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(mainActivity, /"1\.6\.7\.3"/);
+  assert.match(mainActivity, /"1\.6\.7\.4"/);
   assert.match(mainActivity, /\\"versionCode\\":200/);
-  assert.match(buildGradle, /versionCode 206/);
-  assert.match(buildGradle, /versionName "1\.6\.7\.3"/);
-  assert.match(changelog, /^## v1\.6\.7\.3/m);
+  assert.match(buildGradle, /versionCode 207/);
+  assert.match(buildGradle, /versionName "1\.6\.7\.4"/);
+  assert.match(changelog, /^## v1\.6\.7\.4/m);
 });

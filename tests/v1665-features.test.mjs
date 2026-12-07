@@ -139,15 +139,15 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.3');
-  assert.equal(pkgLock.version, '1.6.7.3');
-  assert.match(gradle, /versionCode 206/);
-  assert.match(gradle, /versionName "1\.6\.7\.3"/);
-  assert.match(updater, /"1\.6\.7\.3"/);
-  assert.match(mainAct, /"1\.6\.7\.3"/);
-  assert.match(html, /v1\.6\.7\.3/);
-  assert.match(html, /APK #206/);
-  assert.match(appJs, /APP_VERSION = '1\.6\.7\.3'/);
+  assert.equal(pkg.version, '1.6.7.4');
+  assert.equal(pkgLock.version, '1.6.7.4');
+  assert.match(gradle, /versionCode 207/);
+  assert.match(gradle, /versionName "1\.6\.7\.4"/);
+  assert.match(updater, /"1\.6\.7\.4"/);
+  assert.match(mainAct, /"1\.6\.7\.4"/);
+  assert.match(html, /v1\.6\.7\.4/);
+  assert.match(html, /APK #207/);
+  assert.match(appJs, /APP_VERSION = '1\.6\.7\.4'/);
   assert.match(changelog, /^# Changelog\s/);
-  assert.match(changelog, /^## v1\.6\.7\.3/m);
+  assert.match(changelog, /^## v1\.6\.7\.4/m);
 });
