@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.omkar.lockedin.nativeui.ui.theme.CyanAccent
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
@@ -457,7 +456,7 @@ fun InteractiveFunctionPlotterDialog(
                         textMeasurer = textMeasurer,
                         bounds = Rect(0f, 0f, size.width, size.height),
                         expression = expression,
-                        curveColor = CyanAccent,
+                        curveColor = Color(0xFF00F5D4),
                         xRange = xRange,
                         panX = panX,
                         panY = panY

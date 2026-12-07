@@ -66,8 +66,6 @@ import app.omkar.lockedin.nativeui.ai.TutorMode
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import app.omkar.lockedin.nativeui.ui.math.FormulaCanvas
 import app.omkar.lockedin.nativeui.ui.math.FormulaParser
 import app.omkar.lockedin.nativeui.ui.math.TextOrFormulaSegment

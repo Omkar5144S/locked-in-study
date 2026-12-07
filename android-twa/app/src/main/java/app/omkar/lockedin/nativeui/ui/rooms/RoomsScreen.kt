@@ -200,7 +200,6 @@ import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
-import app.omkar.lockedin.nativeui.ui.theme.CyanAccent
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
@@ -4063,7 +4062,7 @@ internal fun ProNotebookStudio(
                         Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                     }
                     TextButton(onClick = { showPlotterDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text("Plot", style = MaterialTheme.typography.labelSmall, color = CyanAccent)
+                        Text("Plot", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00F5D4))
                     }
                     TextButton(onClick = {
                         val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
@@ -4264,7 +4263,7 @@ internal fun ProNotebookStudio(
                     Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                 }
                 TextButton(onClick = { showPlotterDialog = true }) {
-                    Text("Plot", style = MaterialTheme.typography.labelSmall, color = CyanAccent)
+                    Text("Plot", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00F5D4))
                 }
                 TextButton(onClick = {
                     val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
