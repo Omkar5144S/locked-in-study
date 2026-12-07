@@ -1993,8 +1993,6 @@ private fun ActiveRoomContent(
                 }
             }
         }
-
-        }
     }
 
     val deskAndTimerItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
@@ -2329,8 +2327,6 @@ private fun ActiveRoomContent(
                     }
                 }
             }
-        }
-
         }
     }
 
