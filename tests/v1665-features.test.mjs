@@ -139,15 +139,15 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.1');
-  assert.equal(pkgLock.version, '1.6.7.1');
-  assert.match(gradle, /versionCode 204/);
-  assert.match(gradle, /versionName "1\.6\.7\.1"/);
-  assert.match(updater, /"1\.6\.7\.1"/);
-  assert.match(mainAct, /"1\.6\.7\.1"/);
-  assert.match(html, /v1\.6\.7\.1/);
-  assert.match(html, /APK #204/);
-  assert.match(appJs, /APP_VERSION = '1\.6\.7\.1'/);
+  assert.equal(pkg.version, '1.6.7.2');
+  assert.equal(pkgLock.version, '1.6.7.2');
+  assert.match(gradle, /versionCode 205/);
+  assert.match(gradle, /versionName "1\.6\.7\.2"/);
+  assert.match(updater, /"1\.6\.7\.2"/);
+  assert.match(mainAct, /"1\.6\.7\.2"/);
+  assert.match(html, /v1\.6\.7\.2/);
+  assert.match(html, /APK #205/);
+  assert.match(appJs, /APP_VERSION = '1\.6\.7\.2'/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must keep # Changelog on line 1');
-  assert.match(changelog, /^## v1\.6\.7\.1/m);
+  assert.match(changelog, /^## v1\.6\.7\.2/m);
 });

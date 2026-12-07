@@ -62,8 +62,8 @@ window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
 
 // v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
-const APP_VERSION = '1.6.7.1';
-const APP_VERSION_CODE = 204;
+const APP_VERSION = '1.6.7.2';
+const APP_VERSION_CODE = 205;
 const GITHUB_RELEASES_API_URL = 'https://api.github.com/repos/Omkar5144S/locked-in-study/releases/latest';
 const GITHUB_RELEASES_WEB_URL = 'https://github.com/Omkar5144S/locked-in-study/releases/latest';
 const GITHUB_RELEASES_DOWNLOAD_BASE = 'https://github.com/Omkar5144S/locked-in-study/releases/latest/download/';

@@ -448,6 +448,48 @@ object StudyHistoryStore {
         return Pair(todayMins, streak)
     }
 
+    /**
+     * Logs a standalone notebook lasso mistake into [KEY_SESSIONS_JSON] without altering daily minutes.
+     */
+    fun logNotebookMistake(
+        ctx: Context,
+        subject: String,
+        errorClass: MistakeErrorClass,
+        note: String,
+        dateKey: String = todayKey()
+    ): FlaggedMistakeEntry {
+        val p = prefs(ctx)
+        val cleanSubject = subject.trim().ifBlank { "General" }.take(48)
+        val formattedNote = formatMistakeWithClass(errorClass, note.trim().ifBlank { "Notebook derivation" }.take(110))
+        val nowMs = System.currentTimeMillis()
+        val sessionsRoot = try {
+            val raw = p.getString(KEY_SESSIONS_JSON, null)
+            if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw)
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        val dayArr = sessionsRoot.optJSONArray(dateKey) ?: JSONArray()
+        val entry = JSONObject().apply {
+            put("id", "${dateKey}_nb_${nowMs}_${dayArr.length()}")
+            put("minutes", 0)
+            put("subject", cleanSubject)
+            put("mode", "Notebook Lasso")
+            put("timestampMs", nowMs)
+            put("mistakeNotes", JSONArray().apply { put(formattedNote) })
+        }
+        dayArr.put(entry)
+        sessionsRoot.put(dateKey, dayArr)
+        p.edit().putString(KEY_SESSIONS_JSON, sessionsRoot.toString()).apply()
+        return FlaggedMistakeEntry(
+            dateKey = dateKey,
+            subject = cleanSubject,
+            note = formattedNote,
+            timestampMs = nowMs,
+            isResolved = false,
+            errorClass = errorClass
+        )
+    }
+
     fun computeCurrentStreak(dailyMap: Map<String, Int>, today: String = todayKey()): Int {
         val cal = Calendar.getInstance()
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)

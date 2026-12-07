@@ -6,7 +6,7 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('v1.6.7.1 hides floating mascot on Notes, active Rooms, notebook dialog, and CBT Mock', () => {
+test('v1.6.7.2 hides floating mascot on Notes, active Rooms, notebook dialog, and CBT Mock', () => {
   const mainActivity = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
   const pet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/ArlunaCanvasPet.kt');
 
@@ -21,7 +21,7 @@ test('v1.6.7.1 hides floating mascot on Notes, active Rooms, notebook dialog, an
   assert.match(pet, /detectTapGestures\(onTap = \{ isCollapsed = true \}\)/);
 });
 
-test('v1.6.7.1 ProNotebookStudio uses edge-to-edge canvas and clean two-tier toolbar without duplicate Zoom 2.5x', () => {
+test('v1.6.7.2 ProNotebookStudio uses edge-to-edge canvas and clean two-tier toolbar without duplicate Zoom 2.5x', () => {
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
   const studioStart = rooms.indexOf('internal fun ProNotebookStudio(');
   const studioBody = rooms.slice(studioStart);
@@ -41,7 +41,7 @@ test('v1.6.7.1 ProNotebookStudio uses edge-to-edge canvas and clean two-tier too
   assert.equal(zoomMatches.length, 1, 'Portrait ProNotebookStudio should have exactly one Zoom 2.5x toggle');
 });
 
-test('v1.6.7.1 Rooms Study Lounge uses 3 segmented pills, hides self-cheers, and aligns 3-column controls', () => {
+test('v1.6.7.2 Rooms Study Lounge uses 3 segmented pills, hides self-cheers, and aligns 3-column controls', () => {
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
   const activeStart = rooms.indexOf('private fun ActiveRoomContent(');
   const activeEnd = rooms.indexOf('private fun FocusOrb(');
@@ -60,7 +60,7 @@ test('v1.6.7.1 Rooms Study Lounge uses 3 segmented pills, hides self-cheers, and
   assert.match(cardBody, /if \(!peer\.isSelf\)/);
 });
 
-test('v1.6.7.1 unifies daily study minutes across CalendarScreen, UsageScreen, and StudyHistoryStore + CBT safeDrawing insets', () => {
+test('v1.6.7.2 unifies daily study minutes across CalendarScreen, UsageScreen, and StudyHistoryStore + CBT safeDrawing insets', () => {
   const store = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/StudyHistoryStore.kt');
   const calendar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/calendar/CalendarScreen.kt');
   const usage = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/usage/UsageScreen.kt');
@@ -74,7 +74,7 @@ test('v1.6.7.1 unifies daily study minutes across CalendarScreen, UsageScreen, a
   assert.match(cbt, /windowInsetsPadding\(WindowInsets\.safeDrawing\)/);
 });
 
-test('v1.6.7.1 deduplicates Profile vs Settings, updates presets to JEE 2028, and gates experimental Gemini models', () => {
+test('v1.6.7.2 deduplicates Profile vs Settings, updates presets to JEE 2028, and gates experimental Gemini models', () => {
   const profile = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/ProfileSheet.kt');
   const settings = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
 
@@ -89,7 +89,7 @@ test('v1.6.7.1 deduplicates Profile vs Settings, updates presets to JEE 2028, an
   assert.match(settings, /EXPERIMENTAL_GEMINI_MODELS/);
 });
 
-test('v1.6.7.1 full release version alignment across web, Android, updater & CHANGELOG', () => {
+test('v1.6.7.2 full release version alignment across web, Android, updater & CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
@@ -99,17 +99,17 @@ test('v1.6.7.1 full release version alignment across web, Android, updater & CHA
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.1');
-  assert.equal(pkgLock.version, '1.6.7.1');
-  assert.equal(pkgLock.packages[''].version, '1.6.7.1');
-  assert.match(gradle, /versionCode 204/);
-  assert.match(gradle, /versionName "1\.6\.7\.1"/);
-  assert.match(mainJava, /"1\.6\.7\.1"/);
-  assert.match(updaterJava, /"1\.6\.7\.1"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.1</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.1 \(APK #204\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.1'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 204/);
+  assert.equal(pkg.version, '1.6.7.2');
+  assert.equal(pkgLock.version, '1.6.7.2');
+  assert.equal(pkgLock.packages[''].version, '1.6.7.2');
+  assert.match(gradle, /versionCode 205/);
+  assert.match(gradle, /versionName "1\.6\.7\.2"/);
+  assert.match(mainJava, /"1\.6\.7\.2"/);
+  assert.match(updaterJava, /"1\.6\.7\.2"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.2</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.2 \(APK #205\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.2'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 205/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must start with # Changelog on line 1');
-  assert.match(changelog, /^## v1\.6\.7\.1 /m);
+  assert.match(changelog, /^## v1\.6\.7\.2 /m);
 });

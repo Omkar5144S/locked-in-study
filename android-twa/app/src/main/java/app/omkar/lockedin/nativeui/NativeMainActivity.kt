@@ -515,7 +515,19 @@ class NativeMainActivity : ComponentActivity() {
                                     onRecognizeInk = roomsViewModel::recognizeInkToText,
                                     onCommitCustomItem = roomsViewModel::commitCustomItem,
                                     onCommitMindMap = roomsViewModel::commitMindMap,
-                                    onLaunchFlashcards = { deck -> activeRevisionDeck = deck }
+                                    onLaunchFlashcards = { deck -> activeRevisionDeck = deck },
+                                    onToggleZoomWindow = roomsViewModel::toggleZoomWindow,
+                                    onToggleZoomAutoAdvance = roomsViewModel::toggleZoomAutoAdvance,
+                                    onUpdateZoomViewfinder = roomsViewModel::updateZoomViewfinder,
+                                    onToggleRecallView = roomsViewModel::toggleRecallView,
+                                    onTogglePalmGuard = roomsViewModel::togglePalmGuard,
+                                    onSetGridMode = roomsViewModel::setWhiteboardGridMode,
+                                    onCommitSnappedStroke = roomsViewModel::commitSnappedStroke,
+                                    onJumpToPage = roomsViewModel::jumpToNotePage,
+                                    onDuplicatePage = roomsViewModel::duplicateNotePage,
+                                    onInsertPageAfter = roomsViewModel::insertNotePageAfter,
+                                    onDeletePage = roomsViewModel::deleteNotePage,
+                                    onFlagLassoMistake = roomsViewModel::flagLassoSelectionAsMistake
                                 )
                                 }
                                 LockedInDestination.Ai -> {

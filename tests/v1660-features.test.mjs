@@ -18,7 +18,7 @@ function mapScreenToNormalizedCanvas(screenX, screenY, canvasWidth, canvasHeight
   };
 }
 
-test('v1.6.7.1 local notebook media caching & inline ImageBitmap rendering', () => {
+test('v1.6.7.2 local notebook media caching & inline ImageBitmap rendering', () => {
   const notesStorage = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/NotesStorage.kt');
   const roomsScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
@@ -33,7 +33,7 @@ test('v1.6.7.1 local notebook media caching & inline ImageBitmap rendering', () 
   assert.match(roomsScreen, /drawImage\(/);
 });
 
-test('v1.6.7.1 zoomed-canvas coordinate mapping & two-finger pinch/pan handoff', () => {
+test('v1.6.7.2 zoomed-canvas coordinate mapping & two-finger pinch/pan handoff', () => {
   const wbModel = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const roomsScreen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
@@ -58,7 +58,7 @@ test('v1.6.7.1 zoomed-canvas coordinate mapping & two-finger pinch/pan handoff',
   assert.equal(p3.y, 0.5);
 });
 
-test('v1.6.7.1 one-tap Google Drive appDataFolder OAuth & Guest mode preservation', () => {
+test('v1.6.7.2 one-tap Google Drive appDataFolder OAuth & Guest mode preservation', () => {
   const gradle = read('android-twa/app/build.gradle');
   const migration = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/AccountMigrationManager.kt');
   const authSheet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/OnboardingAuthSheet.kt');
@@ -73,7 +73,7 @@ test('v1.6.7.1 one-tap Google Drive appDataFolder OAuth & Guest mode preservatio
   assert.match(authSheet, /Continue as Guest/);
 });
 
-test('v1.6.7.1 performance, battery, Mistake Log collapse/resolve & WebRTC/QuotaGuard hardening', () => {
+test('v1.6.7.2 performance, battery, Mistake Log collapse/resolve & WebRTC/QuotaGuard hardening', () => {
   const hud = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/focus/RadialFocusHud.kt');
   const cal = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/calendar/CalendarScreen.kt');
   const hist = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/StudyHistoryStore.kt');
@@ -103,7 +103,7 @@ test('v1.6.7.1 performance, battery, Mistake Log collapse/resolve & WebRTC/Quota
   assert.match(vm, /repository\.lastHttpCode == 429/);
 });
 
-test('v1.6.7.1 release alignment across web, Android, updater, and CHANGELOG', () => {
+test('v1.6.7.2 release alignment across web, Android, updater, and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
@@ -113,17 +113,17 @@ test('v1.6.7.1 release alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.1');
-  assert.equal(pkgLock.version, '1.6.7.1');
-  assert.match(gradle, /versionCode 204/);
-  assert.match(gradle, /versionName "1\.6\.7\.1"/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.1';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 204;/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.1</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.1 \(APK #204\)</);
+  assert.equal(pkg.version, '1.6.7.2');
+  assert.equal(pkgLock.version, '1.6.7.2');
+  assert.match(gradle, /versionCode 205/);
+  assert.match(gradle, /versionName "1\.6\.7\.2"/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.2';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 205;/);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.2</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.2 \(APK #205\)</);
   assert.match(mainAct, /\\"versionCode\\":200/);
-  assert.match(mainAct, /"1\.6\.7\.1"/);
-  assert.match(updater, /"1\.6\.7\.1"/);
+  assert.match(mainAct, /"1\.6\.7\.2"/);
+  assert.match(updater, /"1\.6\.7\.2"/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must keep # Changelog on line 1');
-  assert.match(changelog, /## v1\.6\.7\.1/);
+  assert.match(changelog, /## v1\.6\.7\.2/);
 });

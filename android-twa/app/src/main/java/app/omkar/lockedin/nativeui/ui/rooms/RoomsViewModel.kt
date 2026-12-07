@@ -11,6 +11,8 @@ import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.LeaderboardPeriod
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
+import app.omkar.lockedin.nativeui.data.MistakeErrorClass
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -694,11 +696,36 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         _whiteboardState.update { state ->
             val next = when (state.gridMode) {
                 WhiteboardGridMode.NONE -> WhiteboardGridMode.DOTS
-                WhiteboardGridMode.DOTS -> WhiteboardGridMode.SQUARE
+                WhiteboardGridMode.DOTS -> WhiteboardGridMode.RULED
+                WhiteboardGridMode.RULED -> WhiteboardGridMode.SQUARE
                 WhiteboardGridMode.SQUARE -> WhiteboardGridMode.NONE
             }
             state.copy(gridMode = next)
         }
+    }
+
+    fun setWhiteboardGridMode(gridMode: WhiteboardGridMode) {
+        _whiteboardState.update { it.copy(gridMode = gridMode) }
+    }
+
+    fun toggleZoomWindow() {
+        _whiteboardState.update { it.copy(zoomWindowEnabled = !it.zoomWindowEnabled) }
+    }
+
+    fun toggleZoomAutoAdvance() {
+        _whiteboardState.update { it.copy(zoomAutoAdvance = !it.zoomAutoAdvance) }
+    }
+
+    fun updateZoomViewfinder(vf: WhiteboardModel.ZoomViewfinder) {
+        _whiteboardState.update { it.copy(zoomViewfinder = WhiteboardModel.clampZoomViewfinder(vf)) }
+    }
+
+    fun toggleRecallView() {
+        _whiteboardState.update { it.copy(recallViewEnabled = !it.recallViewEnabled) }
+    }
+
+    fun togglePalmGuard() {
+        _whiteboardState.update { it.copy(palmGuardEnabled = !it.palmGuardEnabled) }
     }
 
     fun cycleWhiteboardThickness() {
@@ -890,6 +917,51 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         if (personalUndoSnapshots.size >= 40) personalUndoSnapshots.removeFirst()
         personalUndoSnapshots.addLast(strokes)
         personalRedoSnapshots.clear()
+        _whiteboardState.update { it.copy(hasPersonalRedo = false) }
+    }
+
+    /**
+     * Commits a Hold-to-Snap stroke with two undo steps:
+     * 1st Undo reverts the snapped shape back to the raw hand-drawn ink;
+     * 2nd Undo removes the stroke completely.
+     */
+    fun commitSnappedStroke(
+        rawPoints: List<NormalizedPoint>,
+        rawWidths: List<Float>,
+        snappedShape: String,
+        snappedPoints: List<NormalizedPoint>
+    ) {
+        if (rawPoints.isEmpty() || snappedPoints.isEmpty()) return
+        val wb = _whiteboardState.value
+        val uid = PresenceAuth.getUid(getApplication())
+        val rawStroke = WhiteboardModel.newStroke(
+            colorArgb = wb.selectedColorArgb,
+            thickness = wb.strokeThickness,
+            points = rawPoints,
+            authorUid = uid,
+            epoch = wb.clearEpoch,
+            shape = "freehand",
+            pointWidths = rawWidths
+        )
+        val snappedStroke = rawStroke.copy(
+            shape = snappedShape,
+            points = snappedPoints,
+            pointWidths = emptyList()
+        )
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            pushPersonalUndoSnapshot(wb.personalStrokes)
+            val withRaw = wb.personalStrokes + rawStroke
+            pushPersonalUndoSnapshot(withRaw)
+            val withSnapped = wb.personalStrokes + snappedStroke
+            _whiteboardState.update { it.copy(personalStrokes = withSnapped, personalRedoStack = emptyList(), hasPersonalRedo = false) }
+            if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+            _uiState.update { it.copy(inkStatusMessage = "Hold-snapped to $snappedShape") }
+        } else {
+            applyCommittedStroke(snappedStroke)
+        }
     }
 
     private fun applyCommittedStroke(stroke: SharedStroke) {
@@ -974,7 +1046,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             val prevSnapshot = personalUndoSnapshots.removeLast()
             if (personalRedoSnapshots.size >= 40) personalRedoSnapshots.removeFirst()
             personalRedoSnapshots.addLast(wb.personalStrokes)
-            _whiteboardState.update { it.copy(personalStrokes = prevSnapshot) }
+            _whiteboardState.update { it.copy(personalStrokes = prevSnapshot, hasPersonalRedo = personalRedoSnapshots.isNotEmpty()) }
             if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
                 syncActiveDeckFromPersonalBoard()
             }
@@ -1008,7 +1080,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             val nextSnapshot = personalRedoSnapshots.removeLast()
             if (personalUndoSnapshots.size >= 40) personalUndoSnapshots.removeFirst()
             personalUndoSnapshots.addLast(wb.personalStrokes)
-            _whiteboardState.update { it.copy(personalStrokes = nextSnapshot) }
+            _whiteboardState.update { it.copy(personalStrokes = nextSnapshot, hasPersonalRedo = personalRedoSnapshots.isNotEmpty()) }
             if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
                 syncActiveDeckFromPersonalBoard()
             }
@@ -1149,17 +1221,105 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val updatedDeck = deck.copy(pages = updatedPages, currentPageIndex = updatedPages.lastIndex)
         NotesStorage.saveDeck(getApplication(), updatedDeck)
         _uiState.update { it.copy(activeDeck = updatedDeck) }
-        _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList()) }
+        personalUndoSnapshots.clear()
+        personalRedoSnapshots.clear()
+        _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList(), hasPersonalRedo = false) }
+    }
+
+    fun jumpToNotePage(targetIdx: Int) {
+        val deck = _uiState.value.activeDeck ?: return
+        if (targetIdx !in deck.pages.indices) return
+        switchToDeckPage(deck, targetIdx)
+    }
+
+    fun duplicateNotePage(index: Int) {
+        val deck = _uiState.value.activeDeck ?: return
+        if (index !in deck.pages.indices) return
+        val source = deck.pages[index]
+        val cloned = source.copy(
+            id = java.util.UUID.randomUUID().toString(),
+            strokes = source.strokes.map { it.copy(id = java.util.UUID.randomUUID().toString()) },
+            redoStack = emptyList()
+        )
+        val mutable = deck.pages.toMutableList()
+        mutable.add(index + 1, cloned)
+        val updatedDeck = deck.copy(pages = mutable, currentPageIndex = index + 1)
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _uiState.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Duplicated Page ${index + 1}") }
+        personalUndoSnapshots.clear()
+        personalRedoSnapshots.clear()
+        _whiteboardState.update { it.copy(personalStrokes = cloned.strokes, personalRedoStack = emptyList(), hasPersonalRedo = false) }
+    }
+
+    fun insertNotePageAfter(index: Int) {
+        val deck = _uiState.value.activeDeck ?: return
+        val insertAt = (index + 1).coerceIn(0, deck.pages.size)
+        val newPage = NotePage()
+        val mutable = deck.pages.toMutableList()
+        mutable.add(insertAt, newPage)
+        val updatedDeck = deck.copy(pages = mutable, currentPageIndex = insertAt)
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _uiState.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Inserted Page ${insertAt + 1}") }
+        personalUndoSnapshots.clear()
+        personalRedoSnapshots.clear()
+        _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList(), hasPersonalRedo = false) }
+    }
+
+    fun deleteNotePage(index: Int) {
+        val deck = _uiState.value.activeDeck ?: return
+        if (deck.pages.size <= 1 || index !in deck.pages.indices) return
+        val mutable = deck.pages.toMutableList()
+        mutable.removeAt(index)
+        val nextIdx = index.coerceAtMost(mutable.lastIndex)
+        val updatedDeck = deck.copy(pages = mutable, currentPageIndex = nextIdx)
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _uiState.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Deleted Page ${index + 1}") }
+        personalUndoSnapshots.clear()
+        personalRedoSnapshots.clear()
+        _whiteboardState.update {
+            it.copy(
+                personalStrokes = updatedDeck.activePage.strokes,
+                personalRedoStack = updatedDeck.activePage.redoStack,
+                hasPersonalRedo = false
+            )
+        }
+    }
+
+    fun flagLassoSelectionAsMistake(
+        errorClass: MistakeErrorClass,
+        selectedStrokes: List<SharedStroke>
+    ) {
+        if (selectedStrokes.isEmpty()) return
+        val folder = _uiState.value.selectedFolder.ifBlank { "General" }
+        val pageNum = (_uiState.value.activeDeck?.safePageIndex ?: 0) + 1
+        val textSnippet = selectedStrokes
+            .mapNotNull { it.text.trim().takeIf(String::isNotBlank) }
+            .joinToString(" | ")
+            .take(80)
+        val note = if (textSnippet.isNotBlank()) {
+            "$textSnippet ($folder P$pageNum)"
+        } else {
+            "Lasso derivation (${selectedStrokes.size} strokes) • $folder P$pageNum"
+        }
+        val ctx = getApplication<Application>()
+        StudyHistoryStore.logNotebookMistake(ctx, folder, errorClass, note)
+        val deck = RevisionDeckStore.syncMistakeRevisionDeck(ctx)
+        _uiState.update {
+            it.copy(inkStatusMessage = "Flagged ${errorClass.label} mistake → ${deck.cards.size} revision cards")
+        }
     }
 
     private fun switchToDeckPage(deck: NoteDeck, targetIdx: Int) {
         val updated = deck.copy(currentPageIndex = targetIdx.coerceIn(0, deck.pages.lastIndex))
         NotesStorage.saveDeck(getApplication(), updated)
         _uiState.update { it.copy(activeDeck = updated) }
+        personalUndoSnapshots.clear()
+        personalRedoSnapshots.clear()
         _whiteboardState.update {
             it.copy(
                 personalStrokes = updated.activePage.strokes,
-                personalRedoStack = updated.activePage.redoStack
+                personalRedoStack = updated.activePage.redoStack,
+                hasPersonalRedo = false
             )
         }
     }

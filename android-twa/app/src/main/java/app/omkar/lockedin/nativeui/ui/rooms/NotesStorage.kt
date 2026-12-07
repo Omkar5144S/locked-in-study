@@ -923,55 +923,12 @@ object DigitalInkAndShapeHelper {
     }
 
     /**
-     * Classifies a rough freehand stroke into crisp vector geometry ("circle", "rectangle", or "arrow")
+     * Classifies a rough freehand stroke into crisp vector geometry ("line", "arrow", "circle", or "rectangle")
      * when it closely matches a closed loop or straight segment. Returns null for regular handwriting.
      */
     fun snapRoughShape(stroke: SharedStroke): SharedStroke? {
-        val pts = stroke.points
-        if (pts.size < 8 || stroke.isEraser || stroke.shape != "freehand") return null
-
-        var minX = 1f; var maxX = 0f; var minY = 1f; var maxY = 0f
-        var pathLen = 0f
-        for (i in pts.indices) {
-            val p = pts[i]
-            minX = min(minX, p.x); maxX = max(maxX, p.x)
-            minY = min(minY, p.y); maxY = max(maxY, p.y)
-            if (i > 0) {
-                pathLen += hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y)
-            }
-        }
-        val w = (maxX - minX).coerceAtLeast(0.01f)
-        val h = (maxY - minY).coerceAtLeast(0.01f)
-        val startEndDist = hypot(pts.last().x - pts.first().x, pts.last().y - pts.first().y)
-        val diag = hypot(w, h)
-        if (diag < 0.05f) return null
-
-        // Straight segment / arrow snap
-        if (pathLen > 0f && startEndDist / pathLen > 0.90f) {
-            return stroke.copy(
-                shape = "arrow",
-                points = listOf(pts.first(), pts.last())
-            )
-        }
-
-        // Closed loop -> Circle vs Rectangle
-        if (startEndDist < diag * 0.28f) {
-            val cx = (minX + maxX) * 0.5f
-            val cy = (minY + maxY) * 0.5f
-            val rx = w * 0.5f
-            val ry = h * 0.5f
-            val radialErrors = pts.map { p ->
-                val nx = (p.x - cx) / rx
-                val ny = (p.y - cy) / ry
-                abs(hypot(nx, ny) - 1f)
-            }
-            val avgRadialErr = radialErrors.average()
-            val snappedShape = if (avgRadialErr < 0.22) "circle" else "rectangle"
-            return stroke.copy(
-                shape = snappedShape,
-                points = listOf(NormalizedPoint(minX, minY), NormalizedPoint(maxX, maxY))
-            )
-        }
-        return null
+        if (stroke.isEraser || stroke.shape != "freehand") return null
+        val (snappedShape, snappedPts) = WhiteboardModel.classifyHoldToSnapShape(stroke.points) ?: return null
+        return stroke.copy(shape = snappedShape, points = snappedPts)
     }
 }

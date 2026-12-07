@@ -44,9 +44,10 @@ enum class WhiteboardTool {
 }
 
 enum class WhiteboardGridMode(val label: String) {
-    NONE("Grid Off"),
+    NONE("Blank"),
     DOTS("Dot Grid"),
-    SQUARE("Graph Grid")
+    RULED("Ruled"),
+    SQUARE("Graph")
 }
 
 data class DualWhiteboardState(
@@ -65,7 +66,13 @@ data class DualWhiteboardState(
     val clearEpoch: Int = 0,
     val isFullscreen: Boolean = false,
     val isCollapsed: Boolean = false,
-    val panelHeightDp: Int = 240
+    val panelHeightDp: Int = 240,
+    val zoomWindowEnabled: Boolean = false,
+    val zoomAutoAdvance: Boolean = true,
+    val zoomViewfinder: WhiteboardModel.ZoomViewfinder = WhiteboardModel.ZoomViewfinder(),
+    val recallViewEnabled: Boolean = false,
+    val palmGuardEnabled: Boolean = false,
+    val hasPersonalRedo: Boolean = false
 ) {
     val activeStrokes: List<SharedStroke>
         get() = if (mode == WhiteboardMode.SHARED) sharedStrokes else personalStrokes
@@ -74,7 +81,7 @@ data class DualWhiteboardState(
         get() = activeStrokes.isNotEmpty()
 
     val canRedo: Boolean
-        get() = if (mode == WhiteboardMode.SHARED) sharedRedoStack.isNotEmpty() else personalRedoStack.isNotEmpty()
+        get() = if (mode == WhiteboardMode.SHARED) sharedRedoStack.isNotEmpty() else (personalRedoStack.isNotEmpty() || hasPersonalRedo)
 }
 
 sealed interface WhiteboardEvent {
@@ -712,6 +719,97 @@ object WhiteboardModel {
         val nextLeft = marginLeft.coerceIn(0f, (1f - clamped.width).coerceAtLeast(0f))
         val nextTop = (clamped.top + clamped.height * stepYFraction).coerceIn(0f, (1f - clamped.height).coerceAtLeast(0f))
         return clamped.copy(left = nextLeft, top = nextTop)
+    }
+
+    /**
+     * GoodNotes-style auto-carriage: when a stroke ends in the right 25% of the Zoom Dock,
+     * advance the viewfinder horizontally; if it reaches the right page margin, wrap to the
+     * left margin one line lower.
+     */
+    fun carriageReturnAdvance(
+        vf: ZoomViewfinder,
+        lastStrokeRightX: Float,
+        rightZoneFraction: Float = 0.75f,
+        stepXFraction: Float = 0.45f,
+        stepYFraction: Float = 0.85f,
+        marginLeft: Float = 0.08f,
+        rightMargin: Float = 0.94f
+    ): ZoomViewfinder {
+        val clamped = clampZoomViewfinder(vf)
+        val triggerX = clamped.left + clamped.width * rightZoneFraction
+        if (lastStrokeRightX < triggerX) return clamped
+        val candidateLeft = clamped.left + clamped.width * stepXFraction
+        return if (candidateLeft + clamped.width <= rightMargin) {
+            clamped.copy(left = candidateLeft)
+        } else {
+            advanceZoomViewfinderNextLine(clamped, stepYFraction = stepYFraction, marginLeft = marginLeft)
+        }
+    }
+
+    /**
+     * Classifies a motionless hold-to-snap freehand stroke into "line", "arrow", "circle", or "rectangle".
+     * Returns null when the stroke resembles regular handwriting.
+     */
+    fun classifyHoldToSnapShape(points: List<NormalizedPoint>): Pair<String, List<NormalizedPoint>>? {
+        if (points.size < 8) return null
+        var minX = 1f
+        var maxX = 0f
+        var minY = 1f
+        var maxY = 0f
+        var pathLen = 0f
+        for (i in points.indices) {
+            val p = points[i]
+            if (p.x < minX) minX = p.x
+            if (p.x > maxX) maxX = p.x
+            if (p.y < minY) minY = p.y
+            if (p.y > maxY) maxY = p.y
+            if (i > 0) {
+                pathLen += hypot((p.x - points[i - 1].x).toDouble(), (p.y - points[i - 1].y).toDouble()).toFloat()
+            }
+        }
+        val w = (maxX - minX).coerceAtLeast(0.01f)
+        val h = (maxY - minY).coerceAtLeast(0.01f)
+        val diag = hypot(w.toDouble(), h.toDouble()).toFloat()
+        if (diag < 0.05f || pathLen <= 0f) return null
+
+        val first = points.first()
+        val last = points.last()
+        val startEndDist = hypot((last.x - first.x).toDouble(), (last.y - first.y).toDouble()).toFloat()
+
+        // Straight line vs arrow (arrow has a small tip hook or slight backtrack near the end)
+        val ratio = startEndDist / pathLen
+        if (ratio > 0.90f) {
+            return "line" to listOf(first, last)
+        }
+        if (ratio in 0.72f..0.90f && startEndDist > diag * 0.75f) {
+            // Check if the first 70% of the stroke is mostly straight (shaft) + hook at the end (head)
+            val shaftIdx = ((points.size - 1) * 0.68f).toInt().coerceIn(2, points.lastIndex)
+            val shaftPt = points[shaftIdx]
+            val shaftDist = hypot((shaftPt.x - first.x).toDouble(), (shaftPt.y - first.y).toDouble()).toFloat()
+            var shaftLen = 0f
+            for (i in 1..shaftIdx) {
+                shaftLen += hypot((points[i].x - points[i - 1].x).toDouble(), (points[i].y - points[i - 1].y).toDouble()).toFloat()
+            }
+            if (shaftLen > 0f && shaftDist / shaftLen > 0.90f) {
+                return "arrow" to listOf(first, shaftPt)
+            }
+        }
+
+        // Closed loop -> Circle vs Rectangle
+        if (startEndDist < diag * 0.28f) {
+            val cx = (minX + maxX) * 0.5f
+            val cy = (minY + maxY) * 0.5f
+            val rx = w * 0.5f
+            val ry = h * 0.5f
+            val avgRadialErr = points.map { p ->
+                val nx = (p.x - cx) / rx
+                val ny = (p.y - cy) / ry
+                kotlin.math.abs(hypot(nx.toDouble(), ny.toDouble()).toFloat() - 1f)
+            }.average()
+            val shape = if (avgRadialErr < 0.22) "circle" else "rectangle"
+            return shape to listOf(NormalizedPoint(minX, minY), NormalizedPoint(maxX, maxY))
+        }
+        return null
     }
 
     // ---- Freehand Lasso Selection & Single-Step Group Transform ----
