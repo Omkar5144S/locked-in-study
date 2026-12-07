@@ -560,7 +560,7 @@ fun FocusHomeScreen(
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
 
-                val sweep = (animatedProgress * 360f).coerceIn(0f, 360f)
+                val sweep = (animatedProgressState.value * 360f).coerceIn(0f, 360f)
                 if (sweep > 0f) {
                     drawArc(
                         brush = Brush.sweepGradient(

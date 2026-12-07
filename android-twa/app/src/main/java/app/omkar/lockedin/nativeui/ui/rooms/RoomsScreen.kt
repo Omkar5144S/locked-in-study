@@ -268,6 +268,7 @@ fun RoomsScreen(
 
     AnimatedContent(
         targetState = uiState.activeRoom,
+        contentKey = { it?.id },
         transitionSpec = {
             val springSpec = spring<Float>(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow)
             val offsetSpec = spring<IntOffset>(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow)
