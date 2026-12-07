@@ -18,6 +18,7 @@ import app.omkar.lockedin.nativeui.focus.FocusSessionBridge
 import app.omkar.lockedin.nativeui.focus.FocusTimerService
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.EconomyLogic
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.PetMood
@@ -40,6 +41,48 @@ enum class FocusMode(val label: String, val defaultMinutes: Int) {
     DeepWork("Deep Work 50m", 50),
     Custom("Custom", 35),
     Stopwatch("Stopwatch", 0)
+}
+
+/**
+ * Pure timer formatting and layout math, kept free of Android/Compose dependencies so it can be
+ * unit-tested and reused by both the portrait ring and the compact landscape desk clock.
+ */
+object FocusTimerLogic {
+    const val MIN_SESSION_MINUTES = 1
+    const val MAX_SESSION_MINUTES = 180
+    const val DEFAULT_LANDSCAPE_TIMER_SP = 45f
+    const val HOURS_LANDSCAPE_TIMER_SP = 34f
+    const val LONG_HOURS_LANDSCAPE_TIMER_SP = 32f
+
+    fun formatClock(remainingMs: Long, elapsedMs: Long, stopwatch: Boolean): String {
+        val displaySeconds = if (stopwatch) {
+            elapsedMs.coerceAtLeast(0L) / 1000L
+        } else {
+            (remainingMs.coerceAtLeast(0L) + 999L) / 1000L
+        }
+        val hours = displaySeconds / 3600L
+        val minutes = (displaySeconds % 3600L) / 60L
+        val seconds = displaySeconds % 60L
+        return if (hours > 0L) {
+            // H:MM:SS keeps the hour short so landscape stepper controls stay on-screen.
+            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        }
+    }
+
+    /**
+     * Landscape timer type scale. H:MM:SS drops into the 34.sp band so the fixed -5m / +5m
+     * steppers still fit inside the 210.dp desk-clock ring on compact 60Hz screens.
+     */
+    fun landscapeTimerFontSizeSp(formattedTime: String): Float = when {
+        formattedTime.count { it == ':' } >= 2 && formattedTime.length <= 7 -> HOURS_LANDSCAPE_TIMER_SP
+        formattedTime.count { it == ':' } >= 2 -> LONG_HOURS_LANDSCAPE_TIMER_SP
+        else -> DEFAULT_LANDSCAPE_TIMER_SP
+    }
+
+    fun clampSessionDurationMs(durationMs: Long): Long =
+        durationMs.coerceIn(MIN_SESSION_MINUTES * 60_000L, MAX_SESSION_MINUTES * 60_000L)
 }
 
 data class FocusUiState(
@@ -103,19 +146,11 @@ data class FocusUiState(
         }
 
     val formattedTime: String
-        get() {
-            val ms = if (mode == FocusMode.Stopwatch) elapsedMs else remainingMs
-            val totalSeconds = (ms.coerceAtLeast(0L) + 999L) / 1000L
-            val displaySeconds = if (mode == FocusMode.Stopwatch) ms / 1000L else totalSeconds
-            val hours = displaySeconds / 3600L
-            val minutes = (displaySeconds % 3600L) / 60L
-            val seconds = displaySeconds % 60L
-            return if (hours > 0L) {
-                String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
-            } else {
-                String.format(Locale.US, "%02d:%02d", minutes, seconds)
-            }
-        }
+        get() = FocusTimerLogic.formatClock(
+            remainingMs = remainingMs,
+            elapsedMs = elapsedMs,
+            stopwatch = mode == FocusMode.Stopwatch
+        )
 }
 
 class FocusViewModel(application: Application) : AndroidViewModel(application) {
@@ -341,8 +376,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val current = _uiState.value
         if (current.mode == FocusMode.Stopwatch || current.isPowerBreak || current.strictLockActive) return
         val amount = delta * 60_000L
-        val remaining = (current.remainingMs + amount).coerceIn(60_000L, 180L * 60_000L)
-        val total = (current.totalDurationMs + amount).coerceIn(60_000L, 180L * 60_000L)
+        val remaining = FocusTimerLogic.clampSessionDurationMs(current.remainingMs + amount)
+        val total = FocusTimerLogic.clampSessionDurationMs(current.totalDurationMs + amount)
         if (current.isRunning) {
             val now = SystemClock.elapsedRealtime()
             val elapsed = (now - anchorElapsedRealtimeMs).coerceAtLeast(0L)
@@ -651,7 +686,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         phoneDownMonitor.stopMonitoring()
         val completedMins = (sessionAccumulatedMs / 60_000L).toInt()
         val phoneDownMins = (phoneDownAccumulatedMs / 60_000L).toInt().coerceIn(0, completedMins.coerceAtLeast(0))
-        if (completedMins >= 5) {
+        if (EconomyLogic.isPartialSessionEligible(completedMins)) {
             recordCompletedFocusMinutes(completedMins, phoneDownMins)
         }
         sessionAccumulatedMs = 0L

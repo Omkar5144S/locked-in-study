@@ -3,10 +3,16 @@ package app.omkar.lockedin.nativeui
 import app.omkar.lockedin.nativeui.data.LeaderboardEntry
 import app.omkar.lockedin.nativeui.data.LeaderboardLogic
 import app.omkar.lockedin.nativeui.data.StudyAppAllowlistLogic
+import app.omkar.lockedin.nativeui.data.AppThemeId
+import app.omkar.lockedin.nativeui.data.EconomyLedger
+import app.omkar.lockedin.nativeui.data.EconomyLogic
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.FlaggedMistakeEntry
 import app.omkar.lockedin.nativeui.data.PetEvolutionTier
 import app.omkar.lockedin.nativeui.data.StudyPetId
+import app.omkar.lockedin.nativeui.ui.home.FocusMode
+import app.omkar.lockedin.nativeui.ui.home.FocusTimerLogic
+import app.omkar.lockedin.nativeui.ui.home.FocusUiState
 import app.omkar.lockedin.nativeui.ui.home.PhoneDownDetectorLogic
 import app.omkar.lockedin.nativeui.ui.rooms.DualWhiteboardState
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
@@ -15,6 +21,7 @@ import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardMode
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -260,5 +267,87 @@ class SprintFeaturesLogicTest {
         )
         assertEquals("/data/user/0/app.omkar.lockedin/files/mistake_media/mistake_img_1.jpg", entry.photoPath)
         assertEquals("/data/user/0/app.omkar.lockedin/files/mistake_media/mistake_voice_1.m4a", entry.audioPath)
+    }
+
+    @Test
+    fun landscapeHourTimerFormatsHmmSsAndStaysInsideCompactStepperBounds() {
+        val oneHour = FocusUiState(
+            remainingMs = 60 * 60 * 1000L,
+            totalDurationMs = 60 * 60 * 1000L
+        )
+        assertEquals("1:00:00", oneHour.formattedTime)
+
+        val threeHours = oneHour.copy(
+            remainingMs = 180 * 60 * 1000L,
+            totalDurationMs = 180 * 60 * 1000L
+        )
+        assertEquals("3:00:00", threeHours.formattedTime)
+
+        // Minutes-only timers keep the short MM:SS form.
+        assertEquals("25:00", oneHour.copy(remainingMs = 25 * 60 * 1000L).formattedTime)
+        assertEquals("00:01", oneHour.copy(remainingMs = 1L).formattedTime)
+
+        // Stopwatch crosses the hour boundary with the same H:MM:SS contract.
+        assertEquals(
+            "1:02:03",
+            FocusUiState(mode = FocusMode.Stopwatch, elapsedMs = (1 * 3600L + 2 * 60L + 3L) * 1000L).formattedTime
+        )
+
+        // Landscape H:MM:SS type scale must stay in the compact 34.sp-36.sp band.
+        assertTrue(FocusTimerLogic.landscapeTimerFontSizeSp("1:00:00") in 34f..36f)
+        assertTrue(FocusTimerLogic.landscapeTimerFontSizeSp("3:00:00") in 34f..36f)
+        assertEquals(
+            FocusTimerLogic.DEFAULT_LANDSCAPE_TIMER_SP,
+            FocusTimerLogic.landscapeTimerFontSizeSp("25:00"),
+            0.01f
+        )
+
+        // Duration stepper bounds survive repeated +5m / -5m taps.
+        assertEquals(60_000L, FocusTimerLogic.clampSessionDurationMs(0L))
+        assertEquals(180L * 60_000L, FocusTimerLogic.clampSessionDurationMs(999L * 60_000L))
+        assertEquals(60L * 60_000L, FocusTimerLogic.clampSessionDurationMs(60L * 60_000L))
+    }
+
+    @Test
+    fun coinAwardsAndStoreDeductionsPersistAcrossLedgerRestart() {
+        var persisted = EconomyState(coins = 50)
+        val ledger = EconomyLedger(persisted) { next -> persisted = next }
+
+        // 25 completed minutes with a 4-day streak => 30 coins (25 base + streak bonus).
+        val award = EconomyLogic.focusCoinAward(focusMinutes = 25, streakDays = 4)
+        assertEquals(30, award.coins)
+        val earned = ledger.updateWithResult { current ->
+            EconomyLogic.applyFocusAward(current, award) to award.coins
+        }
+        assertEquals(30, earned)
+        assertEquals(80, ledger.value.coins)
+        assertEquals(50, ledger.value.totalXp)
+        assertEquals(25, ledger.value.petXp)
+
+        // Full-session completion bonus lands in the same reactive ledger.
+        ledger.update { EconomyLogic.applyCompletionBonus(it) }
+        assertEquals(90, ledger.value.coins)
+
+        // Partial-session rule: under 5m earns nothing, >= 5m is eligible.
+        assertFalse(EconomyLogic.isPartialSessionEligible(4))
+        assertTrue(EconomyLogic.isPartialSessionEligible(5))
+
+        // Insufficient store balance must not deduct anything.
+        assertNull(EconomyLogic.purchaseTheme(ledger.value, AppThemeId.SAKURA_DUSK))
+
+        ledger.update { it.copy(coins = 200) }
+        val purchased = ledger.updateWithResult { current ->
+            val next = EconomyLogic.purchaseTheme(current, AppThemeId.CYBER_EMERALD)!!
+            next to next
+        }
+        assertEquals(50, purchased.coins)
+        assertTrue(AppThemeId.CYBER_EMERALD in purchased.unlockedThemes)
+        assertEquals(AppThemeId.CYBER_EMERALD, purchased.activeTheme)
+
+        // Simulate process restart: a fresh ledger reads the persisted snapshot.
+        val restarted = EconomyLedger(persisted)
+        assertEquals(50, restarted.value.coins)
+        assertEquals(purchased.totalXp, restarted.value.totalXp)
+        assertTrue(AppThemeId.CYBER_EMERALD in restarted.value.unlockedThemes)
     }
 }
