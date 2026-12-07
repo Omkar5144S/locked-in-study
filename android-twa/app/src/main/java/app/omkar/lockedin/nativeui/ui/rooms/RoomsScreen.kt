@@ -200,6 +200,7 @@ import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import app.omkar.lockedin.nativeui.ui.theme.CyanAccent
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
@@ -1069,45 +1070,6 @@ private fun DualModeWhiteboardPanel(
                                 .clip(RoundedCornerShape(50))
                                 .background(TextMuted.copy(alpha = 0.5f))
                         )
-                    }
-                }
-            }
-
-            // 2x Lecture Companion Quick-Capture Pill
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xDD111521))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                val lecMin = lectureElapsedSec / 60
-                val lecSec = lectureElapsedSec % 60
-                Text(
-                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
-                )
-                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
-                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(IndigoDim.copy(alpha = 0.5f))
-                            .clickable {
-                                pendingTextInput = stamp
-                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
-                                showTextDialog = true
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
                     }
                 }
             }
@@ -2300,45 +2262,6 @@ private fun ActiveRoomContent(
                     }
                 }
             }
-
-            // 2x Lecture Companion Quick-Capture Pill
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xDD111521))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                val lecMin = lectureElapsedSec / 60
-                val lecSec = lectureElapsedSec % 60
-                Text(
-                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
-                )
-                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
-                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(IndigoDim.copy(alpha = 0.5f))
-                            .clickable {
-                                pendingTextInput = stamp
-                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
-                                showTextDialog = true
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
-                    }
-                }
-            }
         }
     }
 
@@ -2447,45 +2370,6 @@ private fun ActiveRoomContent(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
                             contentDescription = "Send message"
                         )
-                    }
-                }
-            }
-
-            // 2x Lecture Companion Quick-Capture Pill
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xDD111521))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                val lecMin = lectureElapsedSec / 60
-                val lecSec = lectureElapsedSec % 60
-                Text(
-                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
-                )
-                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
-                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(IndigoDim.copy(alpha = 0.5f))
-                            .clickable {
-                                pendingTextInput = stamp
-                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
-                                showTextDialog = true
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
                     }
                 }
             }
@@ -3283,45 +3167,6 @@ internal fun ProNotebookStudio(
                     selectedPdfPageInput = "1"
                 }
             }
-
-            // 2x Lecture Companion Quick-Capture Pill
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xDD111521))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                val lecMin = lectureElapsedSec / 60
-                val lecSec = lectureElapsedSec % 60
-                Text(
-                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
-                )
-                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
-                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(IndigoDim.copy(alpha = 0.5f))
-                            .clickable {
-                                pendingTextInput = stamp
-                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
-                                showTextDialog = true
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
-                    }
-                }
-            }
         }
     }
     val exportAndSharePdf: () -> Unit = {
@@ -3341,45 +3186,6 @@ internal fun ProNotebookStudio(
                     NotesStorage.sharePdfFile(context, pdfFile, baseDeck.title)
                 } else {
                     Toast.makeText(context, "Unable to export PDF", Toast.LENGTH_SHORT).show()
-                }
-            }
-
-            // 2x Lecture Companion Quick-Capture Pill
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xDD111521))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                val lecMin = lectureElapsedSec / 60
-                val lecSec = lectureElapsedSec % 60
-                Text(
-                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
-                )
-                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
-                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(IndigoDim.copy(alpha = 0.5f))
-                            .clickable {
-                                pendingTextInput = stamp
-                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
-                                showTextDialog = true
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
-                    }
                 }
             }
         }
@@ -4288,45 +4094,6 @@ internal fun ProNotebookStudio(
                 if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
                     TextButton(onClick = onResetZoom) {
                         Text("Reset Zoom (${(wbState.zoomScale * 100).toInt()}%)", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
-                    }
-                }
-            }
-
-            // 2x Lecture Companion Quick-Capture Pill
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xDD111521))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                val lecMin = lectureElapsedSec / 60
-                val lecSec = lectureElapsedSec % 60
-                Text(
-                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
-                )
-                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
-                    val stamp = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, glyph, tag)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(IndigoDim.copy(alpha = 0.5f))
-                            .clickable {
-                                pendingTextInput = stamp
-                                pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
-                                showTextDialog = true
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(tag, style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontSize = 10.sp)
                     }
                 }
             }
