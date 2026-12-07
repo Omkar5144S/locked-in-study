@@ -212,8 +212,10 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
+import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 
 @Composable
 fun RoomsScreen(
@@ -1805,7 +1807,7 @@ private fun ActiveRoomContent(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onSetNoise(false) }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
 
     val headerAndControlsItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // Room Header with Copyable Room Code
@@ -3098,7 +3100,7 @@ internal fun ProNotebookStudio(
     onLaunchFlashcards: (RevisionDeck) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var newFolderName by remember { mutableStateOf("") }
     var showTextDialog by remember { mutableStateOf(false) }

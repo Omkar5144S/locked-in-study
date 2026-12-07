@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
+import app.omkar.lockedin.nativeui.data.AppThemeId
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
@@ -403,6 +406,53 @@ fun ProfileSheet(
                         style = MaterialTheme.typography.labelSmall,
                         color = EmeraldFocus
                     )
+                }
+            }
+
+            // Curated OLED & Eye-Comfort Theme Switcher
+            val economyState by EconomyAndPetStore.state.collectAsState()
+            val curatedThemes = listOf(
+                AppThemeId.OBSIDIAN_TACTICAL,
+                AppThemeId.E_INK_PAPER,
+                AppThemeId.NORDIC_SLATE,
+                AppThemeId.AMBER_TERMINAL
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "OLED & Eye-Comfort Theme",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    curatedThemes.forEach { themeId ->
+                        val selected = economyState.activeTheme == themeId
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) IndigoPrimary else SlateElevated)
+                                .border(
+                                    1.dp,
+                                    if (selected) IndigoBright else SlateBorder,
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable {
+                                    EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = themeId.displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) TextPrimary else TextSecondary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
                 }
             }
 

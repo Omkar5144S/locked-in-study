@@ -92,6 +92,8 @@ import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
 import app.omkar.lockedin.nativeui.ui.store.StudyStoreSheet
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
+import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.usage.UsageScreen
 import app.omkar.lockedin.nativeui.ui.usage.UsageViewModel
 
@@ -132,7 +134,7 @@ class NativeMainActivity : ComponentActivity() {
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
                 val currentRoute = currentDestination.route
-                val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
 
                 LaunchedEffect(pendingRouteFromIntent) {
                     val target = pendingRouteFromIntent ?: return@LaunchedEffect
@@ -344,6 +346,12 @@ class NativeMainActivity : ComponentActivity() {
                                     onOpenStore = { showStoreSheet = true },
                                     onLogQuestionLap = focusViewModel::logQuestionLap,
                                     onFlagMistake = focusViewModel::flagSessionMistake,
+                                    onToggleLectureSession = focusViewModel::setLectureSession,
+                                    onLogLectureCheckpoint = { focusViewModel.logLectureCheckpoint() },
+                                    onStartPowerBreak = focusViewModel::startPowerBreak,
+                                    onResumeSameSubjectFromBreak = focusViewModel::resumeSameSubjectFromBreak,
+                                    onSkipPowerBreak = focusViewModel::skipPowerBreak,
+                                    onEmergencyExitStrictSession = focusViewModel::emergencyExitStrictSession,
                                     onOpenNotebook = roomsViewModel::openNotebookMode,
                                     onLaunchCbtMock = { showCbtSimulator = true }
                                 )

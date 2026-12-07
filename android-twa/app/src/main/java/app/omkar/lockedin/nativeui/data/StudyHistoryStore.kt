@@ -9,6 +9,66 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+enum class MistakeErrorClass(val label: String) {
+    CONCEPT("Concept"),
+    ALGEBRA("Algebra"),
+    UNITS("Units"),
+    MISREAD("Misread"),
+    TIME_PRESSURE("Time Pressure");
+
+    companion object {
+        fun fromTag(raw: String?): MistakeErrorClass {
+            val clean = raw?.trim().orEmpty()
+            return entries.firstOrNull {
+                it.label.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
+            } ?: CONCEPT
+        }
+    }
+}
+
+enum class TimelineBucketKind {
+    EMPTY,
+    STUDY,
+    POWER_BREAK
+}
+
+data class TimelineBucket(
+    val slotIndex: Int,
+    val kind: TimelineBucketKind,
+    val subject: String = "",
+    val minutes: Int = 0,
+    val mode: String = ""
+) {
+    val timeRangeLabel: String
+        get() {
+            val startMin = slotIndex.coerceIn(0, 143) * 10
+            val endMin = startMin + 10
+            return String.format(
+                Locale.US,
+                "%02d:%02d–%02d:%02d",
+                startMin / 60,
+                startMin % 60,
+                (endMin / 60) % 24,
+                endMin % 60
+            )
+        }
+}
+
+data class SubjectVisualToken(
+    val colorHex: Long,
+    val shapeLabel: String,
+    val symbol: String
+)
+
+data class LectureCheckpoint(
+    val id: String,
+    val dateKey: String,
+    val subject: String,
+    val elapsedLabel: String,
+    val prompt: String,
+    val timestampMs: Long
+)
+
 data class StudySessionRecord(
     val id: String,
     val dateKey: String,
@@ -32,7 +92,8 @@ data class FlaggedMistakeEntry(
     val subject: String,
     val note: String,
     val timestampMs: Long = 0L,
-    val isResolved: Boolean = false
+    val isResolved: Boolean = false,
+    val errorClass: MistakeErrorClass = MistakeErrorClass.CONCEPT
 ) {
     val key: String
         get() = StudyHistoryStore.mistakeEntryKey(dateKey, timestampMs, note)
@@ -65,7 +126,40 @@ object StudyHistoryStore {
     const val KEY_TODAY_DATE = "today_date"
     private const val KEY_DAILY_MINUTES_JSON = "daily_focus_minutes_json"
     private const val KEY_SESSIONS_JSON = "study_sessions_json"
+    private const val KEY_BREAK_SESSIONS_JSON = "power_break_sessions_json"
+    private const val KEY_LECTURE_CHECKPOINTS_JSON = "lecture_checkpoints_json"
     private const val KEY_RESOLVED_MISTAKES = "resolved_mistakes_v1"
+
+    const val TIMELINE_BUCKET_COUNT = 144
+    const val TIMELINE_BUCKET_MINUTES = 10
+
+    fun parseMistakeErrorClass(note: String): Pair<MistakeErrorClass, String> {
+        val trimmed = note.trim()
+        val match = Regex("^\\[([^\\]]+)]\\s*(.+)$").find(trimmed)
+        return if (match != null) {
+            MistakeErrorClass.fromTag(match.groupValues[1]) to match.groupValues[2].trim()
+        } else {
+            MistakeErrorClass.CONCEPT to trimmed
+        }
+    }
+
+    fun formatMistakeWithClass(errorClass: MistakeErrorClass, note: String): String {
+        val clean = note.trim()
+        return if (clean.startsWith("[")) clean else "[${errorClass.label}] $clean"
+    }
+
+    fun subjectVisualToken(subject: String): SubjectVisualToken {
+        val lower = subject.trim().lowercase(Locale.US)
+        return when {
+            lower.contains("phys") -> SubjectVisualToken(0xFF6366F1L, "Circle", "●")
+            lower.contains("chem") -> SubjectVisualToken(0xFF10B981L, "Triangle", "▲")
+            lower.contains("math") -> SubjectVisualToken(0xFFF59E0BL, "Square", "■")
+            lower.contains("bio") || lower.contains("botan") || lower.contains("zool") ->
+                SubjectVisualToken(0xFF06B6D4L, "Diamond", "◆")
+            lower.contains("break") -> SubjectVisualToken(0xFF14B8A6L, "Ring", "◎")
+            else -> SubjectVisualToken(0xFF818CF8L, "Hex", "⬢")
+        }
+    }
 
     fun mistakeEntryKey(dateKey: String, timestampMs: Long, note: String): String =
         "${dateKey}|${timestampMs}|${note.trim()}"
@@ -233,12 +327,14 @@ object StudyHistoryStore {
                 .flatMap { session ->
                     session.mistakeNotes.map { note ->
                         val k = mistakeEntryKey(session.dateKey, session.timestampMs, note)
+                        val (parsedClass, _) = parseMistakeErrorClass(note)
                         FlaggedMistakeEntry(
                             dateKey = session.dateKey,
                             subject = session.subject,
                             note = note,
                             timestampMs = session.timestampMs,
-                            isResolved = k in resolvedKeys
+                            isResolved = k in resolvedKeys,
+                            errorClass = parsedClass
                         )
                     }
                 }
@@ -386,5 +482,147 @@ object StudyHistoryStore {
             }
         }
         return longest
+    }
+
+    /**
+     * Records a 10-minute Power Break separately from study minutes so focus totals stay pure.
+     */
+    fun recordPowerBreak(
+        ctx: Context,
+        minutes: Int,
+        subject: String,
+        dateKey: String = todayKey()
+    ) {
+        if (minutes <= 0) return
+        val p = prefs(ctx)
+        val root = try {
+            val raw = p.getString(KEY_BREAK_SESSIONS_JSON, null)
+            if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw)
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        val dayArr = root.optJSONArray(dateKey) ?: JSONArray()
+        val nowMs = System.currentTimeMillis()
+        dayArr.put(JSONObject().apply {
+            put("id", "brk_${dateKey}_${nowMs}_${dayArr.length()}")
+            put("minutes", minutes.coerceIn(1, 30))
+            put("subject", subject.trim().ifBlank { "Power Break" }.take(48))
+            put("mode", "Power Break")
+            put("timestampMs", nowMs)
+        })
+        root.put(dateKey, dayArr)
+        p.edit().putString(KEY_BREAK_SESSIONS_JSON, root.toString()).apply()
+    }
+
+    fun getPowerBreaksForDate(ctx: Context, dateKey: String): List<StudySessionRecord> {
+        val raw = prefs(ctx).getString(KEY_BREAK_SESSIONS_JSON, null) ?: return emptyList()
+        return try {
+            val root = JSONObject(raw)
+            val arr = root.optJSONArray(dateKey) ?: return emptyList()
+            parseSessionsForDay(dateKey, arr)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun recordLectureCheckpoint(
+        ctx: Context,
+        subject: String,
+        elapsedLabel: String,
+        prompt: String = "What can I derive without replay?",
+        dateKey: String = todayKey()
+    ): LectureCheckpoint {
+        val p = prefs(ctx)
+        val nowMs = System.currentTimeMillis()
+        val cleanSubject = subject.trim().ifBlank { "Lecture" }.take(48)
+        val cleanPrompt = prompt.trim().ifBlank { "What can I derive without replay?" }.take(140)
+        val checkpoint = LectureCheckpoint(
+            id = "chk_${nowMs}",
+            dateKey = dateKey,
+            subject = cleanSubject,
+            elapsedLabel = elapsedLabel,
+            prompt = cleanPrompt,
+            timestampMs = nowMs
+        )
+        val root = try {
+            val raw = p.getString(KEY_LECTURE_CHECKPOINTS_JSON, null)
+            if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw)
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        val arr = root.optJSONArray(dateKey) ?: JSONArray()
+        arr.put(JSONObject().apply {
+            put("id", checkpoint.id)
+            put("subject", checkpoint.subject)
+            put("elapsedLabel", checkpoint.elapsedLabel)
+            put("prompt", checkpoint.prompt)
+            put("timestampMs", checkpoint.timestampMs)
+        })
+        root.put(dateKey, arr)
+        p.edit().putString(KEY_LECTURE_CHECKPOINTS_JSON, root.toString()).apply()
+        return checkpoint
+    }
+
+    fun getLectureCheckpointsForDate(ctx: Context, dateKey: String = todayKey()): List<LectureCheckpoint> {
+        val raw = prefs(ctx).getString(KEY_LECTURE_CHECKPOINTS_JSON, null) ?: return emptyList()
+        return try {
+            val root = JSONObject(raw)
+            val arr = root.optJSONArray(dateKey) ?: return emptyList()
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    add(
+                        LectureCheckpoint(
+                            id = obj.optString("id", "$dateKey-$i"),
+                            dateKey = dateKey,
+                            subject = obj.optString("subject", "Lecture"),
+                            elapsedLabel = obj.optString("elapsedLabel", "00:00"),
+                            prompt = obj.optString("prompt", "What can I derive without replay?"),
+                            timestampMs = obj.optLong("timestampMs", 0L)
+                        )
+                    )
+                }
+            }.sortedByDescending { it.timestampMs }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Builds a YPT-style 144-slot (10-minute bucket) 24-hour timeline for [dateKey],
+     * distinguishing Study blocks from 10-Minute Power Breaks.
+     */
+    fun build24HourTimeline(ctx: Context, dateKey: String = todayKey()): List<TimelineBucket> {
+        val buckets = MutableList(TIMELINE_BUCKET_COUNT) { idx ->
+            TimelineBucket(slotIndex = idx, kind = TimelineBucketKind.EMPTY)
+        }
+        val cal = Calendar.getInstance()
+
+        fun paintSessions(records: List<StudySessionRecord>, kind: TimelineBucketKind) {
+            for (rec in records) {
+                if (rec.timestampMs <= 0L || rec.minutes <= 0) continue
+                cal.timeInMillis = rec.timestampMs
+                val endMinuteOfDay = (cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)).coerceIn(0, 1439)
+                val startMinuteOfDay = (endMinuteOfDay - rec.minutes).coerceAtLeast(0)
+                val startSlot = (startMinuteOfDay / TIMELINE_BUCKET_MINUTES).coerceIn(0, TIMELINE_BUCKET_COUNT - 1)
+                val endSlot = (endMinuteOfDay / TIMELINE_BUCKET_MINUTES).coerceIn(startSlot, TIMELINE_BUCKET_COUNT - 1)
+                for (slot in startSlot..endSlot) {
+                    val existing = buckets[slot]
+                    if (existing.kind == TimelineBucketKind.EMPTY || kind == TimelineBucketKind.STUDY) {
+                        buckets[slot] = TimelineBucket(
+                            slotIndex = slot,
+                            kind = kind,
+                            subject = rec.subject,
+                            minutes = (existing.minutes + TIMELINE_BUCKET_MINUTES).coerceAtMost(rec.minutes.coerceAtLeast(TIMELINE_BUCKET_MINUTES)),
+                            mode = rec.mode
+                        )
+                    }
+                }
+            }
+        }
+
+        paintSessions(getPowerBreaksForDate(ctx, dateKey), TimelineBucketKind.POWER_BREAK)
+        paintSessions(getSessionsForDate(ctx, dateKey), TimelineBucketKind.STUDY)
+        return buckets
     }
 }

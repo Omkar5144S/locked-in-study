@@ -6,7 +6,7 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('v1.6.6.4 6-tab scrubbable floating glass dock & Notes spoke in Tactical HUD', () => {
+test('v1.6.6.5 6-tab scrubbable floating glass dock & Notes spoke in Tactical HUD', () => {
   const dest = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInDestinations.kt');
   const navBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInNavBar.kt');
   const hud = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/focus/RadialFocusHud.kt');
@@ -32,7 +32,7 @@ test('v1.6.6.4 6-tab scrubbable floating glass dock & Notes spoke in Tactical HU
   assert.match(nativeMain, /LockedInDestination\.Notes ->/);
 });
 
-test('v1.6.6.4 de-cluttered FocusHome, 3-icon TopBar, ProfileSheet Drive Backup & non-truncating room code', () => {
+test('v1.6.6.5 de-cluttered FocusHome, 3-icon TopBar, ProfileSheet Drive Backup & non-truncating room code', () => {
   const focusHome = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
   const topBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInTopBar.kt');
   const profileSheet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/profile/ProfileSheet.kt');
@@ -52,7 +52,7 @@ test('v1.6.6.4 de-cluttered FocusHome, 3-icon TopBar, ProfileSheet Drive Backup 
   assert.match(rooms, /text = room\.code/);
 });
 
-test('v1.6.6.4 Pro Canvas rubber-band shapes, 4-corner resize handles & smooth dot-grid zoom', () => {
+test('v1.6.6.5 Pro Canvas rubber-band shapes, 4-corner resize handles & smooth dot-grid zoom', () => {
   const wbModel = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const roomsVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -71,7 +71,7 @@ test('v1.6.6.4 Pro Canvas rubber-band shapes, 4-corner resize handles & smooth d
   assert.match(rooms, /onZoomPan\(1\.0f, 0f, 0f\)/);
 });
 
-test('v1.6.6.4 SteamOS-style Study-Deck landscape mode across rail, Focus & Notes', () => {
+test('v1.6.6.5 SteamOS-style Study-Deck landscape mode across rail, Focus & Notes', () => {
   const navBar = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInNavBar.kt');
   const nativeMain = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
   const focusHome = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
@@ -80,13 +80,13 @@ test('v1.6.6.4 SteamOS-style Study-Deck landscape mode across rail, Focus & Note
   assert.match(navBar, /fun LockedInLandscapeRail\(/);
   assert.match(navBar, /\.width\(60\.dp\)/);
   assert.match(navBar, /detectVerticalDragGestures/);
-  assert.match(nativeMain, /Configuration\.ORIENTATION_LANDSCAPE/);
+  assert.match(nativeMain, /WindowWidthTier\.STUDY_DECK_720/);
   assert.match(nativeMain, /LockedInLandscapeRail\(/);
-  assert.match(focusHome, /Configuration\.ORIENTATION_LANDSCAPE/);
-  assert.match(rooms, /Configuration\.ORIENTATION_LANDSCAPE/);
+  assert.match(focusHome, /WindowWidthTier\.STUDY_DECK_720/);
+  assert.match(rooms, /WindowWidthTier\.STUDY_DECK_720/);
 });
 
-test('v1.6.6.4 release alignment across web, Android, updater, and CHANGELOG', () => {
+test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
@@ -96,14 +96,14 @@ test('v1.6.6.4 release alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.6.4');
-  assert.equal(pkgLock.version, '1.6.6.4');
-  assert.match(gradle, /versionCode 201/);
-  assert.match(gradle, /versionName "1\.6\.6\.4"/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.4';/);
+  assert.equal(pkg.version, '1.6.6.5');
+  assert.equal(pkgLock.version, '1.6.6.5');
+  assert.match(gradle, /versionCode 202/);
+  assert.match(gradle, /versionName "1\.6\.6\.5"/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.6\.5';/);
   assert.match(appJs, /const APP_VERSION_CODE = 200;/);
-  assert.match(html, /id="about-version-text">v1\.6\.6\.4 \(APK #201\)</);
+  assert.match(html, /id="about-version-text">v1\.6\.6\.5 \(APK #202\)</);
   assert.match(mainAct, /\\"versionCode\\":200/);
-  assert.match(updater, /1\.6\.6\.4/);
-  assert.match(changelog, /^# Changelog\r?\n\r?\n## v1\.6\.6\.4/);
+  assert.match(updater, /1\.6\.6\.5/);
+  assert.match(changelog, /^# Changelog\r?\n\r?\n## v1\.6\.6\.5/);
 });

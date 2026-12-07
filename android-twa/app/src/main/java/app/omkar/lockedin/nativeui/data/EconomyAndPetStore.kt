@@ -15,6 +15,10 @@ enum class AppThemeId(
     val subtitle: String
 ) {
     MIDNIGHT_OBSIDIAN("midnight_obsidian", "Midnight Obsidian", 0, "Default deep indigo & slate"),
+    OBSIDIAN_TACTICAL("obsidian_tactical", "Obsidian Tactical", 0, "Deep tactical OLED (#090B10) & indigo"),
+    E_INK_PAPER("e_ink_paper", "E-Ink Paper / Daylight", 0, "Warm paper (#F6F4EE) for bright daylight"),
+    NORDIC_SLATE("nordic_slate", "Nordic Slate", 0, "Cool slate (#0D1520) & glacier cyan"),
+    AMBER_TERMINAL("amber_terminal", "Amber Terminal (2 AM)", 0, "Low-blue-light #0C0907 & #FFB74D"),
     CYBER_OBSIDIAN("cyber_obsidian", "Cyber Obsidian", 0, "Electric cyan (#00F5D4) on deep obsidian"),
     MIDNIGHT_GOLD("midnight_gold", "Midnight Gold", 0, "Solar gold (#FACC15) on midnight black"),
     EMERALD_STEALTH("emerald_stealth", "Emerald Stealth", 0, "Tactical emerald (#10B981) on stealth dark"),
@@ -57,6 +61,10 @@ data class EconomyState(
     val streakFreezes: Int = 0,
     val unlockedThemes: Set<AppThemeId> = setOf(
         AppThemeId.MIDNIGHT_OBSIDIAN,
+        AppThemeId.OBSIDIAN_TACTICAL,
+        AppThemeId.E_INK_PAPER,
+        AppThemeId.NORDIC_SLATE,
+        AppThemeId.AMBER_TERMINAL,
         AppThemeId.CYBER_OBSIDIAN,
         AppThemeId.MIDNIGHT_GOLD,
         AppThemeId.EMERALD_STEALTH,
@@ -116,6 +124,10 @@ object EconomyAndPetStore {
     private fun readFromPrefs(p: SharedPreferences): EconomyState {
         val defaultThemes = setOf(
             AppThemeId.MIDNIGHT_OBSIDIAN.id,
+            AppThemeId.OBSIDIAN_TACTICAL.id,
+            AppThemeId.E_INK_PAPER.id,
+            AppThemeId.NORDIC_SLATE.id,
+            AppThemeId.AMBER_TERMINAL.id,
             AppThemeId.CYBER_OBSIDIAN.id,
             AppThemeId.MIDNIGHT_GOLD.id,
             AppThemeId.EMERALD_STEALTH.id,
@@ -124,6 +136,10 @@ object EconomyAndPetStore {
         val rawThemes = p.getStringSet(KEY_UNLOCKED_THEMES, defaultThemes) ?: defaultThemes
         val unlockedThemes = rawThemes.map { AppThemeId.fromId(it) }.toMutableSet().apply {
             add(AppThemeId.MIDNIGHT_OBSIDIAN)
+            add(AppThemeId.OBSIDIAN_TACTICAL)
+            add(AppThemeId.E_INK_PAPER)
+            add(AppThemeId.NORDIC_SLATE)
+            add(AppThemeId.AMBER_TERMINAL)
             add(AppThemeId.CYBER_OBSIDIAN)
             add(AppThemeId.MIDNIGHT_GOLD)
             add(AppThemeId.EMERALD_STEALTH)

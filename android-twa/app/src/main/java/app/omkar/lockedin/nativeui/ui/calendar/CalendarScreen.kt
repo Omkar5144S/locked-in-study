@@ -69,6 +69,8 @@ import app.omkar.lockedin.nativeui.data.FlaggedMistakeEntry
 import app.omkar.lockedin.nativeui.data.MistakeLogSummary
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.StudySessionRecord
+import app.omkar.lockedin.nativeui.data.TimelineBucket
+import app.omkar.lockedin.nativeui.data.TimelineBucketKind
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
@@ -195,6 +197,17 @@ fun CalendarScreen(
                     onSelectDate = onSelectDate
                 )
             }
+        }
+
+        val timelineBuckets = remember(uiState.selectedDateKey, uiState.selectedDaySummary) {
+            StudyHistoryStore.build24HourTimeline(context, uiState.selectedDateKey)
+        }
+
+        item(contentType = "timeline_24h") {
+            Timeline24HourCard(
+                dateKey = uiState.selectedDateKey,
+                buckets = timelineBuckets
+            )
         }
 
         item(contentType = "selected_day_detail") {
@@ -949,12 +962,31 @@ private fun MistakeNoteRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = entry.subject,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (entry.isResolved) TextMuted else IndigoBright,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val token = StudyHistoryStore.subjectVisualToken(entry.subject)
+                    Text(
+                        text = "${token.symbol} ${entry.subject}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (entry.isResolved) TextMuted else Color(token.colorHex),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(AmberStreak.copy(alpha = 0.16f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = entry.errorClass.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AmberStreak,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
                 Text(
                     text = formatReadableDate(entry.dateKey),
                     style = MaterialTheme.typography.labelSmall,
@@ -1208,4 +1240,106 @@ private fun formatCompactDuration(minutes: Int): String {
     val h = minutes / 60
     val m = minutes % 60
     return if (h > 0) "${h}h ${m}m" else "${m}m"
+}
+
+@Composable
+private fun Timeline24HourCard(
+    dateKey: String,
+    buckets: List<TimelineBucket>
+) {
+    var inspectedBucket by remember(dateKey) { mutableStateOf<TimelineBucket?>(null) }
+    val studyBucketsCount = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.STUDY } }
+    val breakBucketsCount = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.POWER_BREAK } }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = "24-Hour 10m Timeline",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${studyBucketsCount * 10}m study · ${breakBucketsCount * 10}m power break",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+            }
+            Text(
+                text = "Tap slot",
+                style = MaterialTheme.typography.labelSmall,
+                color = IndigoBright
+            )
+        }
+
+        // 144-slot bar (6 rows x 24 buckets = 144 x 10-min slots, or 4-hour blocks)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (blockIdx in 0 until 6) {
+                val startSlot = blockIdx * 24
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "%02d", blockIdx * 4),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted,
+                        modifier = Modifier.width(20.dp)
+                    )
+                    for (offset in 0 until 24) {
+                        val bucket = buckets.getOrNull(startSlot + offset)
+                        val bgColor = when (bucket?.kind) {
+                            TimelineBucketKind.STUDY -> Color(StudyHistoryStore.subjectVisualToken(bucket.subject).colorHex)
+                            TimelineBucketKind.POWER_BREAK -> Color(0xFF14B8A6).copy(alpha = 0.72f)
+                            else -> SlateElevated
+                        }
+                        val isSelected = inspectedBucket?.slotIndex == bucket?.slotIndex && bucket != null
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(bgColor)
+                                .then(
+                                    if (isSelected) Modifier.border(1.5f.dp, TextPrimary, RoundedCornerShape(3.dp))
+                                    else Modifier
+                                )
+                                .clickable(enabled = bucket != null) {
+                                    inspectedBucket = bucket
+                                }
+                        )
+                    }
+                }
+            }
+        }
+
+        inspectedBucket?.let { slot ->
+            val token = StudyHistoryStore.subjectVisualToken(slot.subject)
+            val label = when (slot.kind) {
+                TimelineBucketKind.STUDY -> "${token.symbol} ${slot.subject} (${slot.mode}) • ${slot.minutes}m"
+                TimelineBucketKind.POWER_BREAK -> "◎ 10-Min Power Break (${slot.subject})"
+                TimelineBucketKind.EMPTY -> "Idle"
+            }
+            Text(
+                text = "${slot.timeRangeLabel} — $label",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (slot.kind == TimelineBucketKind.EMPTY) TextMuted else TextPrimary,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
 }

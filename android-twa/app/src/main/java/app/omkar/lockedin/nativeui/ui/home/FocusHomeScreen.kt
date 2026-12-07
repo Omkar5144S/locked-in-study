@@ -39,10 +39,13 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Pets
@@ -97,6 +100,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.omkar.lockedin.nativeui.data.EconomyState
+import app.omkar.lockedin.nativeui.data.MistakeErrorClass
+import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
@@ -136,7 +142,13 @@ fun FocusHomeScreen(
     onFeedOrCheerPet: () -> Unit = {},
     onOpenStore: () -> Unit = {},
     onLogQuestionLap: () -> Unit = {},
-    onFlagMistake: (String) -> Unit = {},
+    onFlagMistake: (String, MistakeErrorClass) -> Unit = { _, _ -> },
+    onToggleLectureSession: (Boolean) -> Unit = {},
+    onLogLectureCheckpoint: () -> Unit = {},
+    onStartPowerBreak: () -> Unit = {},
+    onResumeSameSubjectFromBreak: () -> Unit = {},
+    onSkipPowerBreak: () -> Unit = {},
+    onEmergencyExitStrictSession: (String) -> Unit = {},
     onOpenNotebook: () -> Unit = {},
     onLaunchCbtMock: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -146,6 +158,10 @@ fun FocusHomeScreen(
     var showPermissionsSheet by remember { mutableStateOf(false) }
     var showMistakeDialog by remember { mutableStateOf(false) }
     var mistakeNoteInput by remember { mutableStateOf("") }
+    var selectedErrorClass by remember { mutableStateOf(MistakeErrorClass.CONCEPT) }
+    var showStrictCommitmentDialog by remember { mutableStateOf(false) }
+    var showEmergencyExitDialog by remember { mutableStateOf(false) }
+    var emergencyExitInput by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.questionLapCueToken) {
         if (uiState.questionLapCueToken > 0) {
@@ -163,7 +179,8 @@ fun FocusHomeScreen(
         animationSpec = tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
         label = "focus_ring_progress"
     )
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val widthTier = windowWidthTier(LocalConfiguration.current.screenWidthDp)
+    val isLandscape = widthTier == WindowWidthTier.STUDY_DECK_720
 
     if (isLandscape) {
         Row(
@@ -434,7 +451,15 @@ fun FocusHomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = if (uiState.isRunning) onPause else onStartOrResume,
+                        onClick = {
+                            when {
+                                uiState.isRunning && !uiState.strictLockActive -> onPause()
+                                uiState.isRunning && uiState.strictLockActive -> showEmergencyExitDialog = true
+                                !uiState.isRunning && uiState.strictModeEnabled && !uiState.isPaused && uiState.mode != FocusMode.Stopwatch ->
+                                    showStrictCommitmentDialog = true
+                                else -> onStartOrResume()
+                            }
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -446,13 +471,18 @@ fun FocusHomeScreen(
                         )
                     ) {
                         Icon(
-                            imageVector = if (uiState.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            imageVector = when {
+                                uiState.isRunning && uiState.strictLockActive -> Icons.Rounded.Lock
+                                uiState.isRunning -> Icons.Rounded.Pause
+                                else -> Icons.Rounded.PlayArrow
+                            },
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = when {
+                                uiState.isRunning && uiState.strictLockActive -> "Locked (${uiState.formattedTime})"
                                 uiState.isRunning -> "Pause"
                                 uiState.isPaused -> "Resume"
                                 else -> "Start Focus"
@@ -461,7 +491,10 @@ fun FocusHomeScreen(
                         )
                     }
                     OutlinedButton(
-                        onClick = onReset,
+                        onClick = {
+                            if (uiState.strictLockActive) showEmergencyExitDialog = true else onReset()
+                        },
+                        enabled = !uiState.strictLockActive,
                         modifier = Modifier
                             .height(48.dp)
                             .tactilePressResistance(),
@@ -471,9 +504,13 @@ fun FocusHomeScreen(
                             contentColor = TextSecondary
                         )
                     ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Reset", modifier = Modifier.size(18.dp))
+                        Icon(
+                            imageVector = if (uiState.strictLockActive) Icons.Rounded.Lock else Icons.Rounded.Refresh,
+                            contentDescription = "Reset",
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Reset")
+                        Text(if (uiState.strictLockActive) "Locked" else "Reset")
                     }
                 }
             }
@@ -787,6 +824,137 @@ fun FocusHomeScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // 10-Minute Power-Break Return Ramp Card
+        AnimatedVisibility(visible = uiState.isPowerBreak || (!uiState.isRunning && !uiState.isPaused)) {
+            if (uiState.isPowerBreak) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(EmeraldDim.copy(alpha = 0.35f))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "10m Power Break • ${uiState.formattedPowerBreakTime}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        TextButton(onClick = onSkipPowerBreak) {
+                            Text("Skip", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    Button(
+                        onClick = onResumeSameSubjectFromBreak,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus, contentColor = ObsidianBg)
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        val resumeLabel = uiState.lastCompletedSubjectTag.ifBlank { "Same Subject" }
+                        Text("Resume Same Subject ($resumeLabel)", fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (uiState.isLectureSession) IndigoDim.copy(alpha = 0.55f) else SlateSurface)
+                            .border(1.dp, if (uiState.isLectureSession) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                            .clickable { onToggleLectureSession(!uiState.isLectureSession) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.MenuBook,
+                            contentDescription = null,
+                            tint = if (uiState.isLectureSession) IndigoBright else TextSecondary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (uiState.isLectureSession) "2x Lecture Mode ON" else "Lecture Mode",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (uiState.isLectureSession) TextPrimary else TextSecondary,
+                            maxLines = 1
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(EmeraldDim.copy(alpha = 0.35f))
+                            .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .clickable(onClick = onStartPowerBreak)
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "10m Power Break",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldFocus,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2x Lecture-to-Recall Checkpoint Pill (shown during active Lecture sessions)
+        AnimatedVisibility(visible = uiState.isRunning && uiState.isLectureSession) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .tactilePressResistance()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(IndigoDim.copy(alpha = 0.45f))
+                    .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onLogLectureCheckpoint()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Recall checkpoint", tint = IndigoBright, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Recall Checkpoint (${uiState.lectureCheckpointsCount}): \"What can I derive without replay?\"",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
         // JEE Question Lap & Flag Mistake Row (shown while timer is running)
         AnimatedVisibility(visible = uiState.isRunning) {
             Row(
@@ -872,7 +1040,15 @@ fun FocusHomeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Button(
-                onClick = if (uiState.isRunning) onPause else onStartOrResume,
+                onClick = {
+                    when {
+                        uiState.isRunning && !uiState.strictLockActive -> onPause()
+                        uiState.isRunning && uiState.strictLockActive -> showEmergencyExitDialog = true
+                        !uiState.isRunning && uiState.strictModeEnabled && !uiState.isPaused && uiState.mode != FocusMode.Stopwatch ->
+                            showStrictCommitmentDialog = true
+                        else -> onStartOrResume()
+                    }
+                },
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
@@ -884,13 +1060,18 @@ fun FocusHomeScreen(
                 )
             ) {
                 Icon(
-                    imageVector = if (uiState.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    imageVector = when {
+                        uiState.isRunning && uiState.strictLockActive -> Icons.Rounded.Lock
+                        uiState.isRunning -> Icons.Rounded.Pause
+                        else -> Icons.Rounded.PlayArrow
+                    },
                     contentDescription = null,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {
+                        uiState.isRunning && uiState.strictLockActive -> "Locked (${uiState.formattedTime})"
                         uiState.isRunning -> "Pause"
                         uiState.isPaused -> "Resume"
                         else -> "Start Focus"
@@ -900,19 +1081,25 @@ fun FocusHomeScreen(
             }
 
             OutlinedButton(
-                onClick = onReset,
+                onClick = {
+                    if (uiState.strictLockActive) showEmergencyExitDialog = true else onReset()
+                },
                 modifier = Modifier
                     .height(52.dp)
                     .tactilePressResistance(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = SlateSurface,
-                    contentColor = TextSecondary
+                    contentColor = if (uiState.strictLockActive) AmberStreak else TextSecondary
                 )
             ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Reset", modifier = Modifier.size(20.dp))
+                Icon(
+                    imageVector = if (uiState.strictLockActive) Icons.Rounded.Lock else Icons.Rounded.Refresh,
+                    contentDescription = if (uiState.strictLockActive) "Emergency Unlock" else "Reset",
+                    modifier = Modifier.size(20.dp)
+                )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Reset")
+                Text(if (uiState.strictLockActive) "Escape" else "Reset")
             }
         }
 
@@ -1106,48 +1293,174 @@ fun FocusHomeScreen(
         )
     }
 
+    if (showStrictCommitmentDialog) {
+        AlertDialog(
+            onDismissRequest = { showStrictCommitmentDialog = false },
+            containerColor = SlateSurface,
+            title = {
+                Text(
+                    text = "Strict Focus Commitment",
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "You are locking ${uiState.formattedTime} (${uiState.subjectTag.ifBlank { "General Focus" }}).",
+                        color = TextPrimary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "• Pause & Reset are locked until the monotonic countdown finishes.\n• YouTube Shorts, Instagram Reels & distracting apps are blocked.\n• YouTube lectures & Physics Wallah stay accessible.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showStrictCommitmentDialog = false
+                        onStartOrResume()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus, contentColor = ObsidianBg)
+                ) {
+                    Text("Lock & Start", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStrictCommitmentDialog = false }) {
+                    Text("Cancel", color = TextSecondary)
+                }
+            }
+        )
+    }
+
+    if (showEmergencyExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmergencyExitDialog = false },
+            containerColor = SlateSurface,
+            title = {
+                Text(
+                    text = "Emergency Strict Exit",
+                    color = AmberStreak,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Strict Mode is active. Type END EARLY to confirm an emergency exit (logged to your session).",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = emergencyExitInput,
+                        onValueChange = { emergencyExitInput = it.take(24) },
+                        singleLine = true,
+                        placeholder = { Text("Type END EARLY", color = TextMuted) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedBorderColor = AmberStreak,
+                            unfocusedBorderColor = SlateBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = emergencyExitInput.trim().equals("END EARLY", ignoreCase = true),
+                    onClick = {
+                        showEmergencyExitDialog = false
+                        emergencyExitInput = ""
+                        onEmergencyExitStrictSession("Manual emergency escape")
+                    }
+                ) {
+                    Text("Unlock & Exit", color = AmberStreak, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showEmergencyExitDialog = false
+                    emergencyExitInput = ""
+                }) {
+                    Text("Stay Locked", color = EmeraldFocus)
+                }
+            }
+        )
+    }
+
     if (showMistakeDialog) {
         AlertDialog(
             onDismissRequest = { showMistakeDialog = false },
             containerColor = SlateSurface,
             title = {
                 Text(
-                    text = "Flag Mistake",
+                    text = "Flag Mistake & Error Class",
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleMedium
                 )
             },
             text = {
-                OutlinedTextField(
-                    value = mistakeNoteInput,
-                    onValueChange = { mistakeNoteInput = it.take(120) },
-                    singleLine = true,
-                    placeholder = {
-                        Text(
-                            text = "e.g., Sign error in buffer pH",
-                            color = TextMuted
-                        )
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = IndigoPrimary,
-                        unfocusedBorderColor = SlateBorder
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        MistakeErrorClass.entries.forEach { errClass ->
+                            val selected = selectedErrorClass == errClass
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) IndigoPrimary else SlateElevated)
+                                    .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                                    .clickable { selectedErrorClass = errClass }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = errClass.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) TextPrimary else TextSecondary
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = mistakeNoteInput,
+                        onValueChange = { mistakeNoteInput = it.take(120) },
+                        singleLine = true,
+                        placeholder = {
+                            Text(
+                                text = "e.g., Sign error in buffer pH",
+                                color = TextMuted
+                            )
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedBorderColor = IndigoPrimary,
+                            unfocusedBorderColor = SlateBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         val trimmed = mistakeNoteInput.trim()
                         if (trimmed.isNotEmpty()) {
-                            onFlagMistake(trimmed)
+                            onFlagMistake(trimmed, selectedErrorClass)
                         }
                         showMistakeDialog = false
                     }
                 ) {
-                    Text("Save Note", color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
+                    Text("Save & Queue SM-2", color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {

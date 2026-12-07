@@ -24,6 +24,10 @@
 ## Release Workflow
 
 - **Android Release Rule**: Whenever Android (`android-twa/`) code is modified, always bump the patch version + `versionCode`, update `CHANGELOG.md`, and push a new `v*` release tag so an installable APK is automatically published on GitHub Releases.
+- **Permanent Rules & Skills Pack**:
+  - `.agents/rules/complete-and-verify.md` (`trigger: always_on`) — Zero midway truncation, zero-cost & offline-first invariants, 120Hz Compose physics & adaptive window-width breakpoints.
+  - `.agents/skills/jee-product-architect/SKILL.md` (`jee-product-architect`) — Competitive UX deconstruction, WCAG AA themes, 120Hz Compose physics, and zero-cost JEE blueprints.
+  - `.agents/skills/release-builder/SKILL.md` (`release-builder`) — Full version alignment, `npm test`, `npm run build`, tagging, and GitHub Actions `Release Android APK` verification.
 
 ### Post-Release Continuous Improvement Rule (Mandatory for All Agents)
 At the end of every release or feature commit, include a brief **"Next-Release Recommendations"** section in your final response (do NOT modify extra files outside the current release scope):

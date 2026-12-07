@@ -66,6 +66,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.TimelineBucket
+import app.omkar.lockedin.nativeui.data.TimelineBucketKind
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -168,6 +171,13 @@ fun UsageScreen(
                 productiveMinutes = uiState.displayProductiveMinutes,
                 distractingMinutes = uiState.displayDistractingMinutes
             )
+        }
+
+        item(contentType = "usage_timeline_24h") {
+            val todayBuckets = remember(uiState.totalMinutes) {
+                StudyHistoryStore.build24HourTimeline(context)
+            }
+            UsageTimelineBarCard(buckets = todayBuckets)
         }
 
         item {
@@ -805,5 +815,83 @@ private fun formatDuration(totalMinutes: Int): String {
         h > 0 && m > 0 -> "${h}h ${m}m"
         h > 0 -> "${h}h"
         else -> "${m}m"
+    }
+}
+
+@Composable
+private fun UsageTimelineBarCard(buckets: List<TimelineBucket>) {
+    var inspected by remember { mutableStateOf<TimelineBucket?>(null) }
+    val studyMins = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.STUDY } * 10 }
+    val breakMins = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.POWER_BREAK } * 10 }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Today's 24h Study vs. Break Timeline",
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "${studyMins}m / ${breakMins}m brk",
+                style = MaterialTheme.typography.labelSmall,
+                color = EmeraldFocus
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            buckets.forEach { bucket ->
+                val color = when (bucket.kind) {
+                    TimelineBucketKind.STUDY -> Color(StudyHistoryStore.subjectVisualToken(bucket.subject).colorHex)
+                    TimelineBucketKind.POWER_BREAK -> Color(0xFF14B8A6).copy(alpha = 0.72f)
+                    TimelineBucketKind.EMPTY -> SlateElevated
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(14.dp)
+                        .background(color)
+                        .clickable { inspected = bucket }
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            listOf("Physics", "Chemistry", "Maths", "Power Break").forEach { label ->
+                val token = StudyHistoryStore.subjectVisualToken(label)
+                Text(
+                    text = "${token.symbol} $label",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(token.colorHex)
+                )
+            }
+        }
+        inspected?.let { slot ->
+            val desc = when (slot.kind) {
+                TimelineBucketKind.STUDY -> "${slot.subject} • ${slot.minutes}m"
+                TimelineBucketKind.POWER_BREAK -> "10-Min Power Break"
+                TimelineBucketKind.EMPTY -> "Idle"
+            }
+            Text(
+                text = "${slot.timeRangeLabel}: $desc",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary
+            )
+        }
     }
 }

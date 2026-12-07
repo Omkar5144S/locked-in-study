@@ -14,6 +14,7 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import app.omkar.lockedin.nativeui.ui.math.FunctionExpressionEvaluator
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
@@ -385,6 +386,113 @@ object NotesStorage {
                 fillPaint.color = strokeColor
                 fillPaint.textSize = (widthPx * 3.8f).coerceIn(30f, 64f)
                 canvas.drawText(s.text, p.x * w, p.y * h, fillPaint)
+                continue
+            }
+
+            if (s.shape == "plot") {
+                val p0 = pts.first()
+                val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(
+                    (p0.x + 0.48f).coerceAtMost(0.96f),
+                    (p0.y + 0.34f).coerceAtMost(0.94f)
+                )
+                val left = min(p0.x, p1.x) * w
+                val top = min(p0.y, p1.y) * h
+                val right = max(p0.x, p1.x) * w
+                val bottom = max(p0.y, p1.y) * h
+                val rect = RectF(left, top, right, bottom)
+
+                fillPaint.color = Color.argb(220, 15, 22, 36)
+                canvas.drawRoundRect(rect, 18f, 18f, fillPaint)
+                strokePaint.pathEffect = null
+                strokePaint.color = Color.argb(140, 129, 140, 248)
+                strokePaint.strokeWidth = 2.5f
+                canvas.drawRoundRect(rect, 18f, 18f, strokePaint)
+
+                val midX = (left + right) * 0.5f
+                val midY = (top + bottom) * 0.5f
+                strokePaint.color = Color.argb(95, 203, 213, 225)
+                strokePaint.strokeWidth = 1.8f
+                canvas.drawLine(left + 12f, midY, right - 12f, midY, strokePaint)
+                canvas.drawLine(midX, top + 12f, midX, bottom - 12f, strokePaint)
+
+                val expr = s.text.ifBlank { "sin(x)" }
+                val compiled = FunctionExpressionEvaluator.compile(expr)
+                if (compiled != null && right - left > 20f && bottom - top > 20f) {
+                    val plotPath = Path()
+                    var started = false
+                    val samples = 120
+                    val minX = -5f
+                    val maxX = 5f
+                    val minY = -4f
+                    val maxY = 4f
+                    for (i in 0..samples) {
+                        val wx = minX + (i.toFloat() / samples) * (maxX - minX)
+                        val wy = compiled(wx.toDouble()).toFloat()
+                        if (!wy.isFinite() || wy < minY * 3f || wy > maxY * 3f) {
+                            started = false
+                            continue
+                        }
+                        val sx = left + ((wx - minX) / (maxX - minX)) * (right - left)
+                        val sy = (bottom - ((wy - minY) / (maxY - minY)) * (bottom - top)).coerceIn(top + 4f, bottom - 4f)
+                        if (!started) {
+                            plotPath.moveTo(sx, sy)
+                            started = true
+                        } else {
+                            plotPath.lineTo(sx, sy)
+                        }
+                    }
+                    strokePaint.color = strokeColor
+                    strokePaint.strokeWidth = 3.5f
+                    canvas.drawPath(plotPath, strokePaint)
+                }
+
+                fillPaint.color = Color.argb(230, 248, 250, 252)
+                fillPaint.textSize = 22f
+                canvas.drawText("y = $expr", left + 14f, top + 28f, fillPaint)
+                continue
+            }
+
+            if (s.shape == "cloze") {
+                val p0 = pts.first()
+                val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(
+                    (p0.x + 0.24f).coerceAtMost(0.96f),
+                    (p0.y + 0.08f).coerceAtMost(0.94f)
+                )
+                val left = min(p0.x, p1.x) * w
+                val top = min(p0.y, p1.y) * h
+                val rw = (kotlin.math.abs(p1.x - p0.x) * w).coerceAtLeast(160f)
+                val rh = (kotlin.math.abs(p1.y - p0.y) * h).coerceAtLeast(54f)
+                val rect = RectF(left, top, left + rw, top + rh)
+                fillPaint.color = Color.argb(65, 99, 102, 241)
+                canvas.drawRoundRect(rect, 16f, 16f, fillPaint)
+                strokePaint.pathEffect = null
+                strokePaint.color = Color.argb(200, 129, 140, 248)
+                strokePaint.strokeWidth = 2.5f
+                canvas.drawRoundRect(rect, 16f, 16f, strokePaint)
+                fillPaint.color = Color.argb(245, 248, 250, 252)
+                fillPaint.textSize = 24f
+                canvas.drawText(s.text.ifBlank { "[Cloze]" }, left + 16f, top + rh * 0.62f, fillPaint)
+                continue
+            }
+
+            if (s.shape == "mindmap_hub" || s.shape == "mindmap_branch") {
+                val p = pts.first()
+                val label = s.text.ifBlank { if (s.shape == "mindmap_hub") "Hub" else "Branch" }
+                fillPaint.textSize = if (s.shape == "mindmap_hub") 28f else 23f
+                val textW = fillPaint.measureText(label)
+                val padX = 22f
+                val padY = 16f
+                val bx = p.x * w - padX
+                val by = p.y * h - fillPaint.textSize - padY
+                val rect = RectF(bx, by, bx + textW + padX * 2f, by + fillPaint.textSize + padY * 2f)
+                fillPaint.color = Color.argb(220, 17, 23, 38)
+                canvas.drawRoundRect(rect, 22f, 22f, fillPaint)
+                strokePaint.pathEffect = null
+                strokePaint.color = strokeColor
+                strokePaint.strokeWidth = if (s.shape == "mindmap_hub") 3.8f else 2.4f
+                canvas.drawRoundRect(rect, 22f, 22f, strokePaint)
+                fillPaint.color = strokeColor
+                canvas.drawText(label, bx + padX, by + padY + fillPaint.textSize * 0.85f, fillPaint)
                 continue
             }
 

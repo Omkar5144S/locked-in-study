@@ -114,13 +114,13 @@ test('v1.6.1.4 release alignment across web, Android and changelog', () => {
   const pkg = JSON.parse(read('package.json'));
   const changelog = read('CHANGELOG.md');
 
-  assert.match(html, /id="app-version-marker">v1\.6\.6\.4/);
-  assert.match(html, /id="about-version-text">v1\.6\.6\.4 \(APK #201\)/);
+  assert.match(html, /id="app-version-marker">v1\.6\.6\.5/);
+  assert.match(html, /id="about-version-text">v1\.6\.6\.5 \(APK #202\)/);
   assert.match(js, /const displayVer = `v\$\{APP_VERSION\}`/);
-  assert.match(native, /"1\.6\.6\.4"/);
-  assert.match(gradle, /versionCode 201/);
-  assert.match(gradle, /versionName "1\.6\.6\.4"/);
+  assert.match(native, /"1\.6\.6\.5"/);
+  assert.match(gradle, /versionCode 202/);
+  assert.match(gradle, /versionName "1\.6\.6\.5"/);
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(changelog, /^# Changelog\s+## v1\.6\.6\.4/m);
+  assert.match(changelog, /^# Changelog\s+## v1\.6\.6\.5/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

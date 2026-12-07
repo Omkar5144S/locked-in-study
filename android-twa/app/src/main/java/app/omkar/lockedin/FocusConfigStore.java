@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.SystemClock;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.Arrays;
@@ -36,6 +37,7 @@ public final class FocusConfigStore {
     private static final String KEY_BLOCKED_PACKAGES = "blocked_packages_csv";
     private static final String KEY_APP_LIMITS_JSON = "app_daily_limits_json";
     private static final String KEY_STRICT_FOCUS_MODE = "strict_focus_mode";
+    private static final String KEY_STRICT_DEADLINE_ELAPSED_MS = "strict_deadline_elapsed_ms";
     private static final String KEY_ALLOW_YOUTUBE_STUDY = "allow_youtube_study";
     private static final String KEY_ALLOW_PW_STUDY = "allow_physics_wallah_study";
 
@@ -348,6 +350,27 @@ public final class FocusConfigStore {
                 .edit()
                 .putBoolean("strict_focus_mode", enabled)
                 .apply();
+    }
+
+    public static void setStrictDeadlineElapsedMs(Context ctx, long deadlineElapsedMs) {
+        if (ctx == null) return;
+        prefs(ctx).edit().putLong(KEY_STRICT_DEADLINE_ELAPSED_MS, Math.max(0L, deadlineElapsedMs)).commit();
+    }
+
+    public static long getStrictDeadlineElapsedMs(Context ctx) {
+        if (ctx == null) return 0L;
+        return prefs(ctx).getLong(KEY_STRICT_DEADLINE_ELAPSED_MS, 0L);
+    }
+
+    public static void clearStrictDeadline(Context ctx) {
+        if (ctx == null) return;
+        prefs(ctx).edit().putLong(KEY_STRICT_DEADLINE_ELAPSED_MS, 0L).commit();
+    }
+
+    public static boolean isStrictSessionLocked(Context ctx) {
+        if (ctx == null || !isStrictFocusMode(ctx) || !isFocusing(ctx)) return false;
+        long deadline = getStrictDeadlineElapsedMs(ctx);
+        return deadline > 0L && SystemClock.elapsedRealtime() < deadline;
     }
 
     public static boolean isYouTubePackage(String pkg) {

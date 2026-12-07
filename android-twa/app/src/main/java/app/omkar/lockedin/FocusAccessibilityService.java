@@ -47,6 +47,11 @@ public class FocusAccessibilityService extends AccessibilityService {
             "app.revanced.android.youtube"
     ));
 
+    private static final Set<String> INSTAGRAM_PACKAGES = new HashSet<>(Arrays.asList(
+            "com.instagram.android",
+            "com.instagram.lite"
+    ));
+
     private static final Set<String> BROWSER_PACKAGES = new HashSet<>(Arrays.asList(
             "com.android.chrome",
             "org.mozilla.firefox",
@@ -63,6 +68,7 @@ public class FocusAccessibilityService extends AccessibilityService {
     private String lastNonStudyKey = "";
     private long lastVerifiedWatchAtMs = 0L;
     private boolean shortsScreenWasOpen = false;
+    private boolean reelsScreenWasOpen = false;
     private WindowManager youtubeOverlayManager;
     private android.view.View youtubeOverlay;
 
@@ -116,13 +122,25 @@ public class FocusAccessibilityService extends AccessibilityService {
             resetYouTubeTrackingState();
             removeYouTubeOverlay();
         }
+        if (!INSTAGRAM_PACKAGES.contains(pkg)) {
+            reelsScreenWasOpen = false;
+        }
         AccessibilityNodeInfo root = null;
         try {
             root = getRootInActiveWindow();
             if (root == null) return;
 
+            if (FocusConfigStore.isPhysicsWallahPackage(pkg)) {
+                return;
+            }
+
             if (YOUTUBE_PACKAGES.contains(pkg)) {
                 handleYouTubeWindow(root, now);
+                return;
+            }
+
+            if (INSTAGRAM_PACKAGES.contains(pkg)) {
+                handleInstagramWindow(root, now);
                 return;
             }
 
@@ -145,6 +163,8 @@ public class FocusAccessibilityService extends AccessibilityService {
 
     private static final class YouTubeWindowSignals {
         boolean isShorts;
+        boolean isShortsPlayerContainer;
+        boolean isShortsTabSelected;
         boolean isSearch;
         boolean isWatchPage;
         boolean isDistractingFeed;
@@ -269,9 +289,11 @@ public class FocusAccessibilityService extends AccessibilityService {
 
                 if (viewId.contains("reel_player_page_container")
                         || viewId.contains("reel_watch_player")
-                        || viewId.contains("reel_recycler")
-                        || (node.isSelected() && ("shorts".equals(textLower) || "shorts".equals(descLower) || descLower.startsWith("shorts,")))) {
-                    signals.isShorts = true;
+                        || viewId.contains("reel_recycler")) {
+                    signals.isShortsPlayerContainer = true;
+                }
+                if (node.isSelected() && ("shorts".equals(textLower) || "shorts".equals(descLower) || descLower.startsWith("shorts,"))) {
+                    signals.isShortsTabSelected = true;
                 }
 
                 if (viewId.contains("search_edit_text")
@@ -370,7 +392,87 @@ public class FocusAccessibilityService extends AccessibilityService {
                 signals.watchKey = "watch_page_unknown";
             }
         }
+        // Fail open on ambiguous lecture/watch or search views unless an explicit Shorts player container is active
+        signals.isShorts = signals.isShortsPlayerContainer
+                || (signals.isShortsTabSelected && !signals.isWatchPage && !signals.isSearch);
         return signals;
+    }
+
+    private void handleInstagramWindow(AccessibilityNodeInfo root, long now) {
+        if (!FocusConfigStore.isFocusing(this)) return;
+        if (!FocusConfigStore.isBlockShorts(this) && !FocusConfigStore.isSilentShortsAutoBack(this)) {
+            reelsScreenWasOpen = false;
+            return;
+        }
+        boolean isReels = scanInstagramReels(root);
+        if (!isReels) {
+            reelsScreenWasOpen = false;
+            return;
+        }
+        if (!reelsScreenWasOpen) {
+            reelsScreenWasOpen = true;
+            performGlobalAction(GLOBAL_ACTION_BACK);
+        }
+        if (!FocusConfigStore.isSilentShortsAutoBack(this)) {
+            showYouTubeShieldOverlay("Instagram Reels Paused", "Reels are paused during your focus block.", null);
+        } else {
+            removeYouTubeOverlay();
+        }
+    }
+
+    private boolean scanInstagramReels(AccessibilityNodeInfo root) {
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        int visited = 0;
+        boolean hasReelsPlayer = false;
+        boolean hasReelsTabSelected = false;
+        boolean hasSafeStudyOrDmView = false;
+
+        while (!queue.isEmpty() && visited < MAX_TRAVERSAL_NODES) {
+            AccessibilityNodeInfo node = queue.poll();
+            if (node == null) continue;
+            visited++;
+            try {
+                String viewId = safeLower(node.getViewIdResourceName());
+                String rawText = node.getText() != null ? normalizeWhitespace(node.getText().toString()) : "";
+                String rawDesc = node.getContentDescription() != null ? normalizeWhitespace(node.getContentDescription().toString()) : "";
+                String textLower = rawText.toLowerCase(Locale.US);
+                String descLower = rawDesc.toLowerCase(Locale.US);
+
+                if (viewId.contains("clips_viewer_view_pager")
+                        || viewId.contains("clips_video_container")
+                        || viewId.contains("clips_player")
+                        || viewId.contains("reel_viewer_root")) {
+                    hasReelsPlayer = true;
+                    break;
+                }
+                if (node.isSelected() && ("reels".equals(textLower) || descLower.startsWith("reels"))) {
+                    hasReelsTabSelected = true;
+                }
+                if (viewId.contains("direct_thread") || viewId.contains("profile_header") || node.isEditable()) {
+                    hasSafeStudyOrDmView = true;
+                }
+
+                int childCount = node.getChildCount();
+                for (int i = 0; i < childCount; i++) {
+                    AccessibilityNodeInfo child = node.getChild(i);
+                    if (child != null) queue.add(child);
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (node != root) {
+                    try { node.recycle(); } catch (Exception ignored) {}
+                }
+            }
+        }
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo leftover = queue.poll();
+            if (leftover != null && leftover != root) {
+                try { leftover.recycle(); } catch (Exception ignored) {}
+            }
+        }
+        // Fail open on ambiguous views (e.g. DMs/profile/search) unless explicit Reels player is active
+        return hasReelsPlayer || (hasReelsTabSelected && !hasSafeStudyOrDmView);
     }
 
     private static String safeLower(String s) {

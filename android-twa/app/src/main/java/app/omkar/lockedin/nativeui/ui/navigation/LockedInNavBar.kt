@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +63,8 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import kotlin.math.roundToInt
 
 @Composable
@@ -100,11 +103,14 @@ fun LockedInNavBar(
         label = "floating_glass_dock_scrub_scale"
     )
 
+    val widthTier = windowWidthTier(LocalConfiguration.current.screenWidthDp)
+    val dockOuterHorizontalPadding = if (widthTier == WindowWidthTier.COMPACT_360) 6.dp else 12.dp
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = dockOuterHorizontalPadding, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         val dockShape = RoundedCornerShape(28.dp)
