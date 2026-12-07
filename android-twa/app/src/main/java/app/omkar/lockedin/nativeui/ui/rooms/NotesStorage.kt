@@ -38,6 +38,33 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
+enum class NotebookCanvasFormat(val id: String, val label: String, val aspectRatio: Float?) {
+    A4_PORTRAIT("a4_portrait", "A4 Portrait", 595f / 842f),
+    LECTURE_16_9("lecture_16_9", "16:9 Lecture", 16f / 9f),
+    FLASHCARD_COMPACT("flashcard_compact", "Compact Flashcard", 3f / 2f),
+    INFINITE_BOARD("infinite_board", "Infinite Canvas Board", null);
+
+    companion object {
+        fun fromId(id: String): NotebookCanvasFormat =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: A4_PORTRAIT
+    }
+}
+
+data class NotebookUserPreferences(
+    val smartInkRefinement: Boolean = true,
+    val barrelPrimaryAction: String = "Eraser",
+    val barrelDoubleTapAction: String = "Pen ↔ Eraser",
+    val defaultGridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
+    val defaultStrokeThickness: Float = 4f,
+    val defaultPalmGuard: Boolean = false
+)
+
+data class SubjectFolderSummary(
+    val name: String,
+    val notebookCount: Int,
+    val lastEditedMs: Long
+)
+
 data class NotePage(
     val pageId: String = UUID.randomUUID().toString(),
     val strokes: List<SharedStroke> = emptyList(),
@@ -50,13 +77,20 @@ data class NoteDeck(
     val title: String,
     val pages: List<NotePage> = listOf(NotePage()),
     val currentPageIndex: Int = 0,
-    val updatedAtMs: Long = System.currentTimeMillis()
+    val updatedAtMs: Long = System.currentTimeMillis(),
+    val coverAccentArgb: Long = 0xFF6366F1,
+    val canvasFormat: NotebookCanvasFormat = NotebookCanvasFormat.A4_PORTRAIT,
+    val defaultGridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
+    val smartInkRefinement: Boolean = true
 ) {
     val safePageIndex: Int
         get() = currentPageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
 
     val activePage: NotePage
         get() = pages.getOrElse(safePageIndex) { NotePage() }
+
+    val isInfiniteCanvas: Boolean
+        get() = canvasFormat == NotebookCanvasFormat.INFINITE_BOARD
 }
 
 object NotesStorage {
@@ -64,6 +98,38 @@ object NotesStorage {
     private const val DIR_NAME = "notebooks"
     private const val MEDIA_DIR_NAME = "media"
     private const val FOLDERS_META = "_folders.json.gz"
+    private const val PREFS_NAME = "lockedin_notebook_prefs_v1"
+    private const val KEY_SMART_INK = "smart_ink_refinement"
+    private const val KEY_BARREL_PRIMARY = "barrel_primary_action"
+    private const val KEY_BARREL_DOUBLE_TAP = "barrel_double_tap_action"
+    private const val KEY_DEFAULT_GRID = "default_grid_mode"
+    private const val KEY_DEFAULT_THICKNESS = "default_stroke_thickness"
+    private const val KEY_DEFAULT_PALM_GUARD = "default_palm_guard"
+
+    fun loadNotebookPreferences(context: Context): NotebookUserPreferences {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val gridName = prefs.getString(KEY_DEFAULT_GRID, WhiteboardGridMode.DOTS.name) ?: WhiteboardGridMode.DOTS.name
+        val gridMode = WhiteboardGridMode.entries.firstOrNull { it.name == gridName } ?: WhiteboardGridMode.DOTS
+        return NotebookUserPreferences(
+            smartInkRefinement = prefs.getBoolean(KEY_SMART_INK, true),
+            barrelPrimaryAction = prefs.getString(KEY_BARREL_PRIMARY, "Eraser") ?: "Eraser",
+            barrelDoubleTapAction = prefs.getString(KEY_BARREL_DOUBLE_TAP, "Pen ↔ Eraser") ?: "Pen ↔ Eraser",
+            defaultGridMode = gridMode,
+            defaultStrokeThickness = prefs.getFloat(KEY_DEFAULT_THICKNESS, 4f).coerceIn(2f, 14f),
+            defaultPalmGuard = prefs.getBoolean(KEY_DEFAULT_PALM_GUARD, false)
+        )
+    }
+
+    fun saveNotebookPreferences(context: Context, prefsData: NotebookUserPreferences) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_SMART_INK, prefsData.smartInkRefinement)
+            .putString(KEY_BARREL_PRIMARY, prefsData.barrelPrimaryAction)
+            .putString(KEY_BARREL_DOUBLE_TAP, prefsData.barrelDoubleTapAction)
+            .putString(KEY_DEFAULT_GRID, prefsData.defaultGridMode.name)
+            .putFloat(KEY_DEFAULT_THICKNESS, prefsData.defaultStrokeThickness)
+            .putBoolean(KEY_DEFAULT_PALM_GUARD, prefsData.defaultPalmGuard)
+            .apply()
+    }
 
     private fun notebooksDir(context: Context): File =
         File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
@@ -202,6 +268,48 @@ object NotesStorage {
         val arr = JSONArray(customOnly)
         writeGzipText(File(notebooksDir(context), FOLDERS_META), arr.toString())
         return updated
+    }
+
+    fun loadFolderSummaries(context: Context): List<SubjectFolderSummary> {
+        val dir = notebooksDir(context)
+        val folders = loadFolders(context)
+        return folders.map { folder ->
+            val prefix = safeFileName(folder) + "__"
+            val files = dir.listFiles { f -> f.isFile && f.name.startsWith(prefix) && f.name.endsWith(".json.gz") }
+                .orEmpty()
+            val count = if (files.isEmpty()) 1 else files.size
+            val lastEdited = files.maxOfOrNull { it.lastModified() } ?: 0L
+            SubjectFolderSummary(
+                name = folder,
+                notebookCount = count,
+                lastEditedMs = lastEdited
+            )
+        }
+    }
+
+    fun createDeck(
+        context: Context,
+        folderName: String,
+        title: String,
+        coverAccentArgb: Long = 0xFF6366F1,
+        canvasFormat: NotebookCanvasFormat = NotebookCanvasFormat.A4_PORTRAIT,
+        defaultGridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
+        smartInkRefinement: Boolean = true
+    ): NoteDeck {
+        val cleanTitle = title.trim().ifBlank { "$folderName Notebook" }.take(48)
+        val deck = NoteDeck(
+            folderName = folderName,
+            title = cleanTitle,
+            pages = listOf(NotePage()),
+            currentPageIndex = 0,
+            updatedAtMs = System.currentTimeMillis(),
+            coverAccentArgb = coverAccentArgb,
+            canvasFormat = canvasFormat,
+            defaultGridMode = defaultGridMode,
+            smartInkRefinement = smartInkRefinement
+        )
+        saveDeck(context, deck)
+        return deck
     }
 
     fun loadDecksForFolder(context: Context, folderName: String): List<NoteDeck> {
@@ -719,6 +827,10 @@ object NotesStorage {
             put("title", deck.title)
             put("currentPageIndex", deck.safePageIndex)
             put("updatedAtMs", deck.updatedAtMs)
+            put("coverAccentArgb", deck.coverAccentArgb)
+            put("canvasFormat", deck.canvasFormat.id)
+            put("defaultGridMode", deck.defaultGridMode.name)
+            put("smartInkRefinement", deck.smartInkRefinement)
             put("pages", pagesArr)
         }
     }
@@ -746,13 +858,19 @@ object NotesStorage {
         } else {
             listOf(NotePage())
         }
+        val gridName = obj.optString("defaultGridMode", WhiteboardGridMode.DOTS.name)
+        val gridMode = WhiteboardGridMode.entries.firstOrNull { it.name == gridName } ?: WhiteboardGridMode.DOTS
         return NoteDeck(
             id = id,
             folderName = folderName,
             title = title,
             pages = pages,
             currentPageIndex = obj.optInt("currentPageIndex", 0).coerceIn(0, pages.lastIndex),
-            updatedAtMs = obj.optLong("updatedAtMs", System.currentTimeMillis())
+            updatedAtMs = obj.optLong("updatedAtMs", System.currentTimeMillis()),
+            coverAccentArgb = obj.optLong("coverAccentArgb", 0xFF6366F1),
+            canvasFormat = NotebookCanvasFormat.fromId(obj.optString("canvasFormat", NotebookCanvasFormat.A4_PORTRAIT.id)),
+            defaultGridMode = gridMode,
+            smartInkRefinement = obj.optBoolean("smartInkRefinement", true)
         )
     }
 

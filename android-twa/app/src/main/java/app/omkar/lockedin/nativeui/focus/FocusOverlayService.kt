@@ -43,6 +43,8 @@ import kotlin.math.roundToInt
  * - Docked 60dp edge orb with horizontal edge-snapping when LOCKED-IN is backgrounded.
  * - Expanded 6-node radial wheel with rotary & up/down hold-drag selection.
  */
+enum class FocusOverlayMode { DOCKED, QUICK_CARD, CENTER_RING }
+
 class FocusOverlayService : Service() {
 
     companion object {
@@ -71,10 +73,11 @@ class FocusOverlayService : Service() {
     private var lifecycleOwner: OverlayLifecycleOwner? = null
     private var snapAnimator: ValueAnimator? = null
 
-    private var isExpanded by mutableStateOf(false)
+    private var overlayMode by mutableStateOf(FocusOverlayMode.DOCKED)
     private var dockedX = 0
     private var dockedY = 0
-    private var dockSizePx = 0
+    private var dockWidthPx = 0
+    private var dockHeightPx = 0
     private var screenWidthPx = 1080
     private var screenHeightPx = 1920
 
@@ -84,8 +87,9 @@ class FocusOverlayService : Service() {
         val dm = resources.displayMetrics
         screenWidthPx = dm.widthPixels
         screenHeightPx = dm.heightPixels
-        dockSizePx = (72f * dm.density).roundToInt()
-        dockedX = screenWidthPx - dockSizePx
+        dockWidthPx = (124f * dm.density).roundToInt()
+        dockHeightPx = (52f * dm.density).roundToInt()
+        dockedX = screenWidthPx - dockWidthPx
         dockedY = (screenHeightPx * 0.30f).roundToInt()
 
         serviceScope.launch {
@@ -100,7 +104,7 @@ class FocusOverlayService : Service() {
                 if (shouldShow) {
                     ensureOverlayAttached()
                 } else {
-                    isExpanded = false
+                    overlayMode = FocusOverlayMode.DOCKED
                     detachOverlay()
                     if (!snap.isActiveSession) {
                         stopSelf()
@@ -112,7 +116,7 @@ class FocusOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            isExpanded = false
+            overlayMode = FocusOverlayMode.DOCKED
             detachOverlay()
             stopSelf()
             return START_NOT_STICKY
@@ -133,8 +137,8 @@ class FocusOverlayService : Service() {
         lifecycleOwner = owner
 
         val params = WindowManager.LayoutParams(
-            dockSizePx,
-            dockSizePx,
+            dockWidthPx,
+            dockHeightPx,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -158,29 +162,71 @@ class FocusOverlayService : Service() {
                 val snap by FocusSessionBridge.snapshot.collectAsStateWithLifecycle()
                 val soundState by SoundscapeController.state.collectAsStateWithLifecycle()
 
-                if (isExpanded) {
-                    ExpandedRadialFocusHud(
-                        snapshot = snap,
-                        isSoundscapePlaying = soundState.isPlaying,
-                        onExecuteAction = { action ->
-                            executeHudAction(action, snap)
-                            setExpandedMode(false)
-                        },
-                        onCollapse = { setExpandedMode(false) }
-                    )
-                } else {
-                    DockedFocusOrb(
-                        snapshot = snap,
-                        onDragDelta = { dx, dy ->
-                            moveDockedOrb(dx, dy)
-                        },
-                        onDragFinished = {
-                            snapToHorizontalEdge()
-                        },
-                        onExpandRequested = {
-                            setExpandedMode(true)
-                        }
-                    )
+                when (overlayMode) {
+                    FocusOverlayMode.DOCKED -> {
+                        DockedFocusOrb(
+                            snapshot = snap,
+                            onDragDelta = { dx, dy ->
+                                moveDockedOrb(dx, dy)
+                            },
+                            onDragFinished = {
+                                snapToHorizontalEdge()
+                            },
+                            onSingleTapRequested = {
+                                setOverlayMode(FocusOverlayMode.QUICK_CARD)
+                            },
+                            onLongPressRequested = {
+                                setOverlayMode(FocusOverlayMode.CENTER_RING)
+                            }
+                        )
+                    }
+                    FocusOverlayMode.QUICK_CARD -> {
+                        FloatingQuickControlCard(
+                            snapshot = snap,
+                            dockedX = dockedX,
+                            dockedY = dockedY,
+                            screenWidthPx = screenWidthPx,
+                            screenHeightPx = screenHeightPx,
+                            onPauseResume = {
+                                FocusSessionBridge.dispatchAction(FocusRemoteAction.TogglePauseResume)
+                            },
+                            onAddFiveMinutes = {
+                                FocusSessionBridge.dispatchAction(FocusRemoteAction.AddFiveMinutes)
+                            },
+                            onQuickMistakeNote = {
+                                FocusSessionBridge.dispatchAction(
+                                    FocusRemoteAction.FlagMistake("Quick Mistake @ ${snap.formattedTime}")
+                                )
+                                setOverlayMode(FocusOverlayMode.DOCKED)
+                            },
+                            onReturnToApp = {
+                                executeHudAction(RadialHudAction.OPEN_APP, snap)
+                                setOverlayMode(FocusOverlayMode.DOCKED)
+                            },
+                            onDismiss = { setOverlayMode(FocusOverlayMode.DOCKED) }
+                        )
+                    }
+                    FocusOverlayMode.CENTER_RING -> {
+                        CenterFocusRingOverlay(
+                            snapshot = snap,
+                            isSoundscapePlaying = soundState.isPlaying,
+                            startOffsetX = dockedX + dockWidthPx / 2f - screenWidthPx / 2f,
+                            startOffsetY = dockedY + dockHeightPx / 2f - screenHeightPx / 2f,
+                            onToggleStrictBlocker = {
+                                FocusSessionBridge.dispatchAction(FocusRemoteAction.ToggleStrictBlocker)
+                            },
+                            onPauseResume = {
+                                FocusSessionBridge.dispatchAction(FocusRemoteAction.TogglePauseResume)
+                            },
+                            onDragReleaseToEdge = { releaseScreenX, releaseScreenY ->
+                                val targetEdgeX = if (releaseScreenX < screenWidthPx / 2f) 0 else (screenWidthPx - dockWidthPx).coerceAtLeast(0)
+                                dockedX = targetEdgeX
+                                dockedY = (releaseScreenY.roundToInt() - dockHeightPx / 2).coerceIn(0, (screenHeightPx - dockHeightPx).coerceAtLeast(0))
+                                setOverlayMode(FocusOverlayMode.DOCKED)
+                            },
+                            onCollapse = { setOverlayMode(FocusOverlayMode.DOCKED) }
+                        )
+                    }
                 }
             }
         }
@@ -196,15 +242,15 @@ class FocusOverlayService : Service() {
         }
     }
 
-    private fun setExpandedMode(expanded: Boolean) {
-        if (isExpanded == expanded) return
-        isExpanded = expanded
+    private fun setOverlayMode(mode: FocusOverlayMode) {
+        if (overlayMode == mode) return
+        overlayMode = mode
         val wm = windowManager ?: return
         val view = overlayView ?: return
         val params = layoutParams ?: return
         snapAnimator?.cancel()
 
-        if (expanded) {
+        if (mode != FocusOverlayMode.DOCKED) {
             params.width = WindowManager.LayoutParams.MATCH_PARENT
             params.height = WindowManager.LayoutParams.MATCH_PARENT
             params.x = 0
@@ -212,8 +258,8 @@ class FocusOverlayService : Service() {
             params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         } else {
-            params.width = dockSizePx
-            params.height = dockSizePx
+            params.width = dockWidthPx
+            params.height = dockHeightPx
             params.x = dockedX
             params.y = dockedY
             params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -229,15 +275,15 @@ class FocusOverlayService : Service() {
         val wm = windowManager ?: return
         val view = overlayView ?: return
         val params = layoutParams ?: return
-        if (isExpanded) return
+        if (overlayMode != FocusOverlayMode.DOCKED) return
 
         snapAnimator?.cancel()
         val dm = resources.displayMetrics
         screenWidthPx = dm.widthPixels
         screenHeightPx = dm.heightPixels
 
-        dockedX = (dockedX + dx.roundToInt()).coerceIn(0, (screenWidthPx - dockSizePx).coerceAtLeast(0))
-        dockedY = (dockedY + dy.roundToInt()).coerceIn(0, (screenHeightPx - dockSizePx).coerceAtLeast(0))
+        dockedX = (dockedX + dx.roundToInt()).coerceIn(0, (screenWidthPx - dockWidthPx).coerceAtLeast(0))
+        dockedY = (dockedY + dy.roundToInt()).coerceIn(0, (screenHeightPx - dockHeightPx).coerceAtLeast(0))
         params.x = dockedX
         params.y = dockedY
         try {
@@ -250,12 +296,12 @@ class FocusOverlayService : Service() {
         val wm = windowManager ?: return
         val view = overlayView ?: return
         val params = layoutParams ?: return
-        if (isExpanded) return
+        if (overlayMode != FocusOverlayMode.DOCKED) return
 
         val dm = resources.displayMetrics
         screenWidthPx = dm.widthPixels
-        val maxX = (screenWidthPx - dockSizePx).coerceAtLeast(0)
-        val targetX = if (dockedX + dockSizePx / 2 < screenWidthPx / 2) 0 else maxX
+        val maxX = (screenWidthPx - dockWidthPx).coerceAtLeast(0)
+        val targetX = if (dockedX + dockWidthPx / 2 < screenWidthPx / 2) 0 else maxX
 
         snapAnimator?.cancel()
         snapAnimator = ValueAnimator.ofInt(dockedX, targetX).apply {

@@ -24,7 +24,8 @@ data class FocusSessionSnapshot(
     val sessionMistakeNotesCount: Int = 0,
     val isAppInForeground: Boolean = true,
     val floatingHudEnabled: Boolean = true,
-    val overlayHiddenUntilNotificationTap: Boolean = false
+    val overlayHiddenUntilNotificationTap: Boolean = false,
+    val strictModeEnabled: Boolean = false
 ) {
     val isActiveSession: Boolean
         get() = isRunning || isPaused
@@ -37,6 +38,8 @@ sealed interface FocusRemoteAction {
     data object ToggleSoundscape : FocusRemoteAction
     data object ShowOverlayBubble : FocusRemoteAction
     data object HideOverlayBubble : FocusRemoteAction
+    data object AddFiveMinutes : FocusRemoteAction
+    data object ToggleStrictBlocker : FocusRemoteAction
 }
 
 /**
@@ -63,7 +66,8 @@ object FocusSessionBridge {
         sessionQuestionsSolved: Int,
         questionLapElapsedMs: Long,
         sessionMistakeNotesCount: Int,
-        floatingHudEnabled: Boolean
+        floatingHudEnabled: Boolean,
+        strictModeEnabled: Boolean = false
     ) {
         _snapshot.update { current ->
             val wasActive = current.isActiveSession
@@ -82,6 +86,7 @@ object FocusSessionBridge {
                 questionLapElapsedMs = questionLapElapsedMs,
                 sessionMistakeNotesCount = sessionMistakeNotesCount,
                 floatingHudEnabled = floatingHudEnabled,
+                strictModeEnabled = strictModeEnabled,
                 // Reset hidden flag when a brand new session starts or ends
                 overlayHiddenUntilNotificationTap = if (!wasActive && nowActive || !nowActive) {
                     false

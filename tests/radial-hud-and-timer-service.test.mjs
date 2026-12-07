@@ -33,7 +33,7 @@ test('Radial HUD floating overlay files and 6-node rotary wheel invariants', () 
   assert.match(hud, /0xFFA855F7/);
   assert.match(hud, /0xFF38BDF8/);
   assert.match(hud, /0xFFF59E0B/);
-  assert.match(hud, /58\.dp/);
+  assert.match(hud, /44\.dp/);
   assert.match(hud, /drawSegmentedProgressArc/);
   assert.match(hud, /rememberInfiniteTransition/);
   assert.match(hud, /durationMillis = 18000/);

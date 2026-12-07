@@ -992,4 +992,48 @@ object WhiteboardModel {
         val byId = updatedGroup.associateBy { it.id }
         return allStrokes.map { byId[it.id] ?: it }
     }
+
+    data class StrokeBounds(
+        val minX: Float,
+        val minY: Float,
+        val maxX: Float,
+        val maxY: Float
+    )
+
+    /** Computes normalized axis-aligned bounding box for spatial viewport culling on Infinite Canvas Boards. */
+    fun computeStrokeBounds(stroke: SharedStroke): StrokeBounds? {
+        if (stroke.points.isEmpty()) return null
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        for (p in stroke.points) {
+            if (p.x < minX) minX = p.x
+            if (p.y < minY) minY = p.y
+            if (p.x > maxX) maxX = p.x
+            if (p.y > maxY) maxY = p.y
+        }
+        // Single-point items (text, photo, mindmap nodes) occupy extra normalized area
+        if (stroke.shape in setOf("text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch")) {
+            maxX = (maxX + 0.55f).coerceAtMost(1.5f)
+            maxY = (maxY + 0.45f).coerceAtMost(1.5f)
+        }
+        return StrokeBounds(minX, minY, maxX, maxY)
+    }
+
+    /** Returns true if the stroke's bounding box intersects the visible normalized viewport rect (with margin). */
+    fun isStrokeVisibleInViewport(
+        stroke: SharedStroke,
+        viewportLeft: Float,
+        viewportTop: Float,
+        viewportRight: Float,
+        viewportBottom: Float,
+        margin: Float = 0.06f
+    ): Boolean {
+        val bounds = computeStrokeBounds(stroke) ?: return false
+        return bounds.maxX >= (viewportLeft - margin) &&
+            bounds.minX <= (viewportRight + margin) &&
+            bounds.maxY >= (viewportTop - margin) &&
+            bounds.minY <= (viewportBottom + margin)
+    }
 }

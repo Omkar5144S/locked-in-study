@@ -43,6 +43,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -145,17 +147,27 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons as MatIcons
 import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TextFields
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -3507,10 +3519,27 @@ internal fun ProNotebookStudio(
     onInsertPageAfter: (Int) -> Unit = {},
     onDeletePage: (Int) -> Unit = {},
     onFlagLassoMistake: (MistakeErrorClass, List<SharedStroke>) -> Unit = { _, _ -> },
+    onOpenFolderInShelf: (String) -> Unit = {},
+    onOpenNotebookDeck: (NoteDeck) -> Unit = {},
+    onNavigateBackInShelf: () -> Unit = {},
+    onCreateCustomNotebook: (String, String, Long, NotebookCanvasFormat, WhiteboardGridMode, Boolean) -> Unit = { _, _, _, _, _, _ -> },
+    onUpdateNotebookPreferences: (NotebookUserPreferences) -> Unit = {},
+    onSetPinnedFormula: (String?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val config = LocalConfiguration.current
+    val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+        windowWidthTier(config.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val isInfiniteBoard = uiState.activeDeck?.isInfiniteCanvas == true
+    val minZoom = if (isInfiniteBoard) 0.15f else 0.5f
+    val maxZoom = if (isInfiniteBoard) 5.0f else 4.0f
+    var showCreateNotebookDialog by remember { mutableStateOf(false) }
+    var showNotebookSettingsDialog by remember { mutableStateOf(false) }
+    var showRoughSheetDrawer by remember { mutableStateOf(false) }
+    var formulaStripExpanded by remember { mutableStateOf(false) }
+    val roughSheetStrokes = remember { mutableStateListOf<List<NormalizedPoint>>() }
+    val roughSheetActivePts = remember { mutableStateListOf<NormalizedPoint>() }
     val zoomWindowEnabled = wbState.zoomWindowEnabled
     val zoomAutoAdvance = wbState.zoomAutoAdvance
     val zoomViewfinder = wbState.zoomViewfinder
@@ -3784,7 +3813,7 @@ internal fun ProNotebookStudio(
                                         val zoomChange = event.calculateZoom()
                                         val panChange = event.calculatePan()
                                         if (zoomChange != 1f || panChange != Offset.Zero) {
-                                            val nextZoom = (latestZoom * zoomChange).coerceIn(0.5f, 4.0f)
+                                            val nextZoom = (latestZoom * zoomChange).coerceIn(minZoom, maxZoom)
                                             onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
                                         }
                                         event.changes.forEach { it.consume() }
@@ -3840,7 +3869,7 @@ internal fun ProNotebookStudio(
                                     val zoomChange = event.calculateZoom()
                                     val panChange = event.calculatePan()
                                     if (zoomChange != 1f || panChange != Offset.Zero) {
-                                        val nextZoom = (latestZoom * zoomChange).coerceIn(0.5f, 4.0f)
+                                        val nextZoom = (latestZoom * zoomChange).coerceIn(minZoom, maxZoom)
                                         onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
                                     }
                                     event.changes.forEach { it.consume() }
@@ -3896,7 +3925,7 @@ internal fun ProNotebookStudio(
                                     val zoomChange = event.calculateZoom()
                                     val panChange = event.calculatePan()
                                     if (zoomChange != 1f || panChange != Offset.Zero) {
-                                        val nextZoom = (latestZoom * zoomChange).coerceIn(0.5f, 4.0f)
+                                        val nextZoom = (latestZoom * zoomChange).coerceIn(minZoom, maxZoom)
                                         onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
                                     }
                                     event.changes.forEach { it.consume() }
@@ -3996,7 +4025,7 @@ internal fun ProNotebookStudio(
                                 val panChange = event.calculatePan()
                                 multiFingerMoved += kotlin.math.hypot(panChange.x.toDouble(), panChange.y.toDouble()).toFloat()
                                 if (zoomChange != 1f || panChange != Offset.Zero) {
-                                    val nextZoom = (latestZoom * zoomChange).coerceIn(0.5f, 4.0f)
+                                    val nextZoom = (latestZoom * zoomChange).coerceIn(minZoom, maxZoom)
                                     onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
                                 }
                                 event.changes.forEach { it.consume() }
@@ -4165,7 +4194,7 @@ internal fun ProNotebookStudio(
                     WhiteboardGridMode.NONE -> Unit
                     WhiteboardGridMode.DOTS -> {
                         val step = 24.dp.toPx()
-                        val dotRadius = (1.35.dp.toPx() / kotlin.math.sqrt(wbState.zoomScale.coerceIn(0.5f, 4.0f)))
+                        val dotRadius = (1.35.dp.toPx() / kotlin.math.sqrt(wbState.zoomScale.coerceIn(minZoom, maxZoom)))
                         var gx = step
                         while (gx < w) {
                             var gy = step
@@ -4178,7 +4207,7 @@ internal fun ProNotebookStudio(
                     }
                     WhiteboardGridMode.RULED -> {
                         val step = 28.dp.toPx()
-                        val lineW = 1.1f / wbState.zoomScale.coerceIn(0.5f, 4.0f)
+                        val lineW = 1.1f / wbState.zoomScale.coerceIn(minZoom, maxZoom)
                         var gy = step
                         while (gy < h) {
                             drawLine(gridInk.copy(alpha = if (palette.isLight) 0.24f else 0.13f), Offset(0f, gy), Offset(w, gy), strokeWidth = lineW)
@@ -4187,7 +4216,7 @@ internal fun ProNotebookStudio(
                     }
                     WhiteboardGridMode.SQUARE -> {
                         val step = 24.dp.toPx()
-                        val lineW = 1f / wbState.zoomScale.coerceIn(0.5f, 4.0f)
+                        val lineW = 1f / wbState.zoomScale.coerceIn(minZoom, maxZoom)
                         var ix = 1
                         var gx = step
                         while (gx < w) {
@@ -4503,9 +4532,19 @@ internal fun ProNotebookStudio(
                 }
 
                 val groupPreviewById = activeGroupPreview?.associateBy { it.id }.orEmpty()
+                val cw = w.coerceAtLeast(1f)
+                val ch = h.coerceAtLeast(1f)
+                val z = wbState.zoomScale.coerceAtLeast(0.15f)
+                val vpLeft = (-wbState.panOffsetX / cw) / z
+                val vpTop = (-wbState.panOffsetY / ch) / z
+                val vpRight = vpLeft + (1f / z)
+                val vpBottom = vpTop + (1f / z)
                 for (stroke in wbState.personalStrokes) {
                     val effective = groupPreviewById[stroke.id]
                         ?: if (activeHandlePreview?.id == stroke.id) activeHandlePreview!! else stroke
+                    if (isInfiniteBoard && !WhiteboardModel.isStrokeVisibleInViewport(effective, vpLeft, vpTop, vpRight, vpBottom)) {
+                        continue
+                    }
                     val base = if (effective.isEraser) palette.bg else Color(effective.colorArgb)
                     val color = base.copy(alpha = effective.alpha.coerceIn(0.1f, 1f))
                     renderStudioStroke(
@@ -5076,199 +5115,489 @@ internal fun ProNotebookStudio(
         WhiteboardTool.ERASER to "Eraser"
     )
 
-    if (isLandscape) {
-        // SteamOS-Style Study-Deck Landscape: Full-height dot-grid canvas on left + compact vertical pen/shape/color/page dock on right
-        Row(
-            modifier = modifier
-                .fillMaxSize()
-                .background(palette.bg)
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                canvasComposable(Modifier.weight(1f).fillMaxWidth())
-                if (zoomWindowEnabled) {
-                    zoomDockComposable(Modifier.fillMaxWidth().height(126.dp))
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .width(172.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(palette.surface)
-                    .border(1.dp, palette.border, RoundedCornerShape(14.dp))
-                    .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Page $pageNum/$pageCount",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showPageGridDialog = true }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                    )
-                    if (showCloseButton) {
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.CloseFullscreen, contentDescription = "Close", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onPrevPage, enabled = pageNum > 1, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Prev", style = MaterialTheme.typography.labelSmall) }
-                    TextButton(onClick = onNextPage, enabled = pageNum < pageCount, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Next", style = MaterialTheme.typography.labelSmall) }
-                    TextButton(onClick = onAddPage, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("+Page", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus) }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    uiState.folders.forEach { folder ->
-                        val selected = folder == uiState.selectedFolder
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (selected) IndigoDim else SlateElevated)
-                                .clickable { onSelectFolder(folder) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(folder, style = MaterialTheme.typography.labelSmall, color = if (selected) IndigoBright else TextSecondary)
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(EmeraldDim.copy(alpha = 0.5f))
-                            .clickable { showNewFolderDialog = true }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text("+", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
-                    }
-                }
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    paletteColors.forEach { argb ->
-                        val selected = wbState.selectedColorArgb == argb
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(Color(argb))
-                                .border(if (selected) 2.5.dp else 1.dp, if (selected) IndigoBright else Color.White.copy(alpha = 0.25f), CircleShape)
-                                .clickable { onSelectColor(argb) }
-                        )
-                    }
-                }
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    toolPairs.forEach { (tool, label) ->
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (wbState.tool == tool) IndigoDim else SlateElevated)
-                                .clickable { onSelectTool(tool) }
-                                .padding(horizontal = 7.dp, vertical = 4.dp)
-                        ) {
-                            Text(label, style = MaterialTheme.typography.labelSmall, color = TextPrimary)
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { showTextDialog = true }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.TextFields, contentDescription = "Text", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Photo", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Import DPP PDF", tint = AmberStreak, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(onClick = exportAndSharePdf, enabled = !isExportingPdf, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Share, contentDescription = "Share PDF", tint = EmeraldFocus, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(onClick = onSnapShape, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.AutoFixHigh, contentDescription = "Snap", tint = EmeraldFocus, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(onClick = onUndo, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextSecondary, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(onClick = onRedo, enabled = wbState.canRedo, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) TextPrimary else TextMuted, modifier = Modifier.size(16.dp))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onCycleThickness, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text("${wbState.strokeThickness.toInt()}px", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    }
-                    TextButton(onClick = onCycleGrid, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = IndigoBright)
-                    }
-                    TextButton(onClick = { showPlotterDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text("Plot", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00F5D4))
-                    }
-                    TextButton(onClick = {
-                        val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
-                        if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder
-                        if (mindMapBranchesInput.isBlank() && existingTexts.isNotEmpty()) {
-                            mindMapBranchesInput = existingTexts.take(6).joinToString("\n")
-                        }
-                        showMindMapDialog = true
-                    }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text("Mind-Map", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
-                    }
-                    TextButton(onClick = onToggleRecallView, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text(if (recallViewEnabled) "Recall: ON" else "Recall", style = MaterialTheme.typography.labelSmall, color = if (recallViewEnabled) EmeraldFocus else TextSecondary)
-                    }
-                    TextButton(onClick = onTogglePalmGuard, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text(if (palmGuardEnabled) "Palm Guard: ON" else "Palm Guard", style = MaterialTheme.typography.labelSmall, color = if (palmGuardEnabled) palette.secondary else TextSecondary)
-                    }
-                    TextButton(onClick = {
-                        val items = wbState.personalStrokes.filter {
-                            it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
-                        }
-                        val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
-                        onLaunchFlashcards(cardDeck)
-                    }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text("Flashcards", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
-                    }
-                    IconButton(onClick = { selectedStrokeId = null; onClear() }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
-                    }
-                }
-                TextButton(onClick = onToggleZoomWindow) {
-                    Text(
-                        text = if (zoomWindowEnabled) "Zoom 2.5×: ON" else "Zoom 2.5×",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
-                    TextButton(onClick = onResetZoom) {
-                        Text("Reset Zoom (${(wbState.zoomScale * 100).toInt()}%)", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
-                    }
-                }
-            }
+    val formatTimestamp: (Long) -> String = remember {
+        { ms ->
+            if (ms <= 0L) "New"
+            else SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(ms))
         }
-    } else {
+    }
+
+    AnimatedContent(
+        targetState = uiState.notesShelfLevel,
+        transitionSpec = {
+            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)))
+                .togetherWith(
+                    fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                        scaleOut(targetScale = 0.96f, animationSpec = spring(stiffness = Spring.StiffnessMedium))
+                )
+        },
+        modifier = modifier.fillMaxSize(),
+        label = "goodnotes_shelf_transition"
+    ) { shelfLevel ->
+        when (shelfLevel) {
+            NotesShelfLevel.FOLDERS -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.bg)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Document Shelf",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Subject Folders • Offline GoodNotes Library",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { showNotebookSettingsDialog = true },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surface)
+                                    .border(1.dp, palette.border, CircleShape)
+                            ) {
+                                Icon(Icons.Rounded.Settings, contentDescription = "Notebook Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(EmeraldDim.copy(alpha = 0.55f))
+                                    .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                    .clickable { showNewFolderDialog = true }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Text("+ New Folder", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    val summaries = uiState.folderSummaries.ifEmpty {
+                        uiState.folders.map { SubjectFolderSummary(it, 1, 0L) }
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (isLandscape) 3 else 2),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        gridItemsIndexed(summaries, key = { _, s -> s.name }) { idx, summary ->
+                            val folderAccent = when (summary.name) {
+                                "Physics" -> Color(0xFF38BDF8)
+                                "Chemistry" -> Color(0xFFA855F7)
+                                "Maths" -> Color(0xFFFACC15)
+                                "Informatics Practices" -> Color(0xFF34D399)
+                                else -> Color(paletteColors[idx % paletteColors.size])
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(palette.surface)
+                                    .border(1.dp, folderAccent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                                    .clickable { onOpenFolderInShelf(summary.name) }
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(folderAccent.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = folderAccent, modifier = Modifier.size(24.dp))
+                                    }
+                                    Text(
+                                        text = "${summary.notebookCount} ${if (summary.notebookCount == 1) "Book" else "Books"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = folderAccent,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(folderAccent.copy(alpha = 0.12f))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Text(
+                                    text = summary.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Edited ${formatTimestamp(summary.lastEditedMs)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            NotesShelfLevel.NOTEBOOKS -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.bg)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            IconButton(
+                                onClick = onNavigateBackInShelf,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surface)
+                                    .border(1.dp, palette.border, CircleShape)
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Folders", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                            }
+                            Column {
+                                Text(
+                                    text = uiState.selectedFolder,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "${uiState.decks.size} Chapter Notebooks",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { showNotebookSettingsDialog = true },
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(palette.surface)
+                                .border(1.dp, palette.border, CircleShape)
+                        ) {
+                            Icon(Icons.Rounded.Settings, contentDescription = "Notebook Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(IndigoDim.copy(alpha = 0.65f))
+                                .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                .clickable { showCreateNotebookDialog = true }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("+ New Notebook", style = MaterialTheme.typography.labelMedium, color = IndigoBright, fontWeight = FontWeight.Bold)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(AmberDim.copy(alpha = 0.45f))
+                                .border(1.dp, AmberStreak.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                .clickable {
+                                    uiState.decks.firstOrNull()?.let { onOpenNotebookDeck(it) }
+                                    pdfPicker.launch(arrayOf("application/pdf"))
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Import DPP / PDF", style = MaterialTheme.typography.labelMedium, color = AmberStreak, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (isLandscape) 3 else 2),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        gridItemsIndexed(uiState.decks, key = { _, d -> d.id }) { _, itemDeck ->
+                            val accent = Color(itemDeck.coverAccentArgb)
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(palette.surface)
+                                    .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                                    .clickable { onOpenNotebookDeck(itemDeck) }
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(10.dp)
+                                        .height(128.dp)
+                                        .background(accent)
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            if (itemDeck.isInfiniteCanvas) Icons.Rounded.AllInclusive else Icons.Rounded.Book,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = if (itemDeck.isInfiniteCanvas) "∞ Board" else "${itemDeck.pages.size} pg",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = accent,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Text(
+                                        text = itemDeck.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = itemDeck.canvasFormat.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = formatTimestamp(itemDeck.updatedAtMs),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary.copy(alpha = 0.75f),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            NotesShelfLevel.CANVAS -> {
+                if (isLandscape) {
+                    var landscapeToolsMenuExpanded by remember { mutableStateOf(false) }
+                    // Landscape Studio Mode: Slim single-row top bar + Left-edge vertical Primary Ink & Color Rail + Full-height Canvas
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(palette.bg)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.surface)
+                                .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                TextButton(
+                                    onClick = onNavigateBackInShelf,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = palette.primaryBright, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Back to Shelf", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, fontWeight = FontWeight.Bold)
+                                }
+                                if (isInfiniteBoard) {
+                                    Text(
+                                        text = "∞ Board • ${(wbState.zoomScale * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EmeraldFocus,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Page $pageNum/$pageCount",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showPageGridDialog = true }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                    IconButton(onClick = onPrevPage, enabled = pageNum > 1, modifier = Modifier.size(26.dp)) {
+                                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Prev", tint = if (pageNum > 1) palette.textPrimary else TextMuted, modifier = Modifier.size(16.dp))
+                                    }
+                                    IconButton(onClick = onNextPage, enabled = pageNum < pageCount, modifier = Modifier.size(26.dp)) {
+                                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Next", tint = if (pageNum < pageCount) palette.textPrimary else TextMuted, modifier = Modifier.size(16.dp))
+                                    }
+                                    TextButton(onClick = onAddPage, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                                        Text("+Page", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                if (!isInfiniteBoard && zoomWindowEnabled) {
+                                    Text("Zoom 2.5×", style = MaterialTheme.typography.labelSmall, color = palette.secondary, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                IconButton(onClick = onUndo, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = palette.textPrimary, modifier = Modifier.size(17.dp))
+                                }
+                                IconButton(onClick = onRedo, enabled = wbState.canRedo, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) palette.textPrimary else TextMuted, modifier = Modifier.size(17.dp))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (zoomWindowEnabled) palette.secondaryDim else SlateElevated)
+                                        .clickable(onClick = onToggleZoomWindow)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text("Zoom 2.5×", style = MaterialTheme.typography.labelSmall, color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright)
+                                }
+                                Box {
+                                    IconButton(onClick = { landscapeToolsMenuExpanded = true }, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Tools", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                                    }
+                                    androidx.compose.material3.DropdownMenu(
+                                        expanded = landscapeToolsMenuExpanded,
+                                        onDismissRequest = { landscapeToolsMenuExpanded = false }
+                                    ) {
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Notebook Settings ⚙") },
+                                            onClick = { landscapeToolsMenuExpanded = false; showNotebookSettingsDialog = true }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Import PDF", color = AmberStreak) },
+                                            onClick = { landscapeToolsMenuExpanded = false; pdfPicker.launch(arrayOf("application/pdf")) }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Share PDF", color = EmeraldFocus) },
+                                            onClick = { landscapeToolsMenuExpanded = false; exportAndSharePdf() }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Paper: ${wbState.gridMode.label}") },
+                                            onClick = { landscapeToolsMenuExpanded = false; onCycleGrid() }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Clear Page", color = CrimsonAlert) },
+                                            onClick = { landscapeToolsMenuExpanded = false; selectedStrokeId = null; onClear() }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Left-edge vertical Primary Ink & Color Rail (thumb-reachable)
+                            Column(
+                                modifier = Modifier
+                                    .width(74.dp)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.surface)
+                                    .border(1.dp, palette.border, RoundedCornerShape(14.dp))
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                paletteColors.forEach { argb ->
+                                    val selected = wbState.selectedColorArgb == argb
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(argb))
+                                            .border(if (selected) 2.5.dp else 1.dp, if (selected) IndigoBright else Color.White.copy(alpha = 0.25f), CircleShape)
+                                            .clickable { onSelectColor(argb) }
+                                    )
+                                }
+                                toolPairs.forEach { (tool, label) ->
+                                    val active = wbState.tool == tool
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (active) IndigoDim else SlateElevated)
+                                            .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(8.dp))
+                                            .clickable { onSelectTool(tool) }
+                                            .padding(vertical = 5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = if (active) IndigoBright else palette.textPrimary, maxLines = 1)
+                                    }
+                                }
+                                TextButton(onClick = onCycleThickness, contentPadding = PaddingValues(0.dp)) {
+                                    Text("${wbState.strokeThickness.toInt()}px", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                canvasComposable(Modifier.weight(1f).fillMaxWidth())
+                                if (zoomWindowEnabled) {
+                                    zoomDockComposable(Modifier.fillMaxWidth().height(118.dp))
+                                }
+                            }
+                        }
+                    }
+                } else {
         var toolsMenuExpanded by remember { mutableStateOf(false) }
         var shapesMenuExpanded by remember { mutableStateOf(false) }
         val strokeSizeLabel = when {
@@ -5287,13 +5616,13 @@ internal fun ProNotebookStudio(
         )
 
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .background(palette.bg)
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Row 1: Top Navigation Bar (Page X/Y + </> /+ Page | Undo/Redo | Single Zoom 2.5x + Tools ⋮)
+            // Row 1: Top Navigation Bar (Back to Shelf + Page/Infinite + Undo/Redo + Rough Sheet + Zoom 2.5x + Tools ⋮)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -5304,77 +5633,82 @@ internal fun ProNotebookStudio(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Left: Compact Page X / Y + < / > / + Page
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (showCloseButton) {
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.CloseFullscreen, contentDescription = "Close Notebook", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                    IconButton(onClick = onNavigateBackInShelf, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Shelf", tint = palette.primaryBright, modifier = Modifier.size(16.dp))
+                    }
+                    if (isInfiniteBoard) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(EmeraldDim.copy(alpha = 0.45f))
+                                .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "∞ ${(wbState.zoomScale * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldFocus,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(SlateElevated)
-                            .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(50))
-                            .clickable { showPageGridDialog = true }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "P$pageNum/$pageCount",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textPrimary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(SlateElevated)
-                            .clickable(enabled = pageNum > 1, onClick = onPrevPage)
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.ChevronLeft,
-                            contentDescription = "Previous page",
-                            tint = if (pageNum > 1) palette.textPrimary else TextMuted,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(SlateElevated)
-                            .clickable(enabled = pageNum < pageCount, onClick = onNextPage)
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.ChevronRight,
-                            contentDescription = "Next page",
-                            tint = if (pageNum < pageCount) palette.textPrimary else TextMuted,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(EmeraldDim.copy(alpha = 0.45f))
-                            .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
-                            .clickable(onClick = onAddPage)
-                            .padding(horizontal = 7.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "+Pg",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = EmeraldFocus,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(SlateElevated)
+                                .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(50))
+                                .clickable { showPageGridDialog = true }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "P$pageNum/$pageCount",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(SlateElevated)
+                                .clickable(enabled = pageNum > 1, onClick = onPrevPage)
+                                .padding(horizontal = 5.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous page", tint = if (pageNum > 1) palette.textPrimary else TextMuted, modifier = Modifier.size(15.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(SlateElevated)
+                                .clickable(enabled = pageNum < pageCount, onClick = onNextPage)
+                                .padding(horizontal = 5.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = "Next page", tint = if (pageNum < pageCount) palette.textPrimary else TextMuted, modifier = Modifier.size(15.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(EmeraldDim.copy(alpha = 0.45f))
+                                .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                .clickable(onClick = onAddPage)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "+Pg",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldFocus,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
@@ -5383,15 +5717,15 @@ internal fun ProNotebookStudio(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    IconButton(onClick = onUndo, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextPrimary, modifier = Modifier.size(17.dp))
+                    IconButton(onClick = onUndo, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextPrimary, modifier = Modifier.size(16.dp))
                     }
-                    IconButton(onClick = onRedo, enabled = wbState.canRedo, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) TextPrimary else TextMuted, modifier = Modifier.size(17.dp))
+                    IconButton(onClick = onRedo, enabled = wbState.canRedo, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) TextPrimary else TextMuted, modifier = Modifier.size(16.dp))
                     }
                 }
 
-                // Right: Single Zoom 2.5x toggle pill + Tools (⋮) overflow menu
+                // Right: Reset 100% + Rough Sheet + Zoom 2.5x + Tools (⋮)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -5402,10 +5736,19 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(IndigoDim)
                                 .clickable(onClick = onResetZoom)
-                                .padding(horizontal = 7.dp, vertical = 4.dp)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         ) {
                             Text("100%", style = MaterialTheme.typography.labelSmall, color = IndigoBright, maxLines = 1, softWrap = false)
                         }
+                    }
+                    IconButton(
+                        onClick = { showRoughSheetDrawer = !showRoughSheetDrawer },
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(if (showRoughSheetDrawer) IndigoDim else SlateElevated)
+                    ) {
+                        Icon(Icons.Rounded.EditNote, contentDescription = "Rough Sheet", tint = if (showRoughSheetDrawer) IndigoBright else TextPrimary, modifier = Modifier.size(16.dp))
                     }
                     Box(
                         modifier = Modifier
@@ -5413,10 +5756,10 @@ internal fun ProNotebookStudio(
                             .background(if (zoomWindowEnabled) palette.secondaryDim else SlateElevated)
                             .border(1.dp, if (zoomWindowEnabled) palette.secondary else SlateBorder, RoundedCornerShape(50))
                             .clickable { onToggleZoomWindow() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = if (zoomWindowEnabled) "Zoom 2.5× ON" else "Zoom 2.5×",
+                            text = if (zoomWindowEnabled) "Zoom ON" else "Zoom 2.5×",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
                             fontWeight = FontWeight.SemiBold,
@@ -5425,13 +5768,20 @@ internal fun ProNotebookStudio(
                         )
                     }
                     Box {
-                        IconButton(onClick = { toolsMenuExpanded = true }, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "Tools", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                        IconButton(onClick = { toolsMenuExpanded = true }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = "Tools", tint = TextPrimary, modifier = Modifier.size(17.dp))
                         }
                         androidx.compose.material3.DropdownMenu(
                             expanded = toolsMenuExpanded,
                             onDismissRequest = { toolsMenuExpanded = false }
                         ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Notebook Settings ⚙") },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    showNotebookSettingsDialog = true
+                                }
+                            )
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text("Import PDF", color = AmberStreak) },
                                 onClick = {
@@ -5678,6 +6028,56 @@ internal fun ProNotebookStudio(
                 }
             }
 
+            // Collapsible Pin Reference / Formula Strip
+            val defaultFormula = when (uiState.selectedFolder) {
+                "Physics" -> "τ = Iα  •  L = Iω  •  KE_rot = ½Iω²  •  g = 9.8 m/s²"
+                "Chemistry" -> "pH = pKa + log([A⁻]/[HA])  •  ΔG° = -RT ln K"
+                "Maths" -> "∫u dv = uv - ∫v du  •  sin²θ + cos²θ = 1"
+                else -> "SELECT * FROM table WHERE cond ORDER BY col DESC;"
+            }
+            val stripText = uiState.pinnedFormulaText ?: defaultFormula
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.surface.copy(alpha = 0.85f))
+                    .border(1.dp, IndigoBright.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                    .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
+                    .clickable { formulaStripExpanded = !formulaStripExpanded }
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.PushPin, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(13.dp))
+                        Text(
+                            text = "Pinned Formula Strip",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Icon(
+                        if (formulaStripExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                if (formulaStripExpanded) {
+                    Text(
+                        text = stripText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textPrimary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+
             if (!uiState.inkStatusMessage.isNullOrBlank()) {
                 Text(
                     text = uiState.inkStatusMessage,
@@ -5687,11 +6087,330 @@ internal fun ProNotebookStudio(
                 )
             }
 
-            canvasComposable(Modifier.fillMaxWidth().weight(1f))
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                canvasComposable(Modifier.fillMaxSize())
+
+                // 1-tap "Rough Sheet" Slide-Over Drawer (ephemeral scratchpad overlay)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showRoughSheetDrawer,
+                    enter = slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                    ) + fadeIn(),
+                    exit = slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = spring(stiffness = Spring.StiffnessMedium)
+                    ) + fadeOut(),
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth(0.78f)
+                            .fillMaxHeight()
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.surface.copy(alpha = 0.96f))
+                            .border(1.5.dp, AmberStreak.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Rough Sheet (Scratchpad)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AmberStreak,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Clear",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CrimsonAlert,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            roughSheetStrokes.clear()
+                                            roughSheetActivePts.clear()
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                                IconButton(onClick = { showRoughSheetDrawer = false }, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Close Rough Sheet", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                        var roughSize by remember { mutableStateOf(IntSize(1, 1)) }
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.bg)
+                                .onSizeChanged { roughSize = it }
+                                .pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { off ->
+                                            roughSheetActivePts.clear()
+                                            roughSheetActivePts.add(
+                                                NormalizedPoint(
+                                                    (off.x / roughSize.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                                    (off.y / roughSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                                )
+                                            )
+                                        },
+                                        onDrag = { change, _ ->
+                                            change.consume()
+                                            roughSheetActivePts.add(
+                                                NormalizedPoint(
+                                                    (change.position.x / roughSize.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                                    (change.position.y / roughSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                                )
+                                            )
+                                        },
+                                        onDragEnd = {
+                                            if (roughSheetActivePts.isNotEmpty()) {
+                                                roughSheetStrokes.add(roughSheetActivePts.toList())
+                                                roughSheetActivePts.clear()
+                                            }
+                                        },
+                                        onDragCancel = { roughSheetActivePts.clear() }
+                                    )
+                                }
+                        ) {
+                            val rw = size.width
+                            val rh = size.height
+                            val drawRoughList: (List<NormalizedPoint>) -> Unit = { pts ->
+                                if (pts.size >= 2) {
+                                    val p = androidx.compose.ui.graphics.Path()
+                                    p.moveTo(pts.first().x * rw, pts.first().y * rh)
+                                    for (i in 1 until pts.size) {
+                                        p.lineTo(pts[i].x * rw, pts[i].y * rh)
+                                    }
+                                    drawPath(p, AmberStreak, style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                                }
+                            }
+                            roughSheetStrokes.forEach(drawRoughList)
+                            drawRoughList(roughSheetActivePts)
+                        }
+                    }
+                }
+            }
             if (zoomWindowEnabled) {
                 zoomDockComposable(Modifier.fillMaxWidth().height(148.dp))
             }
         }
+    }
+            }
+        }
+    }
+
+    if (showCreateNotebookDialog) {
+        var nbTitle by remember { mutableStateOf("") }
+        var nbAccent by remember { mutableLongStateOf(0xFF6366F1L) }
+        var nbFormat by remember { mutableStateOf(NotebookCanvasFormat.A4_PORTRAIT) }
+        var nbGrid by remember { mutableStateOf(uiState.notebookPreferences.defaultGridMode) }
+        var nbSmartInk by remember { mutableStateOf(uiState.notebookPreferences.smartInkRefinement) }
+        val accentChoices = listOf(0xFF6366F1L, 0xFF00F5D4L, 0xFFFACC15L, 0xFFFF5C72L, 0xFF34D399L, 0xFFA855F7L)
+        AlertDialog(
+            onDismissRequest = { showCreateNotebookDialog = false },
+            containerColor = palette.surface,
+            title = { Text("New Chapter Notebook", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = nbTitle,
+                        onValueChange = { nbTitle = it.take(48) },
+                        label = { Text("Notebook Title (e.g. Rotational Motion)") },
+                        singleLine = true,
+                        colors = roomFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Cover Accent", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accentChoices.forEach { argb ->
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(if (nbAccent == argb) 2.5.dp else 1.dp, if (nbAccent == argb) Color.White else palette.border, CircleShape)
+                                    .clickable { nbAccent = argb }
+                            )
+                        }
+                    }
+                    Text("Canvas Format", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NotebookCanvasFormat.entries.forEach { fmt ->
+                            val active = nbFormat == fmt
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(8.dp))
+                                    .clickable { nbFormat = fmt }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                Text(fmt.label, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                            }
+                        }
+                    }
+                    Text("Paper Template", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WhiteboardGridMode.entries.forEach { gm ->
+                            val active = nbGrid == gm
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) EmeraldDim else SlateElevated)
+                                    .border(1.dp, if (active) EmeraldFocus else SlateBorder, RoundedCornerShape(8.dp))
+                                    .clickable { nbGrid = gm }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                Text(gm.label, style = MaterialTheme.typography.labelSmall, color = if (active) EmeraldFocus else palette.textPrimary)
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Smart Ink Refinement", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                        Switch(checked = nbSmartInk, onCheckedChange = { nbSmartInk = it })
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val title = nbTitle.trim().ifBlank { "${uiState.selectedFolder} Chapter" }
+                    onCreateCustomNotebook(uiState.selectedFolder, title, nbAccent, nbFormat, nbGrid, nbSmartInk)
+                    showCreateNotebookDialog = false
+                }) {
+                    Text("Create")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateNotebookDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showNotebookSettingsDialog) {
+        var prefSmartInk by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.smartInkRefinement) }
+        var prefBarrelPrimary by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.barrelPrimaryAction) }
+        var prefBarrelDoubleTap by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.barrelDoubleTapAction) }
+        var prefGrid by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.defaultGridMode) }
+        var prefPalmGuard by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.defaultPalmGuard) }
+        var prefThickness by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.defaultStrokeThickness) }
+
+        AlertDialog(
+            onDismissRequest = { showNotebookSettingsDialog = false },
+            containerColor = palette.surface,
+            title = { Text("Notebook Settings ⚙", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Smart Ink Refinement", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                        Switch(checked = prefSmartInk, onCheckedChange = { prefSmartInk = it })
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Default Palm Guard", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                        Switch(checked = prefPalmGuard, onCheckedChange = { prefPalmGuard = it })
+                    }
+                    Text("Stylus Barrel Primary Button", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Eraser", "Lasso", "Laser").forEach { opt ->
+                            val active = prefBarrelPrimary == opt
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .clickable { prefBarrelPrimary = opt }
+                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                            ) {
+                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                            }
+                        }
+                    }
+                    Text("Stylus Double-Tap Action", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Pen ↔ Eraser", "Undo").forEach { opt ->
+                            val active = prefBarrelDoubleTap == opt
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .clickable { prefBarrelDoubleTap = opt }
+                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                            ) {
+                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                            }
+                        }
+                    }
+                    Text("Default Grid Mode", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WhiteboardGridMode.entries.forEach { gm ->
+                            val active = prefGrid == gm
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) EmeraldDim else SlateElevated)
+                                    .clickable { prefGrid = gm }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                Text(gm.label, style = MaterialTheme.typography.labelSmall, color = if (active) EmeraldFocus else palette.textPrimary)
+                            }
+                        }
+                    }
+                    Text("Default Stroke Thickness: ${prefThickness.toInt()}px", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Slider(
+                        value = prefThickness,
+                        onValueChange = { prefThickness = it },
+                        valueRange = 2f..12f
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onUpdateNotebookPreferences(
+                        NotebookUserPreferences(
+                            smartInkRefinement = prefSmartInk,
+                            barrelPrimaryAction = prefBarrelPrimary,
+                            barrelDoubleTapAction = prefBarrelDoubleTap,
+                            defaultGridMode = prefGrid,
+                            defaultStrokeThickness = prefThickness,
+                            defaultPalmGuard = prefPalmGuard
+                        )
+                    )
+                    showNotebookSettingsDialog = false
+                }) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotebookSettingsDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
 
@@ -5799,20 +6518,58 @@ internal fun ProNotebookStudio(
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val pw = size.width
                                     val ph = size.height
+                                    val thumbPath = androidx.compose.ui.graphics.Path()
                                     for (s in page.strokes) {
                                         if (s.points.isEmpty()) continue
                                         val c = (if (s.isEraser) palette.bg else Color(s.colorArgb)).copy(alpha = s.alpha.coerceIn(0.1f, 1f))
+                                        val sw = (s.thickness * 0.35f).coerceIn(1f, 3.5f)
                                         if (s.points.size == 1) {
                                             drawCircle(c, 2.5f, Offset(s.points[0].x * pw, s.points[0].y * ph))
                                         } else {
-                                            for (i in 0 until s.points.lastIndex) {
-                                                drawLine(
-                                                    color = c,
-                                                    start = Offset(s.points[i].x * pw, s.points[i].y * ph),
-                                                    end = Offset(s.points[i + 1].x * pw, s.points[i + 1].y * ph),
-                                                    strokeWidth = (s.thickness * 0.35f).coerceIn(1f, 3.5f),
-                                                    cap = StrokeCap.Round
-                                                )
+                                            when (s.shape) {
+                                                "rectangle" -> {
+                                                    val x0 = kotlin.math.min(s.points.first().x, s.points.last().x) * pw
+                                                    val y0 = kotlin.math.min(s.points.first().y, s.points.last().y) * ph
+                                                    val rw = kotlin.math.abs(s.points.last().x - s.points.first().x) * pw
+                                                    val rh = kotlin.math.abs(s.points.last().y - s.points.first().y) * ph
+                                                    drawRect(c, Offset(x0, y0), Size(rw, rh), style = Stroke(sw))
+                                                }
+                                                "circle" -> {
+                                                    val x0 = kotlin.math.min(s.points.first().x, s.points.last().x) * pw
+                                                    val y0 = kotlin.math.min(s.points.first().y, s.points.last().y) * ph
+                                                    val rw = kotlin.math.abs(s.points.last().x - s.points.first().x) * pw
+                                                    val rh = kotlin.math.abs(s.points.last().y - s.points.first().y) * ph
+                                                    drawOval(c, Offset(x0, y0), Size(rw, rh), style = Stroke(sw))
+                                                }
+                                                "line", "dashed_line", "arrow" -> {
+                                                    val p0 = Offset(s.points.first().x * pw, s.points.first().y * ph)
+                                                    val p1 = Offset(s.points.last().x * pw, s.points.last().y * ph)
+                                                    drawLine(c, p0, p1, strokeWidth = sw, cap = StrokeCap.Round)
+                                                    if (s.shape == "arrow") {
+                                                        val angle = kotlin.math.atan2((p1.y - p0.y).toDouble(), (p1.x - p0.x).toDouble())
+                                                        val head = 6f
+                                                        val wing = Math.toRadians(28.0)
+                                                        drawLine(c, p1, Offset(p1.x - (head * kotlin.math.cos(angle - wing)).toFloat(), p1.y - (head * kotlin.math.sin(angle - wing)).toFloat()), strokeWidth = sw)
+                                                        drawLine(c, p1, Offset(p1.x - (head * kotlin.math.cos(angle + wing)).toFloat(), p1.y - (head * kotlin.math.sin(angle + wing)).toFloat()), strokeWidth = sw)
+                                                    }
+                                                }
+                                                else -> {
+                                                    thumbPath.reset()
+                                                    thumbPath.moveTo(s.points[0].x * pw, s.points[0].y * ph)
+                                                    if (s.points.size == 2) {
+                                                        thumbPath.lineTo(s.points[1].x * pw, s.points[1].y * ph)
+                                                    } else {
+                                                        for (i in 1 until s.points.lastIndex) {
+                                                            val cx = s.points[i].x * pw
+                                                            val cy = s.points[i].y * ph
+                                                            val mx = (cx + s.points[i + 1].x * pw) * 0.5f
+                                                            val my = (cy + s.points[i + 1].y * ph) * 0.5f
+                                                            thumbPath.quadraticTo(cx, cy, mx, my)
+                                                        }
+                                                        thumbPath.lineTo(s.points.last().x * pw, s.points.last().y * ph)
+                                                    }
+                                                    drawPath(thumbPath, c, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                                                }
                                             }
                                         }
                                     }

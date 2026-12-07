@@ -40,6 +40,8 @@ data class SilentCheerPulse(
     val createdAtMs: Long = System.currentTimeMillis()
 )
 
+enum class NotesShelfLevel { FOLDERS, NOTEBOOKS, CANVAS }
+
 data class RoomsUiState(
     val rooms: List<StudyRoom> = emptyList(),
     val isLoadingDirectory: Boolean = false,
@@ -79,6 +81,10 @@ data class RoomsUiState(
     val selectedFolder: String = "Physics",
     val decks: List<NoteDeck> = emptyList(),
     val activeDeck: NoteDeck? = null,
+    val notesShelfLevel: NotesShelfLevel = NotesShelfLevel.FOLDERS,
+    val folderSummaries: List<SubjectFolderSummary> = emptyList(),
+    val notebookPreferences: NotebookUserPreferences = NotebookUserPreferences(),
+    val pinnedFormulaText: String? = null,
     val isNotebookOpen: Boolean = false,
     val inkStatusMessage: String? = null
 ) {
@@ -740,9 +746,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setWhiteboardZoomPan(zoomScale: Float, panOffsetX: Float, panOffsetY: Float) {
+        val isInfinite = _uiState.value.activeDeck?.isInfiniteCanvas == true
+        val minZ = if (isInfinite) 0.15f else 0.5f
+        val maxZ = if (isInfinite) 5.0f else 4.0f
         _whiteboardState.update { state ->
             state.copy(
-                zoomScale = zoomScale.coerceIn(0.5f, 4.0f),
+                zoomScale = zoomScale.coerceIn(minZ, maxZ),
                 panOffsetX = panOffsetX,
                 panOffsetY = panOffsetY
             )
@@ -1134,16 +1143,32 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadNotebooksState() {
         val ctx = getApplication<Application>()
         val folders = NotesStorage.loadFolders(ctx)
+        val summaries = NotesStorage.loadFolderSummaries(ctx)
+        val prefs = NotesStorage.loadNotebookPreferences(ctx)
         val folder = _uiState.value.selectedFolder.takeIf { it in folders } ?: folders.firstOrNull() ?: "Physics"
         val decks = NotesStorage.loadDecksForFolder(ctx, folder)
         val deck = decks.firstOrNull()
         _uiState.update {
-            it.copy(folders = folders, selectedFolder = folder, decks = decks, activeDeck = deck)
+            it.copy(
+                folders = folders,
+                folderSummaries = summaries,
+                notebookPreferences = prefs,
+                selectedFolder = folder,
+                decks = decks,
+                activeDeck = deck
+            )
+        }
+        _whiteboardState.update {
+            it.copy(
+                gridMode = deck?.defaultGridMode ?: prefs.defaultGridMode,
+                strokeThickness = prefs.defaultStrokeThickness,
+                palmGuardEnabled = prefs.defaultPalmGuard
+            )
         }
     }
 
     fun ensureNotebookLoaded() {
-        if (_uiState.value.activeDeck == null) {
+        if (_uiState.value.activeDeck == null || _uiState.value.folderSummaries.isEmpty()) {
             loadNotebooksState()
         }
         val deck = _uiState.value.activeDeck ?: return
@@ -1154,6 +1179,121 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 personalRedoStack = deck.activePage.redoStack
             )
         }
+    }
+
+    fun openFolderInShelf(folder: String) {
+        val ctx = getApplication<Application>()
+        val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+        val summaries = NotesStorage.loadFolderSummaries(ctx)
+        val deck = decks.firstOrNull()
+        _uiState.update {
+            it.copy(
+                selectedFolder = folder,
+                decks = decks,
+                activeDeck = deck,
+                folderSummaries = summaries,
+                notesShelfLevel = NotesShelfLevel.NOTEBOOKS
+            )
+        }
+    }
+
+    fun openNotebookDeck(deck: NoteDeck) {
+        personalUndoSnapshots.clear()
+        personalRedoSnapshots.clear()
+        _uiState.update {
+            it.copy(
+                selectedFolder = deck.folderName,
+                activeDeck = deck,
+                notesShelfLevel = NotesShelfLevel.CANVAS,
+                inkStatusMessage = null
+            )
+        }
+        _whiteboardState.update {
+            it.copy(
+                mode = WhiteboardMode.PERSONAL,
+                personalStrokes = deck.activePage.strokes,
+                personalRedoStack = deck.activePage.redoStack,
+                hasPersonalRedo = false,
+                gridMode = deck.defaultGridMode,
+                zoomScale = 1f,
+                panOffsetX = 0f,
+                panOffsetY = 0f
+            )
+        }
+    }
+
+    fun navigateBackInShelf() {
+        val current = _uiState.value.notesShelfLevel
+        if (current == NotesShelfLevel.CANVAS) {
+            syncActiveDeckFromPersonalBoard()
+            val ctx = getApplication<Application>()
+            val decks = NotesStorage.loadDecksForFolder(ctx, _uiState.value.selectedFolder)
+            val summaries = NotesStorage.loadFolderSummaries(ctx)
+            _uiState.update {
+                it.copy(
+                    decks = decks,
+                    folderSummaries = summaries,
+                    notesShelfLevel = NotesShelfLevel.NOTEBOOKS,
+                    inkStatusMessage = null
+                )
+            }
+        } else if (current == NotesShelfLevel.NOTEBOOKS) {
+            val summaries = NotesStorage.loadFolderSummaries(getApplication())
+            _uiState.update {
+                it.copy(
+                    folderSummaries = summaries,
+                    notesShelfLevel = NotesShelfLevel.FOLDERS,
+                    inkStatusMessage = null
+                )
+            }
+        }
+    }
+
+    fun createCustomNotebook(
+        folderName: String,
+        title: String,
+        coverAccentArgb: Long,
+        canvasFormat: NotebookCanvasFormat,
+        gridMode: WhiteboardGridMode,
+        smartInkRefinement: Boolean
+    ) {
+        val ctx = getApplication<Application>()
+        val created = NotesStorage.createDeck(
+            context = ctx,
+            folderName = folderName,
+            title = title,
+            coverAccentArgb = coverAccentArgb,
+            canvasFormat = canvasFormat,
+            defaultGridMode = gridMode,
+            smartInkRefinement = smartInkRefinement
+        )
+        val decks = NotesStorage.loadDecksForFolder(ctx, folderName)
+        val summaries = NotesStorage.loadFolderSummaries(ctx)
+        _uiState.update {
+            it.copy(
+                selectedFolder = folderName,
+                decks = decks,
+                folderSummaries = summaries
+            )
+        }
+        openNotebookDeck(created)
+    }
+
+    fun updateNotebookPreferences(prefs: NotebookUserPreferences) {
+        val ctx = getApplication<Application>()
+        NotesStorage.saveNotebookPreferences(ctx, prefs)
+        _uiState.update { it.copy(notebookPreferences = prefs) }
+        _whiteboardState.update {
+            it.copy(
+                gridMode = prefs.defaultGridMode,
+                strokeThickness = prefs.defaultStrokeThickness,
+                palmGuardEnabled = prefs.defaultPalmGuard
+            )
+        }
+    }
+
+    fun setPinnedFormula(formulaText: String?) {
+        _uiState.update { it.copy(pinnedFormulaText = formulaText?.trim()?.takeIf(String::isNotBlank)) }
     }
 
     fun openNotebookMode() {
@@ -1198,8 +1338,10 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     fun createNoteFolder(folderName: String) {
         val clean = folderName.trim()
         if (clean.isBlank()) return
-        val folders = NotesStorage.addFolder(getApplication(), clean)
-        _uiState.update { it.copy(folders = folders) }
+        val ctx = getApplication<Application>()
+        val folders = NotesStorage.addFolder(ctx, clean)
+        val summaries = NotesStorage.loadFolderSummaries(ctx)
+        _uiState.update { it.copy(folders = folders, folderSummaries = summaries) }
         selectNoteFolder(clean)
     }
 

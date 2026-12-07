@@ -6,7 +6,7 @@ function read(relPath) {
   return fs.readFileSync(relPath, 'utf8');
 }
 
-test('v1.6.7.2 Bezier midpoint smoothing renders fluid curves on main canvas and 2.5x Zoom Dock', () => {
+test('v1.6.7.3 Bezier midpoint smoothing renders fluid curves on main canvas and 2.5x Zoom Dock', () => {
   const wb = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
@@ -27,7 +27,7 @@ test('v1.6.7.2 Bezier midpoint smoothing renders fluid curves on main canvas and
   assert.ok(by < p1.y && by > p0.y, 'Midpoint Bezier smooths sharp peak toward neighbors');
 });
 
-test('v1.6.7.2 multi-finger Undo/Redo, Palm Guard, and lifted DualWhiteboardState persistence', () => {
+test('v1.6.7.3 multi-finger Undo/Redo, Palm Guard, and lifted DualWhiteboardState persistence', () => {
   const wb = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -56,7 +56,7 @@ test('v1.6.7.2 multi-finger Undo/Redo, Palm Guard, and lifted DualWhiteboardStat
   assert.match(screen, /if \(palmGuardEnabled\) "Palm Guard ON" else "Palm Guard"/);
 });
 
-test('v1.6.7.2 carriageReturnAdvance auto-carriage & corner viewfinder handle', () => {
+test('v1.6.7.3 carriageReturnAdvance auto-carriage & corner viewfinder handle', () => {
   const wb = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
@@ -93,7 +93,7 @@ test('v1.6.7.2 carriageReturnAdvance auto-carriage & corner viewfinder handle', 
   assert.ok(wrapped.top > nearRight.top);
 });
 
-test('v1.6.7.2 350ms Hold-to-Snap smart shapes & Visual Page Thumbnail Grid', () => {
+test('v1.6.7.3 350ms Hold-to-Snap smart shapes & Visual Page Thumbnail Grid', () => {
   const wb = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/WhiteboardModel.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -116,7 +116,7 @@ test('v1.6.7.2 350ms Hold-to-Snap smart shapes & Visual Page Thumbnail Grid', ()
   assert.match(screen, /text = "Del"/);
 });
 
-test('v1.6.7.2 Lasso-to-Mistake Flashcard Pipeline', () => {
+test('v1.6.7.3 Lasso-to-Mistake Flashcard Pipeline', () => {
   const history = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/StudyHistoryStore.kt');
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
@@ -131,7 +131,7 @@ test('v1.6.7.2 Lasso-to-Mistake Flashcard Pipeline', () => {
   assert.match(screen, /MistakeErrorClass\.MISREAD/);
 });
 
-test('v1.6.7.2 full release version alignment across web, Android, updater & CHANGELOG', () => {
+test('v1.6.7.3 full release version alignment across web, Android, updater & CHANGELOG', () => {
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
@@ -141,17 +141,17 @@ test('v1.6.7.2 full release version alignment across web, Android, updater & CHA
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.2');
-  assert.equal(pkgLock.version, '1.6.7.2');
-  assert.equal(pkgLock.packages[''].version, '1.6.7.2');
-  assert.match(gradle, /versionCode 205/);
-  assert.match(gradle, /versionName "1\.6\.7\.2"/);
-  assert.match(mainActivity, /1\.6\.7\.2/);
-  assert.match(updater, /1\.6\.7\.2/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.2</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.2 \(APK #205\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.2'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 205/);
+  assert.equal(pkg.version, '1.6.7.3');
+  assert.equal(pkgLock.version, '1.6.7.3');
+  assert.equal(pkgLock.packages[''].version, '1.6.7.3');
+  assert.match(gradle, /versionCode 206/);
+  assert.match(gradle, /versionName "1\.6\.7\.3"/);
+  assert.match(mainActivity, /1\.6\.7\.3/);
+  assert.match(updater, /1\.6\.7\.3/);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.3</);
+  assert.match(html, /id="about-version-text">v1\.6\.7\.3 \(APK #206\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.3'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 206/);
   assert.ok(changelog.startsWith('# Changelog'));
-  assert.match(changelog, /## v1\.6\.7\.2/);
+  assert.match(changelog, /## v1\.6\.7\.3/);
 });

@@ -2,9 +2,11 @@ package app.omkar.lockedin.nativeui.focus
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -13,26 +15,37 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
@@ -43,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +76,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -247,20 +262,58 @@ private fun DrawScope.drawSegmentedProgressArc(
 }
 
 @Composable
+private fun subjectColorForTag(subjectTag: String): Color {
+    val s = subjectTag.lowercase()
+    return when {
+        s.contains("phys") -> HudIceBlue
+        s.contains("chem") -> HudViolet
+        s.contains("math") -> HudGold
+        s.contains("inf") || s.contains("cs") -> HudCyan
+        else -> HudCyan
+    }
+}
+
+@Composable
 fun DockedFocusOrb(
     snapshot: FocusSessionSnapshot,
     onDragDelta: (dx: Float, dy: Float) -> Unit,
     onDragFinished: () -> Unit,
-    onExpandRequested: () -> Unit
+    onSingleTapRequested: () -> Unit,
+    onLongPressRequested: () -> Unit
 ) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val touchSlopPx = with(density) { 8.dp.toPx() }
+    val subjectColor = subjectColorForTag(snapshot.subjectTag)
+
+    val breathingTransition = rememberInfiniteTransition(label = "hud_pill_breathing")
+    val breathScale by breathingTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (snapshot.isRunning) 1.035f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "hud_breath_scale"
+    )
+    val breathAlpha by breathingTransition.animateFloat(
+        initialValue = 0.28f,
+        targetValue = if (snapshot.isRunning) 0.65f else 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "hud_breath_alpha"
+    )
 
     Box(
         modifier = Modifier
-            .size(72.dp)
+            .size(width = 124.dp, height = 52.dp)
+            .graphicsLayer {
+                scaleX = breathScale
+                scaleY = breathScale
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -269,11 +322,11 @@ fun DockedFocusOrb(
                     var holdTriggered = false
 
                     val holdJob = scope.launch {
-                        delay(260L)
+                        delay(340L)
                         if (!isDragging) {
                             holdTriggered = true
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            onExpandRequested()
+                            onLongPressRequested()
                         }
                     }
 
@@ -285,7 +338,7 @@ fun DockedFocusOrb(
                             if (isDragging) {
                                 onDragFinished()
                             } else if (!holdTriggered) {
-                                onExpandRequested()
+                                onSingleTapRequested()
                             }
                             break
                         }
@@ -302,60 +355,67 @@ fun DockedFocusOrb(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Outer subtle cyan halo around the 58.dp docked orb
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        HudCyan.copy(alpha = if (snapshot.isRunning) 0.24f else 0.12f),
-                        Color.Transparent
-                    ),
-                    radius = size.minDimension / 2f
-                ),
-                radius = size.minDimension / 2f
-            )
-        }
-
-        Box(
+        // Translucent dark-glass HUD pill with live glowing radial progress arc + subject dot
+        Row(
             modifier = Modifier
-                .size(58.dp)
-                .clip(CircleShape)
-                .background(HudObsidian.copy(alpha = 0.92f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeWidth = 2.8.dp.toPx()
-                val inset = strokeWidth / 2f + 2.5.dp.toPx()
-
-                // Razor-thin 1.dp hairline inner bezel
-                drawCircle(
-                    color = HudBezel,
-                    radius = (size.minDimension / 2f) - 1.dp.toPx(),
-                    style = Stroke(width = 1.dp.toPx())
+                .size(width = 118.dp, height = 44.dp)
+                .clip(RoundedCornerShape(50))
+                .background(HudObsidian.copy(alpha = 0.86f))
+                .border(
+                    width = 1.dp,
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            subjectColor.copy(alpha = breathAlpha),
+                            HudCyan.copy(alpha = breathAlpha * 0.7f)
+                        )
+                    ),
+                    shape = RoundedCornerShape(50)
                 )
-
-                drawSegmentedProgressArc(
-                    progress = snapshot.progress,
-                    insetPx = inset,
-                    strokeWidthPx = strokeWidth,
-                    segmentCount = 20,
-                    gapDegrees = 4.5f,
-                    isRunning = snapshot.isRunning
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(26.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeWidth = 2.4.dp.toPx()
+                    val inset = strokeWidth / 2f + 1.dp.toPx()
+                    drawCircle(
+                        color = HudBezel,
+                        radius = (size.minDimension / 2f) - inset,
+                        style = Stroke(width = strokeWidth)
+                    )
+                    drawSegmentedProgressArc(
+                        progress = snapshot.progress,
+                        insetPx = inset,
+                        strokeWidthPx = strokeWidth,
+                        segmentCount = 16,
+                        gapDegrees = 4.5f,
+                        isRunning = snapshot.isRunning
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(subjectColor)
                 )
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(verticalArrangement = Arrangement.Center) {
                 Text(
                     text = snapshot.formattedTime,
                     style = TextStyle(
                         color = HudTextPrimary,
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                         fontFeatureSettings = "tnum",
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = 0.4.sp,
                         shadow = Shadow(
-                            color = HudCyan.copy(alpha = 0.45f),
+                            color = HudCyan.copy(alpha = 0.5f),
                             blurRadius = 8f
                         )
                     ),
@@ -363,17 +423,327 @@ fun DockedFocusOrb(
                 )
                 if (snapshot.isPaused) {
                     Text(
-                        text = "HOLD",
+                        text = "PAUSED",
                         style = TextStyle(
                             color = HudGold,
                             fontSize = 7.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
+                            letterSpacing = 0.6.sp
                         ),
                         maxLines = 1
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun FloatingQuickControlCard(
+    snapshot: FocusSessionSnapshot,
+    dockedX: Int,
+    dockedY: Int,
+    screenWidthPx: Int,
+    screenHeightPx: Int,
+    onPauseResume: () -> Unit,
+    onAddFiveMinutes: () -> Unit,
+    onQuickMistakeNote: () -> Unit,
+    onReturnToApp: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val density = LocalDensity.current
+    val subjectColor = subjectColorForTag(snapshot.subjectTag)
+    val cardW = 246.dp
+    val cardWPx = with(density) { cardW.toPx() }
+    val cardHPx = with(density) { 188.dp.toPx() }
+    val targetX = ((dockedX.toFloat()).coerceIn(16f, (screenWidthPx - cardWPx - 16f).coerceAtLeast(16f))).roundToInt()
+    val targetY = ((dockedY.toFloat()).coerceIn(64f, (screenHeightPx - cardHPx - 64f).coerceAtLeast(64f))).roundToInt()
+
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(150)) + scaleIn(
+                initialScale = 0.86f,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium)
+            ),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.86f),
+            modifier = Modifier.offset { IntOffset(targetX, targetY) }
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(cardW)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(HudObsidian.copy(alpha = 0.94f))
+                    .border(1.2.dp, subjectColor.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(subjectColor))
+                        Text(
+                            text = snapshot.subjectTag.ifBlank { "Focus Session" },
+                            style = TextStyle(color = HudTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                    Text(
+                        text = snapshot.formattedTime,
+                        style = TextStyle(
+                            color = HudTextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickCardActionChip(
+                        label = if (snapshot.isRunning) "Pause" else "Resume",
+                        accent = HudGold,
+                        icon = if (snapshot.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        modifier = Modifier.weight(1f),
+                        onClick = onPauseResume
+                    )
+                    QuickCardActionChip(
+                        label = "+5m",
+                        accent = HudCyan,
+                        icon = Icons.Rounded.Add,
+                        modifier = Modifier.weight(1f),
+                        onClick = onAddFiveMinutes
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickCardActionChip(
+                        label = "Mistake Note",
+                        accent = HudCrimson,
+                        icon = Icons.Rounded.Flag,
+                        modifier = Modifier.weight(1f),
+                        onClick = onQuickMistakeNote
+                    )
+                    QuickCardActionChip(
+                        label = "LOCKED-IN",
+                        accent = HudIceBlue,
+                        icon = Icons.Rounded.OpenInNew,
+                        modifier = Modifier.weight(1f),
+                        onClick = onReturnToApp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickCardActionChip(
+    label: String,
+    accent: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(accent.copy(alpha = 0.14f))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = TextStyle(color = HudTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun CenterFocusRingOverlay(
+    snapshot: FocusSessionSnapshot,
+    isSoundscapePlaying: Boolean,
+    startOffsetX: Float,
+    startOffsetY: Float,
+    onToggleStrictBlocker: () -> Unit,
+    onPauseResume: () -> Unit,
+    onDragReleaseToEdge: (releaseScreenX: Float, releaseScreenY: Float) -> Unit,
+    onCollapse: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val subjectColor = subjectColorForTag(snapshot.subjectTag)
+    val ringOffsetX = remember { Animatable(startOffsetX) }
+    val ringOffsetY = remember { Animatable(startOffsetY) }
+    val ringScale = remember { Animatable(0.55f) }
+    val springSpec = remember { SpringSpec<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow) }
+
+    LaunchedEffect(Unit) {
+        launch { ringOffsetX.animateTo(0f, springSpec) }
+        launch { ringOffsetY.animateTo(0f, springSpec) }
+        launch { ringScale.animateTo(1f, springSpec) }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.48f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onCollapse
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        val centerScreenX = constraints.maxWidth / 2f
+        val centerScreenY = constraints.maxHeight / 2f
+
+        Box(
+            modifier = Modifier
+                .size(216.dp)
+                .graphicsLayer {
+                    translationX = ringOffsetX.value
+                    translationY = ringOffsetY.value
+                    scaleX = ringScale.value
+                    scaleY = ringScale.value
+                }
+                .clip(CircleShape)
+                .background(HudObsidian.copy(alpha = 0.94f))
+                .border(2.dp, subjectColor.copy(alpha = 0.7f), CircleShape)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                ringOffsetX.snapTo(ringOffsetX.value + dragAmount.x)
+                                ringOffsetY.snapTo(ringOffsetY.value + dragAmount.y)
+                            }
+                        },
+                        onDragEnd = {
+                            val releaseX = centerScreenX + ringOffsetX.value
+                            val releaseY = centerScreenY + ringOffsetY.value
+                            if (hypot(ringOffsetX.value, ringOffsetY.value) > 110f) {
+                                onDragReleaseToEdge(releaseX, releaseY)
+                            } else {
+                                scope.launch {
+                                    launch { ringOffsetX.animateTo(0f, springSpec) }
+                                    launch { ringOffsetY.animateTo(0f, springSpec) }
+                                }
+                            }
+                        }
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokeWidth = 5.dp.toPx()
+                val inset = strokeWidth / 2f + 8.dp.toPx()
+                drawCircle(
+                    color = HudBezel,
+                    radius = (size.minDimension / 2f) - inset,
+                    style = Stroke(width = strokeWidth)
+                )
+                drawSegmentedProgressArc(
+                    progress = snapshot.progress,
+                    insetPx = inset,
+                    strokeWidthPx = strokeWidth,
+                    segmentCount = 24,
+                    gapDegrees = 4f,
+                    isRunning = snapshot.isRunning
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = snapshot.formattedTime,
+                    style = TextStyle(
+                        color = HudTextPrimary,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum"
+                    )
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (snapshot.isRunning) HudGold.copy(alpha = 0.18f) else HudCyan.copy(alpha = 0.18f))
+                            .border(1.dp, if (snapshot.isRunning) HudGold else HudCyan, RoundedCornerShape(50))
+                            .clickable(onClick = onPauseResume)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            if (snapshot.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = "Pause/Resume",
+                            tint = if (snapshot.isRunning) HudGold else HudCyan,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (snapshot.strictModeEnabled) HudCrimson.copy(alpha = 0.22f) else HudBezel)
+                            .border(1.dp, if (snapshot.strictModeEnabled) HudCrimson else HudTextSecondary.copy(alpha = 0.4f), RoundedCornerShape(50))
+                            .clickable(onClick = onToggleStrictBlocker)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(
+                                if (snapshot.strictModeEnabled) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                contentDescription = "Strict Blocker",
+                                tint = if (snapshot.strictModeEnabled) HudCrimson else HudTextSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (snapshot.strictModeEnabled) "Strict ON" else "Strict",
+                                style = TextStyle(
+                                    color = if (snapshot.strictModeEnabled) HudCrimson else HudTextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = "Drag to edge to dock",
+                    style = TextStyle(color = HudTextSecondary, fontSize = 9.sp)
+                )
             }
         }
     }

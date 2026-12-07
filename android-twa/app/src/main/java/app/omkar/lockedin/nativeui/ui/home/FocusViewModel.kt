@@ -179,7 +179,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     sessionQuestionsSolved = state.sessionQuestionsSolved,
                     questionLapElapsedMs = state.questionLapElapsedMs,
                     sessionMistakeNotesCount = state.sessionMistakeNotes.size,
-                    floatingHudEnabled = state.floatingHudEnabled
+                    floatingHudEnabled = state.floatingHudEnabled,
+                    strictModeEnabled = state.strictModeEnabled
                 )
             }
         }
@@ -194,6 +195,19 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     is FocusRemoteAction.ToggleSoundscape -> SoundscapeController.togglePlayPause(getApplication())
                     is FocusRemoteAction.ShowOverlayBubble -> FocusOverlayService.sync(getApplication())
                     is FocusRemoteAction.HideOverlayBubble -> Unit
+                    is FocusRemoteAction.AddFiveMinutes -> {
+                        val extraMs = 5 * 60 * 1000L
+                        _uiState.update { st ->
+                            if (st.mode == FocusMode.Stopwatch) st
+                            else st.copy(
+                                totalDurationMs = st.totalDurationMs + extraMs,
+                                remainingMs = st.remainingMs + extraMs
+                            )
+                        }
+                    }
+                    is FocusRemoteAction.ToggleStrictBlocker -> {
+                        setStrictMode(!_uiState.value.strictModeEnabled)
+                    }
                 }
             }
         }
@@ -561,7 +575,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             sessionQuestionsSolved = _uiState.value.sessionQuestionsSolved,
             questionLapElapsedMs = _uiState.value.questionLapElapsedMs,
             sessionMistakeNotesCount = _uiState.value.sessionMistakeNotes.size,
-            floatingHudEnabled = _uiState.value.floatingHudEnabled
+            floatingHudEnabled = _uiState.value.floatingHudEnabled,
+            strictModeEnabled = _uiState.value.strictModeEnabled
         )
         FocusTimerService.sync(ctx, isActiveSession = true)
         FocusOverlayService.sync(ctx)

@@ -527,7 +527,13 @@ class NativeMainActivity : ComponentActivity() {
                                     onDuplicatePage = roomsViewModel::duplicateNotePage,
                                     onInsertPageAfter = roomsViewModel::insertNotePageAfter,
                                     onDeletePage = roomsViewModel::deleteNotePage,
-                                    onFlagLassoMistake = roomsViewModel::flagLassoSelectionAsMistake
+                                    onFlagLassoMistake = roomsViewModel::flagLassoSelectionAsMistake,
+                                    onOpenFolderInShelf = roomsViewModel::openFolderInShelf,
+                                    onOpenNotebookDeck = roomsViewModel::openNotebookDeck,
+                                    onNavigateBackInShelf = roomsViewModel::navigateBackInShelf,
+                                    onCreateCustomNotebook = roomsViewModel::createCustomNotebook,
+                                    onUpdateNotebookPreferences = roomsViewModel::updateNotebookPreferences,
+                                    onSetPinnedFormula = roomsViewModel::setPinnedFormula
                                 )
                                 }
                                 LockedInDestination.Ai -> {

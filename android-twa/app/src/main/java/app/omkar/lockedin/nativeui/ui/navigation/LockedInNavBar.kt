@@ -217,6 +217,14 @@ fun LockedInNavBar(
             ) {
                 destinations.forEachIndexed { index, destination ->
                     val selected = index == selectedIndex
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.12f else 0.94f,
+                        animationSpec = spring(
+                            dampingRatio = 0.65f,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "nav_tab_icon_scale_$index"
+                    )
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -228,7 +236,12 @@ fun LockedInNavBar(
                             imageVector = destination.icon,
                             contentDescription = destination.label,
                             tint = if (selected) palette.primaryBright else TextMuted,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
