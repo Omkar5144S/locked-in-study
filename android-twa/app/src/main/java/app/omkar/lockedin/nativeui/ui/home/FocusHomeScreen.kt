@@ -121,6 +121,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FocusHomeScreen(
     uiState: FocusUiState,

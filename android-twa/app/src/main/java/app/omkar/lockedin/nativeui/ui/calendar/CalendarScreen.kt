@@ -199,11 +199,10 @@ fun CalendarScreen(
             }
         }
 
-        val timelineBuckets = remember(uiState.selectedDateKey, uiState.selectedDaySummary) {
-            StudyHistoryStore.build24HourTimeline(context, uiState.selectedDateKey)
-        }
-
         item(contentType = "timeline_24h") {
+            val timelineBuckets = remember(uiState.selectedDateKey, uiState.selectedDaySummary) {
+                StudyHistoryStore.build24HourTimeline(context, uiState.selectedDateKey)
+            }
             Timeline24HourCard(
                 dateKey = uiState.selectedDateKey,
                 buckets = timelineBuckets

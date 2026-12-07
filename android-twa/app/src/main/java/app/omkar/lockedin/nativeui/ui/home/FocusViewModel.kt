@@ -485,7 +485,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val savedSubject = _uiState.value.lastCompletedSubjectTag
         skipPowerBreak()
         if (savedSubject.isNotBlank()) {
-            setSubjectTag(savedSubject)
+            updateSubjectTag(savedSubject)
         }
         startOrResume()
     }

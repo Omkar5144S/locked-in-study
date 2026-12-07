@@ -126,7 +126,7 @@ test('v1.6.6.5 PDF export parity for plot, cloze, mindmap_hub & mindmap_branch',
   assert.match(notesStorage, /s\.shape == "cloze"/);
   assert.match(notesStorage, /s\.shape == "mindmap_hub"/);
   assert.match(notesStorage, /s\.shape == "mindmap_branch"/);
-  assert.match(notesStorage, /FunctionExpressionEvaluator\.compile/);
+  assert.match(notesStorage, /MathExpressionEvaluator\.compile/);
 });
 
 test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', () => {

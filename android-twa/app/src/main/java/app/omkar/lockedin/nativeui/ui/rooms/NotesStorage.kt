@@ -14,7 +14,7 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import app.omkar.lockedin.nativeui.ui.math.FunctionExpressionEvaluator
+import app.omkar.lockedin.nativeui.ui.math.MathExpressionEvaluator
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
@@ -416,7 +416,7 @@ object NotesStorage {
                 canvas.drawLine(midX, top + 12f, midX, bottom - 12f, strokePaint)
 
                 val expr = s.text.ifBlank { "sin(x)" }
-                val compiled = FunctionExpressionEvaluator.compile(expr)
+                val compiled = MathExpressionEvaluator.compile(expr)
                 if (compiled != null && right - left > 20f && bottom - top > 20f) {
                     val plotPath = Path()
                     var started = false
