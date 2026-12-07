@@ -124,9 +124,9 @@ test('v1.6.5.6 web hotfix identity matches Android APK 200', () => {
   const gradle = read('android-twa/app/build.gradle');
 
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.5</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.5';/);
+  assert.match(html, /id="app-version-marker">v1\.6\.7\.6</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.6';/);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(gradle, /versionCode 208/);
-  assert.match(gradle, /versionName "1\.6\.7\.5"/);
+  assert.match(gradle, /versionCode 209/);
+  assert.match(gradle, /versionName "1\.6\.7\.6"/);
 });

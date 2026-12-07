@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.6.7.6 — Notebook Ink, 3D Companions & Focus Economy (2026-12-08)
+- **Notebook Ink & Room Tools (`RoomsScreen.kt`, `WhiteboardModel.kt`, `ImmersiveFloatingPenPill.kt`)**: Preserve incremental O(1) canvas baking, natural spline ink, 400 ms hold-to-snap shapes, stylus barrel-button Lasso, and add the immersive floating pen pill with a straightedge ruler.
+- **Distinct 3D Species (`ArlunaCanvasPet.kt`)**: Add species-specific animated companion forms and colors.
+- **Focus Timer & Coins (`FocusHomeScreen.kt`, `FocusViewModel.kt`, `EconomyAndPetStore.kt`)**: Scale long timers in landscape and keep coin balances reactive across the shared ledger.
+- **Version Alignment**: Bumped web and Android release identity to `1.6.7.6` / `versionCode 209`.
+
 ## v1.6.7.5 — Rooms Sync, Guest Leaderboard & Partial Focus Rewards (2026-12-07)
 - **Live 16-seat Study Rooms (`FirebaseRoomsRepository.kt`, `RoomsScreen.kt`)**: Added persistent 24/7 public halls across Main, JEE, NEET, Night Owls, Commerce, and Humanities with category filters and 16-seat room capacity.
 - **Account and Leaderboard Sync (`AccountMigrationManager.kt`, `LeaderboardRepository.kt`)**: Persist Firebase email-auth sessions, use stable guest device IDs for leaderboard entries, and name Drive backups `lockedin_backup.json`.

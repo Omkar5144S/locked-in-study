@@ -110,14 +110,14 @@ test('v1.6.5.6 version alignment across web, Android and CHANGELOG', () => {
   const changelog = read('CHANGELOG.md');
 
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(gradle, /versionCode 208/);
-  assert.match(gradle, /versionName "1\.6\.7\.5"/);
-  assert.match(html, /v1\.6\.7\.5/);
-  assert.match(appJs, /1\.6\.7\.5/);
-  assert.match(mainAct, /"1\.6\.7\.5"/);
-  assert.match(mainAct, /"versionCode\\":200/);
-  assert.match(updater, /"1\.6\.7\.5"/);
-  assert.match(changelog, /## v1\.6\.7\.5/);
+  assert.match(gradle, /versionCode 209/);
+  assert.match(gradle, /versionName "1\.6\.7\.6"/);
+  assert.match(html, /v1\.6\.7\.6/);
+  assert.match(appJs, /1\.6\.7\.6/);
+  assert.match(mainAct, /"1\.6\.7\.6"/);
+  assert.match(mainAct, /"versionCode\\":209/);
+  assert.match(updater, /"1\.6\.7\.6"/);
+  assert.match(changelog, /## v1\.6\.7\.6/);
 });
 
 test('Firebase room join auth and nonexistent-code safeguards are explicit', () => {
