@@ -1237,7 +1237,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         if (index !in deck.pages.indices) return
         val source = deck.pages[index]
         val cloned = source.copy(
-            id = java.util.UUID.randomUUID().toString(),
+            pageId = java.util.UUID.randomUUID().toString(),
             strokes = source.strokes.map { it.copy(id = java.util.UUID.randomUUID().toString()) },
             redoStack = emptyList()
         )

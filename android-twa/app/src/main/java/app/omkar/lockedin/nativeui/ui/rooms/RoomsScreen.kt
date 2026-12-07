@@ -5771,7 +5771,7 @@ internal fun ProNotebookStudio(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    gridItemsIndexed(deck.pages, key = { idx, p -> "${p.id}_$idx" }) { idx, page ->
+                    gridItemsIndexed(deck.pages, key = { idx, p -> "${p.pageId}_$idx" }) { idx, page ->
                         val isCurrent = idx == deck.safePageIndex
                         Column(
                             modifier = Modifier
