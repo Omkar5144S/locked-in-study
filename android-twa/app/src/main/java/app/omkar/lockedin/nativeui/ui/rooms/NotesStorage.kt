@@ -485,8 +485,11 @@ object NotesStorage {
     fun getPdfPageCount(context: Context, uri: Uri): Int {
         return runCatching {
             context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
+                val renderer = PdfRenderer(pfd)
+                try {
                     renderer.pageCount
+                } finally {
+                    renderer.close()
                 }
             } ?: 0
         }.getOrDefault(0)
@@ -505,10 +508,12 @@ object NotesStorage {
         return runCatching {
             val destFile = File(mediaDir(context), "dpp_${UUID.randomUUID()}.jpg")
             context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
+                val renderer = PdfRenderer(pfd)
+                try {
                     if (renderer.pageCount <= 0) return@runCatching null
                     val safeIdx = pageIndex.coerceIn(0, renderer.pageCount - 1)
-                    renderer.openPage(safeIdx).use { page ->
+                    val page = renderer.openPage(safeIdx)
+                    try {
                         val scale = maxDimensionPx.toFloat() / max(page.width, page.height).coerceAtLeast(1)
                         val targetW = (page.width * scale).toInt().coerceAtLeast(1)
                         val targetH = (page.height * scale).toInt().coerceAtLeast(1)
@@ -522,7 +527,11 @@ object NotesStorage {
                         } finally {
                             bmp.recycle()
                         }
+                    } finally {
+                        page.close()
                     }
+                } finally {
+                    renderer.close()
                 }
             }
             if (destFile.exists() && destFile.length() > 0L) destFile.absolutePath else null

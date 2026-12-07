@@ -972,12 +972,12 @@ private fun DualModeWhiteboardPanel(
                     val selectedStroke = strokes.firstOrNull { it.id == selectedStrokeId }?.let {
                         if (activeHandlePreview?.id == it.id) activeHandlePreview!! else it
                     }
-                    if (selectedStroke != null) {
-                        val bounds = WhiteboardModel.strokeBounds(selectedStroke)
-                        val left = bounds.minX * w
-                        val top = bounds.minY * h
-                        val bw = ((bounds.maxX - bounds.minX) * w).coerceAtLeast(12f)
-                        val bh = ((bounds.maxY - bounds.minY) * h).coerceAtLeast(12f)
+                    val bounds = selectedStroke?.let { WhiteboardModel.strokeBounds(it) }
+                    if (bounds != null) {
+                        val left = bounds.left * w
+                        val top = bounds.top * h
+                        val bw = ((bounds.right - bounds.left) * w).coerceAtLeast(12f)
+                        val bh = ((bounds.bottom - bounds.top) * h).coerceAtLeast(12f)
                         drawRect(
                             color = IndigoBright.copy(alpha = 0.7f),
                             topLeft = Offset(left, top),
