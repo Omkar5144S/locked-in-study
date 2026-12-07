@@ -30,6 +30,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.LeaderboardEntry
 import app.omkar.lockedin.nativeui.data.LeaderboardPeriod
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
@@ -200,7 +202,12 @@ fun LeaderboardSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     itemsIndexed(snapshot.entries, key = { _, item -> item.uid }) { index, item ->
-                        LeaderboardRow(rank = index + 1, entry = item)
+                        val ecoState by EconomyAndPetStore.state.collectAsState()
+                        LeaderboardRow(
+                            rank = index + 1,
+                            entry = item,
+                            showMaxTierBadge = item.isSelf && ecoState.hasMaxTierBadge
+                        )
                     }
                 }
             }
@@ -210,7 +217,7 @@ fun LeaderboardSheet(
 }
 
 @Composable
-private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry) {
+private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge: Boolean = false) {
     val rankLabel = when (rank) {
         1 -> "🥇"
         2 -> "🥈"
@@ -253,14 +260,33 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry) {
             )
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (entry.isSelf) "${entry.displayName} (You)" else entry.displayName,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = if (entry.isSelf) "${entry.displayName} (You)" else entry.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (showMaxTierBadge) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(AmberDim.copy(alpha = 0.45f))
+                            .border(1.dp, AmberStreak, RoundedCornerShape(50))
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "✦ Lv.30+",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AmberStreak,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "${entry.minutes}m • ${entry.subjectGoal}",

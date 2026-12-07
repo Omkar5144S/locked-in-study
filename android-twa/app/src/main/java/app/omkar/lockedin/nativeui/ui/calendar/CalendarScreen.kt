@@ -4,9 +4,14 @@ import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.net.Uri
 import android.provider.CalendarContract
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,12 +38,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +60,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -68,12 +79,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.omkar.lockedin.nativeui.data.DayStudySummary
@@ -84,6 +100,7 @@ import app.omkar.lockedin.nativeui.data.StudySessionRecord
 import app.omkar.lockedin.nativeui.data.TimelineBucket
 import app.omkar.lockedin.nativeui.data.TimelineBucketKind
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
@@ -138,6 +155,158 @@ fun CalendarScreen(
     }
     var selectedMistakeSubject by remember { mutableStateOf("All") }
     var mistakeRefreshTick by remember { mutableIntStateOf(0) }
+    var pendingMediaEntry by remember { mutableStateOf<FlaggedMistakeEntry?>(null) }
+    var pendingCameraTempFile by remember { mutableStateOf<File?>(null) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var previewPhotoPath by remember { mutableStateOf<String?>(null) }
+    var recordingEntryKey by remember { mutableStateOf<String?>(null) }
+    var activeRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var activeRecordingFile by remember { mutableStateOf<File?>(null) }
+    var playingEntryKey by remember { mutableStateOf<String?>(null) }
+    var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { activeRecorder?.stop() }
+            runCatching { activeRecorder?.release() }
+            runCatching { activePlayer?.stop() }
+            runCatching { activePlayer?.release() }
+        }
+    }
+
+    val galleryPhotoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val target = pendingMediaEntry
+        if (uri != null && target != null) {
+            val savedPath = StudyHistoryStore.saveCompressedMistakePhoto(context, uri)
+            if (savedPath != null) {
+                StudyHistoryStore.setMistakePhoto(context, target, savedPath)
+                mistakeRefreshTick++
+            } else {
+                Toast.makeText(context, "Could not compress photo", Toast.LENGTH_SHORT).show()
+            }
+        }
+        pendingMediaEntry = null
+    }
+
+    val cameraCaptureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val target = pendingMediaEntry
+        val camUri = pendingCameraUri
+        if (success && target != null && camUri != null) {
+            val savedPath = StudyHistoryStore.saveCompressedMistakePhoto(context, camUri)
+            if (savedPath != null) {
+                StudyHistoryStore.setMistakePhoto(context, target, savedPath)
+                mistakeRefreshTick++
+            }
+        }
+        pendingCameraTempFile?.delete()
+        pendingCameraTempFile = null
+        pendingCameraUri = null
+        pendingMediaEntry = null
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val (tempFile, uri) = StudyHistoryStore.createMistakeCameraTempUri(context)
+            pendingCameraTempFile = tempFile
+            pendingCameraUri = uri
+            cameraCaptureLauncher.launch(uri)
+        } else {
+            pendingMediaEntry = null
+            Toast.makeText(context, "Camera permission needed to capture mistake photo", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun startVoiceRecordingFor(entry: FlaggedMistakeEntry) {
+        runCatching { activeRecorder?.stop() }
+        runCatching { activeRecorder?.release() }
+        val outFile = StudyHistoryStore.createMistakeAudioFile(context)
+        try {
+            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            recorder.apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioSamplingRate(22050)
+                setAudioEncodingBitRate(64000)
+                setOutputFile(outFile.absolutePath)
+                prepare()
+                start()
+            }
+            activeRecorder = recorder
+            activeRecordingFile = outFile
+            recordingEntryKey = entry.key
+        } catch (_: Exception) {
+            outFile.delete()
+            activeRecorder = null
+            activeRecordingFile = null
+            recordingEntryKey = null
+            Toast.makeText(context, "Unable to start voice recording", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun stopVoiceRecordingFor(entry: FlaggedMistakeEntry) {
+        val file = activeRecordingFile
+        val ok = runCatching {
+            activeRecorder?.stop()
+            activeRecorder?.release()
+            true
+        }.getOrDefault(false)
+        activeRecorder = null
+        activeRecordingFile = null
+        recordingEntryKey = null
+        if (ok && file != null && file.exists() && file.length() > 0L) {
+            StudyHistoryStore.setMistakeAudio(context, entry, file.absolutePath)
+            mistakeRefreshTick++
+        } else {
+            file?.delete()
+        }
+    }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val target = pendingMediaEntry
+        pendingMediaEntry = null
+        if (granted && target != null) {
+            startVoiceRecordingFor(target)
+        } else if (!granted) {
+            Toast.makeText(context, "Microphone permission needed for voice notes", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun togglePlayVoiceNote(entry: FlaggedMistakeEntry) {
+        val path = entry.audioPath ?: return
+        if (playingEntryKey == entry.key) {
+            runCatching { activePlayer?.stop() }
+            runCatching { activePlayer?.release() }
+            activePlayer = null
+            playingEntryKey = null
+            return
+        }
+        runCatching { activePlayer?.stop() }
+        runCatching { activePlayer?.release() }
+        try {
+            val player = MediaPlayer().apply {
+                setDataSource(path)
+                setOnCompletionListener {
+                    runCatching { release() }
+                    activePlayer = null
+                    playingEntryKey = null
+                }
+                prepare()
+                start()
+            }
+            activePlayer = player
+            playingEntryKey = entry.key
+        } catch (_: Exception) {
+            activePlayer = null
+            playingEntryKey = null
+            Toast.makeText(context, "Unable to play voice note", Toast.LENGTH_SHORT).show()
+        }
+    }
     val latestUiState by rememberUpdatedState(uiState)
     val isHeatmapMode by remember {
         derivedStateOf { latestUiState.viewMode == CalendarViewMode.Heatmap12Weeks }
@@ -332,9 +501,73 @@ fun CalendarScreen(
                 },
                 onLaunchTenMinRevision = {
                     onLaunchTenMinRevision(if (selectedMistakeSubject == "All") null else selectedMistakeSubject)
-                }
+                },
+                recordingEntryKey = recordingEntryKey,
+                playingEntryKey = playingEntryKey,
+                onPickGalleryPhoto = { entry ->
+                    pendingMediaEntry = entry
+                    galleryPhotoLauncher.launch("image/*")
+                },
+                onCaptureCameraPhoto = { entry ->
+                    pendingMediaEntry = entry
+                    val hasCam = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                    if (hasCam) {
+                        val (tempFile, uri) = StudyHistoryStore.createMistakeCameraTempUri(context)
+                        pendingCameraTempFile = tempFile
+                        pendingCameraUri = uri
+                        cameraCaptureLauncher.launch(uri)
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                onViewPhoto = { path -> previewPhotoPath = path },
+                onToggleRecordVoice = { entry ->
+                    if (recordingEntryKey == entry.key) {
+                        stopVoiceRecordingFor(entry)
+                    } else {
+                        val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        if (hasMic) {
+                            startVoiceRecordingFor(entry)
+                        } else {
+                            pendingMediaEntry = entry
+                            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                },
+                onTogglePlayVoice = { entry -> togglePlayVoiceNote(entry) }
             )
         }
+    }
+
+    if (previewPhotoPath != null) {
+        val bmp = remember(previewPhotoPath) {
+            runCatching { BitmapFactory.decodeFile(previewPhotoPath)?.asImageBitmap() }.getOrNull()
+        }
+        AlertDialog(
+            onDismissRequest = { previewPhotoPath = null },
+            containerColor = SlateSurface,
+            title = { Text("Mistake Photo", color = TextPrimary) },
+            text = {
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = "Mistake photo preview",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(320.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Text("Photo file unavailable.", color = TextSecondary)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { previewPhotoPath = null }) {
+                    Text("Close", color = IndigoBright)
+                }
+            }
+        )
     }
 
     if (showQuickLogDialog) {
@@ -958,7 +1191,14 @@ private fun MistakeLogCard(
     selectedSubject: String,
     onSelectSubject: (String) -> Unit,
     onToggleResolve: (FlaggedMistakeEntry) -> Unit,
-    onLaunchTenMinRevision: () -> Unit = {}
+    onLaunchTenMinRevision: () -> Unit = {},
+    recordingEntryKey: String? = null,
+    playingEntryKey: String? = null,
+    onPickGalleryPhoto: (FlaggedMistakeEntry) -> Unit = {},
+    onCaptureCameraPhoto: (FlaggedMistakeEntry) -> Unit = {},
+    onViewPhoto: (String) -> Unit = {},
+    onToggleRecordVoice: (FlaggedMistakeEntry) -> Unit = {},
+    onTogglePlayVoice: (FlaggedMistakeEntry) -> Unit = {}
 ) {
     val subjects = remember { listOf("All", "Physics", "Chemistry", "Maths") }
     var showAllMistakes by remember(selectedSubject) { mutableStateOf(false) }
@@ -1102,7 +1342,14 @@ private fun MistakeLogCard(
                     key(entry.key) {
                         MistakeNoteRow(
                             entry = entry,
-                            onToggleResolve = { onToggleResolve(entry) }
+                            isRecording = recordingEntryKey == entry.key,
+                            isPlaying = playingEntryKey == entry.key,
+                            onToggleResolve = { onToggleResolve(entry) },
+                            onPickGalleryPhoto = { onPickGalleryPhoto(entry) },
+                            onCaptureCameraPhoto = { onCaptureCameraPhoto(entry) },
+                            onViewPhoto = { entry.photoPath?.let(onViewPhoto) },
+                            onToggleRecordVoice = { onToggleRecordVoice(entry) },
+                            onTogglePlayVoice = { onTogglePlayVoice(entry) }
                         )
                     }
                 }
@@ -1130,7 +1377,14 @@ private fun MistakeLogCard(
 @Composable
 private fun MistakeNoteRow(
     entry: FlaggedMistakeEntry,
-    onToggleResolve: () -> Unit
+    isRecording: Boolean = false,
+    isPlaying: Boolean = false,
+    onToggleResolve: () -> Unit,
+    onPickGalleryPhoto: () -> Unit = {},
+    onCaptureCameraPhoto: () -> Unit = {},
+    onViewPhoto: () -> Unit = {},
+    onToggleRecordVoice: () -> Unit = {},
+    onTogglePlayVoice: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -1140,17 +1394,17 @@ private fun MistakeNoteRow(
             .clickable(onClick = onToggleResolve)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Top
     ) {
         Icon(
             imageVector = if (entry.isResolved) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
             contentDescription = if (entry.isResolved) "Resolved" else "Mark resolved",
             tint = if (entry.isResolved) EmeraldFocus else TextMuted,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.padding(top = 2.dp).size(18.dp)
         )
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1195,6 +1449,107 @@ private fun MistakeNoteRow(
                 ),
                 color = if (entry.isResolved) TextMuted else AmberStreak
             )
+            // Mistake Media Row: Compressed Photo Thumbnail + Camera/Gallery + .m4a Voice Note
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val thumbBmp: ImageBitmap? = remember(entry.photoPath) {
+                    entry.photoPath?.let { path ->
+                        runCatching {
+                            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                            BitmapFactory.decodeFile(path, opts)?.asImageBitmap()
+                        }.getOrNull()
+                    }
+                }
+                if (thumbBmp != null) {
+                    Image(
+                        bitmap = thumbBmp,
+                        contentDescription = "Attached mistake photo",
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                            .clickable(onClick = onViewPhoto),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(SlateSurface)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(8.dp))
+                        .clickable(onClick = onCaptureCameraPhoto)
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Icon(Icons.Rounded.CameraAlt, contentDescription = "Camera", tint = IndigoBright, modifier = Modifier.size(13.dp))
+                        Text("Cam", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(SlateSurface)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(8.dp))
+                        .clickable(onClick = onPickGalleryPhoto)
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Gallery", tint = IndigoBright, modifier = Modifier.size(13.dp))
+                        Text("Photo", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isRecording) CrimsonAlert.copy(alpha = 0.2f) else SlateSurface)
+                        .border(1.dp, if (isRecording) CrimsonAlert else SlateBorder, RoundedCornerShape(8.dp))
+                        .clickable(onClick = onToggleRecordVoice)
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Icon(
+                            imageVector = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                            contentDescription = if (isRecording) "Stop recording" else "Record voice note",
+                            tint = if (isRecording) CrimsonAlert else EmeraldFocus,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = if (isRecording) "Stop" else "Voice",
+                            fontSize = 10.sp,
+                            color = if (isRecording) CrimsonAlert else TextSecondary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                if (entry.audioPath != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isPlaying) EmeraldFocus.copy(alpha = 0.2f) else IndigoDim.copy(alpha = 0.55f))
+                            .border(1.dp, if (isPlaying) EmeraldFocus else IndigoPrimary.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            .clickable(onClick = onTogglePlayVoice)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isPlaying) "Stop playback" else "Play voice note",
+                                tint = if (isPlaying) EmeraldFocus else IndigoBright,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (isPlaying) "Playing" else "Play .m4a",
+                                fontSize = 10.sp,
+                                color = if (isPlaying) EmeraldFocus else IndigoBright,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

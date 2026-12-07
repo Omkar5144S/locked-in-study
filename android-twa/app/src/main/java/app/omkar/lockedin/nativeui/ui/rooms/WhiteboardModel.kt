@@ -4,7 +4,7 @@ import java.util.UUID
 import kotlin.math.hypot
 
 data class NormalizedPoint(val x: Float, val y: Float) {
-    init { require(x in 0f..1f && y in 0f..1f) }
+    init { require(x.isFinite() && y.isFinite()) }
 }
 
 data class SharedStroke(
@@ -464,17 +464,21 @@ object WhiteboardModel {
         canvasHeight: Float,
         zoomScale: Float = 1f,
         panOffsetX: Float = 0f,
-        panOffsetY: Float = 0f
+        panOffsetY: Float = 0f,
+        unrestricted: Boolean = false
     ): NormalizedPoint {
         val safeW = canvasWidth.coerceAtLeast(1f)
         val safeH = canvasHeight.coerceAtLeast(1f)
-        val safeZoom = zoomScale.coerceIn(0.5f, 4.0f)
+        val safeZoom = zoomScale.coerceIn(0.25f, 5.0f)
         val cx = (screenX - safeW * 0.5f - panOffsetX) / safeZoom + safeW * 0.5f
         val cy = (screenY - safeH * 0.5f - panOffsetY) / safeZoom + safeH * 0.5f
-        return NormalizedPoint(
-            x = (cx / safeW).coerceIn(0f, 1f),
-            y = (cy / safeH).coerceIn(0f, 1f)
-        )
+        val nx = cx / safeW
+        val ny = cy / safeH
+        return if (unrestricted) {
+            NormalizedPoint(x = nx.coerceIn(-50f, 50f), y = ny.coerceIn(-50f, 50f))
+        } else {
+            NormalizedPoint(x = nx.coerceIn(0f, 1f), y = ny.coerceIn(0f, 1f))
+        }
     }
 
     fun exportFileName(mode: WhiteboardMode, nowMs: Long = System.currentTimeMillis()): String {
@@ -572,18 +576,19 @@ object WhiteboardModel {
         stroke: SharedStroke,
         handle: SelectionHandle,
         deltaX: Float,
-        deltaY: Float
+        deltaY: Float,
+        unrestricted: Boolean = false
     ): SharedStroke {
         val bounds = strokeBounds(stroke) ?: return stroke
         if (handle == SelectionHandle.CENTER) {
-            val clampedDx = deltaX.coerceIn(-bounds.left, 1f - bounds.right)
-            val clampedDy = deltaY.coerceIn(-bounds.top, 1f - bounds.bottom)
+            val clampedDx = if (unrestricted) deltaX else deltaX.coerceIn(-bounds.left, 1f - bounds.right)
+            val clampedDy = if (unrestricted) deltaY else deltaY.coerceIn(-bounds.top, 1f - bounds.bottom)
             return stroke.copy(
                 points = stroke.points.map { p ->
-                    NormalizedPoint(
-                        (p.x + clampedDx).coerceIn(0f, 1f),
-                        (p.y + clampedDy).coerceIn(0f, 1f)
-                    )
+                    val nx = p.x + clampedDx
+                    val ny = p.y + clampedDy
+                    if (unrestricted) NormalizedPoint(nx, ny)
+                    else NormalizedPoint(nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
                 }
             )
         }
@@ -1316,19 +1321,20 @@ object WhiteboardModel {
         groupBounds: NormalizedBounds,
         handle: SelectionHandle,
         deltaX: Float,
-        deltaY: Float
+        deltaY: Float,
+        unrestricted: Boolean = false
     ): List<SharedStroke> {
         if (strokes.isEmpty()) return strokes
         if (handle == SelectionHandle.CENTER) {
-            val clampedDx = deltaX.coerceIn(-groupBounds.left, 1f - groupBounds.right)
-            val clampedDy = deltaY.coerceIn(-groupBounds.top, 1f - groupBounds.bottom)
+            val clampedDx = if (unrestricted) deltaX else deltaX.coerceIn(-groupBounds.left, 1f - groupBounds.right)
+            val clampedDy = if (unrestricted) deltaY else deltaY.coerceIn(-groupBounds.top, 1f - groupBounds.bottom)
             return strokes.map { s ->
                 s.copy(
                     points = s.points.map { p ->
-                        NormalizedPoint(
-                            (p.x + clampedDx).coerceIn(0f, 1f),
-                            (p.y + clampedDy).coerceIn(0f, 1f)
-                        )
+                        val nx = p.x + clampedDx
+                        val ny = p.y + clampedDy
+                        if (unrestricted) NormalizedPoint(nx, ny)
+                        else NormalizedPoint(nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
                     }
                 )
             }
@@ -1403,8 +1409,8 @@ object WhiteboardModel {
         }
         // Single-point items (text, photo, mindmap nodes) occupy extra normalized area
         if (stroke.shape in setOf("text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch")) {
-            maxX = (maxX + 0.55f).coerceAtMost(1.5f)
-            maxY = (maxY + 0.45f).coerceAtMost(1.5f)
+            maxX += 0.55f
+            maxY += 0.45f
         }
         return StrokeBounds(minX, minY, maxX, maxY)
     }
@@ -1423,5 +1429,77 @@ object WhiteboardModel {
             bounds.minX <= (viewportRight + margin) &&
             bounds.maxY >= (viewportTop - margin) &&
             bounds.minY <= (viewportBottom + margin)
+    }
+
+    /**
+     * Computes (zoomScale, panOffsetX, panOffsetY) to fit all strokes inside the viewport
+     * with padding, or returns (1f, 0f, 0f) when empty.
+     */
+    fun fitViewToStrokes(
+        strokes: List<SharedStroke>,
+        canvasWidth: Float,
+        canvasHeight: Float,
+        minZoom: Float = 0.25f,
+        maxZoom: Float = 5.0f
+    ): Triple<Float, Float, Float> {
+        if (strokes.isEmpty() || canvasWidth <= 1f || canvasHeight <= 1f) {
+            return Triple(1f, 0f, 0f)
+        }
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        for (stroke in strokes) {
+            val b = computeStrokeBounds(stroke) ?: continue
+            if (b.minX < minX) minX = b.minX
+            if (b.minY < minY) minY = b.minY
+            if (b.maxX > maxX) maxX = b.maxX
+            if (b.maxY > maxY) maxY = b.maxY
+        }
+        if (!minX.isFinite() || !minY.isFinite() || !maxX.isFinite() || !maxY.isFinite()) {
+            return Triple(1f, 0f, 0f)
+        }
+        val spanW = (maxX - minX).coerceAtLeast(0.15f)
+        val spanH = (maxY - minY).coerceAtLeast(0.15f)
+        val fitZoom = (0.86f / maxOf(spanW, spanH)).coerceIn(minZoom, maxZoom)
+        val centerX = (minX + maxX) * 0.5f
+        val centerY = (minY + maxY) * 0.5f
+        val panX = (0.5f - centerX) * canvasWidth * fitZoom
+        val panY = (0.5f - centerY) * canvasHeight * fitZoom
+        return Triple(fitZoom, panX, panY)
+    }
+
+    val darkPaperInkPalette: List<Long> = listOf(
+        0xFFFFFFFFL, // Crisp White
+        0xFF00F5D4L, // Electric Cyan
+        0xFFFACC15L, // Solar Yellow
+        0xFF60A5FAL, // Sky Blue
+        0xFFFB7185L, // Coral Rose
+        0xFF34D399L  // Mint Emerald
+    )
+
+    val lightPaperInkPalette: List<Long> = listOf(
+        0xFF111827L, // Obsidian Ink
+        0xFF1D4ED8L, // Cobalt Blue
+        0xFFDC2626L, // Crimson Red
+        0xFF047857L, // Forest Green
+        0xFF7C3AEDL, // Royal Violet
+        0xFFD97706L  // Amber Ochre
+    )
+
+    fun calibrateInkColorForPaper(colorArgb: Long, isLightPaper: Boolean): Long {
+        return if (isLightPaper) {
+            if (colorArgb == 0xFFFFFFFFL || colorArgb == 0xFFF8FAFCL || colorArgb == 0xFF00F5D4L || colorArgb == 0xFFFACC15L) {
+                0xFF111827L
+            } else {
+                colorArgb
+            }
+        } else {
+            if (colorArgb == 0xFF111827L || colorArgb == 0xFF0F172AL) {
+                0xFFFFFFFFL
+            } else {
+                colorArgb
+            }
+        }
     }
 }

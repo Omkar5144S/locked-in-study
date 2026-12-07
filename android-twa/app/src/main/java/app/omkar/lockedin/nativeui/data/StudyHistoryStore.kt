@@ -2,8 +2,14 @@ package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -93,11 +99,18 @@ data class FlaggedMistakeEntry(
     val note: String,
     val timestampMs: Long = 0L,
     val isResolved: Boolean = false,
-    val errorClass: MistakeErrorClass = MistakeErrorClass.CONCEPT
+    val errorClass: MistakeErrorClass = MistakeErrorClass.CONCEPT,
+    val photoPath: String? = null,
+    val audioPath: String? = null
 ) {
     val key: String
         get() = StudyHistoryStore.mistakeEntryKey(dateKey, timestampMs, note)
 }
+
+data class MistakeMediaAttachment(
+    val photoPath: String? = null,
+    val audioPath: String? = null
+)
 
 data class MistakeLogSummary(
     val mistakes: List<FlaggedMistakeEntry>,
@@ -129,6 +142,7 @@ object StudyHistoryStore {
     private const val KEY_BREAK_SESSIONS_JSON = "power_break_sessions_json"
     private const val KEY_LECTURE_CHECKPOINTS_JSON = "lecture_checkpoints_json"
     private const val KEY_RESOLVED_MISTAKES = "resolved_mistakes_v1"
+    private const val KEY_MISTAKE_MEDIA_JSON = "mistake_media_v1"
 
     const val TIMELINE_BUCKET_COUNT = 144
     const val TIMELINE_BUCKET_MINUTES = 10
@@ -179,6 +193,116 @@ object StudyHistoryStore {
         }
         prefs(ctx).edit().putStringSet(KEY_RESOLVED_MISTAKES, current).apply()
         return nowResolved
+    }
+
+    fun getMistakeMediaMap(ctx: Context): Map<String, MistakeMediaAttachment> {
+        val raw = prefs(ctx).getString(KEY_MISTAKE_MEDIA_JSON, null) ?: return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val map = mutableMapOf<String, MistakeMediaAttachment>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val item = obj.optJSONObject(k) ?: continue
+                val photo = item.optString("photo", "").takeIf { it.isNotBlank() && File(it).exists() }
+                val audio = item.optString("audio", "").takeIf { it.isNotBlank() && File(it).exists() }
+                if (photo != null || audio != null) {
+                    map[k] = MistakeMediaAttachment(photoPath = photo, audioPath = audio)
+                }
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun updateMistakeMedia(
+        ctx: Context,
+        entryKey: String,
+        transform: (MistakeMediaAttachment) -> MistakeMediaAttachment
+    ) {
+        val root = try {
+            JSONObject(prefs(ctx).getString(KEY_MISTAKE_MEDIA_JSON, null) ?: "{}")
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        val existingObj = root.optJSONObject(entryKey)
+        val existing = MistakeMediaAttachment(
+            photoPath = existingObj?.optString("photo", "")?.takeIf { it.isNotBlank() },
+            audioPath = existingObj?.optString("audio", "")?.takeIf { it.isNotBlank() }
+        )
+        val updated = transform(existing)
+        if (updated.photoPath == null && updated.audioPath == null) {
+            root.remove(entryKey)
+        } else {
+            val nextObj = JSONObject()
+            updated.photoPath?.let { nextObj.put("photo", it) }
+            updated.audioPath?.let { nextObj.put("audio", it) }
+            root.put(entryKey, nextObj)
+        }
+        prefs(ctx).edit().putString(KEY_MISTAKE_MEDIA_JSON, root.toString()).apply()
+    }
+
+    fun setMistakePhoto(ctx: Context, entry: FlaggedMistakeEntry, photoPath: String?) {
+        updateMistakeMedia(ctx, entry.key) { it.copy(photoPath = photoPath) }
+    }
+
+    fun setMistakeAudio(ctx: Context, entry: FlaggedMistakeEntry, audioPath: String?) {
+        updateMistakeMedia(ctx, entry.key) { it.copy(audioPath = audioPath) }
+    }
+
+    private fun mistakeMediaDir(ctx: Context): File =
+        File(ctx.filesDir, "mistake_media").apply { if (!exists()) mkdirs() }
+
+    fun createMistakeCameraTempUri(ctx: Context): Pair<File, Uri> {
+        val tempFile = File(ctx.cacheDir, "mistake_cam_${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", tempFile)
+        return tempFile to uri
+    }
+
+    fun createMistakeAudioFile(ctx: Context): File =
+        File(mistakeMediaDir(ctx), "mistake_voice_${System.currentTimeMillis()}.m4a")
+
+    fun saveCompressedMistakePhoto(ctx: Context, sourceUri: Uri): String? {
+        return try {
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(sourceUri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, boundsOpts)
+            }
+            val srcW = boundsOpts.outWidth
+            val srcH = boundsOpts.outHeight
+            if (srcW <= 0 || srcH <= 0) return null
+            var sampleSize = 1
+            val maxEdge = 1280
+            while ((srcW / sampleSize) > maxEdge * 2 || (srcH / sampleSize) > maxEdge * 2) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = ctx.contentResolver.openInputStream(sourceUri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, decodeOpts)
+            } ?: return null
+
+            val longest = maxOf(decoded.width, decoded.height)
+            val finalBmp = if (longest > maxEdge) {
+                val scale = maxEdge.toFloat() / longest.toFloat()
+                val targetW = (decoded.width * scale).toInt().coerceAtLeast(1)
+                val targetH = (decoded.height * scale).toInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(decoded, targetW, targetH, true).also {
+                    if (it != decoded) decoded.recycle()
+                }
+            } else {
+                decoded
+            }
+
+            val outFile = File(mistakeMediaDir(ctx), "mistake_img_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(outFile).use { fos ->
+                finalBmp.compress(Bitmap.CompressFormat.JPEG, 80, fos)
+            }
+            finalBmp.recycle()
+            outFile.absolutePath
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun prefs(ctx: Context): SharedPreferences =
@@ -323,18 +447,22 @@ object StudyHistoryStore {
                 .sumOf { it.minutes } * 60
             val avgSecondsPerQuestion = if (totalQuestions > 0) questionSessionSeconds / totalQuestions else null
             val resolvedKeys = getResolvedMistakeKeys(ctx)
+            val mediaMap = getMistakeMediaMap(ctx)
             val mistakes = filtered
                 .flatMap { session ->
                     session.mistakeNotes.map { note ->
                         val k = mistakeEntryKey(session.dateKey, session.timestampMs, note)
                         val (parsedClass, _) = parseMistakeErrorClass(note)
+                        val media = mediaMap[k]
                         FlaggedMistakeEntry(
                             dateKey = session.dateKey,
                             subject = session.subject,
                             note = note,
                             timestampMs = session.timestampMs,
                             isResolved = k in resolvedKeys,
-                            errorClass = parsedClass
+                            errorClass = parsedClass,
+                            photoPath = media?.photoPath,
+                            audioPath = media?.audioPath
                         )
                     }
                 }

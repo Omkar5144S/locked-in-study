@@ -3,6 +3,10 @@ package app.omkar.lockedin.nativeui
 import app.omkar.lockedin.nativeui.data.LeaderboardEntry
 import app.omkar.lockedin.nativeui.data.LeaderboardLogic
 import app.omkar.lockedin.nativeui.data.StudyAppAllowlistLogic
+import app.omkar.lockedin.nativeui.data.EconomyState
+import app.omkar.lockedin.nativeui.data.FlaggedMistakeEntry
+import app.omkar.lockedin.nativeui.data.PetEvolutionTier
+import app.omkar.lockedin.nativeui.data.StudyPetId
 import app.omkar.lockedin.nativeui.ui.home.PhoneDownDetectorLogic
 import app.omkar.lockedin.nativeui.ui.rooms.DualWhiteboardState
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
@@ -195,5 +199,66 @@ class SprintFeaturesLogicTest {
         // Active state survives brief speaker micro-vibration
         assertTrue(tracker.onSample(speakerVibration, 12_000L))
         assertTrue(tracker.onSample(angledStand, 12_500L))
+    }
+
+    @Test
+    fun infiniteCanvasAllowsUnrestrictedPanFitViewAndCalibratedInk() {
+        val farPoint = WhiteboardModel.mapScreenToNormalizedCanvas(
+            screenX = 2400f,
+            screenY = 1800f,
+            canvasWidth = 1000f,
+            canvasHeight = 1000f,
+            zoomScale = 0.25f,
+            panOffsetX = -500f,
+            panOffsetY = -400f,
+            unrestricted = true
+        )
+        assertTrue("Expected x > 1f on unrestricted infinite board, got ${farPoint.x}", farPoint.x > 1f)
+        assertTrue("Expected y > 1f on unrestricted infinite board, got ${farPoint.y}", farPoint.y > 1f)
+
+        val strokes = listOf(
+            SharedStroke(
+                id = "s1",
+                colorArgb = 0xFFFFFFFFL,
+                thickness = 4f,
+                points = listOf(NormalizedPoint(-1.0f, -0.5f), NormalizedPoint(2.0f, 1.5f))
+            )
+        )
+        val (fitZoom, _, _) = WhiteboardModel.fitViewToStrokes(strokes, 1000f, 1000f, 0.25f, 5.0f)
+        assertTrue(fitZoom in 0.25f..5.0f)
+        assertEquals(0xFF111827L, WhiteboardModel.calibrateInkColorForPaper(0xFFFFFFFFL, isLightPaper = true))
+        assertEquals(0xFFFFFFFFL, WhiteboardModel.calibrateInkColorForPaper(0xFF111827L, isLightPaper = false))
+    }
+
+    @Test
+    fun companionEvolutionTiersAndCustomNameResolveCorrectly() {
+        assertEquals(PetEvolutionTier.SPARK, PetEvolutionTier.forLevel(1))
+        assertEquals(PetEvolutionTier.FLAME, PetEvolutionTier.forLevel(5))
+        assertEquals(PetEvolutionTier.NOVA, PetEvolutionTier.forLevel(15))
+        assertEquals(PetEvolutionTier.CELESTIAL, PetEvolutionTier.forLevel(30))
+
+        val custom = EconomyState(activePet = StudyPetId.EMBER_FOX, petXp = 2900, petCustomName = "  Ignis  ")
+        assertEquals(30, custom.petLevel)
+        assertEquals("Ignis", custom.effectivePetName)
+        assertTrue(custom.hasMaxTierBadge)
+
+        val fallback = EconomyState(activePet = StudyPetId.ZEN_OWL, petXp = 400, petCustomName = "")
+        assertEquals(5, fallback.petLevel)
+        assertEquals("Zen Owl", fallback.effectivePetName)
+        assertFalse(fallback.hasMaxTierBadge)
+    }
+
+    @Test
+    fun mistakeEntrySupportsPhotoAndVoiceAttachments() {
+        val entry = FlaggedMistakeEntry(
+            dateKey = "2026-12-07",
+            subject = "Physics",
+            note = "[Concept] Rotational inertia axis shift",
+            timestampMs = 123456L,
+            photoPath = "/data/user/0/app.omkar.lockedin/files/mistake_media/mistake_img_1.jpg",
+            audioPath = "/data/user/0/app.omkar.lockedin/files/mistake_media/mistake_voice_1.m4a"
+        )
+        assertEquals("/data/user/0/app.omkar.lockedin/files/mistake_media/mistake_img_1.jpg", entry.photoPath)
+        assertEquals("/data/user/0/app.omkar.lockedin/files/mistake_media/mistake_voice_1.m4a", entry.audioPath)
     }
 }

@@ -55,6 +55,26 @@ enum class PetMood(val label: String) {
     SLEEPING("Resting")
 }
 
+enum class PetEvolutionTier(
+    val minLevel: Int,
+    val title: String,
+    val badgeLabel: String
+) {
+    SPARK(1, "Spark", "Tier I"),
+    FLAME(5, "Adept", "Tier II"),
+    NOVA(15, "Ascended", "Tier III"),
+    CELESTIAL(30, "Celestial", "MAX • Lv.30+");
+
+    companion object {
+        fun forLevel(level: Int): PetEvolutionTier = when {
+            level >= 30 -> CELESTIAL
+            level >= 15 -> NOVA
+            level >= 5 -> FLAME
+            else -> SPARK
+        }
+    }
+}
+
 data class EconomyState(
     val coins: Int = 50,
     val totalXp: Int = 0,
@@ -75,13 +95,23 @@ data class EconomyState(
     val activePet: StudyPetId = StudyPetId.EMBER_FOX,
     val petXp: Int = 0,
     val petMood: PetMood = PetMood.IDLE,
-    val lastFedMs: Long = 0L
+    val lastFedMs: Long = 0L,
+    val petCustomName: String = ""
 ) {
     val petLevel: Int
         get() = (1 + petXp / 100).coerceAtLeast(1)
 
     val petLevelProgress: Float
         get() = (petXp % 100) / 100f
+
+    val effectivePetName: String
+        get() = petCustomName.trim().ifEmpty { activePet.displayName }
+
+    val petEvolutionTier: PetEvolutionTier
+        get() = PetEvolutionTier.forLevel(petLevel)
+
+    val hasMaxTierBadge: Boolean
+        get() = petLevel >= PetEvolutionTier.CELESTIAL.minLevel
 }
 
 object EconomyAndPetStore {
@@ -96,6 +126,7 @@ object EconomyAndPetStore {
     private const val KEY_ACTIVE_PET = "active_pet"
     private const val KEY_PET_XP = "pet_xp"
     private const val KEY_LAST_FED_MS = "last_fed_ms"
+    private const val KEY_PET_CUSTOM_NAME = "pet_custom_name"
 
     const val STREAK_FREEZE_PRICE = 100
     const val PET_TREAT_PRICE = 15
@@ -168,7 +199,8 @@ object EconomyAndPetStore {
             activePet = activePet,
             petXp = p.getInt(KEY_PET_XP, 0).coerceAtLeast(0),
             petMood = _state.value.petMood,
-            lastFedMs = p.getLong(KEY_LAST_FED_MS, 0L)
+            lastFedMs = p.getLong(KEY_LAST_FED_MS, 0L),
+            petCustomName = p.getString(KEY_PET_CUSTOM_NAME, "") ?: ""
         )
     }
 
@@ -184,6 +216,7 @@ object EconomyAndPetStore {
             .putString(KEY_ACTIVE_PET, next.activePet.id)
             .putInt(KEY_PET_XP, next.petXp)
             .putLong(KEY_LAST_FED_MS, next.lastFedMs)
+            .putString(KEY_PET_CUSTOM_NAME, next.petCustomName.trim().take(24))
             .apply()
     }
 
@@ -299,6 +332,15 @@ object EconomyAndPetStore {
         return true to "Streak Freeze equipped! (${next.streakFreezes} active)"
     }
 
+    fun renamePet(context: Context, newName: String): Pair<Boolean, String> {
+        init(context)
+        val clean = newName.trim().replace(Regex("\\s+"), " ").take(24)
+        val cur = _state.value
+        persist(context, cur.copy(petCustomName = clean))
+        val display = clean.ifEmpty { cur.activePet.displayName }
+        return true to "Companion renamed to $display!"
+    }
+
     fun exportBackupJson(context: Context): String {
         init(context)
         val cur = _state.value
@@ -314,6 +356,7 @@ object EconomyAndPetStore {
             put("activePet", cur.activePet.id)
             put("unlockedPets", JSONArray(cur.unlockedPets.map { it.id }))
             put("petXp", cur.petXp)
+            put("petCustomName", cur.petCustomName)
             put("studentName", studyPrefs.getString("student_name", "Scholar") ?: "Scholar")
             put("studentInitials", studyPrefs.getString("student_initials", "OM") ?: "OM")
             put("studentTarget", studyPrefs.getString("student_target", "Class 11 • JEE 2028") ?: "Class 11 • JEE 2028")
@@ -360,7 +403,8 @@ object EconomyAndPetStore {
                 activePet = StudyPetId.fromId(obj.optString("activePet")).let {
                     if (it in pets) it else StudyPetId.EMBER_FOX
                 },
-                petXp = obj.optInt("petXp", _state.value.petXp).coerceAtLeast(0)
+                petXp = obj.optInt("petXp", _state.value.petXp).coerceAtLeast(0),
+                petCustomName = obj.optString("petCustomName", _state.value.petCustomName).trim().take(24)
             )
             persist(context, next)
 

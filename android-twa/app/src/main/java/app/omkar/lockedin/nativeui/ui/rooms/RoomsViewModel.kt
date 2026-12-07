@@ -807,7 +807,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setWhiteboardZoomPan(zoomScale: Float, panOffsetX: Float, panOffsetY: Float) {
         val isInfinite = _uiState.value.activeDeck?.isInfiniteCanvas == true
-        val minZ = if (isInfinite) 0.15f else 0.5f
+        val minZ = if (isInfinite) 0.25f else 0.5f
         val maxZ = if (isInfinite) 5.0f else 4.0f
         _whiteboardState.update { state ->
             state.copy(

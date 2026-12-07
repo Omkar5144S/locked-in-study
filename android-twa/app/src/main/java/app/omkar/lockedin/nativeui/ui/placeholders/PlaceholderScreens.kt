@@ -253,9 +253,12 @@ fun NativeSettingsSheet(
             // 2. Appearance & Companion
             SettingsSectionCard(
                 title = "Appearance & Companion",
-                subtitle = "${economyState.activeTheme.displayName} • ${economyState.activePet.displayName}",
+                subtitle = "${economyState.activeTheme.displayName} • ${economyState.effectivePetName}",
                 icon = Icons.Rounded.Palette
             ) {
+                var petNameInput by remember(economyState.petCustomName, economyState.activePet) {
+                    mutableStateOf(economyState.petCustomName)
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -263,11 +266,39 @@ fun NativeSettingsSheet(
                     StudyPetPreview(
                         petId = economyState.activePet,
                         petMood = economyState.petMood,
-                        modifier = Modifier.size(48.dp)
+                        petLevel = economyState.petLevel,
+                        modifier = Modifier.size(52.dp)
                     )
-                    Column {
-                        Text(economyState.activePet.displayName, fontWeight = FontWeight.SemiBold)
-                        Text("Lv.${economyState.petLevel} • ${economyState.petMood.label}", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(economyState.effectivePetName, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Lv.${economyState.petLevel} • ${economyState.petEvolutionTier.title} (${economyState.petEvolutionTier.badgeLabel}) • ${economyState.petMood.label}",
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = petNameInput,
+                        onValueChange = { if (it.length <= 24) petNameInput = it },
+                        label = { Text("Companion Name") },
+                        placeholder = { Text(economyState.activePet.displayName) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val (_, msg) = EconomyAndPetStore.renamePet(context, petNameInput)
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Save", maxLines = 1)
                     }
                 }
                 Text("Unlocked Themes", style = MaterialTheme.typography.labelSmall, color = TextSecondary)

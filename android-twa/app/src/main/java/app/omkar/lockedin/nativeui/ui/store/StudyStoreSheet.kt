@@ -166,16 +166,17 @@ fun StudyStoreSheet(
                         StudyPetPreview(
                             petId = economyState.activePet,
                             petMood = economyState.petMood,
+                            petLevel = economyState.petLevel,
                             modifier = Modifier.size(44.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "${economyState.activePet.displayName} (Lv.${economyState.petLevel})",
+                                text = "${economyState.effectivePetName} (Lv.${economyState.petLevel})",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Text("Active study companion", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            Text("${economyState.petEvolutionTier.title} • ${economyState.petEvolutionTier.badgeLabel}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         }
                     }
                     Text(
