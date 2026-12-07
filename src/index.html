@@ -78,7 +78,7 @@
   <main id="product-landing" class="landing-page">
     <header class="site-header wrap">
       <a class="wordmark" href="#top" aria-label="LOCKED-IN home"><span class="brand-mark" aria-hidden="true">L</span> LOCKED-IN</a>
-      <nav aria-label="Main navigation"><a href="#features">Features</a><a href="#compare">Compare</a><a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener">Source</a></nav>
+      <nav aria-label="Main navigation"><a href="#preview">Preview</a><a href="#features">Features</a><a href="#compare">Compare</a><a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener">Source</a></nav>
       <a class="header-download" href="https://github.com/Omkar5144S/locked-in-study/releases/latest">Get the APK <span aria-hidden="true">↗</span></a>
     </header>
 
@@ -101,6 +101,80 @@
 
     <section class="proof-strip"><div class="wrap proof-inner"><span>BUILT FOR THE LONG GAME</span><b>JEE Main + Advanced</b><i></i><b>NEET UG</b><i></i><b>Offline by default</b><i></i><b><strong>$0</strong> server bloat</b></div></section>
 
+    <section class="preview-section wrap" id="preview">
+      <div class="section-heading preview-heading">
+        <div><div class="eyebrow">LIVE INTERFACE PREVIEW</div><h2>Three screens.<br><em>One study loop.</em></h2></div>
+        <p>Switch between the notebook shelf, the 24-hour timeline and a full CBT mock right here. Same layout, same keyboard control, no download needed.</p>
+      </div>
+      <div class="preview-shell">
+        <div class="preview-tabs" role="tablist" aria-label="Interface preview">
+          <button type="button" class="preview-tab is-active" id="preview-tab-library" role="tab" aria-selected="true" aria-controls="preview-panel-library" data-preview-tab="library"><span class="preview-tab-index">01</span><span class="preview-tab-copy"><b>Notebook-Style Library</b><small>Folders → chapters → pages</small></span></button>
+          <button type="button" class="preview-tab" id="preview-tab-timeline" role="tab" aria-selected="false" aria-controls="preview-panel-timeline" tabindex="-1" data-preview-tab="timeline"><span class="preview-tab-index">02</span><span class="preview-tab-copy"><b>24h · 144-Slot Timeline</b><small>Study blocks and power breaks</small></span></button>
+          <button type="button" class="preview-tab" id="preview-tab-cbt" role="tab" aria-selected="false" aria-controls="preview-panel-cbt" tabindex="-1" data-preview-tab="cbt"><span class="preview-tab-index">03</span><span class="preview-tab-copy"><b>180-Min CBT Mock</b><small>Palette, timer, review flags</small></span></button>
+        </div>
+        <div class="preview-stage">
+          <div class="preview-panel is-active" id="preview-panel-library" role="tabpanel" aria-labelledby="preview-tab-library" tabindex="0" data-preview-panel="library">
+            <div class="preview-frame">
+              <div class="frame-top"><span class="frame-brand"><b>L</b> NOTEBOOKS</span><span class="frame-crumb">DOCUMENT SHELF</span><span class="frame-state">● SAVED ON DEVICE</span></div>
+              <div class="frame-body">
+                <div class="frame-heading"><div><span class="frame-label">CLASS 11 · JEE 2028</span><strong>Subject folders</strong></div><span class="frame-action">+ New chapter notebook</span></div>
+                <div class="folder-grid">
+                  <div class="folder-card folder-mint"><span class="folder-glyph">∫</span><div><b>Physics</b><small>14 notebooks · 132 pages</small></div><i class="folder-bar"></i></div>
+                  <div class="folder-card folder-violet"><span class="folder-glyph">⚗</span><div><b>Chemistry</b><small>12 notebooks · 108 pages</small></div><i class="folder-bar"></i></div>
+                  <div class="folder-card folder-cyan"><span class="folder-glyph">Σ</span><div><b>Mathematics</b><small>11 notebooks · 96 pages</small></div><i class="folder-bar"></i></div>
+                  <div class="folder-card folder-orange"><span class="folder-glyph">↻</span><div><b>Mistake Vault</b><small>1 deck · 38 repairs due</small></div><i class="folder-bar"></i></div>
+                </div>
+                <div class="frame-subhead"><span>RECENTLY OPENED</span><span>4 FOLDERS · 51 NOTEBOOKS</span></div>
+                <div class="note-row">
+                  <div class="note-tile"><span>UNIT 04</span><b>Electrostatics</b><small>Gauss’s Law · 12 solved</small></div>
+                  <div class="note-tile"><span>UNIT 07</span><b>Rotational Motion</b><small>Moment of inertia · 9 solved</small></div>
+                  <div class="note-tile"><span>FORMULA MAP</span><b>Organic Reactions</b><small>Spider map · 38 nodes</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-panel" id="preview-panel-timeline" role="tabpanel" aria-labelledby="preview-tab-timeline" tabindex="0" aria-hidden="true" data-preview-panel="timeline">
+            <div class="preview-frame">
+              <div class="frame-top"><span class="frame-brand"><b>L</b> TIMELINE</span><span class="frame-crumb">TODAY · THURSDAY</span><span class="frame-state">● 144 SLOTS</span></div>
+              <div class="frame-body">
+                <div class="frame-heading"><div><span class="frame-label">24 HOURS · 10-MINUTE RESOLUTION</span><strong>Your day, at a glance</strong></div><span class="frame-action">10-min breaks marked</span></div>
+                <div class="timeline-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+                <div class="preview-timeline" id="preview-timeline" role="img" aria-label="144 ten-minute slots in a 24-hour day with study blocks and breaks"></div>
+                <div class="timeline-legend"><span><i class="legend-dot study"></i>Study block</span><span><i class="legend-dot break"></i>Power break</span><span><i class="legend-dot idle"></i>Open slot</span><span class="legend-meta">6h 20m planned · 4h 40m done</span></div>
+                <div class="timeline-summary">
+                  <div><span>PLANNED</span><b>06:20</b><small>4 deep blocks</small></div>
+                  <div><span>FOCUSED</span><b>04:40</b><small>2 deep-work blocks</small></div>
+                  <div><span>NEXT UP</span><b>19:10</b><small>Physics · DPP review</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-panel" id="preview-panel-cbt" role="tabpanel" aria-labelledby="preview-tab-cbt" tabindex="0" aria-hidden="true" data-preview-panel="cbt">
+            <div class="preview-frame">
+              <div class="frame-top"><span class="frame-brand"><b>L</b> CBT MOCK</span><span class="frame-crumb">JEE MAIN · PAPER 1</span><span class="frame-state frame-warn">● 180:00 LEFT</span></div>
+              <div class="frame-body">
+                <div class="cbt-grid">
+                  <div class="cbt-question">
+                    <div class="cbt-meta"><span>PHYSICS · Q.14 / 75</span><span>+4 / −1</span></div>
+                    <p>Two identical point charges are separated by 0.30 m in vacuum. If the electrostatic force on each is 3.2 N, what is the magnitude of either charge?</p>
+                    <div class="cbt-options"><span><i>A</i>1.8 × 10⁻⁶ C</span><span><i>B</i>3.6 × 10⁻⁶ C</span><span><i>C</i>5.7 × 10⁻⁶ C</span><span><i>D</i>9.0 × 10⁻⁶ C</span></div>
+                    <div class="cbt-actions"><span class="cbt-primary">Save &amp; Next</span><span>Mark for review</span><span>Clear</span></div>
+                  </div>
+                  <aside class="cbt-palette">
+                    <span class="frame-label">QUESTION PALETTE</span>
+                    <div class="palette-grid"><i class="answered">1</i><i class="answered">2</i><i class="answered">3</i><i class="current">14</i><i>15</i><i class="marked">16</i><i>17</i><i>18</i><i>19</i><i>20</i><i>21</i><i>22</i></div>
+                    <div class="palette-legend"><span><i class="legend-dot study"></i>Answered</span><span><i class="legend-dot current"></i>Current</span><span><i class="legend-dot review"></i>Review</span></div>
+                    <div class="palette-clock"><span>TIME ON QUESTION</span><b>01:42</b></div>
+                  </aside>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="preview-foot"><span>KEYBOARD: ← → TO SWITCH</span><span>Click any tab to hold that screen</span><span class="preview-foot-live"><i></i>LIVE PREVIEW</span></div>
+      </div>
+    </section>
+
     <section class="features-section wrap" id="features"><div class="section-heading"><div><div class="eyebrow">THE STUDY TOOLKIT</div><h2>Everything you need.<br><em>Nothing you have to pay for.</em></h2></div><p>Six focused tools designed around how serious exam prep actually works: learn, solve, review, protect your time, and repeat.</p></div>
       <div class="feature-grid">
         <article class="feature-card feature-large"><div class="feature-top"><span class="feature-icon">▤</span><span class="feature-number">01 / NOTES</span></div><h3>Pro Notebook Studio</h3><p>Bring your PDFs and DPPs. Write naturally, zoom in for precision, select groups with a lasso, then export clean A4 notes.</p><div class="feature-tags"><span>Offline PDF / DPP import</span><span>2.5× Precision Zoom</span><span>Freehand Lasso + group undo</span><span>1-tap A4 PDF export</span></div><div class="paper-preview"><div class="paper-grid"></div><span class="paper-caption">FIELD NOTES · ELECTROSTATICS</span><div class="paper-equation">∮ E · dA = <b>q<sub>enc</sub></b> / ε₀</div><svg viewBox="0 0 290 65" aria-hidden="true"><path d="M10 45 C40 44 38 12 74 14 S105 53 137 41 S174 7 207 20 S244 49 281 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M10 56H280M20 8V57" fill="none" stroke="currentColor" stroke-width="1" opacity=".25"/></svg></div></article>
@@ -112,7 +186,7 @@
       </div>
     </section>
 
-    <section class="comparison-section" id="compare"><div class="wrap"><div class="section-heading compare-heading"><div><div class="eyebrow">A CLEARER TRADE-OFF</div><h2>Study tools should <em>stay in your corner.</em></h2></div><p>Keep your study stack simple. LOCKED-IN brings notes, focus and exam prep together without a recurring bill.</p></div><div class="comparison-wrap"><table><thead><tr><th>WHAT MATTERS</th><th class="ours">LOCKED-IN</th><th>GOODNOTES /<br>PAID NOTE APPS</th><th>YPT /<br>FOCUS TIMERS</th><th>REGAIN / APP<br>BLOCKERS</th></tr></thead><tbody><tr><th>Works offline</th><td class="ours"><b>✓</b> Core tools</td><td>Varies by app</td><td>Often limited</td><td>Often limited</td></tr><tr><th>JEE-specific tools</th><td class="ours"><b>✓</b> Built for prep</td><td>—</td><td>Study timer</td><td>—</td></tr><tr><th>Notes + revision + focus</th><td class="ours"><b>✓</b> One toolkit</td><td>Notes</td><td>Focus tracking</td><td>Blocking</td></tr><tr><th>Private by default</th><td class="ours"><b>✓</b> On-device first</td><td>Depends on service</td><td>Social features</td><td>Depends on service</td></tr><tr><th>Price</th><td class="ours price">₹0</td><td>May require payment</td><td>Free / paid tiers</td><td>Free / paid tiers</td></tr></tbody></table></div><p class="compare-footnote">Feature availability in other products varies by plan and version. Comparison is about the study workflow, not a claim that every app has the same feature set.</p></div></section>
+    <section class="comparison-section" id="compare"><div class="wrap"><div class="section-heading compare-heading"><div><div class="eyebrow">A CLEARER TRADE-OFF</div><h2>Study tools should <em>stay in your corner.</em></h2></div><p>Keep your study stack simple. LOCKED-IN brings notes, focus and exam prep together without a recurring bill.</p></div><div class="comparison-wrap"><table><thead><tr><th>WHAT MATTERS</th><th class="ours">LOCKED-IN</th><th>PAID NOTE<br>APPS</th><th>STANDARD<br>FOCUS TIMERS</th><th>OTHER APP<br>BLOCKERS</th></tr></thead><tbody><tr><th>Works offline</th><td class="ours"><b>✓</b> Core tools</td><td>Varies by app</td><td>Often limited</td><td>Often limited</td></tr><tr><th>JEE-specific tools</th><td class="ours"><b>✓</b> Built for prep</td><td>—</td><td>Study timer</td><td>—</td></tr><tr><th>Notes + revision + focus</th><td class="ours"><b>✓</b> One toolkit</td><td>Notes</td><td>Focus tracking</td><td>Blocking</td></tr><tr><th>Private by default</th><td class="ours"><b>✓</b> On-device first</td><td>Depends on service</td><td>Social features</td><td>Depends on service</td></tr><tr><th>Price</th><td class="ours price">₹0</td><td>May require payment</td><td>Free / paid tiers</td><td>Free / paid tiers</td></tr></tbody></table></div><p class="compare-footnote">Feature availability in other products varies by plan and version. Comparison is about the study workflow, not a claim that every app has the same feature set.</p></div></section>
 
     <section class="closing-section wrap"><div class="closing-card"><div class="eyebrow"><span class="live-dot"></span> YOUR NEXT STUDY BLOCK STARTS HERE</div><h2>Ready to make your<br><em>focus count?</em></h2><p>Download the latest Android build. Free to use, open to inspect, ready for offline study.</p><a class="button button-primary" href="https://github.com/Omkar5144S/locked-in-study/releases/latest">↓ &nbsp;Get LOCKED-IN for Android</a><small>Android 8.0+ · Direct from GitHub Releases</small><div class="closing-orb" aria-hidden="true"></div></div></section>
     <footer class="site-footer wrap"><a class="wordmark" href="#top"><span class="brand-mark">L</span> LOCKED-IN</a><span>Free to study. Open to everyone.</span><div><a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener">GitHub source</a><span>·</span><a href="https://github.com/Omkar5144S/locked-in-study/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a></div></footer>
