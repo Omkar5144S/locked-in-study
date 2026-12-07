@@ -222,12 +222,21 @@ fun ProfileSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                StudyPetPreview(
-                    petId = economyState.activePet,
-                    petMood = economyState.petMood,
-                    petLevel = economyState.petLevel,
-                    modifier = Modifier.size(48.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(SlateSurface.copy(alpha = 0.75f))
+                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StudyPetPreview(
+                        petId = economyState.activePet,
+                        petMood = economyState.petMood,
+                        petLevel = economyState.petLevel,
+                        modifier = Modifier.size(50.dp)
+                    )
+                }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "${economyState.effectivePetName} • Lv.${economyState.petLevel} (${economyState.petEvolutionTier.title})",

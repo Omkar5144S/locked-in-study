@@ -1,7 +1,10 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
 import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 data class NormalizedPoint(val x: Float, val y: Float) {
     init { require(x.isFinite() && y.isFinite()) }
@@ -1503,5 +1506,112 @@ object WhiteboardModel {
                 colorArgb
             }
         }
+    }
+
+    data class CanvasRulerState(
+        val enabled: Boolean = false,
+        val centerX: Float = 0.5f,
+        val centerY: Float = 0.5f,
+        val angleDeg: Float = 0f,
+        val halfLengthFrac: Float = 0.40f,
+        val halfThicknessPx: Float = 44f
+    )
+
+    enum class RulerHitZone {
+        NONE, BODY, ROTATE_HANDLE, EDGE_SNAP
+    }
+
+    data class RulerHitResult(
+        val zone: RulerHitZone,
+        val edgeSign: Float = -1f
+    )
+
+    fun rulerHalfLengthPx(
+        canvasWidthPx: Float,
+        canvasHeightPx: Float,
+        halfLengthFrac: Float = 0.40f
+    ): Float = (minOf(canvasWidthPx, canvasHeightPx).coerceAtLeast(1f) * halfLengthFrac).coerceAtLeast(80f)
+
+    fun snapRulerAngle(rawDeg: Float, snapThresholdDeg: Float = 2.5f): Float {
+        var norm = ((rawDeg % 360f) + 360f) % 360f
+        if (norm > 180f) norm -= 360f
+        val targets = floatArrayOf(-180f, -135f, -90f, -45f, 0f, 45f, 90f, 135f, 180f)
+        for (target in targets) {
+            if (abs(norm - target) <= snapThresholdDeg) {
+                return if (target == -180f) 180f else target
+            }
+        }
+        return norm
+    }
+
+    fun hitTestRuler(
+        screenX: Float,
+        screenY: Float,
+        ruler: CanvasRulerState,
+        canvasWidthPx: Float,
+        canvasHeightPx: Float,
+        edgeSnapMarginPx: Float = 42f
+    ): RulerHitResult {
+        if (!ruler.enabled || canvasWidthPx <= 1f || canvasHeightPx <= 1f) {
+            return RulerHitResult(RulerHitZone.NONE)
+        }
+        val cx = ruler.centerX * canvasWidthPx
+        val cy = ruler.centerY * canvasHeightPx
+        val halfLen = rulerHalfLengthPx(canvasWidthPx, canvasHeightPx, ruler.halfLengthFrac)
+        val halfThick = ruler.halfThicknessPx.coerceAtLeast(18f)
+        val rad = Math.toRadians(ruler.angleDeg.toDouble())
+        val ux = cos(rad).toFloat()
+        val uy = sin(rad).toFloat()
+        val nx = -uy
+        val ny = ux
+
+        val knobT = (halfLen - halfThick * 0.85f).coerceAtLeast(0f)
+        val knobX = cx + knobT * ux
+        val knobY = cy + knobT * uy
+        if (hypot((screenX - knobX).toDouble(), (screenY - knobY).toDouble()).toFloat() <= halfThick * 1.15f) {
+            return RulerHitResult(RulerHitZone.ROTATE_HANDLE)
+        }
+
+        val dx = screenX - cx
+        val dy = screenY - cy
+        val tAlong = dx * ux + dy * uy
+        val dPerp = dx * nx + dy * ny
+
+        if (abs(tAlong) <= halfLen && abs(dPerp) <= halfThick) {
+            return RulerHitResult(RulerHitZone.BODY)
+        }
+
+        if (abs(tAlong) <= halfLen + edgeSnapMarginPx && abs(abs(dPerp) - halfThick) <= edgeSnapMarginPx) {
+            return RulerHitResult(RulerHitZone.EDGE_SNAP, edgeSign = if (dPerp <= 0f) -1f else 1f)
+        }
+
+        return RulerHitResult(RulerHitZone.NONE)
+    }
+
+    fun projectScreenPointOntoRulerEdge(
+        screenX: Float,
+        screenY: Float,
+        ruler: CanvasRulerState,
+        edgeSign: Float,
+        canvasWidthPx: Float,
+        canvasHeightPx: Float,
+        inkGapPx: Float = 2f
+    ): Pair<Float, Float> {
+        val cx = ruler.centerX * canvasWidthPx
+        val cy = ruler.centerY * canvasHeightPx
+        val halfLen = rulerHalfLengthPx(canvasWidthPx, canvasHeightPx, ruler.halfLengthFrac)
+        val halfThick = ruler.halfThicknessPx.coerceAtLeast(18f) + inkGapPx
+        val rad = Math.toRadians(ruler.angleDeg.toDouble())
+        val ux = cos(rad).toFloat()
+        val uy = sin(rad).toFloat()
+        val nx = -uy
+        val ny = ux
+
+        val dx = screenX - cx
+        val dy = screenY - cy
+        val tAlong = (dx * ux + dy * uy).coerceIn(-halfLen, halfLen)
+        val sx = cx + tAlong * ux + edgeSign * halfThick * nx
+        val sy = cy + tAlong * uy + edgeSign * halfThick * ny
+        return sx to sy
     }
 }

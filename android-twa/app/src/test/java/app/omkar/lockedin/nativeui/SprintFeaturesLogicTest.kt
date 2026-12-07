@@ -6,10 +6,14 @@ import app.omkar.lockedin.nativeui.data.StudyAppAllowlistLogic
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.FlaggedMistakeEntry
 import app.omkar.lockedin.nativeui.data.PetEvolutionTier
+import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.StudyPetId
+import app.omkar.lockedin.nativeui.ui.home.CompanionAnimationPolicy
 import app.omkar.lockedin.nativeui.ui.home.PhoneDownDetectorLogic
 import app.omkar.lockedin.nativeui.ui.rooms.DualWhiteboardState
+import app.omkar.lockedin.nativeui.ui.rooms.ImmersivePenPillLogic
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
+import app.omkar.lockedin.nativeui.ui.rooms.PillCorner
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardMode
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardModel
@@ -244,8 +248,112 @@ class SprintFeaturesLogicTest {
 
         val fallback = EconomyState(activePet = StudyPetId.ZEN_OWL, petXp = 400, petCustomName = "")
         assertEquals(5, fallback.petLevel)
-        assertEquals("Zen Owl", fallback.effectivePetName)
+        assertEquals("Astro Owl", fallback.effectivePetName)
         assertFalse(fallback.hasMaxTierBadge)
+
+        assertEquals(
+            setOf("Ember Fox", "Astro Axolotl", "Astro Owl", "Mecha Cube", "Sprout Dragon", "Cyber Cat"),
+            StudyPetId.entries.map { it.displayName }.toSet()
+        )
+        assertEquals(StudyPetId.MECHA_CUBE, StudyPetId.fromId("mecha_cube"))
+        assertEquals(StudyPetId.SPROUT_DRAGON, StudyPetId.fromId("sprout_dragon"))
+    }
+
+    @Test
+    fun companionAnimationPausesWhenLockedOrInStandby() {
+        assertTrue(
+            CompanionAnimationPolicy.isAnimationActive(
+                isResumed = true,
+                isInteractive = true,
+                isStandby = false,
+                isLocked = false,
+                petMood = PetMood.IDLE
+            )
+        )
+        assertFalse(
+            CompanionAnimationPolicy.isAnimationActive(
+                isResumed = true,
+                isInteractive = true,
+                isStandby = true,
+                isLocked = false,
+                petMood = PetMood.STUDYING
+            )
+        )
+        assertFalse(
+            CompanionAnimationPolicy.isAnimationActive(
+                isResumed = true,
+                isInteractive = true,
+                isStandby = false,
+                isLocked = true,
+                petMood = PetMood.IDLE
+            )
+        )
+        assertFalse(
+            CompanionAnimationPolicy.isAnimationActive(
+                isResumed = true,
+                isInteractive = true,
+                isStandby = false,
+                isLocked = false,
+                petMood = PetMood.SLEEPING
+            )
+        )
+    }
+
+    @Test
+    fun canvasRulerHitTestsSnapAnglesAndProjectStraightEdges() {
+        assertEquals(0f, WhiteboardModel.snapRulerAngle(1.8f), 0.001f)
+        assertEquals(45f, WhiteboardModel.snapRulerAngle(43.2f), 0.001f)
+        assertEquals(-90f, WhiteboardModel.snapRulerAngle(-88.5f), 0.001f)
+        assertEquals(18f, WhiteboardModel.snapRulerAngle(18f), 0.001f)
+
+        val ruler = WhiteboardModel.CanvasRulerState(
+            enabled = true,
+            centerX = 0.5f,
+            centerY = 0.5f,
+            angleDeg = 0f,
+            halfLengthFrac = 0.40f,
+            halfThicknessPx = 40f
+        )
+        // Center hit -> BODY
+        val bodyHit = WhiteboardModel.hitTestRuler(500f, 500f, ruler, 1000f, 1000f)
+        assertEquals(WhiteboardModel.RulerHitZone.BODY, bodyHit.zone)
+
+        // Right-end dial -> ROTATE_HANDLE
+        val halfLen = WhiteboardModel.rulerHalfLengthPx(1000f, 1000f, 0.40f)
+        val knobHit = WhiteboardModel.hitTestRuler(500f + halfLen - 34f, 500f, ruler, 1000f, 1000f)
+        assertEquals(WhiteboardModel.RulerHitZone.ROTATE_HANDLE, knobHit.zone)
+
+        // Just above top edge -> EDGE_SNAP (-1f)
+        val topEdgeHit = WhiteboardModel.hitTestRuler(460f, 500f - 52f, ruler, 1000f, 1000f)
+        assertEquals(WhiteboardModel.RulerHitZone.EDGE_SNAP, topEdgeHit.zone)
+        assertEquals(-1f, topEdgeHit.edgeSign, 0.001f)
+
+        // Projection locks Y onto top edge outside ruler body
+        val (px, py) = WhiteboardModel.projectScreenPointOntoRulerEdge(
+            screenX = 540f,
+            screenY = 442f,
+            ruler = ruler,
+            edgeSign = -1f,
+            canvasWidthPx = 1000f,
+            canvasHeightPx = 1000f,
+            inkGapPx = 2f
+        )
+        assertEquals(540f, px, 0.01f)
+        assertEquals(500f - 42f, py, 0.01f)
+    }
+
+    @Test
+    fun immersivePenPillLogicSelectsThreeQuickColorsAndNearestCorner() {
+        val swatches = ImmersivePenPillLogic.quickColorSwatches(
+            paletteColors = listOf(0xFFFFFFFFL, 0xFF00F5D4L, 0xFFFACC15L, 0xFF60A5FAL),
+            selectedColorArgb = 0xFF60A5FAL
+        )
+        assertEquals(listOf(0xFFFFFFFFL, 0xFF00F5D4L, 0xFF60A5FAL), swatches)
+
+        assertEquals(PillCorner.TOP_LEFT, ImmersivePenPillLogic.nearestCorner(100f, 100f, 1000f, 2000f))
+        assertEquals(PillCorner.TOP_RIGHT, ImmersivePenPillLogic.nearestCorner(850f, 100f, 1000f, 2000f))
+        assertEquals(PillCorner.BOTTOM_LEFT, ImmersivePenPillLogic.nearestCorner(100f, 1800f, 1000f, 2000f))
+        assertEquals(PillCorner.BOTTOM_RIGHT, ImmersivePenPillLogic.nearestCorner(850f, 1800f, 1000f, 2000f))
     }
 
     @Test

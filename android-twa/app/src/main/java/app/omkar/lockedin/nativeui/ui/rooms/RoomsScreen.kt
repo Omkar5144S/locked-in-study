@@ -3915,6 +3915,7 @@ internal fun FullScreenNotebookDialog(
     onCommitMindMap: (hubTitle: String, branches: List<String>) -> Unit = { _, _ -> },
     onLaunchFlashcards: (RevisionDeck) -> Unit = {}
 ) {
+    var dialogImmersiveFullscreen by rememberSaveable { mutableStateOf(false) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -3923,6 +3924,8 @@ internal fun FullScreenNotebookDialog(
             uiState = uiState,
             wbState = wbState,
             showCloseButton = true,
+            isImmersiveFullscreen = dialogImmersiveFullscreen,
+            onToggleImmersiveFullscreen = { dialogImmersiveFullscreen = it },
             onDismiss = onDismiss,
             onSelectFolder = onSelectFolder,
             onCreateFolder = onCreateFolder,
@@ -4399,143 +4402,6 @@ private fun InfiniteCanvasMinimap(
 }
 
 @Composable
-private fun ImmersiveFloatingPenPill(
-    activeTool: WhiteboardTool,
-    selectedColorArgb: Long,
-    strokeThickness: Float,
-    canRedo: Boolean,
-    paletteColors: List<Long>,
-    onSelectTool: (WhiteboardTool) -> Unit,
-    onSelectColor: (Long) -> Unit,
-    onCycleThickness: () -> Unit,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onExitFullscreen: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var collapsed by rememberSaveable { mutableStateOf(false) }
-    val palette = LocalLockedInPalette.current
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xEE101522))
-            .border(1.dp, palette.border.copy(alpha = 0.85f), RoundedCornerShape(50))
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(SlateElevated)
-                .clickable { collapsed = !collapsed },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = if (collapsed) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = if (collapsed) "Expand pen pill" else "Collapse pen pill",
-                tint = palette.primaryBright,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-        if (collapsed) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(Color(selectedColorArgb))
-                    .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
-            )
-            Text(
-                text = activeTool.name.lowercase().replaceFirstChar { it.uppercase() },
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-        } else {
-            listOf(
-                WhiteboardTool.PEN to "Pen",
-                WhiteboardTool.HIGHLIGHTER to "Hi",
-                WhiteboardTool.ERASER to "Eraser",
-                WhiteboardTool.LASSO to "Lasso"
-            ).forEach { (tool, label) ->
-                val active = activeTool == tool
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (active) IndigoDim else SlateElevated)
-                        .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
-                        .clickable { onSelectTool(tool) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (active) IndigoBright else palette.textPrimary,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .clickable(onClick = onCycleThickness)
-                    .padding(horizontal = 7.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "${strokeThickness.roundToInt()}px",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AmberStreak,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-            paletteColors.forEach { argb ->
-                val selected = selectedColorArgb == argb
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color(argb))
-                        .border(
-                            if (selected) 2.dp else 1.dp,
-                            if (selected) IndigoBright else Color.White.copy(alpha = 0.35f),
-                            CircleShape
-                        )
-                        .clickable { onSelectColor(argb) }
-                )
-            }
-            IconButton(onClick = onUndo, modifier = Modifier.size(26.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = palette.textPrimary, modifier = Modifier.size(15.dp))
-            }
-            IconButton(onClick = onRedo, enabled = canRedo, modifier = Modifier.size(26.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (canRedo) palette.textPrimary else TextMuted, modifier = Modifier.size(15.dp))
-            }
-        }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(CrimsonAlert.copy(alpha = 0.18f))
-                .border(1.dp, CrimsonAlert.copy(alpha = 0.55f), RoundedCornerShape(50))
-                .clickable(onClick = onExitFullscreen)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(Icons.Rounded.FullscreenExit, contentDescription = "Exit Fullscreen", tint = CrimsonAlert, modifier = Modifier.size(14.dp))
-                Text("Exit", style = MaterialTheme.typography.labelSmall, color = CrimsonAlert, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
 internal fun ProNotebookStudio(
     uiState: RoomsUiState,
     wbState: DualWhiteboardState,
@@ -4681,6 +4547,18 @@ internal fun ProNotebookStudio(
     var isExportingPdf by remember { mutableStateOf(false) }
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
     val activePoints = remember { mutableStateListOf<NormalizedPoint>() }
+    var isCanvasDrawing by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    var rulerState by remember {
+        mutableStateOf(
+            WhiteboardModel.CanvasRulerState(
+                halfThicknessPx = with(density) { 23.dp.toPx() }
+            )
+        )
+    }
+    var showFullscreenMinimap by rememberSaveable(uiState.activeDeck?.id, isInfiniteBoard) {
+        mutableStateOf(isInfiniteBoard)
+    }
     var selectedStrokeId by remember { mutableStateOf<String?>(null) }
     var activeHandlePreview by remember { mutableStateOf<SharedStroke?>(null) }
     var lastTapTimeMs by remember { mutableLongStateOf(0L) }
@@ -4794,11 +4672,11 @@ internal fun ProNotebookStudio(
     val latestPenStyle by rememberUpdatedState(wbState.penStyle)
     val latestEraserMode by rememberUpdatedState(wbState.eraserMode)
     val latestPrefs by rememberUpdatedState(uiState.notebookPreferences)
+    val latestRulerState by rememberUpdatedState(rulerState)
     val latestSmartRefine by rememberUpdatedState(
         uiState.activeDeck?.smartInkRefinement ?: uiState.notebookPreferences.smartInkRefinement
     )
     val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
     val reusablePath = remember { Path() }
     val defaultInkTextColor = if (isLightPaper) Color(0xFF111827) else palette.textPrimary
     val textPaint = remember(defaultInkTextColor) {
@@ -4907,6 +4785,66 @@ internal fun ProNotebookStudio(
                             panOffsetY = latestPanY,
                             unrestricted = isInfiniteBoard
                         )
+
+                        // 0. Interactive On-Canvas Straightedge Ruler (rotate handle, body drag, or edge snap)
+                        val rulerHit = WhiteboardModel.hitTestRuler(
+                            screenX = firstDown.position.x,
+                            screenY = firstDown.position.y,
+                            ruler = latestRulerState,
+                            canvasWidthPx = canvasSize.width.toFloat(),
+                            canvasHeightPx = canvasSize.height.toFloat()
+                        )
+                        if (rulerHit.zone == WhiteboardModel.RulerHitZone.ROTATE_HANDLE) {
+                            val rcx = latestRulerState.centerX * canvasSize.width.toFloat()
+                            val rcy = latestRulerState.centerY * canvasSize.height.toFloat()
+                            val startPointerAngle = Math.toDegrees(
+                                kotlin.math.atan2(
+                                    (firstDown.position.y - rcy).toDouble(),
+                                    (firstDown.position.x - rcx).toDouble()
+                                )
+                            ).toFloat()
+                            val baseAngle = latestRulerState.angleDeg
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) break
+                                val ch = pressed.first()
+                                ch.consume()
+                                val curAngle = Math.toDegrees(
+                                    kotlin.math.atan2(
+                                        (ch.position.y - rcy).toDouble(),
+                                        (ch.position.x - rcx).toDouble()
+                                    )
+                                ).toFloat()
+                                rulerState = latestRulerState.copy(
+                                    angleDeg = WhiteboardModel.snapRulerAngle(baseAngle + (curAngle - startPointerAngle))
+                                )
+                            }
+                            return@awaitEachGesture
+                        }
+                        if (rulerHit.zone == WhiteboardModel.RulerHitZone.BODY) {
+                            var prevRulerPos = firstDown.position
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) break
+                                val ch = pressed.first()
+                                ch.consume()
+                                val cw = canvasSize.width.toFloat().coerceAtLeast(1f)
+                                val chPx = canvasSize.height.toFloat().coerceAtLeast(1f)
+                                val dxNorm = (ch.position.x - prevRulerPos.x) / cw
+                                val dyNorm = (ch.position.y - prevRulerPos.y) / chPx
+                                rulerState = latestRulerState.copy(
+                                    centerX = (latestRulerState.centerX + dxNorm).coerceIn(0.06f, 0.94f),
+                                    centerY = (latestRulerState.centerY + dyNorm).coerceIn(0.06f, 0.94f)
+                                )
+                                prevRulerPos = ch.position
+                            }
+                            return@awaitEachGesture
+                        }
+                        val rulerEdgeHitSign = if (rulerHit.zone == WhiteboardModel.RulerHitZone.EDGE_SNAP) {
+                            rulerHit.edgeSign
+                        } else null
 
                         // "Hands = Scroll / Pan Only" when using a stylus: single-finger or multi-finger touch pans/zooms
                         val isStylusInput = firstDown.type == PointerType.Stylus
@@ -5185,6 +5123,11 @@ internal fun ProNotebookStudio(
                             firstDown.type != PointerType.Stylus &&
                             effectiveTool !in setOf(WhiteboardTool.LASSO, WhiteboardTool.LASER)
 
+                        val activeRulerEdgeSign = if (
+                            rulerEdgeHitSign != null &&
+                            effectiveTool in setOf(WhiteboardTool.PEN, WhiteboardTool.HIGHLIGHTER)
+                        ) rulerEdgeHitSign else null
+
                         val isErasingGesture = !palmBlocked && effectiveTool == WhiteboardTool.ERASER && attachedVm != null
                         activePoints.clear()
                         activePointWidths.clear()
@@ -5196,12 +5139,32 @@ internal fun ProNotebookStudio(
                                 attachedVm?.eraseAtPoint(startPt)
                                 eraserCursorNorm = startPt
                             } else {
-                                val snappedStart = if (latestSmartRefine && effectiveTool in setOf(
+                                val snappedStart = when {
+                                    activeRulerEdgeSign != null -> {
+                                        val (rx, ry) = WhiteboardModel.projectScreenPointOntoRulerEdge(
+                                            screenX = firstDown.position.x,
+                                            screenY = firstDown.position.y,
+                                            ruler = latestRulerState,
+                                            edgeSign = activeRulerEdgeSign,
+                                            canvasWidthPx = canvasSize.width.toFloat(),
+                                            canvasHeightPx = canvasSize.height.toFloat()
+                                        )
+                                        WhiteboardModel.mapScreenToNormalizedCanvas(
+                                            screenX = rx,
+                                            screenY = ry,
+                                            canvasWidth = canvasSize.width.toFloat(),
+                                            canvasHeight = canvasSize.height.toFloat(),
+                                            zoomScale = latestZoom,
+                                            panOffsetX = latestPanX,
+                                            panOffsetY = latestPanY,
+                                            unrestricted = isInfiniteBoard
+                                        )
+                                    }
+                                    latestSmartRefine && effectiveTool in setOf(
                                         WhiteboardTool.LINE, WhiteboardTool.DASHED_LINE, WhiteboardTool.ARROW
-                                    )
-                                ) {
-                                    WhiteboardModel.snapPointToExistingObjects(startPt, latestStrokes)
-                                } else startPt
+                                    ) -> WhiteboardModel.snapPointToExistingObjects(startPt, latestStrokes)
+                                    else -> startPt
+                                }
                                 activePoints.add(snappedStart)
                                 activePointWidths.add(latestThickness)
                                 if (effectiveTool == WhiteboardTool.LASER) {
@@ -5209,6 +5172,7 @@ internal fun ProNotebookStudio(
                                 }
                             }
                             isDrawing = true
+                            isCanvasDrawing = true
                         }
                         var lastScreenPos = downPos
                         var lastScreenTimeMs = downTime
@@ -5217,106 +5181,135 @@ internal fun ProNotebookStudio(
                         var multiFingerDownTime = 0L
                         var multiFingerMoved = 0f
 
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val pressedChanges = event.changes.filter { it.pressed }
-                            if (pressedChanges.isEmpty()) {
-                                break
-                            }
-                            if (pressedChanges.size >= 2) {
-                                if (isDrawing) {
-                                    if (isErasingGesture) {
-                                        attachedVm?.endEraseGesture()
-                                        eraserCursorNorm = null
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressedChanges = event.changes.filter { it.pressed }
+                                if (pressedChanges.isEmpty()) {
+                                    break
+                                }
+                                if (pressedChanges.size >= 2) {
+                                    if (isDrawing) {
+                                        if (isErasingGesture) {
+                                            attachedVm?.endEraseGesture()
+                                            eraserCursorNorm = null
+                                        }
+                                        activePoints.clear()
+                                        activePointWidths.clear()
+                                        holdSnapPreview = null
+                                        holdSnapJob?.cancel()
+                                        isDrawing = false
+                                        isCanvasDrawing = false
                                     }
-                                    activePoints.clear()
-                                    activePointWidths.clear()
-                                    holdSnapPreview = null
-                                    holdSnapJob?.cancel()
-                                    isDrawing = false
-                                }
-                                if (!inTransformGesture) {
-                                    multiFingerDownTime = System.currentTimeMillis()
-                                }
-                                inTransformGesture = true
-                                maxPointerCount = maxOf(maxPointerCount, pressedChanges.size)
-                                val zoomChange = event.calculateZoom()
-                                val panChange = event.calculatePan()
-                                multiFingerMoved += kotlin.math.hypot(panChange.x.toDouble(), panChange.y.toDouble()).toFloat()
-                                if (zoomChange != 1f || panChange != Offset.Zero) {
-                                    val nextZoom = (latestZoom * zoomChange).coerceIn(minZoom, maxZoom)
-                                    onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
-                                }
-                                event.changes.forEach { it.consume() }
-                            } else if (!inTransformGesture && isDrawing) {
-                                val ch = pressedChanges.first()
-                                ch.consume()
-                                lastPointerMoveAt = System.currentTimeMillis()
-                                movedDistance = maxOf(
-                                    movedDistance,
-                                    kotlin.math.hypot((ch.position.x - downPos.x).toDouble(), (ch.position.y - downPos.y).toDouble()).toFloat()
-                                )
-                                val pt = WhiteboardModel.mapScreenToNormalizedCanvas(
-                                    screenX = ch.position.x,
-                                    screenY = ch.position.y,
-                                    canvasWidth = canvasSize.width.toFloat(),
-                                    canvasHeight = canvasSize.height.toFloat(),
-                                    zoomScale = latestZoom,
-                                    panOffsetX = latestPanX,
-                                    panOffsetY = latestPanY,
-                                    unrestricted = isInfiniteBoard
-                                )
-                                if (isErasingGesture) {
-                                    eraserCursorNorm = pt
-                                    attachedVm?.eraseAtPoint(pt)
-                                } else if (effectiveTool == WhiteboardTool.LASER) {
-                                    onEmitLaser(pt.x, pt.y)
-                                } else if (effectiveTool in setOf(
-                                        WhiteboardTool.LINE,
-                                        WhiteboardTool.DASHED_LINE,
-                                        WhiteboardTool.ARROW,
-                                        WhiteboardTool.RECTANGLE,
-                                        WhiteboardTool.CIRCLE
+                                    if (!inTransformGesture) {
+                                        multiFingerDownTime = System.currentTimeMillis()
+                                    }
+                                    inTransformGesture = true
+                                    maxPointerCount = maxOf(maxPointerCount, pressedChanges.size)
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
+                                    multiFingerMoved += kotlin.math.hypot(panChange.x.toDouble(), panChange.y.toDouble()).toFloat()
+                                    if (zoomChange != 1f || panChange != Offset.Zero) {
+                                        val nextZoom = (latestZoom * zoomChange).coerceIn(minZoom, maxZoom)
+                                        onZoomPan(nextZoom, latestPanX + panChange.x, latestPanY + panChange.y)
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                } else if (!inTransformGesture && isDrawing) {
+                                    val ch = pressedChanges.first()
+                                    ch.consume()
+                                    lastPointerMoveAt = System.currentTimeMillis()
+                                    movedDistance = maxOf(
+                                        movedDistance,
+                                        kotlin.math.hypot((ch.position.x - downPos.x).toDouble(), (ch.position.y - downPos.y).toDouble()).toFloat()
                                     )
-                                ) {
-                                    val anchor = activePoints.firstOrNull()
-                                    if (anchor != null) {
-                                        val snappedEnd = if (latestSmartRefine) {
-                                            val objSnapped = WhiteboardModel.snapPointToExistingObjects(pt, latestStrokes)
-                                            if (objSnapped != pt) objSnapped
-                                            else if (effectiveTool in setOf(WhiteboardTool.LINE, WhiteboardTool.DASHED_LINE, WhiteboardTool.ARROW)) {
-                                                WhiteboardModel.snapEndpointAngle(anchor, pt)
-                                            } else pt
-                                        } else pt
-                                        if (activePoints.size == 1) activePoints.add(snappedEnd)
-                                        else activePoints[1] = snappedEnd
-                                    }
-                                } else {
-                                    val prev = activePoints.lastOrNull()
-                                    if (prev == null || kotlin.math.hypot((pt.x - prev.x).toDouble(), (pt.y - prev.y).toDouble()) >= 0.0022) {
-                                        val nowMs = System.currentTimeMillis()
-                                        val screenDist = kotlin.math.hypot(
-                                            (ch.position.x - lastScreenPos.x).toDouble(),
-                                            (ch.position.y - lastScreenPos.y).toDouble()
-                                        ).toFloat()
-                                        val styledW = WhiteboardModel.computeStyledPointWidth(
-                                            baseThickness = latestThickness,
-                                            penStyle = latestPenStyle,
-                                            screenDistancePx = screenDist,
-                                            deltaTimeMs = nowMs - lastScreenTimeMs
+                                    val pt = if (activeRulerEdgeSign != null) {
+                                        val (rx, ry) = WhiteboardModel.projectScreenPointOntoRulerEdge(
+                                            screenX = ch.position.x,
+                                            screenY = ch.position.y,
+                                            ruler = latestRulerState,
+                                            edgeSign = activeRulerEdgeSign,
+                                            canvasWidthPx = canvasSize.width.toFloat(),
+                                            canvasHeightPx = canvasSize.height.toFloat()
                                         )
-                                        activePoints.add(pt)
-                                        activePointWidths.add(styledW)
-                                        lastScreenPos = ch.position
-                                        lastScreenTimeMs = nowMs
+                                        WhiteboardModel.mapScreenToNormalizedCanvas(
+                                            screenX = rx,
+                                            screenY = ry,
+                                            canvasWidth = canvasSize.width.toFloat(),
+                                            canvasHeight = canvasSize.height.toFloat(),
+                                            zoomScale = latestZoom,
+                                            panOffsetX = latestPanX,
+                                            panOffsetY = latestPanY,
+                                            unrestricted = isInfiniteBoard
+                                        )
+                                    } else {
+                                        WhiteboardModel.mapScreenToNormalizedCanvas(
+                                            screenX = ch.position.x,
+                                            screenY = ch.position.y,
+                                            canvasWidth = canvasSize.width.toFloat(),
+                                            canvasHeight = canvasSize.height.toFloat(),
+                                            zoomScale = latestZoom,
+                                            panOffsetX = latestPanX,
+                                            panOffsetY = latestPanY,
+                                            unrestricted = isInfiniteBoard
+                                        )
+                                    }
+                                    if (isErasingGesture) {
+                                        eraserCursorNorm = pt
+                                        attachedVm?.eraseAtPoint(pt)
+                                    } else if (effectiveTool == WhiteboardTool.LASER) {
+                                        onEmitLaser(pt.x, pt.y)
+                                    } else if (activeRulerEdgeSign != null) {
+                                        if (activePoints.size == 1) activePoints.add(pt)
+                                        else activePoints[1] = pt
+                                    } else if (effectiveTool in setOf(
+                                            WhiteboardTool.LINE,
+                                            WhiteboardTool.DASHED_LINE,
+                                            WhiteboardTool.ARROW,
+                                            WhiteboardTool.RECTANGLE,
+                                            WhiteboardTool.CIRCLE
+                                        )
+                                    ) {
+                                        val anchor = activePoints.firstOrNull()
+                                        if (anchor != null) {
+                                            val snappedEnd = if (latestSmartRefine) {
+                                                val objSnapped = WhiteboardModel.snapPointToExistingObjects(pt, latestStrokes)
+                                                if (objSnapped != pt) objSnapped
+                                                else if (effectiveTool in setOf(WhiteboardTool.LINE, WhiteboardTool.DASHED_LINE, WhiteboardTool.ARROW)) {
+                                                    WhiteboardModel.snapEndpointAngle(anchor, pt)
+                                                } else pt
+                                            } else pt
+                                            if (activePoints.size == 1) activePoints.add(snappedEnd)
+                                            else activePoints[1] = snappedEnd
+                                        }
+                                    } else {
+                                        val prev = activePoints.lastOrNull()
+                                        if (prev == null || kotlin.math.hypot((pt.x - prev.x).toDouble(), (pt.y - prev.y).toDouble()) >= 0.0022) {
+                                            val nowMs = System.currentTimeMillis()
+                                            val screenDist = kotlin.math.hypot(
+                                                (ch.position.x - lastScreenPos.x).toDouble(),
+                                                (ch.position.y - lastScreenPos.y).toDouble()
+                                            ).toFloat()
+                                            val styledW = WhiteboardModel.computeStyledPointWidth(
+                                                baseThickness = latestThickness,
+                                                penStyle = latestPenStyle,
+                                                screenDistancePx = screenDist,
+                                                deltaTimeMs = nowMs - lastScreenTimeMs
+                                            )
+                                            activePoints.add(pt)
+                                            activePointWidths.add(styledW)
+                                            lastScreenPos = ch.position
+                                            lastScreenTimeMs = nowMs
+                                        }
                                     }
                                 }
                             }
+                        } finally {
+                            isCanvasDrawing = false
                         }
                         holdSnapJob?.cancel()
                         // Shape recognition happens only after pen lift and a deliberate
                         // pause, so natural writing never changes geometry mid-stroke.
-                        if (!inTransformGesture && isDrawing && effectiveTool == WhiteboardTool.PEN && activePoints.size >= 8) {
+                        if (!inTransformGesture && isDrawing && activeRulerEdgeSign == null && effectiveTool == WhiteboardTool.PEN && activePoints.size >= 8) {
                             if (System.currentTimeMillis() - lastPointerMoveAt >= 400L) {
                                 holdSnapPreview = WhiteboardModel.classifyHoldToSnapShape(activePoints.toList())
                             }
@@ -5394,7 +5387,9 @@ internal fun ProNotebookStudio(
                                     gestureToastText = "Snapped: ${snapped.first}"
                                 } else {
                                     val isTapOnly = activePoints.size == 1 && isQuickTap
-                                    if (!isTapOnly || effectiveTool == WhiteboardTool.PEN || effectiveTool == WhiteboardTool.ERASER) {
+                                    if (activeRulerEdgeSign != null && activePoints.size >= 2) {
+                                        onCommitStroke(listOf(activePoints.first(), activePoints.last()))
+                                    } else if (!isTapOnly || effectiveTool == WhiteboardTool.PEN || effectiveTool == WhiteboardTool.ERASER) {
                                         if (effectiveTool == WhiteboardTool.PEN && activePointWidths.size == activePoints.size) {
                                             onCommitStrokeWithWidths(activePoints.toList(), activePointWidths.toList())
                                         } else {
@@ -5720,9 +5715,19 @@ internal fun ProNotebookStudio(
                     drawCircle(Color(pulse.colorArgb), 8f, Offset(pulse.x * w, pulse.y * h))
                 }
                 } // end withTransform Layer 2
+
+                if (rulerState.enabled) {
+                    drawCanvasRulerOverlay(
+                        ruler = rulerState,
+                        textMeasurer = textMeasurer,
+                        primaryBright = palette.primaryBright,
+                        isLightPaper = isLightPaper
+                    )
+                }
             }
 
-            if (isInfiniteBoard) {
+            val showMinimapOverlay = if (isImmersiveFullscreen) showFullscreenMinimap else isInfiniteBoard
+            if (showMinimapOverlay) {
                 InfiniteCanvasMinimap(
                     strokes = wbState.personalStrokes,
                     zoomScale = wbState.zoomScale,
@@ -5742,7 +5747,7 @@ internal fun ProNotebookStudio(
                     onResetView = onResetZoom,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 10.dp, bottom = if (isImmersiveFullscreen) 64.dp else 10.dp)
+                        .padding(end = 10.dp, bottom = if (isImmersiveFullscreen) 68.dp else 10.dp)
                 )
             }
 
@@ -5750,18 +5755,29 @@ internal fun ProNotebookStudio(
                 ImmersiveFloatingPenPill(
                     activeTool = wbState.tool,
                     selectedColorArgb = wbState.selectedColorArgb,
-                    strokeThickness = wbState.strokeThickness,
+                    canUndo = wbState.canUndo,
                     canRedo = wbState.canRedo,
                     paletteColors = (paletteColors + wbState.customColorSwatches).distinct(),
+                    gridMode = wbState.gridMode,
+                    showMinimap = showFullscreenMinimap,
+                    rulerEnabled = rulerState.enabled,
+                    isCanvasDrawing = isCanvasDrawing,
                     onSelectTool = onSelectTool,
                     onSelectColor = onSelectColor,
-                    onCycleThickness = onCycleThickness,
                     onUndo = onUndo,
                     onRedo = onRedo,
-                    onExitFullscreen = { onToggleImmersiveFullscreen(false) },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                    onCycleGrid = onCycleGrid,
+                    onToggleMinimap = { showFullscreenMinimap = !showFullscreenMinimap },
+                    onToggleRuler = {
+                        rulerState = rulerState.copy(
+                            enabled = !rulerState.enabled,
+                            halfThicknessPx = with(density) { 23.dp.toPx() }
+                        )
+                    },
+                    onExitFullscreen = {
+                        rulerState = rulerState.copy(enabled = false)
+                        onToggleImmersiveFullscreen(false)
+                    }
                 )
             }
 
@@ -6383,38 +6399,43 @@ internal fun ProNotebookStudio(
                             )
                             dockActivePoints.add(startPt)
                             dockActiveWidths.add(latestThickness)
+                            isCanvasDrawing = true
                             var lastPos = firstDown.position
                             var lastTimeMs = System.currentTimeMillis()
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val pressed = event.changes.filter { it.pressed }
-                                if (pressed.isEmpty()) break
-                                val ch = pressed.first()
-                                ch.consume()
-                                val pt = WhiteboardModel.mapZoomDockToNormalizedCanvas(
-                                    dockX = ch.position.x,
-                                    dockY = ch.position.y,
-                                    dockWidth = zoomDockSize.width.toFloat(),
-                                    dockHeight = zoomDockSize.height.toFloat(),
-                                    viewfinder = zoomViewfinder
-                                )
-                                val prev = dockActivePoints.lastOrNull()
-                                if (prev == null || kotlin.math.hypot((pt.x - prev.x).toDouble(), (pt.y - prev.y).toDouble()) >= 0.0012) {
-                                    val nowMs = System.currentTimeMillis()
-                                    val distPx = kotlin.math.hypot(
-                                        (ch.position.x - lastPos.x).toDouble(),
-                                        (ch.position.y - lastPos.y).toDouble()
-                                    ).toFloat()
-                                    val w = WhiteboardModel.computeVelocityTaperedWidth(
-                                        baseThickness = latestThickness,
-                                        screenDistancePx = distPx,
-                                        deltaTimeMs = nowMs - lastTimeMs
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.isEmpty()) break
+                                    val ch = pressed.first()
+                                    ch.consume()
+                                    val pt = WhiteboardModel.mapZoomDockToNormalizedCanvas(
+                                        dockX = ch.position.x,
+                                        dockY = ch.position.y,
+                                        dockWidth = zoomDockSize.width.toFloat(),
+                                        dockHeight = zoomDockSize.height.toFloat(),
+                                        viewfinder = zoomViewfinder
                                     )
-                                    dockActivePoints.add(pt)
-                                    dockActiveWidths.add(w)
-                                    lastPos = ch.position
-                                    lastTimeMs = nowMs
+                                    val prev = dockActivePoints.lastOrNull()
+                                    if (prev == null || kotlin.math.hypot((pt.x - prev.x).toDouble(), (pt.y - prev.y).toDouble()) >= 0.0012) {
+                                        val nowMs = System.currentTimeMillis()
+                                        val distPx = kotlin.math.hypot(
+                                            (ch.position.x - lastPos.x).toDouble(),
+                                            (ch.position.y - lastPos.y).toDouble()
+                                        ).toFloat()
+                                        val w = WhiteboardModel.computeVelocityTaperedWidth(
+                                            baseThickness = latestThickness,
+                                            screenDistancePx = distPx,
+                                            deltaTimeMs = nowMs - lastTimeMs
+                                        )
+                                        dockActivePoints.add(pt)
+                                        dockActiveWidths.add(w)
+                                        lastPos = ch.position
+                                        lastTimeMs = nowMs
+                                    }
                                 }
+                            } finally {
+                                isCanvasDrawing = false
                             }
                             if (dockActivePoints.isNotEmpty()) {
                                 val committed = dockActivePoints.toList()
