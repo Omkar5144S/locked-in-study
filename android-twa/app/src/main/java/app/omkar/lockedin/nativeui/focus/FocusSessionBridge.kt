@@ -25,10 +25,12 @@ data class FocusSessionSnapshot(
     val isAppInForeground: Boolean = true,
     val floatingHudEnabled: Boolean = true,
     val overlayHiddenUntilNotificationTap: Boolean = false,
-    val strictModeEnabled: Boolean = false
+    val strictModeEnabled: Boolean = false,
+    val isPowerBreak: Boolean = false,
+    val powerBreakRemainingMs: Long = 0L
 ) {
     val isActiveSession: Boolean
-        get() = isRunning || isPaused
+        get() = isRunning || isPaused || isPowerBreak
 }
 
 sealed interface FocusRemoteAction {
@@ -67,11 +69,13 @@ object FocusSessionBridge {
         questionLapElapsedMs: Long,
         sessionMistakeNotesCount: Int,
         floatingHudEnabled: Boolean,
-        strictModeEnabled: Boolean = false
+        strictModeEnabled: Boolean = false,
+        isPowerBreak: Boolean = false,
+        powerBreakRemainingMs: Long = 0L
     ) {
         _snapshot.update { current ->
             val wasActive = current.isActiveSession
-            val nowActive = isRunning || isPaused
+            val nowActive = isRunning || isPaused || isPowerBreak
             current.copy(
                 mode = mode,
                 totalDurationMs = totalDurationMs,
@@ -87,6 +91,8 @@ object FocusSessionBridge {
                 sessionMistakeNotesCount = sessionMistakeNotesCount,
                 floatingHudEnabled = floatingHudEnabled,
                 strictModeEnabled = strictModeEnabled,
+                isPowerBreak = isPowerBreak,
+                powerBreakRemainingMs = powerBreakRemainingMs,
                 // Reset hidden flag when a brand new session starts or ends
                 overlayHiddenUntilNotificationTap = if (!wasActive && nowActive || !nowActive) {
                     false

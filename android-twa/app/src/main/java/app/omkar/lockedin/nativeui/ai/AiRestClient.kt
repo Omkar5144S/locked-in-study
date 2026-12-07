@@ -133,6 +133,18 @@ object AiRestClient {
         }
     }
 
+    suspend fun generateJarvisCheckIn(config: ByokConfig, subject: String, distractingApp: String): AiRestResponse =
+        withContext(Dispatchers.IO) {
+            if (!config.isConfigured) return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
+            val system = "You are Jarvis, a calm study check-in for a student. Return one short, kind question under 22 words, no markdown, tailored to the app and subject. Invite a quick doubt or return to focus."
+            val user = "The student opened $distractingApp during their $subject study session. Write the check-in question."
+            when (config.provider) {
+                AiProvider.GEMINI -> callGemini(config.apiKey, config.model, system, user)
+                AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
+                    callOpenAiCompatible(config.provider, config.apiKey, config.model, config.baseUrl, system, user)
+            }
+        }
+
     private fun buildSystemPrompt(
         streamName: String,
         subject: String,

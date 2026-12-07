@@ -69,7 +69,7 @@ class FocusTimerService : Service() {
                     }
                     return@collectLatest
                 }
-                val renderKey = "${snap.formattedTime}|${snap.isRunning}|${snap.isPaused}|" +
+                val renderKey = "${snap.formattedTime}|${snap.isRunning}|${snap.isPaused}|${snap.isPowerBreak}|${snap.powerBreakRemainingMs}|" +
                     "${snap.subjectTag}|${snap.sessionQuestionsSolved}|${snap.overlayHiddenUntilNotificationTap}"
                 if (renderKey != lastRenderedKey) {
                     lastRenderedKey = renderKey
@@ -196,8 +196,15 @@ class FocusTimerService : Service() {
 
         val subjectLabel = snap.subjectTag.ifBlank { "Focus" }
         val statusSuffix = if (snap.mode == FocusMode.Stopwatch) "elapsed" else "left"
-        val title = if (snap.isPaused) "LOCKED-IN • Paused" else "LOCKED-IN • Focusing"
-        val contentText = "${snap.formattedTime} $statusSuffix • $subjectLabel • ${snap.sessionQuestionsSolved} Qs solved"
+        val title = when {
+            snap.isPowerBreak -> "LOCKED-IN • Break"
+            snap.isPaused -> "LOCKED-IN • Paused"
+            else -> "LOCKED-IN • Focusing"
+        }
+        val breakSeconds = ((snap.powerBreakRemainingMs.coerceAtLeast(0L) + 999L) / 1000L)
+        val breakLabel = String.format(java.util.Locale.US, "%02d:%02d", breakSeconds / 60L, breakSeconds % 60L)
+        val contentText = if (snap.isPowerBreak) "Break: $breakLabel remaining"
+            else "${snap.formattedTime} $statusSuffix • $subjectLabel • ${snap.sessionQuestionsSolved} Qs solved"
 
         val progressMax = 1000
         val progressCurrent = (snap.progress * progressMax).toInt().coerceIn(0, progressMax)
@@ -223,12 +230,19 @@ class FocusTimerService : Service() {
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setProgress(progressMax, progressCurrent, indeterminate)
-            .addAction(Notification.Action.Builder(pauseIcon, pauseLabel, pauseResumeIntent).build())
-            .addAction(Notification.Action.Builder(android.R.drawable.ic_input_add, "+1 Q", incrementQIntent).build())
-            .addAction(Notification.Action.Builder(android.R.drawable.ic_menu_view, thirdActionLabel, showBubbleOrOpenIntent).build())
+            .setProgress(progressMax, if (snap.isPowerBreak) 0 else progressCurrent, indeterminate && !snap.isPowerBreak)
+        if (!snap.isPowerBreak) {
+            builder
+                .addAction(Notification.Action.Builder(pauseIcon, pauseLabel, pauseResumeIntent).build())
+                .addAction(Notification.Action.Builder(android.R.drawable.ic_input_add, "+1 Q", incrementQIntent).build())
+        }
+        builder.addAction(Notification.Action.Builder(android.R.drawable.ic_menu_view, thirdActionLabel, showBubbleOrOpenIntent).build())
 
-        if (snap.isRunning && snap.mode != FocusMode.Stopwatch) {
+        if (snap.isPowerBreak) {
+            builder.setUsesChronometer(true)
+            builder.setChronometerCountDown(true)
+            builder.setWhen(System.currentTimeMillis() + snap.powerBreakRemainingMs.coerceAtLeast(0L))
+        } else if (snap.isRunning && snap.mode != FocusMode.Stopwatch) {
             builder.setUsesChronometer(true)
             builder.setChronometerCountDown(true)
             builder.setWhen(System.currentTimeMillis() + snap.remainingMs.coerceAtLeast(0L))

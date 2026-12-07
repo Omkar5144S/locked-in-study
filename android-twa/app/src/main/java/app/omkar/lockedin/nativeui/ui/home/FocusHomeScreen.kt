@@ -141,6 +141,7 @@ fun FocusHomeScreen(
     economyState: EconomyState = EconomyState(),
     onSelectMode: (FocusMode) -> Unit,
     onAdjustCustomMinutes: (Int) -> Unit,
+    onAdjustDurationMinutes: (Int) -> Unit = {},
     onSubjectChange: (String) -> Unit,
     onStartOrResume: () -> Unit,
     onPause: () -> Unit,
@@ -159,7 +160,7 @@ fun FocusHomeScreen(
     onFlagMistake: (String, MistakeErrorClass) -> Unit = { _, _ -> },
     onToggleLectureSession: (Boolean) -> Unit = {},
     onLogLectureCheckpoint: () -> Unit = {},
-    onStartPowerBreak: () -> Unit = {},
+    onStartPowerBreak: (Int) -> Unit = {},
     onResumeSameSubjectFromBreak: () -> Unit = {},
     onSkipPowerBreak: () -> Unit = {},
     onEmergencyExitStrictSession: (String) -> Unit = {},
@@ -310,12 +311,29 @@ fun FocusHomeScreen(
                             color = if (uiState.isRunning) EmeraldFocus else TextSecondary,
                             fontWeight = FontWeight.Bold
                         )
-                        RollingTimerDigits(
-                            formattedTime = uiState.formattedTime,
-                            style = MaterialTheme.typography.displayMedium,
-                            color = TextPrimary,
-                            reducedMotion = rememberReducedMotionFlag()
-                        )
+                        if (isLandscape && uiState.mode != FocusMode.Stopwatch) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                TextButton(enabled = !uiState.strictLockActive, onClick = { onAdjustDurationMinutes(-5) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+                                    Text("−5m", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                                }
+                                RollingTimerDigits(
+                                    formattedTime = uiState.formattedTime,
+                                    style = MaterialTheme.typography.displayMedium,
+                                    color = TextPrimary,
+                                    reducedMotion = rememberReducedMotionFlag()
+                                )
+                                TextButton(enabled = !uiState.strictLockActive, onClick = { onAdjustDurationMinutes(5) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+                                    Text("+5m", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        } else {
+                            RollingTimerDigits(
+                                formattedTime = uiState.formattedTime,
+                                style = MaterialTheme.typography.displayMedium,
+                                color = TextPrimary,
+                                reducedMotion = rememberReducedMotionFlag()
+                            )
+                        }
                         Text(
                             text = "${uiState.todayFocusMinutes}m today",
                             style = MaterialTheme.typography.labelSmall,
@@ -329,8 +347,9 @@ fun FocusHomeScreen(
             Column(
                 modifier = Modifier
                     .weight(1.1f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.Center,
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 OutlinedTextField(
@@ -379,23 +398,6 @@ fun FocusHomeScreen(
                                 )
                             }
                         }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(IndigoDim.copy(alpha = 0.45f))
-                            .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
-                            .clickable(onClick = onLaunchCbtMock)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "CBT 180m",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -871,7 +873,7 @@ fun FocusHomeScreen(
                             Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "10m Power Break • ${uiState.formattedPowerBreakTime}",
+                                text = "${uiState.powerBreakDurationMinutes}m Power Break • ${uiState.formattedPowerBreakTime}",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold
@@ -931,19 +933,15 @@ fun FocusHomeScreen(
                             .clip(RoundedCornerShape(50))
                             .background(EmeraldDim.copy(alpha = 0.35f))
                             .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(50))
-                            .clickable(onClick = onStartPowerBreak)
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "10m Power Break",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = EmeraldFocus,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
+                        Icon(Icons.Rounded.Coffee, contentDescription = "Start a power break", tint = EmeraldFocus, modifier = Modifier.size(15.dp))
+                        listOf(5, 10, 15).forEach { minutes ->
+                            TextButton(onClick = { onStartPowerBreak(minutes) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
+                                Text("${minutes}m", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }

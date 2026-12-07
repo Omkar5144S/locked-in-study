@@ -94,6 +94,19 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun prefillFromFocusCheckIn(subject: String, distractingApp: String) {
+        val app = distractingApp.trim().ifBlank { "another app" }.take(64)
+        _uiState.update { state ->
+            val chosenSubject = subject.trim().ifBlank { state.selectedSubject }
+            state.copy(
+                selectedSubject = chosenSubject,
+                questionInput = "I opened $app during my $chosenSubject focus session. Help me work through this doubt: ",
+                activeEntry = null,
+                errorMessage = null
+            )
+        }
+    }
+
     fun selectSubject(subject: String) {
         _uiState.update { it.copy(selectedSubject = subject, errorMessage = null) }
     }

@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.speech.tts.TextToSpeech;
+import app.omkar.lockedin.nativeui.ai.JarvisCheckInPrompt;
 import java.util.Locale;
 
 /**
@@ -26,6 +27,10 @@ public class FocusOverlayActivity extends Activity {
     public static final String EXTRA_SHIELD_TITLE = "shield_title";
     public static final String EXTRA_SHIELD_BODY = "shield_body";
     public static final String EXTRA_YT_CHANNEL = "yt_channel";
+    public static final String EXTRA_SUBJECT = "focus_subject";
+    public static final String EXTRA_BREAK_RETURN = "break_return";
+    public static final String EXTRA_OPEN_DESTINATION = "open_destination";
+    public static final String EXTRA_OPEN_DOUBT_APP = "doubt_app_label";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,6 +41,7 @@ public class FocusOverlayActivity extends Activity {
         String shieldTitle = getIntent().getStringExtra(EXTRA_SHIELD_TITLE);
         String shieldBody = getIntent().getStringExtra(EXTRA_SHIELD_BODY);
         String ytChannel = getIntent().getStringExtra(EXTRA_YT_CHANNEL);
+        boolean breakReturn = getIntent().getBooleanExtra(EXTRA_BREAK_RETURN, false);
         String appLabel = (passedLabel != null && !passedLabel.trim().isEmpty())
                 ? passedLabel.trim()
                 : resolveAppLabel(pkg);
@@ -63,16 +69,30 @@ public class FocusOverlayActivity extends Activity {
         title.setPadding(0, 0, 0, dp(10));
         card.addView(title);
 
+        String subject = getIntent().getStringExtra(EXTRA_SUBJECT);
+        if (subject == null || subject.trim().isEmpty()) {
+            subject = getSharedPreferences("lockedin_native_prefs", MODE_PRIVATE).getString("subject_tag", "your study");
+        }
+        final String cleanSubject = subject == null || subject.trim().isEmpty() ? "your study" : subject.trim();
+        final String cleanAppLabel = appLabel;
         TextView body = new TextView(this);
-        String subject = getSharedPreferences("lockedin_focus", MODE_PRIVATE).getString("active_subject", "your study");
-        String question = shieldBody != null && !shieldBody.isEmpty()
-                ? shieldBody : "You opened " + appLabel + " mid-" + subject + " session—quick doubt or back to focus?\n\nTry explaining what you just studied in 10 seconds.";
+        String question = shieldBody != null && !shieldBody.isEmpty() ? shieldBody
+                : breakReturn ? "Your break is over. Ready to return to " + cleanSubject + "?"
+                : "You opened " + cleanAppLabel + " mid-" + cleanSubject + " session—quick doubt or back to focus?\n\nTry explaining what you just studied in 10 seconds.";
         body.setText(question);
         body.setTextColor(Color.parseColor("#CBD5E1"));
         body.setTextSize(15f);
         body.setLineSpacing(0f, 1.3f);
         body.setPadding(0, 0, 0, dp(20));
         card.addView(body);
+        if ((shieldBody == null || shieldBody.isEmpty()) && !breakReturn) {
+            final TextView promptView = body;
+            JarvisCheckInPrompt.request(this, cleanSubject, cleanAppLabel, prompt -> runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                promptView.setText(prompt + "\n\nLog a doubt, or head back to focus?");
+                if (tts != null) tts.speak(prompt, TextToSpeech.QUEUE_FLUSH, null, "jarvis-ai-checkin");
+            }));
+        }
 
         Button backBtn = new Button(this);
         backBtn.setText("↩️ Back to Study");
@@ -102,7 +122,9 @@ public class FocusOverlayActivity extends Activity {
         logDoubt.setOnClickListener(v -> {
             Intent home = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
             home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            home.putExtra("open_doubt_log", true);
+            home.putExtra(EXTRA_OPEN_DESTINATION, "ai");
+            home.putExtra(EXTRA_SUBJECT, cleanSubject);
+            home.putExtra(EXTRA_OPEN_DOUBT_APP, cleanAppLabel);
             startActivity(home);
             finish();
         });

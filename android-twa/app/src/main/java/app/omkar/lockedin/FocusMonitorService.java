@@ -18,6 +18,8 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.Process;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.provider.Settings;
 import java.util.Set;
 import java.text.SimpleDateFormat;
@@ -46,6 +48,21 @@ public class FocusMonitorService extends Service {
     private boolean polling = false;
     private long lastNotificationRefreshMs = 0L;
     private static volatile Set<String> activeAllowlistCache = null;
+
+    public static void onPowerBreakCompleted(Context context, String subject) {
+        try {
+            ToneGenerator chime = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 48);
+            chime.startTone(ToneGenerator.TONE_PROP_ACK, 450);
+            new Handler(Looper.getMainLooper()).postDelayed(chime::release, 650L);
+        } catch (Exception ignored) {}
+
+        Intent checkIn = new Intent(context, FocusOverlayActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(FocusOverlayActivity.EXTRA_BREAK_RETURN, true)
+                .putExtra(FocusOverlayActivity.EXTRA_SUBJECT, subject == null ? "" : subject)
+                .putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_LABEL, "your break");
+        try { context.startActivity(checkIn); } catch (Exception ignored) {}
+    }
 
     public static void refreshAllowlistInMemory(Context ctx) {
         activeAllowlistCache = FocusConfigStore.getAllowlist(ctx);

@@ -56,6 +56,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.AppPickerActivity
+import app.omkar.lockedin.FocusOverlayActivity
 import app.omkar.lockedin.OnboardingActivity
 import app.omkar.lockedin.StreamingApkUpdater
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
@@ -123,6 +124,13 @@ class NativeMainActivity : ComponentActivity() {
         SoundscapeController.init(this)
         EconomyAndPetStore.init(this)
         pendingRouteFromIntent = intent?.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
+        if (intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Ai.route) {
+            aiDoubtViewModel.prefillFromFocusCheckIn(
+                intent.getStringExtra(FocusOverlayActivity.EXTRA_SUBJECT).orEmpty(),
+                intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DOUBT_APP).orEmpty()
+            )
+            pendingRouteFromIntent = LockedInDestination.Ai.route
+        }
 
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -317,6 +325,7 @@ class NativeMainActivity : ComponentActivity() {
                                     economyState = economyState,
                                     onSelectMode = focusViewModel::selectMode,
                                     onAdjustCustomMinutes = focusViewModel::adjustCustomMinutes,
+                                    onAdjustDurationMinutes = focusViewModel::adjustDurationMinutes,
                                     onSubjectChange = focusViewModel::updateSubjectTag,
                                     onStartOrResume = focusViewModel::startOrResume,
                                     onPause = focusViewModel::pause,
@@ -881,6 +890,13 @@ class NativeMainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingRouteFromIntent = intent.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
+            ?: intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION)
+        if (intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Ai.route) {
+            aiDoubtViewModel.prefillFromFocusCheckIn(
+                intent.getStringExtra(FocusOverlayActivity.EXTRA_SUBJECT).orEmpty(),
+                intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DOUBT_APP).orEmpty()
+            )
+        }
     }
 
     override fun onResume() {

@@ -78,6 +78,7 @@ data class FocusUiState(
     val lastLectureCheckpointPrompt: String = "",
     val isPowerBreak: Boolean = false,
     val powerBreakRemainingMs: Long = 10 * 60 * 1000L,
+    val powerBreakDurationMinutes: Int = 10,
     val lastCompletedSubjectTag: String = ""
 ) {
     val formattedPowerBreakTime: String
@@ -180,7 +181,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     questionLapElapsedMs = state.questionLapElapsedMs,
                     sessionMistakeNotesCount = state.sessionMistakeNotes.size,
                     floatingHudEnabled = state.floatingHudEnabled,
-                    strictModeEnabled = state.strictModeEnabled
+                    strictModeEnabled = state.strictModeEnabled,
+                    isPowerBreak = state.isPowerBreak,
+                    powerBreakRemainingMs = state.powerBreakRemainingMs
                 )
             }
         }
@@ -333,6 +336,26 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun adjustDurationMinutes(delta: Int) {
+        if (delta == 0) return
+        val current = _uiState.value
+        if (current.mode == FocusMode.Stopwatch || current.isPowerBreak || current.strictLockActive) return
+        val amount = delta * 60_000L
+        val remaining = (current.remainingMs + amount).coerceIn(60_000L, 180L * 60_000L)
+        val total = (current.totalDurationMs + amount).coerceIn(60_000L, 180L * 60_000L)
+        if (current.isRunning) {
+            val now = SystemClock.elapsedRealtime()
+            val elapsed = (now - anchorElapsedRealtimeMs).coerceAtLeast(0L)
+            anchorRemainingMs = remaining + elapsed
+            FocusConfigStore.startSession(getApplication(), (remaining / 60_000L).toInt(), (remaining / 1000L).toInt(), null)
+            val strictDeadline = if (current.strictLockActive) now + remaining else 0L
+            if (strictDeadline > 0L) FocusConfigStore.setStrictDeadlineElapsedMs(getApplication(), strictDeadline)
+            _uiState.update { it.copy(totalDurationMs = total, remainingMs = remaining, strictDeadlineElapsedMs = strictDeadline) }
+        } else {
+            _uiState.update { it.copy(totalDurationMs = total, remainingMs = remaining) }
+        }
+    }
+
     fun updateSubjectTag(tag: String) {
         val sanitized = tag.take(48)
         prefs.edit().putString(KEY_SUBJECT_TAG, sanitized).apply()
@@ -439,22 +462,27 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startPowerBreak() {
+    fun startPowerBreak(minutes: Int = 10) {
         val state = _uiState.value
         if (state.isRunning || state.isPowerBreak) return
-        val breakDurationMs = 10 * 60 * 1000L
+        val durationMinutes = if (minutes in setOf(5, 10, 15)) minutes else 10
+        val breakDurationMs = durationMinutes * 60_000L
         powerBreakAnchorElapsedMs = SystemClock.elapsedRealtime()
         powerBreakAnchorRemainingMs = breakDurationMs
         val prevSubject = state.subjectTag.ifBlank { state.lastCompletedSubjectTag }
+        FocusConfigStore.stopSession(getApplication())
+        FocusConfigStore.clearStrictDeadline(getApplication())
         _uiState.update {
             it.copy(
                 isPowerBreak = true,
                 powerBreakRemainingMs = breakDurationMs,
+                powerBreakDurationMinutes = durationMinutes,
                 lastCompletedSubjectTag = prevSubject,
                 sessionJustCompleted = false
             )
         }
         powerBreakJob?.cancel()
+        FocusTimerService.sync(getApplication(), isActiveSession = true)
         powerBreakJob = viewModelScope.launch {
             while (true) {
                 delay(500L)
@@ -463,12 +491,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 if (rem <= 0L) {
                     StudyHistoryStore.recordPowerBreak(
                         ctx = getApplication(),
-                        minutes = 10,
+                        minutes = _uiState.value.powerBreakDurationMinutes,
                         subject = _uiState.value.lastCompletedSubjectTag
                     )
+                    val subject = _uiState.value.lastCompletedSubjectTag
                     _uiState.update {
-                        it.copy(isPowerBreak = false, powerBreakRemainingMs = 10 * 60 * 1000L)
+                        it.copy(isPowerBreak = false, powerBreakRemainingMs = 0L, subjectTag = subject.ifBlank { it.subjectTag })
                     }
+                    FocusMonitorService.onPowerBreakCompleted(getApplication(), subject)
+                    startOrResume()
                     break
                 } else if ((rem + 999L) / 1000L != (_uiState.value.powerBreakRemainingMs + 999L) / 1000L) {
                     _uiState.update { it.copy(powerBreakRemainingMs = rem) }
@@ -481,7 +512,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         powerBreakJob?.cancel()
         val state = _uiState.value
         if (state.isPowerBreak) {
-            val elapsedBreakMins = ((10 * 60 * 1000L - state.powerBreakRemainingMs) / 60_000L).toInt()
+            val elapsedBreakMins = ((state.powerBreakDurationMinutes * 60_000L - state.powerBreakRemainingMs) / 60_000L).toInt()
             if (elapsedBreakMins > 0) {
                 StudyHistoryStore.recordPowerBreak(
                     ctx = getApplication(),
@@ -491,8 +522,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         _uiState.update {
-            it.copy(isPowerBreak = false, powerBreakRemainingMs = 10 * 60 * 1000L)
+            it.copy(isPowerBreak = false, powerBreakRemainingMs = it.powerBreakDurationMinutes * 60_000L)
         }
+        FocusTimerService.sync(getApplication(), _uiState.value.isRunning || _uiState.value.isPaused)
     }
 
     fun resumeSameSubjectFromBreak() {

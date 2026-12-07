@@ -72,7 +72,9 @@ test('Upgraded FocusTimerService live notification & bidirectional actions invar
 
   assert.match(timerSvc, /NotificationManager\.IMPORTANCE_LOW/);
   assert.match(timerSvc, /setOnlyAlertOnce\(true\)/);
-  assert.match(timerSvc, /setProgress\(progressMax, progressCurrent, indeterminate\)/);
+  assert.match(timerSvc, /setProgress\(progressMax, if \(snap\.isPowerBreak\) 0 else progressCurrent, indeterminate && !snap\.isPowerBreak\)/);
+  assert.match(timerSvc, /Break: \$breakLabel remaining/);
+  assert.match(timerSvc, /snap\.isPowerBreak/);
   assert.match(timerSvc, /setUsesChronometer\(true\)/);
   assert.match(timerSvc, /Qs solved/);
   assert.match(timerSvc, /ACTION_TOGGLE_PAUSE/);
