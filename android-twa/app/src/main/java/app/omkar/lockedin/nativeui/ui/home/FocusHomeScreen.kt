@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -214,13 +216,12 @@ fun FocusHomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FocusMode.entries.forEach { mode ->
+                    items(FocusMode.entries, key = { it.name }) { mode ->
                         val selected = uiState.mode == mode
                         Box(
                             modifier = Modifier
@@ -239,22 +240,24 @@ fun FocusHomeScreen(
                             )
                         }
                     }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(IndigoDim.copy(alpha = 0.45f))
-                            .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
-                            .clickable(onClick = onLaunchCbtMock)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "CBT 180m",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                    item(key = "cbt_mock_pill") {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(IndigoDim.copy(alpha = 0.45f))
+                                .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                .clickable(onClick = onLaunchCbtMock)
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "CBT 180m",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = IndigoBright,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -577,14 +580,13 @@ fun FocusHomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        // Mode Pills
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        // Mode Pills (edge-to-edge rail with 12.dp gutters so chips never clip on scroll)
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FocusMode.entries.forEach { mode ->
+            items(FocusMode.entries, key = { it.name }) { mode ->
                 val selected = uiState.mode == mode
                 Box(
                     modifier = Modifier
@@ -596,7 +598,7 @@ fun FocusHomeScreen(
                             shape = RoundedCornerShape(50)
                         )
                         .clickable(enabled = !uiState.isRunning) { onSelectMode(mode) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Text(
                         text = if (mode == FocusMode.Custom) "Custom (${uiState.customMinutes}m)" else mode.label,
@@ -607,22 +609,24 @@ fun FocusHomeScreen(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(IndigoDim.copy(alpha = 0.45f))
-                    .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
-                    .clickable(onClick = onLaunchCbtMock)
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
-            ) {
-                Text(
-                    text = "CBT 180m",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = IndigoBright,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
+            item(key = "cbt_mock_pill") {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(IndigoDim.copy(alpha = 0.45f))
+                        .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .clickable(onClick = onLaunchCbtMock)
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "CBT 180m",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = IndigoBright,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
 
@@ -1550,11 +1554,13 @@ private fun StudyAppsWhitelistCard(
             .clip(RoundedCornerShape(16.dp))
             .background(SlateSurface)
             .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 4.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1596,49 +1602,58 @@ private fun StudyAppsWhitelistCard(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AllowlistChipToggle(
-                label = "YouTube Lectures",
-                selected = uiState.allowYouTubeStudy,
-                onClick = { onToggleAllowYouTube(!uiState.allowYouTubeStudy) }
-            )
-            AllowlistChipToggle(
-                label = "Physics Wallah (PW)",
-                selected = uiState.allowPhysicsWallah,
-                onClick = { onToggleAllowPw(!uiState.allowPhysicsWallah) }
-            )
-            AllowlistChipToggle(
-                label = "Block Shorts",
-                selected = uiState.blockShortsInFocus,
-                onClick = { onToggleBlockShorts(!uiState.blockShortsInFocus) }
-            )
-            AllowlistChipToggle(
-                label = "Floating HUD Bubble",
-                selected = uiState.floatingHudEnabled && uiState.hasOverlayPermission,
-                onClick = {
-                    if (!uiState.hasOverlayPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:${context.packageName}")
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
+            item(key = "allow_youtube") {
+                AllowlistChipToggle(
+                    label = "YouTube Lectures",
+                    selected = uiState.allowYouTubeStudy,
+                    onClick = { onToggleAllowYouTube(!uiState.allowYouTubeStudy) }
+                )
+            }
+            item(key = "allow_pw") {
+                AllowlistChipToggle(
+                    label = "Physics Wallah (PW)",
+                    selected = uiState.allowPhysicsWallah,
+                    onClick = { onToggleAllowPw(!uiState.allowPhysicsWallah) }
+                )
+            }
+            item(key = "block_shorts") {
+                AllowlistChipToggle(
+                    label = "Block Shorts",
+                    selected = uiState.blockShortsInFocus,
+                    onClick = { onToggleBlockShorts(!uiState.blockShortsInFocus) }
+                )
+            }
+            item(key = "floating_hud") {
+                AllowlistChipToggle(
+                    label = "Floating HUD Bubble",
+                    selected = uiState.floatingHudEnabled && uiState.hasOverlayPermission,
+                    onClick = {
+                        if (!uiState.hasOverlayPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}")
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        } else {
+                            onToggleFloatingHud(!uiState.floatingHudEnabled)
                         }
-                    } else {
-                        onToggleFloatingHud(!uiState.floatingHudEnabled)
                     }
-                }
-            )
+                )
+            }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1675,7 +1690,7 @@ private fun AllowlistChipToggle(
                 shape = RoundedCornerShape(50)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Text(
             text = if (selected) "✓ $label" else label,
