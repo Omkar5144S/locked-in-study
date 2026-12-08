@@ -334,7 +334,13 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     syncErrorReason = errorReason,
                     statusBanner = if (offline) {
                         if (isQuotaExceededError(rawError)) errorReason else "Offline / local sync mode: $errorReason"
-                    } else if (!rawError.isNullOrBlank()) "Cloud sync retrying: ${formatSyncError(rawError)}" else null
+                    } else if (!rawError.isNullOrBlank() && !isQuotaExceededError(rawError)) {
+                        // Genuine cloud failure only: a tripped daily cloud budget is an
+                        // auto-handled safety brake (P2P + Offline fallback), not a retry alarm.
+                        "Cloud sync retrying: ${formatSyncError(rawError)}"
+                    } else {
+                        null
+                    }
                 )
             }
         }

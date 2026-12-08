@@ -257,7 +257,7 @@ fun NativeSettingsSheet(
                 icon = Icons.Rounded.Palette
             ) {
                 var petNameInput by remember(economyState.petCustomName, economyState.activePet) {
-                    mutableStateOf(economyState.petCustomName)
+                    mutableStateOf(economyState.effectivePetName)
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
