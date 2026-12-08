@@ -146,7 +146,8 @@ object WhiteboardModel {
         pointWidths: List<Float> = emptyList(),
         penStyle: String = "fountain",
         smartInkRefinement: Boolean = true,
-        rawInkPoints: List<InkPoint>? = null
+        rawInkPoints: List<InkPoint>? = null,
+        unrestricted: Boolean = false
     ): SharedStroke {
         val rawPoints = points.toList()
         val finalPoints = when (shape) {
@@ -161,7 +162,7 @@ object WhiteboardModel {
                 // Preserve short handwriting movements; the old 0.25–0.4% canvas
                 // threshold discarded equation details before the curve fit ran.
                 val decimated = decimatePoints(rawPoints, minDist = if (smartInkRefinement) 0.00065f else 0.0004f)
-                smoothStrokeBezier(decimated, passes = 1)
+                smoothStrokeBezier(decimated, passes = 1, unrestricted = unrestricted)
             }
         }
         val finalWidths = if (shape == "freehand" && !isEraser && pointWidths.isNotEmpty()) {
@@ -199,9 +200,14 @@ object WhiteboardModel {
     fun smoothStrokeBezier(
         points: List<NormalizedPoint>,
         passes: Int = 2,
-        preserveCorners: Boolean = true
+        preserveCorners: Boolean = true,
+        unrestricted: Boolean = false
     ): List<NormalizedPoint> {
         if (points.size <= 3) return points
+        // Infinite-canvas coordinates legitimately live outside the unit square.
+        // Only clamp on bounded paper boards; smoothing itself is a convex blend,
+        // so unclamped interior points cannot drift outside for in-bounds input.
+        fun clamp(value: Float): Float = if (unrestricted) value else value.coerceIn(0f, 1f)
         var cur = points
         repeat(passes.coerceIn(1, 3)) {
             val out = ArrayList<NormalizedPoint>(cur.size)
@@ -223,20 +229,20 @@ object WhiteboardModel {
 
                 if (isSharpCorner) {
                     // Keep sharp vertices crisp (lightly damped) so math symbols & letters stay sharp
-                    val kx = (0.12f * p0.x + 0.76f * p1.x + 0.12f * p2.x).coerceIn(0f, 1f)
-                    val ky = (0.12f * p0.y + 0.76f * p1.y + 0.12f * p2.y).coerceIn(0f, 1f)
+                    val kx = clamp(0.12f * p0.x + 0.76f * p1.x + 0.12f * p2.x)
+                    val ky = clamp(0.12f * p0.y + 0.76f * p1.y + 0.12f * p2.y)
                     out.add(NormalizedPoint(kx, ky))
                 } else {
                     val mid1 = NormalizedPoint(
-                        ((p0.x + p1.x) * 0.5f).coerceIn(0f, 1f),
-                        ((p0.y + p1.y) * 0.5f).coerceIn(0f, 1f)
+                        clamp((p0.x + p1.x) * 0.5f),
+                        clamp((p0.y + p1.y) * 0.5f)
                     )
                     val mid2 = NormalizedPoint(
-                        ((p1.x + p2.x) * 0.5f).coerceIn(0f, 1f),
-                        ((p1.y + p2.y) * 0.5f).coerceIn(0f, 1f)
+                        clamp((p1.x + p2.x) * 0.5f),
+                        clamp((p1.y + p2.y) * 0.5f)
                     )
-                    val bx = (0.25f * mid1.x + 0.5f * p1.x + 0.25f * mid2.x).coerceIn(0f, 1f)
-                    val by = (0.25f * mid1.y + 0.5f * p1.y + 0.25f * mid2.y).coerceIn(0f, 1f)
+                    val bx = clamp(0.25f * mid1.x + 0.5f * p1.x + 0.25f * mid2.x)
+                    val by = clamp(0.25f * mid1.y + 0.5f * p1.y + 0.25f * mid2.y)
                     out.add(NormalizedPoint(bx, by))
                 }
             }
@@ -489,7 +495,9 @@ object WhiteboardModel {
         val nx = cx / safeW
         val ny = cy / safeH
         return if (unrestricted) {
-            NormalizedPoint(x = nx.coerceIn(-50f, 50f), y = ny.coerceIn(-50f, 50f))
+            // Infinite canvas: keep the true unbounded coordinate so strokes drawn
+            // outside the initial viewport survive pan/zoom round-trips.
+            NormalizedPoint(x = nx, y = ny)
         } else {
             NormalizedPoint(x = nx.coerceIn(0f, 1f), y = ny.coerceIn(0f, 1f))
         }
@@ -570,8 +578,12 @@ object WhiteboardModel {
     fun hitTestSelectionHandle(
         pt: NormalizedPoint,
         bounds: NormalizedBounds,
-        hitRadius: Float = 0.045f
+        hitRadius: Float = 0.045f,
+        zoomScale: Float = 1f
     ): SelectionHandle? {
+        // Normalized-space hit radii must shrink/grow inversely with zoom so the
+        // grabbable handle stays the same physical size at 0.25x and 5x.
+        val effectiveRadius = hitRadius / zoomScale.coerceIn(0.25f, 5f)
         val candidates = listOf(
             SelectionHandle.TOP_LEFT to NormalizedPoint(bounds.left, bounds.top),
             SelectionHandle.TOP_RIGHT to NormalizedPoint(bounds.right, bounds.top),
@@ -582,7 +594,7 @@ object WhiteboardModel {
         return candidates.minByOrNull { (_, handlePt) ->
             hypot((pt.x - handlePt.x).toDouble(), (pt.y - handlePt.y).toDouble())
         }?.takeIf { (_, handlePt) ->
-            hypot((pt.x - handlePt.x).toDouble(), (pt.y - handlePt.y).toDouble()) <= hitRadius
+            hypot((pt.x - handlePt.x).toDouble(), (pt.y - handlePt.y).toDouble()) <= effectiveRadius
         }?.first
     }
 
@@ -751,8 +763,8 @@ object WhiteboardModel {
         val width: Float = 0.36f,
         val height: Float = 0.16f
     ) {
-        val right: Float get() = (left + width).coerceIn(0f, 1f)
-        val bottom: Float get() = (top + height).coerceIn(0f, 1f)
+        val right: Float get() = left + width
+        val bottom: Float get() = top + height
         fun toBounds(): NormalizedBounds = NormalizedBounds(left, top, right, bottom)
     }
 
@@ -761,12 +773,13 @@ object WhiteboardModel {
         minW: Float = 0.14f,
         maxW: Float = 0.72f,
         minH: Float = 0.08f,
-        maxH: Float = 0.45f
+        maxH: Float = 0.45f,
+        unrestricted: Boolean = false
     ): ZoomViewfinder {
         val w = vf.width.coerceIn(minW, maxW)
         val h = vf.height.coerceIn(minH, maxH)
-        val l = vf.left.coerceIn(0f, (1f - w).coerceAtLeast(0f))
-        val t = vf.top.coerceIn(0f, (1f - h).coerceAtLeast(0f))
+        val l = if (unrestricted) vf.left else vf.left.coerceIn(0f, (1f - w).coerceAtLeast(0f))
+        val t = if (unrestricted) vf.top else vf.top.coerceIn(0f, (1f - h).coerceAtLeast(0f))
         return ZoomViewfinder(left = l, top = t, width = w, height = h)
     }
 
@@ -775,53 +788,65 @@ object WhiteboardModel {
         dockY: Float,
         dockWidth: Float,
         dockHeight: Float,
-        viewfinder: ZoomViewfinder
+        viewfinder: ZoomViewfinder,
+        unrestricted: Boolean = false
     ): NormalizedPoint {
         val safeW = dockWidth.coerceAtLeast(1f)
         val safeH = dockHeight.coerceAtLeast(1f)
         val u = (dockX / safeW).coerceIn(0f, 1f)
         val v = (dockY / safeH).coerceIn(0f, 1f)
-        return NormalizedPoint(
-            x = (viewfinder.left + u * viewfinder.width).coerceIn(0f, 1f),
-            y = (viewfinder.top + v * viewfinder.height).coerceIn(0f, 1f)
-        )
+        val nx = viewfinder.left + u * viewfinder.width
+        val ny = viewfinder.top + v * viewfinder.height
+        return if (unrestricted) {
+            NormalizedPoint(nx, ny)
+        } else {
+            NormalizedPoint(nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
+        }
     }
 
     fun transformZoomViewfinderByHandle(
         vf: ZoomViewfinder,
         handle: SelectionHandle,
         deltaX: Float,
-        deltaY: Float
+        deltaY: Float,
+        unrestricted: Boolean = false
     ): ZoomViewfinder {
-        val clamped = clampZoomViewfinder(vf)
+        val clamped = clampZoomViewfinder(vf, unrestricted = unrestricted)
         if (handle == SelectionHandle.CENTER) {
             return clampZoomViewfinder(
                 clamped.copy(
-                    left = (clamped.left + deltaX).coerceIn(0f, (1f - clamped.width).coerceAtLeast(0f)),
-                    top = (clamped.top + deltaY).coerceIn(0f, (1f - clamped.height).coerceAtLeast(0f))
-                )
+                    left = if (unrestricted) clamped.left + deltaX
+                    else (clamped.left + deltaX).coerceIn(0f, (1f - clamped.width).coerceAtLeast(0f)),
+                    top = if (unrestricted) clamped.top + deltaY
+                    else (clamped.top + deltaY).coerceIn(0f, (1f - clamped.height).coerceAtLeast(0f))
+                ),
+                unrestricted = unrestricted
             )
         }
         val minW = 0.14f
         val minH = 0.08f
         val newLeft = when (handle) {
             SelectionHandle.TOP_LEFT, SelectionHandle.BOTTOM_LEFT ->
-                (clamped.left + deltaX).coerceIn(0f, clamped.right - minW)
+                if (unrestricted) clamped.left + deltaX
+                else (clamped.left + deltaX).coerceIn(0f, clamped.right - minW)
             else -> clamped.left
         }
         val newRight = when (handle) {
             SelectionHandle.TOP_RIGHT, SelectionHandle.BOTTOM_RIGHT ->
-                (clamped.right + deltaX).coerceIn(clamped.left + minW, 1f)
+                if (unrestricted) clamped.right + deltaX
+                else (clamped.right + deltaX).coerceIn(clamped.left + minW, 1f)
             else -> clamped.right
         }
         val newTop = when (handle) {
             SelectionHandle.TOP_LEFT, SelectionHandle.TOP_RIGHT ->
-                (clamped.top + deltaY).coerceIn(0f, clamped.bottom - minH)
+                if (unrestricted) clamped.top + deltaY
+                else (clamped.top + deltaY).coerceIn(0f, clamped.bottom - minH)
             else -> clamped.top
         }
         val newBottom = when (handle) {
             SelectionHandle.BOTTOM_LEFT, SelectionHandle.BOTTOM_RIGHT ->
-                (clamped.bottom + deltaY).coerceIn(clamped.top + minH, 1f)
+                if (unrestricted) clamped.bottom + deltaY
+                else (clamped.bottom + deltaY).coerceIn(clamped.top + minH, 1f)
             else -> clamped.bottom
         }
         return clampZoomViewfinder(
@@ -830,18 +855,22 @@ object WhiteboardModel {
                 top = newTop,
                 width = newRight - newLeft,
                 height = newBottom - newTop
-            )
+            ),
+            unrestricted = unrestricted
         )
     }
 
     fun advanceZoomViewfinderNextLine(
         vf: ZoomViewfinder,
         stepYFraction: Float = 0.85f,
-        marginLeft: Float = 0.08f
+        marginLeft: Float = 0.08f,
+        unrestricted: Boolean = false
     ): ZoomViewfinder {
-        val clamped = clampZoomViewfinder(vf)
-        val nextLeft = marginLeft.coerceIn(0f, (1f - clamped.width).coerceAtLeast(0f))
-        val nextTop = (clamped.top + clamped.height * stepYFraction).coerceIn(0f, (1f - clamped.height).coerceAtLeast(0f))
+        val clamped = clampZoomViewfinder(vf, unrestricted = unrestricted)
+        val nextLeft = if (unrestricted) marginLeft
+        else marginLeft.coerceIn(0f, (1f - clamped.width).coerceAtLeast(0f))
+        val nextTop = if (unrestricted) clamped.top + clamped.height * stepYFraction
+        else (clamped.top + clamped.height * stepYFraction).coerceIn(0f, (1f - clamped.height).coerceAtLeast(0f))
         return clamped.copy(left = nextLeft, top = nextTop)
     }
 
@@ -857,16 +886,22 @@ object WhiteboardModel {
         stepXFraction: Float = 0.45f,
         stepYFraction: Float = 0.85f,
         marginLeft: Float = 0.08f,
-        rightMargin: Float = 0.94f
+        rightMargin: Float = 0.94f,
+        unrestricted: Boolean = false
     ): ZoomViewfinder {
-        val clamped = clampZoomViewfinder(vf)
+        val clamped = clampZoomViewfinder(vf, unrestricted = unrestricted)
         val triggerX = clamped.left + clamped.width * rightZoneFraction
         if (lastStrokeRightX < triggerX) return clamped
         val candidateLeft = clamped.left + clamped.width * stepXFraction
         return if (candidateLeft + clamped.width <= rightMargin) {
             clamped.copy(left = candidateLeft)
         } else {
-            advanceZoomViewfinderNextLine(clamped, stepYFraction = stepYFraction, marginLeft = marginLeft)
+            advanceZoomViewfinderNextLine(
+                clamped,
+                stepYFraction = stepYFraction,
+                marginLeft = marginLeft,
+                unrestricted = unrestricted
+            )
         }
     }
 
@@ -877,7 +912,8 @@ object WhiteboardModel {
     fun snapEndpointAngle(
         anchor: NormalizedPoint,
         end: NormalizedPoint,
-        toleranceDeg: Double = 6.5
+        toleranceDeg: Double = 6.5,
+        unrestricted: Boolean = false
     ): NormalizedPoint {
         val dx = (end.x - anchor.x).toDouble()
         val dy = (end.y - anchor.y).toDouble()
@@ -887,10 +923,10 @@ object WhiteboardModel {
         val snappedDeg = (kotlin.math.round(angleDeg / 45.0) * 45.0)
         if (kotlin.math.abs(angleDeg - snappedDeg) <= toleranceDeg) {
             val rad = Math.toRadians(snappedDeg)
-            return NormalizedPoint(
-                x = (anchor.x + (len * kotlin.math.cos(rad)).toFloat()).coerceIn(0f, 1f),
-                y = (anchor.y + (len * kotlin.math.sin(rad)).toFloat()).coerceIn(0f, 1f)
-            )
+            val nx = anchor.x + (len * kotlin.math.cos(rad)).toFloat()
+            val ny = anchor.y + (len * kotlin.math.sin(rad)).toFloat()
+            return if (unrestricted) NormalizedPoint(nx, ny)
+            else NormalizedPoint(nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
         }
         return end
     }
@@ -979,12 +1015,17 @@ object WhiteboardModel {
      * Classifies a motionless hold-to-snap freehand stroke into "line", "arrow", "circle",
      * "triangle", or "rectangle". Returns null when the stroke resembles regular handwriting.
      */
-    fun classifyHoldToSnapShape(points: List<NormalizedPoint>): Pair<String, List<NormalizedPoint>>? {
+    fun classifyHoldToSnapShape(
+        points: List<NormalizedPoint>,
+        unrestricted: Boolean = false
+    ): Pair<String, List<NormalizedPoint>>? {
         if (points.size < 8) return null
-        var minX = 1f
-        var maxX = 0f
-        var minY = 1f
-        var maxY = 0f
+        // Seed from the first point (not the unit square) so strokes drawn
+        // outside [0,1] on an infinite canvas get correct bounds.
+        var minX = points.first().x
+        var maxX = points.first().x
+        var minY = points.first().y
+        var maxY = points.first().y
         var pathLen = 0f
         for (i in points.indices) {
             val p = points[i]
@@ -1010,7 +1051,7 @@ object WhiteboardModel {
         if (ratio > 0.88f) {
             val maxDev = points.maxOf { pointToSegmentDistance(it, first, last) }
             if (maxDev <= (startEndDist * 0.075f).coerceAtLeast(0.014f)) {
-                val snappedEnd = snapEndpointAngle(first, last)
+                val snappedEnd = snapEndpointAngle(first, last, unrestricted = unrestricted)
                 return "line" to listOf(first, snappedEnd)
             }
         }
@@ -1026,7 +1067,7 @@ object WhiteboardModel {
             }
             val shaftMaxDev = (0..shaftIdx).maxOf { pointToSegmentDistance(points[it], first, shaftPt) }
             if (shaftLen > 0f && shaftDist / shaftLen > 0.89f && shaftMaxDev <= (shaftDist * 0.08f).coerceAtLeast(0.015f)) {
-                val snappedTip = snapEndpointAngle(first, shaftPt)
+                val snappedTip = snapEndpointAngle(first, shaftPt, unrestricted = unrestricted)
                 return "arrow" to listOf(first, snappedTip)
             }
         }
@@ -1047,8 +1088,14 @@ object WhiteboardModel {
                 return if (aspect >= 0.82f) {
                     val r = ((w + h) * 0.25f).coerceAtLeast(0.02f)
                     "circle" to listOf(
-                        NormalizedPoint((cx - r).coerceIn(0f, 1f), (cy - r).coerceIn(0f, 1f)),
-                        NormalizedPoint((cx + r).coerceIn(0f, 1f), (cy + r).coerceIn(0f, 1f))
+                        NormalizedPoint(
+                            if (unrestricted) cx - r else (cx - r).coerceIn(0f, 1f),
+                            if (unrestricted) cy - r else (cy - r).coerceIn(0f, 1f)
+                        ),
+                        NormalizedPoint(
+                            if (unrestricted) cx + r else (cx + r).coerceIn(0f, 1f),
+                            if (unrestricted) cy + r else (cy + r).coerceIn(0f, 1f)
+                        )
                     )
                 } else {
                     "circle" to listOf(NormalizedPoint(minX, minY), NormalizedPoint(maxX, maxY))
@@ -1103,15 +1150,19 @@ object WhiteboardModel {
     fun eraseWholeStrokes(
         strokes: List<SharedStroke>,
         eraserPt: NormalizedPoint,
-        hitRadius: Float = 0.032f
+        hitRadius: Float = 0.032f,
+        zoomScale: Float = 1f
     ): List<SharedStroke> {
+        // Zoom-invariant eraser: normalized radius = radius / zoomScale so the
+        // physical footprint is constant at 0.25x and 5x zoom.
+        val effectiveHitRadius = hitRadius / zoomScale.coerceIn(0.25f, 5f)
         return strokes.filterNot { stroke ->
             if (stroke.isEraser || stroke.points.isEmpty()) return@filterNot false
             when (stroke.shape) {
                 "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch" -> {
                     val b = strokeBounds(stroke) ?: return@filterNot false
-                    eraserPt.x in (b.left - hitRadius)..(b.right + hitRadius) &&
-                        eraserPt.y in (b.top - hitRadius)..(b.bottom + hitRadius)
+                    eraserPt.x in (b.left - effectiveHitRadius)..(b.right + effectiveHitRadius) &&
+                        eraserPt.y in (b.top - effectiveHitRadius)..(b.bottom + effectiveHitRadius)
                 }
                 "rectangle" -> {
                     val b = strokeBounds(stroke) ?: return@filterNot false
@@ -1124,7 +1175,7 @@ object WhiteboardModel {
                         pointToSegmentDistance(eraserPt, tr, br),
                         pointToSegmentDistance(eraserPt, br, bl),
                         pointToSegmentDistance(eraserPt, bl, tl)
-                    ) <= hitRadius
+                    ) <= effectiveHitRadius
                 }
                 "triangle" -> {
                     if (stroke.points.size < 3) return@filterNot false
@@ -1135,15 +1186,15 @@ object WhiteboardModel {
                         pointToSegmentDistance(eraserPt, a, b),
                         pointToSegmentDistance(eraserPt, b, c),
                         pointToSegmentDistance(eraserPt, c, a)
-                    ) <= hitRadius
+                    ) <= effectiveHitRadius
                 }
                 else -> {
                     if (stroke.points.size == 1) {
                         val p = stroke.points.first()
-                        hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= hitRadius
+                        hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= effectiveHitRadius
                     } else {
                         (0 until stroke.points.lastIndex).any { idx ->
-                            pointToSegmentDistance(eraserPt, stroke.points[idx], stroke.points[idx + 1]) <= hitRadius
+                            pointToSegmentDistance(eraserPt, stroke.points[idx], stroke.points[idx + 1]) <= effectiveHitRadius
                         }
                     }
                 }
@@ -1159,8 +1210,10 @@ object WhiteboardModel {
     fun erasePartialStrokes(
         strokes: List<SharedStroke>,
         eraserPt: NormalizedPoint,
-        hitRadius: Float = 0.028f
+        hitRadius: Float = 0.028f,
+        zoomScale: Float = 1f
     ): List<SharedStroke> {
+        val effectiveHitRadius = hitRadius / zoomScale.coerceIn(0.25f, 5f)
         val out = ArrayList<SharedStroke>(strokes.size)
         for (stroke in strokes) {
             if (stroke.isEraser || stroke.shape != "freehand" || stroke.points.isEmpty()) {
@@ -1169,7 +1222,7 @@ object WhiteboardModel {
             }
             if (stroke.points.size == 1) {
                 val p = stroke.points.first()
-                if (hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) > hitRadius) {
+                if (hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) > effectiveHitRadius) {
                     out.add(stroke)
                 }
                 continue
@@ -1180,7 +1233,7 @@ object WhiteboardModel {
             val hasWidths = stroke.pointWidths.size == stroke.points.size
             for (i in stroke.points.indices) {
                 val p = stroke.points[i]
-                val inside = hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= hitRadius
+                val inside = hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= effectiveHitRadius
                 if (!inside) {
                     curPts.add(p)
                     if (hasWidths) curWidths.add(stroke.pointWidths[i])

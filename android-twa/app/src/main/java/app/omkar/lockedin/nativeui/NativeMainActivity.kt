@@ -979,6 +979,7 @@ class NativeMainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         focusViewModel.setAppForeground(false)
+        roomsViewModel.flushPendingNotebookWrites()
         roomsViewModel.setAppForeground(false)
     }
 
