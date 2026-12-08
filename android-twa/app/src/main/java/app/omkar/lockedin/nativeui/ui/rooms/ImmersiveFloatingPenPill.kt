@@ -18,6 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.AutoFixOff
 import androidx.compose.material.icons.rounded.BorderColor
 import androidx.compose.material.icons.rounded.Edit
@@ -44,8 +46,10 @@ import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +106,16 @@ internal enum class PillCorner {
 }
 
 internal object ImmersivePenPillLogic {
+    val thicknessPresets: List<Float> = listOf(3f, 6f, 10f)
+
+    fun nearestThicknessPreset(
+        thickness: Float,
+        presets: List<Float> = thicknessPresets
+    ): Float {
+        if (presets.isEmpty()) return thickness
+        return presets.minByOrNull { abs(it - thickness) } ?: presets.first()
+    }
+
     fun quickColorSwatches(paletteColors: List<Long>, selectedColorArgb: Long): List<Long> {
         val base = paletteColors.distinct()
         if (base.isEmpty()) return listOf(selectedColorArgb)
@@ -151,19 +165,28 @@ internal object ImmersivePenPillLogic {
 @Composable
 internal fun ImmersiveFloatingPenPill(
     activeTool: WhiteboardTool,
+    penStyle: PenStyle = PenStyle.FOUNTAIN,
     selectedColorArgb: Long,
+    strokeThickness: Float = 4f,
     canUndo: Boolean,
     canRedo: Boolean,
     paletteColors: List<Long>,
     gridMode: WhiteboardGridMode,
+    gridSnapEnabled: Boolean = false,
+    zoomWindowEnabled: Boolean = false,
     showMinimap: Boolean,
     rulerEnabled: Boolean,
     isCanvasDrawing: Boolean,
     onSelectTool: (WhiteboardTool) -> Unit,
+    onCyclePenStyle: () -> Unit = {},
     onSelectColor: (Long) -> Unit,
+    onSelectThickness: (Float) -> Unit = {},
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onCycleGrid: () -> Unit,
+    onSelectGridMode: (WhiteboardGridMode) -> Unit = {},
+    onToggleGridSnap: () -> Unit = {},
+    onToggleZoomWindow: () -> Unit = {},
     onToggleMinimap: () -> Unit,
     onToggleRuler: () -> Unit,
     onExitFullscreen: () -> Unit,
@@ -177,7 +200,7 @@ internal fun ImmersiveFloatingPenPill(
     var dockedCorner by rememberSaveable { mutableStateOf(PillCorner.BOTTOM_LEFT) }
     var moreMenuExpanded by remember { mutableStateOf(false) }
 
-    // Auto-minimize into corner bubble the moment drawing starts.
+    // Instant auto-collapse the moment pen or finger ink touches the paper.
     LaunchedEffect(isCanvasDrawing) {
         if (isCanvasDrawing && !isCollapsed) {
             isCollapsed = true
@@ -188,12 +211,15 @@ internal fun ImmersiveFloatingPenPill(
     val quickColors = remember(paletteColors, selectedColorArgb) {
         ImmersivePenPillLogic.quickColorSwatches(paletteColors, selectedColorArgb)
     }
+    val activeThicknessPreset = remember(strokeThickness) {
+        ImmersivePenPillLogic.nearestThicknessPreset(strokeThickness)
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val containerWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val containerHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val marginPx = with(density) { 12.dp.toPx() }
-        var bubbleSize by remember { mutableStateOf(IntSize(132, 88)) }
+        val marginPx = with(density) { 10.dp.toPx() }
+        var bubbleSize by remember { mutableStateOf(IntSize(136, 108)) }
         var isDragging by remember { mutableStateOf(false) }
 
         val (targetX, targetY) = ImmersivePenPillLogic.cornerPosition(
@@ -210,12 +236,12 @@ internal fun ImmersiveFloatingPenPill(
 
         val animX by animateFloatAsState(
             targetValue = if (isDragging) dragX else targetX,
-            animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow),
+            animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
             label = "pill_bubble_x"
         )
         val animY by animateFloatAsState(
             targetValue = if (isDragging) dragY else targetY,
-            animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow),
+            animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
             label = "pill_bubble_y"
         )
 
@@ -223,10 +249,10 @@ internal fun ImmersiveFloatingPenPill(
             targetState = isCollapsed,
             transitionSpec = {
                 (fadeIn(spring(stiffness = Spring.StiffnessMedium)) +
-                    scaleIn(initialScale = 0.88f, animationSpec = spring(dampingRatio = 0.78f)))
+                    scaleIn(initialScale = 0.86f, animationSpec = spring(dampingRatio = 0.78f)))
                     .togetherWith(
                         fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                            scaleOut(targetScale = 0.90f)
+                            scaleOut(targetScale = 0.88f)
                     )
             },
             label = "immersive_pill_collapse",
@@ -242,12 +268,12 @@ internal fun ImmersiveFloatingPenPill(
                         modifier = Modifier
                             .offset { IntOffset(renderX.roundToInt(), renderY.roundToInt()) }
                             .onSizeChanged { bubbleSize = it }
-                            .shadow(8.dp, RoundedCornerShape(50))
+                            .shadow(10.dp, RoundedCornerShape(50))
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xEE101522))
+                            .background(Color(0xE8101522))
                             .border(
-                                1.2.dp,
-                                palette.border.copy(alpha = 0.9f),
+                                1.dp,
+                                palette.border.copy(alpha = 0.85f),
                                 RoundedCornerShape(50)
                             )
                             .pointerInput(containerWidthPx, containerHeightPx, bubbleSize) {
@@ -296,9 +322,9 @@ internal fun ImmersiveFloatingPenPill(
                                     }
                                 }
                             }
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            .padding(start = 4.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         val dotColor = when (activeTool) {
                             WhiteboardTool.ERASER -> CrimsonAlert
@@ -307,19 +333,49 @@ internal fun ImmersiveFloatingPenPill(
                         }
                         Box(
                             modifier = Modifier
-                                .size(13.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (activeTool == WhiteboardTool.HIGHLIGHTER) dotColor.copy(alpha = 0.55f)
+                                    if (activeTool == WhiteboardTool.HIGHLIGHTER) dotColor.copy(alpha = 0.62f)
                                     else dotColor
                                 )
-                                .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
-                        )
+                                .border(1.6.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when (activeTool) {
+                                WhiteboardTool.ERASER -> Icon(
+                                    imageVector = Icons.Rounded.AutoFixOff,
+                                    contentDescription = "Eraser active",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                WhiteboardTool.LASSO -> Icon(
+                                    imageVector = Icons.Rounded.Gesture,
+                                    contentDescription = "Lasso active",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                else -> {
+                                    val coreSize = when (activeThicknessPreset) {
+                                        3f -> 5.dp
+                                        6f -> 7.dp
+                                        else -> 10.dp
+                                    }
+                                    val coreColor = if (dotColor.luminance() > 0.65f) Color(0xFF0F172A) else Color.White.copy(alpha = 0.85f)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(coreSize)
+                                            .clip(CircleShape)
+                                            .background(coreColor)
+                                    )
+                                }
+                            }
+                        }
                         Icon(
                             imageVector = if (isTopCorner) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
                             contentDescription = "Expand pen dock",
-                            tint = palette.textPrimary,
-                            modifier = Modifier.size(16.dp)
+                            tint = palette.textPrimary.copy(alpha = 0.82f),
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
@@ -327,37 +383,37 @@ internal fun ImmersiveFloatingPenPill(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     Row(
                         modifier = Modifier
-                            .shadow(12.dp, RoundedCornerShape(50))
+                            .shadow(14.dp, RoundedCornerShape(50))
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xF2101522))
+                            .background(Color(0xF4101522))
                             .border(1.dp, palette.border.copy(alpha = 0.9f), RoundedCornerShape(50))
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // Manual minimize chevron
+                        // Collapse to edge bubble
                         IconButton(
                             onClick = {
                                 moreMenuExpanded = false
                                 isCollapsed = true
                             },
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ExpandMore,
                                 contentDescription = "Minimize pen dock",
                                 tint = palette.textSecondary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
 
-                        // Primary Noteshelf-style single-row tools
+                        // Primary single-row Noteshelf tools: Pen (tap again to cycle Fountain/Ballpoint/Brush), Highlighter, Eraser, Lasso
                         val penHighlightTint = if (selectedColorArgb != 0L && Color(selectedColorArgb).luminance() > 0.22f) {
                             Color(selectedColorArgb)
                         } else {
@@ -365,10 +421,16 @@ internal fun ImmersiveFloatingPenPill(
                         }
                         NoteshelfDockToolButton(
                             icon = Icons.Rounded.Edit,
-                            contentDescription = "Pen",
+                            contentDescription = "Pen (${penStyle.label})",
                             active = activeTool == WhiteboardTool.PEN,
                             activeTint = penHighlightTint,
-                            onClick = { onSelectTool(WhiteboardTool.PEN) }
+                            onClick = {
+                                if (activeTool == WhiteboardTool.PEN) {
+                                    onCyclePenStyle()
+                                } else {
+                                    onSelectTool(WhiteboardTool.PEN)
+                                }
+                            }
                         )
                         NoteshelfDockToolButton(
                             icon = Icons.Rounded.BorderColor,
@@ -394,7 +456,7 @@ internal fun ImmersiveFloatingPenPill(
 
                         DockVerticalDivider(palette.border.copy(alpha = 0.65f))
 
-                        // 3 Quick Colors
+                        // 3 Favorite Color Swatches
                         quickColors.forEach { argb ->
                             val selected = selectedColorArgb == argb &&
                                 activeTool != WhiteboardTool.ERASER &&
@@ -415,11 +477,43 @@ internal fun ImmersiveFloatingPenPill(
 
                         DockVerticalDivider(palette.border.copy(alpha = 0.65f))
 
+                        // 3 Stroke Thickness Dots (Fine 3px, Medium 6px, Bold 10px)
+                        ImmersivePenPillLogic.thicknessPresets.forEachIndexed { idx, preset ->
+                            val selected = activeThicknessPreset == preset
+                            val dotDiameter = when (idx) {
+                                0 -> 5.dp
+                                1 -> 8.dp
+                                else -> 11.dp
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(if (selected) IndigoDim.copy(alpha = 0.85f) else Color.Transparent)
+                                    .border(
+                                        width = if (selected) 1.2.dp else 0.dp,
+                                        color = if (selected) IndigoBright else Color.Transparent,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { onSelectThickness(preset) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(dotDiameter)
+                                        .clip(CircleShape)
+                                        .background(if (selected) penHighlightTint else palette.textSecondary)
+                                )
+                            }
+                        }
+
+                        DockVerticalDivider(palette.border.copy(alpha = 0.65f))
+
                         // Undo & Redo
                         IconButton(
                             onClick = onUndo,
                             enabled = canUndo,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Undo,
@@ -431,7 +525,7 @@ internal fun ImmersiveFloatingPenPill(
                         IconButton(
                             onClick = onRedo,
                             enabled = canRedo,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Redo,
@@ -441,14 +535,18 @@ internal fun ImmersiveFloatingPenPill(
                             )
                         }
 
-                        // Compact ••• Secondary Tools Popover (Grid, Minimap, Ruler)
+                        // ••• Secondary Tools Popover (Zoom Box, Ruler, Paper Template, Grid Snap, Minimap)
                         Box {
-                            val anySecondaryActive = rulerEnabled || showMinimap || gridMode != WhiteboardGridMode.NONE
+                            val anySecondaryActive = zoomWindowEnabled ||
+                                rulerEnabled ||
+                                gridSnapEnabled ||
+                                showMinimap ||
+                                gridMode != WhiteboardGridMode.NONE
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(26.dp)
                                     .clip(CircleShape)
-                                    .background(if (moreMenuExpanded || rulerEnabled) IndigoDim else SlateElevated)
+                                    .background(if (moreMenuExpanded || anySecondaryActive) IndigoDim else SlateElevated)
                                     .border(
                                         1.dp,
                                         if (moreMenuExpanded || anySecondaryActive) IndigoBright.copy(alpha = 0.7f) else palette.border,
@@ -459,9 +557,9 @@ internal fun ImmersiveFloatingPenPill(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.MoreHoriz,
-                                    contentDescription = "Secondary tools",
-                                    tint = if (moreMenuExpanded || rulerEnabled) IndigoBright else palette.textPrimary,
-                                    modifier = Modifier.size(16.dp)
+                                    contentDescription = "More tools",
+                                    tint = if (moreMenuExpanded || anySecondaryActive) IndigoBright else palette.textPrimary,
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
 
@@ -478,20 +576,130 @@ internal fun ImmersiveFloatingPenPill(
                                 DropdownMenuItem(
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Rounded.GridOn,
+                                            imageVector = Icons.Rounded.ZoomIn,
                                             contentDescription = null,
-                                            tint = if (gridMode != WhiteboardGridMode.NONE) IndigoBright else palette.textSecondary,
+                                            tint = if (zoomWindowEnabled) palette.secondary else palette.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     },
                                     text = {
                                         SecondaryToggleMenuRow(
-                                            label = "Grid",
-                                            status = gridMode.label,
-                                            active = gridMode != WhiteboardGridMode.NONE
+                                            label = "Zoom Box",
+                                            status = if (zoomWindowEnabled) "ON" else "OFF",
+                                            active = zoomWindowEnabled
                                         )
                                     },
-                                    onClick = { onCycleGrid() }
+                                    onClick = {
+                                        onToggleZoomWindow()
+                                        moreMenuExpanded = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Straighten,
+                                            contentDescription = null,
+                                            tint = if (rulerEnabled) IndigoBright else palette.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    text = {
+                                        SecondaryToggleMenuRow(
+                                            label = "Straightedge Ruler",
+                                            status = if (rulerEnabled) "ON" else "OFF",
+                                            active = rulerEnabled
+                                        )
+                                    },
+                                    onClick = {
+                                        onToggleRuler()
+                                        moreMenuExpanded = false
+                                    }
+                                )
+                                HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.GridOn,
+                                            contentDescription = null,
+                                            tint = if (gridMode != WhiteboardGridMode.NONE) IndigoBright else palette.textSecondary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "Paper Template",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.textPrimary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val templateOptions = listOf(
+                                            WhiteboardGridMode.RULED to "Ruled",
+                                            WhiteboardGridMode.SQUARE to "Grid",
+                                            WhiteboardGridMode.DOTS to "Dotted",
+                                            WhiteboardGridMode.NONE to "Blank"
+                                        )
+                                        templateOptions.forEach { (mode, label) ->
+                                            val active = gridMode == mode
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(if (active) IndigoDim else SlateElevated)
+                                                    .border(
+                                                        1.dp,
+                                                        if (active) IndigoBright else palette.border.copy(alpha = 0.6f),
+                                                        RoundedCornerShape(8.dp)
+                                                    )
+                                                    .clickable {
+                                                        if (mode != gridMode) {
+                                                            onSelectGridMode(mode)
+                                                        } else {
+                                                            onCycleGrid()
+                                                        }
+                                                    }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (active) IndigoBright else palette.textSecondary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoFixHigh,
+                                            contentDescription = null,
+                                            tint = if (gridSnapEnabled) EmeraldFocus else palette.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    text = {
+                                        SecondaryToggleMenuRow(
+                                            label = "Grid Snap",
+                                            status = if (gridSnapEnabled) "ON" else "OFF",
+                                            active = gridSnapEnabled
+                                        )
+                                    },
+                                    onClick = {
+                                        onToggleGridSnap()
+                                        moreMenuExpanded = false
+                                    }
                                 )
                                 DropdownMenuItem(
                                     leadingIcon = {
@@ -514,46 +722,25 @@ internal fun ImmersiveFloatingPenPill(
                                         moreMenuExpanded = false
                                     }
                                 )
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Straighten,
-                                            contentDescription = null,
-                                            tint = if (rulerEnabled) IndigoBright else palette.textSecondary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    text = {
-                                        SecondaryToggleMenuRow(
-                                            label = "Ruler",
-                                            status = if (rulerEnabled) "ON" else "OFF",
-                                            active = rulerEnabled
-                                        )
-                                    },
-                                    onClick = {
-                                        onToggleRuler()
-                                        moreMenuExpanded = false
-                                    }
-                                )
                             }
                         }
 
                         // Exit Fullscreen
                         Box(
                             modifier = Modifier
-                                .height(26.dp)
+                                .height(24.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(CrimsonAlert.copy(alpha = 0.20f))
                                 .border(1.dp, CrimsonAlert.copy(alpha = 0.6f), RoundedCornerShape(50))
                                 .clickable(onClick = onExitFullscreen)
-                                .padding(horizontal = 7.dp),
+                                .padding(horizontal = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.FullscreenExit,
                                 contentDescription = "Exit Fullscreen",
                                 tint = CrimsonAlert,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
