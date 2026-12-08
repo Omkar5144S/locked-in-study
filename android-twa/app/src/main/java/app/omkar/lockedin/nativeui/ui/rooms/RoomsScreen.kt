@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.AnimatedContent
@@ -483,23 +484,30 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNotebookGrid(
     paperColor: Color,
     zoomScale: Float,
     minZoom: Float,
-    maxZoom: Float
+    maxZoom: Float,
+    panOffsetX: Float = 0f,
+    panOffsetY: Float = 0f
 ) {
     val w = size.width
     val h = size.height
     val isLightPaper = paperColor.luminance() > 0.5f
     val gridInk = if (isLightPaper) Color(0xFF1E293B) else Color.White
     val z = zoomScale.coerceIn(minZoom, maxZoom)
+    val vpLeft = (0.5f - (0.5f + panOffsetX / w) / z) * w
+    val vpTop = (0.5f - (0.5f + panOffsetY / h) / z) * h
+    val vpRight = vpLeft + w / z
+    val vpBottom = vpTop + h / z
+    fun firstTile(bound: Float, step: Float) = kotlin.math.floor(bound / step) * step
     when (gridMode) {
         WhiteboardGridMode.NONE -> Unit
         WhiteboardGridMode.DOTS -> {
             val step = 24.dp.toPx()
             val dotRadius = 1.35.dp.toPx() / kotlin.math.sqrt(z)
             val alpha = if (isLightPaper) 0.28f else 0.16f
-            var gx = step
-            while (gx < w) {
-                var gy = step
-                while (gy < h) {
+            var gx = firstTile(vpLeft, step)
+            while (gx <= vpRight) {
+                var gy = firstTile(vpTop, step)
+                while (gy <= vpBottom) {
                     drawCircle(gridInk.copy(alpha = alpha), radius = dotRadius, center = Offset(gx, gy))
                     gy += step
                 }
@@ -510,45 +518,54 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNotebookGrid(
             val step = 28.dp.toPx()
             val lineW = 1.1f / z
             val alpha = if (isLightPaper) 0.24f else 0.13f
-            var gy = step
-            while (gy < h) {
-                drawLine(gridInk.copy(alpha = alpha), Offset(0f, gy), Offset(w, gy), strokeWidth = lineW)
+            var gy = firstTile(vpTop, step)
+            while (gy <= vpBottom) {
+                drawLine(gridInk.copy(alpha = alpha), Offset(vpLeft, gy), Offset(vpRight, gy), strokeWidth = lineW)
                 gy += step
             }
         }
         WhiteboardGridMode.CORNELL -> {
             val lineW = 1.1f / z
-            val headerY = h * 0.10f
-            val summaryY = h * 0.84f
-            val cueX = w * 0.27f
             val ruleColor = CrimsonAlert.copy(alpha = if (isLightPaper) 0.45f else 0.35f)
-            drawLine(ruleColor, Offset(0f, headerY), Offset(w, headerY), strokeWidth = lineW * 1.4f)
-            drawLine(ruleColor, Offset(cueX, headerY), Offset(cueX, summaryY), strokeWidth = lineW * 1.4f)
-            drawLine(ruleColor, Offset(0f, summaryY), Offset(w, summaryY), strokeWidth = lineW * 1.4f)
-            val step = 26.dp.toPx()
-            val alpha = if (isLightPaper) 0.22f else 0.12f
-            var gy = headerY + step
-            while (gy < summaryY) {
-                drawLine(gridInk.copy(alpha = alpha), Offset(cueX + 6.dp.toPx(), gy), Offset(w - 8.dp.toPx(), gy), strokeWidth = lineW)
-                gy += step
+            var pageLeft = firstTile(vpLeft, w)
+            val pageTop = firstTile(vpTop, h)
+            while (pageLeft <= vpRight) {
+                var pageTopY = pageTop
+                while (pageTopY <= vpBottom) {
+                    val headerY = pageTopY + h * 0.10f
+                    val summaryY = pageTopY + h * 0.84f
+                    val cueX = pageLeft + w * 0.27f
+                    drawLine(ruleColor, Offset(pageLeft, headerY), Offset(pageLeft + w, headerY), strokeWidth = lineW * 1.4f)
+                    drawLine(ruleColor, Offset(cueX, headerY), Offset(cueX, summaryY), strokeWidth = lineW * 1.4f)
+                    drawLine(ruleColor, Offset(pageLeft, summaryY), Offset(pageLeft + w, summaryY), strokeWidth = lineW * 1.4f)
+                    val step = 26.dp.toPx()
+                    val alpha = if (isLightPaper) 0.22f else 0.12f
+                    var gy = headerY + step
+                    while (gy < summaryY) {
+                        drawLine(gridInk.copy(alpha = alpha), Offset(cueX + 6.dp.toPx(), gy), Offset(pageLeft + w - 8.dp.toPx(), gy), strokeWidth = lineW)
+                        gy += step
+                    }
+                    pageTopY += h
+                }
+                pageLeft += w
             }
         }
         WhiteboardGridMode.SQUARE -> {
             val step = 24.dp.toPx()
             val lineW = 1f / z
-            var ix = 1
-            var gx = step
-            while (gx < w) {
-                val alpha = if (ix % 4 == 0) (if (isLightPaper) 0.24f else 0.18f) else (if (isLightPaper) 0.12f else 0.08f)
-                drawLine(gridInk.copy(alpha = alpha), Offset(gx, 0f), Offset(gx, h), strokeWidth = lineW)
+            var ix = kotlin.math.floor(vpLeft / step).toInt()
+            var gx = firstTile(vpLeft, step)
+            while (gx <= vpRight) {
+                val alpha = if (kotlin.math.abs(ix) % 4 == 0) (if (isLightPaper) 0.24f else 0.18f) else (if (isLightPaper) 0.12f else 0.08f)
+                drawLine(gridInk.copy(alpha = alpha), Offset(gx, vpTop), Offset(gx, vpBottom), strokeWidth = lineW)
                 gx += step
                 ix++
             }
-            var iy = 1
-            var gy = step
-            while (gy < h) {
-                val alpha = if (iy % 4 == 0) (if (isLightPaper) 0.24f else 0.18f) else (if (isLightPaper) 0.12f else 0.08f)
-                drawLine(gridInk.copy(alpha = alpha), Offset(0f, gy), Offset(w, gy), strokeWidth = lineW)
+            var iy = kotlin.math.floor(vpTop / step).toInt()
+            var gy = firstTile(vpTop, step)
+            while (gy <= vpBottom) {
+                val alpha = if (kotlin.math.abs(iy) % 4 == 0) (if (isLightPaper) 0.24f else 0.18f) else (if (isLightPaper) 0.12f else 0.08f)
+                drawLine(gridInk.copy(alpha = alpha), Offset(vpLeft, gy), Offset(vpRight, gy), strokeWidth = lineW)
                 gy += step
                 iy++
             }
@@ -559,15 +576,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNotebookGrid(
             val alpha = if (isLightPaper) 0.20f else 0.12f
             val tan30 = kotlin.math.tan(Math.toRadians(30.0)).toFloat()
             val dy = step * tan30
-            var gy = -h
-            while (gy < h * 2f) {
-                drawLine(gridInk.copy(alpha = alpha), Offset(0f, gy), Offset(w, gy + w * tan30), strokeWidth = lineW)
-                drawLine(gridInk.copy(alpha = alpha), Offset(0f, gy), Offset(w, gy - w * tan30), strokeWidth = lineW)
+            var gy = vpTop - w
+            while (gy < vpBottom + w) {
+                drawLine(gridInk.copy(alpha = alpha), Offset(vpLeft, gy), Offset(vpRight, gy + w * tan30), strokeWidth = lineW)
+                drawLine(gridInk.copy(alpha = alpha), Offset(vpLeft, gy), Offset(vpRight, gy - w * tan30), strokeWidth = lineW)
                 gy += dy * 2f
             }
-            var gx = step
-            while (gx < w) {
-                drawLine(gridInk.copy(alpha = alpha * 0.85f), Offset(gx, 0f), Offset(gx, h), strokeWidth = lineW)
+            var gx = firstTile(vpLeft, step)
+            while (gx <= vpRight) {
+                drawLine(gridInk.copy(alpha = alpha * 0.85f), Offset(gx, vpTop), Offset(gx, vpBottom), strokeWidth = lineW)
                 gx += step
             }
         }
@@ -612,7 +629,7 @@ private fun ContinuousStrokeWidthPopover(
                     fontWeight = FontWeight.Bold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(2f, 6f, 12f, 18f).forEach { preset ->
+                    listOf(3f, 6f, 10f).forEach { preset ->
                         val active = kotlin.math.abs(thickness - preset) < 0.8f
                         Box(
                             modifier = Modifier
@@ -620,6 +637,7 @@ private fun ContinuousStrokeWidthPopover(
                                 .background(if (active) palette.primaryDim else palette.elevated)
                                 .border(1.dp, if (active) palette.primaryBright else palette.border, RoundedCornerShape(50))
                                 .clickable { onThicknessChange(preset) }
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Text("${preset.toInt()}px", style = MaterialTheme.typography.labelSmall, color = if (active) palette.primaryBright else palette.textSecondary, fontSize = 10.sp)
@@ -629,7 +647,7 @@ private fun ContinuousStrokeWidthPopover(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close size slider",
                         tint = palette.textSecondary,
-                        modifier = Modifier.size(16.dp).clickable(onClick = onDismiss)
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onDismiss)
                     )
                 }
             }
@@ -881,7 +899,7 @@ private fun DualModeWhiteboardPanel(
                 .fillMaxWidth()
                 .then(if (isFull) Modifier.fillMaxSize() else Modifier)
                 .clip(RoundedCornerShape(if (isFull) 0.dp else 14.dp))
-                .background(Color(0xFF0E1420))
+                .background(resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF0E1420)))
                 .border(1.dp, SlateBorder, RoundedCornerShape(if (isFull) 0.dp else 14.dp))
         ) {
             // Header: Mode Segmented Toggle + Sync Badge + Collapse / Fullscreen
@@ -925,7 +943,7 @@ private fun DualModeWhiteboardPanel(
                 }
                 Spacer(modifier = Modifier.width(6.dp))
                 if (!isFull) {
-                    IconButton(onClick = onToggleCollapsed, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onToggleCollapsed, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(
                             imageVector = if (wbState.isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
                             contentDescription = if (wbState.isCollapsed) "Expand whiteboard" else "Collapse whiteboard",
@@ -934,7 +952,7 @@ private fun DualModeWhiteboardPanel(
                         )
                     }
                 }
-                IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onToggleFullscreen, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                     Icon(
                         imageVector = if (isFull) Icons.Rounded.CloseFullscreen else Icons.Rounded.Fullscreen,
                         contentDescription = if (isFull) "Exit fullscreen" else "Fullscreen whiteboard",
@@ -968,6 +986,7 @@ private fun DualModeWhiteboardPanel(
                                 val activeH = kotlin.math.abs(wbState.panelHeightDp - h) < 25
                                 Box(
                                     modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(if (activeH) IndigoDim else SlateElevated)
                                         .clickable { onResizeHeight(h) }
@@ -993,7 +1012,7 @@ private fun DualModeWhiteboardPanel(
                         val selected = wbState.tool == WhiteboardTool.PEN && wbState.selectedColorArgb == argb
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(CircleShape)
                                 .background(Color(argb))
                                 .border(
@@ -1018,6 +1037,7 @@ private fun DualModeWhiteboardPanel(
                     toolItems.forEach { (tool, label) ->
                         Box(
                             modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (wbState.tool == tool) IndigoDim else SlateElevated)
                                 .clickable { onSelectTool(tool) }
@@ -1029,6 +1049,7 @@ private fun DualModeWhiteboardPanel(
                 if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
                         Box(
                             modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(IndigoDim)
                                 .clickable(onClick = onResetZoom)
@@ -1039,6 +1060,7 @@ private fun DualModeWhiteboardPanel(
                     }
                     Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (wbState.gridMode != WhiteboardGridMode.NONE) IndigoDim else SlateElevated)
                             .clickable(onClick = onCycleGrid)
@@ -1048,6 +1070,7 @@ private fun DualModeWhiteboardPanel(
                     }
                     Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (showInlineSizeSlider) IndigoDim else SlateElevated)
                             .clickable {
@@ -1062,13 +1085,13 @@ private fun DualModeWhiteboardPanel(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    IconButton(onClick = onSnapShape, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = onSnapShape, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(Icons.Rounded.AutoFixHigh, contentDescription = "Snap shape", tint = EmeraldFocus, modifier = Modifier.size(16.dp))
                     }
-                    IconButton(onClick = onUndo, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = onUndo, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextSecondary, modifier = Modifier.size(16.dp))
                     }
-                    IconButton(onClick = onRedo, enabled = wbState.canRedo, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = onRedo, enabled = wbState.canRedo, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) TextPrimary else TextMuted, modifier = Modifier.size(16.dp))
                     }
                     IconButton(
@@ -1082,11 +1105,11 @@ private fun DualModeWhiteboardPanel(
                                 ).show()
                             }
                         },
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = "Export PNG", tint = IndigoBright, modifier = Modifier.size(16.dp))
                     }
-                    IconButton(onClick = onClear, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = onClear, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear board", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
                     }
                 }
@@ -1131,7 +1154,7 @@ private fun DualModeWhiteboardPanel(
                         .fillMaxWidth()
                         .then(if (isFull) Modifier.weight(1f) else Modifier.height(wbState.panelHeightDp.dp))
                         .clip(RoundedCornerShape(0.dp))
-                        .background(Color(0xFF101722))
+                        .background(resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF101722)))
                         .onSizeChanged { canvasSize = it }
                         .pointerInput(wbState.mode, canvasSize) {
                             awaitEachGesture {
@@ -1158,12 +1181,16 @@ private fun DualModeWhiteboardPanel(
 
                                 if (hitHandle != null && currentSelected != null) {
                                     var prevNorm = startPt
+                                    var canceled = false
                                     var workingStroke: SharedStroke = currentSelected
                                     activeHandlePreview = workingStroke
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val pressed = event.changes.filter { it.pressed }
-                                        if (pressed.isEmpty()) break
+                                        if (pressed.isEmpty()) {
+                                            canceled = event.changes.any { it.previousPressed && it.isConsumed }
+                                            break
+                                        }
                                         if (pressed.size >= 2) {
                                             inTransformGesture = true
                                             activeHandlePreview = null
@@ -1196,7 +1223,7 @@ private fun DualModeWhiteboardPanel(
                                             prevNorm = curNorm
                                         }
                                     }
-                                    if (!inTransformGesture) {
+                                    if (!inTransformGesture && !canceled) {
                                         onUpdateStroke(workingStroke)
                                     }
                                     activeHandlePreview = null
@@ -1206,11 +1233,15 @@ private fun DualModeWhiteboardPanel(
                                 activePoints.clear()
                                 activePoints.add(startPt)
                                 isDrawing = true
+                                var canceled = false
 
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val pressed = event.changes.filter { it.pressed }
-                                    if (pressed.isEmpty()) break
+                                    if (pressed.isEmpty()) {
+                                        canceled = event.changes.any { it.previousPressed && it.isConsumed }
+                                        break
+                                    }
                                     if (pressed.size >= 2) {
                                         if (isDrawing) {
                                             activePoints.clear()
@@ -1258,7 +1289,7 @@ private fun DualModeWhiteboardPanel(
                                     }
                                 }
 
-                                if (!inTransformGesture && isDrawing && activePoints.isNotEmpty()) {
+                                if (!canceled && !inTransformGesture && isDrawing && activePoints.isNotEmpty()) {
                                     onCommitStroke(activePoints.toList())
                                 }
                                 activePoints.clear()
@@ -1282,7 +1313,9 @@ private fun DualModeWhiteboardPanel(
                         paperColor = resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF101722)),
                         zoomScale = wbState.zoomScale,
                         minZoom = 0.5f,
-                        maxZoom = 4.0f
+                        maxZoom = 4.0f,
+                        panOffsetX = latestPanX,
+                        panOffsetY = latestPanY
                     )
                     fun drawShapeOrFreehand(
                         pts: List<NormalizedPoint>,
@@ -1441,7 +1474,8 @@ private fun DualModeWhiteboardPanel(
                     for (rawStroke in strokes) {
                         val stroke = if (activeHandlePreview?.id == rawStroke.id) activeHandlePreview!! else rawStroke
                         val baseColor = if (stroke.isEraser) Color(0xFF101722) else Color(stroke.colorArgb)
-                        val color = baseColor.copy(alpha = stroke.alpha.coerceIn(0.1f, 1f))
+                        val inkAlpha = if (kotlin.math.abs(stroke.alpha - 0.35f) < 0.001f) 0.42f else stroke.alpha
+                        val color = baseColor.copy(alpha = inkAlpha.coerceIn(0.1f, 1f))
                         drawShapeOrFreehand(stroke.points, color, stroke.thickness, stroke.shape, stroke.isDashed, stroke.text, stroke.imageUri)
                     }
                     // Selection bounding box + 4-corner resize handles + center move handle
@@ -1460,14 +1494,15 @@ private fun DualModeWhiteboardPanel(
                             size = androidx.compose.ui.geometry.Size(bw, bh),
                             style = Stroke(width = 1.6f, pathEffect = selectionDash)
                         )
-                        val handleRadius = 7.dp.toPx()
+                        val handleRadius = 12.dp.toPx()
+                        val handleInk = if (resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF101722)).luminance() > 0.5f) Color(0xFF172554) else Color.White
                         listOf(
                             Offset(left, top),
                             Offset(left + bw, top),
                             Offset(left, top + bh),
                             Offset(left + bw, top + bh)
                         ).forEach { corner ->
-                            drawCircle(Color.White, radius = handleRadius, center = corner)
+                            drawCircle(handleInk, radius = handleRadius, center = corner)
                             drawCircle(IndigoBright, radius = handleRadius, center = corner, style = Stroke(2.2f))
                         }
                         val centerPt = Offset(left + bw * 0.5f, top + bh * 0.5f)
@@ -1476,8 +1511,8 @@ private fun DualModeWhiteboardPanel(
                     }
                     if (activePoints.isNotEmpty()) {
                         val isHi = wbState.tool == WhiteboardTool.HIGHLIGHTER
-                        val previewColor = (if (wbState.tool == WhiteboardTool.ERASER) Color(0xFF101722) else Color(wbState.selectedColorArgb))
-                            .copy(alpha = if (isHi) 0.35f else 1f)
+                        val previewColor = (if (wbState.tool == WhiteboardTool.ERASER) resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF101722)) else Color(wbState.selectedColorArgb))
+                            .copy(alpha = if (isHi) 0.42f else 1f)
                         val previewWidth = when {
                             wbState.tool == WhiteboardTool.ERASER -> (wbState.strokeThickness * 3.5f).coerceAtLeast(12f)
                             isHi -> (wbState.strokeThickness * 2.8f).coerceAtLeast(14f)
@@ -1535,7 +1570,7 @@ private fun DualModeWhiteboardPanel(
             onDismissRequest = onToggleFullscreen,
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Box(modifier = Modifier.fillMaxSize().background(ObsidianBg)) {
+            Box(modifier = Modifier.fillMaxSize().background(resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF0E1420)))) {
                 BoardBody(isFull = true)
             }
         }
@@ -3931,6 +3966,7 @@ private class StudioCanvasPointerState {
     var singleHandle: WhiteboardModel.SelectionHandle? = null
     var singlePrevNorm: NormalizedPoint = NormalizedPoint(0f, 0f)
     var multiStartMs: Long = 0L
+    var suppressMultiTapUndoRedo: Boolean = false
     var multiMaxPointers: Int = 1
     var multiPrevCentroid: Offset = Offset.Zero
     var multiPrevSpan: Float = 0f
@@ -5235,11 +5271,6 @@ internal fun ProNotebookStudio(
         val currentDeck = uiState.activeDeck
         if (currentDeck == null || currentDeck.id != targetDeck.id) {
             ioScope.launch {
-                if (currentDeck != null) {
-                    withContext(Dispatchers.IO) {
-                        NotesStorage.saveDeck(context, currentDeck)
-                    }
-                }
                 val freshTarget = withContext(Dispatchers.IO) {
                     loadFreshNotebookDeck(context, targetDeck)
                 }
@@ -5577,15 +5608,13 @@ internal fun ProNotebookStudio(
                     return
                 }
                 if (pointerState.activeRulerEdgeSign != null) {
-                    if (isFinalSample) {
-                        if (livePointsBuffer.size == 1) livePointsBuffer.add(pt)
-                        else if (livePointsBuffer.size >= 2) livePointsBuffer[1] = pt
-                    }
+                    if (livePointsBuffer.size == 1) livePointsBuffer.add(pt)
+                    else if (livePointsBuffer.size >= 2) livePointsBuffer[1] = pt
+                    liveStrokeTick++
                     return
                 }
                 if (isShape) {
-                    if (isFinalSample) {
-                        val anchor = livePointsBuffer.firstOrNull()
+                    val anchor = livePointsBuffer.firstOrNull()
                         if (anchor != null) {
                             val snappedEnd = if (latestSmartRefine && !latestGridSnap) {
                                 val objSnapped = WhiteboardModel.snapPointToExistingObjects(pt, latestStrokes)
@@ -5599,8 +5628,8 @@ internal fun ProNotebookStudio(
                             } else pt
                             if (livePointsBuffer.size == 1) livePointsBuffer.add(snappedEnd)
                             else if (livePointsBuffer.size >= 2) livePointsBuffer[1] = snappedEnd
+                            liveStrokeTick++
                         }
-                    }
                     return
                 }
 
@@ -5705,6 +5734,14 @@ internal fun ProNotebookStudio(
                         }
                     }
                 }
+                if (!pointerState.isErasingGesture &&
+                    pointerState.effectiveTool in setOf(WhiteboardTool.PEN, WhiteboardTool.HIGHLIGHTER, WhiteboardTool.LINE, WhiteboardTool.DASHED_LINE, WhiteboardTool.ARROW, WhiteboardTool.RECTANGLE, WhiteboardTool.CIRCLE, WhiteboardTool.CLOZE) &&
+                    livePointsBuffer.isNotEmpty() && zoomAutoAdvance
+                ) {
+                    val strokeRight = livePointsBuffer.maxOf { it.x }
+                    val advanced = WhiteboardModel.carriageReturnAdvance(latestViewfinder, strokeRight)
+                    if (advanced != latestViewfinder) onUpdateZoomViewfinder(advanced)
+                }
                 holdSnapPreview = null
                 livePointsBuffer.clear()
                 liveWidthsBuffer.clear()
@@ -5713,6 +5750,9 @@ internal fun ProNotebookStudio(
             }
 
             fun beginMultiTransform(ev: MotionEvent) {
+                if (pointerState.mode in setOf(StudioGestureMode.INK_DRAW, StudioGestureMode.LASSO_GROUP_DRAG, StudioGestureMode.SINGLE_ITEM_DRAG)) {
+                    pointerState.suppressMultiTapUndoRedo = true
+                }
                 if (pointerState.mode == StudioGestureMode.INK_DRAW) {
                     holdSnapJob?.cancel()
                     holdSnapPreview = null
@@ -5779,6 +5819,9 @@ internal fun ProNotebookStudio(
             var bakedStrokeCount by remember { mutableIntStateOf(0) }
             var bakedLastStrokeId by remember { mutableStateOf<String?>(null) }
             var bakedViewportSignature by remember { mutableStateOf("") }
+            var bakedZoom by remember { mutableFloatStateOf(wbState.zoomScale) }
+            var bakedPanX by remember { mutableFloatStateOf(wbState.panOffsetX) }
+            var bakedPanY by remember { mutableFloatStateOf(wbState.panOffsetY) }
             val revealSnapshot = revealedItemIds.toMap()
             val activeCrossFade = uiState.inkCrossFade
             val crossFadeFraction = inkCrossFadeProgress.value
@@ -5788,9 +5831,6 @@ internal fun ProNotebookStudio(
             val bakedCommittedBitmap = remember(
                 canvasSize,
                 wbState.personalStrokes,
-                wbState.zoomScale,
-                wbState.panOffsetX,
-                wbState.panOffsetY,
                 wbState.gridMode,
                 paperBgColor,
                 lassoSelectedIds,
@@ -5829,22 +5869,16 @@ internal fun ProNotebookStudio(
                         translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
                         scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
                     }) {
-                        if (!incrementalAppend) drawNotebookGrid(
-                            gridMode = wbState.gridMode,
-                            paperColor = paperBgColor,
-                            zoomScale = wbState.zoomScale,
-                            minZoom = minZoom,
-                            maxZoom = maxZoom
-                        )
                         val strokesToBake = if (incrementalAppend) wbState.personalStrokes.takeLast(1) else wbState.personalStrokes
                         for (stroke in strokesToBake) {
                             if (stroke.id in lassoSelectedIds || stroke.id == activeSingleDragId) continue
                             if (isInfiniteBoard && !WhiteboardModel.isStrokeVisibleInViewport(stroke, vpLeft, vpTop, vpRight, vpBottom)) {
                                 continue
                             }
-                            val base = if (stroke.isEraser) paperBgColor else Color(stroke.colorArgb)
+                            val base = if (stroke.isEraser) paperBgColor else Color(WhiteboardModel.calibrateInkColorForPaper(stroke.colorArgb, isLightPaper))
                             val fadeInMult = if (activeCrossFade?.createdTextId == stroke.id) crossFadeFraction else 1f
-                            val color = base.copy(alpha = (stroke.alpha.coerceIn(0.1f, 1f) * fadeInMult).coerceIn(0.02f, 1f))
+                            val inkAlpha = if (kotlin.math.abs(stroke.alpha - 0.35f) < 0.001f) 0.42f else stroke.alpha
+                            val color = base.copy(alpha = (inkAlpha.coerceIn(0.1f, 1f) * fadeInMult).coerceIn(0.02f, 1f))
                             renderStudioStroke(
                                 strokeId = stroke.id,
                                 pts = stroke.points,
@@ -5898,6 +5932,9 @@ internal fun ProNotebookStudio(
                 bakedStrokeCount = wbState.personalStrokes.size
                 bakedLastStrokeId = wbState.personalStrokes.lastOrNull()?.id
                 bakedViewportSignature = viewportSignature
+                bakedZoom = wbState.zoomScale
+                bakedPanX = wbState.panOffsetX
+                bakedPanY = wbState.panOffsetY
                 targetBmp
             }
 
@@ -6452,7 +6489,8 @@ internal fun ProNotebookStudio(
                                 when (pointerState.mode) {
                                     StudioGestureMode.MULTI_TRANSFORM -> {
                                         val spanDrift = kotlin.math.abs(pointerState.multiPrevSpan - pointerState.multiStartSpan)
-                                        if (pointerState.multiMovedPx < 28f &&
+                                        if (!pointerState.suppressMultiTapUndoRedo &&
+                                            pointerState.multiMovedPx < 28f &&
                                             spanDrift < 28f &&
                                             (event.eventTime - pointerState.multiStartMs) < 320L
                                         ) {
@@ -6464,6 +6502,7 @@ internal fun ProNotebookStudio(
                                                 gestureToastText = "Redo ↷"
                                             }
                                         }
+                                        pointerState.suppressMultiTapUndoRedo = false
                                     }
                                     StudioGestureMode.LASSO_GROUP_DRAG -> {
                                         commitLassoOverlayToModel(true)
@@ -6493,7 +6532,16 @@ internal fun ProNotebookStudio(
                 // Layer 1: Baked committed strokes + grid (1:1 screen pixel blit; zero re-execution during live draw/lasso move)
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     if (bakedCommittedBitmap != null) {
-                        drawImage(bakedCommittedBitmap)
+                        val ratio = wbState.zoomScale / bakedZoom.coerceAtLeast(0.25f)
+                        val cx = size.width * 0.5f
+                        val cy = size.height * 0.5f
+                        withTransform({
+                            translate(
+                                left = cx * (1f - ratio) + wbState.panOffsetX - ratio * bakedPanX,
+                                top = cy * (1f - ratio) + wbState.panOffsetY - ratio * bakedPanY
+                            )
+                            scale(ratio, ratio, pivot = Offset.Zero)
+                        }) { drawImage(bakedCommittedBitmap) }
                     }
                 }
 
@@ -6510,12 +6558,21 @@ internal fun ProNotebookStudio(
                         translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
                         scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
                     }) {
+                        drawNotebookGrid(
+                            gridMode = wbState.gridMode,
+                            paperColor = paperBgColor,
+                            zoomScale = wbState.zoomScale,
+                            minZoom = minZoom,
+                            maxZoom = maxZoom,
+                            panOffsetX = wbState.panOffsetX,
+                            panOffsetY = wbState.panOffsetY
+                        )
                         eraserCursorNorm?.let { ep ->
                             val rPx = ((0.014f + wbState.strokeThickness * 0.0022f) * minOf(w, h)).coerceIn(10f, 48f)
                             val nc = drawContext.canvas.nativeCanvas
                             liveNativePaint.pathEffect = null
                             liveNativePaint.style = android.graphics.Paint.Style.FILL
-                            liveNativePaint.color = CrimsonAlert.copy(alpha = 0.22f).toArgb()
+                            liveNativePaint.color = paperBgColor.copy(alpha = 0.72f).toArgb()
                             nc.drawCircle(ep.x * w, ep.y * h, rPx, liveNativePaint)
                             liveNativePaint.style = android.graphics.Paint.Style.STROKE
                             liveNativePaint.strokeWidth = 1.8f
@@ -6625,7 +6682,7 @@ internal fun ProNotebookStudio(
                                 isLasso -> palette.primaryBright
                                 isEr -> paperBgColor
                                 else -> Color(wbState.selectedColorArgb)
-                            }.copy(alpha = if (isHi) 0.35f else 1f)
+                            }.copy(alpha = if (isHi) 0.42f else 1f)
                             val previewWidth = when {
                                 isEr -> (wbState.strokeThickness * 3.0f).coerceIn(10f, 56f)
                                 isHi -> (wbState.strokeThickness * 2.2f).coerceIn(6f, 48f)
@@ -6682,7 +6739,8 @@ internal fun ProNotebookStudio(
                                 size = Size(bw, bh),
                                 style = Stroke(width = 2f / wbState.zoomScale.coerceIn(0.5f, 4f), pathEffect = selectionDash)
                             )
-                            val handleRadius = (7.dp.toPx() / wbState.zoomScale.coerceIn(0.5f, 4f)).coerceIn(4f, 14f)
+                            val handleRadius = (12.dp.toPx() / wbState.zoomScale.coerceIn(0.5f, 4f)).coerceIn(12.dp.toPx(), 24.dp.toPx())
+                            val handleInk = if (paperBgColor.luminance() > 0.5f) Color(0xFF172554) else Color.White
                             val corners = listOf(
                                 Offset(bx, by),
                                 Offset(bx + bw, by),
@@ -6690,7 +6748,7 @@ internal fun ProNotebookStudio(
                                 Offset(bx + bw, by + bh)
                             )
                             corners.forEach { pt ->
-                                drawCircle(Color.White, radius = handleRadius, center = pt)
+                                drawCircle(handleInk, radius = handleRadius, center = pt)
                                 drawCircle(palette.primaryBright, radius = handleRadius, center = pt, style = Stroke(2.2f))
                             }
                             val centerPt = Offset(bx + bw * 0.5f, by + bh * 0.5f)
@@ -7769,7 +7827,7 @@ internal fun ProNotebookStudio(
                         val isHi = wbState.tool == WhiteboardTool.HIGHLIGHTER
                         val isEr = wbState.tool == WhiteboardTool.ERASER
                         val c = (if (isEr) paperBgColor else Color(wbState.selectedColorArgb))
-                            .copy(alpha = if (isHi) 0.35f else 1f)
+                            .copy(alpha = if (isHi) 0.42f else 1f)
                         val w = when {
                             isEr -> (wbState.strokeThickness * 3.0f).coerceIn(10f, 56f)
                             isHi -> (wbState.strokeThickness * 2.2f).coerceIn(6f, 48f)
@@ -9951,7 +10009,7 @@ internal fun ProNotebookStudio(
                         color = palette.textPrimary,
                         fontWeight = FontWeight.Bold
                     )
-                    IconButton(onClick = { showPageGridDialog = false }, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = { showPageGridDialog = false }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(Icons.Rounded.Close, contentDescription = "Close Page Grid", tint = palette.textSecondary)
                     }
                 }
@@ -10001,7 +10059,7 @@ internal fun ProNotebookStudio(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    gridItemsIndexed(deck.pages, key = { idx, p -> "${p.pageId}_$idx" }) { idx, page ->
+                    gridItemsIndexed(deck.pages, key = { _, p -> p.pageId }) { idx, page ->
                         val isCurrent = idx == deck.safePageIndex
                         Column(
                             modifier = Modifier

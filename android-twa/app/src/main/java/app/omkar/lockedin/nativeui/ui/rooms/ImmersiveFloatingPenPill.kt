@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -200,11 +201,14 @@ internal fun ImmersiveFloatingPenPill(
     var dockedCorner by rememberSaveable { mutableStateOf(PillCorner.BOTTOM_LEFT) }
     var moreMenuExpanded by remember { mutableStateOf(false) }
 
-    // Instant auto-collapse the moment pen or finger ink touches the paper.
+    // Brief pauses while a pen stroke is in progress should not flicker the dock.
     LaunchedEffect(isCanvasDrawing) {
         if (isCanvasDrawing && !isCollapsed) {
-            isCollapsed = true
-            moreMenuExpanded = false
+            kotlinx.coroutines.delay(250L)
+            if (isCanvasDrawing) {
+                isCollapsed = true
+                moreMenuExpanded = false
+            }
         }
     }
 
@@ -285,10 +289,12 @@ internal fun ImmersiveFloatingPenPill(
                                     dragY = startY
                                     var totalMove = 0f
                                     var draggingNow = false
+                                    var completed = false
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val active = event.changes.firstOrNull { it.id == down.id } ?: break
                                         if (!active.pressed) {
+                                            completed = !active.isConsumed
                                             break
                                         }
                                         val delta = active.position - active.previousPosition
@@ -308,6 +314,12 @@ internal fun ImmersiveFloatingPenPill(
                                             dragX = (dragX + delta.x).coerceIn(marginPx, maxBubbleX)
                                             dragY = (dragY + delta.y).coerceIn(marginPx, maxBubbleY)
                                         }
+                                    }
+                                    if (!completed) {
+                                        isDragging = false
+                                        dragX = targetX
+                                        dragY = targetY
+                                        return@awaitEachGesture
                                     }
                                     if (draggingNow) {
                                         dockedCorner = ImmersivePenPillLogic.nearestCorner(
@@ -403,7 +415,7 @@ internal fun ImmersiveFloatingPenPill(
                                 moreMenuExpanded = false
                                 isCollapsed = true
                             },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ExpandMore,
@@ -463,7 +475,7 @@ internal fun ImmersiveFloatingPenPill(
                                 activeTool != WhiteboardTool.LASSO
                             Box(
                                 modifier = Modifier
-                                    .size(20.dp)
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(CircleShape)
                                     .background(Color(argb))
                                     .border(
@@ -487,7 +499,7 @@ internal fun ImmersiveFloatingPenPill(
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(CircleShape)
                                     .background(if (selected) IndigoDim.copy(alpha = 0.85f) else Color.Transparent)
                                     .border(
@@ -513,7 +525,7 @@ internal fun ImmersiveFloatingPenPill(
                         IconButton(
                             onClick = onUndo,
                             enabled = canUndo,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Undo,
@@ -525,7 +537,7 @@ internal fun ImmersiveFloatingPenPill(
                         IconButton(
                             onClick = onRedo,
                             enabled = canRedo,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Redo,
