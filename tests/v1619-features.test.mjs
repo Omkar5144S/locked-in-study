@@ -213,7 +213,7 @@ test('v1.6.1.9 release alignment across web, Android and changelog', () => {
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
   assert.match(appJs, /const APP_VERSION = '1\.6\.8\.1';/);
   assert.match(mainActivity, /"1\.6\.8\.1"/);
-  assert.match(mainActivity, /\\"versionCode\\":210/);
+  assert.match(mainActivity, /\\"versionCode\\":211/);
   assert.match(buildGradle, /versionCode 211/);
   assert.match(buildGradle, /versionName "1\.6\.8\.1"/);
   assert.match(changelog, /^## v1\.6\.8\.1/m);

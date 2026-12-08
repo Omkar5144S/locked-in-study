@@ -11,7 +11,7 @@ test('v1.6.6.5 pre-flight hardening: atomic GZIP writes, 401 Drive clear, WebRTC
   assert.match(notesStorage, /\.tmp/);
   assert.match(notesStorage, /\.bak/);
   assert.match(notesStorage, /fos\.fd\.sync\(\)/);
-  assert.match(notesStorage, /if \(files\.isEmpty\(\)\) \{\s*saveDeck/);
+  assert.match(notesStorage, /if \(loaded\.isNotEmpty\(\)\) return loaded[\s\S]*?val starter = NoteDeck\([\s\S]*?saveDeck\(context, starter\)/);
   assert.match(notesStorage, /onFailure\s*\{\s*if \(destFile\.exists\(\)\) destFile\.delete\(\)/);
 
   const accountMgr = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/AccountMigrationManager.kt');

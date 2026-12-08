@@ -121,7 +121,7 @@ test('v1.6.7.4 release alignment across web, Android, updater, and CHANGELOG', (
   assert.match(appJs, /const APP_VERSION_CODE = 211;/);
   assert.match(html, /id="app-version-marker">v1\.6\.8\.1</);
   assert.match(html, /id="about-version-text">v1\.6\.8\.1 \(APK #211\)</);
-  assert.match(mainAct, /\\"versionCode\\":210/);
+  assert.match(mainAct, /\\"versionCode\\":211/);
   assert.match(mainAct, /"1\.6\.8\.1"/);
   assert.match(updater, /"1\.6\.8\.1"/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must keep # Changelog on line 1');

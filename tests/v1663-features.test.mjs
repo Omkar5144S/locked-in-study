@@ -85,7 +85,7 @@ test('v1.6.6.5 Pro Whiteboard parity in active rooms & landscape split view', ()
 
   assert.match(mainAct, /onWbUpdateStroke = roomsViewModel::updateWhiteboardStroke/);
   assert.match(rooms, /private fun DualModeWhiteboardPanel\([\s\S]*?onUpdateStroke: \(SharedStroke\) -> Unit/);
-  assert.match(rooms, /WhiteboardModel\.hitTestSelectionHandle\(startPt, selectedBounds\)/);
+  assert.match(rooms, /WhiteboardModel\.hitTestSelectionHandle\(startPt, selectedBounds, zoomScale = latestZoom\)/);
   assert.match(rooms, /WhiteboardModel\.transformStrokeByHandle\(/);
   assert.match(rooms, /private fun ActiveRoomContent\([\s\S]*?WindowWidthTier\.STUDY_DECK_720/);
 });
@@ -105,7 +105,7 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   assert.match(gradle, /versionCode 211/);
   assert.match(gradle, /versionName "1\.6\.8\.1"/);
   assert.match(mainAct, /"1\.6\.8\.1"/);
-  assert.match(mainAct, /\\"versionCode\\":210/);
+  assert.match(mainAct, /\\"versionCode\\":211/);
   assert.match(updater, /"1\.6\.8\.1"/);
   assert.match(html, /v1\.6\.8\.1/);
   assert.match(html, /APK #211/);

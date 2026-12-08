@@ -1176,7 +1176,7 @@ private fun DualModeWhiteboardPanel(
                                 val currentSelected = latestStrokes.firstOrNull { it.id == latestSelectedId }
                                 val selectedBounds = currentSelected?.let { WhiteboardModel.strokeBounds(it) }
                                 val hitHandle = if (currentSelected != null && selectedBounds != null) {
-                                    WhiteboardModel.hitTestSelectionHandle(startPt, selectedBounds)
+                                    WhiteboardModel.hitTestSelectionHandle(startPt, selectedBounds, zoomScale = latestZoom)
                                 } else null
 
                                 if (hitHandle != null && currentSelected != null) {
@@ -5270,12 +5270,7 @@ internal fun ProNotebookStudio(
         activeHandlePreview = null
         val currentDeck = uiState.activeDeck
         if (currentDeck == null || currentDeck.id != targetDeck.id) {
-            ioScope.launch {
-                val freshTarget = withContext(Dispatchers.IO) {
-                    loadFreshNotebookDeck(context, targetDeck)
-                }
-                onOpenNotebookDeck(freshTarget)
-            }
+            attachedVm?.flushAndOpenNotebookDeck(targetDeck) ?: onOpenNotebookDeck(targetDeck)
         }
     }
 
@@ -5462,7 +5457,7 @@ internal fun ProNotebookStudio(
                             livePointsBuffer.size >= 8 &&
                             SystemClock.uptimeMillis() - pointerState.lastSignificantMoveMs >= 420L
                         ) {
-                            holdSnapPreview = WhiteboardModel.classifyHoldToSnapShape(livePointsBuffer.toList())
+                            holdSnapPreview = WhiteboardModel.classifyHoldToSnapShape(livePointsBuffer.toList(), unrestricted = latestIsInfiniteBoard)
                         }
                     }
                 }
@@ -5620,7 +5615,7 @@ internal fun ProNotebookStudio(
                                 val objSnapped = WhiteboardModel.snapPointToExistingObjects(pt, latestStrokes)
                                 if (objSnapped != pt) objSnapped
                                 else if (pointerState.effectiveTool in setOf(WhiteboardTool.LINE, WhiteboardTool.DASHED_LINE, WhiteboardTool.ARROW)) {
-                                    WhiteboardModel.snapEndpointAngle(anchor, pt)
+                                    WhiteboardModel.snapEndpointAngle(anchor, pt, unrestricted = latestIsInfiniteBoard)
                                 } else pt
                             } else if (latestSmartRefine && latestGridSnap) {
                                 val objSnapped = WhiteboardModel.snapPointToExistingObjects(mapScreenPoint(sx, sy), latestStrokes)
@@ -5665,7 +5660,7 @@ internal fun ProNotebookStudio(
                     holdSnapPreview == null && (ev.eventTime - pointerState.lastSignificantMoveMs) >= 400L &&
                     pointerState.activeRulerEdgeSign == null
                 ) {
-                    holdSnapPreview = WhiteboardModel.classifyHoldToSnapShape(livePointsBuffer.toList())
+                    holdSnapPreview = WhiteboardModel.classifyHoldToSnapShape(livePointsBuffer.toList(), unrestricted = latestIsInfiniteBoard)
                 }
                 eraserCursorNorm = null
 
@@ -5739,7 +5734,7 @@ internal fun ProNotebookStudio(
                     livePointsBuffer.isNotEmpty() && zoomAutoAdvance
                 ) {
                     val strokeRight = livePointsBuffer.maxOf { it.x }
-                    val advanced = WhiteboardModel.carriageReturnAdvance(latestViewfinder, strokeRight)
+                    val advanced = WhiteboardModel.carriageReturnAdvance(latestViewfinder, strokeRight, unrestricted = latestIsInfiniteBoard)
                     if (advanced != latestViewfinder) onUpdateZoomViewfinder(advanced)
                 }
                 holdSnapPreview = null
@@ -6099,7 +6094,7 @@ internal fun ProNotebookStudio(
                                 if (latestZoomWindowEnabled) {
                                     val vf = latestViewfinder
                                     val vfBounds = vf.toBounds()
-                                    val vfHandle = WhiteboardModel.hitTestSelectionHandle(startPt, vfBounds, hitRadius = 0.06f)
+                                    val vfHandle = WhiteboardModel.hitTestSelectionHandle(startPt, vfBounds, hitRadius = 0.06f, zoomScale = latestZoom)
                                         ?: if (startPt.x in vfBounds.left..vfBounds.right && startPt.y in vfBounds.top..vfBounds.bottom) {
                                             WhiteboardModel.SelectionHandle.CENTER
                                         } else null
@@ -6121,7 +6116,7 @@ internal fun ProNotebookStudio(
                                         lassoLiveRight,
                                         lassoLiveBottom
                                     )
-                                    val groupHandle = WhiteboardModel.hitTestSelectionHandle(startPt, curGroupBounds)
+                                    val groupHandle = WhiteboardModel.hitTestSelectionHandle(startPt, curGroupBounds, zoomScale = latestZoom)
                                         ?: if (startPt.x in curGroupBounds.left..curGroupBounds.right && startPt.y in curGroupBounds.top..curGroupBounds.bottom) {
                                             WhiteboardModel.SelectionHandle.CENTER
                                         } else null
@@ -6156,7 +6151,7 @@ internal fun ProNotebookStudio(
                                     selectedStrokeId = null
                                 }
                                 val hitHandle = if (currentSelected != null && selectedBounds != null) {
-                                    WhiteboardModel.hitTestSelectionHandle(startPt, selectedBounds)
+                                    WhiteboardModel.hitTestSelectionHandle(startPt, selectedBounds, zoomScale = latestZoom)
                                 } else null
                                 if (hitHandle != null && currentSelected != null) {
                                     pointerState.mode = StudioGestureMode.SINGLE_ITEM_DRAG
@@ -7191,7 +7186,7 @@ internal fun ProNotebookStudio(
                         color = palette.secondary,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable {
-                            onUpdateZoomViewfinder(WhiteboardModel.advanceZoomViewfinderNextLine(zoomViewfinder))
+                            onUpdateZoomViewfinder(WhiteboardModel.advanceZoomViewfinderNextLine(zoomViewfinder, unrestricted = isInfiniteBoard))
                         }
                     )
                     Text(
@@ -7485,7 +7480,7 @@ internal fun ProNotebookStudio(
                             .background(palette.primaryDim)
                             .border(1.dp, palette.primaryBright.copy(alpha = 0.5f), RoundedCornerShape(50))
                             .clickable {
-                                onUpdateZoomViewfinder(WhiteboardModel.advanceZoomViewfinderNextLine(zoomViewfinder))
+                                onUpdateZoomViewfinder(WhiteboardModel.advanceZoomViewfinderNextLine(zoomViewfinder, unrestricted = isInfiniteBoard))
                             }
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
@@ -7683,7 +7678,7 @@ internal fun ProNotebookStudio(
                                 }
                                 if (latestDockAutoAdvance) {
                                     val strokeRight = committed.maxOf { it.x }
-                                    val nextVf = WhiteboardModel.carriageReturnAdvance(vfAtCommit, strokeRight)
+                                    val nextVf = WhiteboardModel.carriageReturnAdvance(vfAtCommit, strokeRight, unrestricted = latestIsInfiniteBoard)
                                     if (nextVf != vfAtCommit) {
                                         onUpdateZoomViewfinder(nextVf)
                                     }

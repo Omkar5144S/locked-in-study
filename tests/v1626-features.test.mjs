@@ -115,7 +115,7 @@ test('v1.6.5.6 version alignment across web, Android and CHANGELOG', () => {
   assert.match(html, /v1\.6\.8\.1/);
   assert.match(appJs, /1\.6\.8\.1/);
   assert.match(mainAct, /"1\.6\.8\.1"/);
-  assert.match(mainAct, /"versionCode\\":210/);
+  assert.match(mainAct, /"versionCode\\":211/);
   assert.match(updater, /"1\.6\.8\.1"/);
   assert.match(changelog, /## v1\.6\.8\.1/);
 });

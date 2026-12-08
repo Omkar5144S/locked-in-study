@@ -60,7 +60,7 @@ test('v1.6.7.4 carriageReturnAdvance auto-carriage & corner viewfinder handle', 
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
   assert.match(wb, /fun carriageReturnAdvance\(/);
-  assert.match(screen, /WhiteboardModel\.carriageReturnAdvance\(vfAtCommit, strokeRight\)/);
+  assert.match(screen, /WhiteboardModel\.carriageReturnAdvance\(vfAtCommit, strokeRight, unrestricted = latestIsInfiniteBoard\)/);
 
   // Pure math verification of carriageReturnAdvance
   function carriageReturnAdvance(vf, lastStrokeRightX, rightZone = 0.75, stepX = 0.45, stepY = 0.85, marginLeft = 0.08, rightMargin = 0.94) {
@@ -96,7 +96,7 @@ test('400ms post-lift Hold-to-Snap smart shapes & Visual Page Thumbnail Grid', (
   const vm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsViewModel.kt');
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
-  assert.match(wb, /fun classifyHoldToSnapShape\(points: List<NormalizedPoint>\)/);
+  assert.match(wb, /fun classifyHoldToSnapShape\(\s*points: List<NormalizedPoint>,\s*unrestricted: Boolean = false/);
   assert.match(vm, /fun commitSnappedStroke\(/);
   assert.match(screen, /ev\.eventTime - pointerState\.lastSignificantMoveMs\) >= 400L/);
   assert.match(screen, /WhiteboardModel\.classifyHoldToSnapShape\(/);
