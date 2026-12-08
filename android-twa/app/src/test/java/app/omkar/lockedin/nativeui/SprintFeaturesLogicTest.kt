@@ -18,14 +18,19 @@ import app.omkar.lockedin.nativeui.ui.home.FocusUiState
 import app.omkar.lockedin.nativeui.ui.home.PhoneDownDetectorLogic
 import app.omkar.lockedin.nativeui.ui.rooms.DualWhiteboardState
 import app.omkar.lockedin.nativeui.ui.rooms.ImmersivePenPillLogic
+import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
+import app.omkar.lockedin.nativeui.ui.rooms.NotePage
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
+import app.omkar.lockedin.nativeui.ui.rooms.NotebookCanvasFormat
 import app.omkar.lockedin.nativeui.ui.rooms.PenStyle
 import app.omkar.lockedin.nativeui.ui.rooms.PillCorner
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
+import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardMode
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -544,5 +549,171 @@ class SprintFeaturesLogicTest {
         )
         val decoded = WhiteboardModel.decodePoints(WhiteboardModel.encodePoints(stroke.points))
         assertEquals(listOf(first, second), decoded)
+    }
+
+    @Test
+    fun unrestrictedInfiniteCanvasCoordinatesStayOutsideUnitSquareWhenDeepPanned() {
+        val farPoint = WhiteboardModel.mapScreenToNormalizedCanvas(
+            screenX = 3000f,
+            screenY = 3200f,
+            canvasWidth = 1000f,
+            canvasHeight = 1000f,
+            zoomScale = 0.25f,
+            panOffsetX = -1200f,
+            panOffsetY = -1400f,
+            unrestricted = true
+        );
+        assertTrue("Expected x > 1f on unrestricted infinite board, got ${farPoint.x}", farPoint.x > 1f);
+        assertTrue("Expected y > 1f on unrestricted infinite board, got ${farPoint.y}", farPoint.y > 1f);
+
+        val pastOrigin = WhiteboardModel.mapScreenToNormalizedCanvas(
+            screenX = 100f,
+            screenY = 120f,
+            canvasWidth = 1000f,
+            canvasHeight = 1000f,
+            zoomScale = 0.25f,
+            panOffsetX = -60f,
+            panOffsetY = -80f,
+            unrestricted = true
+        );
+        assertTrue("Expected x < 0f on unrestricted infinite board, got ${pastOrigin.x}", pastOrigin.x < 0f);
+        assertTrue("Expected y < 0f on unrestricted infinite board, got ${pastOrigin.y}", pastOrigin.y < 0f);
+    }
+
+    @Test
+    fun eraserHitTestsRemainInvariantAcrossZoomLevelsInNormalizedSpace() {
+        val strokes = listOf(
+            SharedStroke(
+                id = "s-rt-eraser",
+                colorArgb = 0xFFFFFFFFL,
+                thickness = 4f,
+                points = listOf(NormalizedPoint(0.2f, 0.2f), NormalizedPoint(0.8f, 0.8f)),
+                shape = "freehand"
+            )
+        );
+        val hitRadius = (0.014f + 4f * 0.0022f).coerceIn(0.016f, 0.068f);
+
+        val hitUnderLowZoom = WhiteboardModel.mapScreenToNormalizedCanvas(
+            screenX = 750f,
+            screenY = 750f,
+            canvasWidth = 1000f,
+            canvasHeight = 1000f,
+            zoomScale = 0.5f,
+            panOffsetX = 250f,
+            panOffsetY = 250f
+        );
+        val hitUnderHighZoom = WhiteboardModel.mapScreenToNormalizedCanvas(
+            screenX = 500f,
+            screenY = 500f,
+            canvasWidth = 1000f,
+            canvasHeight = 1000f,
+            zoomScale = 2f,
+            panOffsetX = 0f,
+            panOffsetY = 0f
+        );
+        assertEquals(NormalizedPoint(0.5f, 0.5f), hitUnderLowZoom);
+        assertEquals(NormalizedPoint(0.5f, 0.5f), hitUnderHighZoom);
+
+        val remainingLowZoom = WhiteboardModel.eraseWholeStrokes(strokes, hitUnderLowZoom, hitRadius = hitRadius);
+        val remainingHighZoom = WhiteboardModel.eraseWholeStrokes(strokes, hitUnderHighZoom, hitRadius = hitRadius);
+        assertEquals(remainingHighZoom.size, remainingLowZoom.size);
+        assertTrue("Normalized-space eraser radius must erase the crossing stroke", remainingLowZoom.isEmpty());
+    }
+
+    @Test
+    fun notePageStrokeAndRedoStackSerializeRoundTripPreservesNotebookV1Fields() {
+        val stroke = SharedStroke(
+            id = "s-rt-main",
+            colorArgb = 0xFFFFFFFFL,
+            thickness = 4f,
+            points = listOf(NormalizedPoint(0.1f, 0.1f), NormalizedPoint(0.5f, 0.5f), NormalizedPoint(0.9f, 0.9f)),
+            shape = "freehand",
+            isDashed = false,
+            alpha = 1f,
+            text = "",
+            imageUri = "",
+            penStyle = "fountain"
+        );
+        val highlighter = SharedStroke(
+            id = "s-rt-hi",
+            colorArgb = 0xFFFACC15L,
+            thickness = 6f,
+            points = listOf(NormalizedPoint(0.2f, 0.2f), NormalizedPoint(0.4f, 0.3f)),
+            shape = "freehand",
+            isDashed = true,
+            alpha = 0.42f,
+            text = "",
+            imageUri = "",
+            penStyle = "brush"
+        );
+        val redoStroke = SharedStroke(
+            id = "s-rt-redo",
+            colorArgb = 0xFF00F5D4L,
+            thickness = 3f,
+            points = listOf(NormalizedPoint(0.15f, 0.85f), NormalizedPoint(0.85f, 0.15f)),
+            shape = "line",
+            isDashed = true,
+            alpha = 1f,
+            text = "derived",
+            imageUri = "",
+            penStyle = "fountain"
+        );
+
+        val deck = NoteDeck(
+            id = "deck-rt",
+            folderName = "Physics",
+            title = "RoundTrip Deck",
+            pages = listOf(
+                NotePage(
+                    pageId = "pg-rt",
+                    strokes = listOf(stroke, highlighter),
+                    redoStack = listOf(redoStroke)
+                )
+            ),
+            currentPageIndex = 0,
+            updatedAtMs = 1712345678000L,
+            coverAccentArgb = 0xFF6366F1,
+            canvasFormat = NotebookCanvasFormat.A4_PORTRAIT,
+            defaultGridMode = WhiteboardGridMode.DOTS,
+            paperBackgroundArgb = 0xFF101722,
+            smartInkRefinement = true
+        );
+        assertEquals("deck-rt", deck.id);
+        assertEquals("Physics", deck.folderName);
+        assertEquals("RoundTrip Deck", deck.title);
+        assertEquals(0, deck.currentPageIndex);
+        assertEquals(NotebookCanvasFormat.A4_PORTRAIT, deck.canvasFormat);
+        assertEquals(WhiteboardGridMode.DOTS, deck.defaultGridMode);
+        assertEquals(0xFF101722L, deck.paperBackgroundArgb);
+        assertEquals(1, deck.pages.size);
+        assertEquals(2, deck.pages[0].strokes.size);
+        assertEquals(1, deck.pages[0].redoStack.size);
+
+        val strokesEncoded = WhiteboardModel.encodeNotebookStrokes(deck.pages[0].strokes);
+        val strokesDecoded = WhiteboardModel.decodeNotebookStrokes(strokesEncoded);
+        assertEquals(2, strokesDecoded.size);
+        val roundTrippedStroke = strokesDecoded[0];
+        assertEquals("s-rt-main", roundTrippedStroke.id);
+        assertEquals("freehand", roundTrippedStroke.shape);
+        assertEquals(false, roundTrippedStroke.isDashed);
+        assertEquals(1f, roundTrippedStroke.alpha);
+        assertEquals("fountain", roundTrippedStroke.penStyle);
+        assertEquals(4f, roundTrippedStroke.thickness);
+        assertEquals(listOf(NormalizedPoint(0.1f, 0.1f), NormalizedPoint(0.5f, 0.5f), NormalizedPoint(0.9f, 0.9f)), roundTrippedStroke.points);
+
+        val roundTrippedHighlighter = strokesDecoded[1];
+        assertEquals("s-rt-hi", roundTrippedHighlighter.id);
+        assertEquals(true, roundTrippedHighlighter.isDashed);
+        assertEquals(0.42f, roundTrippedHighlighter.alpha);
+        assertEquals("brush", roundTrippedHighlighter.penStyle);
+
+        val redoEncoded = WhiteboardModel.encodeNotebookStrokes(deck.pages[0].redoStack);
+        val redoDecoded = WhiteboardModel.decodeNotebookStrokes(redoEncoded);
+        assertEquals(1, redoDecoded.size);
+        val roundTrippedRedo = redoDecoded[0];
+        assertEquals("s-rt-redo", roundTrippedRedo.id);
+        assertEquals("line", roundTrippedRedo.shape);
+        assertEquals(true, roundTrippedRedo.isDashed);
+        assertEquals("derived", roundTrippedRedo.text);
     }
 }

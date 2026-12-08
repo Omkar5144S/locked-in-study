@@ -924,6 +924,11 @@ object NotesStorage {
             pagesArr.put(JSONObject().apply {
                 put("pageId", page.pageId)
                 put("strokes", strokesArr)
+                put("redoStack", JSONArray().apply {
+                    for (s in page.redoStack) {
+                        put(serializeStroke(s))
+                    }
+                })
             })
         }
         return JSONObject().apply {
@@ -960,7 +965,13 @@ object NotesStorage {
                         strokesArr.optJSONObject(j)?.let(::deserializeStroke)
                     }
                 } else emptyList()
-                NotePage(pageId = pageId, strokes = strokes)
+                val redoArr = pObj.optJSONArray("redoStack")
+                val redoStack = if (redoArr != null) {
+                    (0 until redoArr.length()).mapNotNull { j ->
+                        redoArr.optJSONObject(j)?.let(::deserializeStroke)
+                    }
+                } else emptyList()
+                NotePage(pageId = pageId, strokes = strokes, redoStack = redoStack)
             }
         } else {
             listOf(NotePage())
