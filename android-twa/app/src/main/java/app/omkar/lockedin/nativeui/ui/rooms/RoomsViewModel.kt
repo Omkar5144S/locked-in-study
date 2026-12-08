@@ -791,7 +791,10 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateZoomViewfinder(vf: WhiteboardModel.ZoomViewfinder) {
-        _whiteboardState.update { it.copy(zoomViewfinder = WhiteboardModel.clampZoomViewfinder(vf)) }
+        val isInfinite = _uiState.value.activeDeck?.isInfiniteCanvas == true
+        _whiteboardState.update {
+            it.copy(zoomViewfinder = WhiteboardModel.clampZoomViewfinder(vf, unrestricted = isInfinite))
+        }
     }
 
     fun toggleRecallView() {
@@ -865,6 +868,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val isHighlighter = wb.tool == WhiteboardTool.HIGHLIGHTER
         val smartRefine = _uiState.value.activeDeck?.smartInkRefinement
             ?: _uiState.value.notebookPreferences.smartInkRefinement
+        val isInfiniteCanvas = _uiState.value.activeDeck?.isInfiniteCanvas == true
         val thickness = when {
             isEraser -> (wb.strokeThickness * 3.0f).coerceIn(10f, 56f)
             isHighlighter -> (wb.strokeThickness * 2.2f).coerceIn(6f, 48f)
@@ -897,7 +901,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             pointWidths = effectiveWidths,
             penStyle = wb.penStyle.id,
             smartInkRefinement = smartRefine,
-            rawInkPoints = rawInkPoints.takeIf { it.isNotEmpty() }
+            rawInkPoints = rawInkPoints.takeIf { it.isNotEmpty() },
+            unrestricted = isInfiniteCanvas
         )
         applyCommittedStroke(stroke)
     }
@@ -910,11 +915,17 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun eraseAtPoint(pt: NormalizedPoint) {
         val wb = _whiteboardState.value
-        val radius = (0.014f + wb.strokeThickness * 0.0022f).coerceIn(0.016f, 0.068f)
+        val baseRadius = (0.014f + wb.strokeThickness * 0.0022f).coerceIn(0.016f, 0.068f)
+        // The model divides hitRadius by zoomScale (radius / zoomScale) so the
+        // physical eraser footprint stays constant at 0.25x and 5x zoom.
         val current = wb.activeStrokes
         val updated = when (wb.eraserMode) {
-            EraserMode.WHOLE_STROKE -> WhiteboardModel.eraseWholeStrokes(current, pt, hitRadius = radius)
-            EraserMode.PARTIAL_PIXEL -> WhiteboardModel.erasePartialStrokes(current, pt, hitRadius = radius)
+            EraserMode.WHOLE_STROKE -> WhiteboardModel.eraseWholeStrokes(
+                current, pt, hitRadius = baseRadius, zoomScale = wb.zoomScale
+            )
+            EraserMode.PARTIAL_PIXEL -> WhiteboardModel.erasePartialStrokes(
+                current, pt, hitRadius = baseRadius, zoomScale = wb.zoomScale
+            )
         }
         if (updated == current) return
         if (!eraseGestureChanged && wb.mode == WhiteboardMode.PERSONAL) {
@@ -1120,7 +1131,14 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         if (modeAtUpdate == WhiteboardMode.PERSONAL) {
             pushPersonalUndoSnapshot(wb.personalStrokes)
         }
-        _whiteboardState.update { WhiteboardModel.updateStrokeInState(it, updated, modeAtUpdate) }
+        _whiteboardState.update { state ->
+            val next = WhiteboardModel.updateStrokeInState(state, updated, modeAtUpdate)
+            if (modeAtUpdate == WhiteboardMode.PERSONAL) {
+                next.copy(personalRedoStack = emptyList(), hasPersonalRedo = false)
+            } else {
+                next
+            }
+        }
         if (_uiState.value.isNotebookOpen || _uiState.value.activeDeck != null) {
             syncActiveDeckFromPersonalBoard()
         }
@@ -1235,7 +1253,22 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     fun clearActiveWhiteboard() {
         val wb = _whiteboardState.value
         val mode = wb.mode
-        val nextState = WhiteboardModel.clearActive(wb, mode)
+        if (mode == WhiteboardMode.PERSONAL) {
+            // Clearing is undoable: snapshot the non-empty personal board exactly
+            // like erase/stroke gestures, and discard stale snapshot redo history.
+            if (wb.personalStrokes.isNotEmpty()) {
+                pushPersonalUndoSnapshot(wb.personalStrokes)
+            }
+            personalRedoSnapshots.clear()
+            _whiteboardState.update { it.copy(hasPersonalRedo = false) }
+        }
+        val nextState = WhiteboardModel.clearActive(wb, mode).let { cleared ->
+            if (mode == WhiteboardMode.PERSONAL) {
+                cleared.copy(personalRedoStack = emptyList(), hasPersonalRedo = false)
+            } else {
+                cleared
+            }
+        }
         _whiteboardState.value = nextState
         if (_uiState.value.isNotebookOpen) {
             syncActiveDeckFromPersonalBoard()
@@ -1630,8 +1663,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun syncActiveDeckFromPersonalBoard() {
-        val deck = _uiState.value.activeDeck ?: return
+    private fun snapshotActiveDeckFromPersonalBoard(): NoteDeck? {
+        val deck = _uiState.value.activeDeck ?: return null
         val wb = _whiteboardState.value
         val idx = deck.safePageIndex
         val nextPages = deck.pages.mapIndexed { i, page ->
@@ -1639,7 +1672,52 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
         val updatedDeck = deck.copy(pages = nextPages, updatedAtMs = System.currentTimeMillis())
         _uiState.update { it.copy(activeDeck = updatedDeck) }
+        return updatedDeck
+    }
+
+    private fun syncActiveDeckFromPersonalBoard() {
+        val updatedDeck = snapshotActiveDeckFromPersonalBoard() ?: return
         scheduleDeckWrite(updatedDeck)
+    }
+
+    /**
+     * Cancels pending debounced notebooks writes and persists the personal board and
+     * active deck immediately. Called when the host activity pauses so backgrounding
+     * or process death cannot drop the last strokes of a session.
+     */
+    fun flushPendingNotebookWrites() {
+        deckWriteJob?.cancel()
+        deckWriteJob = null
+        personalWriteJob?.cancel()
+        personalWriteJob = null
+        val deckToWrite = snapshotActiveDeckFromPersonalBoard()
+        val strokesJson = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
+        viewModelScope.launch(Dispatchers.IO) {
+            wbPrefs.edit().putString(KEY_PERSONAL_STROKES, strokesJson).commit()
+            if (deckToWrite != null) {
+                NotesStorage.saveDeck(getApplication(), deckToWrite)
+            }
+        }
+    }
+
+    /**
+     * Flushes the current notebook, then opens [target] without waiting for the
+     * debounce window. Prevents rapid deck switches from losing the previous page.
+     */
+    fun flushAndOpenNotebookDeck(target: NoteDeck) {
+        deckWriteJob?.cancel()
+        deckWriteJob = null
+        personalWriteJob?.cancel()
+        personalWriteJob = null
+        val deckToWrite = snapshotActiveDeckFromPersonalBoard()
+        val strokesJson = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
+        viewModelScope.launch(Dispatchers.IO) {
+            wbPrefs.edit().putString(KEY_PERSONAL_STROKES, strokesJson).commit()
+            if (deckToWrite != null) {
+                NotesStorage.saveDeck(getApplication(), deckToWrite)
+            }
+        }
+        openNotebookDeck(target)
     }
 
     private fun scheduleDeckWrite(fallback: NoteDeck) {

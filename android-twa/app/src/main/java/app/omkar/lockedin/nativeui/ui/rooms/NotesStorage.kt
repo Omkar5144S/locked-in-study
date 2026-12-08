@@ -360,10 +360,11 @@ object NotesStorage {
             title = "$folderName Notes",
             pages = listOf(NotePage())
         )
-        // Never silently overwrite corrupt archives with an empty starter deck
-        if (files.isEmpty()) {
-            saveDeck(context, starter)
-        }
+        // Starter recovery: whether the folder was empty or every archive failed
+        // to deserialize, persist a fresh starter deck so the folder is usable.
+        // The new random UUID never collides with (and therefore never
+        // overwrites) any corrupt archive already on disk.
+        saveDeck(context, starter)
         return listOf(starter)
     }
 
@@ -907,9 +908,29 @@ object NotesStorage {
             }
         }
         val decksArr = obj.optJSONArray("decks") ?: return
+        val dir = notebooksDir(context)
+        val seenDeckIds = mutableSetOf<String>()
         for (i in 0 until decksArr.length()) {
             val deckObj = decksArr.optJSONObject(i) ?: continue
-            val deck = deserializeDeckObj(deckObj) ?: continue
+            val imported = deserializeDeckObj(deckObj) ?: continue
+            // Collision-safe import: re-importing an existing backup (or a payload
+            // containing duplicate deck ids) must duplicate, never overwrite, the
+            // deck already on disk, because saveDeck names files by deck id.
+            val collidesOnDisk = dir.listFiles { f ->
+                f.isFile && f.name.endsWith("__${safeFileName(imported.id)}.json.gz")
+            }?.isNotEmpty() == true
+            val collidesInBatch = imported.id in seenDeckIds
+            val deck = if (collidesOnDisk || collidesInBatch) {
+                imported.copy(
+                    id = UUID.randomUUID().toString(),
+                    pages = imported.pages.map { page ->
+                        page.copy(pageId = UUID.randomUUID().toString())
+                    }
+                )
+            } else {
+                imported
+            }
+            seenDeckIds.add(deck.id)
             saveDeck(context, deck)
         }
     }
@@ -921,9 +942,14 @@ object NotesStorage {
             for (s in page.strokes) {
                 strokesArr.put(serializeStroke(s))
             }
+            val redoArr = JSONArray()
+            for (s in page.redoStack) {
+                redoArr.put(serializeStroke(s))
+            }
             pagesArr.put(JSONObject().apply {
                 put("pageId", page.pageId)
                 put("strokes", strokesArr)
+                put("redoStack", redoArr)
             })
         }
         return JSONObject().apply {
@@ -960,7 +986,13 @@ object NotesStorage {
                         strokesArr.optJSONObject(j)?.let(::deserializeStroke)
                     }
                 } else emptyList()
-                NotePage(pageId = pageId, strokes = strokes)
+                val redoArr = pObj.optJSONArray("redoStack")
+                val redoStack = if (redoArr != null) {
+                    (0 until redoArr.length()).mapNotNull { j ->
+                        redoArr.optJSONObject(j)?.let(::deserializeStroke)
+                    }
+                } else emptyList()
+                NotePage(pageId = pageId, strokes = strokes, redoStack = redoStack)
             }
         } else {
             listOf(NotePage())
@@ -1269,7 +1301,10 @@ object DigitalInkAndShapeHelper {
         if (strokes.isEmpty()) return null
         if (strokes.size == 1) {
             val pts = strokes.first().points
-            val snapped = WhiteboardModel.classifyHoldToSnapShape(pts)
+            val snapped = WhiteboardModel.classifyHoldToSnapShape(
+                pts,
+                unrestricted = pts.any { it.x !in 0f..1f || it.y !in 0f..1f }
+            )
             return when (snapped?.first) {
                 "circle" -> "○"
                 "rectangle" -> "□"
@@ -1290,8 +1325,14 @@ object DigitalInkAndShapeHelper {
             }
         }
         if (strokes.size == 2) {
-            val s0 = WhiteboardModel.classifyHoldToSnapShape(strokes[0].points)
-            val s1 = WhiteboardModel.classifyHoldToSnapShape(strokes[1].points)
+            val s0 = WhiteboardModel.classifyHoldToSnapShape(
+                strokes[0].points,
+                unrestricted = strokes[0].points.any { it.x !in 0f..1f || it.y !in 0f..1f }
+            )
+            val s1 = WhiteboardModel.classifyHoldToSnapShape(
+                strokes[1].points,
+                unrestricted = strokes[1].points.any { it.x !in 0f..1f || it.y !in 0f..1f }
+            )
             if (s0?.first == "line" && s1?.first == "line") {
                 val p0a = strokes[0].points.first()
                 val p0b = strokes[0].points.last()
@@ -1381,7 +1422,10 @@ object DigitalInkAndShapeHelper {
      */
     fun snapRoughShape(stroke: SharedStroke): SharedStroke? {
         if (stroke.isEraser || stroke.shape != "freehand") return null
-        val (snappedShape, snappedPts) = WhiteboardModel.classifyHoldToSnapShape(stroke.points) ?: return null
+        val (snappedShape, snappedPts) = WhiteboardModel.classifyHoldToSnapShape(
+            stroke.points,
+            unrestricted = stroke.points.any { it.x !in 0f..1f || it.y !in 0f..1f }
+        ) ?: return null
         return stroke.copy(shape = snappedShape, points = snappedPts)
     }
 }
