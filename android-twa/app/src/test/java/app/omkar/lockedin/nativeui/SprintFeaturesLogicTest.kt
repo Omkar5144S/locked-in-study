@@ -19,6 +19,7 @@ import app.omkar.lockedin.nativeui.ui.home.PhoneDownDetectorLogic
 import app.omkar.lockedin.nativeui.ui.rooms.DualWhiteboardState
 import app.omkar.lockedin.nativeui.ui.rooms.ImmersivePenPillLogic
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
+import app.omkar.lockedin.nativeui.ui.rooms.PenStyle
 import app.omkar.lockedin.nativeui.ui.rooms.PillCorner
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardMode
@@ -457,5 +458,91 @@ class SprintFeaturesLogicTest {
         assertEquals(50, restarted.value.coins)
         assertEquals(purchased.totalXp, restarted.value.totalXp)
         assertTrue(AppThemeId.CYBER_EMERALD in restarted.value.unlockedThemes)
+    }
+
+    @Test
+    fun inkStrokeSerializationKeepsLongPointSequencesWithoutTruncation() {
+        // A dense >300-point freehand stroke must serialize every sampled coordinate —
+        // the legacy decimation pass silently truncated points shorter than the ink threshold.
+        val points = (0 until 350).map { NormalizedPoint(x = it * 0.0005f, y = 0.5f) }
+        val encoded = WhiteboardModel.encodePoints(points)
+        val decoded = WhiteboardModel.decodePoints(encoded)
+        assertEquals(350, decoded.size)
+        assertEquals(points, decoded)
+    }
+
+    @Test
+    fun perPointStrokeWidthsSurviveInkCommitWithoutLoss() {
+        val points = listOf(
+            NormalizedPoint(0.12f, 0.5f),
+            NormalizedPoint(0.32f, 0.48f),
+            NormalizedPoint(0.52f, 0.52f),
+            NormalizedPoint(0.72f, 0.46f),
+            NormalizedPoint(0.92f, 0.5f)
+        )
+        val widths = listOf(2f, 4f, 6f, 8f, 10f)
+
+        val stroke = WhiteboardModel.newStroke(
+            colorArgb = 0xFF00F5D4L,
+            thickness = 6f,
+            points = points,
+            pointWidths = widths,
+            penStyle = PenStyle.BALLPOINT.id,
+            shape = "freehand"
+        )
+
+        // Per-point widths stay aligned 1:1 with the committed stroke points (no collapse to a single width).
+        assertEquals(points.size, stroke.pointWidths.size)
+        // Raw ink sampling preserves per-point pressure derived from the sampled widths / stroke thickness.
+        assertEquals(points.size, stroke.rawPoints.size)
+        assertEquals(4f / 6f, stroke.rawPoints[1].pressure, 0.001f)
+        assertEquals(10f / 6f, stroke.rawPoints[4].pressure, 0.001f)
+
+        val uniformWidths = listOf(5f, 5f, 5f, 5f, 5f)
+        val uniformStroke = WhiteboardModel.newStroke(
+            colorArgb = 0xFF00F5D4L,
+            thickness = 6f,
+            points = points,
+            pointWidths = uniformWidths,
+            penStyle = PenStyle.BALLPOINT.id,
+            shape = "freehand"
+        )
+        assertEquals(uniformWidths.size, uniformStroke.pointWidths.size)
+        assertTrue(uniformStroke.pointWidths.all { it == 5f })
+    }
+
+    @Test
+    fun unrestrictedInfiniteCanvasCoordinatesRoundTripOutsideUnitRange() {
+        val first = WhiteboardModel.mapScreenToNormalizedCanvas(
+            screenX = 2400f,
+            screenY = 1800f,
+            canvasWidth = 1000f,
+            canvasHeight = 1000f,
+            zoomScale = 0.25f,
+            panOffsetX = -500f,
+            panOffsetY = -400f,
+            unrestricted = true
+        )
+        val second = WhiteboardModel.mapScreenToNormalizedCanvas(
+            screenX = 1200f,
+            screenY = 1400f,
+            canvasWidth = 1000f,
+            canvasHeight = 1000f,
+            zoomScale = 0.5f,
+            panOffsetX = 100f,
+            panOffsetY = 50f,
+            unrestricted = true
+        )
+        assertTrue("Expected coordinates beyond the unit square on unrestricted board", first.x > 1f && first.y > 1f)
+        assertTrue("Expected coordinates beyond the unit square on unrestricted board", second.x > 1f && second.y > 1f)
+
+        val stroke = WhiteboardModel.newStroke(
+            colorArgb = 0xFFFFFFFFL,
+            thickness = 4f,
+            points = listOf(first, second),
+            shape = "freehand"
+        )
+        val decoded = WhiteboardModel.decodePoints(WhiteboardModel.encodePoints(stroke.points))
+        assertEquals(listOf(first, second), decoded)
     }
 }
