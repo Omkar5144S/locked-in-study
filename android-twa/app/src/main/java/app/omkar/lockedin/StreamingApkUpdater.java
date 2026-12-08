@@ -74,9 +74,9 @@ public final class StreamingApkUpdater {
     public static String getInstalledVersionName(Context context) {
         try {
             PackageInfo pi = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "1.6.8.0";
+            return pi.versionName != null ? pi.versionName : "1.6.8.1";
         } catch (Exception e) {
-            return "1.6.8.0";
+            return "1.6.8.1";
         }
     }
 
@@ -198,7 +198,7 @@ public final class StreamingApkUpdater {
                 version,
                 "Latest GitHub Release (rate-limit-free mirror)",
                 apkUrl,
-                installedVersion != null ? installedVersion : "1.6.8.0"
+                installedVersion != null ? installedVersion : "1.6.8.1"
         );
     }
 

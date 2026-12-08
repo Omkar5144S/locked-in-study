@@ -9,6 +9,26 @@ export const DEFAULT_BOARD_HEIGHT = 240;
 export const MIN_BOARD_HEIGHT = 150;
 export const MAX_BOARD_HEIGHT = 520;
 export const BOARD_COLORS = ['#f8fafc', '#fbbf24', '#38bdf8', '#fb7185', '#34d399'];
+export const THICKNESS_PRESETS = [3, 6, 10];
+export const HIGHLIGHTER_ALPHA = 0.42;
+export const PAPER_THEMES = Object.freeze({
+  obsidian: {
+    id: 'obsidian',
+    label: 'Obsidian Tactical',
+    background: '#0f172a',
+    inkFallback: '#f8fafc',
+    gridDot: 'rgba(148, 163, 184, 0.14)',
+    eraserColor: '#0f172a'
+  },
+  eink: {
+    id: 'eink',
+    label: 'E-Ink Daylight',
+    background: '#f7f4ea',
+    inkFallback: '#111827',
+    gridDot: 'rgba(71, 85, 105, 0.18)',
+    eraserColor: '#f7f4ea'
+  }
+});
 
 /** Small page-deck state helper; each page owns its strokes and undo history. */
 export function createWhiteboardDeck(pages = [[]], pageIndex = 0, history = {}) {
@@ -87,12 +107,38 @@ export function decodeNormalizedPoints(encoded) {
     .filter(Boolean);
 }
 
+export function resolvePaperTheme(theme) {
+  if (theme && typeof theme === 'object') {
+    const key = String(theme.id || '').toLowerCase();
+    if (key === 'eink' || key === 'e-ink' || key === 'daylight') return PAPER_THEMES.eink;
+    if (key === 'obsidian' || key === 'tactical') return PAPER_THEMES.obsidian;
+  }
+  const t = String(theme || '').toLowerCase();
+  return t === 'eink' || t === 'e-ink' || t === 'daylight' ? PAPER_THEMES.eink : PAPER_THEMES.obsidian;
+}
+
+export function normalizeStrokeForRender(stroke, paperTheme = PAPER_THEMES.obsidian) {
+  if (!stroke || typeof stroke !== 'object') return stroke;
+  const theme = resolvePaperTheme(paperTheme);
+  const isHighlighter = stroke.tool === 'highlighter' || (stroke.shape === 'highlighter');
+  const alpha = Number.isFinite(Number(stroke.alpha))
+    ? Math.max(0.05, Math.min(1, Number(stroke.alpha)))
+    : (isHighlighter ? HIGHLIGHTER_ALPHA : 1);
+  const color = stroke.isEraser ? theme.eraserColor : (stroke.color || theme.inkFallback);
+  return { ...stroke, alpha, isHighlighter, color };
+}
+
 export function createDualBoardState(initial = {}) {
+  const paperTheme = resolvePaperTheme(initial.paperTheme || initial.paperBackground || 'obsidian');
+  const thickness = THICKNESS_PRESETS.includes(Number(initial.thickness))
+    ? Number(initial.thickness)
+    : (Number(initial.thickness) > 0 ? Number(initial.thickness) : THICKNESS_PRESETS[0]);
   return {
     mode: initial.mode === 'shared' ? 'shared' : 'personal',
     tool: ['eraser', ...WHITEBOARD_TOOLS].includes(initial.tool) ? initial.tool : 'pen',
     color: BOARD_COLORS.includes(initial.color) ? initial.color : '#f8fafc',
-    thickness: Number(initial.thickness) > 0 ? Number(initial.thickness) : 3,
+    thickness,
+    paperTheme: paperTheme.id,
     clearEpoch: Math.max(0, Number(initial.clearEpoch) || 0),
     personalStrokes: Array.isArray(initial.personalStrokes) ? [...initial.personalStrokes] : [],
     sharedStrokes: Array.isArray(initial.sharedStrokes) ? [...initial.sharedStrokes] : [],
@@ -334,7 +380,7 @@ class DualWhiteboardController {
       this._renderToolUI();
     });
     document.getElementById('btn-wb-size')?.addEventListener('click', () => {
-      const sizes = [2.5, 4.5, 8];
+      const sizes = THICKNESS_PRESETS;
       const nextIdx = (sizes.findIndex((s) => Math.abs(s - this.state.thickness) < 0.6) + 1) % sizes.length;
       this.state = { ...this.state, thickness: sizes[nextIdx] };
       this._renderToolUI();
@@ -414,14 +460,18 @@ class DualWhiteboardController {
       canvas.setPointerCapture?.(e.pointerId);
       this._isDrawing = true;
       const pt = toNorm(e);
+      const theme = resolvePaperTheme(this.state.paperTheme);
       const isEraser = this.state.tool === 'eraser';
+      const isHighlighter = this.state.tool === 'highlighter';
       this._activeStroke = {
         id: `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
         authorUid: window.FirebaseSync?.auth?.currentUser?.uid || 'local',
         peerId: this.peerId || 'local',
-        color: isEraser ? '#0f172a' : this.state.color,
-        thickness: isEraser ? Math.max(12, this.state.thickness * 3.5) : this.state.thickness,
+        color: isEraser ? theme.eraserColor : this.state.color,
+        thickness: isEraser ? Math.max(12, this.state.thickness * 3.5) : (isHighlighter ? Math.max(this.state.thickness * 2.2, 10) : this.state.thickness),
         isEraser,
+        tool: this.state.tool,
+        alpha: isHighlighter ? HIGHLIGHTER_ALPHA : 1,
         epoch: this.state.clearEpoch,
         createdAt: Date.now(),
         points: [pt],
@@ -506,8 +556,8 @@ class DualWhiteboardController {
     });
     const sizeBtn = document.getElementById('btn-wb-size');
     if (sizeBtn) {
-      const label = this.state.thickness <= 3 ? 'Fine' : (this.state.thickness <= 5.5 ? 'Med' : 'Bold');
-      sizeBtn.textContent = `● ${label}`;
+      const label = this.state.thickness <= 3 ? 'Fine' : (this.state.thickness <= 6 ? 'Med' : 'Bold');
+      sizeBtn.textContent = `● ${label} (${this.state.thickness})`;
     }
   }
 
@@ -626,10 +676,11 @@ class DualWhiteboardController {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Background + subtle dot grid
-    ctx.fillStyle = '#0f172a';
+    const theme = resolvePaperTheme(this.state.paperTheme);
+    // Background + subtle dot grid (theme-aware)
+    ctx.fillStyle = theme.background;
     ctx.fillRect(0, 0, cssW, cssH);
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.fillStyle = theme.gridDot;
     for (let gx = 16; gx < cssW; gx += 24) {
       for (let gy = 16; gy < cssH; gy += 24) {
         ctx.fillRect(gx, gy, 1.2, 1.2);
@@ -638,26 +689,67 @@ class DualWhiteboardController {
 
     const strokes = getActiveStrokes(this.state);
     for (const stroke of strokes) {
-      this._drawStroke(ctx, stroke, cssW, cssH);
+      this._drawStroke(ctx, stroke, cssW, cssH, theme);
     }
     if (this._activeStroke) {
-      this._drawStroke(ctx, this._activeStroke, cssW, cssH);
+      this._drawStroke(ctx, this._activeStroke, cssW, cssH, theme);
     }
   }
 
-  _drawStroke(ctx, stroke, w, h) {
-    const pts = stroke.points;
+  _drawStroke(ctx, stroke, w, h, paperTheme = resolvePaperTheme(this.state?.paperTheme)) {
+    const s = normalizeStrokeForRender(stroke, paperTheme);
+    const pts = s?.points;
     if (!pts || !pts.length) return;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = stroke.isEraser ? '#0f172a' : (stroke.color || '#f8fafc');
+    ctx.globalAlpha = s.alpha ?? 1;
+    ctx.strokeStyle = s.isEraser ? paperTheme.eraserColor : (s.color || paperTheme.inkFallback);
     ctx.fillStyle = ctx.strokeStyle;
-    ctx.lineWidth = Math.max(1, stroke.thickness || 3);
+    ctx.lineWidth = Math.max(1, s.thickness || 3);
+    if (s.tool === 'dashed-line' || s.shape === 'dashed-line' || s.isDashed) {
+      ctx.setLineDash([Math.max(6, ctx.lineWidth * 2.2), Math.max(4, ctx.lineWidth * 1.4)]);
+    }
 
     if (pts.length === 1) {
       ctx.beginPath();
       ctx.arc(pts[0].x * w, pts[0].y * h, ctx.lineWidth * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // Simple shape rendering for rectangle/ellipse/text/laser tool parity.
+    if (s.tool === 'rectangle' || s.shape === 'rectangle') {
+      const a = pts[0], b = pts[pts.length - 1];
+      const x = a.x * w, y = a.y * h, rw = (b.x - a.x) * w, rh = (b.y - a.y) * h;
+      ctx.strokeRect(x, y, rw, rh);
+      ctx.restore();
+      return;
+    }
+    if (s.tool === 'ellipse' || s.shape === 'ellipse' || s.shape === 'circle') {
+      const a = pts[0], b = pts[pts.length - 1];
+      const cx = ((a.x + b.x) / 2) * w;
+      const cy = ((a.y + b.y) / 2) * h;
+      const rx = Math.abs((b.x - a.x) * w) / 2;
+      const ry = Math.abs((b.y - a.y) * h) / 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if ((s.tool === 'text' || s.shape === 'text') && s.text) {
+      ctx.font = `${Math.max(12, (s.thickness || 3) * 4)}px sans-serif`;
+      ctx.fillText(String(s.text), pts[0].x * w, pts[0].y * h);
+      ctx.restore();
+      return;
+    }
+    if (s.tool === 'laser' || s.shape === 'laser') {
+      const last = pts[pts.length - 1];
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(last.x * w, last.y * h, Math.max(4, (s.thickness || 3) * 1.4), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;

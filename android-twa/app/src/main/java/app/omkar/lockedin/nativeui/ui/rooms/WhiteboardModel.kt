@@ -428,6 +428,69 @@ object WhiteboardModel {
         return state.copy(clearEpoch = effectiveEpoch, sharedStrokes = sorted)
     }
 
+    /**
+     * Pure notebook stroke record encoder preserving every `lockedin_notebook_v1` ink field
+     * (shape, isDashed, alpha, text, penStyle, pointWidths, raw normalized points) so the
+     * offline-first notebook round trips stay unit-testable without Android framework JSON.
+     */
+    fun encodeNotebookStrokes(strokes: List<SharedStroke>): String =
+        strokes.takeLast(300).joinToString(separator = "\n") { encodeNotebookStroke(it) }
+
+    fun encodeNotebookStroke(s: SharedStroke): String {
+        val safeId = s.id.replace("|", "_").replace("\n", "_").replace("\r", "_")
+        val safeText = s.text.replace("|", " ").replace("\n", " ").replace("\r", " ")
+        return listOf(
+            safeId,
+            s.colorArgb.toString(),
+            s.thickness.toString(),
+            if (s.isEraser) "1" else "0",
+            s.epoch.toString(),
+            s.createdAtMs.toString(),
+            s.shape.ifBlank { "freehand" },
+            if (s.isDashed) "1" else "0",
+            s.alpha.toString(),
+            safeText,
+            s.penStyle.ifBlank { "fountain" },
+            s.pointWidths.joinToString(",") { it.toString() },
+            encodePoints(s.points)
+        ).joinToString("|");
+    }
+
+    fun decodeNotebookStrokes(raw: String?): List<SharedStroke> {
+        if (raw.isNullOrBlank()) return emptyList();
+        return raw.lineSequence()
+            .mapNotNull { line -> line.trim().takeIf { it.isNotEmpty() }?.let { decodeNotebookStroke(it) } }
+            .filter { it.points.isNotEmpty() }
+            .toList();
+    }
+
+    fun decodeNotebookStroke(raw: String): SharedStroke? {
+        val parts = raw.split('|');
+        if (parts.size < 13) return null;
+        val id = parts[0].trim();
+        if (id.isBlank()) return null;
+        val thickness = parts[2].toFloat();
+        val points = decodePoints(parts[12]);
+        if (thickness <= 0f || points.isEmpty()) return null;
+        return SharedStroke(
+            id = id,
+            colorArgb = parts[1].toLong(),
+            thickness = thickness,
+            points = points,
+            isEraser = parts[3] == "1",
+            authorUid = "",
+            epoch = parts[4].toInt(),
+            createdAtMs = parts[5].toLong(),
+            shape = parts[6].ifBlank { "freehand" },
+            isDashed = parts[7] == "1",
+            alpha = parts[8].toFloat(),
+            text = parts[9],
+            imageUri = "",
+            pointWidths = parts[11].split(',').filter { it.isNotBlank() }.map { it.toFloat() },
+            penStyle = parts[10].ifBlank { "fountain" }
+        );
+    }
+
     fun serializePersonalStrokes(strokes: List<SharedStroke>): String {
         return strokes.takeLast(300).joinToString(separator = "\n") { s ->
             val safeId = s.id.replace("|", "_").replace("\n", "").replace("\r", "")

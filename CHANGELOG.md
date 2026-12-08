@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.8.1 — Notes Audit Round-Trip & Regression Coverage (2026-12-08)
+
+- **Web Notebook Parity (`src/js/notes.js`, `src/js/whiteboard.js`)**: Added multi-folder / multi-deck / multi-page notebook storage module with `lockedin_notebook_v1` JSON round-trip compatibility and Android field preservation.
+- **Whiteboard Ink (`src/js/whiteboard.js`)**: Highlighter translucent alpha `0.42`, paper themes (`Obsidian Tactical` vs `E-Ink Daylight`), and thickness presets `[3, 6, 10]`.
+- **Notes Audit JVM Regression Tests (`SprintFeaturesLogicTest.kt`)**: Added unrestricted infinite-canvas coordinates outside `[0f, 1f]`, zoom-invariant hit-test radii, and `NotePage` stroke/redo serialization round-trips.
+- **Version Alignment**: Bumped web and Android release identity to `1.6.8.1` / `versionCode 211`.
+
 ## v1.6.8.0 — Notes UX, Native UI Polish & Full Fidelity Stylus Ink (2026-12-08)
 
 - **Notebook and Stylus UX (`RoomsScreen.kt`, `WhiteboardModel.kt`)**: Merged the low-latency notes pipeline, zoom loupe, lasso overlay, dock polish, and retained historical MotionEvent pressure, tilt, and stroke-relative sample times in immutable raw ink points.
