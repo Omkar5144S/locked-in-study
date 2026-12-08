@@ -848,7 +848,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun commitWhiteboardStrokeWithWidths(
         points: List<NormalizedPoint>,
-        pointWidths: List<Float> = emptyList()
+        pointWidths: List<Float> = emptyList(),
+        rawInkPoints: List<InkPoint> = emptyList()
     ) {
         if (points.isEmpty()) return
         val wb = _whiteboardState.value
@@ -895,7 +896,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             alpha = if (isHighlighter) 0.35f else 1f,
             pointWidths = effectiveWidths,
             penStyle = wb.penStyle.id,
-            smartInkRefinement = smartRefine
+            smartInkRefinement = smartRefine,
+            rawInkPoints = rawInkPoints.takeIf { it.isNotEmpty() }
         )
         applyCommittedStroke(stroke)
     }

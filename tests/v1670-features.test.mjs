@@ -49,9 +49,9 @@ test('v1.6.7.4 GoodNotes-style Precision Zoom Window & coordinate mapping', () =
   assert.match(wbModel, /fun transformZoomViewfinderByHandle/);
   assert.match(wbModel, /fun advanceZoomViewfinderNextLine/);
 
-  assert.match(roomsScreen, /Zoom Window 2\.5×/);
+  assert.match(roomsScreen, /Zoom Box 2\.5×/);
   assert.match(roomsScreen, /Next Line/);
-  assert.match(roomsScreen, /Auto-Next|Auto-Carriage/);
+  assert.match(roomsScreen, /Auto → ON/);
   assert.match(roomsScreen, /WhiteboardModel\.mapZoomDockToNormalizedCanvas/);
 
   // Behavioral check of dock-to-page coordinate mapping & Next Line clamping
@@ -174,17 +174,17 @@ test('v1.6.7.4 full release version alignment across web, Android, updater & CHA
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.6');
-  assert.equal(pkgLock.version, '1.6.7.6');
-  assert.equal(pkgLock.packages[''].version, '1.6.7.6');
-  assert.match(gradle, /versionCode 209/);
-  assert.match(gradle, /versionName "1\.6\.7\.6"/);
-  assert.match(updater, /"1\.6\.7\.6"/);
-  assert.match(mainAct, /"1\.6\.7\.6"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.6</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.6 \(APK #209\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.6'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 209/);
+  assert.equal(pkg.version, '1.6.8.0');
+  assert.equal(pkgLock.version, '1.6.8.0');
+  assert.equal(pkgLock.packages[''].version, '1.6.8.0');
+  assert.match(gradle, /versionCode 210/);
+  assert.match(gradle, /versionName "1\.6\.8\.0"/);
+  assert.match(updater, /"1\.6\.8\.0"/);
+  assert.match(mainAct, /"1\.6\.8\.0"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.8\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.8\.0 \(APK #210\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.0'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 210/);
   assert.equal(changelog.split('\n')[0], '# Changelog');
-  assert.match(changelog, /^## v1\.6\.7\.6 —/m);
+  assert.match(changelog, /^## v1\.6\.8\.0 —/m);
 });

@@ -838,7 +838,7 @@ private fun DualModeWhiteboardPanel(
     onCycleThickness: () -> Unit,
     onCycleGrid: () -> Unit = {},
     onCommitStroke: (List<NormalizedPoint>) -> Unit,
-    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>) -> Unit = { pts, _ -> onCommitStroke(pts) },
+    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>, List<InkPoint>) -> Unit = { pts, _, _ -> onCommitStroke(pts) },
     onUpdateStroke: (SharedStroke) -> Unit = {},
     onUpdateStrokeGroup: (List<SharedStroke>) -> Unit = {},
     onUndo: () -> Unit,
@@ -4267,7 +4267,7 @@ internal fun FullScreenNotebookDialog(
     onCycleThickness: () -> Unit,
     onCycleGrid: () -> Unit,
     onCommitStroke: (List<NormalizedPoint>) -> Unit,
-    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>) -> Unit = { pts, _ -> onCommitStroke(pts) },
+    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>, List<InkPoint>) -> Unit = { pts, _, _ -> onCommitStroke(pts) },
     onUpdateStroke: (SharedStroke) -> Unit = {},
     onUpdateStrokeGroup: (List<SharedStroke>) -> Unit = {},
     onUndo: () -> Unit,
@@ -4817,7 +4817,7 @@ internal fun ProNotebookStudio(
     onCycleThickness: () -> Unit,
     onCycleGrid: () -> Unit,
     onCommitStroke: (List<NormalizedPoint>) -> Unit,
-    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>) -> Unit = { pts, _ -> onCommitStroke(pts) },
+    onCommitStrokeWithWidths: (List<NormalizedPoint>, List<Float>, List<InkPoint>) -> Unit = { pts, _, _ -> onCommitStroke(pts) },
     onUpdateStroke: (SharedStroke) -> Unit = {},
     onUpdateStrokeGroup: (List<SharedStroke>) -> Unit = {},
     onUndo: () -> Unit,
@@ -4952,6 +4952,7 @@ internal fun ProNotebookStudio(
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
     val livePointsBuffer = remember { ArrayList<NormalizedPoint>(512) }
     val liveWidthsBuffer = remember { ArrayList<Float>(512) }
+    val liveRawInkPointsBuffer = remember { ArrayList<InkPoint>(512) }
     var liveStrokeTick by remember { mutableIntStateOf(0) }
     var isCanvasDrawing by remember { mutableStateOf(false) }
     val density = LocalDensity.current
@@ -5392,6 +5393,7 @@ internal fun ProNotebookStudio(
                 }
                 livePointsBuffer.clear()
                 liveWidthsBuffer.clear()
+                liveRawInkPointsBuffer.clear()
                 liveStrokeTick++
                 if (pointerState.mode == StudioGestureMode.LASSO_GROUP_DRAG) {
                     latestLassoAnchorBounds?.let { anchor ->
@@ -5511,6 +5513,12 @@ internal fun ProNotebookStudio(
                         snappedStart = WhiteboardModel.snapPointToExistingObjects(snappedStart, latestStrokes)
                     }
                     livePointsBuffer.add(snappedStart)
+                    liveRawInkPointsBuffer.add(InkPoint(
+                        snappedStart.x, snappedStart.y,
+                        pressure = ev.getPressure(pIdx),
+                        tilt = ev.getAxisValue(MotionEvent.AXIS_TILT, pIdx),
+                        timeMs = 0L
+                    ))
                     val initialPressureW = if (isStylus && ev.getPressure(pIdx) > 0.01f && latestPenStyle != PenStyle.BALLPOINT) {
                         (latestThickness * (0.70f + 0.60f * ev.getPressure(pIdx).coerceIn(0f, 1.2f))).coerceIn(0.8f, 32f)
                     } else latestThickness
@@ -5525,7 +5533,7 @@ internal fun ProNotebookStudio(
                 disallowIntercept.invoke(true)
             }
 
-            fun processInkSample(sx: Float, sy: Float, pressure: Float, eventTimeMs: Long, isFinalSample: Boolean) {
+            fun processInkSample(sx: Float, sy: Float, pressure: Float, tilt: Float, eventTimeMs: Long, isFinalSample: Boolean) {
                 val moveDistFromDown = kotlin.math.hypot((sx - pointerState.downPos.x).toDouble(), (sy - pointerState.downPos.y).toDouble()).toFloat()
                 if (moveDistFromDown > pointerState.movedDistancePx) pointerState.movedDistancePx = moveDistFromDown
 
@@ -5546,6 +5554,13 @@ internal fun ProNotebookStudio(
                     WhiteboardTool.CLOZE
                 )
                 val pt = mapWithOptionalRulerOrGrid(sx, sy, applyGridForShapes = isShape)
+
+                if (!pointerState.isErasingGesture && pointerState.effectiveTool == WhiteboardTool.PEN) {
+                    liveRawInkPointsBuffer.add(InkPoint(
+                        pt.x, pt.y, pressure, tilt,
+                        (eventTimeMs - pointerState.downTimeMs).coerceAtLeast(0L)
+                    ))
+                }
 
                 if (pointerState.isErasingGesture) {
                     val lastErase = eraserCursorNorm
@@ -5636,6 +5651,7 @@ internal fun ProNotebookStudio(
                         revealedItemIds[tappedRevealable.id] = !(revealedItemIds[tappedRevealable.id] ?: false)
                         livePointsBuffer.clear()
                         liveWidthsBuffer.clear()
+                        liveRawInkPointsBuffer.clear()
                         holdSnapPreview = null
                         liveStrokeTick++
                         return
@@ -5650,6 +5666,7 @@ internal fun ProNotebookStudio(
                         lastTapTimeMs = 0L
                         livePointsBuffer.clear()
                         liveWidthsBuffer.clear()
+                        liveRawInkPointsBuffer.clear()
                         holdSnapPreview = null
                         liveStrokeTick++
                         return
@@ -5681,7 +5698,7 @@ internal fun ProNotebookStudio(
                             onCommitStroke(listOf(livePointsBuffer.first(), livePointsBuffer.last()))
                         } else if (!isTapOnly || pointerState.effectiveTool == WhiteboardTool.PEN || pointerState.effectiveTool == WhiteboardTool.ERASER) {
                             if (pointerState.effectiveTool == WhiteboardTool.PEN && liveWidthsBuffer.size == livePointsBuffer.size) {
-                                onCommitStrokeWithWidths(livePointsBuffer.toList(), liveWidthsBuffer.toList())
+                                onCommitStrokeWithWidths(livePointsBuffer.toList(), liveWidthsBuffer.toList(), liveRawInkPointsBuffer.toList())
                             } else {
                                 onCommitStroke(livePointsBuffer.toList())
                             }
@@ -5691,6 +5708,7 @@ internal fun ProNotebookStudio(
                 holdSnapPreview = null
                 livePointsBuffer.clear()
                 liveWidthsBuffer.clear()
+                liveRawInkPointsBuffer.clear()
                 liveStrokeTick++
             }
 
@@ -5704,6 +5722,7 @@ internal fun ProNotebookStudio(
                     }
                     livePointsBuffer.clear()
                     liveWidthsBuffer.clear()
+                    liveRawInkPointsBuffer.clear()
                     liveStrokeTick++
                     isCanvasDrawing = false
                 } else if (pointerState.mode == StudioGestureMode.LASSO_GROUP_DRAG) {
@@ -6348,6 +6367,7 @@ internal fun ProNotebookStudio(
                                                     sx = event.getHistoricalX(pIdx, h),
                                                     sy = event.getHistoricalY(pIdx, h),
                                                     pressure = event.getHistoricalPressure(pIdx, h),
+                                                    tilt = event.getHistoricalAxisValue(MotionEvent.AXIS_TILT, pIdx, h),
                                                     eventTimeMs = event.getHistoricalEventTime(h),
                                                     isFinalSample = false
                                                 )
@@ -6356,6 +6376,7 @@ internal fun ProNotebookStudio(
                                                 sx = event.getX(pIdx),
                                                 sy = event.getY(pIdx),
                                                 pressure = event.getPressure(pIdx),
+                                                tilt = event.getAxisValue(MotionEvent.AXIS_TILT, pIdx),
                                                 eventTimeMs = event.eventTime,
                                                 isFinalSample = true
                                             )
@@ -7600,7 +7621,7 @@ internal fun ProNotebookStudio(
                                 if (dockPointerState.effectiveTool == WhiteboardTool.ERASER) {
                                     onCommitStroke(committed)
                                 } else {
-                                    onCommitStrokeWithWidths(committed, dockWidthsBuffer.toList())
+                                    onCommitStrokeWithWidths(committed, dockWidthsBuffer.toList(), emptyList())
                                 }
                                 if (latestDockAutoAdvance) {
                                     val strokeRight = committed.maxOf { it.x }

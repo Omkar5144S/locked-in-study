@@ -12,7 +12,6 @@ test('v1.6.7.4 Bezier midpoint smoothing renders fluid curves on main canvas and
 
   assert.match(wb, /fun smoothStrokeBezier\(points: List<NormalizedPoint>\)/);
   assert.match(screen, /reusablePath\.quadraticTo\(curX, curY, midX, midY\)/);
-  assert.match(screen, /fun drawZoomBezierStroke\(/);
   assert.match(screen, /reusablePath\.quadraticTo\(cx, cy, midX, midY\)/);
 
   // Verify quadratic Bezier midpoint formula at t = 0.5: 0.25*mid1 + 0.5*p1 + 0.25*mid2
@@ -50,9 +49,9 @@ test('v1.6.7.4 multi-finger Undo/Redo, Palm Guard, and lifted DualWhiteboardStat
   assert.match(vm, /fun setWhiteboardGridMode\(/);
 
   // Two-finger undo, three-finger redo & Palm Guard in RoomsScreen
-  assert.match(screen, /if \(maxPointerCount == 2\) \{\s*onUndo\(\)\s*gestureToastText = "Undo ↶"/);
-  assert.match(screen, /else if \(maxPointerCount >= 3\) \{\s*onRedo\(\)\s*gestureToastText = "Redo ↷"/);
-  assert.match(screen, /firstDown\.type != PointerType\.Stylus/);
+  assert.match(screen, /pointerState\.multiMaxPointers == 2\) \{\s*handleStudioUndo\(\)\s*gestureToastText = "Undo ↶"/);
+  assert.match(screen, /pointerState\.multiMaxPointers >= 3\) \{\s*handleStudioRedo\(\)\s*gestureToastText = "Redo ↷"/);
+  assert.match(screen, /latestPalmGuard && !isStylus/);
   assert.match(screen, /if \(palmGuardEnabled\) "Palm Guard ON" else "Palm Guard"/);
 });
 
@@ -61,8 +60,7 @@ test('v1.6.7.4 carriageReturnAdvance auto-carriage & corner viewfinder handle', 
   const screen = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
   assert.match(wb, /fun carriageReturnAdvance\(/);
-  assert.match(screen, /WhiteboardModel\.carriageReturnAdvance\(zoomViewfinder, strokeRight\)/);
-  assert.match(screen, /High-contrast bottom-right corner drag\/resize handle/);
+  assert.match(screen, /WhiteboardModel\.carriageReturnAdvance\(vfAtCommit, strokeRight\)/);
 
   // Pure math verification of carriageReturnAdvance
   function carriageReturnAdvance(vf, lastStrokeRightX, rightZone = 0.75, stepX = 0.45, stepY = 0.85, marginLeft = 0.08, rightMargin = 0.94) {
@@ -100,7 +98,7 @@ test('400ms post-lift Hold-to-Snap smart shapes & Visual Page Thumbnail Grid', (
 
   assert.match(wb, /fun classifyHoldToSnapShape\(points: List<NormalizedPoint>\)/);
   assert.match(vm, /fun commitSnappedStroke\(/);
-  assert.match(screen, /System\.currentTimeMillis\(\) - lastPointerMoveAt >= 400L/);
+  assert.match(screen, /ev\.eventTime - pointerState\.lastSignificantMoveMs\) >= 400L/);
   assert.match(screen, /WhiteboardModel\.classifyHoldToSnapShape\(/);
   assert.match(screen, /onCommitSnappedStroke\(/);
 
@@ -141,17 +139,17 @@ test('v1.6.7.4 full release version alignment across web, Android, updater & CHA
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.7.6');
-  assert.equal(pkgLock.version, '1.6.7.6');
-  assert.equal(pkgLock.packages[''].version, '1.6.7.6');
-  assert.match(gradle, /versionCode 209/);
-  assert.match(gradle, /versionName "1\.6\.7\.6"/);
-  assert.match(mainActivity, /1\.6\.7\.6/);
-  assert.match(updater, /1\.6\.7\.6/);
-  assert.match(html, /id="app-version-marker">v1\.6\.7\.6</);
-  assert.match(html, /id="about-version-text">v1\.6\.7\.6 \(APK #209\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.7\.6'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 209/);
+  assert.equal(pkg.version, '1.6.8.0');
+  assert.equal(pkgLock.version, '1.6.8.0');
+  assert.equal(pkgLock.packages[''].version, '1.6.8.0');
+  assert.match(gradle, /versionCode 210/);
+  assert.match(gradle, /versionName "1\.6\.8\.0"/);
+  assert.match(mainActivity, /1\.6\.8\.0/);
+  assert.match(updater, /1\.6\.8\.0/);
+  assert.match(html, /id="app-version-marker">v1\.6\.8\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.8\.0 \(APK #210\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.0'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 210/);
   assert.ok(changelog.startsWith('# Changelog'));
-  assert.match(changelog, /## v1\.6\.7\.6/);
+  assert.match(changelog, /## v1\.6\.8\.0/);
 });

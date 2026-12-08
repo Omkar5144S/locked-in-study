@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.8.0 — Notes UX, Native UI Polish & Full Fidelity Stylus Ink (2026-12-08)
+
+- **Notebook and Stylus UX (`RoomsScreen.kt`, `WhiteboardModel.kt`)**: Merged the low-latency notes pipeline, zoom loupe, lasso overlay, dock polish, and retained historical MotionEvent pressure, tilt, and stroke-relative sample times in immutable raw ink points.
+- **Native UI Polish (`NativeMainActivity.kt`, `FocusHomeScreen.kt`)**: Merged landscape status-bar inset fixes, chip rails, companion dock improvements, and responsive focus timer controls.
+- **Room Sync Regression Coverage (`RoomsViewModel.kt`, `SprintFeaturesLogicTest.kt`)**: Merged sync banner handling, companion prefill, and ink regression coverage.
+- **Version Alignment**: Bumped web and Android release identity to `1.6.8.0` / `versionCode 210`.
+
 ## v1.6.7.6 — Notebook Ink, 3D Companions & Focus Economy (2026-12-08)
 - **Notebook Ink & Room Tools (`RoomsScreen.kt`, `WhiteboardModel.kt`, `ImmersiveFloatingPenPill.kt`)**: Preserve incremental O(1) canvas baking, natural spline ink, 400 ms hold-to-snap shapes, stylus barrel-button Lasso, and add the immersive floating pen pill with a straightedge ruler.
 - **Distinct 3D Species (`ArlunaCanvasPet.kt`)**: Add species-specific animated companion forms and colors.
