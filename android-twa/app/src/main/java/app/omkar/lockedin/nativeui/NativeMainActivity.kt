@@ -33,10 +33,15 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -640,6 +646,31 @@ class NativeMainActivity : ComponentActivity() {
                         globalRoomsState.isNotebookOpen ||
                         showCbtSimulator
 
+                    // Companion orb safe dock. ArlunaCanvasPet keeps its own 104.dp internal
+                    // floor margin, so only the shortfall is applied here: the orb now rests fully
+                    // clear of the 62.dp floating glass nav dock (+ 10.dp padding and the live
+                    // navigation-bar inset) instead of grazing it on 3-button-nav devices, and it
+                    // is nudged in from landscape cutouts / side bars. It parks in the bottom-end
+                    // safe corner, never over the Strict Focus Mode switches, the 12-Week Study
+                    // Heatmap header, or the timer's centre action row.
+                    val companionDensity = LocalDensity.current
+                    val companionLayoutDirection = LocalLayoutDirection.current
+                    val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(companionDensity)
+                    val sideSystemInsetPx =
+                        WindowInsets.safeDrawing.getRight(companionDensity, companionLayoutDirection)
+                    val arlunaInternalFloorPx = with(companionDensity) { 104.dp.toPx() }
+                    val companionRequiredFloorPx = if (isLandscape || isNotesImmersive) {
+                        navBarBottomInsetPx + with(companionDensity) { 12.dp.toPx() }
+                    } else {
+                        navBarBottomInsetPx + with(companionDensity) { 94.dp.toPx() }
+                    }
+                    val companionDockBottom = with(companionDensity) {
+                        (companionRequiredFloorPx - arlunaInternalFloorPx)
+                            .coerceAtLeast(0f)
+                            .toDp()
+                    }
+                    val companionDockEnd = with(companionDensity) { sideSystemInsetPx.toDp() }
+
                     // 120Hz Physics-Enabled Swept-Flame Arluna Mascot (hidden on workspace-intensive screens)
                     if (!hideMascotOverlay && !uiState.isPhoneDownActive) {
                         ArlunaCanvasPet(
@@ -648,7 +679,11 @@ class NativeMainActivity : ComponentActivity() {
                             petMood = economyState.petMood,
                             petLevel = economyState.petLevel,
                             petDisplayName = economyState.effectivePetName,
-                            isStandby = uiState.isPhoneDownActive
+                            isStandby = uiState.isPhoneDownActive,
+                            modifier = Modifier.padding(
+                                end = companionDockEnd,
+                                bottom = companionDockBottom
+                            )
                         )
                     }
 
