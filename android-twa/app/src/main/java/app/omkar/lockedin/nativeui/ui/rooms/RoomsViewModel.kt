@@ -183,6 +183,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private var roomSessionStartMs: Long = 0L
     private var activeRoomSessionId: String? = null
     private val savedRoomSessions = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private var deckWriteJob: Job? = null
+    private var personalWriteJob: Job? = null
 
     init {
         loadNotebooksState()
@@ -1515,8 +1517,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val deck = _uiState.value.activeDeck ?: return
         val updatedPages = deck.pages + NotePage()
         val updatedDeck = deck.copy(pages = updatedPages, currentPageIndex = updatedPages.lastIndex)
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
         _uiState.update { it.copy(activeDeck = updatedDeck) }
+        scheduleDeckWrite(updatedDeck)
         personalUndoSnapshots.clear()
         personalRedoSnapshots.clear()
         _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList(), hasPersonalRedo = false) }
@@ -1628,8 +1630,16 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             if (i == idx) page.copy(strokes = wb.personalStrokes, redoStack = wb.personalRedoStack) else page
         }
         val updatedDeck = deck.copy(pages = nextPages, updatedAtMs = System.currentTimeMillis())
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
         _uiState.update { it.copy(activeDeck = updatedDeck) }
+        scheduleDeckWrite(updatedDeck)
+    }
+
+    private fun scheduleDeckWrite(fallback: NoteDeck) {
+        deckWriteJob?.cancel()
+        deckWriteJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(450L)
+            NotesStorage.saveDeck(getApplication(), _uiState.value.activeDeck ?: fallback)
+        }
     }
 
     fun snapLastStrokeGeometry() {
@@ -1811,8 +1821,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun persistPersonalWhiteboard() {
-        val serialized = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
-        wbPrefs.edit().putString(KEY_PERSONAL_STROKES, serialized).apply()
+        personalWriteJob?.cancel()
+        personalWriteJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(350L)
+            val latest = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
+            wbPrefs.edit().putString(KEY_PERSONAL_STROKES, latest).apply()
+        }
     }
 
     private fun mergeMessages(local: List<RoomMessage>, remote: List<RoomMessage>): List<RoomMessage> {

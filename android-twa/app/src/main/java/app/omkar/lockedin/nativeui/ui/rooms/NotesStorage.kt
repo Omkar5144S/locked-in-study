@@ -918,7 +918,7 @@ object NotesStorage {
         val pagesArr = JSONArray()
         for (page in deck.pages) {
             val strokesArr = JSONArray()
-            for (s in page.strokes.takeLast(300)) {
+            for (s in page.strokes) {
                 strokesArr.put(serializeStroke(s))
             }
             pagesArr.put(JSONObject().apply {
@@ -997,12 +997,25 @@ object NotesStorage {
         put("imageUri", s.imageUri)
         put("penStyle", s.penStyle)
         put("points", WhiteboardModel.encodePoints(s.points))
+        put("pointWidths", JSONArray(s.pointWidths.map { it.toDouble() }))
+        put("rawPoints", JSONArray().apply { s.rawPoints.forEach { p -> put(JSONObject().apply {
+            put("x", p.x.toDouble()); put("y", p.y.toDouble()); put("pressure", p.pressure.toDouble())
+            put("tilt", p.tilt.toDouble()); put("timeMs", p.timeMs)
+        }) } })
     }
 
     private fun deserializeStroke(obj: JSONObject): SharedStroke? {
         val id = obj.optString("id").trim().ifBlank { return null }
         val pts = WhiteboardModel.decodePoints(obj.optString("points"))
         if (pts.isEmpty()) return null
+        val widthsJson = obj.optJSONArray("pointWidths")
+        val widths = if (widthsJson == null) emptyList() else List(widthsJson.length()) { widthsJson.optDouble(it, Double.NaN).toFloat() }.filter { it.isFinite() }
+        val rawJson = obj.optJSONArray("rawPoints")
+        val raw = if (rawJson == null) pts.mapIndexed { i, p -> InkPoint(p.x, p.y, timeMs = i.toLong()) } else
+            List(rawJson.length()) { i -> rawJson.optJSONObject(i)?.let { p ->
+                InkPoint(p.optDouble("x", Double.NaN).toFloat(), p.optDouble("y", Double.NaN).toFloat(),
+                    p.optDouble("pressure", 1.0).toFloat(), p.optDouble("tilt", 0.0).toFloat(), p.optLong("timeMs", i.toLong()))
+            } }.filterNotNull()
         return SharedStroke(
             id = id,
             colorArgb = obj.optLong("colorArgb", 0xFFFFFFFF),
@@ -1017,7 +1030,9 @@ object NotesStorage {
             alpha = obj.optDouble("alpha", 1.0).toFloat().coerceIn(0.1f, 1f),
             text = obj.optString("text", ""),
             imageUri = obj.optString("imageUri", ""),
-            penStyle = obj.optString("penStyle", "fountain")
+            penStyle = obj.optString("penStyle", "fountain"),
+            pointWidths = widths,
+            rawPoints = raw
         )
     }
 

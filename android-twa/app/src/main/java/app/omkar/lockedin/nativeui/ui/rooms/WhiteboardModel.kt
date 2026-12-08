@@ -10,6 +10,11 @@ data class NormalizedPoint(val x: Float, val y: Float) {
     init { require(x.isFinite() && y.isFinite()) }
 }
 
+/** Original sampled input; time is relative to the stroke start. */
+data class InkPoint(val x: Float, val y: Float, val pressure: Float = 1f, val tilt: Float = 0f, val timeMs: Long = 0L) {
+    init { require(x.isFinite() && y.isFinite() && pressure.isFinite() && tilt.isFinite()) }
+}
+
 data class SharedStroke(
     val id: String,
     val colorArgb: Long,
@@ -25,7 +30,8 @@ data class SharedStroke(
     val text: String = "",
     val imageUri: String = "",
     val pointWidths: List<Float> = emptyList(),
-    val penStyle: String = "fountain"
+    val penStyle: String = "fountain",
+    val rawPoints: List<InkPoint> = points.mapIndexed { i, p -> InkPoint(p.x, p.y, timeMs = i.toLong()) }
 ) {
     init { require(id.isNotBlank() && thickness > 0f) }
 }
@@ -139,8 +145,10 @@ object WhiteboardModel {
         imageUri: String = "",
         pointWidths: List<Float> = emptyList(),
         penStyle: String = "fountain",
-        smartInkRefinement: Boolean = true
+        smartInkRefinement: Boolean = true,
+        rawInkPoints: List<InkPoint>? = null
     ): SharedStroke {
+        val rawPoints = points.toList()
         val finalPoints = when (shape) {
             "line", "dashed_line", "arrow", "rectangle", "circle", "plot", "cloze" -> {
                 listOfNotNull(points.firstOrNull(), points.lastOrNull()).distinct().let {
@@ -152,8 +160,8 @@ object WhiteboardModel {
             else -> {
                 // Preserve short handwriting movements; the old 0.25–0.4% canvas
                 // threshold discarded equation details before the curve fit ran.
-                val decimated = decimatePoints(points, minDist = if (smartInkRefinement) 0.00065f else 0.0004f)
-                if (smartInkRefinement) smoothStrokeBezier(decimated, passes = 1) else smoothStrokeBezier(decimated, passes = 1)
+                val decimated = decimatePoints(rawPoints, minDist = if (smartInkRefinement) 0.00065f else 0.0004f)
+                smoothStrokeBezier(decimated, passes = 1)
             }
         }
         val finalWidths = if (shape == "freehand" && !isEraser && pointWidths.isNotEmpty()) {
@@ -176,7 +184,8 @@ object WhiteboardModel {
             text = text,
             imageUri = imageUri,
             pointWidths = finalWidths,
-            penStyle = penStyle
+            penStyle = penStyle,
+            rawPoints = rawInkPoints?.toList() ?: rawPoints.mapIndexed { i, p -> InkPoint(p.x, p.y, pointWidths.getOrNull(i)?.div(thickness)?.coerceIn(0.1f, 4f) ?: 1f, timeMs = i.toLong()) }
         )
     }
 
@@ -252,15 +261,15 @@ object WhiteboardModel {
     }
 
     fun encodePoints(points: List<NormalizedPoint>): String =
-        decimatePoints(points).joinToString(";") { "${it.x},${it.y}" }
+        points.joinToString(";") { "${it.x},${it.y}" }
 
     fun decodePoints(encoded: String): List<NormalizedPoint> {
         if (encoded.isBlank()) return emptyList()
         return encoded.split(';').mapNotNull { pair ->
             val xy = pair.split(',')
             if (xy.size != 2) return@mapNotNull null
-            val x = xy[0].toFloatOrNull()?.coerceIn(0f, 1f) ?: return@mapNotNull null
-            val y = xy[1].toFloatOrNull()?.coerceIn(0f, 1f) ?: return@mapNotNull null
+            val x = xy[0].toFloatOrNull() ?: return@mapNotNull null
+            val y = xy[1].toFloatOrNull() ?: return@mapNotNull null
             NormalizedPoint(x, y)
         }
     }
@@ -1340,6 +1349,11 @@ object WhiteboardModel {
                         val ny = p.y + clampedDy
                         if (unrestricted) NormalizedPoint(nx, ny)
                         else NormalizedPoint(nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
+                    },
+                    rawPoints = s.rawPoints.map { p ->
+                        val nx = p.x + clampedDx
+                        val ny = p.y + clampedDy
+                        p.copy(x = if (unrestricted) nx else nx.coerceIn(0f, 1f), y = if (unrestricted) ny else ny.coerceIn(0f, 1f))
                     }
                 )
             }
@@ -1375,6 +1389,12 @@ object WhiteboardModel {
                     NormalizedPoint(
                         (newLeft + ((p.x - groupBounds.left) / oldW) * newW).coerceIn(0f, 1f),
                         (newTop + ((p.y - groupBounds.top) / oldH) * newH).coerceIn(0f, 1f)
+                    )
+                },
+                rawPoints = s.rawPoints.map { p ->
+                    p.copy(
+                        x = (newLeft + ((p.x - groupBounds.left) / oldW) * newW).coerceIn(0f, 1f),
+                        y = (newTop + ((p.y - groupBounds.top) / oldH) * newH).coerceIn(0f, 1f)
                     )
                 }
             )
