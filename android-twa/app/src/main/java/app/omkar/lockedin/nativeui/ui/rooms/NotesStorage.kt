@@ -78,7 +78,9 @@ data class SubjectFolderSummary(
 data class NotePage(
     val pageId: String = UUID.randomUUID().toString(),
     val strokes: List<SharedStroke> = emptyList(),
-    val redoStack: List<SharedStroke> = emptyList()
+    val redoStack: List<SharedStroke> = emptyList(),
+    val isHydrated: Boolean = true,
+    val rawJson: String? = null
 )
 
 data class NoteDeck(
@@ -136,7 +138,7 @@ object NotesStorage {
             autoSolveMathEnabled = prefs.getBoolean(KEY_AUTO_SOLVE_MATH, true),
             barrelPrimaryAction = prefs.getString(KEY_BARREL_PRIMARY, "Eraser") ?: "Eraser",
             barrelHoldAction = prefs.getString(KEY_BARREL_HOLD, "Lasso") ?: "Lasso",
-            barrelSecondaryAction = prefs.getString(KEY_BARREL_SECONDARY, doubleTap) ?: doubleTap,
+            barrelSecondaryAction = prefs.getString(KEY_BARREL_SECONDARY, "Pen ↔ Eraser") ?: "Pen ↔ Eraser",
             barrelExtraAction = prefs.getString(KEY_BARREL_EXTRA, "Undo") ?: "Undo",
             barrelDoubleTapAction = doubleTap,
             handsScrollPanOnly = prefs.getBoolean(KEY_HANDS_SCROLL_PAN_ONLY, false),
@@ -156,7 +158,7 @@ object NotesStorage {
             .putString(KEY_BARREL_HOLD, prefsData.barrelHoldAction)
             .putString(KEY_BARREL_SECONDARY, prefsData.barrelSecondaryAction)
             .putString(KEY_BARREL_EXTRA, prefsData.barrelExtraAction)
-            .putString(KEY_BARREL_DOUBLE_TAP, prefsData.barrelSecondaryAction)
+            .putString(KEY_BARREL_DOUBLE_TAP, prefsData.barrelDoubleTapAction)
             .putBoolean(KEY_HANDS_SCROLL_PAN_ONLY, prefsData.handsScrollPanOnly)
             .putString(KEY_DEFAULT_GRID, prefsData.defaultGridMode.name)
             .putLong(KEY_DEFAULT_PAPER_BG, prefsData.defaultPaperBackgroundArgb)
@@ -356,7 +358,7 @@ object NotesStorage {
             ?.sortedByDescending { it.lastModified() }
             .orEmpty()
         val loaded = files.mapNotNull { file ->
-            runCatching { deserializeDeck(readGzipText(file)) }.getOrNull()
+            runCatching { deserializeDeckActivePageOnly(readGzipText(file)) }.getOrNull()
         }
         if (loaded.isNotEmpty()) return loaded
         val starter = NoteDeck(
@@ -431,7 +433,8 @@ object NotesStorage {
 
             val pdf = PdfDocument()
             try {
-                val pages = deck.pages.ifEmpty { listOf(NotePage()) }
+                val hydrated = hydrateAllPages(deck)
+                val pages = hydrated.pages.ifEmpty { listOf(NotePage()) }
                 pages.forEachIndexed { index, page ->
                     val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, index + 1).create()
                     val pdfPage = pdf.startPage(pageInfo)
@@ -942,6 +945,13 @@ object NotesStorage {
     fun serializeDeck(deck: NoteDeck): JSONObject {
         val pagesArr = JSONArray()
         for (page in deck.pages) {
+            if (!page.isHydrated && !page.rawJson.isNullOrBlank()) {
+                val rawObj = runCatching { JSONObject(page.rawJson) }.getOrNull()
+                if (rawObj != null) {
+                    pagesArr.put(rawObj)
+                    continue
+                }
+            }
             val strokesArr = JSONArray()
             for (s in page.strokes) {
                 strokesArr.put(serializeStroke(s))
@@ -973,9 +983,56 @@ object NotesStorage {
     }
 
     fun deserializeDeck(raw: String): NoteDeck? =
-        runCatching { deserializeDeckObj(JSONObject(raw)) }.getOrNull()
+        runCatching { deserializeDeckObj(JSONObject(raw), hydrateOnlyIndex = null) }.getOrNull()
 
-    private fun deserializeDeckObj(obj: JSONObject): NoteDeck? {
+    fun deserializeDeckActivePageOnly(raw: String): NoteDeck? =
+        runCatching {
+            val obj = JSONObject(raw)
+            val pagesArr = obj.optJSONArray("pages")
+            val activeIdx = if (pagesArr != null && pagesArr.length() > 0) {
+                obj.optInt("currentPageIndex", 0).coerceIn(0, pagesArr.length() - 1)
+            } else 0
+            deserializeDeckObj(obj, hydrateOnlyIndex = activeIdx)
+        }.getOrNull()
+
+    fun hydratePage(page: NotePage): NotePage {
+        if (page.isHydrated || page.rawJson.isNullOrBlank()) return page
+        val pObj = runCatching { JSONObject(page.rawJson) }.getOrNull() ?: return page.copy(isHydrated = true, rawJson = null)
+        return deserializePageObj(pObj)
+    }
+
+    fun hydrateDeckPage(deck: NoteDeck, pageIndex: Int): NoteDeck {
+        if (pageIndex !in deck.pages.indices) return deck
+        val target = deck.pages[pageIndex]
+        if (target.isHydrated) return deck
+        val hydrated = hydratePage(target)
+        val nextPages = deck.pages.mapIndexed { idx, p -> if (idx == pageIndex) hydrated else p }
+        return deck.copy(pages = nextPages)
+    }
+
+    fun hydrateAllPages(deck: NoteDeck): NoteDeck {
+        if (deck.pages.all { it.isHydrated }) return deck
+        return deck.copy(pages = deck.pages.map(::hydratePage))
+    }
+
+    private fun deserializePageObj(pObj: JSONObject): NotePage {
+        val pageId = pObj.optString("pageId").ifBlank { UUID.randomUUID().toString() }
+        val strokesArr = pObj.optJSONArray("strokes")
+        val strokes = if (strokesArr != null) {
+            (0 until strokesArr.length()).mapNotNull { j ->
+                strokesArr.optJSONObject(j)?.let(::deserializeStroke)
+            }
+        } else emptyList()
+        val redoArr = pObj.optJSONArray("redoStack")
+        val redoStack = if (redoArr != null) {
+            (0 until redoArr.length()).mapNotNull { j ->
+                redoArr.optJSONObject(j)?.let(::deserializeStroke)
+            }
+        } else emptyList()
+        return NotePage(pageId = pageId, strokes = strokes, redoStack = redoStack, isHydrated = true, rawJson = null)
+    }
+
+    private fun deserializeDeckObj(obj: JSONObject, hydrateOnlyIndex: Int? = null): NoteDeck? {
         val folderName = obj.optString("folderName").trim().ifBlank { "Physics" }
         val title = obj.optString("title").trim().ifBlank { "$folderName Notes" }
         val id = obj.optString("id").trim().ifBlank { UUID.randomUUID().toString() }
@@ -983,20 +1040,12 @@ object NotesStorage {
         val pages = if (pagesArr != null && pagesArr.length() > 0) {
             List(pagesArr.length()) { i ->
                 val pObj = pagesArr.optJSONObject(i) ?: return@List NotePage()
-                val pageId = pObj.optString("pageId").ifBlank { UUID.randomUUID().toString() }
-                val strokesArr = pObj.optJSONArray("strokes")
-                val strokes = if (strokesArr != null) {
-                    (0 until strokesArr.length()).mapNotNull { j ->
-                        strokesArr.optJSONObject(j)?.let(::deserializeStroke)
-                    }
-                } else emptyList()
-                val redoArr = pObj.optJSONArray("redoStack")
-                val redoStack = if (redoArr != null) {
-                    (0 until redoArr.length()).mapNotNull { j ->
-                        redoArr.optJSONObject(j)?.let(::deserializeStroke)
-                    }
-                } else emptyList()
-                NotePage(pageId = pageId, strokes = strokes, redoStack = redoStack)
+                if (hydrateOnlyIndex != null && i != hydrateOnlyIndex) {
+                    val pageId = pObj.optString("pageId").ifBlank { UUID.randomUUID().toString() }
+                    NotePage(pageId = pageId, isHydrated = false, rawJson = pObj.toString())
+                } else {
+                    deserializePageObj(pObj)
+                }
             }
         } else {
             listOf(NotePage())
@@ -1022,22 +1071,23 @@ object NotesStorage {
         put("id", s.id)
         put("colorArgb", s.colorArgb)
         put("thickness", s.thickness.toDouble())
-        put("isEraser", s.isEraser)
-        put("authorUid", s.authorUid)
-        put("epoch", s.epoch)
-        put("createdAtMs", s.createdAtMs)
+        if (s.isEraser) put("isEraser", true)
+        if (s.authorUid.isNotEmpty()) put("authorUid", s.authorUid)
+        if (s.epoch != 0) put("epoch", s.epoch)
+        if (s.createdAtMs != 0L) put("createdAtMs", s.createdAtMs)
         put("shape", s.shape)
-        put("isDashed", s.isDashed)
-        put("alpha", s.alpha.toDouble())
-        put("text", s.text)
-        put("imageUri", s.imageUri)
+        if (s.isDashed) put("isDashed", true)
+        if (kotlin.math.abs(s.alpha - 1f) > 1e-4f) put("alpha", s.alpha.toDouble())
+        if (s.text.isNotEmpty()) put("text", s.text)
+        if (s.imageUri.isNotEmpty()) put("imageUri", s.imageUri)
         put("penStyle", s.penStyle)
-        put("points", WhiteboardModel.encodePoints(s.points))
-        put("pointWidths", JSONArray(s.pointWidths.map { it.toDouble() }))
-        put("rawPoints", JSONArray().apply { s.rawPoints.forEach { p -> put(JSONObject().apply {
-            put("x", p.x.toDouble()); put("y", p.y.toDouble()); put("pressure", p.pressure.toDouble())
-            put("tilt", p.tilt.toDouble()); put("timeMs", p.timeMs)
-        }) } })
+        put("points", WhiteboardModel.compactFormatPoints(s.points))
+        if (s.pointWidths.isNotEmpty()) {
+            put("pointWidths", JSONArray(s.pointWidths.map { kotlin.math.round(it * 100.0) / 100.0 }))
+        }
+        if (s.rawPoints.isNotEmpty()) {
+            put("rawPointsCompact", WhiteboardModel.encodeRawPointsCompact(s.rawPoints))
+        }
     }
 
     private fun deserializeStroke(obj: JSONObject): SharedStroke? {
@@ -1046,12 +1096,17 @@ object NotesStorage {
         if (pts.isEmpty()) return null
         val widthsJson = obj.optJSONArray("pointWidths")
         val widths = if (widthsJson == null) emptyList() else List(widthsJson.length()) { widthsJson.optDouble(it, Double.NaN).toFloat() }.filter { it.isFinite() }
-        val rawJson = obj.optJSONArray("rawPoints")
-        val raw = if (rawJson == null) pts.mapIndexed { i, p -> InkPoint(p.x, p.y, timeMs = i.toLong()) } else
-            List(rawJson.length()) { i -> rawJson.optJSONObject(i)?.let { p ->
+        val compactRaw = obj.optString("rawPointsCompact")
+        val raw = if (compactRaw.isNotBlank()) {
+            WhiteboardModel.decodeRawPointsCompact(compactRaw)
+        } else {
+            val rawJson = obj.optJSONArray("rawPoints")
+            if (rawJson == null) pts.mapIndexed { i, p -> InkPoint(p.x, p.y, timeMs = i.toLong()) }
+            else List(rawJson.length()) { i -> rawJson.optJSONObject(i)?.let { p ->
                 InkPoint(p.optDouble("x", Double.NaN).toFloat(), p.optDouble("y", Double.NaN).toFloat(),
                     p.optDouble("pressure", 1.0).toFloat(), p.optDouble("tilt", 0.0).toFloat(), p.optLong("timeMs", i.toLong()))
             } }.filterNotNull()
+        }
         return SharedStroke(
             id = id,
             colorArgb = obj.optLong("colorArgb", 0xFFFFFFFF),
@@ -1201,12 +1256,24 @@ object DigitalInkAndShapeHelper {
         val inkBuilder = Ink.builder()
         val w = canvasWidthPx.coerceAtLeast(100f)
         val h = canvasHeightPx.coerceAtLeast(100f)
-        var t = 0L
+        var strokeBaseTimeMs = 0L
         for (s in strokes) {
             val sb = Ink.Stroke.builder()
-            for (pt in s.points) {
-                sb.addPoint(Ink.Point.create(pt.x * w, pt.y * h, t))
-                t += 12L
+            if (s.rawPoints.isNotEmpty()) {
+                var lastT = strokeBaseTimeMs - 1L
+                for (pt in s.rawPoints) {
+                    val sampleT = (strokeBaseTimeMs + pt.timeMs.coerceAtLeast(0L)).coerceAtLeast(lastT + 1L)
+                    sb.addPoint(Ink.Point.create(pt.x * w, pt.y * h, sampleT))
+                    lastT = sampleT
+                }
+                strokeBaseTimeMs = lastT + 24L
+            } else {
+                var t = strokeBaseTimeMs
+                for (pt in s.points) {
+                    sb.addPoint(Ink.Point.create(pt.x * w, pt.y * h, t))
+                    t += 12L
+                }
+                strokeBaseTimeMs = t + 24L
             }
             inkBuilder.addStroke(sb.build())
         }

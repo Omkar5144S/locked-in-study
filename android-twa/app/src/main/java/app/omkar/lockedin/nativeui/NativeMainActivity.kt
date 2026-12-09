@@ -46,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,7 +67,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.AppPickerActivity
 import app.omkar.lockedin.FocusOverlayActivity
 import app.omkar.lockedin.OnboardingActivity
+import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.StreamingApkUpdater
+import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
@@ -90,6 +93,7 @@ import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInLandscapeRail
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
+import app.omkar.lockedin.nativeui.ui.navigation.PermissionRationaleDialog
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
 import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
@@ -131,6 +135,9 @@ class NativeMainActivity : ComponentActivity() {
         requestHighestRefreshRate()
         SoundscapeController.init(this)
         EconomyAndPetStore.init(this)
+        if (PresenceAuth.getApiKey(this).isBlank()) {
+            PresenceAuth.configure(this, LeaderboardRepository.WEB_API_KEY)
+        }
         pendingRouteFromIntent = intent?.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
         if (intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Ai.route) {
             aiDoubtViewModel.prefillFromFocusCheckIn(
@@ -160,6 +167,30 @@ class NativeMainActivity : ComponentActivity() {
                     pendingRouteFromIntent = null
                 }
 
+                var lastBackPressMs by remember { mutableLongStateOf(0L) }
+
+                BackHandler(enabled = currentDestination == LockedInDestination.Focus) {
+                    if (uiState.isRunning) {
+                        Toast.makeText(
+                            this@NativeMainActivity,
+                            "Focus session active — pause timer to exit, or press Home to run in background.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        val now = System.currentTimeMillis()
+                        if (now - lastBackPressMs <= 2000L) {
+                            finish()
+                        } else {
+                            lastBackPressMs = now
+                            Toast.makeText(
+                                this@NativeMainActivity,
+                                "Press Back again to exit LOCKED-IN",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+
                 BackHandler(enabled = currentDestination != LockedInDestination.Focus) {
                     currentDestination = LockedInDestination.Focus
                 }
@@ -172,6 +203,7 @@ class NativeMainActivity : ComponentActivity() {
                 }
 
                 var showSettings by remember { mutableStateOf(false) }
+                var showAccessibilityRationale by remember { mutableStateOf(false) }
                 var showProfileSheet by remember { mutableStateOf(false) }
                 var showSoundscapesSheet by remember { mutableStateOf(false) }
                 var showStoreSheet by remember { mutableStateOf(false) }
@@ -308,41 +340,55 @@ class NativeMainActivity : ComponentActivity() {
                     ) { innerPadding ->
                         val saveableStateHolder = rememberSaveableStateHolder()
                         val contentPane: @Composable (Modifier) -> Unit = { paneModifier ->
+                        val isReducedMotion = remember {
+                            runCatching {
+                                Settings.Global.getFloat(
+                                    contentResolver,
+                                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                                    1f
+                                ) == 0f
+                            }.getOrDefault(false)
+                        }
                         AnimatedContent(
                             targetState = currentDestination,
                             modifier = paneModifier,
                             transitionSpec = {
-                                val forward = targetState.ordinal >= initialState.ordinal
-                                val slideSpec = spring<IntOffset>(
-                                    dampingRatio = 0.74f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                                val fadeSpec = spring<Float>(
-                                    dampingRatio = 0.74f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                                val scaleSpec = spring<Float>(
-                                    dampingRatio = 0.74f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                                if (forward) {
-                                    (slideInHorizontally(animationSpec = slideSpec) { it / 4 } +
-                                        scaleIn(initialScale = 0.94f, animationSpec = scaleSpec) +
-                                        fadeIn(animationSpec = fadeSpec))
-                                        .togetherWith(
-                                            slideOutHorizontally(animationSpec = slideSpec) { -it / 4 } +
-                                                scaleOut(targetScale = 0.94f, animationSpec = scaleSpec) +
-                                                fadeOut(animationSpec = fadeSpec)
-                                        )
+                                if (isReducedMotion) {
+                                    androidx.compose.animation.EnterTransition.None togetherWith
+                                        androidx.compose.animation.ExitTransition.None
                                 } else {
-                                    (slideInHorizontally(animationSpec = slideSpec) { -it / 4 } +
-                                        scaleIn(initialScale = 0.94f, animationSpec = scaleSpec) +
-                                        fadeIn(animationSpec = fadeSpec))
-                                        .togetherWith(
-                                            slideOutHorizontally(animationSpec = slideSpec) { it / 4 } +
-                                                scaleOut(targetScale = 0.94f, animationSpec = scaleSpec) +
-                                                fadeOut(animationSpec = fadeSpec)
-                                        )
+                                    val forward = targetState.ordinal >= initialState.ordinal
+                                    val slideSpec = spring<IntOffset>(
+                                        dampingRatio = 0.74f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                    val fadeSpec = spring<Float>(
+                                        dampingRatio = 0.74f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                    val scaleSpec = spring<Float>(
+                                        dampingRatio = 0.74f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                    if (forward) {
+                                        (slideInHorizontally(animationSpec = slideSpec) { it / 4 } +
+                                            scaleIn(initialScale = 0.94f, animationSpec = scaleSpec) +
+                                            fadeIn(animationSpec = fadeSpec))
+                                            .togetherWith(
+                                                slideOutHorizontally(animationSpec = slideSpec) { -it / 4 } +
+                                                    scaleOut(targetScale = 0.94f, animationSpec = scaleSpec) +
+                                                    fadeOut(animationSpec = fadeSpec)
+                                            )
+                                    } else {
+                                        (slideInHorizontally(animationSpec = slideSpec) { -it / 4 } +
+                                            scaleIn(initialScale = 0.94f, animationSpec = scaleSpec) +
+                                            fadeIn(animationSpec = fadeSpec))
+                                            .togetherWith(
+                                                slideOutHorizontally(animationSpec = slideSpec) { it / 4 } +
+                                                    scaleOut(targetScale = 0.94f, animationSpec = scaleSpec) +
+                                                    fadeOut(animationSpec = fadeSpec)
+                                            )
+                                    }
                                 }
                             },
                             label = "main_tab_transition"
@@ -363,12 +409,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onToggleStrictMode = { enabled ->
                                         val ok = focusViewModel.setStrictMode(enabled)
                                         if (!ok && enabled) {
-                                            Toast.makeText(
-                                                this@NativeMainActivity,
-                                                "Enable LOCKED-IN Accessibility Guard for Strict Focus Mode.",
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                            showAccessibilityRationale = true
                                         }
                                     },
                                     onToggleAllowYouTube = focusViewModel::setAllowYouTubeStudy,
@@ -412,12 +453,7 @@ class NativeMainActivity : ComponentActivity() {
                                         val ok = usageViewModel.setStrictFocusMode(enabled)
                                         focusViewModel.refreshFromPrefs()
                                         if (!ok && enabled) {
-                                            Toast.makeText(
-                                                this@NativeMainActivity,
-                                                "Enable LOCKED-IN Accessibility Guard for Strict Focus Mode.",
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                            showAccessibilityRationale = true
                                         }
                                     },
                                     onOpenAppPicker = {
@@ -588,6 +624,8 @@ class NativeMainActivity : ComponentActivity() {
                                     onSelectMode = aiDoubtViewModel::selectMode,
                                     onQuestionChange = aiDoubtViewModel::updateQuestion,
                                     onSubmitDoubt = aiDoubtViewModel::submitDoubt,
+                                    onCancelDoubt = aiDoubtViewModel::cancelDoubt,
+                                    onSaveToRevision = aiDoubtViewModel::saveEntryToRevisionDeck,
                                     onOpenHistoryEntry = aiDoubtViewModel::openHistoryEntry,
                                     onClearHistory = aiDoubtViewModel::clearHistory,
                                     onOpenByokSettings = { showSettings = true }
@@ -685,6 +723,42 @@ class NativeMainActivity : ComponentActivity() {
                                 bottom = companionDockBottom
                             )
                         )
+                    }
+
+                    if (showAccessibilityRationale) {
+                        PermissionRationaleDialog(
+                            title = "Accessibility Guard (Optional)",
+                            explanation = "Strict Focus Mode uses LOCKED-IN Accessibility Guard to pause Shorts/Reels and block distracting apps only while your focus timer runs. Zero browsing history is logged or uploaded. You can exit Lockdown anytime by pausing/completing the timer or using Emergency Exit.",
+                            confirmLabel = "Open Accessibility Settings",
+                            onConfirm = {
+                                showAccessibilityRationale = false
+                                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            },
+                            onDismiss = { showAccessibilityRationale = false }
+                        )
+                    }
+
+                    val anySheetOrModalOpen = showOnboardingAuth || showSettings || showProfileSheet ||
+                        showSoundscapesSheet || showStoreSheet || showLeaderboardSheet ||
+                        showCbtSimulator || activeRevisionDeck != null || globalRoomsState.isNotebookOpen ||
+                        showAccessibilityRationale
+
+                    BackHandler(enabled = anySheetOrModalOpen) {
+                        when {
+                            showAccessibilityRationale -> showAccessibilityRationale = false
+                            showOnboardingAuth -> {
+                                AccountMigrationManager.dismissFirstLaunchCard(this@NativeMainActivity, asGuest = true)
+                                showOnboardingAuth = false
+                            }
+                            showSettings -> showSettings = false
+                            showProfileSheet -> showProfileSheet = false
+                            showSoundscapesSheet -> showSoundscapesSheet = false
+                            showStoreSheet -> showStoreSheet = false
+                            showLeaderboardSheet -> showLeaderboardSheet = false
+                            showCbtSimulator -> showCbtSimulator = false
+                            activeRevisionDeck != null -> activeRevisionDeck = null
+                            globalRoomsState.isNotebookOpen -> roomsViewModel.closeNotebookMode()
+                        }
                     }
 
                     if (showStoreSheet) {
@@ -806,12 +880,7 @@ class NativeMainActivity : ComponentActivity() {
                             onToggleStrictMode = { enabled ->
                                 val ok = focusViewModel.setStrictMode(enabled)
                                 if (!ok && enabled) {
-                                    Toast.makeText(
-                                        this@NativeMainActivity,
-                                        "Enable LOCKED-IN Accessibility Guard for Strict Focus Mode.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    showAccessibilityRationale = true
                                 }
                             },
                             floatingHudEnabled = uiState.floatingHudEnabled,

@@ -221,6 +221,8 @@ internal fun ImmersiveFloatingPenPill(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val showTabletOnlyTools = maxWidth >= 720.dp
+        val isCompactPhone = maxWidth < 460.dp
+        var colorThicknessMenuExpanded by remember { mutableStateOf(false) }
         val containerWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val containerHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
         val marginPx = with(density) { 10.dp.toPx() }
@@ -469,54 +471,129 @@ internal fun ImmersiveFloatingPenPill(
 
                         DockVerticalDivider(palette.border.copy(alpha = 0.65f))
 
-                        // 3 Favorite Color Swatches
-                        quickColors.forEach { argb ->
-                            val selected = selectedColorArgb == argb &&
-                                activeTool != WhiteboardTool.ERASER &&
-                                activeTool != WhiteboardTool.LASSO
-                            Box(
-                                modifier = Modifier
-                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(argb))
-                                    .border(
-                                        width = if (selected) 2.2.dp else 1.dp,
-                                        color = if (selected) IndigoBright else Color.White.copy(alpha = 0.45f),
-                                        shape = CircleShape
-                                    )
-                                    .clickable { onSelectColor(argb) }
-                            )
-                        }
-
-                        DockVerticalDivider(palette.border.copy(alpha = 0.65f))
-
-                        // 3 Stroke Thickness Dots (Fine 3px, Medium 6px, Bold 10px)
-                        ImmersivePenPillLogic.thicknessPresets.forEachIndexed { idx, preset ->
-                            val selected = activeThicknessPreset == preset
-                            val dotDiameter = when (idx) {
-                                0 -> 5.dp
-                                1 -> 8.dp
-                                else -> 11.dp
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    .clip(CircleShape)
-                                    .background(if (selected) IndigoDim.copy(alpha = 0.85f) else Color.Transparent)
-                                    .border(
-                                        width = if (selected) 1.2.dp else 0.dp,
-                                        color = if (selected) IndigoBright else Color.Transparent,
-                                        shape = CircleShape
-                                    )
-                                    .clickable { onSelectThickness(preset) },
-                                contentAlignment = Alignment.Center
-                            ) {
+                        if (isCompactPhone) {
+                            // Compact phone (360-412dp): single contextual Color + Thickness chip so Undo/Redo/More stay visible
+                            Box {
+                                val selectedDotSize = when (activeThicknessPreset) {
+                                    3f -> 8.dp
+                                    6f -> 11.dp
+                                    else -> 14.dp
+                                }
                                 Box(
                                     modifier = Modifier
-                                        .size(dotDiameter)
+                                        .sizeIn(minWidth = 40.dp, minHeight = 40.dp)
                                         .clip(CircleShape)
-                                        .background(if (selected) penHighlightTint else palette.textSecondary)
+                                        .background(if (colorThicknessMenuExpanded) IndigoDim else SlateElevated)
+                                        .border(1.5.dp, Color(selectedColorArgb).copy(alpha = 0.85f), CircleShape)
+                                        .clickable { colorThicknessMenuExpanded = !colorThicknessMenuExpanded },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(selectedDotSize)
+                                            .clip(CircleShape)
+                                            .background(Color(selectedColorArgb))
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = colorThicknessMenuExpanded,
+                                    onDismissRequest = { colorThicknessMenuExpanded = false },
+                                    containerColor = palette.surface,
+                                    properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("Ink Color", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            quickColors.forEach { argb ->
+                                                val sel = selectedColorArgb == argb
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(argb))
+                                                        .border(if (sel) 2.2.dp else 1.dp, if (sel) IndigoBright else Color.White.copy(alpha = 0.45f), CircleShape)
+                                                        .clickable {
+                                                            onSelectColor(argb)
+                                                            colorThicknessMenuExpanded = false
+                                                        }
+                                                )
+                                            }
+                                        }
+                                        Text("Stroke Width", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            ImmersivePenPillLogic.thicknessPresets.forEachIndexed { idx, preset ->
+                                                val sel = activeThicknessPreset == preset
+                                                val lbl = when (idx) { 0 -> "Fine"; 1 -> "Med"; else -> "Bold" }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(if (sel) IndigoDim else SlateElevated)
+                                                        .clickable {
+                                                            onSelectThickness(preset)
+                                                            colorThicknessMenuExpanded = false
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                                ) {
+                                                    Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) IndigoBright else palette.textPrimary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            // 3 Favorite Color Swatches
+                            quickColors.forEach { argb ->
+                                val selected = selectedColorArgb == argb &&
+                                    activeTool != WhiteboardTool.ERASER &&
+                                    activeTool != WhiteboardTool.LASSO
+                                Box(
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(argb))
+                                        .border(
+                                            width = if (selected) 2.2.dp else 1.dp,
+                                            color = if (selected) IndigoBright else Color.White.copy(alpha = 0.45f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable { onSelectColor(argb) }
                                 )
+                            }
+
+                            DockVerticalDivider(palette.border.copy(alpha = 0.65f))
+
+                            // 3 Stroke Thickness Dots (Fine 3px, Medium 6px, Bold 10px)
+                            ImmersivePenPillLogic.thicknessPresets.forEachIndexed { idx, preset ->
+                                val selected = activeThicknessPreset == preset
+                                val dotDiameter = when (idx) {
+                                    0 -> 5.dp
+                                    1 -> 8.dp
+                                    else -> 11.dp
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) IndigoDim.copy(alpha = 0.85f) else Color.Transparent)
+                                        .border(
+                                            width = if (selected) 1.2.dp else 0.dp,
+                                            color = if (selected) IndigoBright else Color.Transparent,
+                                            shape = CircleShape
+                                        )
+                                        .clickable { onSelectThickness(preset) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(dotDiameter)
+                                            .clip(CircleShape)
+                                            .background(if (selected) penHighlightTint else palette.textSecondary)
+                                    )
+                                }
                             }
                         }
 
@@ -636,6 +713,44 @@ internal fun ImmersiveFloatingPenPill(
                                         .padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    Text(
+                                        text = "Shapes",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf(
+                                            WhiteboardTool.LINE to "Line",
+                                            WhiteboardTool.ARROW to "Arrow",
+                                            WhiteboardTool.RECTANGLE to "Rect",
+                                            WhiteboardTool.CIRCLE to "Circle",
+                                            WhiteboardTool.TRIANGLE to "Tri",
+                                            WhiteboardTool.ELLIPSE to "Oval"
+                                        ).forEach { (shapeTool, lbl) ->
+                                            val sel = activeTool == shapeTool
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(if (sel) IndigoDim else SlateElevated)
+                                                    .clickable {
+                                                        onSelectTool(shapeTool)
+                                                        moreMenuExpanded = false
+                                                    }
+                                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(lbl, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = if (sel) IndigoBright else palette.textPrimary)
+                                            }
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -689,6 +804,44 @@ internal fun ImmersiveFloatingPenPill(
                                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                                     color = if (active) IndigoBright else palette.textSecondary
                                                 )
+                                            }
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "Shapes",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf(
+                                            WhiteboardTool.LINE to "Line",
+                                            WhiteboardTool.ARROW to "Arrow",
+                                            WhiteboardTool.RECTANGLE to "Rect",
+                                            WhiteboardTool.CIRCLE to "Circle",
+                                            WhiteboardTool.TRIANGLE to "Tri",
+                                            WhiteboardTool.ELLIPSE to "Oval"
+                                        ).forEach { (shapeTool, lbl) ->
+                                            val sel = activeTool == shapeTool
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(if (sel) IndigoDim else SlateElevated)
+                                                    .clickable {
+                                                        onSelectTool(shapeTool)
+                                                        moreMenuExpanded = false
+                                                    }
+                                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(lbl, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = if (sel) IndigoBright else palette.textPrimary)
                                             }
                                         }
                                     }

@@ -63,8 +63,8 @@ test('legacy landing DOM hooks and the v1.6.7.4 version markers are preserved', 
   assert.match(html, /id="release-tag"/);
   assert.match(html, /id="release-status"/);
   assert.match(html, /id="apk-download"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.2</);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.2 \(APK #212\)</);
+  assert.match(html, /id="app-version-marker">v1\.6\.8\.3</);
+  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
 });
 
 test('live preview switcher exposes three labelled tabs and accessible tab panels', () => {

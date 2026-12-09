@@ -11,7 +11,12 @@ import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.ai.TutorMode
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.FlashcardItem
+import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +48,7 @@ data class AiDoubtUiState(
     val isLoading: Boolean = false,
     val activeEntry: DoubtHistoryEntry? = null,
     val errorMessage: String? = null,
+    val statusMessage: String? = null,
     val history: List<DoubtHistoryEntry> = emptyList(),
     val byokConfig: ByokConfig = ByokConfig()
 )
@@ -63,6 +69,7 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
 
     private val _uiState = MutableStateFlow(loadInitialState())
     val uiState: StateFlow<AiDoubtUiState> = _uiState.asStateFlow()
+    private var activeJob: Job? = null
 
     private fun loadInitialState(): AiDoubtUiState {
         val stream = AcademicStreams.getSelectedStream(focusPrefs)
@@ -138,6 +145,35 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(history = emptyList(), activeEntry = null) }
     }
 
+    fun cancelDoubt() {
+        activeJob?.cancel()
+        activeJob = null
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                errorMessage = null,
+                statusMessage = "Request cancelled."
+            )
+        }
+    }
+
+    fun saveEntryToRevisionDeck(entry: DoubtHistoryEntry) {
+        val deckId = "ai_tutor"
+        val existing = RevisionDeckStore.loadDeck(appContext, deckId)
+            ?: RevisionDeck(deckId = deckId, title = "AI Tutor Saved Doubts", subject = "Mixed")
+        val card = FlashcardItem(
+            id = "ai_${entry.id}",
+            deckId = deckId,
+            subject = entry.subject,
+            front = entry.question.take(280),
+            back = entry.answer.take(1600),
+            sourceTag = "AI Tutor"
+        )
+        val deduped = existing.cards.filterNot { it.id == card.id } + card
+        RevisionDeckStore.saveDeck(appContext, existing.copy(cards = deduped))
+        _uiState.update { it.copy(statusMessage = "Saved to Revision Deck (AI Tutor).") }
+    }
+
     fun submitDoubt() {
         val state = _uiState.value
         val cleanQuestion = state.questionInput.trim()
@@ -155,7 +191,8 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
                     questionInput = "",
                     activeEntry = entry,
                     history = updatedHistory,
-                    errorMessage = null
+                    errorMessage = null,
+                    statusMessage = "Loaded from local cache."
                 )
             }
             return
@@ -166,54 +203,70 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
             _uiState.update {
                 it.copy(
                     byokConfig = config,
+                    statusMessage = null,
                     errorMessage = "Add your API key in Settings -> AI Key / BYOK first."
                 )
             }
             return
         }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, byokConfig = config) }
-            val response = AiRestClient.solveDoubt(
-                config = config,
-                streamName = state.streamName,
-                subject = state.selectedSubject,
-                mode = state.selectedMode,
-                question = cleanQuestion
-            )
-            if (response.ok) {
-                EconomyAndPetStore.awardDoubtSolved(appContext)
-                val now = System.currentTimeMillis()
-                val entry = DoubtHistoryEntry(
-                    id = "doubt_$now",
-                    timestampMs = now,
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null, byokConfig = config) }
+            try {
+                val response = AiRestClient.solveDoubt(
+                    config = config,
                     streamName = state.streamName,
                     subject = state.selectedSubject,
                     mode = state.selectedMode,
-                    question = cleanQuestion,
-                    answer = response.text,
-                    providerName = config.provider.shortName,
-                    modelName = config.model
+                    question = cleanQuestion
                 )
-                putCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion, entry)
-                val updatedHistory = (listOf(entry) + _uiState.value.history).take(MAX_HISTORY)
-                saveHistory(updatedHistory)
+                if (response.ok) {
+                    EconomyAndPetStore.awardDoubtSolved(appContext)
+                    val now = System.currentTimeMillis()
+                    val entry = DoubtHistoryEntry(
+                        id = "doubt_$now",
+                        timestampMs = now,
+                        streamName = state.streamName,
+                        subject = state.selectedSubject,
+                        mode = state.selectedMode,
+                        question = cleanQuestion,
+                        answer = response.text,
+                        providerName = config.provider.shortName,
+                        modelName = config.model
+                    )
+                    putCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion, entry)
+                    val updatedHistory = (listOf(entry) + _uiState.value.history).take(MAX_HISTORY)
+                    saveHistory(updatedHistory)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            questionInput = "",
+                            activeEntry = entry,
+                            history = updatedHistory,
+                            errorMessage = null,
+                            statusMessage = "Solved via ${config.provider.shortName}."
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = null,
+                            errorMessage = response.errorMessage.ifBlank { "Request failed." }
+                        )
+                    }
+                }
+            } catch (_: CancellationException) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        questionInput = "",
-                        activeEntry = entry,
-                        history = updatedHistory,
-                        errorMessage = null
+                        errorMessage = null,
+                        statusMessage = "Request cancelled."
                     )
                 }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = response.errorMessage.ifBlank { "Request failed." }
-                    )
-                }
+            } finally {
+                activeJob = null
             }
         }
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.6.8.3 — UI, Auth, AI Tutor & Reliability Polish (2026-12-09)
+
+- **Google Sign-In & Auth Safety (`AccountMigrationManager.kt`, `OnboardingAuthSheet.kt`, `NativeMainActivity.kt`, `firebase-config.js`, `app.js`)**: Configured `PresenceAuth` at native startup, added Credential Manager Google ID-token sign-in with fallback, handled `CREDENTIAL_ALREADY_IN_USE` / `EMAIL_EXISTS` account linking retries, blocked broken embedded WebView OAuth popups, mapped Firebase error codes without logging tokens or emails, and gated verified status on actual `emailVerified`.
+- **Android Back Stack & Exit Guard (`NativeMainActivity.kt`, `app.js`)**: Added layered `BackHandler`s for open sheets/dialogs/drawers before tab navigation, double-back exit on `Focus` root, and active focus session exit protection.
+- **AI Tutor (`AiDoubtViewModel.kt`, `AiDoubtScreen.kt`, `app.js`, `index.html`)**: Added in-flight request cancellation (`Job.cancel` / `AbortController`), clear BYOK provider setup guidance, status indicators, and accessible Copy / Save to Revision Deck / Listen (TTS) actions.
+- **Community Doubts (`firebase-config.js`, `app.js`, `index.html`)**: Added public-board notice, loading/offline/error states, `Mine` filter, coin deduction only after post success, double-tap protection on solution acceptance, and local Hide/Report & Mute Author controls.
+- **Permissions, Focus & Reduced Motion (`PermissionRationaleDialog.kt`, `UsageScreen.kt`, `CalendarScreen.kt`, `FocusHomeScreen.kt`, `main.css`)**: Added pre-permission rationale dialogs and denied/revoked App Settings fallbacks, kept local Study Calendar default, added Lockdown exit clarity, hoisted `rememberReducedMotionFlag()`, and enforced global `prefers-reduced-motion` + `:focus-visible` rules.
+- **Version Alignment**: Bumped web and Android release identity to `1.6.8.3` / `versionCode 213`.
+
 ## v1.6.8.2 — Native Notes Canvas, Smart Ink & Phone UX (2026-12-09)
 
 - **Infinite Canvas (`RoomsScreen.kt`)**: Add overscanned viewport baking with settled-view invalidation and active-gesture ink preview so zoom and pan reveal committed strokes.

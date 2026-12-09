@@ -3,6 +3,8 @@ package app.omkar.lockedin.nativeui.ui.ai
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,21 +33,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,6 +109,8 @@ fun AiDoubtScreen(
     onSelectMode: (TutorMode) -> Unit,
     onQuestionChange: (String) -> Unit,
     onSubmitDoubt: () -> Unit,
+    onCancelDoubt: () -> Unit = {},
+    onSaveToRevision: (DoubtHistoryEntry) -> Unit = {},
     onOpenHistoryEntry: (DoubtHistoryEntry) -> Unit,
     onClearHistory: () -> Unit,
     onOpenByokSettings: () -> Unit,
@@ -107,6 +121,28 @@ fun AiDoubtScreen(
     }
 
     val context = LocalContext.current
+    var isSpeaking by remember { mutableStateOf(false) }
+    val tts = remember(context) {
+        var instance: TextToSpeech? = null
+        instance = TextToSpeech(context.applicationContext) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                instance?.language = Locale("en", "IN")
+                instance?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) { isSpeaking = true }
+                    override fun onDone(utteranceId: String?) { isSpeaking = false }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { isSpeaking = false }
+                })
+            }
+        }
+        instance
+    }
+    DisposableEffect(tts) {
+        onDispose {
+            runCatching { tts.stop() }
+            runCatching { tts.shutdown() }
+        }
+    }
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
     // of this pane. Inset the header so "AI Doubt Solver" and the BYOK chip stay clear of it.
@@ -168,23 +204,57 @@ fun AiDoubtScreen(
                             .clip(CircleShape)
                             .background(if (isReady) EmeraldFocus else AmberStreak)
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.Key,
-                        contentDescription = "BYOK Key",
-                        tint = if (isReady) EmeraldFocus else AmberStreak,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = if (isReady) "${uiState.byokConfig.provider.shortName} Ready" else "Add BYOK Key",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isReady) EmeraldFocus else AmberStreak,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                Icon(
+                    imageVector = Icons.Rounded.Key,
+                    contentDescription = "BYOK Key",
+                    tint = if (isReady) EmeraldFocus else AmberStreak,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = if (isReady) "${uiState.byokConfig.provider.shortName} Ready" else "Add BYOK Key",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isReady) EmeraldFocus else AmberStreak,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+
+    if (!uiState.byokConfig.isConfigured) {
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(AmberDim.copy(alpha = 0.22f))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "AI Provider Key Required (BYOK)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AmberStreak,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Supports Gemini (Google AI Studio), OpenRouter, DeepSeek, OpenAI, or any OpenAI-compatible Base URL + Model. Keys stay encrypted on-device.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                OutlinedButton(
+                    onClick = onOpenByokSettings,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp), tint = AmberStreak)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Set Up AI Key", color = TextPrimary)
                 }
             }
         }
+    }
 
         // Stream Subject Chips
         item {
@@ -309,6 +379,12 @@ fun AiDoubtScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = CrimsonAlert
                     )
+                } else if (!uiState.statusMessage.isNullOrBlank()) {
+                    Text(
+                        text = uiState.statusMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EmeraldFocus
+                    )
                 }
 
                 Row(
@@ -323,6 +399,17 @@ fun AiDoubtScreen(
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                         maxLines = 2
                     )
+                    if (uiState.isLoading) {
+                        OutlinedButton(
+                            onClick = onCancelDoubt,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(15.dp), tint = TextSecondary)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Cancel", color = TextSecondary, maxLines = 1, softWrap = false)
+                        }
+                    }
                     Button(
                         onClick = onSubmitDoubt,
                         enabled = uiState.questionInput.isNotBlank() && !uiState.isLoading,
@@ -392,19 +479,65 @@ fun AiDoubtScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 cm.setPrimaryClip(ClipData.newPlainText("AI Answer", active.answer))
                                 Toast.makeText(context, "Answer copied", Toast.LENGTH_SHORT).show()
-                            }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy answer", tint = TextSecondary, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Copy", color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onSaveToRevision(active)
+                                Toast.makeText(context, "Saved to Revision Deck", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Save", color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (isSpeaking) {
+                                    runCatching { tts.stop() }
+                                    isSpeaking = false
+                                } else {
+                                    val clean = active.answer
+                                        .replace(Regex("```[\\s\\S]*?```"), " code snippet ")
+                                        .replace(Regex("[*_`#>$\\\\]"), " ")
+                                        .replace(Regex("\\s+"), " ")
+                                        .trim()
+                                        .take(2400)
+                                    if (clean.isNotEmpty()) {
+                                        tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "ai_${active.id}")
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ContentCopy,
-                                contentDescription = "Copy answer",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(18.dp)
+                                imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
+                                contentDescription = null,
+                                tint = IndigoBright,
+                                modifier = Modifier.size(15.dp)
                             )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(if (isSpeaking) "Stop" else "Listen", color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                         }
                     }
 

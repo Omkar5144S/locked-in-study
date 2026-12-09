@@ -880,6 +880,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             WhiteboardTool.ARROW -> "arrow"
             WhiteboardTool.RECTANGLE -> "rectangle"
             WhiteboardTool.CIRCLE -> "circle"
+            WhiteboardTool.TRIANGLE -> "triangle"
+            WhiteboardTool.ELLIPSE -> "ellipse"
             WhiteboardTool.TEXT -> "text"
             WhiteboardTool.PHOTO -> "photo"
             WhiteboardTool.CLOZE -> "cloze"
@@ -1293,30 +1295,32 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     // ---- Native Notes & Pro Whiteboard Studio (Subject Folders, Multi-Page Decks, ML Kit) ----
     private fun loadNotebooksState() {
         val ctx = getApplication<Application>()
-        val folders = NotesStorage.loadFolders(ctx)
-        val summaries = NotesStorage.loadFolderSummaries(ctx)
-        val prefs = NotesStorage.loadNotebookPreferences(ctx)
-        val folder = _uiState.value.selectedFolder.takeIf { it in folders } ?: folders.firstOrNull() ?: "Physics"
-        val decks = NotesStorage.loadDecksForFolder(ctx, folder)
-        val deck = decks.firstOrNull()
-        _uiState.update {
-            it.copy(
-                folders = folders,
-                folderSummaries = summaries,
-                notebookPreferences = prefs,
-                selectedFolder = folder,
-                decks = decks,
-                activeDeck = deck
-            )
-        }
-        _whiteboardState.update {
-            it.copy(
-                gridMode = deck?.defaultGridMode ?: prefs.defaultGridMode,
-                paperBackgroundArgb = deck?.paperBackgroundArgb ?: prefs.defaultPaperBackgroundArgb,
-                strokeThickness = prefs.defaultStrokeThickness.coerceIn(1f, 24f),
-                palmGuardEnabled = prefs.defaultPalmGuard,
-                customColorSwatches = prefs.customColorSwatches
-            )
+        viewModelScope.launch(Dispatchers.IO) {
+            val folders = NotesStorage.loadFolders(ctx)
+            val summaries = NotesStorage.loadFolderSummaries(ctx)
+            val prefs = NotesStorage.loadNotebookPreferences(ctx)
+            val folder = _uiState.value.selectedFolder.takeIf { it in folders } ?: folders.firstOrNull() ?: "Physics"
+            val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+            val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
+            _uiState.update {
+                it.copy(
+                    folders = folders,
+                    folderSummaries = summaries,
+                    notebookPreferences = prefs,
+                    selectedFolder = folder,
+                    decks = decks,
+                    activeDeck = deck
+                )
+            }
+            _whiteboardState.update {
+                it.copy(
+                    gridMode = deck?.defaultGridMode ?: prefs.defaultGridMode,
+                    paperBackgroundArgb = deck?.paperBackgroundArgb ?: prefs.defaultPaperBackgroundArgb,
+                    strokeThickness = prefs.defaultStrokeThickness.coerceIn(1f, 24f),
+                    palmGuardEnabled = prefs.defaultPalmGuard,
+                    customColorSwatches = prefs.customColorSwatches
+                )
+            }
         }
     }
 
@@ -1356,43 +1360,55 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openFolderInShelf(folder: String) {
         val ctx = getApplication<Application>()
-        val decks = NotesStorage.loadDecksForFolder(ctx, folder)
-        val summaries = NotesStorage.loadFolderSummaries(ctx)
-        val deck = decks.firstOrNull()
-        _uiState.update {
-            it.copy(
-                selectedFolder = folder,
-                decks = decks,
-                activeDeck = deck,
-                folderSummaries = summaries,
-                notesShelfLevel = NotesShelfLevel.NOTEBOOKS
-            )
+        viewModelScope.launch(Dispatchers.IO) {
+            val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+            val summaries = NotesStorage.loadFolderSummaries(ctx)
+            val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
+            _uiState.update {
+                it.copy(
+                    selectedFolder = folder,
+                    decks = decks,
+                    activeDeck = deck,
+                    folderSummaries = summaries,
+                    notesShelfLevel = NotesShelfLevel.NOTEBOOKS
+                )
+            }
         }
     }
 
     fun openNotebookDeck(deck: NoteDeck) {
         personalUndoSnapshots.clear()
         personalRedoSnapshots.clear()
-        _uiState.update {
-            it.copy(
-                selectedFolder = deck.folderName,
-                activeDeck = deck,
-                notesShelfLevel = NotesShelfLevel.CANVAS,
-                inkStatusMessage = null
-            )
+        val applyOpenedDeck: (NoteDeck) -> Unit = { hydrated ->
+            _uiState.update {
+                it.copy(
+                    selectedFolder = hydrated.folderName,
+                    activeDeck = hydrated,
+                    notesShelfLevel = NotesShelfLevel.CANVAS,
+                    inkStatusMessage = null
+                )
+            }
+            _whiteboardState.update {
+                it.copy(
+                    mode = WhiteboardMode.PERSONAL,
+                    personalStrokes = hydrated.activePage.strokes,
+                    personalRedoStack = hydrated.activePage.redoStack,
+                    hasPersonalRedo = false,
+                    gridMode = hydrated.defaultGridMode,
+                    paperBackgroundArgb = hydrated.paperBackgroundArgb,
+                    zoomScale = 1f,
+                    panOffsetX = 0f,
+                    panOffsetY = 0f
+                )
+            }
         }
-        _whiteboardState.update {
-            it.copy(
-                mode = WhiteboardMode.PERSONAL,
-                personalStrokes = deck.activePage.strokes,
-                personalRedoStack = deck.activePage.redoStack,
-                hasPersonalRedo = false,
-                gridMode = deck.defaultGridMode,
-                paperBackgroundArgb = deck.paperBackgroundArgb,
-                zoomScale = 1f,
-                panOffsetX = 0f,
-                panOffsetY = 0f
-            )
+        if (deck.activePage.isHydrated) {
+            applyOpenedDeck(deck)
+        } else {
+            viewModelScope.launch(Dispatchers.IO) {
+                val hydrated = NotesStorage.hydrateDeckPage(deck, deck.safePageIndex)
+                applyOpenedDeck(hydrated)
+            }
         }
     }
 
@@ -1401,24 +1417,30 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         if (current == NotesShelfLevel.CANVAS) {
             syncActiveDeckFromPersonalBoard()
             val ctx = getApplication<Application>()
-            val decks = NotesStorage.loadDecksForFolder(ctx, _uiState.value.selectedFolder)
-            val summaries = NotesStorage.loadFolderSummaries(ctx)
-            _uiState.update {
-                it.copy(
-                    decks = decks,
-                    folderSummaries = summaries,
-                    notesShelfLevel = NotesShelfLevel.NOTEBOOKS,
-                    inkStatusMessage = null
-                )
+            val folder = _uiState.value.selectedFolder
+            viewModelScope.launch(Dispatchers.IO) {
+                val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+                val summaries = NotesStorage.loadFolderSummaries(ctx)
+                _uiState.update {
+                    it.copy(
+                        decks = decks,
+                        folderSummaries = summaries,
+                        notesShelfLevel = NotesShelfLevel.NOTEBOOKS,
+                        inkStatusMessage = null
+                    )
+                }
             }
         } else if (current == NotesShelfLevel.NOTEBOOKS) {
-            val summaries = NotesStorage.loadFolderSummaries(getApplication())
-            _uiState.update {
-                it.copy(
-                    folderSummaries = summaries,
-                    notesShelfLevel = NotesShelfLevel.FOLDERS,
-                    inkStatusMessage = null
-                )
+            val ctx = getApplication<Application>()
+            viewModelScope.launch(Dispatchers.IO) {
+                val summaries = NotesStorage.loadFolderSummaries(ctx)
+                _uiState.update {
+                    it.copy(
+                        folderSummaries = summaries,
+                        notesShelfLevel = NotesShelfLevel.FOLDERS,
+                        inkStatusMessage = null
+                    )
+                }
             }
         }
     }
@@ -1574,20 +1596,25 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     fun duplicateNotePage(index: Int) {
         val deck = _uiState.value.activeDeck ?: return
         if (index !in deck.pages.indices) return
-        val source = deck.pages[index]
-        val cloned = source.copy(
-            pageId = java.util.UUID.randomUUID().toString(),
-            strokes = source.strokes.map { it.copy(id = java.util.UUID.randomUUID().toString()) },
-            redoStack = emptyList()
-        )
-        val mutable = deck.pages.toMutableList()
-        mutable.add(index + 1, cloned)
-        val updatedDeck = deck.copy(pages = mutable, currentPageIndex = index + 1)
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
-        _uiState.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Duplicated Page ${index + 1}") }
-        personalUndoSnapshots.clear()
-        personalRedoSnapshots.clear()
-        _whiteboardState.update { it.copy(personalStrokes = cloned.strokes, personalRedoStack = emptyList(), hasPersonalRedo = false) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val hydratedDeck = NotesStorage.hydrateDeckPage(deck, index)
+            val source = hydratedDeck.pages[index]
+            val cloned = source.copy(
+                pageId = java.util.UUID.randomUUID().toString(),
+                strokes = source.strokes.map { it.copy(id = java.util.UUID.randomUUID().toString()) },
+                redoStack = emptyList(),
+                isHydrated = true,
+                rawJson = null
+            )
+            val mutable = hydratedDeck.pages.toMutableList()
+            mutable.add(index + 1, cloned)
+            val updatedDeck = hydratedDeck.copy(pages = mutable, currentPageIndex = index + 1)
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
+            _uiState.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Duplicated Page ${index + 1}") }
+            personalUndoSnapshots.clear()
+            personalRedoSnapshots.clear()
+            _whiteboardState.update { it.copy(personalStrokes = cloned.strokes, personalRedoStack = emptyList(), hasPersonalRedo = false) }
+        }
     }
 
     fun insertNotePageAfter(index: Int) {
@@ -1597,30 +1624,35 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val mutable = deck.pages.toMutableList()
         mutable.add(insertAt, newPage)
         val updatedDeck = deck.copy(pages = mutable, currentPageIndex = insertAt)
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
         _uiState.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Inserted Page ${insertAt + 1}") }
         personalUndoSnapshots.clear()
         personalRedoSnapshots.clear()
         _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList(), hasPersonalRedo = false) }
+        scheduleDeckWrite(updatedDeck)
     }
 
     fun deleteNotePage(index: Int) {
         val deck = _uiState.value.activeDeck ?: return
         if (deck.pages.size <= 1 || index !in deck.pages.indices) return
-        val mutable = deck.pages.toMutableList()
-        mutable.removeAt(index)
-        val nextIdx = index.coerceAtMost(mutable.lastIndex)
-        val updatedDeck = deck.copy(pages = mutable, currentPageIndex = nextIdx)
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
-        _uiState.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Deleted Page ${index + 1}") }
-        personalUndoSnapshots.clear()
-        personalRedoSnapshots.clear()
-        _whiteboardState.update {
-            it.copy(
-                personalStrokes = updatedDeck.activePage.strokes,
-                personalRedoStack = updatedDeck.activePage.redoStack,
-                hasPersonalRedo = false
+        viewModelScope.launch(Dispatchers.IO) {
+            val mutable = deck.pages.toMutableList()
+            mutable.removeAt(index)
+            val nextIdx = index.coerceAtMost(mutable.lastIndex)
+            val updatedDeck = NotesStorage.hydrateDeckPage(
+                deck.copy(pages = mutable, currentPageIndex = nextIdx),
+                nextIdx
             )
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
+            _uiState.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Deleted Page ${index + 1}") }
+            personalUndoSnapshots.clear()
+            personalRedoSnapshots.clear()
+            _whiteboardState.update {
+                it.copy(
+                    personalStrokes = updatedDeck.activePage.strokes,
+                    personalRedoStack = updatedDeck.activePage.redoStack,
+                    hasPersonalRedo = false
+                )
+            }
         }
     }
 
@@ -1649,17 +1681,28 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun switchToDeckPage(deck: NoteDeck, targetIdx: Int) {
-        val updated = deck.copy(currentPageIndex = targetIdx.coerceIn(0, deck.pages.lastIndex))
-        NotesStorage.saveDeck(getApplication(), updated)
-        _uiState.update { it.copy(activeDeck = updated) }
-        personalUndoSnapshots.clear()
-        personalRedoSnapshots.clear()
-        _whiteboardState.update {
-            it.copy(
-                personalStrokes = updated.activePage.strokes,
-                personalRedoStack = updated.activePage.redoStack,
-                hasPersonalRedo = false
-            )
+        val safeTarget = targetIdx.coerceIn(0, deck.pages.lastIndex)
+        val applySwitch: (NoteDeck) -> Unit = { hydrated ->
+            _uiState.update { it.copy(activeDeck = hydrated) }
+            personalUndoSnapshots.clear()
+            personalRedoSnapshots.clear()
+            _whiteboardState.update {
+                it.copy(
+                    personalStrokes = hydrated.activePage.strokes,
+                    personalRedoStack = hydrated.activePage.redoStack,
+                    hasPersonalRedo = false
+                )
+            }
+            scheduleDeckWrite(hydrated)
+        }
+        val targetPage = deck.pages[safeTarget]
+        if (targetPage.isHydrated) {
+            applySwitch(deck.copy(currentPageIndex = safeTarget))
+        } else {
+            viewModelScope.launch(Dispatchers.IO) {
+                val hydrated = NotesStorage.hydrateDeckPage(deck.copy(currentPageIndex = safeTarget), safeTarget)
+                applySwitch(hydrated)
+            }
         }
     }
 

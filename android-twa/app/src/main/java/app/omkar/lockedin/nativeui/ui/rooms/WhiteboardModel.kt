@@ -54,7 +54,7 @@ enum class WhiteboardMode(val label: String) {
 }
 
 enum class WhiteboardTool {
-    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TEXT, PHOTO, CLOZE, LASSO, LASER, ERASER
+    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TRIANGLE, ELLIPSE, TEXT, PHOTO, CLOZE, LASSO, LASER, ERASER
 }
 
 enum class PenStyle(val id: String, val label: String) {
@@ -187,7 +187,37 @@ object WhiteboardModel {
     fun solveMathExpression(expression: String): MathSolveResult? = runCatching {
         var source = expression.trim()
             .replace("\\times", "*").replace("\\cdot", "*").replace("\\div", "/").replace("\\sqrt", "sqrt")
-            .replace("×", "*").replace("÷", "/").replace('−', '-').replace("$", "").replace(" ", "")
+            .replace("×", "*").replace("·", "*").replace("÷", "/")
+            .replace('−', '-').replace('–', '-').replace('—', '-')
+            .replace("$", "").replace(" ", "")
+        val superscriptDigits = mapOf(
+            '⁰' to '0', '¹' to '1', '²' to '2', '³' to '3', '⁴' to '4',
+            '⁵' to '5', '⁶' to '6', '⁷' to '7', '⁸' to '8', '⁹' to '9'
+        )
+        if (source.any { it in superscriptDigits }) {
+            val sb = StringBuilder(source.length + 4)
+            var i = 0
+            while (i < source.length) {
+                val c = source[i]
+                if (c in superscriptDigits) {
+                    sb.append('^')
+                    while (i < source.length && source[i] in superscriptDigits) {
+                        sb.append(superscriptDigits[source[i]])
+                        i++
+                    }
+                } else {
+                    sb.append(c)
+                    i++
+                }
+            }
+            source = sb.toString()
+        }
+        // Normalize multiplication written as 'x' between two numbers (e.g. "3x2=" -> "3*2=")
+        // while preserving algebraic linear variable terms like "2x+3=7".
+        source = source.replace(Regex("(?<=\\d)[xX](?=\\d)"), "*")
+        if (source.endsWith("=?")) {
+            source = source.dropLast(1)
+        }
         val fractionPattern = Regex("\\\\frac\\{([^{}]+)}\\{([^{}]+)}")
         repeat(6) {
             val expanded = fractionPattern.replace(source) { match -> "((${match.groupValues[1]})/(${match.groupValues[2]}))" }
@@ -355,18 +385,34 @@ object WhiteboardModel {
     ): SharedStroke {
         val rawPoints = points.toList()
         val finalPoints = when (shape) {
-            "line", "dashed_line", "arrow", "rectangle", "circle", "plot", "cloze" -> {
+            "line", "dashed_line", "arrow", "rectangle", "circle", "ellipse", "plot", "cloze" -> {
                 listOfNotNull(points.firstOrNull(), points.lastOrNull()).distinct().let {
                     if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
                 }
             }
-            "triangle" -> if (points.size >= 3) points.take(3) else points
+            "triangle" -> when {
+                points.size >= 3 && points.size <= 4 && points.distinct().size == 3 -> points.take(3)
+                points.size >= 2 -> {
+                    val p0 = points.first()
+                    val p1 = points.last()
+                    val left = minOf(p0.x, p1.x)
+                    val right = maxOf(p0.x, p1.x)
+                    val top = minOf(p0.y, p1.y)
+                    val bottom = maxOf(p0.y, p1.y)
+                    listOf(
+                        NormalizedPoint((left + right) * 0.5f, top),
+                        NormalizedPoint(left, bottom),
+                        NormalizedPoint(right, bottom)
+                    )
+                }
+                else -> points
+            }
             "text", "photo", "mindmap_hub", "mindmap_branch" -> listOfNotNull(points.firstOrNull())
             else -> {
                 // Preserve short handwriting movements; the old 0.25–0.4% canvas
                 // threshold discarded equation details before the curve fit ran.
                 val decimated = decimatePoints(rawPoints, minDist = if (smartInkRefinement) 0.00065f else 0.0004f)
-                if (smartInkRefinement) smoothStrokeBezier(decimated, passes = 2, unrestricted = unrestricted) else decimated
+                if (smartInkRefinement) simplifyAndRefineStroke(decimated, unrestricted = unrestricted) else decimated
             }
         }
         val finalWidths = if (shape == "freehand" && !isEraser && pointWidths.isNotEmpty()) {
@@ -430,12 +476,23 @@ object WhiteboardModel {
                     val cosTheta = (v1x * v2x + v1y * v2y) / (d1 * d2)
                     cosTheta < 0.25f
                 } else false
+                val isModerateBend = if (preserveCorners && !isSharpCorner && d1 > 1e-5f && d2 > 1e-5f) {
+                    val cosTheta = (v1x * v2x + v1y * v2y) / (d1 * d2)
+                    cosTheta < 0.72f
+                } else false
 
                 if (isSharpCorner) {
-                    // Keep sharp vertices crisp (lightly damped) so math symbols & letters stay sharp
-                    val kx = clamp(0.12f * p0.x + 0.76f * p1.x + 0.12f * p2.x)
-                    val ky = clamp(0.12f * p0.y + 0.76f * p1.y + 0.12f * p2.y)
+                    // Keep sharp vertices crisp (lightly damped) so math symbols (+, =, √, 2, x) & letters stay recognizable
+                    val cosTheta = (v1x * v2x + v1y * v2y) / (d1 * d2)
+                    val wSide = if (cosTheta < -0.15f) 0.04f else 0.08f
+                    val wMid = 1f - 2f * wSide
+                    val kx = clamp(wSide * p0.x + wMid * p1.x + wSide * p2.x)
+                    val ky = clamp(wSide * p0.y + wMid * p1.y + wSide * p2.y)
                     out.add(NormalizedPoint(kx, ky))
+                } else if (isModerateBend) {
+                    val bx = clamp(0.18f * p0.x + 0.64f * p1.x + 0.18f * p2.x)
+                    val by = clamp(0.18f * p0.y + 0.64f * p1.y + 0.18f * p2.y)
+                    out.add(NormalizedPoint(bx, by))
                 } else {
                     val mid1 = NormalizedPoint(
                         clamp((p0.x + p1.x) * 0.5f),
@@ -456,6 +513,24 @@ object WhiteboardModel {
         return cur
     }
 
+    /**
+     * Corner-preserving simplification + adaptive smoothing for Smart Ink Refinement.
+     * Preserves crisp vertices on handwriting and math symbols while removing stylus jitter.
+     */
+    fun simplifyAndRefineStroke(
+        points: List<NormalizedPoint>,
+        unrestricted: Boolean = false
+    ): List<NormalizedPoint> {
+        if (points.size <= 3) return points
+        val simplified = if (points.size >= 8) {
+            rdpSimplify(points, epsilon = 0.0012f)
+        } else {
+            points
+        }
+        val active = if (simplified.size >= 4) simplified else points
+        return smoothStrokeBezier(active, passes = 2, preserveCorners = true, unrestricted = unrestricted)
+    }
+
     fun decimatePoints(points: List<NormalizedPoint>, minDist: Float = 0.004f): List<NormalizedPoint> {
         if (points.size <= 2) return points.toList()
         val out = ArrayList<NormalizedPoint>(points.size)
@@ -468,6 +543,35 @@ object WhiteboardModel {
             }
         }
         return out
+    }
+
+    private fun formatCompactFloat(v: Float): String {
+        val scaled = kotlin.math.round(v * 10000.0) / 10000.0
+        val s = scaled.toString()
+        return if (s.endsWith(".0")) s.dropLast(2) else s
+    }
+
+    fun compactFormatPoints(points: List<NormalizedPoint>): String =
+        points.joinToString(";") { "${formatCompactFloat(it.x)},${formatCompactFloat(it.y)}" }
+
+    fun encodeRawPointsCompact(raw: List<InkPoint>): String =
+        raw.joinToString(";") {
+            "${formatCompactFloat(it.x)},${formatCompactFloat(it.y)},${formatCompactFloat(it.pressure)},${formatCompactFloat(it.tilt)},${it.timeMs}"
+        }
+
+    fun decodeRawPointsCompact(encoded: String): List<InkPoint> {
+        if (encoded.isBlank()) return emptyList()
+        return encoded.split(';').mapIndexedNotNull { i, item ->
+            val parts = item.split(',')
+            if (parts.size < 2) return@mapIndexedNotNull null
+            val x = parts[0].toFloatOrNull() ?: return@mapIndexedNotNull null
+            val y = parts[1].toFloatOrNull() ?: return@mapIndexedNotNull null
+            val p = parts.getOrNull(2)?.toFloatOrNull() ?: 1f
+            val t = parts.getOrNull(3)?.toFloatOrNull() ?: 0f
+            val ms = parts.getOrNull(4)?.toLongOrNull() ?: i.toLong()
+            if (!x.isFinite() || !y.isFinite() || !p.isFinite() || !t.isFinite()) null
+            else InkPoint(x, y, p, t, ms)
+        }
     }
 
     fun encodePoints(points: List<NormalizedPoint>): String =
@@ -708,7 +812,7 @@ object WhiteboardModel {
     fun deserializePersonalStrokes(raw: String?): List<SharedStroke> {
         if (raw.isNullOrBlank()) return emptyList()
         val knownShapes = setOf(
-            "freehand", "line", "dashed_line", "arrow", "rectangle", "circle", "triangle",
+            "freehand", "line", "dashed_line", "arrow", "rectangle", "circle", "ellipse", "triangle",
             "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch"
         )
         return buildList {
@@ -791,7 +895,7 @@ object WhiteboardModel {
 
     fun isSelectableShapeOrItem(stroke: SharedStroke): Boolean =
         stroke.shape in setOf(
-            "rectangle", "circle", "triangle", "line", "dashed_line", "arrow",
+            "rectangle", "circle", "ellipse", "triangle", "line", "dashed_line", "arrow",
             "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch"
         )
 
@@ -888,27 +992,36 @@ object WhiteboardModel {
         val minSpan = 0.03f
         val newLeft = when (handle) {
             SelectionHandle.TOP_LEFT, SelectionHandle.BOTTOM_LEFT ->
-                (bounds.left + deltaX).coerceIn(0f, bounds.right - minSpan)
+                if (unrestricted) minOf(bounds.left + deltaX, bounds.right - minSpan)
+                else (bounds.left + deltaX).coerceIn(0f, bounds.right - minSpan)
             else -> bounds.left
         }
         val newRight = when (handle) {
             SelectionHandle.TOP_RIGHT, SelectionHandle.BOTTOM_RIGHT ->
-                (bounds.right + deltaX).coerceIn(bounds.left + minSpan, 1f)
+                if (unrestricted) maxOf(bounds.right + deltaX, bounds.left + minSpan)
+                else (bounds.right + deltaX).coerceIn(bounds.left + minSpan, 1f)
             else -> bounds.right
         }
         val newTop = when (handle) {
             SelectionHandle.TOP_LEFT, SelectionHandle.TOP_RIGHT ->
-                (bounds.top + deltaY).coerceIn(0f, bounds.bottom - minSpan)
+                if (unrestricted) minOf(bounds.top + deltaY, bounds.bottom - minSpan)
+                else (bounds.top + deltaY).coerceIn(0f, bounds.bottom - minSpan)
             else -> bounds.top
         }
         val newBottom = when (handle) {
             SelectionHandle.BOTTOM_LEFT, SelectionHandle.BOTTOM_RIGHT ->
-                (bounds.bottom + deltaY).coerceIn(bounds.top + minSpan, 1f)
+                if (unrestricted) maxOf(bounds.bottom + deltaY, bounds.top + minSpan)
+                else (bounds.bottom + deltaY).coerceIn(bounds.top + minSpan, 1f)
             else -> bounds.bottom
         }
+        fun clampOut(x: Float, y: Float): NormalizedPoint =
+            if (unrestricted) NormalizedPoint(x, y) else NormalizedPoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
         return when (stroke.shape) {
             "text", "mindmap_hub", "mindmap_branch" -> stroke.copy(
-                points = listOf(NormalizedPoint(newLeft.coerceIn(0f, 0.92f), (newTop + 0.045f).coerceIn(0.05f, 0.95f)))
+                points = listOf(
+                    if (unrestricted) NormalizedPoint(newLeft, newTop + 0.045f)
+                    else NormalizedPoint(newLeft.coerceIn(0f, 0.92f), (newTop + 0.045f).coerceIn(0.05f, 0.95f))
+                )
             )
             "photo", "plot", "cloze" -> stroke.copy(
                 points = listOf(
@@ -922,9 +1035,9 @@ object WhiteboardModel {
                 val oldW = (bounds.right - bounds.left).coerceAtLeast(0.001f)
                 val oldH = (bounds.bottom - bounds.top).coerceAtLeast(0.001f)
                 val mapPt = { p: NormalizedPoint ->
-                    NormalizedPoint(
-                        (newLeft + ((p.x - bounds.left) / oldW) * (newRight - newLeft)).coerceIn(0f, 1f),
-                        (newTop + ((p.y - bounds.top) / oldH) * (newBottom - newTop)).coerceIn(0f, 1f)
+                    clampOut(
+                        newLeft + ((p.x - bounds.left) / oldW) * (newRight - newLeft),
+                        newTop + ((p.y - bounds.top) / oldH) * (newBottom - newTop)
                     )
                 }
                 stroke.copy(points = listOf(mapPt(p0), mapPt(p1)))
@@ -934,9 +1047,9 @@ object WhiteboardModel {
                 val oldH = (bounds.bottom - bounds.top).coerceAtLeast(0.001f)
                 stroke.copy(
                     points = stroke.points.map { p ->
-                        NormalizedPoint(
-                            (newLeft + ((p.x - bounds.left) / oldW) * (newRight - newLeft)).coerceIn(0f, 1f),
-                            (newTop + ((p.y - bounds.top) / oldH) * (newBottom - newTop)).coerceIn(0f, 1f)
+                        clampOut(
+                            newLeft + ((p.x - bounds.left) / oldW) * (newRight - newLeft),
+                            newTop + ((p.y - bounds.top) / oldH) * (newBottom - newTop)
                         )
                     }
                 )
@@ -1570,6 +1683,15 @@ object WhiteboardModel {
                 val p = stroke.points[i]
                 val inside = hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= effectiveHitRadius
                 if (!inside) {
+                    // Check if the segment from the previous retained point crosses the eraser circle
+                    val prevRetained = curPts.lastOrNull()
+                    if (prevRetained != null && pointToSegmentDistance(eraserPt, prevRetained, p) <= effectiveHitRadius) {
+                        if (curPts.size >= 2) {
+                            segments.add(curPts to curWidths)
+                        }
+                        curPts = mutableListOf()
+                        curWidths = mutableListOf()
+                    }
                     curPts.add(p)
                     if (hasWidths) curWidths.add(stroke.pointWidths[i])
                 } else {
@@ -1749,22 +1871,26 @@ object WhiteboardModel {
         val minSpan = 0.04f
         val newLeft = when (handle) {
             SelectionHandle.TOP_LEFT, SelectionHandle.BOTTOM_LEFT ->
-                (groupBounds.left + deltaX).coerceIn(0f, groupBounds.right - minSpan)
+                if (unrestricted) minOf(groupBounds.left + deltaX, groupBounds.right - minSpan)
+                else (groupBounds.left + deltaX).coerceIn(0f, groupBounds.right - minSpan)
             else -> groupBounds.left
         }
         val newRight = when (handle) {
             SelectionHandle.TOP_RIGHT, SelectionHandle.BOTTOM_RIGHT ->
-                (groupBounds.right + deltaX).coerceIn(groupBounds.left + minSpan, 1f)
+                if (unrestricted) maxOf(groupBounds.right + deltaX, groupBounds.left + minSpan)
+                else (groupBounds.right + deltaX).coerceIn(groupBounds.left + minSpan, 1f)
             else -> groupBounds.right
         }
         val newTop = when (handle) {
             SelectionHandle.TOP_LEFT, SelectionHandle.TOP_RIGHT ->
-                (groupBounds.top + deltaY).coerceIn(0f, groupBounds.bottom - minSpan)
+                if (unrestricted) minOf(groupBounds.top + deltaY, groupBounds.bottom - minSpan)
+                else (groupBounds.top + deltaY).coerceIn(0f, groupBounds.bottom - minSpan)
             else -> groupBounds.top
         }
         val newBottom = when (handle) {
             SelectionHandle.BOTTOM_LEFT, SelectionHandle.BOTTOM_RIGHT ->
-                (groupBounds.bottom + deltaY).coerceIn(groupBounds.top + minSpan, 1f)
+                if (unrestricted) maxOf(groupBounds.bottom + deltaY, groupBounds.top + minSpan)
+                else (groupBounds.bottom + deltaY).coerceIn(groupBounds.top + minSpan, 1f)
             else -> groupBounds.bottom
         }
         val oldW = (groupBounds.right - groupBounds.left).coerceAtLeast(0.001f)
@@ -1774,15 +1900,16 @@ object WhiteboardModel {
         return strokes.map { s ->
             s.copy(
                 points = s.points.map { p ->
-                    NormalizedPoint(
-                        (newLeft + ((p.x - groupBounds.left) / oldW) * newW).coerceIn(0f, 1f),
-                        (newTop + ((p.y - groupBounds.top) / oldH) * newH).coerceIn(0f, 1f)
-                    )
+                    val nx = newLeft + ((p.x - groupBounds.left) / oldW) * newW
+                    val ny = newTop + ((p.y - groupBounds.top) / oldH) * newH
+                    if (unrestricted) NormalizedPoint(nx, ny) else NormalizedPoint(nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
                 },
                 rawPoints = s.rawPoints.map { p ->
+                    val nx = newLeft + ((p.x - groupBounds.left) / oldW) * newW
+                    val ny = newTop + ((p.y - groupBounds.top) / oldH) * newH
                     p.copy(
-                        x = (newLeft + ((p.x - groupBounds.left) / oldW) * newW).coerceIn(0f, 1f),
-                        y = (newTop + ((p.y - groupBounds.top) / oldH) * newH).coerceIn(0f, 1f)
+                        x = if (unrestricted) nx else nx.coerceIn(0f, 1f),
+                        y = if (unrestricted) ny else ny.coerceIn(0f, 1f)
                     )
                 }
             )
@@ -1806,6 +1933,100 @@ object WhiteboardModel {
         val maxX: Float,
         val maxY: Float
     )
+
+    /**
+     * Lightweight spatial hash grid for O(visible) viewport rendering, erasing, and lasso queries.
+     * Preserves original stroke z-order on query results without duplicates.
+     */
+    class StrokeSpatialGrid(
+        private val strokes: List<SharedStroke>,
+        private val cellSize: Float = 0.25f
+    ) {
+        private val cells = HashMap<Long, MutableList<Int>>()
+        private val boundsList = ArrayList<StrokeBounds?>(strokes.size)
+
+        init {
+            val inv = 1f / cellSize.coerceAtLeast(0.05f)
+            for (i in strokes.indices) {
+                val b = computeStrokeBounds(strokes[i])
+                boundsList.add(b)
+                if (b == null) continue
+                val cx0 = kotlin.math.floor(b.minX * inv).toInt()
+                val cy0 = kotlin.math.floor(b.minY * inv).toInt()
+                val cx1 = kotlin.math.floor(b.maxX * inv).toInt()
+                val cy1 = kotlin.math.floor(b.maxY * inv).toInt()
+                for (cx in cx0..cx1) {
+                    for (cy in cy0..cy1) {
+                        val key = (cx.toLong() shl 32) or (cy.toLong() and 0xFFFFFFFFL)
+                        cells.getOrPut(key) { ArrayList(4) }.add(i)
+                    }
+                }
+            }
+        }
+
+        fun queryBounds(left: Float, top: Float, right: Float, bottom: Float): List<SharedStroke> {
+            if (strokes.isEmpty()) return emptyList()
+            val inv = 1f / cellSize.coerceAtLeast(0.05f)
+            val cx0 = kotlin.math.floor(left * inv).toInt()
+            val cy0 = kotlin.math.floor(top * inv).toInt()
+            val cx1 = kotlin.math.floor(right * inv).toInt()
+            val cy1 = kotlin.math.floor(bottom * inv).toInt()
+            val seen = BooleanArray(strokes.size)
+            val matchedIndices = ArrayList<Int>()
+            for (cx in cx0..cx1) {
+                for (cy in cy0..cy1) {
+                    val key = (cx.toLong() shl 32) or (cy.toLong() and 0xFFFFFFFFL)
+                    val bucket = cells[key] ?: continue
+                    for (idx in bucket) {
+                        if (!seen[idx]) {
+                            val b = boundsList[idx]
+                            if (b != null && b.maxX >= left && b.minX <= right && b.maxY >= top && b.minY <= bottom) {
+                                seen[idx] = true
+                                matchedIndices.add(idx)
+                            }
+                        }
+                    }
+                }
+            }
+            matchedIndices.sort()
+            return matchedIndices.map { strokes[it] }
+        }
+
+        fun queryPoint(pt: NormalizedPoint, radius: Float): List<SharedStroke> =
+            queryBounds(pt.x - radius, pt.y - radius, pt.x + radius, pt.y + radius)
+    }
+
+    enum class GestureTransitionDecision {
+        REJECT_PALM,
+        ABORT_AND_START_STYLUS,
+        COMMIT_AND_MULTI_TRANSFORM,
+        ABORT_AND_MULTI_TRANSFORM
+    }
+
+    /**
+     * Pure gesture-transition policy when a second pointer arrives during an active canvas gesture.
+     * Stylus writing stays isolated from finger pan/zoom; deliberate finger ink is preserved.
+     */
+    fun resolveSecondPointerTransition(
+        activePointerIsStylus: Boolean,
+        incomingIsStylus: Boolean,
+        isDrawingInk: Boolean,
+        pointCount: Int,
+        movedDistancePx: Float,
+        minCommitDistancePx: Float = 18f
+    ): GestureTransitionDecision {
+        if (incomingIsStylus) {
+            return if (activePointerIsStylus) GestureTransitionDecision.REJECT_PALM
+            else GestureTransitionDecision.ABORT_AND_START_STYLUS
+        }
+        if (activePointerIsStylus) {
+            return GestureTransitionDecision.REJECT_PALM
+        }
+        if (isDrawingInk && (pointCount >= 4 || movedDistancePx >= minCommitDistancePx)) {
+            return GestureTransitionDecision.COMMIT_AND_MULTI_TRANSFORM
+        }
+        return GestureTransitionDecision.ABORT_AND_MULTI_TRANSFORM
+    }
 
     /** Computes normalized axis-aligned bounding box for spatial viewport culling on Infinite Canvas Boards. */
     fun computeStrokeBounds(stroke: SharedStroke): StrokeBounds? {

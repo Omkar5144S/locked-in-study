@@ -73,10 +73,13 @@ fun OnboardingAuthSheet(
     ) { activityResult ->
         val act = context as? Activity
         if (act != null && activityResult.resultCode == Activity.RESULT_OK) {
-            val res = AccountMigrationManager.handleDriveAuthorizationResult(act, activityResult.data)
-            res.onSuccess { token ->
-                driveToken = token
-                if (googleSignInPending) {
+            if (googleSignInPending) {
+                val authResult = runCatching {
+                    com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(act)
+                        .getAuthorizationResultFromIntent(activityResult.data)
+                }
+                val token = authResult.getOrNull()?.accessToken
+                if (!token.isNullOrBlank()) {
                     scope.launch {
                         AccountMigrationManager.signInWithGoogleAccessToken(context, token)
                             .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
@@ -85,16 +88,27 @@ fun OnboardingAuthSheet(
                         isBusy = false
                     }
                 } else {
-                    statusMsg = "Google Drive appDataFolder authorized!"
+                    statusMsg = "Google Sign-In cancelled. Offline guest mode remains active."
+                    googleSignInPending = false
                     isBusy = false
                 }
-            }.onFailure { err ->
-                statusMsg = err.localizedMessage ?: "Drive authorization failed"
-                googleSignInPending = false
-                isBusy = false
+            } else {
+                val res = AccountMigrationManager.handleDriveAuthorizationResult(act, activityResult.data)
+                res.onSuccess { token ->
+                    driveToken = token
+                    statusMsg = "Google Drive appDataFolder authorized!"
+                    isBusy = false
+                }.onFailure { err ->
+                    statusMsg = err.localizedMessage ?: "Drive authorization failed"
+                    isBusy = false
+                }
             }
         } else {
-            statusMsg = if (googleSignInPending) "Google Sign-In cancelled." else "Google Drive authorization cancelled."
+            statusMsg = if (googleSignInPending) {
+                "Google Sign-In cancelled. Offline guest mode remains active."
+            } else {
+                "Google Drive authorization cancelled."
+            }
             googleSignInPending = false
             isBusy = false
         }
@@ -156,23 +170,38 @@ fun OnboardingAuthSheet(
                         isBusy = true
                         googleSignInPending = true
                         scope.launch {
-                            val result = AccountMigrationManager.requestDriveAppDataAuthorization(act) { request ->
-                                runCatching { driveAuthLauncher.launch(request) }.onFailure {
+                            val cmResult = AccountMigrationManager.signInWithGoogleCredentialManager(act)
+                            val cmErr = cmResult.exceptionOrNull()?.message.orEmpty()
+                            if (cmResult.isSuccess) {
+                                val message = cmResult.getOrNull().orEmpty()
+                                statusMsg = message
+                                googleSignInPending = false
+                                isBusy = false
+                                onAuthSuccess(message)
+                                onDismiss()
+                            } else if (cmErr == "WEB_CLIENT_ID_NOT_CONFIGURED" || cmErr == "NO_CREDENTIAL_AVAILABLE") {
+                                val result = AccountMigrationManager.requestGoogleIdentityAuthorization(act) { request ->
+                                    runCatching { driveAuthLauncher.launch(request) }.onFailure {
+                                        googleSignInPending = false; isBusy = false
+                                        statusMsg = "Google Sign-In could not be opened. Offline guest mode remains active."
+                                    }
+                                }
+                                result.onSuccess { token ->
+                                    if (token.isNotBlank()) {
+                                        AccountMigrationManager.signInWithGoogleAccessToken(context, token)
+                                            .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
+                                            .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
+                                        googleSignInPending = false
+                                        isBusy = false
+                                    }
+                                }.onFailure { error ->
+                                    statusMsg = error.localizedMessage ?: "Google Sign-In failed"
                                     googleSignInPending = false; isBusy = false
-                                    statusMsg = "Google Sign-In could not be opened. Try again."
                                 }
-                            }
-                            result.onSuccess { token ->
-                                if (token.isNotBlank()) {
-                                    AccountMigrationManager.signInWithGoogleAccessToken(context, token)
-                                        .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
-                                        .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
-                                    googleSignInPending = false
-                                    isBusy = false
-                                }
-                            }.onFailure { error ->
-                                statusMsg = error.localizedMessage ?: "Google Sign-In failed"
-                                googleSignInPending = false; isBusy = false
+                            } else {
+                                statusMsg = cmErr.ifBlank { "Google Sign-In failed" }
+                                googleSignInPending = false
+                                isBusy = false
                             }
                         }
                     },

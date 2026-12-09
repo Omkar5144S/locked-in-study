@@ -62,8 +62,8 @@ window.addEventListener('pagehide', cleanupForPageExit);
 window.addEventListener('beforeunload', cleanupForPageExit);
 
 // v1.6.1.9: in-app streaming APK updater callbacks (no external browser fallback).
-const APP_VERSION = '1.6.8.2';
-const APP_VERSION_CODE = 212;
+const APP_VERSION = '1.6.8.3';
+const APP_VERSION_CODE = 213;
 const GITHUB_RELEASES_API_URL = 'https://api.github.com/repos/Omkar5144S/locked-in-study/releases/latest';
 const GITHUB_RELEASES_WEB_URL = 'https://github.com/Omkar5144S/locked-in-study/releases/latest';
 const GITHUB_RELEASES_DOWNLOAD_BASE = 'https://github.com/Omkar5144S/locked-in-study/releases/latest/download/';
@@ -2757,16 +2757,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const user = await window.FirebaseSync.signInWithGoogle();
         if (user) {
           updateAuthUI(user);
-          showToast(`✅ Welcome, ${user.callSign || user.displayName}! Google account verified.`);
+          showToast(
+            user.isVerified
+              ? `✅ Signed in as ${user.callSign || user.displayName}.`
+              : `✅ Signed in as ${user.callSign || user.displayName} (guest/offline backup preserved).`
+          );
         }
         // If user is null, a redirect was triggered — page will reload
       } catch (err) {
-        console.warn('[Auth] Sign-in error:', err);
-        if (['auth/network-request-failed', 'auth/network-request-timed-out'].includes(err?.code)) {
+        const errCode = err?.code || 'unknown';
+        console.warn('[Auth] Sign-in error:', errCode);
+        if (['auth/network-request-failed', 'auth/network-request-timed-out'].includes(errCode)) {
           window.FirebaseSync.offlineLocalMode = true;
+          showToast('📡 Network unavailable — continuing in offline guest mode.', 4500);
           return;
         }
-        const msg = err.message || 'Sign-in failed.';
+        const msg = err?.message || 'Sign-in failed. Offline guest mode remains active.';
         // Show the real error — never silently swallow it
         showToast(`❌ ${msg}`, 5000);
       } finally {
@@ -4113,12 +4119,20 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleThemeBtn?.setAttribute('aria-expanded', 'false');
         return true;
       }
+      const openDrawers = Array.from(document.querySelectorAll('.side-drawer:not(.hidden)'));
       const openModals = Array.from(document.querySelectorAll('.modal:not(.hidden)'));
       if (openModals.length > 0) {
         const topModal = openModals[openModals.length - 1];
-        const closeBtn = topModal.querySelector('.modal-close-btn, [id^="btn-close-"], #confirm-cancel-btn');
+        const closeBtn = topModal.querySelector('.modal-close-btn, .drawer-close-btn, [id^="btn-close-"], #confirm-cancel-btn');
         if (closeBtn) closeBtn.click();
         else topModal.classList.add('hidden');
+        return true;
+      }
+      if (openDrawers.length > 0) {
+        const topDrawer = openDrawers[openDrawers.length - 1];
+        const closeBtn = topDrawer.querySelector('.drawer-close-btn, [id^="btn-close-"]');
+        if (closeBtn) closeBtn.click();
+        else topDrawer.classList.add('hidden');
         return true;
       }
       const roomView = document.getElementById('study-room-view');
@@ -4126,9 +4140,23 @@ document.addEventListener('DOMContentLoaded', () => {
         (leaveBtnHeader || leaveBtnDock)?.click();
         return true;
       }
+      if (window.StudyTimer?.isRunning) {
+        if (typeof showToast === 'function') {
+          showToast('⏱️ Focus session active — pause timer before exiting.', 2500);
+        }
+        return true;
+      }
     } catch (e) {}
     return false;
   };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (window.__lockedInHandleBackButton?.()) {
+        e.preventDefault();
+      }
+    }
+  });
 
   function cycleTheme() {
     const current = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -5957,20 +5985,50 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  const HIDDEN_DOUBTS_KEY = 'lockedin_hidden_doubts_v1';
+  const MUTED_AUTHORS_KEY = 'lockedin_muted_authors_v1';
+
+  function readLocalIdSet(key) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function addLocalIdToSet(key, id) {
+    if (!id) return;
+    const set = readLocalIdSet(key);
+    set.add(String(id));
+    try { localStorage.setItem(key, JSON.stringify([...set].slice(-200))); } catch (e) {}
+  }
+
   function renderDoubtCards(doubts) {
     cachedDoubts = doubts || [];
     if (!doubtsListEl) return;
     doubtsListEl.innerHTML = '';
 
-    let filtered = cachedDoubts;
+    const hiddenDoubts = readLocalIdSet(HIDDEN_DOUBTS_KEY);
+    const mutedAuthors = readLocalIdSet(MUTED_AUTHORS_KEY);
+    const myUid = window.FirebaseSync?.currentUser?.uid || '';
+
+    let filtered = cachedDoubts.filter(
+      (d) => !hiddenDoubts.has(d.doubtId) && !mutedAuthors.has(d.authorUid)
+    );
     if (activeDoubtFilter === 'open') {
-      filtered = cachedDoubts.filter(d => d.status === 'OPEN');
+      filtered = filtered.filter(d => d.status === 'OPEN');
     } else if (activeDoubtFilter === 'resolved') {
-      filtered = cachedDoubts.filter(d => d.status === 'RESOLVED');
+      filtered = filtered.filter(d => d.status === 'RESOLVED');
+    } else if (activeDoubtFilter === 'mine') {
+      filtered = myUid ? filtered.filter(d => d.authorUid === myUid) : [];
     }
 
     if (filtered.length === 0) {
-      doubtsListEl.innerHTML = '<div class="empty-state">No doubts matching current filter. Post one above!</div>';
+      const emptyMsg = activeDoubtFilter === 'mine' && !myUid
+        ? 'Sign in or post a doubt to see your questions here.'
+        : 'No doubts matching current filter. Post one above!';
+      doubtsListEl.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
       return;
     }
 
@@ -5998,9 +6056,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Real-time listener for doubts
   if (window.FirebaseSync) {
-    window.FirebaseSync.listenToDoubts((doubts) => {
-      renderDoubtCards(doubts);
-    });
+    window.FirebaseSync.listenToDoubts(
+      (doubts) => renderDoubtCards(doubts),
+      (errCode) => {
+        if (!doubtsListEl) return;
+        const msg = errCode === 'auth/unauthenticated'
+          ? 'Community Doubts require an internet connection & Firebase session. Your AI Tutor and Flashcards work offline.'
+          : errCode === 'permission-denied'
+            ? 'Community Doubts access denied by Firestore rules.'
+            : 'Could not load Community Doubts right now (offline or network error).';
+        doubtsListEl.innerHTML = `<div class="empty-state">${escapeHtml(msg)}</div>`;
+      }
+    );
   }
 
   // Post doubt
@@ -6013,8 +6080,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Check coins (cost 20)
-      if (window.Leaderboard && !window.Leaderboard.spendCoins(20)) {
+      if (window.Leaderboard && (window.Leaderboard.currentUser?.coins || 0) < 20) {
         showToast('⚠️ Posting a community doubt costs 20 Coins. Finish a focus block to earn coins!');
         return;
       }
@@ -6029,6 +6095,9 @@ document.addEventListener('DOMContentLoaded', () => {
           imageUrl: compressedDoubtImage || '',
           bountyCoins: 20
         });
+        if (window.Leaderboard) {
+          window.Leaderboard.spendCoins(20);
+        }
 
         showToast('✅ Doubt posted with 20 coin bounty!');
         if (doubtSubjectInput) doubtSubjectInput.value = '';
@@ -6037,7 +6106,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (doubtImagePreviewBox) doubtImagePreviewBox.classList.add('hidden');
         compressedDoubtImage = '';
       } catch (err) {
-        showToast('⚠️ Failed to post doubt. Try again.');
+        console.warn('[Doubt] Create failed:', err?.code || 'unknown');
+        showToast('⚠️ Could not post doubt (offline or permission denied). Your 20 coins were not deducted.');
       } finally {
         submitDoubtBtn.disabled = false;
         submitDoubtBtn.innerHTML = `Post Doubt (20 ${window.iconSvg ? window.iconSvg('coins') : 'Coins'})`;
@@ -6064,8 +6134,51 @@ document.addEventListener('DOMContentLoaded', () => {
   function openDoubtDetail(doubt) {
     currentActiveDoubt = doubt;
     if (doubtDetailSubject) doubtDetailSubject.textContent = doubt.subject || 'Doubt Details';
-    if (doubtDetailAuthor) doubtDetailAuthor.textContent = `Asked by ${doubt.authorCallSign || 'Scholar'} • Status: ${doubt.status}`;
+    if (doubtDetailAuthor) {
+      doubtDetailAuthor.textContent = `Asked by ${doubt.authorCallSign || 'Scholar'} • Status: ${doubt.status} • Public board`;
+    }
     if (doubtDetailQuestion) doubtDetailQuestion.textContent = doubt.questionText || '';
+
+    const myUid = window.FirebaseSync?.currentUser?.uid || '';
+    let safetyRow = document.getElementById('doubt-safety-controls');
+    if (!safetyRow && doubtDetailQuestion?.parentNode) {
+      safetyRow = document.createElement('div');
+      safetyRow.id = 'doubt-safety-controls';
+      safetyRow.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin:8px 0;';
+      doubtDetailQuestion.insertAdjacentElement('afterend', safetyRow);
+    }
+    if (safetyRow) {
+      safetyRow.innerHTML = '';
+      if (!myUid || doubt.authorUid !== myUid) {
+        const hideBtn = document.createElement('button');
+        hideBtn.type = 'button';
+        hideBtn.className = 'mod-btn';
+        hideBtn.style.cssText = 'padding:4px 10px; font-size:0.74rem;';
+        hideBtn.textContent = 'Hide & Report';
+        hideBtn.addEventListener('click', () => {
+          addLocalIdToSet(HIDDEN_DOUBTS_KEY, doubt.doubtId);
+          if (unsubscribeAnswers) unsubscribeAnswers();
+          doubtDetailModal?.classList.add('hidden');
+          renderDoubtCards(cachedDoubts);
+          showToast('Doubt hidden from your feed.');
+        });
+
+        const muteBtn = document.createElement('button');
+        muteBtn.type = 'button';
+        muteBtn.className = 'mod-btn';
+        muteBtn.style.cssText = 'padding:4px 10px; font-size:0.74rem;';
+        muteBtn.textContent = 'Mute Author';
+        muteBtn.addEventListener('click', () => {
+          addLocalIdToSet(MUTED_AUTHORS_KEY, doubt.authorUid);
+          if (unsubscribeAnswers) unsubscribeAnswers();
+          doubtDetailModal?.classList.add('hidden');
+          renderDoubtCards(cachedDoubts);
+          showToast('Author muted locally.');
+        });
+        safetyRow.appendChild(hideBtn);
+        safetyRow.appendChild(muteBtn);
+      }
+    }
 
     if (doubt.imageUrl && doubtDetailImageBox && doubtDetailImage) {
       doubtDetailImage.src = doubt.imageUrl;
@@ -6075,10 +6188,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (unsubscribeAnswers) unsubscribeAnswers();
+    if (doubtAnswersList) {
+      doubtAnswersList.innerHTML = '<div class="empty-state">Loading answers…</div>';
+    }
     if (window.FirebaseSync) {
-      unsubscribeAnswers = window.FirebaseSync.listenToDoubtAnswers(doubt.doubtId, (answers) => {
-        renderDoubtAnswers(answers, doubt);
-      });
+      unsubscribeAnswers = window.FirebaseSync.listenToDoubtAnswers(
+        doubt.doubtId,
+        (answers) => renderDoubtAnswers(answers, doubt),
+        () => {
+          if (doubtAnswersList) {
+            doubtAnswersList.innerHTML = '<div class="empty-state">Could not load answers (offline or permission denied).</div>';
+          }
+        }
+      );
     }
 
     if (doubtDetailModal) doubtDetailModal.classList.remove('hidden');
@@ -6114,11 +6236,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const acceptBtn = item.querySelector('.accept-btn');
       if (acceptBtn) {
         acceptBtn.addEventListener('click', async () => {
-          await window.FirebaseSync.acceptDoubtAnswer(doubt.doubtId, a.answerId, a.authorUid);
-          if (window.Leaderboard) {
-            window.Leaderboard.awardDoubtSolved(a.authorUid);
+          acceptBtn.disabled = true;
+          acceptBtn.textContent = 'Accepting…';
+          try {
+            await window.FirebaseSync.acceptDoubtAnswer(doubt.doubtId, a.answerId, a.authorUid);
+            if (window.Leaderboard) {
+              window.Leaderboard.awardDoubtSolved(a.authorUid);
+            }
+            showToast('🎉 Solution accepted! Bounty awarded to solver.');
+          } catch (err) {
+            console.warn('[Doubt] Accept answer failed:', err?.code || 'unknown');
+            acceptBtn.disabled = false;
+            acceptBtn.textContent = 'Accept Solution ✓ (+50 🪙)';
+            showToast('⚠️ Could not accept solution. Check connection and try again.');
           }
-          showToast('🎉 Solution accepted! Bounty awarded to solver.');
         });
       }
       doubtAnswersList.appendChild(item);
@@ -6463,10 +6594,47 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const cancelGeminiBtn = document.getElementById('btn-cancel-gemini');
+  const aiTutorStatusEl = document.getElementById('ai-tutor-status');
+  let activeAiAbortController = null;
+
+  function setAiTutorState(label, tone = 'neutral') {
+    if (!aiTutorStatusEl) return;
+    if (!label) {
+      aiTutorStatusEl.textContent = '';
+      aiTutorStatusEl.classList.add('hidden');
+      return;
+    }
+    aiTutorStatusEl.textContent = label;
+    aiTutorStatusEl.classList.remove('hidden');
+    if (tone === 'success') {
+      aiTutorStatusEl.style.color = '#10b981';
+      aiTutorStatusEl.style.background = 'rgba(16, 185, 129, 0.14)';
+    } else if (tone === 'error') {
+      aiTutorStatusEl.style.color = '#f87171';
+      aiTutorStatusEl.style.background = 'rgba(239, 68, 68, 0.14)';
+    } else {
+      aiTutorStatusEl.style.color = 'var(--text-secondary)';
+      aiTutorStatusEl.style.background = 'rgba(255, 255, 255, 0.08)';
+    }
+  }
+
+  if (cancelGeminiBtn) {
+    cancelGeminiBtn.addEventListener('click', () => {
+      if (activeAiAbortController) {
+        activeAiAbortController.abort();
+        activeAiAbortController = null;
+      }
+    });
+  }
+
   if (askGeminiBtn) {
     askGeminiBtn.addEventListener('click', async () => {
       const apiKey = localStorage.getItem('lockedin_gemini_api_key');
       if (!apiKey) {
+        if (aiTutorResponseBox) aiTutorResponseBox.classList.remove('hidden');
+        setAiTutorState('API key required', 'error');
+        if (aiTutorOutput) aiTutorOutput.textContent = 'Add your Gemini API key above (Google AI Studio) to use AI Tutor.';
         showToast('⚠️ Please enter and save your Gemini API key above first.');
         return;
       }
@@ -6476,9 +6644,15 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      activeAiAbortController?.abort();
+      activeAiAbortController = new AbortController();
+      const signal = activeAiAbortController.signal;
+
       askGeminiBtn.disabled = true;
       askGeminiBtn.textContent = 'Thinking...';
+      if (cancelGeminiBtn) cancelGeminiBtn.classList.remove('hidden');
       if (aiTutorResponseBox) aiTutorResponseBox.classList.remove('hidden');
+      setAiTutorState('Generating…', 'neutral');
       if (aiTutorOutput) aiTutorOutput.textContent = 'Analyzing question and generating step-by-step solution...';
 
       try {
@@ -6504,12 +6678,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts }] })
+          body: JSON.stringify({ contents: [{ parts }] }),
+          signal
         });
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error?.message || `HTTP ${res.status}`);
+          const statusMsg = res.status === 401 || res.status === 403
+            ? 'Invalid or unauthorized Gemini API key.'
+            : res.status === 429
+              ? 'Rate limit reached. Wait a moment and retry.'
+              : (errData.error?.message || `HTTP ${res.status}`);
+          throw new Error(statusMsg);
         }
 
         const data = await res.json();
@@ -6517,6 +6697,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (aiTutorOutput) {
           aiTutorOutput.textContent = reply;
         }
+        setAiTutorState('Ready', 'success');
         const shouldAutoSpeak = lastQueryTriggeredByVoice && (!aiVoiceAutoSpeakEl || aiVoiceAutoSpeakEl.checked);
         lastQueryTriggeredByVoice = false;
         if (shouldAutoSpeak) {
@@ -6525,11 +6706,22 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('✓ Gemini Tutor explained the concept!');
       } catch (err) {
         lastQueryTriggeredByVoice = false;
-        console.error('[AI Tutor] Query error:', err);
+        if (err?.name === 'AbortError') {
+          setAiTutorState('Cancelled', 'neutral');
+          if (aiTutorOutput) {
+            aiTutorOutput.textContent = 'Request cancelled. Edit your question and ask again anytime.';
+          }
+          showToast('AI Tutor request cancelled.');
+          return;
+        }
+        console.warn('[AI Tutor] Query error:', err?.message || 'unknown');
+        setAiTutorState('Error', 'error');
         if (aiTutorOutput) {
-          aiTutorOutput.textContent = `⚠️ Error querying Gemini API: ${err.message}. Please check your API key and network connection.`;
+          aiTutorOutput.textContent = `⚠️ ${err?.message || 'Could not reach Gemini API.'} Check your API key and network connection.`;
         }
       } finally {
+        activeAiAbortController = null;
+        if (cancelGeminiBtn) cancelGeminiBtn.classList.add('hidden');
         askGeminiBtn.disabled = false;
         askGeminiBtn.innerHTML = `${window.iconSvg ? window.iconSvg('zap') : ''} Ask Gemini 3.8 Flash`;
       }

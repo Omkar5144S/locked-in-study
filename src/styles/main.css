@@ -11774,3 +11774,31 @@ body.silent-library-mode #grace-warning-banner {
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.45);
 }
+
+/* Accessible focus, pressed, and reduced-motion polish */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--apple-blue, #38bdf8);
+  outline-offset: 2px;
+}
+
+.btn-timer:active,
+.btn-primary-action:active,
+.mod-btn:active,
+.doubt-filter-btn:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

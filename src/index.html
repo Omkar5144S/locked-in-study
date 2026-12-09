@@ -898,7 +898,7 @@
           <a id="footer-download-apk-btn" href="https://github.com/Omkar5144S/locked-in-study/releases/latest/download/locked-in.apk" target="_blank" rel="noopener" style="color:#86efac; text-decoration:none; font-weight:600;"><svg class="li-icon" aria-hidden="true"><use href="#icon-smartphone"/></svg> Download Android APK</a>
           <span>·</span>
         </span>
-        <span id="app-version-marker">v1.6.8.2</span>
+        <span id="app-version-marker">v1.6.8.3</span>
       </div>
       <div class="hide-in-app" style="font-size:0.7rem; opacity:0.85;">Android install: Download → Allow "Install unknown apps" → Install → Grant permissions.</div>
     </footer>
@@ -1671,7 +1671,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <strong style="font-size:0.9rem;">ℹ️ About LOCKED-IN Study</strong>
-            <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.8.2 (APK #212)</span> · Built <span id="about-build-date">2026-12-09</span></div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">Version <span id="about-version-text">v1.6.8.3 (APK #213)</span> · Built <span id="about-build-date">2026-12-09</span></div>
                 </div>
                 <a href="https://github.com/Omkar5144S/locked-in-study" target="_blank" rel="noopener" class="chip-badge" style="text-decoration:none; font-size:0.72rem; background:rgba(48,209,88,0.14); color:#30d158; border:1px solid rgba(48,209,88,0.35);"><svg class="li-icon" aria-hidden="true"><use href="#icon-unlock"/></svg> Open Source · MIT</a>
               </div>
@@ -2093,10 +2093,11 @@
     <div class="doubt-tab-view active" id="doubt-tab-peer">
       <!-- Create Doubt Trigger / Form -->
       <div class="doubt-post-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <strong style="font-size:0.9rem;">Ask the Study Hall</strong>
           <span class="chip-badge" style="font-size:0.75rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-coins"/></svg> Cost: 20 Coins</span>
         </div>
+        <p style="font-size:0.74rem; color:var(--text-muted); margin:0 0 8px 0;">Public to signed-in scholars — never share personal info, emails, or passwords.</p>
         <div class="form-group" style="margin-bottom:8px;">
           <input type="text" id="doubt-subject-input" class="form-input" placeholder="Subject / Topic (e.g. Physics, Calculus, Python)" maxlength="50">
         </div>
@@ -2124,6 +2125,7 @@
             <button type="button" class="doubt-filter-btn active" data-filter="all">All</button>
             <button type="button" class="doubt-filter-btn" data-filter="open">Open</button>
             <button type="button" class="doubt-filter-btn" data-filter="resolved">Resolved</button>
+            <button type="button" class="doubt-filter-btn" data-filter="mine">Mine</button>
           </div>
         </div>
         <div id="doubts-list" class="doubts-list">
@@ -2186,6 +2188,7 @@
           <span id="ai-tutor-image-filename" style="font-size:0.75rem; color:var(--text-muted); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
           <button type="button" id="btn-ai-voice-mic" class="mod-btn ai-voice-mic-btn" title="Voice Question (Hold or Tap to Speak)" aria-label="Ask AI Tutor by voice" aria-pressed="false"><svg class="li-icon" aria-hidden="true"><use href="#icon-mic"/></svg> Speak</button>
           <button type="button" id="btn-ai-session-coach" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;" title="Auto-summarize your study goal & tasks + generate 2 quiz questions"><svg class="li-icon" aria-hidden="true"><use href="#icon-brain"/></svg> Recap &amp; Quiz</button>
+          <button type="button" id="btn-cancel-gemini" class="mod-btn hidden" style="padding:8px 12px; font-size:0.82rem;">Cancel</button>
           <button type="button" id="btn-ask-gemini" class="btn-primary-action" style="padding:8px 16px; font-size:0.85rem;"><svg class="li-icon" aria-hidden="true"><use href="#icon-zap"/></svg> Ask Gemini 3.8 Flash</button>
         </div>
         <div id="ai-voice-status" class="ai-voice-status hidden" role="status" aria-live="polite"></div>
@@ -2197,7 +2200,10 @@
       <!-- AI Tutor Explanation Display -->
       <div id="ai-tutor-response-box" class="ai-response-box hidden">
         <div class="ai-response-header">
-          <span style="font-size:0.85rem; font-weight:700;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Gemini 3.8 Flash Coach</span>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:0.85rem; font-weight:700;"><svg class="li-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg> Gemini 3.8 Flash Coach</span>
+            <span id="ai-tutor-status" class="ai-status-pill hidden" role="status" aria-live="polite" style="font-size:0.72rem; padding:2px 8px; border-radius:999px; background:rgba(255,255,255,0.08); color:var(--text-secondary);"></span>
+          </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <label class="ai-voice-auto-label" title="Speak voice-mode replies automatically">
               <input type="checkbox" id="ai-voice-autospeak" checked>

@@ -94,7 +94,7 @@ class LeaderboardRepository(context: Context) {
 
     companion object {
         private const val PROJECT_ID = "my-study-project-c37cd"
-        private const val WEB_API_KEY = "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0"
+        internal const val WEB_API_KEY = "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0"
         private const val BASE_URL =
             "https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default)/documents"
         private const val PREFS_LB = "lockedin_leaderboard_prefs"

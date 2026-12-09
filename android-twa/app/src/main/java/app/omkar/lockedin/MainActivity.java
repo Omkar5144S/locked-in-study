@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
             state.put("isNativeShell", true);
             state.put("packageName", getPackageName());
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.8.2");
+            state.put("versionName", pi.versionName != null ? pi.versionName : "1.6.8.3");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? pi.getLongVersionCode()
                     : pi.versionCode;
@@ -592,9 +592,9 @@ public class MainActivity extends Activity {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             return pi.versionName != null && !pi.versionName.trim().isEmpty()
                     ? pi.versionName.trim()
-                    : "1.6.8.2";
+                    : "1.6.8.3";
         } catch (Exception e) {
-            return "1.6.8.2";
+            return "1.6.8.3";
         }
     }
 
@@ -890,7 +890,7 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
                 JSONObject obj = new JSONObject();
-                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.8.2");
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.6.8.3");
                 long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? pi.getLongVersionCode()
                         : pi.versionCode;
@@ -898,7 +898,7 @@ public class MainActivity extends Activity {
                 obj.put("packageName", getPackageName());
                 return obj.toString();
             } catch (Exception e) {
-                return "{\"versionName\":\"1.6.8.2\",\"versionCode\":212,\"packageName\":\"app.omkar.lockedin\"}";
+                return "{\"versionName\":\"1.6.8.2\",\"versionCode\":213,\"packageName\":\"app.omkar.lockedin\"}";
             }
         }
 

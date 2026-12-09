@@ -87,6 +87,40 @@ export function sanitizeProfileSummary(summary) {
 }
 
 
+/** Detects embedded Android WebView environments where Google OAuth popups are blocked. */
+export function isEmbeddedAndroidWebView(
+  ua = (typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+  hasBridge = (typeof window !== 'undefined' && !!window.LockedInAndroid)
+) {
+  return Boolean(hasBridge || /;\s*wv\)/i.test(String(ua || '')));
+}
+
+/** Maps Firebase Auth error codes to safe, actionable user messages without leaking tokens or emails. */
+export function formatFirebaseAuthError(err) {
+  const code = String(err?.code || '').trim();
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Sign-in cancelled. Offline guest mode remains active.';
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked by your browser.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using another sign-in method.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Google Sign-In in Firebase Console.';
+    case 'auth/network-request-failed':
+    case 'auth/network-request-timed-out':
+      return 'Network unavailable. Offline guest mode remains active.';
+    case 'auth/embedded-webview-unsupported':
+    case 'auth/operation-not-supported-in-this-environment':
+      return 'Google Sign-In is unsupported in this embedded browser. Use the native app or Chrome.';
+    default:
+      return code
+        ? `Google Sign-In failed (${code}). Offline guest mode remains active.`
+        : 'Google Sign-In failed. Offline guest mode remains active.';
+  }
+}
+
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0",
   authDomain: "my-study-project-c37cd.firebaseapp.com",
@@ -397,6 +431,11 @@ class FirebaseManager {
   // Google Sign-In with Strict Privacy (Email never in public docs)
   // Returns user object on success. Throws real Error on failure — never fakes verified state.
   async signInWithGoogle() {
+    if (isEmbeddedAndroidWebView()) {
+      const err = new Error('Google Sign-In cannot run inside an embedded WebView. Use the native Android app sign-in or open in Chrome. Guest offline mode remains active.');
+      err.code = 'auth/embedded-webview-unsupported';
+      throw err;
+    }
     const ok = await this.init();
     if (!ok || !this.isConfigured || !this.auth || !window.firebase) {
       throw new Error('Firebase is not configured.');
@@ -411,14 +450,16 @@ class FirebaseManager {
     try {
       cred = await this.auth.signInWithPopup(provider);
     } catch (popupErr) {
-      // Popup blocked on mobile or restricted browsers — fall back to redirect
-      if (popupErr.code === 'auth/popup-blocked' ||
-          popupErr.code === 'auth/operation-not-supported-in-this-environment') {
+      const code = popupErr?.code || '';
+      if (code === 'auth/popup-blocked' ||
+          code === 'auth/operation-not-supported-in-this-environment') {
         sessionStorage.setItem('lockedin_pending_redirect', '1');
         await this.auth.signInWithRedirect(provider);
         return null; // Page will reload; result handled in initRedirectResult()
       }
-      throw popupErr;
+      const mapped = new Error(formatFirebaseAuthError(popupErr));
+      mapped.code = code;
+      throw mapped;
     }
 
     return this._processGoogleCred(cred);
@@ -435,12 +476,13 @@ class FirebaseManager {
       }
     } catch (err) {
       sessionStorage.removeItem('lockedin_pending_redirect');
-      if (['auth/network-request-failed', 'auth/network-request-timed-out'].includes(err?.code)) {
+      const code = err?.code || 'unknown';
+      if (['auth/network-request-failed', 'auth/network-request-timed-out'].includes(code)) {
         this.offlineLocalMode = true;
         return null;
       }
-      console.warn('[Firebase] Redirect result error:', err);
-      this.lastAuthError = err.message || 'Google Sign-In redirect failed.';
+      console.warn('[Firebase] Redirect result error:', code);
+      this.lastAuthError = formatFirebaseAuthError(err);
       if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
         window.showToast(`❌ ${this.lastAuthError}`, 5000);
       }
@@ -471,7 +513,7 @@ class FirebaseManager {
           lastLogin: window.firebase.firestore.FieldValue.serverTimestamp()
         }), { merge: true });
       } catch (e) {
-        console.warn('[Firebase] Private info sync failed:', e);
+        console.warn('[Firebase] Private info sync failed:', e?.code || 'unknown');
       }
 
       try {
@@ -483,7 +525,7 @@ class FirebaseManager {
             callSign: cleanCallSign,
             photoURL: (user.photoURL || '').slice(0, 500),
             subjectGoal: (localStorage.getItem('lockedin_subject_goal') || 'Deep Focus').slice(0, 100),
-            isVerified: true,
+            isVerified: !!user.emailVerified,
             totalPoints: 150,
             cleanStudyMinutes: 0,
             shameCount: 0,
@@ -500,7 +542,7 @@ class FirebaseManager {
           }));
         } else {
           await this.db.collection('users').doc(uid).update(sanitizeFirebasePayload({
-            isVerified: true,
+            isVerified: !!user.emailVerified,
             isAnonymous: false,
             displayName: cleanDisplay,
             photoURL: (user.photoURL || '').slice(0, 500),
@@ -508,7 +550,7 @@ class FirebaseManager {
           }));
         }
       } catch (e) {
-        console.warn('[Firebase] Public profile sync failed:', e);
+        console.warn('[Firebase] Public profile sync failed:', e?.code || 'unknown');
       }
     }
 
@@ -518,7 +560,7 @@ class FirebaseManager {
       displayName: cleanDisplay,
       callSign: cleanCallSign,
       photoURL: user.photoURL || '',
-      isVerified: true
+      isVerified: !!user.emailVerified
     };
     this.authListeners.forEach(cb => cb(this.currentUser));
     return this.currentUser;
@@ -1501,12 +1543,18 @@ class FirebaseManager {
     return doubtId;
   }
 
-  listenToDoubts(callback) {
+  listenToDoubts(callback, onError = null) {
     let innerUnsub = null;
     let cancelled = false;
 
     const attach = () => {
-      if (cancelled || innerUnsub || !this.isConfigured || !this.db || !this.auth?.currentUser) return;
+      if (cancelled || innerUnsub) return;
+      if (!this.isConfigured || !this.db || !this.auth?.currentUser) {
+        if (typeof onError === 'function') {
+          onError(this.isConfigured ? 'auth/unauthenticated' : 'firebase/unconfigured');
+        }
+        return;
+      }
       innerUnsub = this.db.collection('doubts')
         .orderBy('createdAt', 'desc')
         .limit(30)
@@ -1515,8 +1563,10 @@ class FirebaseManager {
           snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
           callback(list);
         }, (err) => {
-          console.warn('[Firebase] Doubts listener error:', err);
+          const code = err?.code || 'unknown';
+          console.warn('[Firebase] Doubts listener error:', code);
           innerUnsub = null;
+          if (typeof onError === 'function') onError(code);
         });
     };
 
@@ -1552,13 +1602,17 @@ class FirebaseManager {
     return answerId;
   }
 
-  listenToDoubtAnswers(doubtId, callback) {
+  listenToDoubtAnswers(doubtId, callback, onError = null) {
     if (!doubtId) return () => {};
     let innerUnsub = null;
     let cancelled = false;
 
     this.waitForAuth().then(() => {
-      if (cancelled || innerUnsub || !this.isConfigured || !this.db) return;
+      if (cancelled || innerUnsub) return;
+      if (!this.isConfigured || !this.db) {
+        if (typeof onError === 'function') onError('firebase/unconfigured');
+        return;
+      }
       innerUnsub = this.db.collection('doubts').doc(doubtId).collection('answers')
         .orderBy('createdAt', 'asc')
         .onSnapshot((snapshot) => {
@@ -1566,7 +1620,9 @@ class FirebaseManager {
           snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
           callback(list);
         }, (err) => {
-          console.warn('[Firebase] Answers listener error:', err);
+          const code = err?.code || 'unknown';
+          console.warn('[Firebase] Answers listener error:', code);
+          if (typeof onError === 'function') onError(code);
         });
     });
 
@@ -1762,4 +1818,6 @@ class FirebaseManager {
 }
 
 // Global instance
-window.FirebaseSync = new FirebaseManager();
+if (typeof window !== 'undefined') {
+  window.FirebaseSync = new FirebaseManager();
+}

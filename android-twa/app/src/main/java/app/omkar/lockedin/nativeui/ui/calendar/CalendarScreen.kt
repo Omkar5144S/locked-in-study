@@ -101,6 +101,8 @@ import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.StudySessionRecord
 import app.omkar.lockedin.nativeui.data.TimelineBucket
 import app.omkar.lockedin.nativeui.data.TimelineBucketKind
+import app.omkar.lockedin.nativeui.ui.navigation.PermissionRationaleDialog
+import app.omkar.lockedin.nativeui.ui.navigation.openAppDetailsSettings
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -153,9 +155,12 @@ fun CalendarScreen(
                 ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
         )
     }
+    var calendarPermissionDenied by remember { mutableStateOf(false) }
+    var showCalendarRationale by remember { mutableStateOf(false) }
     var deviceEvents by remember { mutableStateOf<List<DeviceCalendarEvent>>(emptyList()) }
     val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCalendarPermission = granted
+        calendarPermissionDenied = !granted
     }
     var selectedMistakeSubject by remember { mutableStateOf("All") }
     var mistakeRefreshTick by remember { mutableIntStateOf(0) }
@@ -448,13 +453,30 @@ fun CalendarScreen(
         item(contentType = "device_calendar_events") {
             DeviceCalendarEventsCard(
                 hasPermission = hasCalendarPermission,
+                permissionDenied = calendarPermissionDenied,
                 events = deviceEvents,
                 onRequestPermission = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                    if (calendarPermissionDenied) {
+                        openAppDetailsSettings(context)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        showCalendarRationale = true
                     }
                 }
             )
+            if (showCalendarRationale) {
+                PermissionRationaleDialog(
+                    title = "Optional Device Calendar Access",
+                    explanation = "Your local Study Calendar always works offline. Granting Calendar permission lets LOCKED-IN display your upcoming 7-day device events locally—nothing is synced or uploaded.",
+                    confirmLabel = "Continue",
+                    onConfirm = {
+                        showCalendarRationale = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                        }
+                    },
+                    onDismiss = { showCalendarRationale = false }
+                )
+            }
         }
 
         item(contentType = "view_mode_toggle") {
@@ -662,6 +684,7 @@ private data class DeviceCalendarEvent(val title: String, val startMs: Long, val
 @Composable
 private fun DeviceCalendarEventsCard(
     hasPermission: Boolean,
+    permissionDenied: Boolean,
     events: List<DeviceCalendarEvent>,
     onRequestPermission: () -> Unit
 ) {
@@ -670,11 +693,21 @@ private fun DeviceCalendarEventsCard(
             .background(SlateSurface).border(1.dp, SlateBorder, RoundedCornerShape(16.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Upcoming device events", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
+        Text("Device Calendar (Optional)", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
         when {
             !hasPermission -> {
-                Text("Allow calendar access to see events from the next 7 days.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = onRequestPermission) { Text("Allow calendar access") }
+                Text(
+                    text = if (permissionDenied) {
+                        "Calendar access was denied. Your local Study Calendar still works offline. You can enable it in App Settings anytime."
+                    } else {
+                        "Your local Study Calendar works offline by default. Optionally allow Calendar access to preview upcoming 7-day device events."
+                    },
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(onClick = onRequestPermission) {
+                    Text(if (permissionDenied) "Open App Settings" else "Allow calendar access")
+                }
             }
             events.isEmpty() -> Text("No upcoming events in the next 7 days.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             else -> events.forEach { event ->

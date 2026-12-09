@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -180,6 +181,7 @@ fun FocusHomeScreen(
     var showStrictCommitmentDialog by remember { mutableStateOf(false) }
     var showEmergencyExitDialog by remember { mutableStateOf(false) }
     var emergencyExitInput by remember { mutableStateOf("") }
+    val reducedMotion = rememberReducedMotionFlag()
 
     LaunchedEffect(uiState.questionLapCueToken) {
         if (uiState.questionLapCueToken > 0) {
@@ -194,7 +196,7 @@ fun FocusHomeScreen(
     // Smooth GPU ring interpolation across 1Hz ViewModel ticks (read in Draw phase)
     val animatedProgressState = animateFloatAsState(
         targetValue = uiState.progress,
-        animationSpec = tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
         label = "focus_ring_progress"
     )
     val widthTier = windowWidthTier(LocalConfiguration.current.screenWidthDp)
@@ -347,7 +349,7 @@ fun FocusHomeScreen(
                                     formattedTime = uiState.formattedTime,
                                     style = landscapeTimerStyle,
                                     color = TextPrimary,
-                                    reducedMotion = rememberReducedMotionFlag()
+                                    reducedMotion = reducedMotion
                                 )
                                 TextButton(
                                     enabled = !uiState.strictLockActive,
@@ -725,7 +727,7 @@ fun FocusHomeScreen(
             MilestoneStreakParticles(
                 completed = uiState.sessionJustCompleted,
                 sessionToken = uiState.todayFocusMinutes,
-                reducedMotion = rememberReducedMotionFlag(),
+                reducedMotion = reducedMotion,
                 accentColor = EmeraldFocus,
                 modifier = Modifier.matchParentSize()
             )
@@ -1211,9 +1213,13 @@ fun FocusHomeScreen(
                     )
                     Text(
                         text = if (uiState.accessibilityEnabled) {
-                            "Blocks Shorts/Reels & distracting apps"
+                            if (uiState.strictModeEnabled) {
+                                "Blocks Shorts/Reels & apps • Exit via Pause or Emergency Exit"
+                            } else {
+                                "Optional: blocks Shorts/Reels & distracting apps while focusing"
+                            }
                         } else {
-                            "Tap switch or Setup Permissions below"
+                            "Optional: tap switch to review Accessibility Guard setup"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (uiState.accessibilityEnabled) TextSecondary else IndigoBright

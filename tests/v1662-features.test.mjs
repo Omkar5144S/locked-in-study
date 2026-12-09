@@ -97,14 +97,14 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.8.2');
-  assert.equal(pkgLock.version, '1.6.8.2');
-  assert.match(gradle, /versionCode 212/);
-  assert.match(gradle, /versionName "1\.6\.8\.2"/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.2';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 212;/);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.2 \(APK #212\)</);
-  assert.match(mainAct, /\\"versionCode\\":212/);
-  assert.match(updater, /1\.6\.8\.2/);
-  assert.match(changelog, /^## v1\.6\.8\.2/m);
+  assert.equal(pkg.version, '1.6.8.3');
+  assert.equal(pkgLock.version, '1.6.8.3');
+  assert.match(gradle, /versionCode 213/);
+  assert.match(gradle, /versionName "1\.6\.8\.3"/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.3';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 213;/);
+  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
+  assert.match(mainAct, /\\"versionCode\\":213/);
+  assert.match(updater, /1\.6\.8\.3/);
+  assert.match(changelog, /^## v1\.6\.8\.3/m);
 });
