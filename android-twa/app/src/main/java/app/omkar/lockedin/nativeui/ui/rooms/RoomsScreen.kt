@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -212,6 +213,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -4416,26 +4418,35 @@ private fun DrawScope.renderStudioStroke(
     if (shape == "text" && pts.isNotEmpty()) {
         val p = pts.first()
         val looksLikeFormula = text.contains("\\") || text.contains("$") || text.contains("^") || text.contains("_")
-        if (looksLikeFormula) {
-            val cleanLatex = text.trim().removePrefix("$$").removeSuffix("$$").removePrefix("$").removeSuffix("$")
-            val node = FormulaParser.parse(cleanLatex)
-            val fontSizePx = 15.sp.toPx()
-            val measured = FormulaRenderer.measure(node, textMeasurer, fontSizePx, densityScale)
-            FormulaRenderer.draw(
-                drawScope = this,
-                node = node,
-                textMeasurer = textMeasurer,
-                x = p.x * w,
-                baselineY = p.y * h,
-                fontSizePx = fontSizePx,
-                color = color,
-                density = densityScale
-            )
-            if (measured.width < 1f) {
+        val oldTextSize = textPaint.textSize
+        val oldTextColor = textPaint.color
+        try {
+            textPaint.textSize = width.coerceIn(12f, 72f)
+            textPaint.color = color.toArgb()
+            if (looksLikeFormula) {
+                val cleanLatex = text.trim().removePrefix("$$").removeSuffix("$$").removePrefix("$").removeSuffix("$")
+                val node = FormulaParser.parse(cleanLatex)
+                val fontSizePx = width.coerceIn(12f, 72f)
+                val measured = FormulaRenderer.measure(node, textMeasurer, fontSizePx, densityScale)
+                FormulaRenderer.draw(
+                    drawScope = this,
+                    node = node,
+                    textMeasurer = textMeasurer,
+                    x = p.x * w,
+                    baselineY = p.y * h,
+                    fontSizePx = fontSizePx,
+                    color = color,
+                    density = densityScale
+                )
+                if (measured.width < 1f) {
+                    drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
+                }
+            } else {
                 drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
             }
-        } else {
-            drawContext.canvas.nativeCanvas.drawText(text, p.x * w, p.y * h, textPaint)
+        } finally {
+            textPaint.textSize = oldTextSize
+            textPaint.color = oldTextColor
         }
         return
     }
@@ -4771,15 +4782,23 @@ private fun InfiniteCanvasMinimap(
             fun mapY(ny: Float): Float = ((ny - worldMinY) / spanY) * size.height
 
             for (s in strokes) {
-                val b = WhiteboardModel.computeStrokeBounds(s) ?: continue
-                val sx = mapX(b.minX)
-                val sy = mapY(b.minY)
-                val sw = (mapX(b.maxX) - sx).coerceAtLeast(2f)
-                val sh = (mapY(b.maxY) - sy).coerceAtLeast(2f)
-                drawRect(
-                    color = Color(s.colorArgb).copy(alpha = 0.72f),
-                    topLeft = Offset(sx, sy),
-                    size = Size(sw, sh)
+                val pts = s.points
+                if (pts.isEmpty()) continue
+                val path = Path()
+                path.moveTo(mapX(pts.first().x), mapY(pts.first().y))
+                val stride = (pts.size / 90).coerceAtLeast(1)
+                var i = stride
+                while (i < pts.size) {
+                    path.lineTo(mapX(pts[i].x), mapY(pts[i].y))
+                    i += stride
+                }
+                if (pts.size > 1 && (pts.size - 1) % stride != 0) {
+                    path.lineTo(mapX(pts.last().x), mapY(pts.last().y))
+                }
+                drawPath(
+                    path = path,
+                    color = Color(s.colorArgb).copy(alpha = 0.82f),
+                    style = Stroke(width = 1.15f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
             }
             val vx = mapX(vpLeft)
@@ -4835,6 +4854,12 @@ private fun InfiniteCanvasMinimap(
         }
     }
 }
+
+private data class EquationAnswerSuggestion(
+    val answer: String,
+    val anchor: NormalizedPoint,
+    val colorArgb: Long
+)
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -4893,6 +4918,7 @@ internal fun ProNotebookStudio(
 ) {
     val palette = LocalLockedInPalette.current
     val config = LocalConfiguration.current
+    val showTabletOnlyTools = windowWidthTier(config.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
     val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE ||
         windowWidthTier(config.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
     val isInfiniteBoard = uiState.activeDeck?.isInfiniteCanvas == true
@@ -4923,8 +4949,13 @@ internal fun ProNotebookStudio(
     var annotationsDrawerCategory by remember { mutableStateOf<String?>(null) }
     var showRoughSheetDrawer by remember { mutableStateOf(false) }
     var formulaStripExpanded by remember { mutableStateOf(false) }
-    val roughSheetStrokes = remember { mutableStateListOf<List<NormalizedPoint>>() }
+    val roughSheetStrokes = remember { mutableStateListOf<Pair<List<NormalizedPoint>, Long>>() }
     val roughSheetActivePts = remember { mutableStateListOf<NormalizedPoint>() }
+    var roughSheetColor by remember { mutableLongStateOf(wbState.selectedColorArgb) }
+    var equationSuggestion by remember(uiState.activeDeck?.id) { mutableStateOf<EquationAnswerSuggestion?>(null) }
+    var lastEquationCandidateId by remember(uiState.activeDeck?.id) { mutableStateOf(wbState.personalStrokes.lastOrNull()?.id) }
+    val latestEquationStrokeId by rememberUpdatedState(wbState.personalStrokes.lastOrNull()?.id)
+    val latestAutoSolveEnabled by rememberUpdatedState(uiState.notebookPreferences.autoSolveMathEnabled)
     val zoomWindowEnabled = wbState.zoomWindowEnabled
     val zoomWindowMinimized = wbState.zoomWindowMinimized
     val zoomDockScale = wbState.zoomDockScale
@@ -4955,6 +4986,8 @@ internal fun ProNotebookStudio(
     var allSavedDecks by remember { mutableStateOf<List<NoteDeck>>(emptyList()) }
     var holdSnapPreview by remember { mutableStateOf<Pair<String, List<NormalizedPoint>>?>(null) }
     var holdSnapJob by remember { mutableStateOf<Job?>(null) }
+    var viewportSettled by remember { mutableStateOf(true) }
+    var viewportBakeGeneration by remember { mutableIntStateOf(0) }
     var gestureToastText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(gestureToastText) {
         if (gestureToastText != null) {
@@ -4986,6 +5019,16 @@ internal fun ProNotebookStudio(
     var selectedPdfPageInput by remember { mutableStateOf("1") }
     var isExportingPdf by remember { mutableStateOf(false) }
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
+    LaunchedEffect(isInfiniteBoard, canvasSize, wbState.zoomScale, wbState.panOffsetX, wbState.panOffsetY, wbState.personalStrokes) {
+        if (!isInfiniteBoard) {
+            viewportSettled = true
+            return@LaunchedEffect
+        }
+        viewportSettled = false
+        delay(140L)
+        viewportBakeGeneration++
+        viewportSettled = true
+    }
     val livePointsBuffer = remember { ArrayList<NormalizedPoint>(512) }
     val liveWidthsBuffer = remember { ArrayList<Float>(512) }
     val liveRawInkPointsBuffer = remember { ArrayList<InkPoint>(512) }
@@ -5128,6 +5171,56 @@ internal fun ProNotebookStudio(
                 photoBitmaps[uriStr] = bmp
             }
         }
+    }
+
+    LaunchedEffect(
+        uiState.notebookPreferences.autoSolveMathEnabled,
+        wbState.personalStrokes.lastOrNull()?.id,
+        wbState.personalStrokes.size,
+        canvasSize
+    ) {
+        if (!uiState.notebookPreferences.autoSolveMathEnabled) {
+            equationSuggestion = null
+            return@LaunchedEffect
+        }
+        val newest = wbState.personalStrokes.lastOrNull() ?: return@LaunchedEffect
+        if (newest.id == lastEquationCandidateId) return@LaunchedEffect
+        lastEquationCandidateId = newest.id
+        equationSuggestion = null
+        if (newest.shape != "freehand") return@LaunchedEffect
+        val newestBounds = WhiteboardModel.computeStrokeBounds(newest) ?: return@LaunchedEffect
+        val newestWidth = newestBounds.maxX - newestBounds.minX
+        val newestHeight = (newestBounds.maxY - newestBounds.minY).coerceAtLeast(0.003f)
+        // Only inspect a new, horizontal terminal mark; this avoids running recognition for ordinary pen-ups.
+        if (newestWidth < newestHeight * 1.3f) return@LaunchedEffect
+        val centerY = (newestBounds.minY + newestBounds.maxY) * 0.5f
+        val candidates = wbState.personalStrokes.takeLast(18).filter { stroke ->
+            if (stroke.shape != "freehand" || stroke.isEraser) return@filter false
+            val b = WhiteboardModel.computeStrokeBounds(stroke) ?: return@filter false
+            kotlin.math.abs((b.minY + b.maxY) * 0.5f - centerY) <= 0.11f && b.maxX >= newestBounds.minX - 0.75f
+        }
+        if (candidates.size < 2) return@LaunchedEffect
+        delay(180L)
+        DigitalInkAndShapeHelper.recognizeInkWithMetadata(
+            strokes = candidates,
+            canvasWidthPx = canvasSize.width.toFloat(),
+            canvasHeightPx = canvasSize.height.toFloat(),
+            onStatus = {},
+            onRecognized = { recognized, _, bounds ->
+                val expression = recognized.trim()
+                if (expression.endsWith("=")) {
+                    val result = WhiteboardModel.solveMathExpression(expression)
+                    if (result != null && latestAutoSolveEnabled && latestEquationStrokeId == newest.id) {
+                        val sourceColor = candidates.lastOrNull()?.colorArgb ?: wbState.selectedColorArgb
+                        equationSuggestion = EquationAnswerSuggestion(
+                            answer = result.answer,
+                            anchor = NormalizedPoint((bounds.right + 0.018f).coerceAtMost(0.98f), ((bounds.top + bounds.bottom) * 0.5f).coerceIn(0.02f, 0.98f)),
+                            colorArgb = sourceColor
+                        )
+                    }
+                }
+            }
+        )
     }
 
     val latestZoom by rememberUpdatedState(wbState.zoomScale)
@@ -5514,6 +5607,7 @@ internal fun ProNotebookStudio(
                 pointerState.barrelLasso = barrelLasso
                 pointerState.isErasingGesture = isErasing
                 pointerState.mode = StudioGestureMode.INK_DRAW
+                if (resolvedTool == WhiteboardTool.PEN) equationSuggestion = null
                 pointerState.downPos = Offset(sx, sy)
                 pointerState.downTimeMs = ev.eventTime
                 pointerState.movedDistancePx = 0f
@@ -5821,11 +5915,12 @@ internal fun ProNotebookStudio(
             val activeCrossFade = uiState.inkCrossFade
             val crossFadeFraction = inkCrossFadeProgress.value
             val loadedPhotoCount = photoBitmaps.size
+            val bakeStrokeKey: Any = if (isInfiniteBoard) viewportBakeGeneration else wbState.personalStrokes
 
             // Layer 1 cache: NEVER re-baked during ACTION_MOVE or live Lasso color preview!
             val bakedCommittedBitmap = remember(
                 canvasSize,
-                wbState.personalStrokes,
+                bakeStrokeKey,
                 wbState.gridMode,
                 paperBgColor,
                 lassoSelectedIds,
@@ -5834,13 +5929,16 @@ internal fun ProNotebookStudio(
                 recallViewEnabled,
                 activeCrossFade,
                 crossFadeFraction,
-                loadedPhotoCount
+                loadedPhotoCount,
+                viewportBakeGeneration
             ) {
                 val cwInt = canvasSize.width
                 val chInt = canvasSize.height
                 if (cwInt <= 1 || chInt <= 1) return@remember null
-                val targetBmp = committedLayerBitmap?.takeIf { it.width == cwInt && it.height == chInt }
-                    ?: ImageBitmap(cwInt, chInt).also { committedLayerBitmap = it }
+                val cacheWidth = if (isInfiniteBoard) cwInt * 3 / 2 else cwInt
+                val cacheHeight = if (isInfiniteBoard) chInt * 3 / 2 else chInt
+                val targetBmp = committedLayerBitmap?.takeIf { it.width == cacheWidth && it.height == cacheHeight }
+                    ?: ImageBitmap(cacheWidth, cacheHeight).also { committedLayerBitmap = it }
                 val viewportSignature = "$cwInt:$chInt:${wbState.zoomScale}:${wbState.panOffsetX}:${wbState.panOffsetY}:${wbState.gridMode}:${paperBgColor.toArgb()}:${lassoSelectedIds.size}:${lassoSelectedIds.hashCode()}:${activeSingleDragId.orEmpty()}"
                 val incrementalAppend = bakedViewportSignature == viewportSignature &&
                     wbState.personalStrokes.size == bakedStrokeCount + 1 &&
@@ -5849,18 +5947,27 @@ internal fun ProNotebookStudio(
                 val w = cwInt.toFloat()
                 val h = chInt.toFloat()
                 val z = wbState.zoomScale.coerceAtLeast(0.25f)
-                val vpLeft = 0.5f - (0.5f + wbState.panOffsetX / w) / z
-                val vpTop = 0.5f - (0.5f + wbState.panOffsetY / h) / z
-                val vpRight = vpLeft + (1f / z)
-                val vpBottom = vpTop + (1f / z)
+                val cacheBounds = WhiteboardModel.overscannedWorldViewportBounds(
+                    canvasWidthPx = w,
+                    canvasHeightPx = h,
+                    zoomScale = z,
+                    panOffsetX = wbState.panOffsetX,
+                    panOffsetY = wbState.panOffsetY,
+                    screenOverscanFraction = if (isInfiniteBoard) 0.25f else 0f
+                )
+                val vpLeft = cacheBounds.left
+                val vpTop = cacheBounds.top
+                val vpRight = cacheBounds.right
+                val vpBottom = cacheBounds.bottom
 
                 committedDrawScope.draw(
                     density = density,
                     layoutDirection = layoutDirection,
                     canvas = androidx.compose.ui.graphics.Canvas(targetBmp),
-                    size = Size(w, h)
+                    size = Size(cacheWidth.toFloat(), cacheHeight.toFloat())
                 ) {
                     withTransform({
+                        if (isInfiniteBoard) translate(left = w * 0.25f, top = h * 0.25f)
                         translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
                         scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
                     }) {
@@ -6508,6 +6615,18 @@ internal fun ProNotebookStudio(
                                         activeHandlePreview = null
                                     }
                                     StudioGestureMode.INK_DRAW -> {
+                                        val upIdx = event.findPointerIndex(pointerState.activePointerId)
+                                        if (upIdx >= 0) {
+                                            processInkSample(
+                                                sx = event.getX(upIdx),
+                                                sy = event.getY(upIdx),
+                                                pressure = event.getPressure(upIdx),
+                                                tilt = event.getAxisValue(MotionEvent.AXIS_TILT, upIdx),
+                                                eventTimeMs = event.eventTime,
+                                                isFinalSample = true
+                                            )
+                                            liveStrokeTick++
+                                        }
                                         finishInkDrawingGesture(event)
                                     }
                                     else -> Unit
@@ -6526,14 +6645,66 @@ internal fun ProNotebookStudio(
             ) {
                 // Layer 1: Baked committed strokes + grid (1:1 screen pixel blit; zero re-execution during live draw/lasso move)
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    if (bakedCommittedBitmap != null) {
+                    if (isInfiniteBoard && !viewportSettled) {
+                        val w = size.width
+                        val h = size.height
+                        val z = wbState.zoomScale.coerceAtLeast(0.25f)
+                        val previewBounds = WhiteboardModel.overscannedWorldViewportBounds(
+                            canvasWidthPx = w,
+                            canvasHeightPx = h,
+                            zoomScale = z,
+                            panOffsetX = wbState.panOffsetX,
+                            panOffsetY = wbState.panOffsetY,
+                            screenOverscanFraction = 0f
+                        )
+                        withTransform({
+                            translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
+                            scale(scaleX = z, scaleY = z, pivot = Offset(w * 0.5f, h * 0.5f))
+                        }) {
+                            for (stroke in wbState.personalStrokes) {
+                                if (!WhiteboardModel.isStrokeVisibleInViewport(stroke, previewBounds.left, previewBounds.top, previewBounds.right, previewBounds.bottom)) continue
+                                val base = if (stroke.isEraser) paperBgColor else Color(WhiteboardModel.calibrateInkColorForPaper(stroke.colorArgb, isLightPaper))
+                                val previewColor = base.copy(alpha = (stroke.alpha * 0.72f).coerceIn(0.08f, 0.82f))
+                                if (stroke.shape == "text" || stroke.shape == "photo") {
+                                    val b = WhiteboardModel.computeStrokeBounds(stroke) ?: continue
+                                    val left = b.minX * w
+                                    val top = b.minY * h
+                                    val right = b.maxX * w
+                                    val bottom = b.maxY * h
+                                    drawRect(previewColor, Offset(left, top), Size((right - left).coerceAtLeast(4f), (bottom - top).coerceAtLeast(4f)), style = Stroke(width = 1.5f))
+                                } else if (stroke.shape != "freehand") {
+                                    renderStudioStroke(
+                                        strokeId = stroke.id, pts = stroke.points, color = previewColor,
+                                        width = stroke.thickness, shape = stroke.shape, isDashed = stroke.isDashed,
+                                        text = stroke.text, imageUri = stroke.imageUri, pointWidths = emptyList(),
+                                        penStyleId = stroke.penStyle, w = w, h = h, textMeasurer = textMeasurer,
+                                        textPaint = textPaint, reusablePath = reusablePath, densityScale = density.density,
+                                        photoBitmaps = photoBitmaps, revealedItemIds = revealSnapshot,
+                                        recallViewEnabled = recallViewEnabled
+                                    )
+                                } else {
+                                    val pts = stroke.points
+                                    if (pts.isEmpty()) continue
+                                    val path = Path().apply { moveTo(pts.first().x * w, pts.first().y * h) }
+                                    val stride = (pts.size / 32).coerceAtLeast(1)
+                                    var index = stride
+                                    while (index < pts.size) {
+                                        path.lineTo(pts[index].x * w, pts[index].y * h)
+                                        index += stride
+                                    }
+                                    if (pts.size > 1 && (pts.size - 1) % stride != 0) path.lineTo(pts.last().x * w, pts.last().y * h)
+                                    drawPath(path, previewColor, style = Stroke(width = (stroke.thickness * 0.72f).coerceAtLeast(0.75f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                                }
+                            }
+                        }
+                    } else if (bakedCommittedBitmap != null) {
                         val ratio = wbState.zoomScale / bakedZoom.coerceAtLeast(0.25f)
                         val cx = size.width * 0.5f
                         val cy = size.height * 0.5f
                         withTransform({
                             translate(
-                                left = cx * (1f - ratio) + wbState.panOffsetX - ratio * bakedPanX,
-                                top = cy * (1f - ratio) + wbState.panOffsetY - ratio * bakedPanY
+                                left = cx * (1f - ratio) + wbState.panOffsetX - ratio * bakedPanX - if (isInfiniteBoard) ratio * size.width * 0.25f else 0f,
+                                top = cy * (1f - ratio) + wbState.panOffsetY - ratio * bakedPanY - if (isInfiniteBoard) ratio * size.height * 0.25f else 0f
                             )
                             scale(ratio, ratio, pivot = Offset.Zero)
                         }) { drawImage(bakedCommittedBitmap) }
@@ -6814,6 +6985,28 @@ internal fun ProNotebookStudio(
                 }
             }
 
+            equationSuggestion?.let { suggestion ->
+                val chipX = canvasSize.width * 0.5f + (suggestion.anchor.x - 0.5f) * canvasSize.width * wbState.zoomScale + wbState.panOffsetX
+                val chipY = canvasSize.height * 0.5f + (suggestion.anchor.y - 0.5f) * canvasSize.height * wbState.zoomScale + wbState.panOffsetY
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset { IntOffset(chipX.roundToInt().coerceIn(0, canvasSize.width.coerceAtLeast(1) - 1), chipY.roundToInt().coerceIn(0, canvasSize.height.coerceAtLeast(1) - 1)) }
+                        .zIndex(12f)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.surface.copy(alpha = 0.96f))
+                        .border(1.dp, palette.primaryBright, RoundedCornerShape(50))
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable {
+                            onCommitText(suggestion.anchor.x, suggestion.anchor.y, "= ${suggestion.answer}")
+                            equationSuggestion = null
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text("= ${suggestion.answer}", color = palette.textPrimary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+
             val showMinimapOverlay = if (isImmersiveFullscreen) showFullscreenMinimap else isInfiniteBoard
             if (showMinimapOverlay) {
                 InfiniteCanvasMinimap(
@@ -6856,11 +7049,9 @@ internal fun ProNotebookStudio(
                     isCanvasDrawing = isCanvasDrawing,
                     onSelectTool = onSelectTool,
                     onCyclePenStyle = {
-                        val nextStyle = when (wbState.penStyle) {
-                            PenStyle.FOUNTAIN -> PenStyle.BALLPOINT
-                            PenStyle.BALLPOINT -> PenStyle.BRUSH
-                            PenStyle.BRUSH -> PenStyle.FOUNTAIN
-                        }
+                        val styles = PenStyle.entries
+                        val currentIdx = styles.indexOf(wbState.penStyle).coerceAtLeast(0)
+                        val nextStyle = styles[(currentIdx + 1) % styles.size]
                         if (attachedVm != null) {
                             attachedVm.setPenStyle(nextStyle)
                         } else {
@@ -7158,7 +7349,7 @@ internal fun ProNotebookStudio(
 
             // Minimized Floating Zoom Window Pill
             AnimatedVisibility(
-                visible = zoomWindowEnabled && zoomWindowMinimized,
+                visible = showTabletOnlyTools && zoomWindowEnabled && zoomWindowMinimized,
                 enter = fadeIn() + scaleIn(initialScale = 0.9f),
                 exit = fadeOut() + scaleOut(targetScale = 0.9f),
                 modifier = Modifier
@@ -8518,7 +8709,7 @@ internal fun ProNotebookStudio(
                     Column(modifier = Modifier.fillMaxSize().background(paperBgColor)) {
                         canvasComposable(Modifier.fillMaxWidth().weight(1f))
                         AnimatedVisibility(
-                            visible = zoomWindowEnabled && !zoomWindowMinimized,
+                            visible = showTabletOnlyTools && zoomWindowEnabled && !zoomWindowMinimized,
                             enter = fadeIn(spring(stiffness = Spring.StiffnessMedium)) + expandVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)),
                             exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) + shrinkVertically(spring(stiffness = Spring.StiffnessMedium))
                         ) {
@@ -8590,7 +8781,7 @@ internal fun ProNotebookStudio(
                                         Text("+Page", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                if (!isInfiniteBoard && zoomWindowEnabled) {
+                                if (showTabletOnlyTools && !isInfiniteBoard && zoomWindowEnabled) {
                                     Text("Zoom ${String.format(Locale.US, "%.1f×", zoomDockScale)}", style = MaterialTheme.typography.labelSmall, color = palette.secondary, fontWeight = FontWeight.SemiBold)
                                 }
                             }
@@ -8604,7 +8795,7 @@ internal fun ProNotebookStudio(
                                 IconButton(onClick = handleStudioRedo, enabled = wbState.canRedo, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) palette.textPrimary else TextMuted, modifier = Modifier.size(17.dp))
                                 }
-                                Box(
+                                if (showTabletOnlyTools) Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
                                         .background(if (zoomWindowEnabled) palette.secondaryDim else SlateElevated)
@@ -8766,7 +8957,7 @@ internal fun ProNotebookStudio(
                             ) {
                                 canvasComposable(Modifier.weight(1f).fillMaxWidth())
                                 AnimatedVisibility(
-                                    visible = zoomWindowEnabled && !zoomWindowMinimized,
+                                    visible = showTabletOnlyTools && zoomWindowEnabled && !zoomWindowMinimized,
                                     enter = fadeIn() + expandVertically(),
                                     exit = fadeOut() + shrinkVertically()
                                 ) {
@@ -8921,7 +9112,7 @@ internal fun ProNotebookStudio(
                     ) {
                         Icon(Icons.Rounded.EditNote, contentDescription = "Rough Sheet", tint = if (showRoughSheetDrawer) IndigoBright else TextPrimary, modifier = Modifier.size(16.dp))
                     }
-                    Box(
+                    if (showTabletOnlyTools) Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(if (zoomWindowEnabled) palette.secondaryDim else SlateElevated)
@@ -9007,7 +9198,12 @@ internal fun ProNotebookStudio(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(if (recallViewEnabled) "Recall: ON" else "Recall Mode", color = if (recallViewEnabled) EmeraldFocus else TextPrimary) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Active Recall (Hide Blanks)", color = if (recallViewEnabled) EmeraldFocus else TextPrimary)
+                                        Text("Tap a hidden cloze to reveal its answer", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontSize = 10.sp)
+                                    }
+                                },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     onToggleRecallView()
@@ -9483,6 +9679,31 @@ internal fun ProNotebookStudio(
                                 }
                             }
                         }
+                        val scratchpadColors = (paletteColors + listOf(0xFF38BDF8L, 0xFFFF6B6BL, 0xFFFFD166L, 0xFF34D399L)).distinct().take(4)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Ink", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                            scratchpadColors.forEach { argb ->
+                                val selected = roughSheetColor == argb
+                                Box(
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clickable { roughSheetColor = argb },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(argb))
+                                            .border(if (selected) 2.dp else 1.dp, if (selected) palette.primaryBright else palette.border, CircleShape)
+                                    )
+                                }
+                            }
+                        }
                         var roughSize by remember { mutableStateOf(IntSize(1, 1)) }
                         Canvas(
                             modifier = Modifier
@@ -9513,7 +9734,7 @@ internal fun ProNotebookStudio(
                                         },
                                         onDragEnd = {
                                             if (roughSheetActivePts.isNotEmpty()) {
-                                                roughSheetStrokes.add(roughSheetActivePts.toList())
+                                                roughSheetStrokes.add(roughSheetActivePts.toList() to roughSheetColor)
                                                 roughSheetActivePts.clear()
                                             }
                                         },
@@ -9523,24 +9744,24 @@ internal fun ProNotebookStudio(
                         ) {
                             val rw = size.width
                             val rh = size.height
-                            val drawRoughList: (List<NormalizedPoint>) -> Unit = { pts ->
+                            val drawRoughList: (List<NormalizedPoint>, Color) -> Unit = { pts, inkColor ->
                                 if (pts.size >= 2) {
                                     val p = androidx.compose.ui.graphics.Path()
                                     p.moveTo(pts.first().x * rw, pts.first().y * rh)
                                     for (i in 1 until pts.size) {
                                         p.lineTo(pts[i].x * rw, pts[i].y * rh)
                                     }
-                                    drawPath(p, AmberStreak, style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                                    drawPath(p, inkColor, style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                                 }
                             }
-                            roughSheetStrokes.forEach(drawRoughList)
-                            drawRoughList(roughSheetActivePts)
+                            roughSheetStrokes.forEach { (pts, argb) -> drawRoughList(pts, Color(argb)) }
+                            drawRoughList(roughSheetActivePts, Color(roughSheetColor))
                         }
                     }
                 }
             }
             AnimatedVisibility(
-                visible = zoomWindowEnabled && !zoomWindowMinimized,
+                visible = showTabletOnlyTools && zoomWindowEnabled && !zoomWindowMinimized,
                 enter = fadeIn(spring(stiffness = Spring.StiffnessMedium)) + expandVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)),
                 exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) + shrinkVertically(spring(stiffness = Spring.StiffnessMedium))
             ) {
@@ -9650,6 +9871,7 @@ internal fun ProNotebookStudio(
 
     if (showNotebookSettingsDialog) {
         var prefSmartInk by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.smartInkRefinement) }
+        var prefAutoSolveMath by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.autoSolveMathEnabled) }
         var prefBarrelPrimary by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.barrelPrimaryAction) }
         var prefBarrelHold by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.barrelHoldAction) }
         var prefBarrelSecondary by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.barrelSecondaryAction) }
@@ -9659,6 +9881,7 @@ internal fun ProNotebookStudio(
         var prefPaperBg by remember(uiState.notebookPreferences) { mutableLongStateOf(uiState.notebookPreferences.defaultPaperBackgroundArgb) }
         var prefPalmGuard by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.defaultPalmGuard) }
         var prefThickness by remember(uiState.notebookPreferences) { mutableFloatStateOf(uiState.notebookPreferences.defaultStrokeThickness.coerceIn(1f, 24f)) }
+        var settingsSection by rememberSaveable { mutableStateOf("Paper & Templates") }
 
         AlertDialog(
             onDismissRequest = { setNotebookSettingsVisible(false) },
@@ -9669,6 +9892,18 @@ internal fun ProNotebookStudio(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Paper & Templates", "Pen & Smart Tools", "Export & Backup").forEach { section ->
+                            TextButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = { settingsSection = section },
+                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 4.dp)
+                            ) {
+                                Text(section, color = if (settingsSection == section) palette.primaryBright else palette.textSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            }
+                        }
+                    }
+                    if (settingsSection == "Pen & Smart Tools") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -9676,6 +9911,17 @@ internal fun ProNotebookStudio(
                     ) {
                         Text("Smart Ink Refinement", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
                         Switch(checked = prefSmartInk, onCheckedChange = { prefSmartInk = it })
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Auto-Solve Math (=)", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                            Text("Show a tappable answer when a handwritten equation ends with =", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontSize = 10.sp)
+                        }
+                        Switch(checked = prefAutoSolveMath, onCheckedChange = { prefAutoSolveMath = it })
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -9760,6 +10006,10 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
+                    Text("Default Stroke Thickness: ${prefThickness.roundToInt()}px", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Slider(value = prefThickness, onValueChange = { prefThickness = it.coerceIn(1f, 24f) }, valueRange = 1f..24f)
+                    }
+                    if (settingsSection == "Paper & Templates") {
                     Text("Default Grid Mode", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -9798,12 +10048,14 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Default Stroke Thickness: ${prefThickness.roundToInt()}px", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                    Slider(
-                        value = prefThickness,
-                        onValueChange = { prefThickness = it.coerceIn(1f, 24f) },
-                        valueRange = 1f..24f
-                    )
+                    }
+                    if (settingsSection == "Export & Backup") {
+                        Text("Keep notebook export actions in one place. Imports and exports stay on-device until you share them.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(modifier = Modifier.weight(1f), onClick = { pdfPicker.launch(arrayOf("application/pdf")) }) { Text("Import PDF") }
+                            Button(modifier = Modifier.weight(1f), enabled = !isExportingPdf, onClick = exportAndSharePdf) { Text(if (isExportingPdf) "Exporting…" else "Export PDF") }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -9811,6 +10063,7 @@ internal fun ProNotebookStudio(
                     onUpdateNotebookPreferences(
                         NotebookUserPreferences(
                             smartInkRefinement = prefSmartInk,
+                            autoSolveMathEnabled = prefAutoSolveMath,
                             barrelPrimaryAction = prefBarrelPrimary,
                             barrelHoldAction = prefBarrelHold,
                             barrelSecondaryAction = prefBarrelSecondary,

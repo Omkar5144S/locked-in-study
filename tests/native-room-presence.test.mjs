@@ -13,5 +13,5 @@ test('native room presence expires heartbeats at 90 seconds, prunes empty rooms 
   assert.match(repository, /nowMs - lastActivityAtMs >= EMPTY_ROOM_PRUNE_MS/);
   assert.match(androidUnitTest, /heartbeatIsActiveThroughNinetySecondsAndExpiresAfterward/);
   assert.match(androidUnitTest, /onlyEmptyNonPermanentRoomsArePrunedAfterFiveMinutes/);
-  assert.match(gradle, /versionCode 211/);
+  assert.match(gradle, /versionCode 212/);
 });

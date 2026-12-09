@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.8.2 — Native Notes Canvas, Smart Ink & Phone UX (2026-12-09)
+
+- **Infinite Canvas (`RoomsScreen.kt`)**: Add overscanned viewport baking with settled-view invalidation and active-gesture ink preview so zoom and pan reveal committed strokes.
+- **Smart Ink (`WhiteboardModel.kt`, `RoomsViewModel.kt`, `NotesStorage.kt`)**: Add offline expression evaluation, persisted Auto-Solve Math, improved circle/rectangle snapping, stronger pen refinement, and source-aligned handwriting-to-text styling.
+- **Notes UX (`RoomsScreen.kt`, `ImmersiveFloatingPenPill.kt`)**: Draw real stroke paths in the minimap, expand pen choices and Scratchpad swatches, and organize notebook settings with compact-screen tool decluttering.
+- **Version Alignment**: Bumped web and Android release identity to `1.6.8.2` / `versionCode 212`.
+
 ## v1.6.8.1 — Notes Audit Round-Trip & Regression Coverage (2026-12-08)
 
 - **Web Notebook Parity (`src/js/notes.js`, `src/js/whiteboard.js`)**: Added multi-folder / multi-deck / multi-page notebook storage module with `lockedin_notebook_v1` JSON round-trip compatibility and Android field preservation.

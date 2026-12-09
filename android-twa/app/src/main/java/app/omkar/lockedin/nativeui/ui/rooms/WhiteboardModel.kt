@@ -5,6 +5,10 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.pow
+
+data class MathSolveResult(val answer: String, val value: Double)
+data class InkTextStyle(val colorArgb: Long, val fontSizePx: Float, val baselineY: Float, val leftX: Float)
 
 data class NormalizedPoint(val x: Float, val y: Float) {
     init { require(x.isFinite() && y.isFinite()) }
@@ -56,7 +60,9 @@ enum class WhiteboardTool {
 enum class PenStyle(val id: String, val label: String) {
     FOUNTAIN("fountain", "Fountain"),
     BALLPOINT("ballpoint", "Ballpoint"),
-    BRUSH("brush", "Brush");
+    BRUSH("brush", "Felt Marker"),
+    CHISEL_CALLIGRAPHY("chisel_calligraphy", "Chisel Calligraphy"),
+    PENCIL("pencil", "Pencil");
 
     companion object {
         fun fromId(id: String?): PenStyle =
@@ -131,6 +137,204 @@ sealed interface WhiteboardEvent {
 
 /** Small versioned wire format safe for unordered/repeated peer delivery and late-join snapshots. */
 object WhiteboardModel {
+    data class WorldViewportBounds(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    /**
+     * Converts a screen viewport plus a per-edge screen overscan margin into world
+     * coordinates. Pan/zoom use the same centered transform as the canvas renderer.
+     */
+    fun overscannedWorldViewportBounds(
+        canvasWidthPx: Float,
+        canvasHeightPx: Float,
+        zoomScale: Float,
+        panOffsetX: Float,
+        panOffsetY: Float,
+        screenOverscanFraction: Float = 0.25f
+    ): WorldViewportBounds {
+        val width = canvasWidthPx.coerceAtLeast(1f)
+        val height = canvasHeightPx.coerceAtLeast(1f)
+        val zoom = zoomScale.coerceAtLeast(0.25f)
+        val overscan = screenOverscanFraction.coerceAtLeast(0f)
+        val panXNorm = panOffsetX / width
+        val panYNorm = panOffsetY / height
+        return WorldViewportBounds(
+            left = 0.5f - (0.5f + overscan + panXNorm) / zoom,
+            top = 0.5f - (0.5f + overscan + panYNorm) / zoom,
+            right = 0.5f + (0.5f + overscan - panXNorm) / zoom,
+            bottom = 0.5f + (0.5f + overscan - panYNorm) / zoom
+        )
+    }
+
+    fun deriveInkTextStyle(
+        strokes: List<SharedStroke>,
+        bounds: NormalizedBounds,
+        canvasHeightPx: Float
+    ): InkTextStyle? {
+        val ink = strokes.filter { !it.isEraser && it.shape == "freehand" }
+        if (ink.isEmpty()) return null
+        fun averageChannel(shift: Int): Long = ink.map { ((it.colorArgb shr shift) and 0xFF).toDouble() }.average().toLong().coerceIn(0L, 255L)
+        val a = averageChannel(24)
+        val r = averageChannel(16)
+        val g = averageChannel(8)
+        val b = averageChannel(0)
+        val color = (a shl 24) or (r shl 16) or (g shl 8) or b
+        val estimatedSize = ((bounds.bottom - bounds.top).coerceAtLeast(0.025f) * canvasHeightPx.coerceAtLeast(1f) * 0.95f)
+            .coerceIn(16f, 72f)
+        return InkTextStyle(color, estimatedSize, bounds.bottom, bounds.left)
+    }
+
+    /** Evaluates arithmetic expressions and one-variable linear equations locally. */
+    fun solveMathExpression(expression: String): MathSolveResult? = runCatching {
+        var source = expression.trim()
+            .replace("\\times", "*").replace("\\cdot", "*").replace("\\div", "/").replace("\\sqrt", "sqrt")
+            .replace("×", "*").replace("÷", "/").replace('−', '-').replace("$", "").replace(" ", "")
+        val fractionPattern = Regex("\\\\frac\\{([^{}]+)}\\{([^{}]+)}")
+        repeat(6) {
+            val expanded = fractionPattern.replace(source) { match -> "((${match.groupValues[1]})/(${match.groupValues[2]}))" }
+            if (expanded == source) return@repeat
+            source = expanded
+        }
+        source = source.replace('{', '(').replace('}', ')')
+        if (source.isBlank() || source.length > 256) return null
+        val eqAt = source.indexOf('=')
+        val result = if (eqAt >= 0) {
+            if (source.indexOf('=', eqAt + 1) >= 0) return null
+            val leftText = source.substring(0, eqAt)
+            val rightText = source.substring(eqAt + 1)
+            if (leftText.isBlank()) return null
+            val left = LinearExpressionParser(leftText).parse()
+            if (rightText.isBlank()) {
+                if (left.coefficient != 0.0) return null
+                left.constant
+            } else {
+                val right = LinearExpressionParser(rightText).parse()
+                val coefficient = left.coefficient - right.coefficient
+                if (kotlin.math.abs(coefficient) < 1e-12) return null
+                (right.constant - left.constant) / coefficient
+            }
+        } else {
+            val value = LinearExpressionParser(source).parse()
+            if (value.coefficient != 0.0) return null
+            value.constant
+        }
+        if (!result.isFinite() || kotlin.math.abs(result) > 1.0e12 ||
+            (result != 0.0 && kotlin.math.abs(result) < 1.0e-10)
+        ) return null
+        val decimal = java.math.BigDecimal.valueOf(result).setScale(8, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
+        val answer = if (decimal.compareTo(java.math.BigDecimal.ZERO) == 0) "0" else decimal.toPlainString()
+        MathSolveResult(answer, result)
+    }.getOrNull()
+
+    private data class LinearExpression(val coefficient: Double, val constant: Double)
+
+    /** Bounded recursive-descent parser; nonlinear variable operations return no result. */
+    private class LinearExpressionParser(private val text: String) {
+        private var index = 0
+
+        fun parse(): LinearExpression {
+            val value = parseSum()
+            require(index == text.length)
+            require(value.coefficient.isFinite() && value.constant.isFinite())
+            return value
+        }
+
+        private fun parseSum(): LinearExpression {
+            var value = parseProduct()
+            while (index < text.length) {
+                when (text[index]) {
+                    '+' -> { index++; value = add(value, parseProduct(), 1.0) }
+                    '-' -> { index++; value = add(value, parseProduct(), -1.0) }
+                    else -> return value
+                }
+            }
+            return value
+        }
+
+        private fun parseProduct(): LinearExpression {
+            var value = parseUnary()
+            while (index < text.length) {
+                when (text[index]) {
+                    '*' -> { index++; value = multiply(value, parseUnary()) }
+                    '/' -> {
+                        index++
+                        val divisor = parseUnary()
+                        require(divisor.coefficient == 0.0 && divisor.constant != 0.0)
+                        value = LinearExpression(value.coefficient / divisor.constant, value.constant / divisor.constant)
+                    }
+                    else -> if (startsPrimary(text[index])) value = multiply(value, parseUnary()) else return value
+                }
+            }
+            return value
+        }
+
+        private fun parseUnary(): LinearExpression = when {
+            index < text.length && text[index] == '+' -> { index++; parseUnary() }
+            index < text.length && text[index] == '-' -> { index++; scale(parseUnary(), -1.0) }
+            text.startsWith("sqrt(", index) -> {
+                index += 4
+                val inside = parsePrimary() // consumes the opening parenthesis and its contents
+                root(inside)
+            }
+            index < text.length && text[index] == '√' -> { index++; root(parseUnary()) }
+            else -> parsePower()
+        }
+
+        private fun parsePower(): LinearExpression {
+            var base = parsePrimary()
+            if (index < text.length && text[index] == '^') {
+                index++
+                val exponent = parseUnary()
+                require(exponent.coefficient == 0.0)
+                if (base.coefficient != 0.0) {
+                    require(exponent.constant == 0.0 || exponent.constant == 1.0)
+                    if (exponent.constant == 0.0) base = LinearExpression(0.0, 1.0)
+                }
+                else base = LinearExpression(0.0, base.constant.pow(exponent.constant))
+            }
+            return base
+        }
+
+        private fun parsePrimary(): LinearExpression {
+            require(index < text.length)
+            if (text[index] == '(') {
+                index++
+                val value = parseSum()
+                require(index < text.length && text[index] == ')')
+                index++
+                return value
+            }
+            if (text[index] == 'x' || text[index] == 'X') {
+                index++
+                return LinearExpression(1.0, 0.0)
+            }
+            val start = index
+            var dotSeen = false
+            while (index < text.length) {
+                val c = text[index]
+                if (c.isDigit()) index++
+                else if (c == '.' && !dotSeen) { dotSeen = true; index++ }
+                else break
+            }
+            require(index > start)
+            val number = text.substring(start, index).toDouble()
+            require(number.isFinite())
+            return LinearExpression(0.0, number)
+        }
+
+        private fun startsPrimary(c: Char): Boolean = c == '(' || c == 'x' || c == 'X' || c == '√' || c.isDigit() || c == '.'
+        private fun add(a: LinearExpression, b: LinearExpression, sign: Double) =
+            LinearExpression(a.coefficient + sign * b.coefficient, a.constant + sign * b.constant)
+        private fun scale(a: LinearExpression, factor: Double) = LinearExpression(a.coefficient * factor, a.constant * factor)
+        private fun multiply(a: LinearExpression, b: LinearExpression): LinearExpression {
+            require(a.coefficient == 0.0 || b.coefficient == 0.0)
+            return LinearExpression(a.coefficient * b.constant + b.coefficient * a.constant, a.constant * b.constant)
+        }
+        private fun root(a: LinearExpression): LinearExpression {
+            require(a.coefficient == 0.0 && a.constant >= 0.0)
+            return LinearExpression(0.0, kotlin.math.sqrt(a.constant))
+        }
+    }
+
     fun newStroke(
         colorArgb: Long,
         thickness: Float,
@@ -162,7 +366,7 @@ object WhiteboardModel {
                 // Preserve short handwriting movements; the old 0.25–0.4% canvas
                 // threshold discarded equation details before the curve fit ran.
                 val decimated = decimatePoints(rawPoints, minDist = if (smartInkRefinement) 0.00065f else 0.0004f)
-                smoothStrokeBezier(decimated, passes = 1, unrestricted = unrestricted)
+                if (smartInkRefinement) smoothStrokeBezier(decimated, passes = 2, unrestricted = unrestricted) else decimated
             }
         }
         val finalWidths = if (shape == "freehand" && !isEraser && pointWidths.isNotEmpty()) {
@@ -792,6 +996,16 @@ object WhiteboardModel {
                 val factor = 1.55f - t * (1.55f - 0.58f)
                 (safeBase * factor).coerceIn(safeBase * 0.52f, (safeBase * 1.6f).coerceAtMost(32f))
             }
+            PenStyle.CHISEL_CALLIGRAPHY -> {
+                val dt = deltaTimeMs.coerceAtLeast(1L).toFloat()
+                val speed = (screenDistancePx.coerceAtLeast(0f) / dt).coerceIn(0f, 5f)
+                val taper = 1.38f - ((speed - 0.25f) / 3.75f).coerceIn(0f, 1f) * 0.34f
+                (safeBase * taper).coerceIn(safeBase * 0.72f, (safeBase * 1.45f).coerceAtMost(32f))
+            }
+            PenStyle.PENCIL -> {
+                val velocityWidth = computeVelocityTaperedWidth(safeBase, screenDistancePx, deltaTimeMs)
+                (velocityWidth * 0.72f).coerceIn(safeBase * 0.42f, safeBase)
+            }
         }
     }
 
@@ -1108,6 +1322,64 @@ object WhiteboardModel {
         val first = points.first()
         val last = points.last()
         val startEndDist = hypot((last.x - first.x).toDouble(), (last.y - first.y).toDouble()).toFloat()
+
+        // Rectangle loops occupy most of their bounding box and have a small number
+        // of strong turns. Classify them before the ellipse radial-error test, which
+        // can otherwise accept rounded/noisy box corners as a circle.
+        if (startEndDist < diag * 0.30f) {
+            fun polygonArea(poly: List<NormalizedPoint>): Double {
+                if (poly.size < 3) return 0.0
+                var twiceArea = 0.0
+                for (i in poly.indices) {
+                    val a = poly[i]
+                    val b = poly[(i + 1) % poly.size]
+                    twiceArea += a.x.toDouble() * b.y - b.x.toDouble() * a.y
+                }
+                return kotlin.math.abs(twiceArea) * 0.5
+            }
+            val distinct = points.distinctBy { Pair((it.x * 10000).toInt(), (it.y * 10000).toInt()) }
+            val sorted = distinct.sortedWith(compareBy<NormalizedPoint> { it.x }.thenBy { it.y })
+            fun cross(o: NormalizedPoint, a: NormalizedPoint, b: NormalizedPoint): Double =
+                (a.x - o.x).toDouble() * (b.y - o.y) - (a.y - o.y).toDouble() * (b.x - o.x)
+            val lower = mutableListOf<NormalizedPoint>()
+            for (p in sorted) {
+                while (lower.size >= 2 && cross(lower[lower.lastIndex - 1], lower.last(), p) <= 0.0) lower.removeAt(lower.lastIndex)
+                lower.add(p)
+            }
+            val upper = mutableListOf<NormalizedPoint>()
+            for (p in sorted.asReversed()) {
+                while (upper.size >= 2 && cross(upper[upper.lastIndex - 1], upper.last(), p) <= 0.0) upper.removeAt(upper.lastIndex)
+                upper.add(p)
+            }
+            val hull = (lower.dropLast(1) + upper.dropLast(1))
+            val boxArea = (w * h).toDouble().coerceAtLeast(1e-9)
+            val fillRatio = polygonArea(points) / boxArea
+            val hullFillRatio = polygonArea(hull) / boxArea
+            val solidity = if (polygonArea(hull) > 0.0) polygonArea(points) / polygonArea(hull) else 0.0
+            val simplified = rdpSimplify(points + first, epsilon = (diag * 0.035f).coerceAtLeast(0.006f))
+                .let { if (it.size > 1 && hypot((it.last().x - it.first().x).toDouble(), (it.last().y - it.first().y).toDouble()) < diag * 0.3f) it.dropLast(1) else it }
+            var strongTurns = 0
+            if (simplified.size >= 3) {
+                for (i in simplified.indices) {
+                    val p0 = simplified[(i - 1 + simplified.size) % simplified.size]
+                    val p1 = simplified[i]
+                    val p2 = simplified[(i + 1) % simplified.size]
+                    val ax = p1.x - p0.x
+                    val ay = p1.y - p0.y
+                    val bx = p2.x - p1.x
+                    val by = p2.y - p1.y
+                    val lenA = hypot(ax.toDouble(), ay.toDouble())
+                    val lenB = hypot(bx.toDouble(), by.toDouble())
+                    if (lenA > 1e-5 && lenB > 1e-5) {
+                        val cosine = ((ax * bx + ay * by) / (lenA * lenB)).coerceIn(-1.0, 1.0)
+                        if (kotlin.math.acos(cosine) >= Math.toRadians(40.0)) strongTurns++
+                    }
+                }
+            }
+            if (fillRatio >= 0.86 && hullFillRatio >= 0.88 && solidity >= 0.92 && strongTurns in 3..8) {
+                return "rectangle" to listOf(NormalizedPoint(minX, minY), NormalizedPoint(maxX, maxY))
+            }
+        }
 
         // 1. Straight line (chord ratio + perpendicular deviation check + magnetic 0/45/90° snap)
         val ratio = startEndDist / pathLen

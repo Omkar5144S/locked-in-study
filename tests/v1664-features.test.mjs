@@ -90,7 +90,8 @@ test('v1.6.6.5 Lecture Capture Pill, Spider-Node Mind-Map, Formula Cloze & Flash
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
   assert.match(rooms, /Lecture Companion Quick-Capture Pill/);
   assert.match(rooms, /Spider-Node Mind-Map/);
-  assert.match(rooms, /Recall: ON/);
+  assert.match(rooms, /Active Recall \(Hide Blanks\)/);
+  assert.match(rooms, /Tap a hidden cloze to reveal its answer/);
   assert.match(rooms, /"Reveal"/);
   assert.match(rooms, /createFlashcardsFromNotebookElements/);
   assert.match(rooms, /InteractiveFunctionPlotterDialog/);
@@ -145,11 +146,11 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.8.1');
-  assert.equal(pkgLock.version, '1.6.8.1');
-  assert.match(gradle, /versionCode 211/);
-  assert.match(gradle, /versionName "1\.6\.8\.1"/);
-  assert.match(updater, /"1\.6\.8\.1"/);
+  assert.equal(pkg.version, '1.6.8.2');
+  assert.equal(pkgLock.version, '1.6.8.2');
+  assert.match(gradle, /versionCode 212/);
+  assert.match(gradle, /versionName "1\.6\.8\.2"/);
+  assert.match(updater, /"1\.6\.8\.2"/);
   assert.match(changelog, /^# Changelog\s/);
-  assert.match(changelog, /^## v1\.6\.8\.1/m);
+  assert.match(changelog, /^## v1\.6\.8\.2/m);
 });

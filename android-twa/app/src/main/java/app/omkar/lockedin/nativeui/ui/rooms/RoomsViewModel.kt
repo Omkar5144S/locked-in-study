@@ -1774,14 +1774,16 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             onRecognized = { recognized, convertedIds, bounds ->
                 val latestWb = _whiteboardState.value
                 val idSet = convertedIds.toSet()
+                val sourceInk = candidateStrokes.filter { it.id in idSet }
+                val textStyle = WhiteboardModel.deriveInkTextStyle(sourceInk, bounds, canvasHeightPx)
                 val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
                 val textStroke = WhiteboardModel.newStroke(
-                    colorArgb = latestWb.selectedColorArgb,
-                    thickness = latestWb.strokeThickness.coerceIn(2f, 16f),
+                    colorArgb = textStyle?.colorArgb ?: latestWb.selectedColorArgb,
+                    thickness = textStyle?.fontSizePx ?: latestWb.strokeThickness.coerceIn(16f, 72f),
                     points = listOf(
                         NormalizedPoint(
-                            bounds.left.coerceIn(0.04f, 0.85f),
-                            ((bounds.top + bounds.bottom) * 0.5f).coerceIn(0.08f, 0.92f)
+                            (textStyle?.leftX ?: bounds.left).coerceIn(0.04f, 0.92f),
+                            (textStyle?.baselineY ?: bounds.bottom).coerceIn(0.08f, 0.96f)
                         )
                     ),
                     authorUid = uid,

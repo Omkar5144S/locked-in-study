@@ -220,6 +220,7 @@ internal fun ImmersiveFloatingPenPill(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val showTabletOnlyTools = maxWidth >= 720.dp
         val containerWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val containerHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
         val marginPx = with(density) { 10.dp.toPx() }
@@ -549,7 +550,8 @@ internal fun ImmersiveFloatingPenPill(
 
                         // ••• Secondary Tools Popover (Zoom Box, Ruler, Paper Template, Grid Snap, Minimap)
                         Box {
-                            val anySecondaryActive = zoomWindowEnabled ||
+                            val showZoomBoxTool = showTabletOnlyTools
+                            val anySecondaryActive = (showZoomBoxTool && zoomWindowEnabled) ||
                                 rulerEnabled ||
                                 gridSnapEnabled ||
                                 showMinimap ||
@@ -585,7 +587,7 @@ internal fun ImmersiveFloatingPenPill(
                                     dismissOnClickOutside = true
                                 )
                             ) {
-                                DropdownMenuItem(
+                                if (showZoomBoxTool) DropdownMenuItem(
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Rounded.ZoomIn,
