@@ -2,6 +2,7 @@
 
 ## v1.6.9.1 — Nothing Broken (2026-12-10)
 
+- **Release build correction (`EconomyAndPetStore.kt`, `LockedInComponents.kt`)**: Qualified the pet celebration timeout constant and corrected Compose imports/types so the signed Android release compiles.
 - **Web app retired (`src/index.html`, `src/js/`, `tests/`)**: Removed the dead built web app (`app.js`, `main.js`, Firebase config, rooms, notes, pets, games, etc. — ~20 modules) plus their string-assertion tests. `src/index.html` is now the public landing page only; `src/js/landing.js` untouched. APK bundle shrank accordingly; `npm test` now runs behavioural landing-page tests.
 - **Auth: no identity loss on network blip (`PresenceAuth.java`)**: Only drop the refresh token when the server explicitly rejects it (`TOKEN_EXPIRED`, `INVALID_REFRESH_TOKEN`, `USER_DISABLED`, `invalid_grant`). On a network/timeout failure, keep the identity and return `null` to retry later — never mint a brand-new anonymous uid that orphans the user's rooms and history. `invalidateToken` now also clears `KEY_REFRESH_TOKEN` and `KEY_UID`.
 - **Auth: sign-out exists and works (`AccountMigrationManager.kt`, `ProfileSheet.kt`)**: `signOutToGuest` cleared the refresh token and uid; now wired to a "Sign out" row in `ProfileSheet`. `invalidateToken` fully clears the session.

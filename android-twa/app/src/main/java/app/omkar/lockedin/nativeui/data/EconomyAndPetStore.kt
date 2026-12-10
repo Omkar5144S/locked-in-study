@@ -120,7 +120,7 @@ data class EconomyState(
     val petMood: PetMood
         get() = if (
             petMoodRaw == PetMood.CELEBRATING &&
-            System.currentTimeMillis() - petCelebratingSinceMs > PET_CELEBRATE_RESET_MS
+            System.currentTimeMillis() - petCelebratingSinceMs > EconomyAndPetStore.PET_CELEBRATE_RESET_MS
         ) {
             PetMood.IDLE
         } else {
