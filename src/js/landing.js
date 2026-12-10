@@ -26,6 +26,31 @@ function renderTimeline(container) {
 
 document.querySelectorAll('#landing-timeline, #preview-timeline').forEach(renderTimeline);
 
+function setupMobileMenu() {
+  const menuBtn = document.getElementById('menuBtn');
+  const navLinks = document.getElementById('navLinks');
+  if (!menuBtn || !navLinks) return;
+
+  function setOpen(open) {
+    navLinks.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  }
+
+  menuBtn.addEventListener('click', () => setOpen(!navLinks.classList.contains('open')));
+  navLinks.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => setOpen(false));
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && navLinks.classList.contains('open')) {
+      setOpen(false);
+      menuBtn.focus({ preventScroll: true });
+    }
+  });
+}
+
+setupMobileMenu();
+
 const PREVIEW_AUTOPLAY_MS = 9000;
 
 function setupPreviewSwitcher() {
