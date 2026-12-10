@@ -7,11 +7,14 @@
     "dev": "vite",
     "build": "node ./node_modules/vite/bin/vite.js build",
     "preview": "vite preview",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
     "terser": "^5.36.0",
     "vite": "^6.0.0",
-    "vite-plugin-pwa": "^0.21.1"
+    "vite-plugin-pwa": "^0.21.1",
+    "wrangler": "^4.172.1",
+    "@cloudflare/vite-plugin": "^1.72.1"
   }
 }
