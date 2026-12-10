@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.6.9.1 — Nothing Broken (2026-12-10)
+
+- **Web app retired (`src/index.html`, `src/js/`, `tests/`)**: Removed the dead built web app (`app.js`, `main.js`, Firebase config, rooms, notes, pets, games, etc. — ~20 modules) plus their string-assertion tests. `src/index.html` is now the public landing page only; `src/js/landing.js` untouched. APK bundle shrank accordingly; `npm test` now runs behavioural landing-page tests.
+- **Auth: no identity loss on network blip (`PresenceAuth.java`)**: Only drop the refresh token when the server explicitly rejects it (`TOKEN_EXPIRED`, `INVALID_REFRESH_TOKEN`, `USER_DISABLED`, `invalid_grant`). On a network/timeout failure, keep the identity and return `null` to retry later — never mint a brand-new anonymous uid that orphans the user's rooms and history. `invalidateToken` now also clears `KEY_REFRESH_TOKEN` and `KEY_UID`.
+- **Auth: sign-out exists and works (`AccountMigrationManager.kt`, `ProfileSheet.kt`)**: `signOutToGuest` cleared the refresh token and uid; now wired to a "Sign out" row in `ProfileSheet`. `invalidateToken` fully clears the session.
+- **Auth: password reset (`AccountMigrationManager.kt`, `OnboardingAuthSheet.kt`)**: Added `accounts:sendOobCode` with `requestType=PASSWORD_RESET` plus a "Forgot password?" link.
+- **Auth: validate before creating (`AccountMigrationManager.kt`, `OnboardingAuthSheet.kt`)**: Email format validation + a confirm-password field (mismatch blocked). Removed the fake "saved account locally" path that pretended sign-in worked with no API key.
+- **Auth: no raw Firebase codes (`AccountMigrationManager.kt`)**: Every error now routes through `mapFirebaseAuthError`, extended with `WEAK_PASSWORD`, `INVALID_EMAIL`, `OPERATION_NOT_ALLOWED`, `EMAIL_EXISTS`.
+- **Auth: single deterministic Google route (`AccountMigrationManager.kt`, `OnboardingAuthSheet.kt`)**: Deleted the non-functional Credential Manager branch (missing `default_web_client_id`) and the shared `googleSignInPending` launcher; now two separate launchers (sign-in via `Identity.getAuthorizationClient`, Drive appDataFolder backup only). Removed the manual OAuth-token paste field and per-keystroke pref writes.
+- **Auth UI polish**: Spinner/busy state disables fields while working; `OnboardingAuthSheet` no longer dismisses the first-launch card as guest on scrim tap or X button (only explicit "Continue as Guest"); `signedInEmail`/`hasDriveToken` read fresh on every recomposition.
+- **Firestore rules (`firestore.rules`)**: Added `unlockedThemes`, `equippedTheme`, `unlockedPets`, `equippedPet` to `allowedFields` with validators (list max 30, each string ≤ 40) so profile syncs are no longer silently rejected.
+- **Rooms interim fix (`FirestoreQuotaGuard.kt`, `RoomsViewModel.kt`)**: Raised local budget caps to `READ_CAP=12_000` / `WRITE_CAP=4_000` so the guard doesn't fire mid-session; adaptive polling at 500 ms while negotiating then 3.5 s for presence; `RoomsUiState` annotated `@Immutable` so the notebook canvas doesn't recompose on every poll.
+- **UI bugs (`main.css`, `EconomyAndPetStore.kt`)**: Header actions no longer `display:none`; pet `CELEBRATING` mood times out to `IDLE` after 4 s (stored as `petMoodRaw` + timestamp); `--text-tertiary` lightened to `#7C8AA5` (AA contrast); added `--space-4-5: 20px`; min 44 dp touch targets applied via new button primitive.
+- **Design foundation (`Dimens.kt`, `LockedInComponents.kt`, `Type.kt`)**: New spacing/radius tokens; `LockedInCard`, `LockedInChip`, `LockedInButton` (min 44 dp), `LockedInSectionHeader` primitives; `LockedInChip` used in `RoomsScreen.kt`; all 15 M3 type slots defined with Plus Jakarta Sans brand font.
+- **Drive backup honesty (`AccountMigrationManager.kt`)**: `buildCompressedBackupBytes` now actually gzips (matches the `.json.gz` label).
+- **Version alignment**: Bumped web and Android release identity to `1.6.9.1` / `versionCode 215`.
+
 ## v1.6.9.0 — Fast & Found (2026-12-10)
 
 - **Android WebView/TWA Removal (`AndroidManifest.xml`, `build.gradle`, `AppPickerActivity.java`, `FocusBridgeActivity.java`, `FocusMonitorService.java`, `OnboardingActivity.java`, `FocusOverlayActivity.java`, `FocusTimerWidgetProvider.java`)**: Removed `MainActivity.java`, `LauncherActivity.java`, `DelegationService.java`, `androidbrowserhelper`, `androidx.webkit`, and bundled web assets; repointed all native entry points directly to `NativeMainActivity`.

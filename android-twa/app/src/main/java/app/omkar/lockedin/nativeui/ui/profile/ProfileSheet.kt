@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
@@ -136,12 +137,10 @@ fun ProfileSheet(
         mutableStateOf(economyState.petCustomName)
     }
     var showAccountBackupSheet by remember { mutableStateOf(false) }
-    val signedInEmail = remember(showAccountBackupSheet) {
-        AccountMigrationManager.getSignedInEmail(context)
-    }
-    val hasDriveToken = remember(showAccountBackupSheet) {
-        !AccountMigrationManager.getCachedDriveAccessToken(context).isNullOrBlank()
-    }
+    // Read afresh every recomposition so sign-in / sign-out are reflected immediately,
+    // instead of being pinned behind `remember(showAccountBackupSheet)`.
+    val signedInEmail = AccountMigrationManager.getSignedInEmail(context)
+    val hasDriveToken = !AccountMigrationManager.getCachedDriveAccessToken(context).isNullOrBlank()
 
     val previewInitials = initials.ifBlank { deriveInitials(displayName) }.take(2).uppercase()
 
@@ -493,6 +492,50 @@ fun ProfileSheet(
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = EmeraldFocus
+                    )
+                }
+            }
+
+            // Sign out — clears Firebase presence token, email, and Drive token, returning to guest mode
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+                    .clickable {
+                        AccountMigrationManager.signOutToGuest(context)
+                        Toast.makeText(context, "Signed out — guest mode active", Toast.LENGTH_SHORT).show()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(AmberDim.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ExitToApp,
+                        contentDescription = "Sign out",
+                        tint = AmberStreak,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Sign out",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Clears sign-in identity and Drive token; returns to offline guest mode.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
                     )
                 }
             }

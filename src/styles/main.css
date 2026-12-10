@@ -54,7 +54,7 @@
   /* Crisp Typography Hierarchy */
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
-  --text-tertiary: #64748B;
+  --text-tertiary: #7C8AA5;
   --border-color: rgba(255, 255, 255, 0.06);
 
   /* Apple Squircles & Fluid Curves */
@@ -85,6 +85,7 @@
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-4-5: 20px;
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
@@ -10987,7 +10988,6 @@ body { background-color:#090B10; }
 .app-header > .header-profile-anchor { grid-column:1; justify-self:start; }
 .app-header > .header-brand-anchor { grid-column:2; }
 .app-header > .header-settings-anchor { grid-column:3; justify-self:end; }
-.app-header > .logo-area, .app-header > .room-meta-chips, .app-header > .header-actions { display:none!important; }
 .header-profile-anchor,.header-settings-anchor {
   border:1px solid rgba(255,255,255,.08); background:#111520; color:#f4f5fb; height:42px;
   display:inline-flex; align-items:center; justify-content:center; cursor:pointer;

@@ -3,17 +3,13 @@ package app.omkar.lockedin.nativeui.data
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.util.Patterns
 import androidx.activity.result.IntentSenderRequest
 import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
@@ -78,50 +74,6 @@ object AccountMigrationManager {
             .remove(KEY_DRIVE_ACCESS_TOKEN)
             .putBoolean(KEY_IS_GUEST, true)
             .apply()
-    }
-
-    fun getWebClientId(context: Context): String {
-        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-        return if (resId != 0) context.getString(resId).trim() else ""
-    }
-
-    /**
-     * Attempts native Android Credential Manager Google Sign-In when `default_web_client_id`
-     * is configured in resources. Returns `Result.failure` with a clear reason if cancelled,
-     * unavailable, or unconfigured so caller can fall back or preserve guest mode.
-     */
-    suspend fun signInWithGoogleCredentialManager(activity: Activity): Result<String> {
-        val webClientId = getWebClientId(activity)
-        if (webClientId.isBlank()) {
-            return Result.failure(IllegalStateException("WEB_CLIENT_ID_NOT_CONFIGURED"))
-        }
-        return try {
-            val googleIdOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(webClientId)
-                .setAutoSelectEnabled(false)
-                .build()
-            val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleIdOption)
-                .build()
-            val credentialManager = CredentialManager.create(activity)
-            val result = credentialManager.getCredential(activity, request)
-            val credential = result.credential
-            if (credential is CustomCredential &&
-                credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-            ) {
-                val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
-                signInWithGoogleIdToken(activity, googleCred.idToken)
-            } else {
-                Result.failure(IllegalStateException("Unexpected credential type returned."))
-            }
-        } catch (_: GetCredentialCancellationException) {
-            Result.failure(IllegalStateException("Google Sign-In cancelled. Offline guest mode remains active."))
-        } catch (_: NoCredentialException) {
-            Result.failure(IllegalStateException("NO_CREDENTIAL_AVAILABLE"))
-        } catch (err: Exception) {
-            Result.failure(IllegalStateException("Google Sign-In unavailable (${err.javaClass.simpleName})."))
-        }
     }
 
     /**
@@ -270,7 +222,9 @@ object AccountMigrationManager {
                 "This Google account is already linked to another profile."
             code.contains("TOO_MANY_ATTEMPTS") -> "Too many sign-in attempts. Wait a moment and try again."
             code.contains("NETWORK") -> "Network unavailable. Offline guest mode remains active."
-            else -> "Google Sign-In failed ($code). Offline guest mode remains active."
+            code.contains("WEAK_PASSWORD") -> "Password is too weak. Use 6+ characters."
+            code.contains("INVALID_EMAIL") -> "Please enter a valid email address."
+            else -> "Sign-in failed ($code). Offline guest mode remains active."
         }
     }
 
@@ -286,13 +240,7 @@ object AccountMigrationManager {
         }
         val apiKey = PresenceAuth.getApiKey(context)
         if (apiKey.isBlank()) {
-            // Save local identity offline even before Firebase key is configured
-            context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
-                .putString(KEY_SIGNED_IN_EMAIL, cleanEmail)
-                .putBoolean(KEY_IS_GUEST, false)
-                .putBoolean(KEY_ONBOARDING_DISMISSED, true)
-                .apply()
-            return@withContext Result.success("Saved account locally ($cleanEmail).")
+            return@withContext Result.failure(IllegalStateException("Firebase Auth is not configured."))
         }
 
         val currentToken = PresenceAuth.getIdToken(context)
@@ -316,7 +264,7 @@ object AccountMigrationManager {
             ?: return@withContext Result.failure(IllegalStateException("Network error contacting Firebase Auth."))
         if (resp.has("error")) {
             val msg = resp.optJSONObject("error")?.optString("message") ?: "Auth failed"
-            return@withContext Result.failure(IllegalStateException(msg))
+            return@withContext Result.failure(IllegalStateException(mapFirebaseAuthError(msg)))
         }
         PresenceAuth.storeSession(context, resp)
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
@@ -327,6 +275,32 @@ object AccountMigrationManager {
         Result.success("Signed in as $cleanEmail")
     }
 
+    /**
+     * Sends a password-reset email via Firebase Identity Toolkit `accounts:sendOobCode`.
+     * Never reveals whether the email is registered (endpoint handles that server-side).
+     */
+    suspend fun sendPasswordReset(context: Context, email: String): Result<String> = withContext(Dispatchers.IO) {
+        val cleanEmail = email.trim()
+        if (cleanEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            return@withContext Result.failure(IllegalArgumentException("Enter a valid email address."))
+        }
+        val apiKey = PresenceAuth.getApiKey(context)
+        if (apiKey.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("Firebase Auth is not configured."))
+        }
+        val body = JSONObject().apply {
+            put("requestType", "PASSWORD_RESET")
+            put("email", cleanEmail)
+        }
+        val resp = postJson("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$apiKey", body.toString())
+            ?: return@withContext Result.failure(IllegalStateException("Network error contacting Firebase Auth."))
+        if (resp.has("error")) {
+            val msg = resp.optJSONObject("error")?.optString("message") ?: "Password reset failed"
+            return@withContext Result.failure(IllegalStateException(mapFirebaseAuthError(msg)))
+        }
+        Result.success("Password reset link sent to $cleanEmail")
+    }
+
     fun buildCompressedBackupBytes(context: Context): ByteArray {
         val bundle = JSONObject().apply {
             put("schema", "lockedin_drive_backup_v1")
@@ -334,7 +308,7 @@ object AccountMigrationManager {
             put("economy", JSONObject(EconomyAndPetStore.exportBackupJson(context)))
             put("notebooks", NotesStorage.exportAllDecksJson(context))
         }
-        return bundle.toString().toByteArray(Charsets.UTF_8)
+        return NotesStorage.gzipCompress(bundle.toString())
     }
 
     fun restoreFromCompressedBackupBytes(context: Context, gzBytes: ByteArray): Result<String> {

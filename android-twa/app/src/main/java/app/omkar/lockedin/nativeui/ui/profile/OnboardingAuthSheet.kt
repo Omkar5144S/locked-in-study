@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.profile
 
 import android.app.Activity
+import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -62,60 +63,63 @@ fun OnboardingAuthSheet(
     var isCreateAccount by remember { mutableStateOf(true) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var driveToken by remember { mutableStateOf(AccountMigrationManager.getCachedDriveAccessToken(context)) }
-    var showManualToken by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
-    var googleSignInPending by remember { mutableStateOf(false) }
 
+    // Google identity authorization (sign-in). One launcher, no shared flag.
+    val googleAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { activityResult ->
+        val act = context as? Activity
+        if (act != null && activityResult.resultCode == Activity.RESULT_OK) {
+            val authResult = runCatching {
+                com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(act)
+                    .getAuthorizationResultFromIntent(activityResult.data)
+            }
+            val token = authResult.getOrNull()?.accessToken
+            if (!token.isNullOrBlank()) {
+                scope.launch {
+                    AccountMigrationManager.signInWithGoogleAccessToken(context, token)
+                        .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
+                        .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
+                    isBusy = false
+                }
+            } else {
+                statusMsg = "Google Sign-In cancelled. Offline guest mode remains active."
+                isBusy = false
+            }
+        } else {
+            statusMsg = "Google Sign-In cancelled. Offline guest mode remains active."
+            isBusy = false
+        }
+    }
+
+    // Google Drive appDataFolder authorization (backup/restore only). Separate launcher.
     val driveAuthLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { activityResult ->
         val act = context as? Activity
         if (act != null && activityResult.resultCode == Activity.RESULT_OK) {
-            if (googleSignInPending) {
-                val authResult = runCatching {
-                    com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(act)
-                        .getAuthorizationResultFromIntent(activityResult.data)
-                }
-                val token = authResult.getOrNull()?.accessToken
-                if (!token.isNullOrBlank()) {
-                    scope.launch {
-                        AccountMigrationManager.signInWithGoogleAccessToken(context, token)
-                            .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
-                            .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
-                        googleSignInPending = false
-                        isBusy = false
-                    }
-                } else {
-                    statusMsg = "Google Sign-In cancelled. Offline guest mode remains active."
-                    googleSignInPending = false
-                    isBusy = false
-                }
-            } else {
-                val res = AccountMigrationManager.handleDriveAuthorizationResult(act, activityResult.data)
-                res.onSuccess { token ->
-                    driveToken = token
-                    statusMsg = "Google Drive appDataFolder authorized!"
-                    isBusy = false
-                }.onFailure { err ->
-                    statusMsg = err.localizedMessage ?: "Drive authorization failed"
-                    isBusy = false
-                }
+            val res = AccountMigrationManager.handleDriveAuthorizationResult(act, activityResult.data)
+            res.onSuccess { token ->
+                driveToken = token
+                statusMsg = "Google Drive appDataFolder authorized!"
+                isBusy = false
+            }.onFailure { err ->
+                statusMsg = err.localizedMessage ?: "Drive authorization failed"
+                isBusy = false
             }
         } else {
-            statusMsg = if (googleSignInPending) {
-                "Google Sign-In cancelled. Offline guest mode remains active."
-            } else {
-                "Google Drive authorization cancelled."
-            }
-            googleSignInPending = false
+            statusMsg = "Google Drive authorization cancelled."
             isBusy = false
         }
     }
 
     Dialog(onDismissRequest = {
-        AccountMigrationManager.dismissFirstLaunchCard(context, asGuest = true)
+        // Scrim / back tap only closes the sheet. It must NOT dismiss the first-launch
+        // card as guest — only an explicit "Continue as Guest" does that.
         onDismiss()
     }) {
         Column(
@@ -147,7 +151,7 @@ fun OnboardingAuthSheet(
                 }
                 IconButton(
                     onClick = {
-                        AccountMigrationManager.dismissFirstLaunchCard(context, asGuest = true)
+                        // X button only closes the sheet; it does not dismiss the card as guest.
                         onDismiss()
                     },
                     modifier = Modifier.size(28.dp)
@@ -168,40 +172,23 @@ fun OnboardingAuthSheet(
                         val act = context as? Activity ?: run { statusMsg = "Activity unavailable for Google Sign-In."; return@Button }
                         if (isBusy) return@Button
                         isBusy = true
-                        googleSignInPending = true
                         scope.launch {
-                            val cmResult = AccountMigrationManager.signInWithGoogleCredentialManager(act)
-                            val cmErr = cmResult.exceptionOrNull()?.message.orEmpty()
-                            if (cmResult.isSuccess) {
-                                val message = cmResult.getOrNull().orEmpty()
-                                statusMsg = message
-                                googleSignInPending = false
-                                isBusy = false
-                                onAuthSuccess(message)
-                                onDismiss()
-                            } else if (cmErr == "WEB_CLIENT_ID_NOT_CONFIGURED" || cmErr == "NO_CREDENTIAL_AVAILABLE") {
-                                val result = AccountMigrationManager.requestGoogleIdentityAuthorization(act) { request ->
-                                    runCatching { driveAuthLauncher.launch(request) }.onFailure {
-                                        googleSignInPending = false; isBusy = false
-                                        statusMsg = "Google Sign-In could not be opened. Offline guest mode remains active."
-                                    }
+                            val result = AccountMigrationManager.requestGoogleIdentityAuthorization(act) { request ->
+                                runCatching { googleAuthLauncher.launch(request) }.onFailure {
+                                    isBusy = false
+                                    statusMsg = "Google Sign-In could not be opened. Offline guest mode remains active."
                                 }
-                                result.onSuccess { token ->
-                                    if (token.isNotBlank()) {
-                                        AccountMigrationManager.signInWithGoogleAccessToken(context, token)
-                                            .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
-                                            .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
-                                        googleSignInPending = false
-                                        isBusy = false
-                                    }
-                                }.onFailure { error ->
-                                    statusMsg = error.localizedMessage ?: "Google Sign-In failed"
-                                    googleSignInPending = false; isBusy = false
+                            }
+                            result.onSuccess { token ->
+                                if (token.isNotBlank()) {
+                                    AccountMigrationManager.signInWithGoogleAccessToken(context, token)
+                                        .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
+                                        .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
+                                    isBusy = false
                                 }
-                            } else {
-                                statusMsg = cmErr.ifBlank { "Google Sign-In failed" }
-                                googleSignInPending = false
+                            }.onFailure { error ->
                                 isBusy = false
+                                statusMsg = error.localizedMessage ?: "Google Sign-In failed"
                             }
                         }
                     },
@@ -209,7 +196,7 @@ fun OnboardingAuthSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
-                ) { Text(if (isBusy && googleSignInPending) "Connecting Google…" else "Continue with Google", fontWeight = FontWeight.SemiBold) }
+                ) { Text(if (isBusy) "Connecting Google…" else "Continue with Google", fontWeight = FontWeight.SemiBold) }
 
                 Button(
                     onClick = { showEmailForm = true; isCreateAccount = false },
@@ -256,6 +243,30 @@ fun OnboardingAuthSheet(
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = { Text("Confirm password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                TextButton(
+                    onClick = {
+                        val act = context as? Activity ?: run { statusMsg = "Activity unavailable."; return@TextButton }
+                        if (isBusy) return@TextButton
+                        isBusy = true
+                        scope.launch {
+                            val res = AccountMigrationManager.sendPasswordReset(context, email)
+                            isBusy = false
+                            res.onSuccess { statusMsg = it }
+                            .onFailure { err -> statusMsg = err.localizedMessage ?: "Password reset failed" }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Forgot password?", color = IndigoPrimary)
+                }
                 OutlinedButton(
                     onClick = {
                         val act = context as? Activity
@@ -292,26 +303,6 @@ fun OnboardingAuthSheet(
                     )
                 }
 
-                TextButton(onClick = { showManualToken = !showManualToken }) {
-                    Text(
-                        text = if (showManualToken) "Hide manual OAuth token" else "Or paste OAuth token manually",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted
-                    )
-                }
-                if (showManualToken) {
-                    OutlinedTextField(
-                        value = driveToken,
-                        onValueChange = {
-                            driveToken = it
-                            AccountMigrationManager.cacheDriveAccessToken(context, it)
-                        },
-                        label = { Text("Optional Google Drive OAuth Token") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
                 if (!statusMsg.isNullOrBlank()) {
                     Text(statusMsg!!, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
                 }
@@ -319,11 +310,24 @@ fun OnboardingAuthSheet(
                 Button(
                     onClick = {
                         if (isBusy) return@Button
+                        val cleanEmail = email.trim()
+                        if (cleanEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+                            statusMsg = "Enter a valid email address."
+                            return@Button
+                        }
+                        if (password.length < 6) {
+                            statusMsg = "Password must be 6+ characters."
+                            return@Button
+                        }
+                        if (isCreateAccount && password != confirmPassword) {
+                            statusMsg = "Passwords do not match."
+                            return@Button
+                        }
                         isBusy = true
                         scope.launch {
                             val res = AccountMigrationManager.linkGuestOrSignIn(
                                 context = context,
-                                email = email,
+                                email = cleanEmail,
                                 password = password,
                                 createNew = isCreateAccount
                             )

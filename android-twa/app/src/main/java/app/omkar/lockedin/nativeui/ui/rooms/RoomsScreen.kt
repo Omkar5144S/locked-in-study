@@ -204,7 +204,9 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LockedInChip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -800,16 +802,11 @@ private fun PaperAndGridDialog(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     WhiteboardGridMode.entries.forEach { gm ->
                         val active = currentGridMode == gm
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) IndigoDim else SlateElevated)
-                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(8.dp))
-                                .clickable { onSelectGrid(gm) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(gm.label, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else TextPrimary)
-                        }
+                        LockedInChip(
+                            selected = active,
+                            onClick = { onSelectGrid(gm) },
+                            label = gm.label
+                        )
                     }
                 }
                 Text("Paper Background Color", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)

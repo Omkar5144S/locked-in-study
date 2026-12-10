@@ -26,6 +26,7 @@ public final class PresenceAuth {
     private static final String KEY_EXPIRES_AT = "expires_at_ms";
     private static final String KEY_GUEST_UID = "guest_uid";
     private static volatile String lastError = "";
+    private static volatile int lastHttpCode = 0;
 
     public static final class AuthSession {
         public final String idToken;
@@ -76,6 +77,8 @@ public final class PresenceAuth {
     public static synchronized void invalidateToken(Context ctx) {
         prefs(ctx).edit()
                 .remove(KEY_ID_TOKEN)
+                .remove(KEY_REFRESH_TOKEN)
+                .remove(KEY_UID)
                 .remove(KEY_EXPIRES_AT)
                 .apply();
     }
@@ -107,8 +110,16 @@ public final class PresenceAuth {
                     "grant_type=refresh_token&refresh_token=" + refresh
             );
             if (result == null) {
-                p.edit().remove(KEY_REFRESH_TOKEN).apply();
-                refresh = "";
+                // Only abandon the refresh token when the server explicitly rejects it as invalid
+                // (TOKEN_EXPIRED / INVALID_REFRESH_TOKEN / USER_DISABLED / invalid_grant). A network
+                // failure or timeout must NOT orphan the user's identity: keep the token and return
+                // null so the caller can retry later instead of minting a brand-new anonymous uid.
+                if (lastHttpCode != 0 && isTokenInvalidError(getLastError())) {
+                    p.edit().remove(KEY_REFRESH_TOKEN).apply();
+                    refresh = "";
+                } else {
+                    return null;
+                }
             }
         }
         if (result == null) {
@@ -163,6 +174,18 @@ public final class PresenceAuth {
         }
     }
 
+    /** True only when the server explicitly rejected the refresh token as invalid. */
+    private static boolean isTokenInvalidError(String err) {
+        if (err == null) return false;
+        String e = err.toLowerCase();
+        return e.contains("invalid_grant")
+            || e.contains("invalid_refresh_token")
+            || e.contains("token_expired")
+            || e.contains("user_disabled")
+            || e.contains("token_expired")
+            || e.contains("USER_DISABLED");
+    }
+
     private static JSONObject postJson(String urlString, String body) {
         return post(urlString, body, "application/json");
     }
@@ -187,6 +210,7 @@ public final class PresenceAuth {
             os.write(bytes);
             os.close();
             int code = conn.getResponseCode();
+            lastHttpCode = code;
             if (code < 200 || code >= 300) {
                 String errBody = readStream(conn.getErrorStream());
                 String detail = errBody;
@@ -201,8 +225,10 @@ public final class PresenceAuth {
                 return null;
             }
             lastError = "";
+            lastHttpCode = 0;
             return new JSONObject(readStream(conn.getInputStream()));
         } catch (Exception e) {
+            lastHttpCode = 0;
             lastError = "Auth " + e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : "");
             return null;
         } finally {

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Immutable
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -48,6 +49,7 @@ data class InkCrossFadeTransition(
     val startedAtMs: Long = System.currentTimeMillis()
 )
 
+@Immutable
 data class RoomsUiState(
     val rooms: List<StudyRoom> = emptyList(),
     val isLoadingDirectory: Boolean = false,
@@ -677,7 +679,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 } else if (allPeersConnected) {
                     3500L
                 } else {
-                    2000L
+                    500L // negotiating (offer/answer/ICE not yet complete): poll fast to cut join time
                 }
                 delay(delayMs)
             }

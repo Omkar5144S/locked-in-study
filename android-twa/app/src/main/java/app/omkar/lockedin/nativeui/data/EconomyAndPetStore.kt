@@ -96,7 +96,8 @@ data class EconomyState(
     val unlockedPets: Set<StudyPetId> = setOf(StudyPetId.EMBER_FOX),
     val activePet: StudyPetId = StudyPetId.EMBER_FOX,
     val petXp: Int = 0,
-    val petMood: PetMood = PetMood.IDLE,
+    val petMoodRaw: PetMood = PetMood.IDLE,
+    val petCelebratingSinceMs: Long = 0L,
     val lastFedMs: Long = 0L,
     val petCustomName: String = ""
 ) {
@@ -114,6 +115,17 @@ data class EconomyState(
 
     val hasMaxTierBadge: Boolean
         get() = petLevel >= PetEvolutionTier.CELESTIAL.minLevel
+
+    /** CELEBRATING mood times out to IDLE so a single award doesn't leave the pet "Hyped!" forever. */
+    val petMood: PetMood
+        get() = if (
+            petMoodRaw == PetMood.CELEBRATING &&
+            System.currentTimeMillis() - petCelebratingSinceMs > PET_CELEBRATE_RESET_MS
+        ) {
+            PetMood.IDLE
+        } else {
+            petMoodRaw
+        }
 }
 
 /**
@@ -189,7 +201,7 @@ object EconomyLogic {
         )
     }
 
-    fun applyFocusAward(state: EconomyState, award: FocusCoinAward): EconomyState =
+    fun applyFocusAward(state: EconomyState, award: FocusCoinAward, nowMs: Long = System.currentTimeMillis()): EconomyState =
         if (award.coins <= 0 && award.totalXp <= 0 && award.petXp <= 0) {
             state
         } else {
@@ -197,15 +209,17 @@ object EconomyLogic {
                 coins = state.coins + award.coins,
                 totalXp = state.totalXp + award.totalXp,
                 petXp = state.petXp + award.petXp,
-                petMood = PetMood.CELEBRATING
+                petMoodRaw = PetMood.CELEBRATING,
+                petCelebratingSinceMs = nowMs
             )
         }
 
-    fun applyCompletionBonus(state: EconomyState): EconomyState = state.copy(
+    fun applyCompletionBonus(state: EconomyState, nowMs: Long = System.currentTimeMillis()): EconomyState = state.copy(
         coins = state.coins + COMPLETION_BONUS_COINS,
         totalXp = state.totalXp + COMPLETION_BONUS_XP,
         petXp = state.petXp + COMPLETION_BONUS_PET_XP,
-        petMood = PetMood.CELEBRATING
+        petMoodRaw = PetMood.CELEBRATING,
+        petCelebratingSinceMs = nowMs
     )
 
     fun isPartialSessionEligible(minutes: Int): Boolean = minutes >= MIN_PARTIAL_SESSION_MINUTES
@@ -224,14 +238,15 @@ object EconomyLogic {
         )
     }
 
-    fun purchasePet(state: EconomyState, petId: StudyPetId): EconomyState? {
+    fun purchasePet(state: EconomyState, petId: StudyPetId, nowMs: Long = System.currentTimeMillis()): EconomyState? {
         if (petId in state.unlockedPets) {
-            return state.copy(activePet = petId, petMood = PetMood.CELEBRATING)
+            return state.copy(activePet = petId, petMoodRaw = PetMood.CELEBRATING, petCelebratingSinceMs = nowMs)
         }
         return spendCoins(state, petId.priceCoins)?.copy(
             unlockedPets = state.unlockedPets + petId,
             activePet = petId,
-            petMood = PetMood.CELEBRATING
+            petMoodRaw = PetMood.CELEBRATING,
+            petCelebratingSinceMs = nowMs
         )
     }
 
@@ -242,7 +257,8 @@ object EconomyLogic {
         spendCoins(state, priceCoins)?.copy(
             petXp = state.petXp + 25,
             totalXp = state.totalXp + 10,
-            petMood = PetMood.CELEBRATING,
+            petMoodRaw = PetMood.CELEBRATING,
+            petCelebratingSinceMs = nowMs,
             lastFedMs = nowMs
         )
 }
@@ -263,6 +279,9 @@ object EconomyAndPetStore {
 
     const val STREAK_FREEZE_PRICE = 100
     const val PET_TREAT_PRICE = 15
+
+    /** How long the pet stays CELEBRATING before returning to IDLE. */
+    const val PET_CELEBRATE_RESET_MS = 4_000L
 
     @Volatile
     private var appContext: Context? = null
@@ -338,7 +357,8 @@ object EconomyAndPetStore {
             unlockedPets = unlockedPets,
             activePet = activePet,
             petXp = p.getInt(KEY_PET_XP, 0).coerceAtLeast(0),
-            petMood = PetMood.IDLE,
+            petMoodRaw = PetMood.IDLE,
+            petCelebratingSinceMs = 0L,
             lastFedMs = p.getLong(KEY_LAST_FED_MS, 0L),
             petCustomName = p.getString(KEY_PET_CUSTOM_NAME, "") ?: ""
         )
@@ -393,7 +413,7 @@ object EconomyAndPetStore {
     }
 
     fun setPetMood(mood: PetMood) {
-        ledger.update { it.copy(petMood = mood) }
+        ledger.update { it.copy(petMoodRaw = mood, petCelebratingSinceMs = if (mood == PetMood.CELEBRATING) System.currentTimeMillis() else 0L) }
     }
 
     fun feedOrCheerPet(context: Context): Pair<Boolean, String> {
@@ -402,7 +422,7 @@ object EconomyAndPetStore {
             val fed = EconomyLogic.feedPet(cur, System.currentTimeMillis())
             if (fed == null) {
                 // Free cheer still boosts mood without spending coins
-                cur.copy(petMood = PetMood.CELEBRATING) to
+                cur.copy(petMoodRaw = PetMood.CELEBRATING, petCelebratingSinceMs = System.currentTimeMillis()) to
                     (true to "${cur.activePet.displayName} cheered you on! (Need $PET_TREAT_PRICE coins for a treat)")
             } else {
                 fed to (true to "Fed ${cur.activePet.displayName}! +25 Pet XP")

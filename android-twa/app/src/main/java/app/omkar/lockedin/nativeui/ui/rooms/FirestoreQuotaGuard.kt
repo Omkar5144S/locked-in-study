@@ -8,8 +8,8 @@ import java.time.format.DateTimeFormatter
 /** Local safety brake for Firestore REST traffic. Counters are device-local, not project-wide quotas. */
 class FirestoreQuotaGuard(context: Context) {
     companion object {
-        const val READ_CAP = 1_200
-        const val WRITE_CAP = 400
+        const val READ_CAP = 12_000
+        const val WRITE_CAP = 4_000
         const val SAVED_MESSAGE = "Daily cloud budget saved • P2P & Offline active"
         private const val PREFS = "lockedin_firestore_daily_budget"
         private const val KEY_DAY = "day_pt"

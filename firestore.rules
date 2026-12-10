@@ -274,7 +274,8 @@ service cloud.firestore {
         'dailyMinutes', 'dailyPoints', 'dailyDateKey',
         'weeklyMinutes', 'weeklyPoints', 'weeklyKey',
         'phoneDownMinutes', 'phoneDownPoints',
-        'unlockedBadges', 'createdAt', 'updatedAt', 'isAnonymous', 'uid'
+        'unlockedBadges', 'createdAt', 'updatedAt', 'isAnonymous', 'uid',
+        'unlockedThemes', 'equippedTheme', 'unlockedPets', 'equippedPet'
       ];
 
       return data.keys().hasOnly(allowedFields) &&
@@ -304,7 +305,11 @@ service cloud.firestore {
         (data.createdAt is timestamp || data.createdAt is number) &&
         (data.updatedAt is timestamp || data.updatedAt is number) &&
         (!('isAnonymous' in data) || data.isAnonymous is bool) &&
-        (!('uid' in data) || (data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128));
+        (!('uid' in data) || (data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128)) &&
+        (!('unlockedThemes' in data) || (data.unlockedThemes is list && data.unlockedThemes.size() <= 30 && data.unlockedThemes.all { t : t is string && t.size() <= 40 })) &&
+        (!('equippedTheme' in data) || (data.equippedTheme is string && data.equippedTheme.size() <= 40)) &&
+        (!('unlockedPets' in data) || (data.unlockedPets is list && data.unlockedPets.size() <= 30 && data.unlockedPets.all { p : p is string && p.size() <= 40 })) &&
+        (!('equippedPet' in data) || (data.equippedPet is string && data.equippedPet.size() <= 40)) &&
     }
 
     // Validator for users/{userId}/private/{docId} documents (PII & sensitive settings)
