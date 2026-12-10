@@ -121,7 +121,7 @@ test('notebook export/import preserves folders, decks and Android schema marker'
       title: 'Vectors',
       currentPageIndex: 0,
       updatedAtMs: 1,
-      coverAccentArgb: 4278213931,
+      coverAccentArgb: 4278214931,
       canvasFormat: 'a4_portrait',
       defaultGridMode: 'DOTS',
       paperBackgroundArgb: 0,

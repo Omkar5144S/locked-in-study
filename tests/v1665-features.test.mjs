@@ -117,7 +117,6 @@ test('v1.6.6.5 4 curated OLED/eye-comfort themes & adaptive window-width breakpo
   assert.match(navBar, /WindowWidthTier\.COMPACT_360/);
   assert.match(focusScreen, /WindowWidthTier\.STUDY_DECK_720/);
   assert.match(roomsScreen, /WindowWidthTier\.STUDY_DECK_720/);
-  assert.match(mainActivity, /WindowWidthTier\.STUDY_DECK_720/);
 });
 
 test('v1.6.6.5 PDF export parity for plot, cloze, mindmap_hub & mindmap_branch', () => {
@@ -134,20 +133,18 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
-  const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const html = read('src/index.html');
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.8.3');
-  assert.equal(pkgLock.version, '1.6.8.3');
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
-  assert.match(updater, /"1\.6\.8\.3"/);
-  assert.match(mainAct, /"1\.6\.8\.3"/);
-  assert.match(html, /v1\.6\.8\.3/);
-  assert.match(html, /APK #213/);
-  assert.match(appJs, /APP_VERSION = '1\.6\.8\.3'/);
+  assert.equal(pkg.version, '1.6.9.0');
+  assert.equal(pkgLock.version, '1.6.9.0');
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
+  assert.match(updater, /"1\.6\.9\.0"/);
+  assert.match(html, /v1\.6\.9\.0/);
+  assert.match(html, /APK #214/);
+  assert.match(appJs, /APP_VERSION = '1\.6\.9\.0'/);
   assert.match(changelog, /^# Changelog\s/);
-  assert.match(changelog, /^## v1\.6\.8\.3/m);
+  assert.match(changelog, /^## v1\.6\.9\.0/m);
 });

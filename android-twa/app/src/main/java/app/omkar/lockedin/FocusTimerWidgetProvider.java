@@ -20,7 +20,7 @@ public class FocusTimerWidgetProvider extends AppWidgetProvider {
         for (int id : ids) {
             RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.widget_focus_timer);
             view.setTextViewText(R.id.widget_focus_stats, minutes + "m studied today  •  " + streak + " day streak");
-            Intent launch = new Intent(context, LauncherActivity.class);
+            Intent launch = new Intent(context, app.omkar.lockedin.nativeui.NativeMainActivity.class);
             launch.putExtra("start_focus", true);
             view.setOnClickPendingIntent(R.id.widget_start_focus, PendingIntent.getActivity(context, 7101, launch,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

@@ -24,14 +24,11 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - name: Build & Bundle Local Web Assets into APK
+      - name: Run Web & Invariant Tests
         run: |
           npm ci
           npm test
           npm run build
-          rm -rf android-twa/app/src/main/assets/locked-in-study
-          mkdir -p android-twa/app/src/main/assets/locked-in-study
-          cp -r dist/* android-twa/app/src/main/assets/locked-in-study/
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -80,7 +77,7 @@ jobs:
             cat gradle.log
             exit 1
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk locked-in-debug.apk
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk locked-in-debug.apk
           ls -lh locked-in-debug.apk
 
       - name: Print signing fingerprint

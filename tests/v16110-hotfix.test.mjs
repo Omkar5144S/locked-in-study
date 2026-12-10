@@ -17,7 +17,6 @@ const appJs = read('src/js/app.js');
 const css = read('src/styles/main.css');
 const firebaseJs = read('src/js/firebase-config.js');
 const html = read('src/index.html');
-const mainActivity = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
 const buildGradle = read('android-twa/app/build.gradle');
 const changelog = read('CHANGELOG.md');
 const pkg = JSON.parse(read('package.json'));
@@ -193,15 +192,13 @@ test('v1.6.1.12 Create a Room gives immediate feedback and has a local fallback'
 
 test('v1.6.5.6 release alignment across web, Android and changelog', () => {
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.3';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 213;/);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.9\.0';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 214;/);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(mainActivity, /"1\.6\.8\.3"/);
-  assert.match(mainActivity, /\\"versionCode\\":213/);
-  assert.match(buildGradle, /versionCode 213/);
-  assert.match(buildGradle, /versionName "1\.6\.8\.3"/);
-  assert.match(changelog, /^## v1\.6\.8\.3/m);
+  assert.match(buildGradle, /versionCode 214/);
+  assert.match(buildGradle, /versionName "1\.6\.9\.0"/);
+  assert.match(changelog, /^## v1\.6\.9\.0/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

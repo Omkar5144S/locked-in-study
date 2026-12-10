@@ -7,22 +7,6 @@ import { classifyAppUsage, summarizeUsageBuckets, buildCalendarMonthGrid } from 
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('v1.6.0 Native Android bridge & UsageStatsManager invariants', () => {
-  const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
-  const bridge = read('src/js/native-focus-bridge.js');
-
-  const ifaceIdx = mainAct.indexOf('addJavascriptInterface(new LockedInNativeBridge(), "LockedInAndroid")');
-  const loadIdx = mainAct.indexOf('webView.loadUrl(');
-  assert.ok(ifaceIdx > 0 && loadIdx > ifaceIdx, 'LockedInAndroid must be registered before webView.loadUrl');
-
-  assert.match(mainAct, /window\.__LOCKEDIN_NATIVE_STATE__/);
-  assert.match(mainAct, /onPageStarted/);
-  assert.match(mainAct, /getApplicationLabel/);
-  assert.match(mainAct, /getDailyUsageStats/);
-  assert.match(bridge, /window\.LockedInAndroid/);
-  assert.match(bridge, /getDailyUsageStats/);
-});
-
 test('v1.6.0 Floating Lumi CSS decoupling and study room docking', () => {
   const css = read('src/styles/main.css');
   assert.doesNotMatch(css, /animation:\s*lumi-float-(?:bob|focus)/);

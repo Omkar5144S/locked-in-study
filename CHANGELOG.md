@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.6.9.0 — Fast & Found (2026-12-10)
+
+- **Android WebView/TWA Removal (`AndroidManifest.xml`, `build.gradle`, `AppPickerActivity.java`, `FocusBridgeActivity.java`, `FocusMonitorService.java`, `OnboardingActivity.java`, `FocusOverlayActivity.java`, `FocusTimerWidgetProvider.java`)**: Removed `MainActivity.java`, `LauncherActivity.java`, `DelegationService.java`, `androidbrowserhelper`, `androidx.webkit`, and bundled web assets; repointed all native entry points directly to `NativeMainActivity`.
+- **APK Size Reduction (`build.gradle`, `RoundedIcons.kt`, `AutoMirroredRoundedIcons.kt`)**: Enabled `arm64-v8a` / `armeabi-v7a` ABI splits and replaced `material-icons-extended` with `material-icons-core` + local icon vectors, reducing the `arm64-v8a` release APK from 73 MB to 21 MB.
+- **Static Update Manifest & SHA-256 Verification (`StreamingApkUpdater.java`, `android-release.yml`)**: Published `latest.json` on GitHub Releases (`releases/latest/download/latest.json`) to bypass rate-limited GitHub REST API checks on shared carrier IPs and added SHA-256 verification before APK install.
+- **Env-Driven Vite Base (`vite.config.js`)**: Added `BASE_PATH` support (`process.env.BASE_PATH || '/locked-in-study/'`) across Vite `base`, precache SW URLs, `registerSW.js`, and modulepreload injection.
+- **Offline-First Crash Visibility (`CrashLogger.java`, `Application.java`, `filepaths.xml`, `ProfileSheet.kt`)**: Added local uncaught-exception logging to `filesDir/crash/` (retaining last 20 logs, zero network upload), a 7-day "Last crash" indicator, and a "Share crash log" action in `ProfileSheet`.
+- **Version Alignment**: Bumped web and Android release identity to `1.6.9.0` / `versionCode 214`.
+
 ## v1.6.8.3 — UI, Auth, AI Tutor & Reliability Polish (2026-12-09)
 
 - **Google Sign-In & Auth Safety (`AccountMigrationManager.kt`, `OnboardingAuthSheet.kt`, `NativeMainActivity.kt`, `firebase-config.js`, `app.js`)**: Configured `PresenceAuth` at native startup, added Credential Manager Google ID-token sign-in with fallback, handled `CREDENTIAL_ALREADY_IN_USE` / `EMAIL_EXISTS` account linking retries, blocked broken embedded WebView OAuth popups, mapped Firebase error codes without logging tokens or emails, and gated verified status on actual `emailVerified`.

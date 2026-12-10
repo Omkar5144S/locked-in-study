@@ -109,18 +109,16 @@ test('v1.6.1.5 HTML, CSS & JS invariants for Timeline, Ghost Duel & Problem Spri
 test('v1.6.1.5 release alignment across web, Android and changelog', () => {
   const html = read('src/index.html');
   const js = read('src/js/app.js');
-  const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const gradle = read('android-twa/app/build.gradle');
   const pkg = JSON.parse(read('package.json'));
   const changelog = read('CHANGELOG.md');
 
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3/);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)/);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0/);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)/);
   assert.match(js, /const displayVer = `v\$\{APP_VERSION\}`/);
-  assert.match(native, /"1\.6\.8\.3"/);
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(changelog, /^## v1\.6\.8\.3/m);
+  assert.match(changelog, /^## v1\.6\.9\.0/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

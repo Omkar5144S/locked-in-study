@@ -103,12 +103,7 @@ public class FocusOverlayActivity extends Activity {
         primaryBg.setCornerRadius(dp(12));
         backBtn.setBackground(primaryBg);
         backBtn.setOnClickListener(v -> {
-            boolean useLegacy = getSharedPreferences("lockedin_native_prefs", MODE_PRIVATE)
-                    .getBoolean("use_legacy_webview", false);
-            Class<?> target = useLegacy
-                    ? MainActivity.class
-                    : app.omkar.lockedin.nativeui.NativeMainActivity.class;
-            Intent home = new Intent(this, target);
+            Intent home = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
             home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(home);
             finish();

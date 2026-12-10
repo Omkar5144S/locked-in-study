@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
+const rawBase = process.env.BASE_PATH || '/locked-in-study/';
+const BASE = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+
 /**
  * Generates a precache Service Worker (sw.js) and registerSW.js directly from Vite's
  * emitted dist/ assets (works cleanly on both Termux/Android and GitHub Actions Linux).
@@ -13,7 +16,7 @@ function precacheSwPlugin() {
     apply: 'build',
     closeBundle() {
       const distDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'dist');
-      const base = '/locked-in-study/';
+      const base = BASE;
       const urls = new Set([base, `${base}index.html`]);
 
       function walk(dir) {
@@ -123,7 +126,8 @@ self.addEventListener('fetch', (event) => {
       if (fs.existsSync(htmlPath)) {
         let html = fs.readFileSync(htmlPath, 'utf8');
         // Inject preload hint for main entry bundle
-        const m = html.match(/src="(\/locked-in-study\/assets\/index-[^"]+\.js)"/);
+        const escapedBase = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const m = html.match(new RegExp(`src="(${escapedBase}assets/index-[^"]+\\.js)"`));
         if (m && !html.includes(`href="${m[1]}"`)) {
           html = html.replace('</head>', `  <link rel="modulepreload" href="${m[1]}">\n</head>`);
         }
@@ -140,7 +144,7 @@ const pkgJson = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPa
 
 export default defineConfig({
   root: 'src',
-  base: '/locked-in-study/',
+  base: BASE,
   publicDir: '../public',
   define: {
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),

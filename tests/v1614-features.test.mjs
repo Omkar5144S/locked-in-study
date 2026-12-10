@@ -93,12 +93,9 @@ test('v1.6.1.4 live per-subject headcount pills & color-coded badges invariants'
 });
 
 test('v1.6.1.4 tactile haptic micro-feedback invariants across native & web', () => {
-  const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const app = read('src/js/app.js');
   const timer = read('src/js/timer.js');
 
-  assert.match(native, /@JavascriptInterface[\s\S]*?public void haptic\(\)/);
-  assert.match(native, /HapticFeedbackConstants\.KEYBOARD_TAP/);
   assert.match(app, /function triggerHapticFeedback/);
   assert.match(app, /navigator\.vibrate\(pattern\)/);
   assert.match(app, /window\.LockedInNative\.haptic\(\)/);
@@ -109,18 +106,16 @@ test('v1.6.1.4 tactile haptic micro-feedback invariants across native & web', ()
 test('v1.6.1.4 release alignment across web, Android and changelog', () => {
   const html = read('src/index.html');
   const js = read('src/js/app.js');
-  const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const gradle = read('android-twa/app/build.gradle');
   const pkg = JSON.parse(read('package.json'));
   const changelog = read('CHANGELOG.md');
 
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3/);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)/);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0/);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)/);
   assert.match(js, /const displayVer = `v\$\{APP_VERSION\}`/);
-  assert.match(native, /"1\.6\.8\.3"/);
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(changelog, /^## v1\.6\.8\.3/m);
+  assert.match(changelog, /^## v1\.6\.9\.0/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

@@ -11,7 +11,6 @@ const appJs = fs.readFileSync(path.join(root, 'src/js/app.js'), 'utf8');
 const petsJs = fs.readFileSync(path.join(root, 'src/js/pets.js'), 'utf8');
 const triggerJs = fs.readFileSync(path.join(root, 'src/js/trigger-engine.js'), 'utf8');
 const wellbeingJs = fs.readFileSync(path.join(root, 'src/js/calendar-wellbeing.js'), 'utf8');
-const mainActivity = fs.readFileSync(path.join(root, 'android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java'), 'utf8');
 const buildGradle = fs.readFileSync(path.join(root, 'android-twa/app/build.gradle'), 'utf8');
 const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -56,9 +55,6 @@ test('v1.6.1.8 25-seat Discord-style room capacity cap', () => {
 });
 
 test('v1.6.1.8 Fallback app-icon handling for invalid/unavailable package names', () => {
-  // MainActivity.java returns empty string for null/empty/missing packages
-  assert.match(mainActivity, /public String getAppIconBase64\(String packageName\)\s*\{[\s\S]*?if\s*\(packageName\s*==\s*null\s*\|\|\s*packageName\.trim\(\)\.isEmpty\(\)\)\s*return "";[\s\S]*?catch\s*\(Exception ignored\)\s*\{\s*return "";/);
-
   // calendar-wellbeing.js renders styled initials (.dw-app-initial) visible by default,
   // keeps .dw-app-icon hidden until onload, and clears src on onerror
   assert.match(wellbeingJs, /<span class="dw-app-avatar cat-\$\{item\.category\}"><span class="dw-app-initial">\$\{initial\}<\/span><img class="dw-app-icon hidden"/);
@@ -74,13 +70,11 @@ test('v1.6.1.8 Fallback app-icon handling for invalid/unavailable package names'
 });
 
 test('v1.6.1.8 release alignment across web, Android and changelog', () => {
-  assert.equal(pkg.version, '1.6.8.3');
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
+  assert.equal(pkg.version, '1.6.9.0');
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)</);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(mainActivity, /"1\.6\.8\.3"/);
-  assert.match(mainActivity, /\\"versionCode\\":213/);
-  assert.match(buildGradle, /versionCode 213/);
-  assert.match(buildGradle, /versionName "1\.6\.8\.3"/);
-  assert.match(changelog, /^## v1\.6\.8\.3/m);
+  assert.match(buildGradle, /versionCode 214/);
+  assert.match(buildGradle, /versionName "1\.6\.9\.0"/);
+  assert.match(changelog, /^## v1\.6\.9\.0/m);
 });

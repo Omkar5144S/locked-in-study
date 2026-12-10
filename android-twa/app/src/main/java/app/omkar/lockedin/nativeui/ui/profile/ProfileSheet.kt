@@ -1,6 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.profile
 
+import android.content.Intent
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Timer
@@ -539,6 +542,64 @@ fun ProfileSheet(
                         }
                     }
                 }
+            }
+
+            // Crash Log Visibility (offline-first, never auto-uploaded)
+            val lastCrashDate = remember { app.omkar.lockedin.CrashLogger.getLastCrashDateWithinDays(context, 7) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                    .clickable {
+                        val latest = app.omkar.lockedin.CrashLogger.getLatestCrashFile(context)
+                        if (latest == null) {
+                            Toast.makeText(context, "No crash logs recorded.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            try {
+                                val uri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    latest
+                                )
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "LOCKED-IN Study Crash Log")
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(share, "Share crash log"))
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Could not share crash log.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Share crash log",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (lastCrashDate != null) {
+                        Text(
+                            text = "Last crash: $lastCrashDate",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.BugReport,
+                    contentDescription = "Share crash log",
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
 
             // Action Buttons

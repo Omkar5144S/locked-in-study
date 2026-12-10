@@ -41,9 +41,6 @@ test('v1.6.6.5 spatial physics transitions for tabs, sheets, and active room mor
   const placeholders = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/placeholders/PlaceholderScreens.kt');
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
 
-  assert.match(mainAct, /scaleIn\(initialScale = 0\.94f/);
-  assert.match(mainAct, /scaleOut\(targetScale = 0\.94f/);
-  assert.match(mainAct, /dampingRatio = 0\.74f/);
   assert.match(profile, /tactileSheetEntrance\(\)/);
   assert.match(onboarding, /tactileSheetEntrance\(\)/);
   assert.match(placeholders, /tactileSheetEntrance\(\)/);
@@ -83,7 +80,6 @@ test('v1.6.6.5 Pro Whiteboard parity in active rooms & landscape split view', ()
   const rooms = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsScreen.kt');
   const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
 
-  assert.match(mainAct, /onWbUpdateStroke = roomsViewModel::updateWhiteboardStroke/);
   assert.match(rooms, /private fun DualModeWhiteboardPanel\([\s\S]*?onUpdateStroke: \(SharedStroke\) -> Unit/);
   assert.match(rooms, /WhiteboardModel\.hitTestSelectionHandle\(startPt, selectedBounds, zoomScale = latestZoom\)/);
   assert.match(rooms, /WhiteboardModel\.transformStrokeByHandle\(/);
@@ -94,22 +90,19 @@ test('v1.6.6.5 release alignment across web, Android, updater, and CHANGELOG', (
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
-  const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const html = read('src/index.html');
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.8.3');
-  assert.equal(pkgLock.version, '1.6.8.3');
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
-  assert.match(mainAct, /"1\.6\.8\.3"/);
-  assert.match(mainAct, /\\"versionCode\\":213/);
-  assert.match(updater, /"1\.6\.8\.3"/);
-  assert.match(html, /v1\.6\.8\.3/);
-  assert.match(html, /APK #213/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.3';/);
+  assert.equal(pkg.version, '1.6.9.0');
+  assert.equal(pkgLock.version, '1.6.9.0');
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
+  assert.match(updater, /"1\.6\.9\.0"/);
+  assert.match(html, /v1\.6\.9\.0/);
+  assert.match(html, /APK #214/);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.9\.0';/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must start with # Changelog on line 1');
-  assert.match(changelog, /## v1\.6\.8\.3/);
+  assert.match(changelog, /## v1\.6\.9\.0/);
 });

@@ -19,17 +19,10 @@ test('v1.6.1.3 mobile header and stable lobby layout invariants', () => {
 });
 
 test('v1.6.1.3 usage accounting uses event sessions, clamps and caches', () => {
-  const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const calc = read('android-twa/app/src/main/java/app/omkar/lockedin/UsageStatsCalculator.java');
   const wellbeing = read('src/js/calendar-wellbeing.js');
 
-  assert.match(native, /queryEvents\(queryStartMs, endMs\)/);
-  assert.match(native, /UsageEvents\.Event\.ACTIVITY_RESUMED/);
-  assert.match(native, /UsageEvents\.Event\.MOVE_TO_FOREGROUND/);
-  assert.match(native, /UsageEvents\.Event\.ACTIVITY_PAUSED/);
-  assert.match(native, /UsageEvents\.Event\.MOVE_TO_BACKGROUND/);
   assert.match(calc, /Math\.min\(twentyFourHours, Math\.max\(0L, endMs - todayStartMs\)\)/);
-  assert.match(native, /requestNow - cachedUsageAtMs < 45000L/);
   assert.match(wellbeing, /Date\.now\(\) - cachedUsageAt >= 45000/);
   assert.match(wellbeing, /!cachedUsageSnapshot\?\.granted/);
 });
@@ -37,13 +30,11 @@ test('v1.6.1.3 usage accounting uses event sessions, clamps and caches', () => {
 test('v1.6.1.3 web and Android release versions align', () => {
   const html = read('src/index.html');
   const js = read('src/js/app.js');
-  const native = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const gradle = read('android-twa/app/build.gradle');
   const pkg = JSON.parse(read('package.json'));
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3/);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0/);
   assert.match(js, /const displayVer = `v\$\{APP_VERSION\}`/);
-  assert.match(native, /"1\.6\.8\.3"/);
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
 });

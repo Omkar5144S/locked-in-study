@@ -157,10 +157,10 @@ public final class GitHubReleaseUpdater {
                 if (manual) showToastOnUi(activity, "Unable to reach GitHub Releases right now.");
             } finally {
                 if (conn != null) conn.disconnect();
-                MainActivity.deleteCachedApkFiles(activity.getCacheDir());
-                MainActivity.deleteCachedApkFiles(activity.getFilesDir());
+                deleteCachedApkFiles(activity.getCacheDir());
+                deleteCachedApkFiles(activity.getFilesDir());
                 File downloads = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                if (downloads != null) MainActivity.deleteCachedApkFiles(downloads);
+                if (downloads != null) deleteCachedApkFiles(downloads);
             }
         }).start();
     }
@@ -413,5 +413,18 @@ public final class GitHubReleaseUpdater {
                 Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private static void deleteCachedApkFiles(File directory) {
+        if (directory == null || !directory.exists()) return;
+        File[] files = directory.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (file.isDirectory()) deleteCachedApkFiles(file);
+            else if (file.getName().toLowerCase().endsWith(".apk")) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
+        }
     }
 }

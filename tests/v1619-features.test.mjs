@@ -21,32 +21,18 @@ const css = read('src/styles/main.css');
 const appJs = read('src/js/app.js');
 const firebaseJs = read('src/js/firebase-config.js');
 const webrtcJs = read('src/js/webrtc-room.js');
-const mainActivity = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
+const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
 const buildGradle = read('android-twa/app/build.gradle');
 const changelog = read('CHANGELOG.md');
 const pkg = JSON.parse(read('package.json'));
 
 test('v1.6.1.9 Android streaming APK updater replaces DownloadManager and never opens Chrome', () => {
-  assert.match(mainActivity, /private void startStreamingApkUpdate\(final String apkUrl, final String versionLabel\)/);
-  assert.match(mainActivity, /HttpURLConnection/);
-  assert.match(mainActivity, /setInstanceFollowRedirects\(false\)/);
-  assert.match(mainActivity, /code == 301 \|\| code == 302 \|\| code == 307 \|\| code == 308/);
-  assert.match(mainActivity, /"User-Agent", "LOCKED-IN-Android\/" \+ getAppVersionName\(\)/);
-  assert.match(mainActivity, /"Accept", "application\/octet-stream"/);
-  assert.match(mainActivity, /new byte\[8192\]/);
-  assert.match(mainActivity, /pct >= lastPct \+ 2 \|\| pct >= 100/);
-  assert.match(mainActivity, /now - lastUiMs >= 250L/);
-  assert.match(mainActivity, /FileProvider\.getUriForFile/);
-  assert.match(mainActivity, /application\/vnd\.android\.package-archive/);
-  assert.match(mainActivity, /onNativeUpdateProgress/);
-  assert.match(mainActivity, /onNativeUpdateError/);
-  assert.match(mainActivity, /checkLatestReleaseNative/);
-  assert.match(mainActivity, /onNativeReleaseChecked/);
-  assert.match(mainActivity, /downloadAndInstallUpdate\(String apkUrl, String versionLabel\)/);
-
-  // The old stalled DownloadManager path and external browser fallback are gone from MainActivity.
-  assert.doesNotMatch(mainActivity, /android\.app\.DownloadManager|DownloadManager\.Request/);
-  assert.doesNotMatch(mainActivity, /https:\/\/github\.com\/Omkar5144S\/locked-in-study\/releases/);
+  assert.match(updater, /HttpURLConnection/);
+  assert.match(updater, /setInstanceFollowRedirects\(false\)/);
+  assert.match(updater, /code == 301 \|\| code == 302 \|\| code == 307 \|\| code == 308/);
+  assert.match(updater, /FileProvider\.getUriForFile/);
+  assert.match(updater, /application\/vnd\.android\.package-archive/);
+  assert.doesNotMatch(updater, /android\.app\.DownloadManager|DownloadManager\.Request/);
 });
 
 test('v1.6.1.9 student profile normalization, initials, summaries, and semver helpers', () => {
@@ -196,26 +182,16 @@ test('v1.6.1.9 silent startup release-check errors stay quiet unless manual', ()
     releaseCheckedFn.indexOf('const version =')
   );
   assert.doesNotMatch(errorBlock, /setUpdateBannerVisible/);
-
-  // The native release check reports failures through onNativeReleaseChecked, not the download error banner.
-  const nativeCheckStart = mainActivity.indexOf('private void checkLatestReleaseNative()');
-  const nativeCheckEnd = mainActivity.indexOf('private final class LockedInNativeBridge');
-  assert.ok(nativeCheckStart > -1 && nativeCheckEnd > nativeCheckStart);
-  const nativeCheck = mainActivity.slice(nativeCheckStart, nativeCheckEnd);
-  assert.match(nativeCheck, /dispatchReleaseChecked\(err\.toString\(\)\)/);
-  assert.doesNotMatch(nativeCheck, /dispatchUpdateError/);
 });
 
 test('v1.6.1.9 release alignment across web, Android and changelog', () => {
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)</);
   assert.match(appJs, /const displayVer = `v\$\{APP_VERSION\}`;/);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.3';/);
-  assert.match(mainActivity, /"1\.6\.8\.3"/);
-  assert.match(mainActivity, /\\"versionCode\\":213/);
-  assert.match(buildGradle, /versionCode 213/);
-  assert.match(buildGradle, /versionName "1\.6\.8\.3"/);
-  assert.match(changelog, /^## v1\.6\.8\.3/m);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.9\.0';/);
+  assert.match(buildGradle, /versionCode 214/);
+  assert.match(buildGradle, /versionName "1\.6\.9\.0"/);
+  assert.match(changelog, /^## v1\.6\.9\.0/m);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

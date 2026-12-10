@@ -26,7 +26,6 @@ test('v1.6.5.6 5-tab bottom navigation invariants', () => {
 
   assert.match(navBar, /maxLines = 1/);
   assert.match(navBar, /softWrap = false/);
-  assert.match(mainAct, /LockedInDestination\.Ai/);
 });
 
 test('v1.6.5.6 Encrypted BYOK Vault & Settings card invariants', () => {
@@ -96,19 +95,17 @@ test('v1.6.5.6 version alignment across web, Android and CHANGELOG', () => {
   const gradle = read('android-twa/app/build.gradle');
   const html = read('src/index.html');
   const appJs = read('src/js/app.js');
-  const mainActivity = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const changelog = read('CHANGELOG.md');
 
   assert.equal(pkg.version, JSON.parse(read('package.json')).version);
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.3';/);
-  assert.match(appJs, /const APP_VERSION_CODE = 213;/);
-  assert.match(mainActivity, /\\"versionCode\\":213/);
-  assert.match(updater, /"1\.6\.8\.3"/);
-  assert.match(changelog, /## v1\.6\.8\.3/);
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.9\.0';/);
+  assert.match(appJs, /const APP_VERSION_CODE = 214;/);
+  assert.match(updater, /"1\.6\.9\.0"/);
+  assert.match(changelog, /## v1\.6\.9\.0/);
   assert.match(changelog, /### Post-Release Continuous Improvement/);
 });

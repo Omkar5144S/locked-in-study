@@ -8,7 +8,6 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('v1.6.7.4 zero-rate-limit GitHub updater fallback on HTTP 403/429', () => {
   const updaterJava = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
-  const mainJava = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const appJs = read('src/js/app.js');
 
   assert.match(updaterJava, /RELEASES_WEB_LATEST_URL\s*=\s*"https:\/\/github\.com\/Omkar5144S\/locked-in-study\/releases\/latest"/);
@@ -17,8 +16,6 @@ test('v1.6.7.4 zero-rate-limit GitHub updater fallback on HTTP 403/429', () => {
   assert.match(updaterJava, /parseRedirectLocationToReleaseInfo/);
   assert.match(updaterJava, /"locked-in-" \+ version \+ "\.apk"/);
 
-  assert.match(mainJava, /code == 403 \|\| code == 429/);
-  assert.match(mainJava, /StreamingApkUpdater\.resolveLatestReleaseViaWebRedirect/);
 
   assert.match(appJs, /GITHUB_RELEASES_WEB_URL\s*=\s*'https:\/\/github\.com\/Omkar5144S\/locked-in-study\/releases\/latest'/);
   assert.match(appJs, /function parseReleaseTagFromWebUrl/);
@@ -169,22 +166,20 @@ test('v1.6.7.4 full release version alignment across web, Android, updater & CHA
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
-  const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const html = read('src/index.html');
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.8.3');
-  assert.equal(pkgLock.version, '1.6.8.3');
-  assert.equal(pkgLock.packages[''].version, '1.6.8.3');
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
-  assert.match(updater, /"1\.6\.8\.3"/);
-  assert.match(mainAct, /"1\.6\.8\.3"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.3'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 213/);
+  assert.equal(pkg.version, '1.6.9.0');
+  assert.equal(pkgLock.version, '1.6.9.0');
+  assert.equal(pkgLock.packages[''].version, '1.6.9.0');
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
+  assert.match(updater, /"1\.6\.9\.0"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.9\.0'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 214/);
   assert.equal(changelog.split('\n')[0], '# Changelog');
-  assert.match(changelog, /^## v1\.6\.8\.3 —/m);
+  assert.match(changelog, /^## v1\.6\.9\.0 —/m);
 });

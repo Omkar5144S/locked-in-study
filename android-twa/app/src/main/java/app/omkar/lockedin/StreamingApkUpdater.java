@@ -11,12 +11,14 @@ import org.json.JSONObject;
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,9 +28,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Shared GitHub Releases checker and streaming 0% -> 100% FileProvider APK installer.
- * Used by both NativeMainActivity and the Legacy WebView MainActivity.
+ * Used by NativeMainActivity.
  */
 public final class StreamingApkUpdater {
+    public static final String R2_MANIFEST_URL =
+            "https://github.com/Omkar5144S/locked-in-study/releases/latest/download/latest.json";
     public static final String RELEASES_LATEST_URL =
             "https://api.github.com/repos/Omkar5144S/locked-in-study/releases/latest";
     public static final String RELEASES_LIST_URL =
@@ -46,13 +50,19 @@ public final class StreamingApkUpdater {
         public final String notes;
         public final String apkUrl;
         public final String installedVersion;
+        public final String sha256;
 
         public ReleaseInfo(String tagName, String version, String notes, String apkUrl, String installedVersion) {
+            this(tagName, version, notes, apkUrl, installedVersion, "");
+        }
+
+        public ReleaseInfo(String tagName, String version, String notes, String apkUrl, String installedVersion, String sha256) {
             this.tagName = tagName;
             this.version = version;
             this.notes = notes;
             this.apkUrl = apkUrl;
             this.installedVersion = installedVersion;
+            this.sha256 = sha256 != null ? sha256 : "";
         }
     }
 
@@ -68,15 +78,17 @@ public final class StreamingApkUpdater {
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean DOWNLOAD_IN_FLIGHT = new AtomicBoolean(false);
+    private static volatile String lastManifestApkUrl = "";
+    private static volatile String lastManifestSha256 = "";
 
     private StreamingApkUpdater() {}
 
     public static String getInstalledVersionName(Context context) {
         try {
             PackageInfo pi = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "1.6.8.3";
+            return pi.versionName != null ? pi.versionName : "1.6.9.0";
         } catch (Exception e) {
-            return "1.6.8.3";
+            return "1.6.9.0";
         }
     }
 
@@ -106,6 +118,21 @@ public final class StreamingApkUpdater {
     public static void checkLatestRelease(final Context context, final ReleaseCheckCallback callback) {
         final Context appCtx = context.getApplicationContext();
         EXECUTOR.execute(() -> {
+            String installedVersion = getInstalledVersionName(appCtx);
+            if (isConfiguredManifestUrl(R2_MANIFEST_URL)) {
+                try {
+                    ReleaseInfo manifestInfo = fetchLatestManifest(R2_MANIFEST_URL, installedVersion);
+                    if (manifestInfo != null && !manifestInfo.apkUrl.isEmpty()) {
+                        lastManifestApkUrl = manifestInfo.apkUrl;
+                        lastManifestSha256 = manifestInfo.sha256;
+                        callback.onResult(manifestInfo);
+                        return;
+                    }
+                } catch (Exception ignored) {
+                    // Fall back to GitHub Releases only if manifest fetch fails.
+                }
+            }
+
             HttpURLConnection conn = null;
             try {
                 URL url = new URL(RELEASES_LIST_URL);
@@ -198,7 +225,7 @@ public final class StreamingApkUpdater {
                 version,
                 "Latest GitHub Release (rate-limit-free mirror)",
                 apkUrl,
-                installedVersion != null ? installedVersion : "1.6.8.3"
+                installedVersion != null ? installedVersion : "1.6.9.0"
         );
     }
 
@@ -244,9 +271,59 @@ public final class StreamingApkUpdater {
         }
     }
 
+    public static boolean isConfiguredManifestUrl(String url) {
+        return url != null && url.startsWith("https://") && !url.contains("<r2-public-host>");
+    }
+
+    public static ReleaseInfo parseLatestManifestJson(String jsonBody, String installedVersion) throws Exception {
+        if (jsonBody == null || jsonBody.trim().isEmpty()) return null;
+        JSONObject obj = new JSONObject(jsonBody);
+        String version = obj.optString("version", "").trim().replaceFirst("^[vV]", "");
+        String url = obj.optString("url", "").trim();
+        String sha256 = obj.optString("sha256", "").trim().toLowerCase(Locale.US);
+        String notes = obj.optString("notes", "").trim();
+        if (notes.length() > 500) notes = notes.substring(0, 500).trim() + "…";
+        if (version.isEmpty() || url.isEmpty()) return null;
+        return new ReleaseInfo("v" + version, version, notes, url, installedVersion, sha256);
+    }
+
+    private static ReleaseInfo fetchLatestManifest(String manifestUrl, String installedVersion) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(manifestUrl);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
+            conn.setRequestProperty("User-Agent", "LOCKED-IN-Android");
+            conn.setRequestProperty("Accept", "application/json");
+            if (conn.getResponseCode() != 200) {
+                throw new IOException("Manifest HTTP " + conn.getResponseCode());
+            }
+            StringBuilder body = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line);
+            }
+            return parseLatestManifestJson(body.toString(), installedVersion);
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     public static void downloadAndInstall(
             final Context context,
             final String apkUrl,
+            final DownloadCallback callback
+    ) {
+        String expectedSha = (apkUrl != null && apkUrl.trim().equals(lastManifestApkUrl)) ? lastManifestSha256 : "";
+        downloadAndInstall(context, apkUrl, expectedSha, callback);
+    }
+
+    public static void downloadAndInstall(
+            final Context context,
+            final String apkUrl,
+            final String expectedSha256,
             final DownloadCallback callback
     ) {
         final String cleanUrl = apkUrl != null ? apkUrl.trim() : "";
@@ -338,6 +415,14 @@ public final class StreamingApkUpdater {
                 }
                 partFile = null;
 
+                if (expectedSha256 != null && !expectedSha256.trim().isEmpty()) {
+                    if (!verifyFileSha256(apkFile, expectedSha256.trim())) {
+                        //noinspection ResultOfMethodCallIgnored
+                        apkFile.delete();
+                        throw new IOException("APK checksum verification failed");
+                    }
+                }
+
                 callback.onProgress(100, "completed");
                 launchApkInstaller(appCtx, apkFile, callback);
             } catch (Exception e) {
@@ -364,5 +449,22 @@ public final class StreamingApkUpdater {
         } catch (Exception e) {
             callback.onError("Could not launch the APK installer: " + e.getMessage());
         }
+    }
+
+    private static boolean verifyFileSha256(File file, String expectedHex) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] buf = new byte[8192];
+        try (FileInputStream fis = new FileInputStream(file)) {
+            int n;
+            while ((n = fis.read(buf)) != -1) {
+                digest.update(buf, 0, n);
+            }
+        }
+        byte[] hash = digest.digest();
+        StringBuilder hex = new StringBuilder(hash.length * 2);
+        for (byte b : hash) {
+            hex.append(String.format(Locale.US, "%02x", b & 0xff));
+        }
+        return hex.toString().equalsIgnoreCase(expectedHex);
     }
 }

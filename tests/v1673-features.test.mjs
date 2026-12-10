@@ -103,7 +103,7 @@ test('v1.6.7.4 Floating Focus HUD Overlay: Tap Quick-Card vs Long-Press Center F
   assert.match(hud, /Strict ON/);
 });
 
-test('v1.6.7.4 Spring Micro-Interactions & Full Release Version Alignment (versionCode 213)', () => {
+test('v1.6.7.4 Spring Micro-Interactions & Full Release Version Alignment (versionCode 214)', () => {
   const nav = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/navigation/LockedInNavBar.kt');
   const home = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt');
   const pkg = JSON.parse(read('package.json'));
@@ -112,23 +112,21 @@ test('v1.6.7.4 Spring Micro-Interactions & Full Release Version Alignment (versi
   const html = read('src/index.html');
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
-  const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const updater = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
 
   assert.match(nav, /nav_tab_icon_scale_/);
   assert.match(home, /animateContentSize\(/);
 
-  assert.equal(pkg.version, '1.6.8.3');
-  assert.equal(pkgLock.version, '1.6.8.3');
-  assert.equal(pkgLock.packages[''].version, '1.6.8.3');
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.3'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 213/);
-  assert.match(mainAct, /"1\.6\.8\.3"/);
-  assert.match(updater, /"1\.6\.8\.3"/);
+  assert.equal(pkg.version, '1.6.9.0');
+  assert.equal(pkgLock.version, '1.6.9.0');
+  assert.equal(pkgLock.packages[''].version, '1.6.9.0');
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.9\.0'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 214/);
+  assert.match(updater, /"1\.6\.9\.0"/);
   assert.ok(changelog.startsWith('# Changelog'));
-  assert.match(changelog, /## v1\.6\.8\.3 — /);
+  assert.match(changelog, /## v1\.6\.9\.0 — /);
 });

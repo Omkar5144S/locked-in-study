@@ -133,7 +133,7 @@ public class FocusBridgeActivity extends Activity {
                 .appendQueryParameter("fg_battery", battery)
                 .build();
 
-        Intent back = new Intent(this, LauncherActivity.class);
+        Intent back = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
         back.setData(returnUri);
         back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(back);
@@ -168,7 +168,7 @@ public class FocusBridgeActivity extends Activity {
                 .appendQueryParameter("fg_allowlist_labels", labels.toString())
                 .build();
 
-        Intent back = new Intent(this, LauncherActivity.class);
+        Intent back = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
         back.setData(returnUri);
         back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(back);

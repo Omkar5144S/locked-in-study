@@ -27,14 +27,11 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - name: Build & Bundle Local Web Assets into APK
+      - name: Run Web & Invariant Tests
         run: |
           npm ci
           npm test
           npm run build
-          rm -rf android-twa/app/src/main/assets/locked-in-study
-          mkdir -p android-twa/app/src/main/assets/locked-in-study
-          cp -r dist/* android-twa/app/src/main/assets/locked-in-study/
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -85,14 +82,30 @@ jobs:
           fi
 
           VERSION_NAME=$(grep -E 'versionName "' app/build.gradle | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -E 'versionCode ' app/build.gradle | head -n 1 | awk '{print $2}')
           APK_NAME="locked-in-${VERSION_NAME}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "../${APK_NAME}"
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "../${APK_NAME}"
           cd ..
           sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
           # Stable, version-neutral links for the website/buttons:
           # /releases/latest/download/locked-in.apk and locked-in.apk.sha256
           cp "${APK_NAME}" locked-in.apk
           sha256sum locked-in.apk > locked-in.apk.sha256
+
+          APK_SHA256=$(awk '{print $1}' "${APK_NAME}.sha256")
+          APK_SIZE=$(stat -c%s "${APK_NAME}")
+          PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          cat > latest.json <<EOF
+          {
+            "version": "${VERSION_NAME}",
+            "versionCode": ${VERSION_CODE},
+            "url": "https://github.com/Omkar5144S/locked-in-study/releases/download/v${VERSION_NAME}/${APK_NAME}",
+            "sha256": "${APK_SHA256}",
+            "sizeBytes": ${APK_SIZE},
+            "notes": "Release v${VERSION_NAME}",
+            "publishedAt": "${PUBLISHED_AT}"
+          }
+          EOF
 
           echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
           echo "APK_NAME=${APK_NAME}" >> "$GITHUB_ENV"
@@ -148,9 +161,9 @@ jobs:
             exit 1
           fi
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
-            gh release upload "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" locked-in.apk locked-in.apk.sha256 --clobber
+            gh release upload "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" locked-in.apk locked-in.apk.sha256 latest.json --clobber
           else
-            gh release create "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" locked-in.apk locked-in.apk.sha256 \
+            gh release create "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" locked-in.apk locked-in.apk.sha256 latest.json \
               --title "LOCKED-IN Android ${TAG_NAME}" \
               --notes "Signed Android APK (${APK_NAME}) and SHA-256 checksum. Install steps: Download APK → Allow 'Install unknown apps' → Install → Grant Focus Guard permissions."
           fi

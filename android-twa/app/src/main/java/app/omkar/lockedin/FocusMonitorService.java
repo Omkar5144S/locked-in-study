@@ -243,7 +243,7 @@ public class FocusMonitorService extends Service {
     }
 
     private Notification buildNotification() {
-        Intent openApp = new Intent(this, LauncherActivity.class);
+        Intent openApp = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             flags |= PendingIntent.FLAG_IMMUTABLE;

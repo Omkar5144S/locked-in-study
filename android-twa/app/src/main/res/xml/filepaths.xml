@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path path="twa_splash/" name="twa_splash" />
+    <files-path path="crash/" name="crash_logs" />
     <external-cache-path path="." name="apk_updates" />
     <external-files-path path="Download/" name="downloads" />
     <cache-path path="." name="cache_updates" />

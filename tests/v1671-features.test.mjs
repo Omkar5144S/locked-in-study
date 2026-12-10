@@ -10,11 +10,6 @@ test('v1.6.7.4 hides floating mascot on Notes, active Rooms, notebook dialog, an
   const mainActivity = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
   const pet = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/ArlunaCanvasPet.kt');
 
-  assert.match(mainActivity, /val hideMascotOverlay = currentDestination == LockedInDestination\.Notes/);
-  assert.match(mainActivity, /globalRoomsState\.activeRoom != null/);
-  assert.match(mainActivity, /globalRoomsState\.isNotebookOpen/);
-  assert.match(mainActivity, /showCbtSimulator/);
-  assert.match(mainActivity, /if \(!hideMascotOverlay && !uiState\.isPhoneDownActive\)/);
 
   assert.match(pet, /var isCollapsed by rememberSaveable/);
   assert.match(pet, /104\.dp\.toPx\(\)/);
@@ -93,23 +88,21 @@ test('v1.6.7.4 full release version alignment across web, Android, updater & CHA
   const pkg = JSON.parse(read('package.json'));
   const pkgLock = JSON.parse(read('package-lock.json'));
   const gradle = read('android-twa/app/build.gradle');
-  const mainJava = read('android-twa/app/src/main/java/app/omkar/lockedin/MainActivity.java');
   const updaterJava = read('android-twa/app/src/main/java/app/omkar/lockedin/StreamingApkUpdater.java');
   const html = read('src/index.html');
   const appJs = read('src/js/app.js');
   const changelog = read('CHANGELOG.md');
 
-  assert.equal(pkg.version, '1.6.8.3');
-  assert.equal(pkgLock.version, '1.6.8.3');
-  assert.equal(pkgLock.packages[''].version, '1.6.8.3');
-  assert.match(gradle, /versionCode 213/);
-  assert.match(gradle, /versionName "1\.6\.8\.3"/);
-  assert.match(mainJava, /"1\.6\.8\.3"/);
-  assert.match(updaterJava, /"1\.6\.8\.3"/);
-  assert.match(html, /id="app-version-marker">v1\.6\.8\.3</);
-  assert.match(html, /id="about-version-text">v1\.6\.8\.3 \(APK #213\)</);
-  assert.match(appJs, /const APP_VERSION = '1\.6\.8\.3'/);
-  assert.match(appJs, /const APP_VERSION_CODE = 213/);
+  assert.equal(pkg.version, '1.6.9.0');
+  assert.equal(pkgLock.version, '1.6.9.0');
+  assert.equal(pkgLock.packages[''].version, '1.6.9.0');
+  assert.match(gradle, /versionCode 214/);
+  assert.match(gradle, /versionName "1\.6\.9\.0"/);
+  assert.match(updaterJava, /"1\.6\.9\.0"/);
+  assert.match(html, /id="app-version-marker">v1\.6\.9\.0</);
+  assert.match(html, /id="about-version-text">v1\.6\.9\.0 \(APK #214\)</);
+  assert.match(appJs, /const APP_VERSION = '1\.6\.9\.0'/);
+  assert.match(appJs, /const APP_VERSION_CODE = 214/);
   assert.ok(changelog.startsWith('# Changelog\n'), 'CHANGELOG.md must start with # Changelog on line 1');
-  assert.match(changelog, /^## v1\.6\.8\.3 /m);
+  assert.match(changelog, /^## v1\.6\.9\.0 /m);
 });

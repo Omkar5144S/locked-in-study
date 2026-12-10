@@ -238,7 +238,7 @@ public class AppPickerActivity extends Activity {
         FocusConfigStore.setAllowlistFromCsv(this, pkgs.toString());
         FocusMonitorService.refreshAllowlistInMemory(this);
 
-        Intent back = new Intent(this, LauncherActivity.class);
+        Intent back = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
         if (changed) {
             Uri returnUri = Uri.parse(PWA_BASE_URL).buildUpon()
                     .appendQueryParameter("fg_allowlist", pkgs.toString())

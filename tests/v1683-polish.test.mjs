@@ -8,7 +8,7 @@ import {
 
 const read = (p) => fs.readFileSync(p, 'utf8');
 
-test('v1.6.8.3 Google sign-in helpers detect WebView and map errors safely', () => {
+test('v1.6.9.0 Google sign-in helpers detect WebView and map errors safely', () => {
   assert.equal(isEmbeddedAndroidWebView('Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36', false), true);
   assert.equal(isEmbeddedAndroidWebView('Mozilla/5.0 (Linux; Android 15) Chrome/131.0', true), true);
   assert.equal(isEmbeddedAndroidWebView('Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0', false), false);
@@ -22,7 +22,7 @@ test('v1.6.8.3 Google sign-in helpers detect WebView and map errors safely', () 
   );
 });
 
-test('v1.6.8.3 Web auth, AI Tutor cancellation, and Community Doubts safety invariants', () => {
+test('v1.6.9.0 Web auth, AI Tutor cancellation, and Community Doubts safety invariants', () => {
   const fb = read('src/js/firebase-config.js');
   const appJs = read('src/js/app.js');
   const html = read('src/index.html');
@@ -42,7 +42,7 @@ test('v1.6.8.3 Web auth, AI Tutor cancellation, and Community Doubts safety inva
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
-test('v1.6.8.3 Android native polish, BackHandler stack, permissions rationale & AI actions', () => {
+test('v1.6.9.0 Android native polish, BackHandler stack, permissions rationale & AI actions', () => {
   const mainAct = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt');
   const mgr = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/data/AccountMigrationManager.kt');
   const aiVm = read('android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/ai/AiDoubtViewModel.kt');

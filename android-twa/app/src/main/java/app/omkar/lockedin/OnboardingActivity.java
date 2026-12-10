@@ -200,7 +200,7 @@ public class OnboardingActivity extends Activity {
                 .appendQueryParameter("fg_battery", hasBattery ? "1" : "0")
                 .build();
 
-        Intent twa = new Intent(this, LauncherActivity.class);
+        Intent twa = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
         twa.setData(returnUri);
         twa.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(twa);
