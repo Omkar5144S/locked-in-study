@@ -101,6 +101,8 @@ import app.omkar.lockedin.nativeui.ui.revision.RevisionScreen
 import app.omkar.lockedin.nativeui.ui.notebook.FullScreenNotebookDialog
 import app.omkar.lockedin.nativeui.ui.notebook.ProNotebookStudio
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsScreen
+import app.omkar.lockedin.nativeui.ui.notebook.NotebookUiState
+import app.omkar.lockedin.nativeui.ui.notebook.NotebookViewModel
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
 import app.omkar.lockedin.nativeui.ui.store.StudyStoreSheet
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
@@ -115,6 +117,7 @@ class NativeMainActivity : ComponentActivity() {
     private val focusViewModel: FocusViewModel by viewModels()
     private val usageViewModel: UsageViewModel by viewModels()
     private val roomsViewModel: RoomsViewModel by viewModels()
+    private val notebookViewModel: NotebookViewModel by viewModels()
     private val aiDoubtViewModel: AiDoubtViewModel by viewModels()
     private val calendarViewModel: CalendarViewModel by viewModels()
 
@@ -153,6 +156,8 @@ class NativeMainActivity : ComponentActivity() {
             val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
             LockedInTheme(activeTheme = economyState.activeTheme) {
                 val palette = LocalLockedInPalette.current
+                val notebookSource by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(notebookSource) { notebookViewModel.publish(NotebookUiState.from(notebookSource)) }
                 val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
@@ -564,10 +569,12 @@ class NativeMainActivity : ComponentActivity() {
                                 )
                                 }
                                 LockedInDestination.Notes -> {
-                                val notesRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                                val notesRoomState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                                val notesState by notebookViewModel.state.collectAsStateWithLifecycle()
                                 val notesWbState by roomsViewModel.whiteboardState.collectAsStateWithLifecycle()
                                 ProNotebookStudio(
-                                    uiState = notesRoomsState,
+                                    uiState = notesState,
+                                    laserPulses = notesRoomState.laserPulses,
                                     wbState = notesWbState,
                                     showCloseButton = false,
                                     isImmersiveFullscreen = isNotesImmersive,
@@ -783,8 +790,10 @@ class NativeMainActivity : ComponentActivity() {
 
                     if (globalRoomsState.isNotebookOpen) {
                         val globalWbState by roomsViewModel.whiteboardState.collectAsStateWithLifecycle()
+                        val notebookState by notebookViewModel.state.collectAsStateWithLifecycle()
                         FullScreenNotebookDialog(
-                            uiState = globalRoomsState,
+                            uiState = notebookState,
+                            laserPulses = globalRoomsState.laserPulses,
                             wbState = globalWbState,
                             onDismiss = roomsViewModel::closeNotebookMode,
                             onSelectFolder = roomsViewModel::selectNoteFolder,

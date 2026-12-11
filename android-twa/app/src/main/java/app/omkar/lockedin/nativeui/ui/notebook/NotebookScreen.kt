@@ -681,7 +681,7 @@ private fun DrawScope.drawZoomBoxGrid(
 
 @Composable
 internal fun FullScreenNotebookDialog(
-    uiState: RoomsUiState,
+    uiState: NotebookUiState,
     wbState: DualWhiteboardState,
     onDismiss: () -> Unit,
     onSelectFolder: (String) -> Unit,
@@ -709,7 +709,8 @@ internal fun FullScreenNotebookDialog(
     onRecognizeInk: (Float, Float) -> Unit,
     onCommitCustomItem: (shape: String, points: List<NormalizedPoint>, text: String, colorArgb: Long?) -> Unit = { _, _, _, _ -> },
     onCommitMindMap: (hubTitle: String, branches: List<String>) -> Unit = { _, _ -> },
-    onLaunchFlashcards: (RevisionDeck) -> Unit = {}
+    onLaunchFlashcards: (RevisionDeck) -> Unit = {},
+    laserPulses: List<LaserPointerPulse> = emptyList()
 ) {
     var dialogImmersiveFullscreen by rememberSaveable { mutableStateOf(false) }
     val vmOwner = LocalViewModelStoreOwner.current
@@ -778,7 +779,8 @@ internal fun FullScreenNotebookDialog(
                 dialogVm?.createCustomNotebook(folder, title, accent, fmt, grid, smart)
             },
             onUpdateNotebookPreferences = { dialogVm?.updateNotebookPreferences(it) },
-            onSetPinnedFormula = { dialogVm?.setPinnedFormula(it) }
+            onSetPinnedFormula = { dialogVm?.setPinnedFormula(it) },
+            laserPulses = laserPulses
         )
     }
 }
@@ -1299,7 +1301,7 @@ private data class EquationAnswerSuggestion(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun ProNotebookStudio(
-    uiState: RoomsUiState,
+    uiState: NotebookUiState,
     wbState: DualWhiteboardState,
     showCloseButton: Boolean = false,
     onDismiss: () -> Unit = {},
@@ -1347,6 +1349,7 @@ internal fun ProNotebookStudio(
     onCreateCustomNotebook: (String, String, Long, NotebookCanvasFormat, WhiteboardGridMode, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateNotebookPreferences: (NotebookUserPreferences) -> Unit = {},
     onSetPinnedFormula: (String?) -> Unit = {},
+    laserPulses: List<LaserPointerPulse> = emptyList(),
     isImmersiveFullscreen: Boolean = false,
     onToggleImmersiveFullscreen: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
@@ -3441,7 +3444,7 @@ internal fun ProNotebookStudio(
                             drawCircle(Color.White, radius = vfR * 0.65f, center = br)
                         }
 
-                        for (pulse in uiState.laserPulses) {
+                        for (pulse in laserPulses) {
                             drawCircle(Color(pulse.colorArgb).copy(alpha = 0.25f), 22f, Offset(pulse.x * w, pulse.y * h))
                             drawCircle(Color(pulse.colorArgb), 8f, Offset(pulse.x * w, pulse.y * h))
                         }
