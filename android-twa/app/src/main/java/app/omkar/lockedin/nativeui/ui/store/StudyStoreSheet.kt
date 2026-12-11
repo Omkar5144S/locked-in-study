@@ -68,7 +68,8 @@ import app.omkar.lockedin.nativeui.ui.theme.paletteForTheme
 @Composable
 fun StudyStoreSheet(
     economyState: EconomyState,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenWardrobe: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val palette = LocalLockedInPalette.current
@@ -170,6 +171,7 @@ fun StudyStoreSheet(
                             petId = economyState.activePet,
                             petMood = economyState.petMood,
                             petLevel = economyState.petLevel,
+                            equippedAccessories = economyState.equippedAccessories,
                             modifier = Modifier.size(44.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -412,6 +414,27 @@ fun StudyStoreSheet(
             }
 
             HorizontalDivider(color = palette.border)
+
+            // Wardrobe entry point: accessories live in their own sheet.
+            OutlinedButton(
+                onClick = onOpenWardrobe,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = palette.primaryBright,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Wardrobe • ${economyState.equippedAccessories.size} equipped",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextPrimary
+                )
+            }
 
             // Streak Freeze Booster
             Row(

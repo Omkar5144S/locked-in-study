@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.7.5 — Companion R5 completed: squash, idle life, ceremony, wardrobe, peer pets (2026-12-11)
+
+R5 shipped its data layer in `v1.7.3`/`v1.7.4` but most of the render and UI side was never wired. This release makes the personality real.
+
+- **Squash and stretch (`ArlunaCanvasPet.kt`)**: landings compress the pet (X up, Y down, scaled by impact velocity, clamped to 0.16–0.50), recover on a spring (stiffness 180, damping 16 ≈ ratio 0.6), and hard landings puff dust (`spawnDust`); both are pure functions (`CompanionAnimationPolicy.impactSquash` / `squashScale`) so they are unit tested.
+- **Idle variety actually runs**: `PetIdleLogic` is now wired into the frame loop (`update`/`visuals`), so blink, double-blink, ear flick, look-around, yawn, stretch-on-wake and weight shift play one at a time on a randomised schedule instead of the old fixed 3600 ms blink and `sin(breathPhase * 2)` ear twitch. Yawn curve fixed to open → hold → close (it used to end fully open).
+- **Weight shift, yawn and stretch reach the Canvas**: weight shift offsets the body, a yawn draws a mouth, and a wake stretch lifts the pet onto its toes. `blinkCycle` now means "eye closure 0..1" across all six species, and the store/profile preview converts its own sawtooth.
+- **Tap = affection, collapse has its own control**: tap still bounces/hearts/chirps but now uses `HapticFeedbackConstants.CONFIRM`; a dedicated 18 dp minus button collapses the pet to its pill, so tapping the pet never dismisses it.
+- **Chirp respects the phone**: `playPetChirp(context)` is skipped in silent/vibrate mode and when `SOUND_EFFECTS_ENABLED` is off. No audio assets added.
+- **Evolution ceremony wired end-to-end**: `EconomyAndPetStore.noteTierReached()` is called on level change, plays a one-shot particle burst, springs the tier crown/wisps in, fires a 3-pulse haptic pattern and toasts "Arluna reached …". Persisted, so it never repeats.
+- **Wardrobe**: new `PetWardrobeSheet` (hats, glasses, scarves, bows, neckwear) with a live preview, coin/level locking and the persisted equipped set; the six accessories (cat-eye glasses, beret, bow tie, scarf, petite crown, headphones) are now drawn procedurally in the Canvas pass at their own anchors. Entry point added to `StudyStoreSheet`; accessories also show in the store and profile previews.
+- **Peer pets are real**: participants publish `petId` + `petAccessories` (enum names only, no uploads) in `FirebaseRoomsRepository.writeParticipant` with a matching update mask, `parseParticipantDoc` decodes them via `RoomPetPresence`, and `ParticipantCard` renders the peer's actual companion (static, 24 dp) instead of a hardcoded coloured dot.
+- **Accessibility and footprint**: reduce-motion (`ANIMATOR_DURATION_SCALE == 0`, including NaN/negative) now stops every pet animation via `CompanionAnimationPolicy.isReduceMotion`; size adapts (66 dp small phones, 76 dp phones, 84 dp tablets, 96 dp large, 12% smaller in landscape).
+- **Version alignment**: web and Android release identity `1.7.5` / `versionCode 224` (the plan's `1.7.3`/219 were already taken by shipped releases).
+- **Tests**: new `CompanionR5LogicTest` covers motion gating, adaptive size, squash curves, idle machine scheduling and peer-pet encoding (101 Android unit tests green).
+
 ## v1.7.4 — Companion tap/idle fixes & Google Sign-In error surfacing (2026-12-11)
 
 - **Pet tap gesture**: single-tap on `ArlunaCanvasPet` now triggers `triggerAffection()` (bounce scale, floating heart particles, haptic feedback, and procedural chirp) instead of collapsing into the name pill; double-tap opens the pet customization/store sheet (`onDoubleTap`)

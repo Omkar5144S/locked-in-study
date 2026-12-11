@@ -248,8 +248,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
+import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.ui.home.StudyPetPreview
 import app.omkar.lockedin.nativeui.ui.math.FormulaParser
 import app.omkar.lockedin.nativeui.ui.math.FormulaRenderer
 import app.omkar.lockedin.nativeui.ui.math.InteractiveFunctionPlotterDialog
@@ -1495,20 +1497,13 @@ private fun ParticipantCard(
                     color = TextPrimary
                 )
             }
-            // Peer pet avatar (small circle colored by avatar index)
-            val petIndex = peer.petAvatarIndex % 5 + 1
-            val petColors = listOf(
-                Color(0xFF6366F1), // Indigo
-                Color(0xFF10B981), // Emerald
-                Color(0xF59E0B),   // Amber
-                Color(0xEC4899),   // Rose
-                Color(0x64748B)    // Slate
-            )
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(petColors[petIndex - 1]),
+            // Peer companion (R5): the real procedural pet they study with, static for performance.
+            StudyPetPreview(
+                petId = peer.petId,
+                petMood = if (peer.status.equals("FOCUSING", ignoreCase = true)) PetMood.STUDYING else PetMood.IDLE,
+                isStandby = true,
+                equippedAccessories = peer.petAccessories,
+                modifier = Modifier.size(24.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

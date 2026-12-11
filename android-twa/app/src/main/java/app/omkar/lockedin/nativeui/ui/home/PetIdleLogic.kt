@@ -113,5 +113,9 @@ internal object PetIdleLogic {
     }
     private fun sinWave(t: Float): Float = kotlin.math.sin(t * 2f * PI.toFloat())
     private fun cosWave(t: Float): Float = kotlin.math.cos(t * 2f * PI.toFloat())
-    private fun yawnCurve(t: Float): Float = (1f - cos(t * PI.toFloat())) * 0.5f // slow open, slow close
+    private fun yawnCurve(t: Float): Float = when {
+        t < 0.3f -> t / 0.3f            // open
+        t < 0.7f -> 1f                  // hold
+        else -> ((1f - t) / 0.3f).coerceIn(0f, 1f) // close
+    }
 }

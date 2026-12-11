@@ -46,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
@@ -87,6 +89,7 @@ import app.omkar.lockedin.nativeui.ui.cbt.CbtScreen
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.ui.home.PetWardrobeSheet
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.leaderboard.LeaderboardSheet
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
@@ -212,6 +215,8 @@ class NativeMainActivity : ComponentActivity() {
                 var showProfileSheet by remember { mutableStateOf(false) }
                 var showSoundscapesSheet by remember { mutableStateOf(false) }
                 var showStoreSheet by remember { mutableStateOf(false) }
+                var showWardrobeSheet by remember { mutableStateOf(false) }
+                var evolutionCeremonyTrigger by remember { mutableIntStateOf(0) }
                 var showLeaderboardSheet by remember { mutableStateOf(false) }
                 var showOnboardingAuth by remember {
                     mutableStateOf(AccountMigrationManager.shouldShowFirstLaunchCard(this@NativeMainActivity))
@@ -720,6 +725,33 @@ class NativeMainActivity : ComponentActivity() {
                     val companionDockEnd = with(companionDensity) { sideSystemInsetPx.toDp() }
 
                     // 120Hz Physics-Enabled Swept-Flame Arluna Mascot (hidden on workspace-intensive screens)
+                    // R5: a tier-up is a moment — one ceremony per tier, persisted so it never repeats.
+                    LaunchedEffect(economyState.petLevel) {
+                        val tier = EconomyAndPetStore.noteTierReached(this@NativeMainActivity) ?: return@LaunchedEffect
+                        evolutionCeremonyTrigger += 1
+                        repeat(3) { pulse ->
+                            this@NativeMainActivity.window?.decorView?.performHapticFeedback(
+                                if (pulse % 2 == 0) {
+                                    android.view.HapticFeedbackConstants.CONFIRM
+                                } else {
+                                    android.view.HapticFeedbackConstants.LONG_PRESS
+                                }
+                            )
+                            kotlinx.coroutines.delay(110)
+                        }
+                        Toast.makeText(
+                            this@NativeMainActivity,
+                            "Arluna reached ${tier.title.uppercase()}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    // CELEBRATING is a transient overlay: fall back to IDLE so "Hyped!" never sticks.
+                    LaunchedEffect(economyState.petMood) {
+                        if (economyState.petMood == PetMood.CELEBRATING) {
+                            kotlinx.coroutines.delay(EconomyAndPetStore.PET_CELEBRATE_RESET_MS)
+                            EconomyAndPetStore.setPetMood(PetMood.IDLE)
+                        }
+                    }
                     if (!hideMascotOverlay && !uiState.isPhoneDownActive) {
                         ArlunaCanvasPet(
                             isFocusing = uiState.isRunning,
@@ -728,6 +760,8 @@ class NativeMainActivity : ComponentActivity() {
                             petLevel = economyState.petLevel,
                             petDisplayName = economyState.effectivePetName,
                             isStandby = uiState.isPhoneDownActive,
+                            equippedAccessories = economyState.equippedAccessories,
+                            ceremonyTrigger = evolutionCeremonyTrigger,
                             modifier = Modifier.padding(
                                 end = companionDockEnd,
                                 bottom = companionDockBottom
@@ -750,7 +784,7 @@ class NativeMainActivity : ComponentActivity() {
                     }
 
                     val anySheetOrModalOpen = showOnboardingAuth || showSettings || showProfileSheet ||
-                        showSoundscapesSheet || showStoreSheet || showLeaderboardSheet ||
+                        showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
                         showCbtSimulator || activeRevisionDeck != null || globalRoomsState.isNotebookOpen ||
                         showAccessibilityRationale
 
@@ -764,6 +798,7 @@ class NativeMainActivity : ComponentActivity() {
                             showSettings -> showSettings = false
                             showProfileSheet -> showProfileSheet = false
                             showSoundscapesSheet -> showSoundscapesSheet = false
+                            showWardrobeSheet -> showWardrobeSheet = false
                             showStoreSheet -> showStoreSheet = false
                             showLeaderboardSheet -> showLeaderboardSheet = false
                             showCbtSimulator -> showCbtSimulator = false
@@ -775,7 +810,18 @@ class NativeMainActivity : ComponentActivity() {
                     if (showStoreSheet) {
                         StudyStoreSheet(
                             economyState = economyState,
-                            onDismiss = { showStoreSheet = false }
+                            onDismiss = { showStoreSheet = false },
+                            onOpenWardrobe = {
+                                showStoreSheet = false
+                                showWardrobeSheet = true
+                            }
+                        )
+                    }
+
+                    if (showWardrobeSheet) {
+                        PetWardrobeSheet(
+                            economyState = economyState,
+                            onDismiss = { showWardrobeSheet = false }
                         )
                     }
 

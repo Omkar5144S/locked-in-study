@@ -1,10 +1,14 @@
 package app.omkar.lockedin.nativeui.ui.home
 
 import android.content.Context
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.PowerManager
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -54,22 +58,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.omkar.lockedin.nativeui.data.PetAccessory
+import app.omkar.lockedin.nativeui.data.PetAccessoryCategory
 import app.omkar.lockedin.nativeui.data.PetEvolutionTier
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.StudyPetId
@@ -101,7 +110,41 @@ private data class HeartParticle(
     var size: Float
 )
 
-private suspend fun playPetChirp() = withContext(Dispatchers.Default) {
+/**
+ * Converts a 0..1 sawtooth cycle into a 0..1 eye-closure amount (the idle scheduler already
+ * produces closure directly, so this only bridges the preview's repeating animation).
+ */
+private fun sawtoothBlinkAmount(cycle: Float): Float =
+    if (cycle > 0.94f) {
+        sin(((cycle - 0.94f) / 0.06f) * PI.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+private data class DustParticle(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var alpha: Float,
+    var radius: Float
+)
+
+/**
+ * True only when a UI sound is welcome: the ringer is on and the user has not muted touch sounds.
+ * The chirp is procedural (no audio asset) and must never fire on a silent phone.
+ */
+private fun isPetSoundAllowed(context: Context): Boolean {
+    val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return false
+    val touchSoundsEnabled = runCatching {
+        Settings.System.getInt(context.contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 1)
+    }.getOrDefault(1) == 1
+    return touchSoundsEnabled
+}
+
+private suspend fun playPetChirp(context: Context) = withContext(Dispatchers.Default) {
+    if (!isPetSoundAllowed(context)) return@withContext
     runCatching {
         val sampleRate = 22050
         val durationMs = 110
@@ -143,15 +186,49 @@ private const val GRAVITY_PX_S2 = 1650f
 private const val RESTITUTION = 0.62f
 private const val AIR_DRAG = 0.992f
 
+/** Squash spring: stiffness 180 with damping 16 ≈ damping ratio 0.6 (one soft overshoot). */
+private const val SQUASH_STIFFNESS = 180f
+private const val SQUASH_DAMPING = 16f
+
 /** Pure animation gating helper used by both UI and unit tests. */
 internal object CompanionAnimationPolicy {
+    /** System "Remove animations" accessibility setting reports 0. */
+    fun isReduceMotion(animatorDurationScale: Float): Boolean =
+        !animatorDurationScale.isFinite() || animatorDurationScale <= 0f
+
     fun isAnimationActive(
         isResumed: Boolean,
         isInteractive: Boolean,
         isStandby: Boolean,
         isLocked: Boolean,
-        petMood: PetMood
-    ): Boolean = isResumed && isInteractive && !isStandby && !isLocked && petMood != PetMood.SLEEPING
+        petMood: PetMood,
+        reduceMotion: Boolean = false
+    ): Boolean = !reduceMotion && isResumed && isInteractive && !isStandby && !isLocked && petMood != PetMood.SLEEPING
+
+    /**
+     * Companion footprint. Phones keep the historic 76.dp; small phones shrink slightly so the orb
+     * never covers a focus control, tablets grow, and landscape shrinks so it clears the nav dock.
+     */
+    fun petSizeDp(screenWidthDp: Int, isLandscape: Boolean): Dp {
+        val base = when {
+            screenWidthDp < 360 -> 66
+            screenWidthDp >= 840 -> 96
+            screenWidthDp >= 600 -> 84
+            else -> 76
+        }
+        return (if (isLandscape) (base * 0.88f).roundToInt() else base).dp
+    }
+
+    /** Compression applied on landing: 0.16 at a soft touch, 0.50 at terminal velocity. */
+    fun impactSquash(intensity: Float): Float =
+        (0.16f + 0.34f * intensity.coerceIn(0f, 1f)).coerceIn(0.16f, 0.5f)
+
+    /** Horizontal/vertical scale for a squash value (positive = compressed, negative = stretched). */
+    fun squashScale(squash: Float): Pair<Float, Float> {
+        val clamped = squash.coerceIn(-0.35f, 0.5f)
+        return (1f + clamped * 0.55f).coerceIn(0.7f, 1.35f) to
+            (1f - clamped * 0.45f).coerceIn(0.7f, 1.35f)
+    }
 
     fun speciesAccentColor(petId: StudyPetId): Color = when (petId) {
         StudyPetId.EMBER_FOX -> Color(0xFFFF8A00)
@@ -173,6 +250,39 @@ internal object CompanionAnimationPolicy {
 }
 
 @Composable
+private fun rememberReducedMotionFlag(): Boolean {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var reduceMotion by remember {
+        mutableStateOf(
+            CompanionAnimationPolicy.isReduceMotion(
+                Settings.Global.getFloat(
+                    context.contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f
+                )
+            )
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reduceMotion = CompanionAnimationPolicy.isReduceMotion(
+                    Settings.Global.getFloat(
+                        context.contentResolver,
+                        Settings.Global.ANIMATOR_DURATION_SCALE,
+                        1f
+                    )
+                )
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return reduceMotion
+}
+
+@Composable
 private fun rememberCompanionAnimationActive(
     isStandby: Boolean,
     petMood: PetMood,
@@ -180,6 +290,7 @@ private fun rememberCompanionAnimationActive(
 ): Boolean {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val reduceMotion = rememberReducedMotionFlag()
     var isResumed by remember {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
@@ -213,7 +324,8 @@ private fun rememberCompanionAnimationActive(
         isInteractive = isInteractive,
         isStandby = isStandby,
         isLocked = isLocked,
-        petMood = petMood
+        petMood = petMood,
+        reduceMotion = reduceMotion
     )
 }
 
@@ -224,6 +336,7 @@ fun StudyPetPreview(
     petLevel: Int = 1,
     isStandby: Boolean = false,
     isLocked: Boolean = false,
+    equippedAccessories: Set<PetAccessory> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val shouldAnimate = rememberCompanionAnimationActive(
@@ -272,14 +385,15 @@ fun StudyPetPreview(
             flickerPhase = flicker,
             glowPulse = glow,
             breathPhase = breathPhase,
-            blinkCycle = blinkCycle,
+            blinkCycle = sawtoothBlinkAmount(blinkCycle),
             isFocusing = petMood == PetMood.STUDYING,
             isLocked = isLocked,
             petId = petId,
             petMood = petMood,
             petLevel = petLevel,
             velX = 0f,
-            velY = 0f
+            velY = 0f,
+            equippedAccessories = equippedAccessories
         )
     }
 }
@@ -293,11 +407,18 @@ fun ArlunaCanvasPet(
     petDisplayName: String = petId.displayName,
     isStandby: Boolean = false,
     isLocked: Boolean = false,
+    equippedAccessories: Set<PetAccessory> = emptySet(),
+    /** Increment to play the once-per-tier evolution ceremony (0 = none). */
+    ceremonyTrigger: Int = 0,
     modifier: Modifier = Modifier,
     onDoubleTap: () -> Unit = {}
 ) {
     val density = LocalDensity.current
-    val petSizeDp = 76.dp
+    val configuration = LocalConfiguration.current
+    val petSizeDp = CompanionAnimationPolicy.petSizeDp(
+        screenWidthDp = configuration.screenWidthDp,
+        isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    )
     val petSizePx = with(density) { petSizeDp.toPx() }
     val shouldAnimate = rememberCompanionAnimationActive(
         isStandby = isStandby,
@@ -309,7 +430,6 @@ fun ArlunaCanvasPet(
     val flickerPhase: Float
     val glowPulse: Float
     val breathPhase: Float
-    val blinkCycle: Float
     if (shouldAnimate) {
         val infiniteTransition = rememberInfiniteTransition(label = "arluna_flame")
         flickerPhase = infiniteTransition.animateFloat(
@@ -339,20 +459,10 @@ fun ArlunaCanvasPet(
             ),
             label = "breath"
         ).value
-        blinkCycle = infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 3600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "blink"
-        ).value
     } else {
         flickerPhase = 0f
         glowPulse = 1f
         breathPhase = 0f
-        blinkCycle = 0f
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -406,14 +516,30 @@ fun ArlunaCanvasPet(
         var isDragging by remember { mutableStateOf(false) }
         var lastMoveNanos by remember { mutableStateOf(0L) }
 
+        // Squash/stretch: >0 compressed (wide + short) on impact, negative stretch on recoil.
+        var squash by remember { mutableFloatStateOf(0f) }
+        var squashVelocity by remember { mutableFloatStateOf(0f) }
+
         val embers = remember { mutableStateListOf<EmberParticle>() }
         val hearts = remember { mutableStateListOf<HeartParticle>() }
+        val dust = remember { mutableStateListOf<DustParticle>() }
         val affectionScale = remember { Animatable(1f) }
+        val ceremonyProgress = remember { Animatable(1f) }
+        val tierReveal = remember { Animatable(1f) }
+        var idleState by remember { mutableStateOf(PetIdleLogic.State()) }
+        var idleVisuals by remember { mutableStateOf(PetIdleLogic.Visuals()) }
+        var idleSinceNanos by remember { mutableStateOf(0L) }
+        var wasSleeping by remember { mutableStateOf(false) }
+        var happyUntilMs by remember { mutableFloatStateOf(0f) }
+        var happyPulse by remember { mutableFloatStateOf(0f) }
         val coroutineScope = rememberCoroutineScope()
-        val haptic = LocalHapticFeedback.current
+        val view = LocalView.current
+        val context = LocalContext.current
 
         fun triggerAffection() {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            happyUntilMs = System.currentTimeMillis() + 1_400f
+            happyPulse = 1f
             coroutineScope.launch {
                 affectionScale.snapTo(1f)
                 affectionScale.animateTo(1.22f, animationSpec = tween(durationMillis = 100))
@@ -425,7 +551,7 @@ fun ArlunaCanvasPet(
                     )
                 )
             }
-            coroutineScope.launch { playPetChirp() }
+            coroutineScope.launch { playPetChirp(context) }
             repeat(5) { idx ->
                 hearts.add(
                     HeartParticle(
@@ -435,6 +561,42 @@ fun ArlunaCanvasPet(
                         vy = -85f - Random.nextFloat() * 55f,
                         alpha = 1f,
                         size = 8f + Random.nextFloat() * 4f
+                    )
+                )
+            }
+        }
+
+        fun spawnDust(intensity: Float) {
+            val count = (4 + (intensity * 8f).toInt()).coerceAtMost(10)
+            val footY = posY + petSizePx * 0.96f
+            repeat(count) { idx ->
+                val dir = if (idx % 2 == 0) 1f else -1f
+                dust.add(
+                    DustParticle(
+                        x = posX + petSizePx * 0.5f + (Random.nextFloat() - 0.5f) * petSizePx * 0.5f,
+                        y = footY,
+                        vx = dir * (35f + Random.nextFloat() * 70f) * intensity,
+                        vy = -12f - Random.nextFloat() * 30f,
+                        alpha = 0.55f * intensity.coerceIn(0.4f, 1f),
+                        radius = (1.6f + Random.nextFloat() * 2.4f) * (0.8f + intensity * 0.5f)
+                    )
+                )
+            }
+        }
+
+        LaunchedEffect(ceremonyTrigger) {
+            if (ceremonyTrigger <= 0) return@LaunchedEffect
+            ceremonyProgress.snapTo(0f)
+            tierReveal.snapTo(0.45f)
+            coroutineScope.launch {
+                ceremonyProgress.animateTo(1f, animationSpec = tween(durationMillis = 900))
+            }
+            launch {
+                tierReveal.animateTo(
+                    1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessLow
                     )
                 )
             }
@@ -450,12 +612,18 @@ fun ArlunaCanvasPet(
         LaunchedEffect(shouldAnimate) {
             if (!shouldAnimate) {
                 embers.clear()
+                dust.clear()
+                idleVisuals = PetIdleLogic.Visuals()
+                squash = 0f
+                squashVelocity = 0f
                 return@LaunchedEffect
             }
             var prevNanos = withFrameNanos { it }
             var emberAccumulator = 0f
+            var lastImpactMs = 0L
             while (true) {
                 val nowNanos = withFrameNanos { it }
+                val nowMs = nowNanos / 1_000_000L
                 val dt = ((nowNanos - prevNanos) / 1_000_000_000f).coerceIn(0.0005f, 0.033f)
                 prevNanos = nowNanos
 
@@ -488,6 +656,17 @@ fun ArlunaCanvasPet(
                         if (abs(finalVx) < 8f) finalVx = 0f
                     }
 
+                    // Landing impact → squash energy + dust puff (rate-limited to one puff per 120 ms)
+                    val landed = nextY >= maxY && abs(nextVy) > 220f
+                    if (landed) {
+                        val intensity = (abs(nextVy) / MAX_VELOCITY).coerceIn(0f, 1f)
+                        squash = (squash + CompanionAnimationPolicy.impactSquash(intensity)).coerceIn(-0.35f, 0.5f)
+                        if (nowMs - lastImpactMs > 120L) {
+                            lastImpactMs = nowMs
+                            if (intensity > 0.18f) spawnDust(intensity)
+                        }
+                    }
+
                     if (nextX.isFinite() && nextY.isFinite() &&
                         finalVx.isFinite() && finalVy.isFinite()
                     ) {
@@ -500,6 +679,31 @@ fun ArlunaCanvasPet(
                         velY = 0f
                     }
                 }
+
+                // Spring back to rest: stiffness 180, damping ratio ~0.6 (a soft bounce, never broken)
+                val squashAccel = -SQUASH_STIFFNESS * squash - SQUASH_DAMPING * squashVelocity
+                squashVelocity = (squashVelocity + squashAccel * dt).coerceIn(-8f, 8f)
+                squash = (squash + squashVelocity * dt).coerceIn(-0.35f, 0.5f)
+                if (abs(squash) < 0.0008f && abs(squashVelocity) < 0.004f) {
+                    squash = 0f
+                    squashVelocity = 0f
+                }
+
+                // Idle state machine: one action at a time, randomised schedule
+                val sleeping = petMood == PetMood.SLEEPING
+                if (idleSinceNanos == 0L) idleSinceNanos = nowNanos
+                val idleSeconds = ((nowNanos - idleSinceNanos) / 1_000_000_000L).coerceAtLeast(0L)
+                val nextIdle = PetIdleLogic.update(
+                    nowMs = nowMs,
+                    state = idleState,
+                    idleSeconds = idleSeconds,
+                    wasSleeping = wasSleeping
+                )
+                if (nextIdle != idleState) idleState = nextIdle
+                val nextVisuals = if (sleeping) PetIdleLogic.Visuals() else PetIdleLogic.visuals(idleState, nowMs)
+                if (nextVisuals != idleVisuals) idleVisuals = nextVisuals
+                wasSleeping = sleeping
+                happyPulse = ((happyUntilMs - System.currentTimeMillis()) / 1_400f).coerceIn(0f, 1f)
 
                 // Spawn glowing species trail particles
                 emberAccumulator += dt
@@ -527,6 +731,20 @@ fun ArlunaCanvasPet(
                     p.radius *= (1f - dt * 0.45f)
                     if (p.alpha <= 0.03f || !p.x.isFinite() || !p.y.isFinite()) {
                         iterator.remove()
+                    }
+                }
+
+                val dustIterator = dust.listIterator()
+                while (dustIterator.hasNext()) {
+                    val d = dustIterator.next()
+                    d.x += d.vx * dt
+                    d.y += d.vy * dt
+                    d.vy += 60f * dt
+                    d.vx *= (1f - dt * 2.4f)
+                    d.alpha -= dt * 1.6f
+                    d.radius += dt * 5.5f
+                    if (d.alpha <= 0.03f || !d.x.isFinite() || !d.y.isFinite()) {
+                        dustIterator.remove()
                     }
                 }
 
@@ -581,19 +799,52 @@ fun ArlunaCanvasPet(
                     drawPath(tri, color = heartColor)
                 }
             }
+            dust.forEach { d ->
+                if (d.x.isFinite() && d.y.isFinite() && d.alpha > 0f) {
+                    drawCircle(
+                        color = Color(0xFFE2E8F0).copy(alpha = d.alpha.coerceIn(0f, 1f)),
+                        radius = d.radius.coerceAtLeast(0.5f),
+                        center = Offset(d.x, d.y)
+                    )
+                }
+            }
         }
 
         // Companion 3D Canvas Sprite
         val safeOffsetX = if (posX.isFinite()) posX.roundToInt() else 0
         val safeOffsetY = if (posY.isFinite()) posY.roundToInt() else 0
+        val (squashScaleX, squashScaleY) = CompanionAnimationPolicy.squashScale(squash)
+        val happy = System.currentTimeMillis() < happyUntilMs
+
+        // Dedicated collapse control: tap = affection, double-tap = store, so the pill needs its
+        // own affordance instead of stealing the pet's tap.
+        val controlSize = 18.dp
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        (safeOffsetX + petSizePx - with(density) { controlSize.toPx() }).roundToInt(),
+                        (safeOffsetY - with(density) { 6.dp.toPx() }).roundToInt()
+                    )
+                }
+                .size(controlSize)
+                .clip(CircleShape)
+                .background(Color(0xE6151926))
+                .border(1.dp, accentColor.copy(alpha = 0.65f), CircleShape)
+                .clickable { isCollapsed = true },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = "–", color = Color(0xFFF8FAFC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
 
         Canvas(
             modifier = Modifier
                 .offset { IntOffset(safeOffsetX, safeOffsetY) }
                 .size(petSizeDp)
                 .graphicsLayer {
-                    scaleX = affectionScale.value
-                    scaleY = affectionScale.value
+                    scaleX = affectionScale.value * squashScaleX
+                    scaleY = affectionScale.value * squashScaleY
+                    transformOrigin = TransformOrigin(0.5f, 0.92f)
                 }
                 .pointerInput(onDoubleTap) {
                     detectTapGestures(
@@ -645,14 +896,18 @@ fun ArlunaCanvasPet(
                 flickerPhase = flickerPhase,
                 glowPulse = glowPulse,
                 breathPhase = breathPhase,
-                blinkCycle = blinkCycle,
+                blinkCycle = idleVisuals.blinkProgress,
                 isFocusing = isFocusing || petMood == PetMood.STUDYING,
                 isLocked = isLocked,
                 petId = petId,
-                petMood = petMood,
+                petMood = if (happy) PetMood.CELEBRATING else petMood,
                 petLevel = petLevel,
                 velX = velX,
-                velY = velY
+                velY = velY,
+                idle = idleVisuals,
+                equippedAccessories = equippedAccessories,
+                ceremonyProgress = ceremonyProgress.value,
+                tierReveal = tierReveal.value
             )
         }
     }
@@ -669,19 +924,27 @@ private fun DrawScope.drawStudyCompanion3D(
     petMood: PetMood,
     petLevel: Int,
     velX: Float,
-    velY: Float
+    velY: Float,
+    idle: PetIdleLogic.Visuals = PetIdleLogic.Visuals(),
+    equippedAccessories: Set<PetAccessory> = emptySet(),
+    ceremonyProgress: Float = 1f,
+    tierReveal: Float = 1f
 ) {
     val tier = PetEvolutionTier.forLevel(petLevel)
     val w = size.width
     val h = size.height
-    val cx = w * 0.5f
+    val weightShiftX = idle.weightShiftX
+    val weightShiftY = idle.weightShiftY
+    val stretch = idle.stretchScale.coerceIn(0.9f, 1.12f)
+    val cx = w * 0.5f + weightShiftX
     val breathOsc = sin(breathPhase)
-    val cy = h * 0.55f - breathOsc * (h * 0.015f)
-    val r = w * 0.255f * (1f + breathOsc * 0.028f)
+    // A wake stretch is a slight rise onto the toes, not a size change.
+    val cy = h * 0.55f - breathOsc * (h * 0.015f) + weightShiftY - (stretch - 1f) * h * 0.10f
+    val r = w * 0.255f * (1f + breathOsc * 0.028f) * (1f + (stretch - 1f) * 0.6f)
 
     val sweepX = (-velX / MAX_VELOCITY * 8f).coerceIn(-9f, 9f)
-    val lookOffsetX = (velX / MAX_VELOCITY * 2.2f).coerceIn(-2.5f, 2.5f)
-    val lookOffsetY = (velY / MAX_VELOCITY * 1.4f).coerceIn(-2f, 2f)
+    val lookOffsetX = ((velX / MAX_VELOCITY * 2.2f).coerceIn(-2.5f, 2.5f) + idle.headTurnX).coerceIn(-9f, 9f)
+    val lookOffsetY = ((velY / MAX_VELOCITY * 1.4f).coerceIn(-2f, 2f) + idle.headTurnY).coerceIn(-6f, 6f)
 
     val (glowPrimary, glowSecondary) = CompanionAnimationPolicy.speciesGlowColors(petId)
     val baseGlowAlpha = when {
@@ -742,7 +1005,7 @@ private fun DrawScope.drawStudyCompanion3D(
     // 3. Species-specific procedural 3D geometry & idle animation
     val crownTopY = when (petId) {
         StudyPetId.EMBER_FOX -> {
-            drawEmberFox3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, sweepX, lookOffsetX, lookOffsetY, petMood, isLocked)
+            drawEmberFox3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, sweepX, lookOffsetX, lookOffsetY, petMood, isLocked, idle.earFlickDeg)
             cy - r * 1.52f
         }
         StudyPetId.ASTRO_AXOLOTL -> {
@@ -767,21 +1030,33 @@ private fun DrawScope.drawStudyCompanion3D(
         }
     }
 
-    // 4. Evolution Tier II/IV Orbiting Wisps & Celestial Crown (preserving species silhouette)
-    if (tier.minLevel >= PetEvolutionTier.FLAME.minLevel) {
-        val wispCount = if (tier == PetEvolutionTier.CELESTIAL) 3 else 2
-        val wispColor = if (tier == PetEvolutionTier.CELESTIAL) Color(0xFFFDE047) else CompanionAnimationPolicy.speciesAccentColor(petId)
-        for (idx in 0 until wispCount) {
-            val angle = flickerPhase + (idx * (2f * PI.toFloat() / wispCount))
-            val wx = cx + cos(angle) * r * 1.44f
-            val wy = cy - r * 0.08f + sin(angle) * r * 0.44f
-            drawCircle(
-                color = wispColor.copy(alpha = if (isLocked) 0.35f else 0.88f),
-                radius = (r * 0.11f).coerceAtLeast(1.5f),
-                center = Offset(wx, wy)
-            )
-        }
+    // 3b. Yawn: a small open mouth under the muzzle while the idle scheduler holds a yawn.
+    if (idle.mouthOpen > 0.02f && petId != StudyPetId.MECHA_CUBE) {
+        val mouthH = (r * 0.20f * idle.mouthOpen).coerceAtLeast(0.6f)
+        drawOval(
+            color = Color(0xFF7F1D1D).copy(alpha = 0.85f),
+            topLeft = Offset(cx + lookOffsetX * 0.4f - r * 0.11f, cy + r * 0.58f),
+            size = Size(r * 0.22f, mouthH)
+        )
     }
+
+    // 4. Evolution Tier II/IV Orbiting Wisps & Celestial Crown (preserving species silhouette)
+    //    The whole tier set is revealed with a spring on a tier-up ceremony.
+    scale(scaleX = tierReveal, scaleY = tierReveal, pivot = Offset(cx, cy - r * 0.8f)) {
+        if (tier.minLevel >= PetEvolutionTier.FLAME.minLevel) {
+            val wispCount = if (tier == PetEvolutionTier.CELESTIAL) 3 else 2
+            val wispColor = if (tier == PetEvolutionTier.CELESTIAL) Color(0xFFFDE047) else CompanionAnimationPolicy.speciesAccentColor(petId)
+            for (idx in 0 until wispCount) {
+                val angle = flickerPhase + (idx * (2f * PI.toFloat() / wispCount))
+                val wx = cx + cos(angle) * r * 1.44f
+                val wy = cy - r * 0.08f + sin(angle) * r * 0.44f
+                drawCircle(
+                    color = wispColor.copy(alpha = if (isLocked) 0.35f else 0.88f),
+                    radius = (r * 0.11f).coerceAtLeast(1.5f),
+                    center = Offset(wx, wy)
+                )
+            }
+        }
 
     if (tier == PetEvolutionTier.CELESTIAL) {
         val crown = Path().apply {
@@ -803,6 +1078,153 @@ private fun DrawScope.drawStudyCompanion3D(
             )
         )
     }
+    }
+
+    // 5. Wardrobe accessories, drawn last so they sit on the silhouette.
+    drawPetAccessories(cx, cy, r, crownTopY, lookOffsetX, lookOffsetY, equippedAccessories)
+
+    // 6. Evolution ceremony burst (one-shot; progress 1 = finished, nothing drawn).
+    if (ceremonyProgress < 1f) {
+        val p = ceremonyProgress.coerceIn(0f, 1f)
+        val burstAlpha = (1f - p).coerceIn(0f, 1f)
+        for (idx in 0 until 14) {
+            val angle = idx * (2f * PI.toFloat() / 14f) + flickerPhase * 0.2f
+            val dist = r * (0.6f + 2.1f * p)
+            drawCircle(
+                color = Color(0xFFFDE047).copy(alpha = burstAlpha * 0.9f),
+                radius = (r * 0.09f * (1f - p * 0.6f)).coerceAtLeast(0.8f),
+                center = Offset(cx + cos(angle) * dist, cy - r * 0.35f + sin(angle) * dist * 0.8f)
+            )
+        }
+    }
+}
+
+/**
+ * Procedural wardrobe. Each [PetAccessoryCategory] has one anchor on the silhouette so the six
+ * catalogue items never collide and never need sprites.
+ */
+private fun DrawScope.drawPetAccessories(
+    cx: Float,
+    cy: Float,
+    r: Float,
+    crownTopY: Float,
+    lookX: Float,
+    lookY: Float,
+    equipped: Set<PetAccessory>
+) {
+    if (equipped.isEmpty()) return
+    equipped.forEach { accessory ->
+        val accent = Color(accessory.accent)
+        when (accessory) {
+            // Glasses: cat-eye lenses over the eyes.
+            PetAccessory.CAT_EYES -> {
+                val eyeY = cy + r * 0.02f + lookY * 0.4f
+                for (side in listOf(-1f, 1f)) {
+                    drawOval(
+                        color = accent.copy(alpha = 0.9f),
+                        topLeft = Offset(cx + side * r * 0.38f - r * 0.26f + lookX * 0.4f, eyeY - r * 0.17f),
+                        size = Size(r * 0.52f, r * 0.34f),
+                        style = Stroke(width = (r * 0.075f).coerceAtLeast(1.2f))
+                    )
+                }
+                drawLine(
+                    color = accent.copy(alpha = 0.9f),
+                    start = Offset(cx - r * 0.14f + lookX * 0.4f, eyeY),
+                    end = Offset(cx + r * 0.14f + lookX * 0.4f, eyeY),
+                    strokeWidth = (r * 0.06f).coerceAtLeast(1f)
+                )
+            }
+
+            // Beret: tilted disc plus a stub, above the crown.
+            PetAccessory.BERET -> {
+                rotate(degrees = -12f, pivot = Offset(cx, crownTopY)) {
+                    drawOval(
+                        color = accent.copy(alpha = 0.95f),
+                        topLeft = Offset(cx - r * 0.60f, crownTopY + r * 0.02f),
+                        size = Size(r * 1.2f, r * 0.42f)
+                    )
+                    drawCircle(
+                        color = accent.copy(alpha = 0.95f),
+                        radius = (r * 0.10f).coerceAtLeast(1.4f),
+                        center = Offset(cx, crownTopY)
+                    )
+                }
+            }
+
+            // Bow tie: two triangles under the muzzle.
+            PetAccessory.BOWTIE -> {
+                val bowY = cy + r * 0.82f
+                for (side in listOf(-1f, 1f)) {
+                    val wing = Path().apply {
+                        moveTo(cx + side * r * 0.08f, bowY)
+                        lineTo(cx + side * r * 0.44f, bowY - r * 0.16f)
+                        lineTo(cx + side * r * 0.44f, bowY + r * 0.16f)
+                        close()
+                    }
+                    drawPath(wing, accent.copy(alpha = 0.95f))
+                }
+                drawCircle(color = accent, radius = (r * 0.10f).coerceAtLeast(1.4f), center = Offset(cx, bowY))
+            }
+
+            // Scarf: band across the shoulders with a hanging tail.
+            PetAccessory.SCARF -> {
+                val scarfY = cy + r * 0.94f
+                drawRoundRect(
+                    color = accent.copy(alpha = 0.94f),
+                    topLeft = Offset(cx - r * 0.78f, scarfY),
+                    size = Size(r * 1.56f, r * 0.26f),
+                    cornerRadius = CornerRadius(r * 0.13f)
+                )
+                drawRoundRect(
+                    color = accent.copy(alpha = 0.85f),
+                    topLeft = Offset(cx + r * 0.40f, scarfY + r * 0.16f),
+                    size = Size(r * 0.26f, r * 0.52f),
+                    cornerRadius = CornerRadius(r * 0.10f)
+                )
+            }
+
+            // Petite crown: three-point tiara under the celestial crown tier.
+            PetAccessory.CROWN -> {
+                val crown = Path().apply {
+                    moveTo(cx - r * 0.42f, crownTopY + r * 0.16f)
+                    lineTo(cx - r * 0.26f, crownTopY - r * 0.06f)
+                    lineTo(cx - r * 0.10f, crownTopY + r * 0.10f)
+                    lineTo(cx, crownTopY - r * 0.14f)
+                    lineTo(cx + r * 0.10f, crownTopY + r * 0.10f)
+                    lineTo(cx + r * 0.26f, crownTopY - r * 0.06f)
+                    lineTo(cx + r * 0.42f, crownTopY + r * 0.16f)
+                    close()
+                }
+                drawPath(path = crown, color = accent.copy(alpha = 0.96f))
+                drawCircle(
+                    color = Color(0xFFFFFBEB).copy(alpha = 0.9f),
+                    radius = (r * 0.055f).coerceAtLeast(0.9f),
+                    center = Offset(cx, crownTopY + r * 0.02f)
+                )
+            }
+
+            // Headphones: band over the head + ear cups on both sides.
+            PetAccessory.HEADPHONES -> {
+                drawArc(
+                    color = accent.copy(alpha = 0.95f),
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(cx - r * 0.86f, crownTopY + r * 0.08f),
+                    size = Size(r * 1.72f, r * 1.6f),
+                    style = Stroke(width = (r * 0.11f).coerceAtLeast(1.6f), cap = StrokeCap.Round)
+                )
+                for (side in listOf(-1f, 1f)) {
+                    drawRoundRect(
+                        color = accent.copy(alpha = 0.95f),
+                        topLeft = Offset(cx + side * r * 0.92f - r * 0.15f, cy - r * 0.02f),
+                        size = Size(r * 0.30f, r * 0.48f),
+                        cornerRadius = CornerRadius(r * 0.14f)
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun DrawScope.drawEmberFox3D(
@@ -816,11 +1238,12 @@ private fun DrawScope.drawEmberFox3D(
     lookX: Float,
     lookY: Float,
     petMood: PetMood,
-    isLocked: Boolean
+    isLocked: Boolean,
+    earFlickDeg: Float = 0f
 ) {
     val tailWave = sin(flickerPhase) * r * 0.14f
     val tailWave2 = cos(flickerPhase * 1.3f) * r * 0.10f
-    val earTwitch = sin(breathPhase * 2f) * 2.2f
+    val earTwitch = sin(breathPhase * 2f) * 2.2f + earFlickDeg
 
     // 1. Layered 3D Flame Tail sweeping behind right shoulder
     val outerTail = Path().apply {
@@ -965,7 +1388,7 @@ private fun DrawScope.drawEmberFox3D(
         eyeRadius = r * 0.145f,
         eyeColor = Color(0xFF1E1008),
         irisColor = Color(0xFFF59E0B),
-        isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.94f,
+        isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.55f,
         isHappyArc = petMood == PetMood.CELEBRATING
     )
 }
@@ -1127,7 +1550,7 @@ private fun DrawScope.drawAxolotl3D(
             eyeRadius = r * 0.135f,
             eyeColor = Color(0xFF1E1B4B),
             irisColor = null,
-            isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.94f,
+            isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.55f,
             isHappyArc = petMood == PetMood.CELEBRATING
         )
     }
@@ -1237,7 +1660,7 @@ private fun DrawScope.drawAstroOwl3D(
         val eyeR = r * 0.28f
         val blinkFrac = when {
             petMood == PetMood.SLEEPING -> 1f
-            !isLocked && blinkCycle > 0.84f -> sin(((blinkCycle - 0.84f) / 0.16f) * PI.toFloat()).coerceIn(0f, 1f)
+            !isLocked -> blinkCycle.coerceIn(0f, 1f)
             else -> 0f
         }
 
@@ -1449,7 +1872,7 @@ private fun DrawScope.drawMechaCube3D(
         radius = r * 0.42f,
         center = Offset(faceMidX, faceMidY + r * 0.02f)
     )
-    val isBlinking = petMood == PetMood.SLEEPING || (!isLocked && blinkCycle > 0.93f)
+    val isBlinking = petMood == PetMood.SLEEPING || (!isLocked && blinkCycle > 0.55f)
     if (isBlinking) {
         drawLine(
             color = Color(0xFF67E8F9),

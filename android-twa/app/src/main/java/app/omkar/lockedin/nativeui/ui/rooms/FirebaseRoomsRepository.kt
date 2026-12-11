@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import app.omkar.lockedin.PresenceAuth
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.PetAccessory
+import app.omkar.lockedin.nativeui.data.StudyPetId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -50,7 +53,9 @@ data class RoomParticipant(
     val camEnabled: Boolean = false,
     val timerShared: Boolean = false,
     val studyIntent: String = "Deep Focus",
-    val petAvatarIndex: Int = 0
+    /** Companion a peer is studying with, so a room shows real pets (R5). */
+    val petId: StudyPetId = StudyPetId.EMBER_FOX,
+    val petAccessories: Set<PetAccessory> = emptySet()
 )
 
 data class RoomMessage(
@@ -1120,6 +1125,10 @@ class FirebaseRoomsRepository(context: Context) {
         }
         val nowIso = isoTimestampNow(nowMs)
         val isFirstJoin = !joinedRooms.contains(roomId)
+        // R5: peers see the real companion, procedurally encoded (no sprites, no assets).
+        val selfPet = EconomyAndPetStore.state.value
+        val petIdName = RoomPetPresence.encodePetId(selfPet.activePet)
+        val petAccessoryNames = RoomPetPresence.encodeAccessories(selfPet.equippedAccessories)
         val fields = JSONObject().apply {
             put("peerId", str(peerId))
             put("userId", str(uid))
@@ -1132,6 +1141,8 @@ class FirebaseRoomsRepository(context: Context) {
             put("camEnabled", boolVal(camEnabled))
             put("timerShared", boolVal(timerShared))
             put("studyIntent", str(studyIntent.take(32)))
+            put("petId", str(petIdName))
+            put("petAccessories", str(petAccessoryNames))
             if (isFirstJoin) {
                 put("joinedAt", tsVal(nowIso))
             }
@@ -1142,18 +1153,26 @@ class FirebaseRoomsRepository(context: Context) {
         }
         val body = JSONObject().put("fields", fields).toString()
         val basePath = "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/participants/${urlEncode(peerId)}"
+        val updateMask = "updateMask.fieldPaths=peerId&updateMask.fieldPaths=initials" +
+            "&updateMask.fieldPaths=micEnabled&updateMask.fieldPaths=camEnabled" +
+            "&updateMask.fieldPaths=timerShared&updateMask.fieldPaths=studyIntent" +
+            "&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName" +
+            "&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status" +
+            "&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat" +
+            "&updateMask.fieldPaths=lastHeartbeatAt&updateMask.fieldPaths=petId" +
+            "&updateMask.fieldPaths=petAccessories"
         val res = if (isFirstJoin) {
             request("PATCH", basePath, body, token)
                 ?: request(
                     "PATCH",
-            "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=initials&updateMask.fieldPaths=micEnabled&updateMask.fieldPaths=camEnabled&updateMask.fieldPaths=timerShared&updateMask.fieldPaths=studyIntent&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat&updateMask.fieldPaths=lastHeartbeatAt",
+                    "$basePath?$updateMask",
                     body,
                     token
                 )
         } else {
             request(
                 "PATCH",
-                "$basePath?updateMask.fieldPaths=peerId&updateMask.fieldPaths=initials&updateMask.fieldPaths=micEnabled&updateMask.fieldPaths=camEnabled&updateMask.fieldPaths=timerShared&updateMask.fieldPaths=studyIntent&updateMask.fieldPaths=callSign&updateMask.fieldPaths=displayName&updateMask.fieldPaths=nowPlaying&updateMask.fieldPaths=status&updateMask.fieldPaths=lastSeen&updateMask.fieldPaths=lastHeartbeat&updateMask.fieldPaths=lastHeartbeatAt",
+                "$basePath?$updateMask",
                 body,
                 token
             )
@@ -1293,8 +1312,7 @@ class FirebaseRoomsRepository(context: Context) {
         )
     }
 
-    internal fun parseParticipantDoc(doc: JSONObject, selfPeerId: String): RoomParticipant? {
-        val docId = doc.optString("name", "").substringAfterLast('/')
+    internal fun parseParticipantDoc(doc: JSONObject, selfPeerId: String): RoomParticipant? {        val docId = doc.optString("name", "").substringAfterLast('/')
         if (docId.isBlank()) return null
         val fields = doc.optJSONObject("fields") ?: return null
         val heartbeat = parseParticipantTimestamp(fields)
@@ -1314,7 +1332,9 @@ class FirebaseRoomsRepository(context: Context) {
             micEnabled = readBool(fields, "micEnabled", false),
             camEnabled = readBool(fields, "camEnabled", false),
             timerShared = readBool(fields, "timerShared", false),
-            studyIntent = readStr(fields, "studyIntent").ifBlank { "Deep Focus" }
+            studyIntent = readStr(fields, "studyIntent").ifBlank { "Deep Focus" },
+            petId = decodePetId(readStr(fields, "petId")),
+            petAccessories = decodePetAccessories(readStr(fields, "petAccessories"))
         )
     }
 
