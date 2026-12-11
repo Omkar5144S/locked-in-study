@@ -306,10 +306,23 @@ class FirebaseRoomsRepository(context: Context) {
         PresenceAuth.configure(appContext, WEB_API_KEY)
         val (token, uid) = PresenceAuth.getTokenAndUid(appContext)
         if (token.isNullOrBlank()) {
-            throw IllegalStateException("Firebase anonymous sign-in failed: ${PresenceAuth.getLastError()}")
+            val detail = PresenceAuth.getLastError()
+            throw IllegalStateException(
+                if (detail.contains("TOO_MANY_ATTEMPTS", ignoreCase = true))
+                    "Firebase is rate limiting sign-ins. Wait a few minutes, then retry."
+                else "Firebase anonymous sign-in failed: $detail"
+            )
         }
         check(uid.isNotBlank()) { "Firebase anonymous sign-in returned no localId" }
         return token to uid
+    }
+
+    /** Auth for best-effort background writes: null instead of throwing when auth is unavailable. */
+    private fun resolveAuthOrSkip(): Pair<String?, String>? = try {
+        resolveAuthOrGuest()
+    } catch (error: Exception) {
+        lastSyncError = error.message ?: "Firebase authentication unavailable"
+        null
     }
 
     fun getSelfPeerId(): String {
@@ -771,7 +784,7 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun deleteParticipant(roomId: String, peerId: String): Boolean = withContext(Dispatchers.IO) {
         if (peerId.isBlank()) return@withContext false
-        val (token, _) = resolveAuthOrGuest()
+        val (token, _) = resolveAuthOrSkip() ?: return@withContext false
         val canonicalRoomId = normalizeRoomCode(roomId)
         request("DELETE", "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/participants/${urlEncode(peerId)}", null, token) != null
     }
@@ -794,7 +807,7 @@ class FirebaseRoomsRepository(context: Context) {
     ): Boolean = withContext(Dispatchers.IO) {
         if (strokes.isEmpty()) return@withContext true
         val canonicalRoomId = normalizeRoomCode(roomId)
-        val (token, uid) = resolveAuthOrGuest()
+        val (token, uid) = resolveAuthOrSkip() ?: return@withContext false
         val nowIso = isoTimestampNow()
         val peerId = getSelfPeerId()
         var allSucceeded = true
@@ -843,7 +856,7 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun deleteWhiteboardStroke(roomId: String, strokeId: String): Boolean = withContext(Dispatchers.IO) {
         val canonicalRoomId = normalizeRoomCode(roomId)
-        val (token, _) = resolveAuthOrGuest()
+        val (token, _) = resolveAuthOrSkip() ?: return@withContext false
         request(
             "DELETE",
             "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/whiteboard/${urlEncode(strokeId)}",
@@ -854,7 +867,7 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun clearWhiteboard(roomId: String, nextEpoch: Int): Boolean = withContext(Dispatchers.IO) {
         val canonicalRoomId = normalizeRoomCode(roomId)
-        val (token, uid) = resolveAuthOrGuest()
+        val (token, uid) = resolveAuthOrSkip() ?: return@withContext false
         val fields = JSONObject().apply {
             put("type", str("meta"))
             put("clearEpoch", intVal(nextEpoch.coerceAtLeast(1)))
@@ -871,7 +884,7 @@ class FirebaseRoomsRepository(context: Context) {
 
     suspend fun updateLocalMediaState(roomId: String, displayName: String, initials: String, subject: String,
         status: String, micEnabled: Boolean, camEnabled: Boolean, timerShared: Boolean, studyIntent: String = "Deep Focus") = withContext(Dispatchers.IO) {
-        val (token, uid) = resolveAuthOrGuest()
+        val (token, uid) = resolveAuthOrSkip() ?: return@withContext
         val peerId = getSelfPeerId()
         writeParticipant(roomId, peerId, uid, displayName, initials, subject, status, token,
             micEnabled, camEnabled, timerShared, force = true, studyIntent = studyIntent)
@@ -884,7 +897,6 @@ class FirebaseRoomsRepository(context: Context) {
     ): RoomMessage = withContext(Dispatchers.IO) {
         val cleanText = text.trim().take(200)
         val nowMs = System.currentTimeMillis()
-        val (token, uid) = resolveAuthOrGuest()
         val localMsg = RoomMessage(
             id = "local_$nowMs",
             senderName = senderName.ifBlank { "Scholar" },
@@ -893,6 +905,7 @@ class FirebaseRoomsRepository(context: Context) {
             isSelf = true
         )
         if (cleanText.isEmpty()) return@withContext localMsg
+        val (token, uid) = resolveAuthOrSkip() ?: return@withContext localMsg
         val fields = JSONObject().apply {
             put("uid", str(uid))
             put("senderName", str(senderName.ifBlank { "Scholar" }.take(40)))
@@ -920,7 +933,7 @@ class FirebaseRoomsRepository(context: Context) {
         candidatesForOfferer: Boolean = fromUid < toUid
     ): Boolean = withContext(Dispatchers.IO) {
         if (fromUid.isBlank() || toUid.isBlank() || fromUid == toUid) return@withContext false
-        val (token, _) = resolveAuthOrGuest()
+        val (token, _) = resolveAuthOrSkip() ?: return@withContext false
         val id = connectionDocumentId(fromUid, toUid)
         val fields = JSONObject()
         val mask = mutableListOf<String>()
@@ -984,7 +997,7 @@ class FirebaseRoomsRepository(context: Context) {
     }
 
     suspend fun deleteConnectionSignal(roomId: String, connectionId: String): Boolean = withContext(Dispatchers.IO) {
-        val (token, _) = resolveAuthOrGuest()
+        val (token, _) = resolveAuthOrSkip() ?: return@withContext false
         val base = "$BASE_URL/rooms/${urlEncode(roomId)}/connections/${urlEncode(connectionId)}"
         for (collection in listOf("callerCandidates", "calleeCandidates")) {
             val candidates = request("GET", "$base/$collection?pageSize=100", null, token) ?: return@withContext false
@@ -1027,7 +1040,7 @@ class FirebaseRoomsRepository(context: Context) {
         isRunning: Boolean,
         timerEndAtMs: Long
     ): Boolean = withContext(Dispatchers.IO) {
-        val (token, _) = resolveAuthOrGuest()
+        val (token, _) = resolveAuthOrSkip() ?: return@withContext false
         val nowMs = System.currentTimeMillis()
         val nowIso = isoTimestampNow(nowMs)
         val timerFields = JSONObject().apply {
@@ -1058,7 +1071,7 @@ class FirebaseRoomsRepository(context: Context) {
         joinedRooms.remove(roomId)
         lastHeartbeatWriteMs.remove(roomId)
         lastHeartbeatSnapshot.remove(normalizeRoomCode(roomId))
-        val (token, uid) = resolveAuthOrGuest()
+        val (token, uid) = resolveAuthOrSkip() ?: return@withContext
         val peerId = getSelfPeerId()
         fetchRoomSignals(roomId).filter { it.fromUid == peerId || it.toUid == peerId }
             .forEach { signal -> deleteConnectionSignal(roomId, signal.id) }
@@ -1456,7 +1469,10 @@ class FirebaseRoomsRepository(context: Context) {
             }
             val code = conn.responseCode
             lastHttpCode = code
-            if ((code == 401 || code == 403) && retryOnAuthError && !token.isNullOrBlank()) {
+            if (code == 401 && retryOnAuthError && !token.isNullOrBlank()) {
+                // Only 401 means the token is bad. A 403 is a rules rejection: invalidating there
+                // minted a fresh anonymous uid per rejected write and tripped Firebase's
+                // per-IP sign-up limit (TOO_MANY_ATTEMPTS_TRY_LATER, v1.7.0.3 device report).
                 conn.disconnect()
                 conn = null
                 PresenceAuth.invalidateToken(appContext)

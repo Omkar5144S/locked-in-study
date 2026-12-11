@@ -27,6 +27,8 @@ public final class PresenceAuth {
     private static final String KEY_GUEST_UID = "guest_uid";
     private static volatile String lastError = "";
     private static volatile int lastHttpCode = 0;
+    private static volatile long authBackoffUntilMs = 0L;
+    private static volatile long authBackoffMs = 0L;
 
     public static final class AuthSession {
         public final String idToken;
@@ -101,6 +103,12 @@ public final class PresenceAuth {
         if (token != null && !token.isEmpty() && expiresAt > now + 60_000L) {
             return token;
         }
+        if (now < authBackoffUntilMs) {
+            // A previous attempt was rate limited (TOO_MANY_ATTEMPTS_TRY_LATER) or timed out.
+            // Short-circuit instead of hammering Identity Toolkit on every poll.
+            lastError = "Auth cooling down (" + ((authBackoffUntilMs - now + 999L) / 1000L) + "s left)";
+            return null;
+        }
 
         String refresh = p.getString(KEY_REFRESH_TOKEN, "");
         JSONObject result = null;
@@ -118,6 +126,7 @@ public final class PresenceAuth {
                     p.edit().remove(KEY_REFRESH_TOKEN).apply();
                     refresh = "";
                 } else {
+                    scheduleBackoff();
                     return null;
                 }
             }
@@ -128,7 +137,12 @@ public final class PresenceAuth {
                     "{\"returnSecureToken\":true}"
             );
         }
-        if (result == null) return null;
+        if (result == null) {
+            // Anonymous sign-up is rate limited per IP (HTTP 400 TOO_MANY_ATTEMPTS_TRY_LATER).
+            // Back off so one failure cannot become a retry storm that keeps the app limited.
+            scheduleBackoff();
+            return null;
+        }
 
         AuthSession session = parseSession(result, now);
         if (session == null) return null;
@@ -139,6 +153,8 @@ public final class PresenceAuth {
                 .putString(KEY_REFRESH_TOKEN, session.refreshToken.isEmpty() ? refresh : session.refreshToken)
                 .putLong(KEY_EXPIRES_AT, session.expiresAtMs)
                 .apply();
+        authBackoffUntilMs = 0L;
+        authBackoffMs = 0L;
         return session.idToken;
     }
 
@@ -190,6 +206,29 @@ public final class PresenceAuth {
         return "";
     }
 
+    /** Minimal view of the auth prefs, so the token/uid pairing is unit-testable. */
+    public interface SessionStore {
+        /** Stored ID token, or null when auth failed. */
+        String token();
+        /** Stored uid, possibly blank after a concurrent invalidateToken(). */
+        String uid();
+        void saveUid(String uid);
+    }
+
+    /** Testable core: never returns a token paired with a blank uid when the token carries one. */
+    public static String[] readSession(SessionStore store) {
+        String token = store.token();
+        String uid = store.uid();
+        if ((uid == null || uid.isEmpty()) && token != null && !token.isEmpty()) {
+            String recovered = uidFromIdToken(token);
+            if (!recovered.isEmpty()) {
+                store.saveUid(recovered);
+                uid = recovered;
+            }
+        }
+        return new String[]{token, uid == null ? "" : uid};
+    }
+
     /**
      * Token and uid from one synchronized read.
      *
@@ -201,14 +240,35 @@ public final class PresenceAuth {
      * @return {@code [token, uid]}; token is null when auth failed, uid is empty when it
      *         cannot be determined from either prefs or the token.
      */
-    public static synchronized String[] getTokenAndUid(Context ctx) {
-        String token = getIdToken(ctx);
-        String uid = getUid(ctx);
-        if (uid.isEmpty() && token != null) {
-            uid = uidFromIdToken(token);
-            if (!uid.isEmpty()) prefs(ctx).edit().putString(KEY_UID, uid).apply();
-        }
-        return new String[]{token, uid};
+    public static synchronized String[] getTokenAndUid(final Context ctx) {
+        final String token = getIdToken(ctx);
+        return readSession(new SessionStore() {
+            @Override public String token() { return token; }
+            @Override public String uid() { return getUid(ctx); }
+            @Override public void saveUid(String uid) { prefs(ctx).edit().putString(KEY_UID, uid).apply(); }
+        });
+    }
+
+    /**
+     * Cooldown after a failed sign-in attempt. Rate limits are per IP and last minutes; a 400
+     * TOO_MANY_ATTEMPTS_TRY_LATER from repeated retries kept the app locked out (v1.7.0.3 report).
+     */
+    public static long backoffBaseMs(String error, int httpCode) {
+        String err = error == null ? "" : error.toUpperCase(java.util.Locale.US);
+        if (err.contains("TOO_MANY_ATTEMPTS")) return 300_000L;
+        if (httpCode == 0) return 10_000L;
+        return 30_000L;
+    }
+
+    private static void scheduleBackoff() {
+        authBackoffMs = backoffBaseMs(getLastError(), lastHttpCode);
+        authBackoffUntilMs = System.currentTimeMillis() + authBackoffMs;
+    }
+
+    /** Milliseconds left in the current auth cooldown; 0 when a fresh attempt may run. */
+    public static long backoffRemainingMs() {
+        long left = authBackoffUntilMs - System.currentTimeMillis();
+        return left > 0L ? left : 0L;
     }
 
     public static String getApiKey(Context ctx) {

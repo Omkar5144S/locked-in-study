@@ -271,6 +271,56 @@ class RoomPresenceLogicTest {
     }
 
     @Test
+    fun sessionReadRepairsUidClearedByConcurrentInvalidate() {
+        // Same-reader regression: invalidateToken() (401 retry / sign-out) can clear the uid
+        // between the token read and the uid read. The pair must still come back consistent.
+        val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+        val payload = encoder.encodeToString("""{"user_id":"uid-from-token"}""".toByteArray())
+        val token = "header.$payload.sig"
+        var storedUid = ""
+        var savedUid: String? = null
+        val store = object : PresenceAuth.SessionStore {
+            override fun token(): String = token
+            override fun uid(): String = storedUid
+            override fun saveUid(uid: String) {
+                savedUid = uid
+                storedUid = uid
+            }
+        }
+        val session = PresenceAuth.readSession(store)
+        assertEquals(token, session[0])
+        assertEquals("uid-from-token", session[1])
+        assertEquals("uid-from-token", savedUid)
+    }
+
+    @Test
+    fun sessionReadKeepsStoredUidAndDoesNotFabricateOne() {
+        val stored = object : PresenceAuth.SessionStore {
+            override fun token(): String = "header.payload.sig"
+            override fun uid(): String = "stored-uid"
+            override fun saveUid(uid: String) = throw AssertionError("must not rewrite a present uid")
+        }
+        assertEquals("stored-uid", PresenceAuth.readSession(stored)[1])
+
+        val noToken = object : PresenceAuth.SessionStore {
+            override fun token(): String? = null
+            override fun uid(): String = ""
+            override fun saveUid(uid: String) = throw AssertionError("nothing to save without a token")
+        }
+        val empty = PresenceAuth.readSession(noToken)
+        assertNull(empty[0])
+        assertEquals("", empty[1])
+    }
+
+    @Test
+    fun authBackoffGivesRateLimitsMinutesAndNetworkSeconds() {
+        assertEquals(300_000L, PresenceAuth.backoffBaseMs("Auth HTTP 400: TOO_MANY_ATTEMPTS_TRY_LATER", 400))
+        assertEquals(10_000L, PresenceAuth.backoffBaseMs("Auth SocketTimeoutException: timeout", 0))
+        assertEquals(30_000L, PresenceAuth.backoffBaseMs("Auth HTTP 500: INTERNAL", 500))
+        assertEquals(30_000L, PresenceAuth.backoffBaseMs(null, 403))
+    }
+
+    @Test
     fun uidIsRecoveredFromIdTokenPayloadWhenPrefsLostIt() {
         // Regression (v1.7.0.1 crash): a 401 retry/sign-out could clear the stored uid while a
         // valid ID token was still cached, so resolveAuthOrGuest() threw "no localId" and took
