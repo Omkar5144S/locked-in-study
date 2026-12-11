@@ -98,8 +98,8 @@ import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
 import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
 import app.omkar.lockedin.nativeui.ui.revision.RevisionScreen
-import app.omkar.lockedin.nativeui.ui.rooms.FullScreenNotebookDialog
-import app.omkar.lockedin.nativeui.ui.rooms.ProNotebookStudio
+import app.omkar.lockedin.nativeui.ui.notebook.FullScreenNotebookDialog
+import app.omkar.lockedin.nativeui.ui.notebook.ProNotebookStudio
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsScreen
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
 import app.omkar.lockedin.nativeui.ui.store.StudyStoreSheet
