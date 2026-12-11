@@ -95,6 +95,19 @@ class FirebaseRoomsRepository(context: Context) {
         private const val EMPTY_ROOM_PRUNE_MS = 5 * 60_000L
         private const val MAIN_ROOM_ID = "MAIN-STUDY-HALL"
         private val PINNED_PUBLIC_ROOMS = setOf(MAIN_ROOM_ID, "JEE-ASPIRANTS", "NEET-GRIND", "NIGHT-OWLS")
+
+        // Seeded 24/7 community halls (mirrors communityRoomDefinitions below — keep in sync).
+        // These are permanent halls listed in the directory even when empty, so the first
+        // student must be able to join one that currently has nobody inside.
+        private val SEEDED_COMMUNITY_HALL_IDS: Set<String> = listOf(
+            "MAIN-STUDY-HALL" to 4, "JEE" to 4, "NEET" to 4,
+            "NIGHT-OWLS" to 4, "COMMERCE" to 2, "HUMANITIES" to 2
+        ).flatMap { (prefix, count) -> (1..count).map { index -> "$prefix-${index.toString().padStart(2, '0')}" } }.toSet()
+
+        private val JOINABLE_WHEN_EMPTY_ROOM_IDS: Set<String> = PINNED_PUBLIC_ROOMS + SEEDED_COMMUNITY_HALL_IDS
+
+        fun isJoinableWhenEmpty(canonicalRoomId: String): Boolean =
+            normalizeRoomCode(canonicalRoomId) in JOINABLE_WHEN_EMPTY_ROOM_IDS
         private val RANDOM = SecureRandom()
 
         val PUBLIC_ROOMS_FIRESTORE_RULES: String = """
@@ -245,7 +258,7 @@ class FirebaseRoomsRepository(context: Context) {
         fun noActiveRoomMessage(code: String) =
             "No active room found for code $code. Check the code or create a new room."
 
-        fun mayInitializeMissingRoom(code: String): Boolean = normalizeRoomCode(code) in PINNED_PUBLIC_ROOMS
+        fun mayInitializeMissingRoom(code: String): Boolean = isJoinableWhenEmpty(code)
 
         fun roomCanBeJoined(isActive: Boolean, isPinnedPublicHall: Boolean, activeParticipants: Int): Boolean =
             isActive && (isPinnedPublicHall || activeParticipants > 0)
@@ -523,7 +536,7 @@ class FirebaseRoomsRepository(context: Context) {
         if (found != null) {
             val canonicalId = normalizeRoomCode(found.id)
             val activeParticipants = countActiveParticipants(canonicalId, token).first
-            val pinned = canonicalId in PINNED_PUBLIC_ROOMS
+            val pinned = isJoinableWhenEmpty(canonicalId)
             val active = roomCanBeJoined(found.isActive, pinned, activeParticipants)
             if (!active) throw IllegalArgumentException(noActiveRoomMessage(cleanCode))
             val parentOk = true // A successful room lookup is authoritative; joins never initialize a parent.

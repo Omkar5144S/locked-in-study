@@ -271,6 +271,24 @@ class RoomPresenceLogicTest {
     }
 
     @Test
+    fun seededCommunityHallsAreJoinableWhenEmpty() {
+        // Regression (v1.7.0.1): JEE-01 & co. are listed in the directory while empty,
+        // so joining one must not hit "No active room found".
+        for (code in listOf(
+            "JEE-01", "jee-04", "NEET-02", "neet-03", "NIGHT-OWLS-01", "night-owls-04",
+            "MAIN-STUDY-HALL-01", "main-study-hall-04", "COMMERCE-01", "commerce-02",
+            "HUMANITIES-01", "humanities-02", "JEE-ASPIRANTS", "NEET-GRIND", "NIGHT-OWLS"
+        )) {
+            assertTrue("$code should be joinable when empty", FirebaseRoomsRepository.mayInitializeMissingRoom(code))
+            assertTrue(FirebaseRoomsRepository.isJoinableWhenEmpty(code))
+            assertTrue(FirebaseRoomsRepository.roomCanBeJoined(true, FirebaseRoomsRepository.isJoinableWhenEmpty(code), 0))
+        }
+        assertFalse(FirebaseRoomsRepository.isJoinableWhenEmpty("JEE-05"))
+        assertFalse(FirebaseRoomsRepository.isJoinableWhenEmpty("COMMERCE-03"))
+        assertFalse(FirebaseRoomsRepository.isJoinableWhenEmpty("XYZ999"))
+    }
+
+    @Test
     fun joinByCodeNeverInitializesMissingNonPinnedRooms() {
         assertFalse(FirebaseRoomsRepository.mayInitializeMissingRoom("STUDY-404"))
         assertTrue(FirebaseRoomsRepository.mayInitializeMissingRoom("main-study-hall"))
