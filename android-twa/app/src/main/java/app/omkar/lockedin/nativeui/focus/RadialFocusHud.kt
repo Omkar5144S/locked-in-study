@@ -1,7 +1,10 @@
 package app.omkar.lockedin.nativeui.focus
 
 import android.view.HapticFeedbackConstants
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -80,6 +83,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -96,6 +100,20 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+@Composable
+private fun rememberReducedMotionFlag(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+}
 
 // Cyberpunk Tactical HUD palette
 val HudObsidian = Color(0xFF070911)
@@ -286,26 +304,34 @@ fun DockedFocusOrb(
     val density = LocalDensity.current
     val touchSlopPx = with(density) { 8.dp.toPx() }
     val subjectColor = subjectColorForTag(snapshot.subjectTag)
+    val reducedMotion = rememberReducedMotionFlag()
 
-    val breathingTransition = rememberInfiniteTransition(label = "hud_pill_breathing")
-    val breathScale by breathingTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (snapshot.isRunning) 1.035f else 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hud_breath_scale"
-    )
-    val breathAlpha by breathingTransition.animateFloat(
-        initialValue = 0.28f,
-        targetValue = if (snapshot.isRunning) 0.65f else 0.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hud_breath_alpha"
-    )
+    var breathScale: Float
+    var breathAlpha: Float
+    if (reducedMotion) {
+        breathScale = 1f
+        breathAlpha = if (snapshot.isRunning) 0.65f else 0.25f
+    } else {
+        val transition = rememberInfiniteTransition(label = "hud_pill_breathing")
+        breathScale = transition.animateFloat(
+            initialValue = 1f,
+            targetValue = if (snapshot.isRunning) 1.035f else 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hud_breath_scale"
+        ).value
+        breathAlpha = transition.animateFloat(
+            initialValue = 0.28f,
+            targetValue = if (snapshot.isRunning) 0.65f else 0.25f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hud_breath_alpha"
+        ).value
+    }
 
     Box(
         modifier = Modifier
@@ -453,6 +479,7 @@ fun FloatingQuickControlCard(
     onDismiss: () -> Unit
 ) {
     val density = LocalDensity.current
+    val reducedMotion = rememberReducedMotionFlag()
     val subjectColor = subjectColorForTag(snapshot.subjectTag)
     val cardW = 246.dp
     val cardWPx = with(density) { cardW.toPx() }
@@ -474,11 +501,11 @@ fun FloatingQuickControlCard(
     ) {
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(tween(150)) + scaleIn(
+            enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(150)) + scaleIn(
                 initialScale = 0.86f,
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium)
             ),
-            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.86f),
+            exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(120)) + scaleOut(targetScale = 0.86f),
             modifier = Modifier.offset { IntOffset(targetX, targetY) }
         ) {
             Column(
@@ -604,12 +631,14 @@ fun CenterFocusRingOverlay(
 ) {
     val scope = rememberCoroutineScope()
     val subjectColor = subjectColorForTag(snapshot.subjectTag)
-    val ringOffsetX = remember { Animatable(startOffsetX) }
-    val ringOffsetY = remember { Animatable(startOffsetY) }
-    val ringScale = remember { Animatable(0.55f) }
+    val reducedMotion = rememberReducedMotionFlag()
+    val ringOffsetX = remember { Animatable(if (reducedMotion) 0f else startOffsetX) }
+    val ringOffsetY = remember { Animatable(if (reducedMotion) 0f else startOffsetY) }
+    val ringScale = remember { Animatable(if (reducedMotion) 1f else 0.55f) }
     val springSpec = remember { SpringSpec<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow) }
 
     LaunchedEffect(Unit) {
+        if (reducedMotion) return@LaunchedEffect
         launch { ringOffsetX.animateTo(0f, springSpec) }
         launch { ringOffsetY.animateTo(0f, springSpec) }
         launch { ringScale.animateTo(1f, springSpec) }
@@ -758,6 +787,7 @@ fun ExpandedRadialFocusHud(
 ) {
     val view = LocalView.current
     val density = LocalDensity.current
+    val reducedMotion = rememberReducedMotionFlag()
     val nodes = remember(snapshot.isRunning, isSoundscapePlaying) {
         buildRadialNodes(snapshot.isRunning, isSoundscapePlaying)
     }
@@ -769,14 +799,18 @@ fun ExpandedRadialFocusHud(
     val wheelScope = rememberCoroutineScope()
     LaunchedEffect(Unit) { wheelVisible = true }
 
-    val fanOutScale by animateFloatAsState(
-        targetValue = if (wheelVisible) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.78f,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "radial_fan_out"
-    )
+    val fanOutScale: Float = if (reducedMotion) {
+        if (wheelVisible) 1f else 0f
+    } else {
+        animateFloatAsState(
+            targetValue = if (wheelVisible) 1f else 0f,
+            animationSpec = spring(
+                dampingRatio = 0.78f,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "radial_fan_out"
+        ).value
+    }
 
     val triggerCollapse: () -> Unit = {
         if (wheelVisible) {
@@ -788,7 +822,9 @@ fun ExpandedRadialFocusHud(
         }
     }
 
-    val telemetryRotation = if (!snapshot.isPaused && snapshot.isRunning) {
+    val telemetryRotation = if (reducedMotion || snapshot.isPaused || !snapshot.isRunning) {
+        0f
+    } else {
         val infiniteTransition = rememberInfiniteTransition(label = "hud_telemetry")
         val runningTelemetryRotation by infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -800,8 +836,6 @@ fun ExpandedRadialFocusHud(
             label = "telemetry_ring_rotation"
         )
         runningTelemetryRotation
-    } else {
-        0f
     }
 
     LaunchedEffect(highlightedIndex) {
@@ -953,11 +987,15 @@ fun ExpandedRadialFocusHud(
             nodes.forEachIndexed { idx, spec ->
                 val offset = nodeOffsets[idx]
                 val isHighlighted = idx == highlightedIndex
-                val nodeScale by animateFloatAsState(
-                    targetValue = if (isHighlighted) 1.18f else 1.0f,
-                    animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                    label = "node_scale_$idx"
-                )
+                val nodeScale: Float = if (reducedMotion) {
+                    if (isHighlighted) 1.18f else 1.0f
+                } else {
+                    animateFloatAsState(
+                        targetValue = if (isHighlighted) 1.18f else 1.0f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                        label = "node_scale_$idx"
+                    ).value
+                }
                 val accent = spec.activeAccent
 
                 Box(

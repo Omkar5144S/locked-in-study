@@ -19,6 +19,7 @@ import app.omkar.lockedin.nativeui.focus.FocusTimerService
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyLogic
+import app.omkar.lockedin.nativeui.data.FocusSessionStore
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.PetMood
@@ -249,13 +250,82 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+
+        // R4: restart a session that survived process death / reboot.
+        resumeSavedSessionIfNeeded()
+    }
+
+    private fun resumeSavedSessionIfNeeded() {
+        val state = _uiState.value
+        if (!state.isRunning) return
+        val ctx = getApplication<Application>()
+        val mins = if (state.mode == FocusMode.Stopwatch) 240 else ((state.remainingMs / 60_000L).toInt().coerceAtLeast(1))
+        val secs = if (state.mode == FocusMode.Stopwatch) 0 else ((state.remainingMs / 1000L).toInt().coerceAtLeast(60))
+        FocusConfigStore.startSession(ctx, mins, secs, null)
+        if (state.strictLockActive) FocusConfigStore.setStrictDeadlineElapsedMs(ctx, state.strictDeadlineElapsedMs)
+        SoundscapeController.onFocusTimerStarted(ctx)
+        EconomyAndPetStore.setPetMood(PetMood.STUDYING)
+        phoneDownMonitor.startMonitoring()
+        startTicker()
+        FocusTimerService.sync(ctx, isActiveSession = true)
+        FocusOverlayService.sync(ctx)
+        FocusSessionBridge.updateFromFocusState(
+            mode = state.mode,
+            totalDurationMs = state.totalDurationMs,
+            remainingMs = state.remainingMs,
+            elapsedMs = state.elapsedMs,
+            progress = state.progress,
+            formattedTime = state.formattedTime,
+            isRunning = true,
+            isPaused = false,
+            subjectTag = state.subjectTag,
+            sessionQuestionsSolved = state.sessionQuestionsSolved,
+            questionLapElapsedMs = state.questionLapElapsedMs,
+            sessionMistakeNotesCount = state.sessionMistakeNotes.size,
+            floatingHudEnabled = state.floatingHudEnabled,
+            strictModeEnabled = state.strictModeEnabled,
+            isPowerBreak = state.isPowerBreak,
+            powerBreakRemainingMs = state.powerBreakRemainingMs
+        )
+    }
+
+    /** Builds a serializable anchor from the current in-memory session state. */
+    private fun currentAnchor(): FocusSessionStore.Anchor {
+        val state = _uiState.value
+        return FocusSessionStore.Anchor(
+            mode = state.mode.name,
+            totalDurationMs = state.totalDurationMs,
+            remainingMs = state.remainingMs,
+            elapsedMs = state.elapsedMs,
+            isRunning = state.isRunning,
+            isPaused = state.isPaused,
+            isPowerBreak = state.isPowerBreak,
+            subjectTag = state.subjectTag,
+            anchorElapsedRealtimeMs = anchorElapsedRealtimeMs,
+            anchorWallMs = System.currentTimeMillis(),
+            sessionAccumulatedMs = sessionAccumulatedMs,
+            phoneDownAccumulatedMs = phoneDownAccumulatedMs,
+            powerBreakRemainingMs = state.powerBreakRemainingMs,
+            powerBreakDurationMinutes = state.powerBreakDurationMinutes,
+            lastCompletedSubjectTag = state.lastCompletedSubjectTag,
+            powerBreakAnchorElapsedMs = powerBreakAnchorElapsedMs,
+            questionLapAccumulatedMs = questionLapAccumulatedMs,
+            questionLapCuedForCurrentLap = questionLapCuedForCurrentLap,
+            sessionQuestionsSolved = state.sessionQuestionsSolved,
+            sessionMistakeNotes = state.sessionMistakeNotes,
+            strictLockActive = state.strictLockActive,
+            strictDeadlineElapsedMs = state.strictDeadlineElapsedMs,
+            isLectureSession = state.isLectureSession,
+            lectureCheckpointsCount = state.lectureCheckpointsCount,
+            lastLectureCheckpointPrompt = state.lastLectureCheckpointPrompt
+        )
     }
 
     private fun loadInitialState(): FocusUiState {
         val ctx = getApplication<Application>()
         val today = todayString()
         val savedDate = prefs.getString(KEY_TODAY_DATE, "") ?: ""
-        val todayMins = if (savedDate == today) prefs.getInt(KEY_TODAY_MINUTES, 0) else 0
+        var todayMins = if (savedDate == today) prefs.getInt(KEY_TODAY_MINUTES, 0) else 0
         if (savedDate != today) {
             prefs.edit().putString(KEY_TODAY_DATE, today).putInt(KEY_TODAY_MINUTES, 0).apply()
         }
@@ -263,8 +333,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val customMins = prefs.getInt(KEY_CUSTOM_MINUTES, 35).coerceIn(5, 180)
         val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
         val strictPref = prefs.getBoolean(KEY_STRICT_MODE, false) && a11yEnabled
+        val streak = prefs.getInt(KEY_STREAK_DAYS, 0)
 
-        return FocusUiState(
+        var state = FocusUiState(
             mode = FocusMode.Pomodoro,
             customMinutes = customMins,
             totalDurationMs = 25 * 60 * 1000L,
@@ -277,11 +348,132 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             allowYouTubeStudy = FocusConfigStore.isAllowYouTubeStudy(ctx),
             allowPhysicsWallah = FocusConfigStore.isAllowPhysicsWallah(ctx),
             blockShortsInFocus = FocusConfigStore.isBlockShorts(ctx),
-            streakDays = prefs.getInt(KEY_STREAK_DAYS, 0),
+            streakDays = streak,
             todayFocusMinutes = todayMins,
             studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM",
             streamSubjects = AcademicStreams.getSubjectsForStream(prefs),
             floatingHudEnabled = prefs.getBoolean(KEY_FLOATING_HUD_ENABLED, true)
+        )
+
+        // --- R4: restore a session killed mid-flight (process death / reboot) ---
+        val anchor = FocusSessionStore.load(ctx)
+        val restored = if (anchor != null) restoreOverlay(ctx, anchor, state, todayMins, streak) else null
+        if (restored != null) state = restored.first
+        todayMins = restored?.second ?: todayMins
+        return state
+    }
+
+    /**
+     * R4: overlays a saved session anchor onto [base]. Returns the overlaid state plus the
+     * corrected today-minutes/streak when a completed session was recorded while the app was dead.
+     * Returns null when there is nothing resumable (normal launch).
+     */
+    private fun restoreOverlay(
+        ctx: Context,
+        anchor: FocusSessionStore.Anchor,
+        base: FocusUiState,
+        todayMins: Int,
+        streak: Int
+    ): Pair<FocusUiState, Int>? {
+        if (!anchor.isResumable || anchor.anchorElapsedRealtimeMs <= 0L) return null
+
+        val now = SystemClock.elapsedRealtime()
+        val delta = (now - anchor.anchorElapsedRealtimeMs).coerceAtLeast(0L)
+
+        // Populate the private anchor fields so the ticker continues from the saved moment.
+        anchorElapsedRealtimeMs = anchor.anchorElapsedRealtimeMs
+        anchorRemainingMs = anchor.remainingMs
+        anchorStopwatchMs = anchor.elapsedMs
+        sessionAccumulatedMs = anchor.sessionAccumulatedMs
+        phoneDownAccumulatedMs = anchor.phoneDownAccumulatedMs
+        questionLapAccumulatedMs = anchor.questionLapAccumulatedMs
+        questionLapCuedForCurrentLap = anchor.questionLapCuedForCurrentLap
+        powerBreakAnchorElapsedMs = anchor.powerBreakAnchorElapsedMs
+        powerBreakAnchorRemainingMs = anchor.powerBreakRemainingMs
+        lastTickWallMs = now
+
+        return when {
+            anchor.isPowerBreak -> {
+                val remaining = (anchor.powerBreakRemainingMs - delta).coerceAtLeast(0L)
+                if (remaining <= 0L) {
+                    // Break ended while the app was dead: record it, clear the anchor, no active session.
+                    StudyHistoryStore.recordPowerBreak(
+                        ctx = ctx,
+                        minutes = anchor.powerBreakDurationMinutes,
+                        subject = anchor.lastCompletedSubjectTag
+                    )
+                    FocusSessionStore.clear(ctx)
+                    null
+                } else {
+                    Pair(
+                        base.copy(
+                            isRunning = false,
+                            isPaused = false,
+                            isPowerBreak = true,
+                            powerBreakRemainingMs = remaining,
+                            powerBreakDurationMinutes = anchor.powerBreakDurationMinutes,
+                            lastCompletedSubjectTag = anchor.lastCompletedSubjectTag,
+                            subjectTag = anchor.subjectTag.ifBlank { base.subjectTag },
+                            remainingMs = remaining,
+                            elapsedMs = anchor.elapsedMs,
+                            strictLockActive = anchor.strictLockActive,
+                            strictDeadlineElapsedMs = anchor.strictDeadlineElapsedMs,
+                            phoneDownMinutesSession = (anchor.phoneDownAccumulatedMs / 60_000L).toInt()
+                        ),
+                        todayMins
+                    )
+                }
+            }
+            else -> {
+                val remaining = (anchor.remainingMs - delta).coerceAtLeast(0L)
+                if (remaining <= 0L) {
+                    // Countdown finished while dead: record the completed session, clear the anchor.
+                    val (recToday, recStreak) = recordCompletedSessionFromAnchor(ctx, anchor)
+                    FocusSessionStore.clear(ctx)
+                    Pair(
+                        base.copy(todayFocusMinutes = recToday, streakDays = recStreak),
+                        recToday
+                    )
+                } else {
+                    Pair(
+                        base.copy(
+                            mode = FocusMode.entries.firstOrNull { it.name == anchor.mode } ?: base.mode,
+                            totalDurationMs = anchor.totalDurationMs,
+                            remainingMs = remaining,
+                            elapsedMs = anchor.elapsedMs,
+                            isRunning = true,
+                            isPaused = false,
+                            isPowerBreak = false,
+                            subjectTag = anchor.subjectTag.ifBlank { base.subjectTag },
+                            strictLockActive = anchor.strictLockActive,
+                            strictDeadlineElapsedMs = anchor.strictDeadlineElapsedMs,
+                            sessionQuestionsSolved = anchor.sessionQuestionsSolved,
+                            questionLapElapsedMs = anchor.questionLapAccumulatedMs,
+                            sessionMistakeNotes = anchor.sessionMistakeNotes,
+                            isLectureSession = anchor.isLectureSession,
+                            lectureCheckpointsCount = anchor.lectureCheckpointsCount,
+                            lastLectureCheckpointPrompt = anchor.lastLectureCheckpointPrompt,
+                            phoneDownMinutesSession = (anchor.phoneDownAccumulatedMs / 60_000L).toInt()
+                        ),
+                        todayMins
+                    )
+                }
+            }
+        }
+    }
+
+    private fun recordCompletedSessionFromAnchor(
+        ctx: Context,
+        anchor: FocusSessionStore.Anchor
+    ): Pair<Int, Int> {
+        val completedMinutes = (anchor.totalDurationMs / 60_000L).toInt().coerceAtLeast(1)
+        return StudyHistoryStore.recordSession(
+            ctx = ctx,
+            minutes = completedMinutes,
+            subject = anchor.subjectTag.ifBlank { "General" },
+            mode = anchor.mode,
+            questionsSolved = anchor.sessionQuestionsSolved,
+            mistakeNotes = anchor.sessionMistakeNotes
         )
     }
 
@@ -389,6 +581,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             _uiState.update { it.copy(totalDurationMs = total, remainingMs = remaining) }
         }
+        // R4: keep the anchor in sync when a live session is adjusted.
+        if (current.isRunning) FocusSessionStore.save(getApplication(), currentAnchor())
     }
 
     fun updateSubjectTag(tag: String) {
@@ -516,6 +710,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 sessionJustCompleted = false
             )
         }
+        // R4: persist the power-break anchor so a break survives process death / reboot.
+        FocusSessionStore.save(getApplication(), currentAnchor())
         powerBreakJob?.cancel()
         FocusTimerService.sync(getApplication(), isActiveSession = true)
         powerBreakJob = viewModelScope.launch {
@@ -559,6 +755,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(isPowerBreak = false, powerBreakRemainingMs = it.powerBreakDurationMinutes * 60_000L)
         }
+        // R4: break ended — no active focus session to persist.
+        FocusSessionStore.clear(getApplication())
         FocusTimerService.sync(getApplication(), _uiState.value.isRunning || _uiState.value.isPaused)
     }
 
@@ -629,6 +827,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 phoneDownMinutesSession = (phoneDownAccumulatedMs / 60_000L).toInt()
             )
         }
+        // R4: persist the anchor so the session survives process death / reboot.
+        FocusSessionStore.save(getApplication(), currentAnchor())
         FocusSessionBridge.updateFromFocusState(
             mode = _uiState.value.mode,
             totalDurationMs = _uiState.value.totalDurationMs,
@@ -668,6 +868,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         EconomyAndPetStore.setPetMood(PetMood.SLEEPING)
 
         _uiState.update { it.copy(isRunning = false, isPaused = true, isPhoneDownActive = false) }
+        // R4: persist the anchor so a paused session survives process death / reboot.
+        FocusSessionStore.save(getApplication(), currentAnchor())
         FocusTimerService.sync(getApplication(), isActiveSession = true)
         FocusOverlayService.sync(getApplication())
     }
@@ -725,6 +927,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 strictDeadlineElapsedMs = 0L
             )
         }
+        // R4: session ended by the user — drop the saved anchor.
+        FocusSessionStore.clear(getApplication())
         FocusTimerService.sync(getApplication(), isActiveSession = false)
         FocusOverlayService.sync(getApplication())
     }
@@ -833,6 +1037,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 sessionMistakeNotes = emptyList()
             )
         }
+        // R4: countdown reached zero — session complete, drop the saved anchor.
+        FocusSessionStore.clear(getApplication())
         FocusTimerService.sync(getApplication(), isActiveSession = false)
         FocusOverlayService.sync(getApplication())
     }

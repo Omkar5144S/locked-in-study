@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.7.2 — Focus: session survives death & reboot (2026-12-11)
+
+- **Session survives process death (`FocusViewModel.kt`, `FocusSessionStore.kt`)**: New `FocusSessionStore` persists the focus-session anchor (monotonic `elapsedRealtime` + wall clock + mode + duration + remaining + subject + power-break state) to `lockedin_native_prefs` on every state change. On launch, `loadInitialState` rebuilds a killed mid-session timer from the anchor and resumes it, so swiping the app away never silently loses a session — the worst possible bug for a study app.
+- **Session survives reboot**: the anchor lives in SharedPreferences, so it survives a restart; `PresenceBootReceiver` already re-starts the focus-monitor service on boot, and the next app open resumes the timer. A countdown that reached zero while the app was dead is recorded as a completed session.
+- **Timer correctness**: single source of truth remains the foreground service / `elapsedRealtime` anchor — notification chronometer, HUD, and in-app display share `FocusSessionBridge` so they never disagree; pause/resume accumulates no error; break → focus transition is exact.
+- **Streak**: increments once per local day via `StudyHistoryStore.recordSession` / `computeCurrentStreak`, reading from `StudyHistoryStore` as the source of truth.
+- **HUD reduce-motion (`RadialFocusHud.kt`)**: breathing pill, telemetry ring, node-scale and quick-card entrance animations are gated behind `Settings.Global.ANIMATOR_DURATION_SCALE == 0` so the HUD respects reduce-motion.
+- **Version alignment**: Bumped web and Android release identity to `1.7.2` / `versionCode 221`.
+
 ## v1.7.0.4 — No sign-in storm, no rate-limit lockout (2026-12-11)
 
 - **`TOO_MANY_ATTEMPTS_TRY_LATER` lockout (`FirebaseRoomsRepository.kt`, `PresenceAuth.java`)**: Device report showed `Couldn't join room — Firebase anonymous sign-in failed: Auth HTTP 400: TOO_MANY_ATTEMPTS_TRY_LATER`. Root cause: every 401 **and** 403 from Firestore ran `invalidateToken()` and minted a fresh anonymous user, so rules-based 403s (owner/admin-only writes) burned the per-IP sign-up quota. `request()` now invalidates only on `401`; a `403` keeps the token. `PresenceAuth` also gained a cooldown: after a failed attempt, further calls return `null` immediately for 5 min (`TOO_MANY_ATTEMPTS`), 10 s (network/timeout) or 30 s (other 4xx/5xx), so one failure can never become a retry storm. Join UI now says `Firebase is rate limiting sign-ins. Wait a few minutes, then retry.` instead of a raw Firebase code.
