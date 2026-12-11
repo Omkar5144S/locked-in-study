@@ -20,6 +20,17 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
+// R2 Step 2: TURN credentials arrive via environment (CI secrets) or the
+// git-ignored local.properties — never hardcoded in source. Empty = STUN-only.
+def turnLocalProps = new Properties()
+def turnLocalPropsFile = file("local.properties")
+if (turnLocalPropsFile.exists()) {
+    turnLocalPropsFile.withInputStream { turnLocalProps.load(it) }
+}
+def turnUrls = System.getenv("TURN_URLS") ?: turnLocalProps.getProperty("TURN_URLS", "") ?: ""
+def turnUsername = System.getenv("TURN_USERNAME") ?: turnLocalProps.getProperty("TURN_USERNAME", "") ?: ""
+def turnPassword = System.getenv("TURN_PASSWORD") ?: turnLocalProps.getProperty("TURN_PASSWORD", "") ?: ""
+
 android {
     compileSdkVersion 36
     namespace "app.omkar.lockedin"
@@ -27,8 +38,11 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 215
-        versionName "1.6.9.1"
+        versionCode 216
+        versionName "1.7.0"
+        buildConfigField "String", "TURN_URLS", "\"${turnUrls.replace('\\', '\\\\').replace('"', '\\"')}\""
+        buildConfigField "String", "TURN_USERNAME", "\"${turnUsername.replace('\\', '\\\\').replace('"', '\\"')}\""
+        buildConfigField "String", "TURN_PASSWORD", "\"${turnPassword.replace('\\', '\\\\').replace('"', '\\"')}\""
 
         resValue "string", "appName", "LOCKED-IN Study"
         resValue "string", "launcherName", "LOCKED-IN"
@@ -81,6 +95,7 @@ android {
     }
     buildFeatures {
         compose true
+        buildConfig true
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

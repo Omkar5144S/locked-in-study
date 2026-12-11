@@ -64,7 +64,66 @@ internal object RoomSessionLogic {
         if (isMicEnabled) android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
         else android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
 
-    const val ROOM_HEARTBEAT_INTERVAL_MS = 45_000L
+    const val ROOM_HEARTBEAT_INTERVAL_MS = 30_000L
+
+    /** Ghost cutoff (R2 Step 4): a participant whose heartbeat is older than this is pruned. */
+    const val PARTICIPANT_PRUNE_MS = 45_000L
+
+    /** Parse the BuildConfig TURN url list (comma separated, blank = STUN-only build). */
+    fun parseTurnUrls(raw: String): List<String> =
+        raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    /** R2 Step 1: after this many consecutive stream drops, fall back to polling (kept for a week). */
+    fun shouldFallbackToPolling(consecutiveStreamFailures: Int): Boolean =
+        consecutiveStreamFailures >= 2
+
+    fun streamRetryDelayMs(consecutiveFailures: Int): Long = when {
+        consecutiveFailures <= 1 -> 1_000L
+        consecutiveFailures == 2 -> 3_000L
+        consecutiveFailures == 3 -> 6_000L
+        else -> 12_000L
+    }
+
+    data class WebChannelFrames(val frames: List<String>, val remainder: String)
+
+    /**
+     * Splits a WebChannel byte stream buffer into `<utf16-length>\n<payload>` frames.
+     * Lengths count UTF-16 code units, i.e. Kotlin [String.length] units, so reading the
+     * stream as chars and slicing by length is exact, emoji included. Incomplete trailing
+     * data is returned as the remainder to prepend to the next chunk.
+     */
+    fun extractWebChannelFrames(buffer: String): WebChannelFrames {
+        val frames = mutableListOf<String>()
+        var rest = buffer
+        while (true) {
+            val trimmed = rest.trimStart('\n', '\r')
+            if (trimmed.isEmpty()) return WebChannelFrames(frames, "")
+            val headerEnd = trimmed.indexOf('\n')
+            if (headerEnd < 0) return WebChannelFrames(frames, rest)
+            val length = trimmed.substring(0, headerEnd).trim().toIntOrNull()
+                ?: return WebChannelFrames(frames, rest)
+            val payloadStart = headerEnd + 1
+            if (trimmed.length - payloadStart < length) return WebChannelFrames(frames, rest)
+            frames += trimmed.substring(payloadStart, payloadStart + length)
+            rest = trimmed.substring(payloadStart + length)
+        }
+    }
+
+    enum class ListenMessageKind { DOCUMENT_CHANGE, DOCUMENT_DELETE, TARGET_CURRENT, TARGET_RESET, EXISTENCE_FILTER, STREAM_ERROR, NOOP, OTHER }
+
+    fun classifyListenMessage(messageJson: String): ListenMessageKind {
+        val msg = messageJson.trim()
+        return when {
+            msg == "\"noop\"" || msg.startsWith("\"noop\"") -> ListenMessageKind.NOOP
+            msg.startsWith("{\"error\"") -> ListenMessageKind.STREAM_ERROR
+            msg.contains("\"documentChange\"") -> ListenMessageKind.DOCUMENT_CHANGE
+            msg.contains("\"documentDelete\"") || msg.contains("\"documentRemove\"") -> ListenMessageKind.DOCUMENT_DELETE
+            msg.contains("\"targetChangeType\"") && msg.contains("\"CURRENT\"") -> ListenMessageKind.TARGET_CURRENT
+            msg.contains("\"targetChangeType\"") && msg.contains("\"RESET\"") -> ListenMessageKind.TARGET_RESET
+            msg.contains("\"filter\"") -> ListenMessageKind.EXISTENCE_FILTER
+            else -> ListenMessageKind.OTHER
+        }
+    }
 
     data class HeartbeatSnapshot(
         val roomId: String,

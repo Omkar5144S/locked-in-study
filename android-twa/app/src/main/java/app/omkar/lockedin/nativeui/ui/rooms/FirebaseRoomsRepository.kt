@@ -81,14 +81,16 @@ data class FirestoreTimestampWire(
 class FirebaseRoomsRepository(context: Context) {
 
     companion object {
-        private const val PROJECT_ID = "my-study-project-c37cd"
+        internal const val PROJECT_ID = "my-study-project-c37cd"
         internal const val WEB_API_KEY = "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0"
         private const val BASE_URL =
             "https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default)/documents"
         private const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         private const val CONNECT_TIMEOUT_MS = 8000
         private const val READ_TIMEOUT_MS = 8000
-        private const val ACTIVE_HEARTBEAT_MS = 90_000L
+        // R2 Step 4: participants whose heartbeat is older than 45 s are pruned as ghosts.
+        // Writers heartbeat every 30 s (RoomSessionLogic.ROOM_HEARTBEAT_INTERVAL_MS).
+        private const val ACTIVE_HEARTBEAT_MS = 45_000L
         private const val FUTURE_HEARTBEAT_TOLERANCE_MS = 5 * 60_000L
         private const val EMPTY_ROOM_PRUNE_MS = 5 * 60_000L
         private const val MAIN_ROOM_ID = "MAIN-STUDY-HALL"
@@ -674,10 +676,14 @@ class FirebaseRoomsRepository(context: Context) {
             token
         ) ?: return@withContext emptyList<SharedStroke>() to 0
         val docs = res.optJSONArray("documents") ?: return@withContext emptyList<SharedStroke>() to 0
+        parseWhiteboardDocs((0 until docs.length()).mapNotNull { docs.optJSONObject(it) })
+    }
+
+    /** Shared by REST polling and the WebChannel listen cache (R2 Step 1). */
+    internal fun parseWhiteboardDocs(docs: List<JSONObject>): Pair<List<SharedStroke>, Int> {
         var clearEpoch = 0
         val strokes = mutableListOf<SharedStroke>()
-        for (i in 0 until docs.length()) {
-            val doc = docs.optJSONObject(i) ?: continue
+        for (doc in docs) {
             val docId = doc.optString("name", "").substringAfterLast('/')
             val fields = doc.optJSONObject("fields") ?: continue
             val type = readStr(fields, "type")
@@ -707,7 +713,37 @@ class FirebaseRoomsRepository(context: Context) {
                 }
             }
         }
-        strokes to clearEpoch
+        return strokes to clearEpoch
+    }
+
+    /** Parses one connections document (native array fields; listen mode does not fetch web subcollections). */
+    internal fun parseConnectionDoc(doc: JSONObject): RoomConnectionSignal? {
+        val id = doc.optString("name", "").substringAfterLast('/')
+        if (id.isBlank()) return null
+        val fields = doc.optJSONObject("fields") ?: return null
+        val signal = parseSignalFields(id, fields) ?: return null
+        val offerIce = if (fields.has("offerIceCandidates")) readStringArray(fields, "offerIceCandidates") else emptyList()
+        val answerIce = if (fields.has("answerIceCandidates")) readStringArray(fields, "answerIceCandidates") else emptyList()
+        return signal.copy(
+            offerIceCandidates = offerIce,
+            answerIceCandidates = answerIce,
+            updatedAtMs = readLong(fields, "updatedAtMs", signal.updatedAtMs)
+        )
+    }
+
+    suspend fun deleteParticipant(roomId: String, peerId: String): Boolean = withContext(Dispatchers.IO) {
+        if (peerId.isBlank()) return@withContext false
+        val (token, _) = resolveAuthOrGuest()
+        val canonicalRoomId = normalizeRoomCode(roomId)
+        request("DELETE", "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/participants/${urlEncode(peerId)}", null, token) != null
+    }
+
+    /** R2 Step 4: a peer that failed ICE after retries leaves the roster AND Firestore. */
+    suspend fun deleteParticipantAndSignals(roomId: String, peerId: String): Boolean = withContext(Dispatchers.IO) {
+        if (peerId.isBlank()) return@withContext false
+        fetchRoomSignals(roomId).filter { it.fromUid == peerId || it.toUid == peerId }
+            .forEach { signal -> deleteConnectionSignal(roomId, signal.id) }
+        deleteParticipant(roomId, peerId)
     }
 
     suspend fun upsertWhiteboardStroke(roomId: String, stroke: SharedStroke, epoch: Int): Boolean =
@@ -865,30 +901,16 @@ class FirebaseRoomsRepository(context: Context) {
                 .put("type", str("answer")).put("sdp", str(answerSdp))))); mask += "answer"
         }
         if (iceCandidates != null) {
+            // R2 Step 1: candidates ride in the connection document array fields only.
+            // The old per-candidate callerCandidates/calleeCandidates subcollection
+            // writes (web-app compatibility) cost one sequential HTTP round trip per
+            // ICE candidate on every publish — a major join-latency and quota sink.
+            // fetchRoomSignals still reads web-written subcollections as a fallback.
             val field = if (candidatesForOfferer) "offerIceCandidates" else "answerIceCandidates"
             fields.put(field, JSONObject().put("arrayValue", JSONObject().put("values", JSONArray().apply {
                 iceCandidates.forEach { put(str(it)) }
             })))
             mask += field
-            val webCollection = if (candidatesForOfferer) "callerCandidates" else "calleeCandidates"
-            iceCandidates.forEach { encodedCandidate ->
-                val first = encodedCandidate.indexOf('|')
-                val second = encodedCandidate.indexOf('|', first + 1)
-                if (first < 0 || second < 0) return@forEach
-                val candidateString = encodedCandidate.substring(second + 1)
-                if (candidateString.isBlank()) return@forEach
-                val candidateFields = JSONObject().apply {
-                    put("candidate", str(candidateString))
-                    encodedCandidate.substring(0, first).takeIf { it.isNotBlank() }?.let { put("sdpMid", str(it)) }
-                    put("sdpMLineIndex", intVal(encodedCandidate.substring(first + 1, second).toIntOrNull() ?: 0))
-                }
-                val documentId = "native_${encodedCandidate.hashCode().toUInt().toString(16)}"
-                val candidateBody = JSONObject().put("fields", JSONObject()
-                    .put("candidate", JSONObject().put("mapValue", JSONObject().put("fields", candidateFields)))
-                    .put("createdAt", tsVal(isoTimestampNow())))
-                request("PATCH", "$BASE_URL/rooms/${urlEncode(roomId)}/connections/${urlEncode(id)}/$webCollection/${urlEncode(documentId)}",
-                    candidateBody.toString(), token)
-            }
         }
         fields.put("updatedAtMs", intVal(System.currentTimeMillis())); mask += "updatedAtMs"
         val query = mask.joinToString("") { "&updateMask.fieldPaths=${urlEncode(it)}" }
@@ -1158,7 +1180,7 @@ class FirebaseRoomsRepository(context: Context) {
         )
     }
 
-    private fun parseRoomDoc(doc: JSONObject): StudyRoom? {
+    internal fun parseRoomDoc(doc: JSONObject): StudyRoom? {
         val docName = doc.optString("name", "")
         val docId = docName.substringAfterLast('/')
         if (docId.isBlank()) return null
@@ -1220,7 +1242,7 @@ class FirebaseRoomsRepository(context: Context) {
         )
     }
 
-    private fun parseParticipantDoc(doc: JSONObject, selfPeerId: String): RoomParticipant? {
+    internal fun parseParticipantDoc(doc: JSONObject, selfPeerId: String): RoomParticipant? {
         val docId = doc.optString("name", "").substringAfterLast('/')
         if (docId.isBlank()) return null
         val fields = doc.optJSONObject("fields") ?: return null
@@ -1270,7 +1292,7 @@ class FirebaseRoomsRepository(context: Context) {
         return active to newest
     }
 
-    private fun parseMessageDoc(doc: JSONObject, selfUid: String): RoomMessage? {
+    internal fun parseMessageDoc(doc: JSONObject, selfUid: String): RoomMessage? {
         val docId = doc.optString("name", "").substringAfterLast('/')
         if (docId.isBlank()) return null
         val fields = doc.optJSONObject("fields") ?: return null

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import app.omkar.lockedin.BuildConfig
 import org.webrtc.IceCandidate
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
@@ -98,6 +99,8 @@ class WebRtcRoomClient(context: Context) {
     private val _remoteVideoTracks = MutableStateFlow<Map<String, VideoTrack>>(emptyMap())
     val remoteVideoTracks: StateFlow<Map<String, VideoTrack>> = _remoteVideoTracks.asStateFlow()
     var onDataChannelMessage: ((remoteUid: String, message: String) -> Unit)? = null
+    /** R2 Step 4: invoked when a peer exhausts ICE retries; the owner removes it remotely too. */
+    var onPeerFailed: ((remoteUid: String) -> Unit)? = null
     private val activeSpeakers = MutableStateFlow<Map<String, Float>>(emptyMap())
     val speakerLevels: StateFlow<Map<String, Float>> = activeSpeakers.asStateFlow()
     private val audioManager get() = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -109,6 +112,17 @@ class WebRtcRoomClient(context: Context) {
 
     fun peerDiagnostics(): String = peerConnections.entries.sortedBy { it.key }.joinToString("; ") { (uid, entry) ->
         "${uid.take(10)} sig=${entry.connection.signalingState()} ice=${entry.connection.iceConnectionState()} localIce=${localCandidateSnapshot(entry).size} queuedRemoteIce=${synchronized(entry.pendingCandidates) { entry.pendingCandidates.size }}"
+    } + " turnServers=${RoomSessionLogic.parseTurnUrls(BuildConfig.TURN_URLS).size}"
+
+    /** R2 Step 4: foreground/network-change renegotiation — restart ICE on every live peer now. */
+    fun restartIceForAllPeers() {
+        peerConnections.forEach { (remoteUid, entry) ->
+            entry.disconnectAttempts = 0
+            runCatching { entry.connection.restartIce() }
+            _mediaState.update { old ->
+                old.copy(peerConnectionStates = old.peerConnectionStates + (remoteUid to "Reconnecting…"))
+            }
+        }
     }
 
     private val _mediaState = MutableStateFlow(
@@ -183,15 +197,20 @@ class WebRtcRoomClient(context: Context) {
         publish: (String, String, String?, String?, List<String>?, Boolean) -> Unit
     ): PeerEntry? {
         val f = ensureFactory() ?: return null
+        // R2 Step 2: real TURN only, from BuildConfig (CI secrets / local.properties) —
+        // never hardcoded, never public demo-relay credentials. An empty
+        // TURN_URLS build is STUN-only: host/symmetric-NAT peers may then fail to
+        // connect (surfaced in peerDiagnostics as turnServers=0).
         val iceServers = arrayListOf(
-            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("turn:openrelay.metered.ca:80")
-                .setUsername("openrelayproject").setPassword("openrelayproject").createIceServer(),
-            PeerConnection.IceServer.builder("turn:openrelay.metered.ca:443?transport=tcp")
-                .setUsername("openrelayproject").setPassword("openrelayproject").createIceServer(),
-            PeerConnection.IceServer.builder("turns:openrelay.metered.ca:443")
-                .setUsername("openrelayproject").setPassword("openrelayproject").createIceServer()
+            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
         )
+        for (turnUrl in RoomSessionLogic.parseTurnUrls(BuildConfig.TURN_URLS)) {
+            val builder = PeerConnection.IceServer.builder(turnUrl)
+            if (BuildConfig.TURN_USERNAME.isNotBlank()) {
+                builder.setUsername(BuildConfig.TURN_USERNAME).setPassword(BuildConfig.TURN_PASSWORD)
+            }
+            iceServers += builder.createIceServer()
+        }
         val config = PeerConnection.RTCConfiguration(iceServers)
         val holder = arrayOfNulls<PeerEntry>(1)
         val pc = f.createPeerConnection(config, object : PeerConnection.Observer {
@@ -210,6 +229,7 @@ class WebRtcRoomClient(context: Context) {
                 _mediaState.update { old -> old.copy(peerConnectionStates = old.peerConnectionStates + (remoteUid to renderedStatus)) }
                 if ((state == PeerConnection.IceConnectionState.DISCONNECTED || state == PeerConnection.IceConnectionState.FAILED) && entry != null) {
                     if (state == PeerConnection.IceConnectionState.FAILED && entry.disconnectAttempts >= 2) {
+                        onPeerFailed?.invoke(remoteUid)
                         closePeer(remoteUid)
                     } else {
                         entry.disconnectJob?.cancel()
@@ -491,6 +511,14 @@ class WebRtcRoomClient(context: Context) {
             runCatching { entry.dataChannel?.dispose() }
             entry.dataChannelObserver = null
             activeSpeakers.update { it - remoteUid }
+            peerConnectedSinceMs.remove(remoteUid)
+            _mediaState.update { old ->
+                old.copy(
+                    peerConnectionStates = old.peerConnectionStates - remoteUid,
+                    peerHealth = old.peerHealth - remoteUid,
+                    videoStalled = old.videoStalled - remoteUid
+                )
+            }
             entry.connection.let {
             try { it.close(); it.dispose() } catch (_: Throwable) { }
             }

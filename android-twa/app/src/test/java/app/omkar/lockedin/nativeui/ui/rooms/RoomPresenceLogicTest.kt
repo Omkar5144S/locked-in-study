@@ -119,13 +119,69 @@ class RoomPresenceLogicTest {
     }
 
     @Test
-    fun heartbeatIsActiveThroughNinetySecondsAndExpiresAfterward() {
+    fun heartbeatIsActiveThroughFortyFiveSecondsAndExpiresAfterward() {
+        // R2 Step 4: ghost prune window is 45 s (writers heartbeat every 30 s).
         val now = 1_000_000L
-        assertTrue(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 90_000L, now))
-        assertFalse(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 90_001L, now))
+        assertTrue(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 45_000L, now))
+        assertFalse(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 45_001L, now))
+        assertFalse(FirebaseRoomsRepository.isParticipantHeartbeatActive(now - 90_000L, now))
         assertFalse(FirebaseRoomsRepository.isParticipantHeartbeatActive(0L, now))
         assertTrue(FirebaseRoomsRepository.isParticipantHeartbeatActive(now + 60_000L, now))
         assertFalse(FirebaseRoomsRepository.isParticipantHeartbeatActive(now + 6 * 60_000L, now))
+        assertEquals(45_000L, RoomSessionLogic.PARTICIPANT_PRUNE_MS)
+        assertEquals(30_000L, RoomSessionLogic.ROOM_HEARTBEAT_INTERVAL_MS)
+    }
+
+    @Test
+    fun webChannelFramesSplitOnUtf16LengthsIncludingEmojiPayloads() {
+        val first = "[[1,[{\"documentChange\":{\"document\":{\"name\":\"rooms/A\"}}}]]]"
+        val second = "[[2,[\"noop\"]]]"
+        val emojiPayload = "[[3,[{\"x\":\"⚡fire\"}]]]"
+        fun frame(payload: String) = "${payload.length}\n$payload"
+        val all = frame(first) + frame(second) + frame(emojiPayload)
+        // The ⚡ is one UTF-16 unit pair in Java length terms (String.length == 2 for it),
+        // which is exactly the unit the wire length counts.
+        val (frames, remainder) = RoomSessionLogic.extractWebChannelFrames(all)
+        assertEquals(listOf(first, second, emojiPayload), frames)
+        assertEquals("", remainder)
+        // Partial frame (split across TCP chunks) stays buffered as remainder.
+        val cut = all.length - 3
+        val (partialFrames, partialRemainder) = RoomSessionLogic.extractWebChannelFrames(all.substring(0, cut))
+        assertEquals(listOf(first, second), partialFrames)
+        assertEquals(frame(emojiPayload).dropLast(3), partialRemainder)
+    }
+
+    @Test
+    fun streamFallbackTriggersAfterTwoConsecutiveDropsWithBackoff() {
+        assertFalse(RoomSessionLogic.shouldFallbackToPolling(1))
+        assertTrue(RoomSessionLogic.shouldFallbackToPolling(2))
+        assertTrue(RoomSessionLogic.shouldFallbackToPolling(5))
+        assertEquals(1_000L, RoomSessionLogic.streamRetryDelayMs(1))
+        assertEquals(3_000L, RoomSessionLogic.streamRetryDelayMs(2))
+        assertEquals(6_000L, RoomSessionLogic.streamRetryDelayMs(3))
+        assertEquals(12_000L, RoomSessionLogic.streamRetryDelayMs(9))
+    }
+
+    @Test
+    fun turnUrlsParseCommaListsAndBlankMeansStunOnly() {
+        assertEquals(emptyList<String>(), RoomSessionLogic.parseTurnUrls(""))
+        assertEquals(emptyList<String>(), RoomSessionLogic.parseTurnUrls(" , ,"))
+        assertEquals(
+            listOf("turns:turn.example.com:5349", "turn:turn.example.com:3478"),
+            RoomSessionLogic.parseTurnUrls(" turns:turn.example.com:5349 , turn:turn.example.com:3478,turns:turn.example.com:5349 ")
+        )
+    }
+
+    @Test
+    fun listenMessagesClassifyIntoStableKinds() {
+        assertEquals(RoomSessionLogic.ListenMessageKind.NOOP, RoomSessionLogic.classifyListenMessage("\"noop\""))
+        assertEquals(RoomSessionLogic.ListenMessageKind.DOCUMENT_CHANGE, RoomSessionLogic.classifyListenMessage("{\"documentChange\":{\"document\":{}}}"))
+        assertEquals(RoomSessionLogic.ListenMessageKind.DOCUMENT_DELETE, RoomSessionLogic.classifyListenMessage("{\"documentDelete\":{\"document\":\"rooms/A\"}}"))
+        assertEquals(RoomSessionLogic.ListenMessageKind.TARGET_CURRENT, RoomSessionLogic.classifyListenMessage("{\"targetChange\":{\"targetChangeType\":\"CURRENT\"}}"))
+        assertEquals(RoomSessionLogic.ListenMessageKind.TARGET_RESET, RoomSessionLogic.classifyListenMessage("{\"targetChange\":{\"targetChangeType\":\"RESET\"}}"))
+        assertEquals(RoomSessionLogic.ListenMessageKind.EXISTENCE_FILTER, RoomSessionLogic.classifyListenMessage("{\"filter\":{\"targetId\":2}}"))
+        assertEquals(RoomSessionLogic.ListenMessageKind.STREAM_ERROR, RoomSessionLogic.classifyListenMessage("{\"error\":{\"message\":\"boom\"}}"))
+        assertEquals(RoomSessionLogic.ListenMessageKind.OTHER, RoomSessionLogic.classifyListenMessage("{\"targetChange\":{\"targetChangeType\":\"ADD\"}}"))
     }
 
     @Test

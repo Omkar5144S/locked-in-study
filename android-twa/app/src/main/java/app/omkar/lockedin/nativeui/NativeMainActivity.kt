@@ -480,6 +480,9 @@ class NativeMainActivity : ComponentActivity() {
                                     onCreateRoom = { name, subject, isPrivate ->
                                         roomsViewModel.createRoom(name, subject, isPrivate)
                                     },
+                                    onCancelJoin = roomsViewModel::cancelJoin,
+                                    onRetryJoin = roomsViewModel::retryJoin,
+                                    onDismissJoinFailure = roomsViewModel::dismissJoinFailure,
                                     onLeaveRoom = roomsViewModel::leaveActiveRoom,
                                     onToggleRoomTimer = roomsViewModel::toggleRoomTimer,
                                     onResetRoomTimer = { roomsViewModel.resetRoomTimer() },

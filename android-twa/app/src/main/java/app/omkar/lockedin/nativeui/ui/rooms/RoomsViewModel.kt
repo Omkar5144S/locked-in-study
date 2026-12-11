@@ -2,6 +2,8 @@ package app.omkar.lockedin.nativeui.ui.rooms
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.omkar.lockedin.PresenceAuth
@@ -15,6 +17,7 @@ import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,7 +29,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import androidx.compose.runtime.Immutable
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
@@ -43,6 +48,9 @@ data class SilentCheerPulse(
 
 enum class NotesShelfLevel { FOLDERS, NOTEBOOKS, CANVAS }
 
+/** R2 Step 3: the four explicit join-flow states (Directory is joinPhase==IDLE in the lobby). */
+enum class JoinPhase { IDLE, FINDING_ROOM, CONNECTING_PEERS, CONNECTED, FAILED }
+
 data class InkCrossFadeTransition(
     val fadedOutStrokes: List<SharedStroke>,
     val createdTextId: String,
@@ -56,6 +64,8 @@ data class RoomsUiState(
     val joinCodeInput: String = "",
     val isEnteringRoom: Boolean = false,
     val enteringStatusText: String = "Joining room...",
+    val joinPhase: JoinPhase = JoinPhase.IDLE,
+    val joinFailureReason: String? = null,
     val statusBanner: String? = null,
     val isOfflineMode: Boolean = false,
     val isPermissionDenied: Boolean = false,
@@ -146,6 +156,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private val wbPrefs = application.getSharedPreferences(WB_PREFS, Context.MODE_PRIVATE)
     private val repository = FirebaseRoomsRepository(application)
     private val leaderboardRepo = LeaderboardRepository(application)
+    private val listenClient = FirestoreListenClient(application)
     val webRtcClient = WebRtcRoomClient(application)
     val mediaState: StateFlow<RoomMediaState> = webRtcClient.mediaState
     private val noisePlayer = ProceduralNoisePlayer()
@@ -176,7 +187,34 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     private var timerTickerJob: Job? = null
     private var roomSyncJob: Job? = null
+    private var heartbeatJob: Job? = null
+    private var wbPollJob: Job? = null
+    private var joinJob: Job? = null
+    private var lastJoinRetry: (() -> Unit)? = null
     private var directoryPollJob: Job? = null
+
+    // R2 Step 1: WebChannel listen document cache (only touched by the room-sync collector).
+    private var cachedRoomDoc: JSONObject? = null
+    private val cachedParticipants = linkedMapOf<String, JSONObject>()
+    private val cachedMessages = linkedMapOf<String, JSONObject>()
+    private val cachedSignals = linkedMapOf<String, JSONObject>()
+    private val cachedWhiteboard = linkedMapOf<String, JSONObject>()
+    private val listenCurrentTargets = mutableSetOf<Int>()
+    private val prunedGhostPeerIds = mutableSetOf<String>()
+    private var useStreaming: Boolean = false
+
+    // Polling-fallback cycle state (extracted from the old while-loop locals).
+    private var pollCycleCount: Int = 0
+    private var pollConsecutiveQuotaErrors: Int = 0
+    private var pollLastRemoteIds: Set<String> = emptySet()
+
+    private val connectivityManager =
+        application.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private var lastNetworkHandle: Long = -1L
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = handleNetworkChange(network.networkHandle)
+        override fun onLost(network: Network) = handleNetworkChange(-1L)
+    }
     private var isRoomsTabVisible: Boolean = false
     private var isAppForeground: Boolean = true
     private var lastDirectoryFetchMs: Long = 0L
@@ -193,6 +231,29 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         webRtcClient.onDataChannelMessage = { remoteUid, message ->
             handleP2pDataChannelMessage(remoteUid, message)
         }
+        // R2 Step 4: ICE-exhausted peers leave the roster and Firestore, not just local state.
+        webRtcClient.onPeerFailed = { peerId ->
+            val room = _uiState.value.activeRoom
+            if (room != null) {
+                cachedParticipants.remove(peerId)
+                _uiState.update { st -> st.copy(participants = st.participants.filterNot { it.peerId == peerId }) }
+                viewModelScope.launch { repository.deleteParticipantAndSignals(room.id, peerId) }
+            }
+        }
+        lastNetworkHandle = connectivityManager?.activeNetwork?.networkHandle ?: -1L
+        runCatching { connectivityManager?.registerDefaultNetworkCallback(networkCallback) }
+    }
+
+    private fun handleNetworkChange(newHandle: Long) {
+        if (newHandle == lastNetworkHandle) return
+        val previous = lastNetworkHandle
+        lastNetworkHandle = newHandle
+        if (previous == -1L) return // first registration callback for the already-active network
+        val room = _uiState.value.activeRoom ?: return
+        // R2 Step 4: WiFi <-> 4G switch — restart ICE immediately and reopen the stream.
+        webRtcClient.restartIceForAllPeers()
+        roomSyncJob?.cancel()
+        startRoomLoops(room.id)
     }
 
     private fun handleP2pDataChannelMessage(remoteUid: String, message: String) {
@@ -293,6 +354,16 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         if (isAppForeground == foreground) return
         isAppForeground = foreground
         updateDirectoryPolling()
+        if (foreground) {
+            // R2 Step 4: on return to foreground, re-negotiate instead of assuming
+            // the pre-background peer connections and listen stream are still alive.
+            val room = _uiState.value.activeRoom
+            if (room != null) {
+                webRtcClient.restartIceForAllPeers()
+                roomSyncJob?.cancel()
+                startRoomLoops(room.id)
+            }
+        }
     }
 
     private fun updateDirectoryPolling() {
@@ -367,14 +438,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val state = _uiState.value
         if (state.isEnteringRoom) return
-        _uiState.update {
-            it.copy(
-                isEnteringRoom = true,
-                enteringStatusText = "Creating room • Connecting P2P...",
-                statusBanner = null
-            )
-        }
-        viewModelScope.launch {
+        lastJoinRetry = { createRoom(name, subject, isPrivate, focusMinutes) }
+        beginJoinFinding("Finding room…")
+        joinJob = viewModelScope.launch {
             try {
                 val room = repository.createRoom(
                     name = name,
@@ -385,14 +451,74 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     focusMinutes = focusMinutes
                 )
                 enterRoom(room)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
+                failJoin(error.message?.takeIf { it.isNotBlank() } ?: "Couldn't create the room. Check your connection and try again.")
+            }
+        }
+    }
+
+    private fun beginJoinFinding(statusText: String) {
+        _uiState.update {
+            it.copy(
+                isEnteringRoom = true,
+                joinPhase = JoinPhase.FINDING_ROOM,
+                joinFailureReason = null,
+                enteringStatusText = statusText,
+                statusBanner = null
+            )
+        }
+    }
+
+    private fun failJoin(reason: String) {
+        _uiState.update {
+            it.copy(
+                isEnteringRoom = false,
+                joinPhase = JoinPhase.FAILED,
+                joinFailureReason = reason,
+                statusBanner = null
+            )
+        }
+    }
+
+    fun cancelJoin() {
+        when (_uiState.value.joinPhase) {
+            JoinPhase.FINDING_ROOM -> {
+                joinJob?.cancel()
+                joinJob = null
                 _uiState.update {
                     it.copy(
                         isEnteringRoom = false,
-                        statusBanner = error.message ?: "Unable to create room."
+                        joinPhase = JoinPhase.IDLE,
+                        joinFailureReason = null,
+                        statusBanner = null
                     )
                 }
             }
+            JoinPhase.CONNECTING_PEERS -> leaveActiveRoom()
+            else -> Unit
+        }
+    }
+
+    fun retryJoin() {
+        lastJoinRetry?.invoke()
+    }
+
+    fun dismissJoinFailure() {
+        lastJoinRetry = null
+        _uiState.update { it.copy(joinPhase = JoinPhase.IDLE, joinFailureReason = null) }
+    }
+
+    private fun markRoomConnected() {
+        _uiState.update { state ->
+            if (state.joinPhase == JoinPhase.CONNECTING_PEERS) {
+                state.copy(
+                    joinPhase = JoinPhase.CONNECTED,
+                    isEnteringRoom = false,
+                    enteringStatusText = "Connected"
+                )
+            } else state
         }
     }
 
@@ -400,18 +526,13 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val state = _uiState.value
         if (state.isEnteringRoom) return
         val clean = FirebaseRoomsRepository.normalizeRoomCode(rawCode)
+        lastJoinRetry = { joinByCode() }
         if (clean.length < 3) {
-            _uiState.update { it.copy(statusBanner = "Enter a valid room code (at least 3 characters).") }
+            failJoin("Enter a valid room code (at least 3 characters).")
             return
         }
-        _uiState.update {
-            it.copy(
-                isEnteringRoom = true,
-                enteringStatusText = "Joining room • Connecting P2P...",
-                statusBanner = null
-            )
-        }
-        viewModelScope.launch {
+        beginJoinFinding("Finding room…")
+        joinJob = viewModelScope.launch {
             try {
                 val room = repository.joinRoomByCode(
                     rawCode = clean,
@@ -420,10 +541,14 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     subject = state.studentSubject
                 )
                 enterRoom(room)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: IllegalArgumentException) {
-                _uiState.update { it.copy(isEnteringRoom = false, statusBanner = error.message) }
+                failJoin(error.message ?: "That room doesn't exist. Check the code and try again.")
             } catch (error: IllegalStateException) {
-                _uiState.update { it.copy(isEnteringRoom = false, statusBanner = error.message ?: "Unable to authenticate with Firebase.") }
+                failJoin(error.message ?: "Unable to authenticate with Firebase.")
+            } catch (error: Exception) {
+                failJoin(error.message?.takeIf { it.isNotBlank() } ?: "Couldn't join the room. Check your connection and try again.")
             }
         }
     }
@@ -431,14 +556,9 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     fun joinPublicRoom(room: StudyRoom) {
         val state = _uiState.value
         if (state.isEnteringRoom) return
-        _uiState.update {
-            it.copy(
-                isEnteringRoom = true,
-                enteringStatusText = "Joining room • Connecting P2P...",
-                statusBanner = null
-            )
-        }
-        viewModelScope.launch {
+        lastJoinRetry = { joinPublicRoom(room) }
+        beginJoinFinding("Finding room…")
+        joinJob = viewModelScope.launch {
             try {
                 val joined = repository.joinPublicRoom(
                     room = room,
@@ -447,10 +567,14 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     subject = state.studentSubject
                 )
                 enterRoom(joined)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: IllegalArgumentException) {
-                _uiState.update { it.copy(isEnteringRoom = false, statusBanner = error.message) }
+                failJoin(error.message ?: "That room is no longer active. Pick another room or try again.")
             } catch (error: IllegalStateException) {
-                _uiState.update { it.copy(isEnteringRoom = false, statusBanner = error.message ?: "Unable to authenticate with Firebase.") }
+                failJoin(error.message ?: "Unable to authenticate with Firebase.")
+            } catch (error: Exception) {
+                failJoin(error.message?.takeIf { it.isNotBlank() } ?: "Couldn't join the room. Check your connection and try again.")
             }
         }
     }
@@ -463,7 +587,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         _whiteboardState.update { it.copy(sharedStrokes = emptyList(), clearEpoch = 0) }
         _uiState.update {
             it.copy(
-                isEnteringRoom = false,
+                // R2 Step 3: room found; stay on the Joining screen until the first
+                // successful sync marks the room CONNECTED (see markRoomConnected).
+                isEnteringRoom = true,
+                joinPhase = JoinPhase.CONNECTING_PEERS,
+                joinFailureReason = null,
+                enteringStatusText = "Connecting to peers…",
                 activeRoom = room,
                 participants = listOf(localParticipant(state, room)),
                 messages = emptyList(),
@@ -502,6 +631,13 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private fun startRoomLoops(roomId: String) {
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
+        heartbeatJob?.cancel()
+        wbPollJob?.cancel()
+        lastSyncedRemoteUpdatedAtMs = 0L
+        pollCycleCount = 0
+        pollConsecutiveQuotaErrors = 0
+        pollLastRemoteIds = emptySet()
+        clearListenCache()
 
         timerTickerJob = viewModelScope.launch {
             while (true) {
@@ -519,171 +655,373 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        roomSyncJob = viewModelScope.launch {
-            lastSyncedRemoteUpdatedAtMs = 0L
-            var cycleCount = 0
-            var consecutiveQuotaErrors = 0
-            var lastRemoteIds: Set<String> = emptySet()
-            while (true) {
-                val current = _uiState.value
-                val room = current.activeRoom ?: break
-                val status = if (current.roomTimerRunning) "FOCUSING" else "LOCKED_IN"
-
-                val (syncTriple, wbPair) = coroutineScope {
-                    val roomSyncDeferred = async {
-                        val media = mediaState.value
-                        repository.syncRoomState(
-                            roomId = roomId,
-                            displayName = current.studentName,
-                            initials = current.studentInitials,
-                            subject = room.subject,
-                            status = status,
-                            micEnabled = media.isMicEnabled,
-                            camEnabled = media.isCameraEnabled,
-                            timerShared = media.isTimerShared,
-                            studyIntent = current.studyIntent
-                        )
-                    }
-                    val wbSnapshot = _whiteboardState.value
-                    val shouldPollWhiteboard = !room.isOfflineFallback &&
-                        !(wbSnapshot.isCollapsed && wbSnapshot.mode == WhiteboardMode.PERSONAL)
-                    val wbDeferred = async {
-                        if (shouldPollWhiteboard) repository.fetchWhiteboardState(roomId) else null
-                    }
-                    roomSyncDeferred.await() to wbDeferred.await()
-                }
-
-                val (remoteRoom, participants, messages) = syncTriple
-                val localPeerId = repository.getSelfPeerId()
-                val roster = mergeLocalParticipant(participants, localPeerId, current, room)
-                val activeRemoteIds = RoomSessionLogic.activeRemotePeerIds(roster, localPeerId)
-
-                // Poll WebRTC signals every cycle during peer negotiation, and every 3rd cycle once settled
-                val peerStates = mediaState.value.peerConnectionStates
-                val allPeersConnected = activeRemoteIds.isNotEmpty() && activeRemoteIds.all {
-                    peerStates[it]?.startsWith("Connected") == true
-                }
-                val shouldPollSignals = !allPeersConnected || activeRemoteIds != lastRemoteIds || (cycleCount % 3 == 0)
-                lastRemoteIds = activeRemoteIds
-
-                if (shouldPollSignals) {
-                    val signals = repository.fetchRoomSignals(roomId)
-                    webRtcClient.reconcilePeers(localPeerId, activeRemoteIds, signals) { from, to, offer, answer, candidates, forOfferer ->
-                        viewModelScope.launch {
-                            repository.upsertConnectionSignal(roomId, from, to, offer, answer, candidates, forOfferer)
-                        }
-                    }
-                    signals.filter { signal ->
-                        signal.fromUid == localPeerId || signal.toUid == localPeerId
-                    }.filter { signal ->
-                        val remoteId = if (signal.fromUid == localPeerId) signal.toUid else signal.fromUid
-                        remoteId !in activeRemoteIds
-                    }.forEach { signal ->
-                        repository.deleteConnectionSignal(roomId, signal.id)
-                    }
-                }
-
-                if (wbPair != null) {
-                    val (remoteStrokes, remoteEpoch) = wbPair
-                    _whiteboardState.update { wb ->
-                        WhiteboardModel.mergeRemoteShared(
-                            state = wb,
-                            remoteStrokes = remoteStrokes,
-                            remoteClearEpoch = remoteEpoch,
-                            pendingLocalStrokes = pendingSharedStrokes.toList()
-                        )
-                    }
-                }
-
-                val nextDiag = repository.connectionDiagnostics() + "\nWebRTC: " +
-                    (webRtcClient.peerDiagnostics().ifBlank { "no remote peers yet" })
-                if (_diagnosticsText.value != nextDiag) {
-                    _diagnosticsText.value = nextDiag
-                }
-
-                var nextRemaining = _roomRemainingSeconds.value
-                var nextRunning = current.roomTimerRunning
-                var nextOffline = current.isOfflineMode
-                var nextBanner = current.statusBanner
-
-                if (remoteRoom != null) {
-                    consecutiveQuotaErrors = 0
-                    nextOffline = false
-                    nextBanner = null
-                    val remoteNewerThanLocal = remoteRoom.updatedAtMs > lastLocalTimerActionMs ||
-                        lastLocalTimerActionMs == 0L
-                    val remoteChanged = remoteRoom.updatedAtMs == 0L ||
-                        remoteRoom.updatedAtMs != lastSyncedRemoteUpdatedAtMs
-                    if (remoteNewerThanLocal && remoteChanged) {
-                        if (remoteRoom.isRunning && remoteRoom.timerEndAtMs > System.currentTimeMillis()) {
-                            nextRemaining = ((remoteRoom.timerEndAtMs - System.currentTimeMillis()) / 1000L)
-                                .toInt()
-                                .coerceAtLeast(1)
-                            nextRunning = true
-                        } else if (!remoteRoom.isRunning) {
-                            nextRemaining = remoteRoom.timerDurationSec.coerceIn(0, 86400)
-                            nextRunning = false
-                        }
-                        if (remoteRoom.updatedAtMs > 0L) {
-                            lastSyncedRemoteUpdatedAtMs = remoteRoom.updatedAtMs
-                        }
-                    }
-                } else if (isQuotaExceededError(repository.lastSyncError)) {
-                    consecutiveQuotaErrors++
-                    nextOffline = true
-                    nextBanner = formatSyncError(repository.lastSyncError)
-                }
-                if (_roomRemainingSeconds.value != nextRemaining) {
-                    _roomRemainingSeconds.value = nextRemaining
-                }
-
-                _uiState.update { latest ->
-                    if (latest.activeRoom?.id != roomId) return@update latest
-                    val mergedMessages = mergeMessages(latest.messages, messages)
-                    val nextRoom = remoteRoom ?: latest.activeRoom
-                    val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom!!)
-                    val nextErr = if (nextOffline) formatSyncError(repository.lastSyncError) else null
-        val activePeerIds = nextRoster.map { it.peerId }.toSet()
-        val prunedActivities = latest.peerActivities.filterKeys { it in activePeerIds }
-        val prunedDetails = latest.peerActivityDetails.filterKeys { it in activePeerIds }
-        if (latest.activeRoom == nextRoom &&
-                        latest.participants == nextRoster &&
-                        latest.messages == mergedMessages &&
-                        latest.roomTimerRunning == nextRunning &&
-                        latest.isOfflineMode == nextOffline &&
-                        latest.syncErrorReason == nextErr &&
-                        latest.statusBanner == nextBanner &&
-                        latest.peerActivities == prunedActivities &&
-                        latest.peerActivityDetails == prunedDetails
-                    ) {
-                        latest
-                    } else {
-                        latest.copy(
-                            activeRoom = nextRoom,
-                            participants = nextRoster,
-                            messages = mergedMessages,
-                            roomRemainingSeconds = nextRemaining,
-                            roomTimerRunning = nextRunning,
-                            isOfflineMode = nextOffline,
-                            syncErrorReason = nextErr,
-                            statusBanner = nextBanner,
-                            peerActivities = prunedActivities,
-                            peerActivityDetails = prunedDetails
-                        )
-                    }
-                }
-
-                cycleCount++
-                val delayMs = if (consecutiveQuotaErrors > 0) {
-                    (60_000L shl (consecutiveQuotaErrors - 1).coerceAtMost(2)).coerceAtMost(300_000L)
-                } else if (allPeersConnected) {
-                    3500L
-                } else {
-                    500L // negotiating (offer/answer/ICE not yet complete): poll fast to cut join time
-                }
-                delay(delayMs)
+        // R2 Step 1: presence still needs periodic writes — one heartbeat every 30 s.
+        // Reads no longer poll: the listen stream below pushes every change.
+        heartbeatJob = viewModelScope.launch {
+            while (isActive) {
+                delay(RoomSessionLogic.ROOM_HEARTBEAT_INTERVAL_MS)
+                val state = _uiState.value
+                val room = state.activeRoom ?: break
+                if (room.id != roomId) break
+                val media = mediaState.value
+                repository.updateLocalMediaState(
+                    roomId = roomId,
+                    displayName = state.studentName,
+                    initials = state.studentInitials,
+                    subject = room.subject,
+                    status = if (state.roomTimerRunning) "FOCUSING" else "LOCKED_IN",
+                    micEnabled = media.isMicEnabled,
+                    camEnabled = media.isCameraEnabled,
+                    timerShared = media.isTimerShared,
+                    studyIntent = state.studyIntent
+                )
             }
         }
+
+        // Whiteboard is not a listen target (deployed rules REMOVE-deny whiteboard
+        // listen queries — verified by live probe). Live strokes arrive over the
+        // WebRTC DataChannel; this REST loop only backfills missed/shared state
+        // while streaming (the polling fallback already fetches it every cycle).
+        wbPollJob = viewModelScope.launch {
+            while (isActive) {
+                delay(4_000L)
+                val state = _uiState.value
+                val room = state.activeRoom ?: break
+                if (room.id != roomId) break
+                if (!useStreaming || room.isOfflineFallback) continue
+                val wb = _whiteboardState.value
+                if (wb.isCollapsed && wb.mode == WhiteboardMode.PERSONAL) continue
+                val (remoteStrokes, remoteEpoch) = repository.fetchWhiteboardState(roomId)
+                _whiteboardState.update { current ->
+                    WhiteboardModel.mergeRemoteShared(
+                        state = current,
+                        remoteStrokes = remoteStrokes,
+                        remoteClearEpoch = remoteEpoch,
+                        pendingLocalStrokes = pendingSharedStrokes.toList()
+                    )
+                }
+            }
+        }
+
+        roomSyncJob = viewModelScope.launch { runRoomSync(roomId) }
+
+        // Never trap the user on the Joining screen when sync is slow or offline.
+        viewModelScope.launch {
+            delay(10_000L)
+            val state = _uiState.value
+            if (state.joinPhase == JoinPhase.CONNECTING_PEERS && state.activeRoom?.id == roomId) {
+                markRoomConnected()
+            }
+        }
+    }
+
+    /**
+     * R2 Step 1: streaming-first room sync. One WebChannel listen session pushes
+     * room/participants/messages/connections/whiteboard changes as they happen.
+     * After two consecutive stream failures the previous REST polling cycle runs
+     * for 60 s — the fallback stays until streaming is verified on both devices
+     * for a week (plan guardrail) — then streaming is retried from scratch.
+     */
+    private suspend fun runRoomSync(roomId: String) {
+        pollOnce(roomId) // seed timer/roster/signals before the stream snapshot lands
+        var consecutiveStreamFailures = 0
+        while (true) {
+            if (_uiState.value.activeRoom?.id != roomId) return
+            try {
+                useStreaming = true
+                collectListenSession(roomId) { consecutiveStreamFailures = 0 }
+                consecutiveStreamFailures++
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                consecutiveStreamFailures++
+            }
+            useStreaming = false
+            if (_uiState.value.activeRoom?.id != roomId) return
+            if (RoomSessionLogic.shouldFallbackToPolling(consecutiveStreamFailures)) {
+                val untilMs = System.currentTimeMillis() + 60_000L
+                while (System.currentTimeMillis() < untilMs && _uiState.value.activeRoom?.id == roomId) {
+                    delay(pollOnce(roomId))
+                }
+                consecutiveStreamFailures = 0
+                continue
+            }
+            delay(RoomSessionLogic.streamRetryDelayMs(consecutiveStreamFailures))
+        }
+    }
+
+    private suspend fun collectListenSession(roomId: String, onHealthyStream: () -> Unit) {
+        clearListenCache()
+        pollOnce(roomId) // instant seed; the stream snapshot replaces it within a second
+        var healthySignalled = false
+        listenClient.roomEvents(roomId) { PresenceAuth.getIdToken(getApplication()) }.collect { event ->
+            if (_uiState.value.activeRoom?.id != roomId) throw CancellationException("room changed")
+            when (event) {
+                is RoomListenEvent.DocumentUpsert -> cacheListenDocument(roomId, event.path, event.document)
+                is RoomListenEvent.DocumentDeleted -> removeListenDocument(roomId, event.path)
+                is RoomListenEvent.TargetCurrent -> {
+                    if (event.targetId < 0) listenCurrentTargets.addAll(1..4) else listenCurrentTargets.add(event.targetId)
+                    if (listenCurrentTargets.size >= 4 && !healthySignalled) {
+                        healthySignalled = true
+                        onHealthyStream()
+                    }
+                }
+                RoomListenEvent.ResyncRequired -> {
+                    clearListenCache()
+                    pollOnce(roomId)
+                    return@collect
+                }
+            }
+            applyListenSnapshot(roomId)
+        }
+    }
+
+    private fun clearListenCache() {
+        cachedRoomDoc = null
+        cachedParticipants.clear()
+        cachedMessages.clear()
+        cachedSignals.clear()
+        cachedWhiteboard.clear()
+        listenCurrentTargets.clear()
+        prunedGhostPeerIds.clear()
+    }
+
+    private fun roomDocumentPath(roomId: String): String =
+        "projects/${FirebaseRoomsRepository.PROJECT_ID}/databases/(default)/documents/rooms/$roomId"
+
+    private fun cacheListenDocument(roomId: String, path: String, document: JSONObject) {
+        val docId = path.substringAfterLast('/')
+        when {
+            path == roomDocumentPath(roomId) -> cachedRoomDoc = document
+            path.contains("/participants/") -> cachedParticipants[docId] = document
+            path.contains("/messages/") -> cachedMessages[docId] = document
+            path.contains("/connections/") -> cachedSignals[docId] = document
+            path.contains("/whiteboard/") -> cachedWhiteboard[docId] = document
+        }
+    }
+
+    private fun removeListenDocument(roomId: String, path: String) {
+        val docId = path.substringAfterLast('/')
+        when {
+            path == roomDocumentPath(roomId) -> cachedRoomDoc = null
+            path.contains("/participants/") -> cachedParticipants.remove(docId)
+            path.contains("/messages/") -> cachedMessages.remove(docId)
+            path.contains("/connections/") -> cachedSignals.remove(docId)
+            path.contains("/whiteboard/") -> cachedWhiteboard.remove(docId)
+        }
+    }
+
+    private suspend fun applyListenSnapshot(roomId: String) {
+        val current = _uiState.value
+        val room = current.activeRoom ?: return
+        if (room.id != roomId) return
+        val selfPeerId = repository.getSelfPeerId()
+        pruneGhostParticipants(roomId, selfPeerId)
+        val remoteRoom = cachedRoomDoc?.let { repository.parseRoomDoc(it) }
+        val participants = cachedParticipants.values.mapNotNull { repository.parseParticipantDoc(it, selfPeerId) }
+        val selfUid = PresenceAuth.getUid(getApplication())
+        val messages = cachedMessages.values.mapNotNull { repository.parseMessageDoc(it, selfUid) }.sortedBy { it.timestampMs }
+        val signals = cachedSignals.values.mapNotNull { repository.parseConnectionDoc(it) }
+        // Whiteboard state is merged by the dedicated 4 s REST loop (see startRoomLoops),
+        // not by listen snapshots — whiteboard is not a listen target.
+        applyRemoteState(roomId, remoteRoom, participants, messages, null, signals, reconcileSignals = true)
+    }
+
+    /** R2 Step 4: heartbeat older than the 45 s prune window = ghost; delete its Firestore doc once. */
+    private fun pruneGhostParticipants(roomId: String, selfPeerId: String) {
+        val nowMs = System.currentTimeMillis()
+        for ((docId, doc) in cachedParticipants.entries.toList()) {
+            val fields = doc.optJSONObject("fields") ?: continue
+            val peerId = fields.optJSONObject("peerId")?.optString("stringValue").orEmpty().ifBlank { docId }
+            if (peerId == selfPeerId) continue
+            val heartbeatMs = FirebaseRoomsRepository.parseParticipantTimestamp(fields)
+            if (FirebaseRoomsRepository.isParticipantHeartbeatActive(heartbeatMs, nowMs)) continue
+            if (!prunedGhostPeerIds.add(peerId)) continue
+            cachedParticipants.remove(docId)
+            viewModelScope.launch { repository.deleteParticipant(roomId, peerId) }
+        }
+    }
+
+    /** One legacy REST polling cycle (stream seed + fallback). Returns the adaptive delay. */
+    private suspend fun pollOnce(roomId: String): Long {
+        val current = _uiState.value
+        val room = current.activeRoom ?: return 3500L
+        if (room.id != roomId) return 3500L
+        val status = if (current.roomTimerRunning) "FOCUSING" else "LOCKED_IN"
+
+        val (syncTriple, wbPair) = coroutineScope {
+            val roomSyncDeferred = async {
+                val media = mediaState.value
+                repository.syncRoomState(
+                    roomId = roomId,
+                    displayName = current.studentName,
+                    initials = current.studentInitials,
+                    subject = room.subject,
+                    status = status,
+                    micEnabled = media.isMicEnabled,
+                    camEnabled = media.isCameraEnabled,
+                    timerShared = media.isTimerShared,
+                    studyIntent = current.studyIntent
+                )
+            }
+            val wbSnapshot = _whiteboardState.value
+            val shouldPollWhiteboard = !room.isOfflineFallback &&
+                !(wbSnapshot.isCollapsed && wbSnapshot.mode == WhiteboardMode.PERSONAL)
+            val wbDeferred = async {
+                if (shouldPollWhiteboard) repository.fetchWhiteboardState(roomId) else null
+            }
+            roomSyncDeferred.await() to wbDeferred.await()
+        }
+
+        val (remoteRoom, participants, messages) = syncTriple
+        val localPeerId = repository.getSelfPeerId()
+        val roster = mergeLocalParticipant(participants, localPeerId, current, room)
+        val activeRemoteIds = RoomSessionLogic.activeRemotePeerIds(roster, localPeerId)
+
+        // Poll WebRTC signals every cycle during peer negotiation, and every 3rd cycle once settled
+        val peerStates = mediaState.value.peerConnectionStates
+        val allPeersConnected = activeRemoteIds.isNotEmpty() && activeRemoteIds.all {
+            peerStates[it]?.startsWith("Connected") == true
+        }
+        val shouldPollSignals = !allPeersConnected || activeRemoteIds != pollLastRemoteIds || (pollCycleCount % 3 == 0)
+        pollLastRemoteIds = activeRemoteIds
+        val signals = if (shouldPollSignals) repository.fetchRoomSignals(roomId) else emptyList()
+
+        applyRemoteState(roomId, remoteRoom, participants, messages, wbPair, signals, reconcileSignals = shouldPollSignals)
+        pollCycleCount++
+        return if (pollConsecutiveQuotaErrors > 0) {
+            (60_000L shl (pollConsecutiveQuotaErrors - 1).coerceAtMost(2)).coerceAtMost(300_000L)
+        } else if (allPeersConnected) {
+            3500L
+        } else {
+            500L // negotiating (offer/answer/ICE not yet complete): poll fast to cut join time
+        }
+    }
+
+    /** Shared merge of one remote snapshot (streamed or polled) into UI state. */
+    private suspend fun applyRemoteState(
+        roomId: String,
+        remoteRoom: StudyRoom?,
+        participants: List<RoomParticipant>,
+        messages: List<RoomMessage>,
+        wbPair: Pair<List<SharedStroke>, Int>?,
+        signals: List<RoomConnectionSignal>,
+        reconcileSignals: Boolean
+    ) {
+        val current = _uiState.value
+        val room = current.activeRoom ?: return
+        val localPeerId = repository.getSelfPeerId()
+        val roster = mergeLocalParticipant(participants, localPeerId, current, room)
+        val activeRemoteIds = RoomSessionLogic.activeRemotePeerIds(roster, localPeerId)
+
+        if (reconcileSignals) {
+            webRtcClient.reconcilePeers(localPeerId, activeRemoteIds, signals) { from, to, offer, answer, candidates, forOfferer ->
+                viewModelScope.launch {
+                    repository.upsertConnectionSignal(roomId, from, to, offer, answer, candidates, forOfferer)
+                }
+            }
+            signals.filter { signal ->
+                signal.fromUid == localPeerId || signal.toUid == localPeerId
+            }.filter { signal ->
+                val remoteId = if (signal.fromUid == localPeerId) signal.toUid else signal.fromUid
+                remoteId !in activeRemoteIds
+            }.forEach { signal ->
+                repository.deleteConnectionSignal(roomId, signal.id)
+            }
+        }
+
+        if (wbPair != null) {
+            val (remoteStrokes, remoteEpoch) = wbPair
+            _whiteboardState.update { wb ->
+                WhiteboardModel.mergeRemoteShared(
+                    state = wb,
+                    remoteStrokes = remoteStrokes,
+                    remoteClearEpoch = remoteEpoch,
+                    pendingLocalStrokes = pendingSharedStrokes.toList()
+                )
+            }
+        }
+
+        val nextDiag = repository.connectionDiagnostics() +
+            "\nSignal: ${if (useStreaming) "WebChannel streaming" else "REST polling fallback"}" +
+            "\nWebRTC: " + (webRtcClient.peerDiagnostics().ifBlank { "no remote peers yet" })
+        if (_diagnosticsText.value != nextDiag) {
+            _diagnosticsText.value = nextDiag
+        }
+
+        var nextRemaining = _roomRemainingSeconds.value
+        var nextRunning = current.roomTimerRunning
+        var nextOffline = current.isOfflineMode
+        var nextBanner = current.statusBanner
+
+        if (remoteRoom != null) {
+            pollConsecutiveQuotaErrors = 0
+            nextOffline = false
+            nextBanner = null
+            val remoteNewerThanLocal = remoteRoom.updatedAtMs > lastLocalTimerActionMs ||
+                lastLocalTimerActionMs == 0L
+            val remoteChanged = remoteRoom.updatedAtMs == 0L ||
+                remoteRoom.updatedAtMs != lastSyncedRemoteUpdatedAtMs
+            if (remoteNewerThanLocal && remoteChanged) {
+                if (remoteRoom.isRunning && remoteRoom.timerEndAtMs > System.currentTimeMillis()) {
+                    nextRemaining = ((remoteRoom.timerEndAtMs - System.currentTimeMillis()) / 1000L)
+                        .toInt()
+                        .coerceAtLeast(1)
+                    nextRunning = true
+                } else if (!remoteRoom.isRunning) {
+                    nextRemaining = remoteRoom.timerDurationSec.coerceIn(0, 86400)
+                    nextRunning = false
+                }
+                if (remoteRoom.updatedAtMs > 0L) {
+                    lastSyncedRemoteUpdatedAtMs = remoteRoom.updatedAtMs
+                }
+            }
+        } else if (isQuotaExceededError(repository.lastSyncError)) {
+            pollConsecutiveQuotaErrors++
+            nextOffline = true
+            nextBanner = formatSyncError(repository.lastSyncError)
+        }
+        if (_roomRemainingSeconds.value != nextRemaining) {
+            _roomRemainingSeconds.value = nextRemaining
+        }
+
+        _uiState.update { latest ->
+            if (latest.activeRoom?.id != roomId) return@update latest
+            val mergedMessages = mergeMessages(latest.messages, messages)
+            val nextRoom = remoteRoom ?: latest.activeRoom
+            val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom!!)
+            val nextErr = if (nextOffline) formatSyncError(repository.lastSyncError) else null
+            val activePeerIds = nextRoster.map { it.peerId }.toSet()
+            val prunedActivities = latest.peerActivities.filterKeys { it in activePeerIds }
+            val prunedDetails = latest.peerActivityDetails.filterKeys { it in activePeerIds }
+            if (latest.activeRoom == nextRoom &&
+                latest.participants == nextRoster &&
+                latest.messages == mergedMessages &&
+                latest.roomTimerRunning == nextRunning &&
+                latest.isOfflineMode == nextOffline &&
+                latest.syncErrorReason == nextErr &&
+                latest.statusBanner == nextBanner &&
+                latest.peerActivities == prunedActivities &&
+                latest.peerActivityDetails == prunedDetails
+            ) {
+                latest
+            } else {
+                latest.copy(
+                    activeRoom = nextRoom,
+                    participants = nextRoster,
+                    messages = mergedMessages,
+                    roomRemainingSeconds = nextRemaining,
+                    roomTimerRunning = nextRunning,
+                    isOfflineMode = nextOffline,
+                    syncErrorReason = nextErr,
+                    statusBanner = nextBanner,
+                    peerActivities = prunedActivities,
+                    peerActivityDetails = prunedDetails
+                )
+            }
+        }
+
+        if (remoteRoom != null || room.isOfflineFallback) markRoomConnected()
     }
 
     private fun isQuotaExceededError(raw: String?): Boolean {
@@ -2172,11 +2510,20 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         if (activeRoomSessionId == room.id) saveRoomSession(0, room.subject, _uiState.value.studyIntent)
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
+        heartbeatJob?.cancel()
+        wbPollJob?.cancel()
         wbFlushJob?.cancel()
+        joinJob?.cancel()
+        joinJob = null
+        useStreaming = false
+        clearListenCache()
         webRtcClient.release()
         noisePlayer.stop()
         _uiState.update {
             it.copy(
+                isEnteringRoom = false,
+                joinPhase = JoinPhase.IDLE,
+                joinFailureReason = null,
                 activeRoom = null,
                 participants = emptyList(),
                 messages = emptyList(),
@@ -2204,8 +2551,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         timerTickerJob?.cancel()
         roomSyncJob?.cancel()
+        heartbeatJob?.cancel()
+        wbPollJob?.cancel()
+        joinJob?.cancel()
         directoryPollJob?.cancel()
         wbFlushJob?.cancel()
+        runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
         webRtcClient.release()
         noisePlayer.stop()
         if (roomId != null) {

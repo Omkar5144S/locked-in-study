@@ -1,10 +1,13 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
+import android.Manifest
+import android.app.Activity
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +44,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -89,6 +97,7 @@ import androidx.compose.material.icons.automirrored.rounded.StopScreenShare
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -197,6 +206,12 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Palette
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import app.omkar.lockedin.nativeui.ui.navigation.openAppDetailsSettings
+import app.omkar.lockedin.nativeui.ui.theme.LockedInButton
+import app.omkar.lockedin.nativeui.ui.theme.ButtonVariant
+import app.omkar.lockedin.nativeui.ui.theme.LockedInCard
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -333,6 +348,9 @@ fun RoomsScreen(
     onJoinByCode: () -> Unit,
     onJoinPublicRoom: (StudyRoom) -> Unit,
     onCreateRoom: (name: String, subject: String, isPrivate: Boolean) -> Unit,
+    onCancelJoin: () -> Unit = {},
+    onRetryJoin: () -> Unit = {},
+    onDismissJoinFailure: () -> Unit = {},
     onLeaveRoom: () -> Unit,
     onToggleRoomTimer: () -> Unit,
     onResetRoomTimer: () -> Unit,
@@ -417,7 +435,18 @@ fun RoomsScreen(
                 onJoinByCode = onJoinByCode,
                 onJoinPublicRoom = onJoinPublicRoom,
                 onCreateRoom = onCreateRoom,
+                onCancelJoin = onCancelJoin,
+                onRetryJoin = onRetryJoin,
+                onDismissJoinFailure = onDismissJoinFailure,
                 onOpenNotebook = onOpenNotebook,
+                modifier = modifier
+            )
+        } else if (uiState.joinPhase == JoinPhase.CONNECTING_PEERS) {
+            // R2 Step 3: explicit Joining state between Directory and In-room.
+            JoiningRoomContent(
+                room = activeRoom,
+                phase = uiState.joinPhase,
+                onCancel = onCancelJoin,
                 modifier = modifier
             )
         } else {
@@ -1581,6 +1610,118 @@ private fun DualModeWhiteboardPanel(
 }
 
 @Composable
+private fun JoinStepsCard(
+    phase: JoinPhase,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val steps = listOf(
+        "Finding room" to (phase == JoinPhase.FINDING_ROOM),
+        "Connecting to peers" to (phase == JoinPhase.CONNECTING_PEERS),
+        "Connected" to (phase == JoinPhase.CONNECTED)
+    )
+    LockedInCard(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(Dimens.space4),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+        ) {
+            steps.forEachIndexed { index, (label, active) ->
+                val done = when (index) {
+                    0 -> phase == JoinPhase.CONNECTING_PEERS || phase == JoinPhase.CONNECTED
+                    1 -> phase == JoinPhase.CONNECTED
+                    else -> false
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
+                ) {
+                    when {
+                        done -> Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = EmeraldFocus,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        active -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = IndigoBright
+                        )
+                        else -> Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .border(1.5.dp, TextMuted, CircleShape)
+                        )
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (done || active) TextPrimary else TextSecondary,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold
+                    )
+                }
+            }
+            LockedInButton(onClick = onCancel, variant = ButtonVariant.Secondary) {
+                Text("Cancel", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun JoiningRoomContent(
+    room: StudyRoom,
+    phase: JoinPhase,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(Dimens.space5),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = room.name,
+            style = MaterialTheme.typography.titleLarge,
+            color = TextPrimary,
+            fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(Dimens.space2))
+        Text(
+            text = "Room ${room.code} • ${room.subject}",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(Dimens.space5))
+        JoinStepsCard(phase = phase, onCancel = onCancel)
+    }
+}
+
+@Composable
+private fun SkeletonRoomRow() {
+    val transition = rememberInfiniteTransition(label = "room_skeleton")
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.8f,
+        animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
+        label = "room_skeleton_alpha"
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(76.dp)
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(SlateSurface.copy(alpha = alpha))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+    )
+}
+
+@Composable
 private fun RoomsLobbyContent(
     uiState: RoomsUiState,
     onRefreshDirectory: () -> Unit,
@@ -1588,6 +1729,9 @@ private fun RoomsLobbyContent(
     onJoinByCode: () -> Unit,
     onJoinPublicRoom: (StudyRoom) -> Unit,
     onCreateRoom: (name: String, subject: String, isPrivate: Boolean) -> Unit,
+    onCancelJoin: () -> Unit = {},
+    onRetryJoin: () -> Unit = {},
+    onDismissJoinFailure: () -> Unit = {},
     onOpenNotebook: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -1601,6 +1745,31 @@ private fun RoomsLobbyContent(
         }
     }
     val context = LocalContext.current
+
+    // R2 Step 5: before joining, say what will be shared and why. Denial never
+    // blocks the join — the pending action runs whatever the user picks.
+    var pendingJoinAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingJoinPermissions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showJoinPermissionsDialog by remember { mutableStateOf(false) }
+    val joinPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        showJoinPermissionsDialog = false
+        pendingJoinAction?.invoke()
+        pendingJoinAction = null
+    }
+    fun guardedJoin(action: () -> Unit) {
+        val missing = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA).filter { permission ->
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            action()
+        } else {
+            pendingJoinAction = action
+            pendingJoinPermissions = missing
+            showJoinPermissionsDialog = true
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -1781,34 +1950,12 @@ private fun RoomsLobbyContent(
         // Instant Room Joining / P2P Connecting Loader
         item {
             AnimatedVisibility(
-                visible = uiState.isEnteringRoom,
+                visible = uiState.isEnteringRoom && uiState.joinPhase == JoinPhase.FINDING_ROOM,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(IndigoDim.copy(alpha = 0.45f))
-                        .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.2.dp,
-                        color = IndigoBright
-                    )
-                    Text(
-                        text = uiState.enteringStatusText,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                // R2 Step 3: explicit steps + cancel — never a bare spinner.
+                JoinStepsCard(phase = uiState.joinPhase, onCancel = onCancelJoin)
             }
         }
 
@@ -1945,7 +2092,7 @@ private fun RoomsLobbyContent(
                     }
                 }
             }
-        } else if (!uiState.statusBanner.isNullOrBlank() && !uiState.isOfflineMode) {
+        } else if (!uiState.statusBanner.isNullOrBlank() && !uiState.isOfflineMode && uiState.joinPhase != JoinPhase.FAILED) {
             item {
                 Box(
                     modifier = Modifier
@@ -1960,6 +2107,53 @@ private fun RoomsLobbyContent(
                         style = MaterialTheme.typography.labelSmall,
                         color = AmberStreak
                     )
+                }
+            }
+        }
+
+        // R2 Step 3: Failed state — real reason + retry, never a dead end.
+        if (uiState.joinPhase == JoinPhase.FAILED && !uiState.joinFailureReason.isNullOrBlank()) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
+                        .background(CrimsonAlert.copy(alpha = 0.14f))
+                        .border(1.dp, CrimsonAlert.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
+                        .padding(Dimens.space4),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+                ) {
+                    Text(
+                        text = "Couldn't join room",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = CrimsonAlert,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = uiState.joinFailureReason.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
+                    ) {
+                        Button(
+                            onClick = onRetryJoin,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
+                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                        ) {
+                            Text("Retry", fontWeight = FontWeight.SemiBold)
+                        }
+                        OutlinedButton(
+                            onClick = onDismissJoinFailure,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm)
+                        ) {
+                            Text("Dismiss", maxLines = 1, softWrap = false)
+                        }
+                    }
                 }
             }
         }
@@ -1996,7 +2190,7 @@ private fun RoomsLobbyContent(
                         modifier = Modifier.weight(1f)
                     )
                     Button(
-                        onClick = onJoinByCode,
+                        onClick = { guardedJoin(onJoinByCode) },
                         enabled = !uiState.isEnteringRoom && uiState.joinCodeInput.isNotBlank(),
                         modifier = Modifier.tactilePressResistance(),
                         shape = RoundedCornerShape(12.dp),
@@ -2049,7 +2243,12 @@ private fun RoomsLobbyContent(
             }
         }
 
-        if (visibleRooms.isEmpty() && !uiState.isLoadingDirectory) {
+        if (visibleRooms.isEmpty() && uiState.isLoadingDirectory) {
+            // R2 Step 6: skeleton rows while the directory loads — never a blank screen.
+            items(3) {
+                SkeletonRoomRow()
+            }
+        } else if (visibleRooms.isEmpty()) {
             item {
                 Column(
                     modifier = Modifier
@@ -2068,15 +2267,24 @@ private fun RoomsLobbyContent(
                         modifier = Modifier.size(32.dp)
                     )
                     Text(
-                        text = "No public rooms active right now",
+                        text = "No public rooms right now — create one",
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Tap Create to start a 6-character room and invite peers.",
+                        text = "Start a 6-character room and invite peers with the code.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
+                    Button(
+                        onClick = { showCreateDialog = true },
+                        enabled = !uiState.isEnteringRoom,
+                        modifier = Modifier.heightIn(min = 44.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
+                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                    ) {
+                        Text("Create a room", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         } else {
@@ -2088,13 +2296,87 @@ private fun RoomsLobbyContent(
                 PublicRoomRow(
                     room = room,
                     isEntering = uiState.isEnteringRoom,
-                    onJoin = { onJoinPublicRoom(room) },
+                    onJoin = { guardedJoin { onJoinPublicRoom(room) } },
                     modifier = Modifier.tactileStaggeredEntrance(index)
                 )
             }
         }
 
         item { Spacer(modifier = Modifier.height(72.dp)) }
+    }
+
+    if (showJoinPermissionsDialog) {
+        // R2 Step 5: explain before asking; every path still lets the user join.
+        val activity = context as? Activity
+        val permanentlyDenied = pendingJoinPermissions.any { permission ->
+            activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+        }
+        AlertDialog(
+            onDismissRequest = {
+                showJoinPermissionsDialog = false
+                pendingJoinAction = null
+            },
+            containerColor = SlateSurface,
+            shape = RoundedCornerShape(Dimens.radiusLg),
+            title = {
+                Text(
+                    text = "Camera & microphone",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+                    Text(
+                        text = "Rooms can share your camera and microphone — only if you turn them on inside the room, so friends can see and hear you while studying. Joining works without either permission: timer, chat and whiteboard always work.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    if (permanentlyDenied) {
+                        Text(
+                            text = "A permission was permanently denied. Enable it in system settings, or just join without it.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AmberStreak
+                        )
+                        TextButton(onClick = {
+                            showJoinPermissionsDialog = false
+                            pendingJoinAction = null
+                            openAppDetailsSettings(context)
+                        }) {
+                            Text("Open app settings", color = IndigoBright)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { joinPermissionLauncher.launch(pendingJoinPermissions.toTypedArray()) },
+                    shape = RoundedCornerShape(Dimens.radiusSm),
+                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                ) {
+                    Text(if (permanentlyDenied) "Try again" else "Allow & join")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showJoinPermissionsDialog = false
+                        val action = pendingJoinAction
+                        pendingJoinAction = null
+                        action?.invoke()
+                    }) {
+                        Text("Join without", color = TextSecondary)
+                    }
+                    TextButton(onClick = {
+                        showJoinPermissionsDialog = false
+                        pendingJoinAction = null
+                    }) {
+                        Text("Not now", color = TextSecondary)
+                    }
+                }
+            }
+        )
     }
 
     if (showCreateDialog) {
@@ -2104,7 +2386,7 @@ private fun RoomsLobbyContent(
             initialStreamId = uiState.selectedStreamId,
             onCreate = { name, subject, isPrivate ->
                 showCreateDialog = false
-                onCreateRoom(name, subject, isPrivate)
+                guardedJoin { onCreateRoom(name, subject, isPrivate) }
             },
             onDismiss = { showCreateDialog = false }
         )
@@ -2382,6 +2664,7 @@ private fun ActiveRoomContent(
                     }
                     OutlinedButton(
                         onClick = { showLeaveSummary = true },
+                        modifier = Modifier.heightIn(min = 44.dp),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
@@ -2630,7 +2913,10 @@ private fun ActiveRoomContent(
                             fontFeatureSettings = "tnum"
                         ),
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        // R2 Step 6: fixed minimum width so per-second ticks never shift layout.
+                        modifier = Modifier.defaultMinSize(minWidth = 110.dp),
+                        maxLines = 1
                     )
                 }
                 Row(
@@ -2708,10 +2994,10 @@ private fun ActiveRoomContent(
                         modifier = Modifier.weight(1f)
                     )
                     MediaControlPill(
-                        label = if (mediaState.batterySaver) "Saver On" else "Data Saver",
-                        active = mediaState.batterySaver,
-                        icon = Icons.Rounded.Hearing,
-                        onClick = { onSetBatterySaver(!mediaState.batterySaver) },
+                        label = if (mediaState.isSpeakerOn) "Speaker" else "Earpiece",
+                        active = mediaState.isSpeakerOn,
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        onClick = onToggleSpeaker,
                         modifier = Modifier.weight(1f)
                     )
                     MediaControlPill(
@@ -2802,6 +3088,13 @@ private fun ActiveRoomContent(
                             softWrap = false
                         )
                     }
+                    MediaControlPill(
+                        label = if (mediaState.batterySaver) "Saver On" else "Data Saver",
+                        active = mediaState.batterySaver,
+                        icon = Icons.Rounded.Hearing,
+                        onClick = { onSetBatterySaver(!mediaState.batterySaver) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 if (controlsVisible) Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -3002,14 +3295,32 @@ private fun ActiveRoomContent(
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 } else {
+                    // R2 Step 6: grouped messages (same sender within 2 min share a
+                    // header), HH:mm timestamps, auto-scroll to the newest message.
+                    val chatScrollState = rememberScrollState()
+                    LaunchedEffect(uiState.messages.size) {
+                        if (uiState.messages.isNotEmpty()) {
+                            chatScrollState.animateScrollTo(chatScrollState.maxValue)
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 220.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(chatScrollState),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        uiState.messages.takeLast(8).forEach { msg ->
-                            ChatMessageBubble(msg)
+                        val visibleMessages = uiState.messages.takeLast(30)
+                        visibleMessages.forEachIndexed { index, msg ->
+                            val previous = visibleMessages.getOrNull(index - 1)
+                            val newGroup = previous == null ||
+                                previous.senderName != msg.senderName ||
+                                msg.timestampMs - previous.timestampMs > 120_000L
+                            ChatMessageBubble(
+                                msg = msg,
+                                showHeader = newGroup,
+                                topSpacing = newGroup && index > 0
+                            )
                         }
                     }
                 }
@@ -3301,6 +3612,7 @@ private fun MediaControlPill(
 ) {
     Column(
         modifier = modifier
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (active) EmeraldDim.copy(alpha = 0.5f) else SlateElevated)
             .border(
@@ -3355,12 +3667,12 @@ private fun ParticipantCard(
     Column(
         modifier = modifier
             .clickable(onClick = onClick)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateSurface)
             .border(
                 1.dp,
                 if (speakerLevel > 0.12f) EmeraldFocus.copy(alpha = speakerLevel.coerceIn(0f, 1f)) else if (peer.isSelf) IndigoPrimary.copy(alpha = 0.6f) else SlateBorder,
-                RoundedCornerShape(14.dp)
+                RoundedCornerShape(Dimens.radiusMd)
             )
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -3431,8 +3743,39 @@ private fun ParticipantCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(peer.studyIntent, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, maxLines = 1)
-                if (!peer.isSelf) Text(mediaState.peerConnectionStates[peer.peerId] ?: "Joining…", style = MaterialTheme.typography.labelSmall,
-                    color = if (mediaState.peerConnectionStates[peer.peerId] == "Connected") EmeraldFocus else AmberStreak, maxLines = 1)
+                if (!peer.isSelf) {
+                    // R2 Steps 4+6: consistent status chip; DISCONNECTED/FAILED peers
+                    // read "Reconnecting…" here instead of freezing silently.
+                    val connState = mediaState.peerConnectionStates[peer.peerId] ?: "Joining…"
+                    val connTint = when {
+                        connState.startsWith("Connected") -> EmeraldFocus
+                        connState.contains("Reconnect") -> AmberStreak
+                        else -> IndigoBright
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Dimens.radiusPill))
+                            .background(connTint.copy(alpha = 0.15f))
+                            .border(1.dp, connTint.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusPill))
+                            .padding(horizontal = Dimens.space2, vertical = Dimens.space1),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(connTint)
+                        )
+                        Text(
+                            text = connState,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = connTint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
             Icon(
                 imageVector = if (micOn) Icons.Rounded.Mic else Icons.Rounded.MicOff,
@@ -3538,21 +3881,43 @@ private fun ParticipantCard(
 }
 
 @Composable
-private fun ChatMessageBubble(msg: RoomMessage) {
+private fun ChatMessageBubble(
+    msg: RoomMessage,
+    showHeader: Boolean = true,
+    topSpacing: Boolean = false
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .padding(top = if (topSpacing) Dimens.space2 else 0.dp)
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(if (msg.isSelf) IndigoDim.copy(alpha = 0.35f) else SlateElevated)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = Dimens.space3, vertical = Dimens.space2),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(
-            text = if (msg.isSelf) "${msg.senderName} (You)" else msg.senderName,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (msg.isSelf) IndigoBright else EmeraldFocus
-        )
+        if (showHeader) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (msg.isSelf) "${msg.senderName} (You)" else msg.senderName,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (msg.isSelf) IndigoBright else EmeraldFocus,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = SimpleDateFormat("HH:mm", Locale.US).format(Date(msg.timestampMs)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                    maxLines = 1
+                )
+            }
+        }
         Text(
             text = msg.text,
             style = MaterialTheme.typography.bodySmall,
