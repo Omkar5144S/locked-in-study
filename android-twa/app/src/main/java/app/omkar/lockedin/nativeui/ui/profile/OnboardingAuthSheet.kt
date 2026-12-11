@@ -87,7 +87,13 @@ fun OnboardingAuthSheet(
                     isBusy = false
                 }
             } else {
-                statusMsg = "Google Sign-In cancelled. Offline guest mode remains active."
+                val err = authResult.exceptionOrNull()
+                val apiEx = err as? com.google.android.gms.common.api.ApiException
+                statusMsg = when {
+                    apiEx != null -> "Google Sign-In failed (code ${apiEx.statusCode}: ${apiEx.localizedMessage ?: "error"})."
+                    err != null -> err.localizedMessage ?: "Google Sign-In failed."
+                    else -> "Google Sign-In returned no access token. Offline guest mode remains active."
+                }
                 isBusy = false
             }
         } else {
@@ -165,6 +171,10 @@ fun OnboardingAuthSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
+
+            if (!statusMsg.isNullOrBlank()) {
+                Text(statusMsg!!, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
+            }
 
             if (!showEmailForm) {
                 Button(
@@ -301,10 +311,6 @@ fun OnboardingAuthSheet(
                         text = if (driveToken.isNotBlank()) "Drive appDataFolder Authorized ✓" else "One-Tap Authorize Google Drive",
                         color = if (driveToken.isNotBlank()) EmeraldFocus else TextPrimary
                     )
-                }
-
-                if (!statusMsg.isNullOrBlank()) {
-                    Text(statusMsg!!, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
                 }
 
                 Button(

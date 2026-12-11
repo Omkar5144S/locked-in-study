@@ -731,7 +731,8 @@ class NativeMainActivity : ComponentActivity() {
                             modifier = Modifier.padding(
                                 end = companionDockEnd,
                                 bottom = companionDockBottom
-                            )
+                            ),
+                            onDoubleTap = { showStoreSheet = true }
                         )
                     }
 

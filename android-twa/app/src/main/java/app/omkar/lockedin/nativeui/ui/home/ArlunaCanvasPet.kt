@@ -1,12 +1,18 @@
 package app.omkar.lockedin.nativeui.ui.home
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.PowerManager
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -33,6 +39,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -50,9 +57,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -69,6 +79,9 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class EmberParticle(
     var x: Float,
@@ -78,6 +91,52 @@ private data class EmberParticle(
     var alpha: Float,
     var radius: Float
 )
+
+private data class HeartParticle(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var alpha: Float,
+    var size: Float
+)
+
+private suspend fun playPetChirp() = withContext(Dispatchers.Default) {
+    runCatching {
+        val sampleRate = 22050
+        val durationMs = 110
+        val count = (sampleRate * durationMs) / 1000
+        val samples = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toFloat() / count.toFloat()
+            val freq = 660f + 440f * t
+            val env = sin(t * PI).toFloat()
+            samples[i] = (sin(2.0 * PI * freq * i / sampleRate) * 0.28 * env * Short.MAX_VALUE).toInt().toShort()
+        }
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(samples.size * 2)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+        track.write(samples, 0, samples.size)
+        track.play()
+        kotlinx.coroutines.delay(durationMs.toLong() + 20L)
+        track.stop()
+        track.release()
+    }
+}
 
 private const val MAX_VELOCITY = 2400f
 private const val GRAVITY_PX_S2 = 1650f
@@ -348,6 +407,38 @@ fun ArlunaCanvasPet(
         var lastMoveNanos by remember { mutableStateOf(0L) }
 
         val embers = remember { mutableStateListOf<EmberParticle>() }
+        val hearts = remember { mutableStateListOf<HeartParticle>() }
+        val affectionScale = remember { Animatable(1f) }
+        val coroutineScope = rememberCoroutineScope()
+        val haptic = LocalHapticFeedback.current
+
+        fun triggerAffection() {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            coroutineScope.launch {
+                affectionScale.snapTo(1f)
+                affectionScale.animateTo(1.22f, animationSpec = tween(durationMillis = 100))
+                affectionScale.animateTo(
+                    1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                )
+            }
+            coroutineScope.launch { playPetChirp() }
+            repeat(5) { idx ->
+                hearts.add(
+                    HeartParticle(
+                        x = posX + petSizePx * 0.5f + (idx - 2) * 10f + (Random.nextFloat() - 0.5f) * 8f,
+                        y = posY + petSizePx * 0.25f,
+                        vx = (Random.nextFloat() - 0.5f) * 45f,
+                        vy = -85f - Random.nextFloat() * 55f,
+                        alpha = 1f,
+                        size = 8f + Random.nextFloat() * 4f
+                    )
+                )
+            }
+        }
 
         // Keep mascot inside bounds on orientation/size changes
         LaunchedEffect(maxX, maxY) {
@@ -438,6 +529,17 @@ fun ArlunaCanvasPet(
                         iterator.remove()
                     }
                 }
+
+                val heartIterator = hearts.listIterator()
+                while (heartIterator.hasNext()) {
+                    val h = heartIterator.next()
+                    h.x += h.vx * dt
+                    h.y += h.vy * dt
+                    h.alpha -= dt * 1.1f
+                    if (h.alpha <= 0.03f || !h.x.isFinite() || !h.y.isFinite()) {
+                        heartIterator.remove()
+                    }
+                }
             }
         }
 
@@ -463,6 +565,22 @@ fun ArlunaCanvasPet(
                     }
                 }
             }
+            hearts.forEach { h ->
+                if (h.x.isFinite() && h.y.isFinite() && h.alpha > 0f) {
+                    val a = h.alpha.coerceIn(0f, 1f)
+                    val s = h.size
+                    val heartColor = Color(0xFFFB7185).copy(alpha = a)
+                    drawCircle(color = heartColor, radius = s * 0.34f, center = Offset(h.x - s * 0.25f, h.y - s * 0.15f))
+                    drawCircle(color = heartColor, radius = s * 0.34f, center = Offset(h.x + s * 0.25f, h.y - s * 0.15f))
+                    val tri = Path().apply {
+                        moveTo(h.x - s * 0.56f, h.y - s * 0.05f)
+                        lineTo(h.x + s * 0.56f, h.y - s * 0.05f)
+                        lineTo(h.x, h.y + s * 0.58f)
+                        close()
+                    }
+                    drawPath(tri, color = heartColor)
+                }
+            }
         }
 
         // Companion 3D Canvas Sprite
@@ -473,8 +591,15 @@ fun ArlunaCanvasPet(
             modifier = Modifier
                 .offset { IntOffset(safeOffsetX, safeOffsetY) }
                 .size(petSizeDp)
-                .pointerInput(Unit) {
-                    detectTapGestures(onTap = { isCollapsed = true })
+                .graphicsLayer {
+                    scaleX = affectionScale.value
+                    scaleY = affectionScale.value
+                }
+                .pointerInput(onDoubleTap) {
+                    detectTapGestures(
+                        onTap = { triggerAffection() },
+                        onDoubleTap = { onDoubleTap() }
+                    )
                 }
                 .pointerInput(maxX, maxY) {
                     detectDragGestures(

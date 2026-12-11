@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.4 — Companion tap/idle fixes & Google Sign-In error surfacing (2026-12-11)
+
+- **Pet tap gesture**: single-tap on `ArlunaCanvasPet` now triggers `triggerAffection()` (bounce scale, floating heart particles, haptic feedback, and procedural chirp) instead of collapsing into the name pill; double-tap opens the pet customization/store sheet (`onDoubleTap`)
+- **Pet idle visibility**: verified `ArlunaCanvasPet` and `PetIdleLogic` keep the pet canvas visible at `alpha = 1f`, `scale = 1f` when animations pause during idle/standby
+- **Google Sign-In**: surfaced `ApiException` status codes and failure details in `AccountMigrationManager.requestGoogleIdentityAuthorization` and `OnboardingAuthSheet`, and moved `statusMsg` rendering outside the email-only branch so Google Sign-In errors are visible on screen
+
 ## v1.7.3 — Companion: pet personality, wardrobe, idle actions, reduce-motion gating (2026-12-11)
 
 - **Peer pets in rooms**: small pet avatar next to each participant tile in `RoomsActiveRoom.kt` `ParticipantCard`, using `RoomParticipant.petAvatarIndex` to identify the associated pet

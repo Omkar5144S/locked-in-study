@@ -102,9 +102,15 @@ object AccountMigrationManager {
                     cont.resume(Result.failure(IllegalStateException("Google Sign-In returned no token.")))
                 }
             }
-            .addOnFailureListener {
+            .addOnFailureListener { error ->
                 if (cont.isActive) {
-                    cont.resume(Result.failure(IllegalStateException("Google Sign-In unavailable on this device. Offline guest mode remains active.")))
+                    val apiEx = error as? com.google.android.gms.common.api.ApiException
+                    val detail = if (apiEx != null) {
+                        "Google Sign-In failed (code ${apiEx.statusCode}: ${apiEx.localizedMessage ?: "Play Services error"})."
+                    } else {
+                        error.localizedMessage ?: "Google Sign-In unavailable on this device. Offline guest mode remains active."
+                    }
+                    cont.resume(Result.failure(IllegalStateException(detail, error)))
                 }
             }
     }
