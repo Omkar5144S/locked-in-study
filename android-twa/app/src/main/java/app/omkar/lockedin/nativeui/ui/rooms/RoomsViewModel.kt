@@ -723,7 +723,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
      * for a week (plan guardrail) — then streaming is retried from scratch.
      */
     private suspend fun runRoomSync(roomId: String) {
-        pollOnce(roomId) // seed timer/roster/signals before the stream snapshot lands
+        pollOnceSafely(roomId) // seed timer/roster/signals before the stream snapshot lands
         var consecutiveStreamFailures = 0
         while (true) {
             if (_uiState.value.activeRoom?.id != roomId) return
@@ -741,7 +741,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             if (RoomSessionLogic.shouldFallbackToPolling(consecutiveStreamFailures)) {
                 val untilMs = System.currentTimeMillis() + 60_000L
                 while (System.currentTimeMillis() < untilMs && _uiState.value.activeRoom?.id == roomId) {
-                    delay(pollOnce(roomId))
+                    delay(pollOnceSafely(roomId))
                 }
                 consecutiveStreamFailures = 0
                 continue
@@ -752,7 +752,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun collectListenSession(roomId: String, onHealthyStream: () -> Unit) {
         clearListenCache()
-        pollOnce(roomId) // instant seed; the stream snapshot replaces it within a second
+        pollOnceSafely(roomId) // instant seed; the stream snapshot replaces it within a second
         var healthySignalled = false
         listenClient.roomEvents(roomId) { PresenceAuth.getIdToken(getApplication()) }.collect { event ->
             if (_uiState.value.activeRoom?.id != roomId) throw CancellationException("room changed")
@@ -768,7 +768,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 RoomListenEvent.ResyncRequired -> {
                     clearListenCache()
-                    pollOnce(roomId)
+                    pollOnceSafely(roomId)
                     return@collect
                 }
             }
@@ -840,6 +840,18 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             cachedParticipants.remove(docId)
             viewModelScope.launch { repository.deleteParticipant(roomId, peerId) }
         }
+    }
+
+    /**
+     * One poll cycle that never kills the room-sync job. Authentication or parsing failures
+     * return the normal retry delay; cancellation still propagates.
+     */
+    private suspend fun pollOnceSafely(roomId: String): Long = try {
+        pollOnce(roomId)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        3500L
     }
 
     /** One legacy REST polling cycle (stream seed + fallback). Returns the adaptive delay. */

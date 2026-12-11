@@ -304,9 +304,10 @@ class FirebaseRoomsRepository(context: Context) {
 
     private fun resolveAuthOrGuest(): Pair<String?, String> {
         PresenceAuth.configure(appContext, WEB_API_KEY)
-        val token = PresenceAuth.getIdToken(appContext)
-            ?: throw IllegalStateException("Firebase anonymous sign-in failed: ${PresenceAuth.getLastError()}")
-        val uid = PresenceAuth.getUid(appContext)
+        val (token, uid) = PresenceAuth.getTokenAndUid(appContext)
+        if (token.isNullOrBlank()) {
+            throw IllegalStateException("Firebase anonymous sign-in failed: ${PresenceAuth.getLastError()}")
+        }
         check(uid.isNotBlank()) { "Firebase anonymous sign-in returned no localId" }
         return token to uid
     }
@@ -616,7 +617,18 @@ class FirebaseRoomsRepository(context: Context) {
         studyIntent: String = "Deep Focus"
     ): Triple<StudyRoom?, List<RoomParticipant>, List<RoomMessage>> = withContext(Dispatchers.IO) {
         val canonicalRoomId = normalizeRoomCode(roomId)
-        val (token, uid) = resolveAuthOrGuest()
+        // An auth failure must degrade to an empty remote snapshot, never crash the sync job:
+        // an unattended invalidate race used to take the whole app down (v1.7.0.1 report).
+        val (token, uid) = try {
+            resolveAuthOrGuest()
+        } catch (error: Exception) {
+            lastSyncError = error.message ?: "Firebase authentication unavailable"
+            return@withContext Triple<StudyRoom?, List<RoomParticipant>, List<RoomMessage>>(
+                null,
+                emptyList(),
+                emptyList()
+            )
+        }
         val peerId = getSelfPeerId()
         // Best-effort heartbeat (deduplicated + throttled to 45s internally)
         writeParticipant(
@@ -689,7 +701,12 @@ class FirebaseRoomsRepository(context: Context) {
     // Shared Room Whiteboard (rooms/{roomId}/whiteboard)
     suspend fun fetchWhiteboardState(roomId: String): Pair<List<SharedStroke>, Int> = withContext(Dispatchers.IO) {
         val canonicalRoomId = normalizeRoomCode(roomId)
-        val (token, _) = resolveAuthOrGuest()
+        val token = try {
+            resolveAuthOrGuest().first
+        } catch (error: Exception) {
+            lastSyncError = error.message ?: "Firebase authentication unavailable"
+            return@withContext emptyList<SharedStroke>() to 0
+        }
         val res = request(
             "GET",
             "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/whiteboard?pageSize=200",
@@ -940,7 +957,12 @@ class FirebaseRoomsRepository(context: Context) {
     }
 
     suspend fun fetchRoomSignals(roomId: String): List<RoomConnectionSignal> = withContext(Dispatchers.IO) {
-        val (token, _) = resolveAuthOrGuest()
+        val token = try {
+            resolveAuthOrGuest().first
+        } catch (error: Exception) {
+            lastSignalReadDiagnostic = "auth unavailable: ${error.message.orEmpty()}"
+            return@withContext emptyList()
+        }
         val canonicalRoomId = normalizeRoomCode(roomId)
         val res = request("GET", "$BASE_URL/rooms/${urlEncode(canonicalRoomId)}/connections?pageSize=100", null, token)
             ?: run { lastSignalReadDiagnostic = "room=$canonicalRoomId HTTP=$lastHttpCode raw=0 error=${lastSyncError.orEmpty()}"; return@withContext emptyList() }

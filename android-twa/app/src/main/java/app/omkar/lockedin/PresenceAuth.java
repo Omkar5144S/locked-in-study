@@ -147,6 +147,70 @@ public final class PresenceAuth {
         return uid == null ? "" : uid;
     }
 
+    /** Reads the Firebase uid from an ID token payload (`user_id`, then `sub` / `localId`). */
+    public static String uidFromIdToken(String idToken) {
+        if (idToken == null || idToken.isEmpty()) return "";
+        String[] parts = idToken.split("\\.");
+        if (parts.length < 2) return "";
+        String payload;
+        try {
+            payload = new String(java.util.Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+        return firstJsonString(payload, "user_id", "sub", "localId");
+    }
+
+    /** First non-empty top-level-ish string value for the given keys; avoids org.json so it is unit-testable. */
+    private static String firstJsonString(String json, String... keys) {
+        for (String key : keys) {
+            String needle = "\"" + key + "\"";
+            int at = json.indexOf(needle);
+            while (at >= 0) {
+                int colon = json.indexOf(':', at + needle.length());
+                if (colon < 0) break;
+                int open = json.indexOf('"', colon + 1);
+                if (open < 0) break;
+                StringBuilder value = new StringBuilder();
+                for (int i = open + 1; i < json.length(); i++) {
+                    char c = json.charAt(i);
+                    if (c == '\\' && i + 1 < json.length()) {
+                        value.append(json.charAt(++i));
+                    } else if (c == '"') {
+                        break;
+                    } else {
+                        value.append(c);
+                    }
+                }
+                String trimmed = value.toString().trim();
+                if (!trimmed.isEmpty()) return trimmed;
+                at = json.indexOf(needle, at + needle.length());
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Token and uid from one synchronized read.
+     *
+     * A concurrent {@link #invalidateToken(Context)} (401 retry in a Firestore request, or
+     * sign-out) can clear prefs between a separate getIdToken() and getUid() call, leaving a
+     * valid token with a blank uid — that crashed the room sync (v1.7.0.1 report). The uid is
+     * also recovered from the token payload and written back when prefs left it behind.
+     *
+     * @return {@code [token, uid]}; token is null when auth failed, uid is empty when it
+     *         cannot be determined from either prefs or the token.
+     */
+    public static synchronized String[] getTokenAndUid(Context ctx) {
+        String token = getIdToken(ctx);
+        String uid = getUid(ctx);
+        if (uid.isEmpty() && token != null) {
+            uid = uidFromIdToken(token);
+            if (!uid.isEmpty()) prefs(ctx).edit().putString(KEY_UID, uid).apply();
+        }
+        return new String[]{token, uid};
+    }
+
     public static String getApiKey(Context ctx) {
         String key = prefs(ctx).getString(KEY_API, "");
         return key == null ? "" : key;

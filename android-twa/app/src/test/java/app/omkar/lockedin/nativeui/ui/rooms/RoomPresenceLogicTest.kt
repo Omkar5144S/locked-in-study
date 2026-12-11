@@ -271,6 +271,29 @@ class RoomPresenceLogicTest {
     }
 
     @Test
+    fun uidIsRecoveredFromIdTokenPayloadWhenPrefsLostIt() {
+        // Regression (v1.7.0.1 crash): a 401 retry/sign-out could clear the stored uid while a
+        // valid ID token was still cached, so resolveAuthOrGuest() threw "no localId" and took
+        // the room sync job (and the app) down. The uid is now derived from the token itself.
+        val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+        val header = encoder.encodeToString("""{"alg":"none","typ":"JWT"}""".toByteArray())
+        val payload = encoder.encodeToString("""{"iss":"https://securetoken.google.com/x","sub":"firebase-uid-123","user_id":"firebase-uid-123","aud":"x"}""".toByteArray())
+        assertEquals("firebase-uid-123", PresenceAuth.uidFromIdToken("$header.$payload.sig"))
+
+        val subOnly = encoder.encodeToString("""{"sub":"uid-sub-only"}""".toByteArray())
+        assertEquals("uid-sub-only", PresenceAuth.uidFromIdToken("$header.$subOnly.sig"))
+    }
+
+    @Test
+    fun uidFromMalformedIdTokenIsEmptyNotAnException() {
+        assertEquals("", PresenceAuth.uidFromIdToken(null))
+        assertEquals("", PresenceAuth.uidFromIdToken(""))
+        assertEquals("", PresenceAuth.uidFromIdToken("not-a-jwt"))
+        assertEquals("", PresenceAuth.uidFromIdToken("header.@@not-base64@@.sig"))
+        assertEquals("", PresenceAuth.uidFromIdToken("header.e30.sig"))
+    }
+
+    @Test
     fun seededCommunityHallsAreJoinableWhenEmpty() {
         // Regression (v1.7.0.1): JEE-01 & co. are listed in the directory while empty,
         // so joining one must not hit "No active room found".
