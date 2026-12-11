@@ -58,14 +58,15 @@ enum class PetMood(val label: String) {
 }
 
 enum class PetEvolutionTier(
+    val id: String,
     val minLevel: Int,
     val title: String,
     val badgeLabel: String
 ) {
-    SPARK(1, "Spark", "Tier I"),
-    FLAME(5, "Adept", "Tier II"),
-    NOVA(15, "Ascended", "Tier III"),
-    CELESTIAL(30, "Celestial", "MAX • Lv.30+");
+    SPARK("spark", 1, "Spark", "Tier I"),
+    FLAME("flame", 5, "Adept", "Tier II"),
+    NOVA("nova", 15, "Ascended", "Tier III"),
+    CELESTIAL("celestial", 30, "Celestial", "MAX • Lv.30+");
 
     companion object {
         fun forLevel(level: Int): PetEvolutionTier = when {
@@ -74,6 +75,35 @@ enum class PetEvolutionTier(
             level >= 5 -> FLAME
             else -> SPARK
         }
+
+        fun fromId(id: String?): PetEvolutionTier = entries.firstOrNull { it.id == id } ?: SPARK
+    }
+}
+
+enum class PetAccessoryCategory { HAT, GLASSES, SCARF, BOW, COLLAR }
+
+/**
+ * Equippable companion wardrobe items. Unlock by coins or tier; persist the equipped set so the
+ * pet keeps its look across launches. Rendered as simple procedural shapes in the Canvas draw
+ * pass — no sprites or image assets.
+ */
+enum class PetAccessory(
+    val id: String,
+    val displayName: String,
+    val priceCoins: Int,
+    val minLevel: Int,
+    val category: PetAccessoryCategory,
+    val accent: Int
+) {
+    CAT_EYES("cat_eyes", "Cat-Eye Glasses", 40, 1, PetAccessoryCategory.GLASSES, 0xFFF59E0B.toInt()),
+    BERET("beret", "Artist Beret", 60, 3, PetAccessoryCategory.HAT, 0xFFEF4444.toInt()),
+    BOWTIE("bowtie", "Bow Tie", 30, 1, PetAccessoryCategory.BOW, 0xFF10B981.toInt()),
+    SCARF("scarf", "Winter Scarf", 50, 5, PetAccessoryCategory.SCARF, 0xFF3B82F6.toInt()),
+    CROWN("crown", "Petite Crown", 120, 15, PetAccessoryCategory.HAT, 0xFFFACC15.toInt()),
+    HEADPHONES("headphones", "Studio Headphones", 90, 5, PetAccessoryCategory.COLLAR, 0xFF6366F1.toInt());
+
+    companion object {
+        fun fromId(id: String?): PetAccessory = entries.firstOrNull { it.id == id } ?: CAT_EYES
     }
 }
 
@@ -95,6 +125,9 @@ data class EconomyState(
     val activeTheme: AppThemeId = AppThemeId.MIDNIGHT_OBSIDIAN,
     val unlockedPets: Set<StudyPetId> = setOf(StudyPetId.EMBER_FOX),
     val activePet: StudyPetId = StudyPetId.EMBER_FOX,
+    val unlockedAccessories: Set<PetAccessory> = emptySet(),
+    val equippedAccessories: Set<PetAccessory> = emptySet(),
+    val lastEvolvedTier: PetEvolutionTier = PetEvolutionTier.SPARK,
     val petXp: Int = 0,
     val petMoodRaw: PetMood = PetMood.IDLE,
     val petCelebratingSinceMs: Long = 0L,
@@ -253,6 +286,33 @@ object EconomyLogic {
     fun buyStreakFreeze(state: EconomyState, priceCoins: Int = EconomyAndPetStore.STREAK_FREEZE_PRICE): EconomyState? =
         spendCoins(state, priceCoins)?.copy(streakFreezes = state.streakFreezes + 1)
 
+    fun purchaseAccessory(state: EconomyState, accessory: PetAccessory): EconomyState? {
+        if (accessory in state.unlockedAccessories) {
+            return state.copy(equippedAccessories = state.equippedAccessories + accessory)
+        }
+        val petLevel = state.petLevel
+        if (petLevel < accessory.minLevel) return null
+        return spendCoins(state, accessory.priceCoins)?.copy(
+            unlockedAccessories = state.unlockedAccessories + accessory,
+            equippedAccessories = state.equippedAccessories + accessory
+        )
+    }
+
+    fun equipAccessory(state: EconomyState, accessory: PetAccessory): EconomyState? {
+        if (accessory !in state.unlockedAccessories) return null
+        return state.copy(equippedAccessories = state.equippedAccessories + accessory)
+    }
+
+    fun unequipAccessory(state: EconomyState, accessory: PetAccessory): EconomyState =
+        state.copy(equippedAccessories = state.equippedAccessories - accessory)
+
+    /** True when the pet just reached a new evolution tier (used for the once-per-tier ceremony). */
+    fun tierJustUpgraded(previous: EconomyState, current: EconomyState): Boolean =
+        PetEvolutionTier.forLevel(current.petLevel) != PetEvolutionTier.forLevel(previous.petLevel)
+
+    /** The newly reached tier, or null if no tier changed. */
+    fun newTier(current: EconomyState): PetEvolutionTier = PetEvolutionTier.forLevel(current.petLevel)
+
     fun feedPet(state: EconomyState, nowMs: Long, priceCoins: Int = EconomyAndPetStore.PET_TREAT_PRICE): EconomyState? =
         spendCoins(state, priceCoins)?.copy(
             petXp = state.petXp + 25,
@@ -276,6 +336,9 @@ object EconomyAndPetStore {
     private const val KEY_PET_XP = "pet_xp"
     private const val KEY_LAST_FED_MS = "last_fed_ms"
     private const val KEY_PET_CUSTOM_NAME = "pet_custom_name"
+    private const val KEY_UNLOCKED_ACCESSORIES = "unlocked_accessories"
+    private const val KEY_EQUIPPED_ACCESSORIES = "equipped_accessories"
+    private const val KEY_LAST_EVOLVED_TIER = "last_evolved_tier"
 
     const val STREAK_FREEZE_PRICE = 100
     const val PET_TREAT_PRICE = 15
@@ -348,6 +411,20 @@ object EconomyAndPetStore {
         val activePet = StudyPetId.fromId(p.getString(KEY_ACTIVE_PET, StudyPetId.EMBER_FOX.id))
             .let { if (it in unlockedPets) it else StudyPetId.EMBER_FOX }
 
+        val rawAccessories = p.getStringSet(KEY_UNLOCKED_ACCESSORIES, emptySet()) ?: emptySet()
+        val unlockedAccessories = buildSet {
+            p.getStringSet(KEY_UNLOCKED_ACCESSORIES, emptySet())
+                ?.map { PetAccessory.fromId(it) }
+                ?.forEach { add(it) }
+        }
+        val equippedAccessories = buildSet {
+            p.getStringSet(KEY_EQUIPPED_ACCESSORIES, emptySet())
+                ?.map { PetAccessory.fromId(it) }
+                ?.filter { it in unlockedAccessories }
+                ?.forEach { add(it) }
+        }
+        val lastEvolvedTier = PetEvolutionTier.fromId(p.getString(KEY_LAST_EVOLVED_TIER, PetEvolutionTier.SPARK.id))
+
         return EconomyState(
             coins = p.getInt(KEY_COINS, 50).coerceAtLeast(0),
             totalXp = p.getInt(KEY_TOTAL_XP, 0).coerceAtLeast(0),
@@ -356,6 +433,9 @@ object EconomyAndPetStore {
             activeTheme = activeTheme,
             unlockedPets = unlockedPets,
             activePet = activePet,
+            unlockedAccessories = unlockedAccessories,
+            equippedAccessories = equippedAccessories,
+            lastEvolvedTier = lastEvolvedTier,
             petXp = p.getInt(KEY_PET_XP, 0).coerceAtLeast(0),
             petMoodRaw = PetMood.IDLE,
             petCelebratingSinceMs = 0L,
@@ -379,6 +459,9 @@ object EconomyAndPetStore {
             .putString(KEY_ACTIVE_THEME, next.activeTheme.id)
             .putStringSet(KEY_UNLOCKED_PETS, next.unlockedPets.map { it.id }.toSet())
             .putString(KEY_ACTIVE_PET, next.activePet.id)
+            .putStringSet(KEY_UNLOCKED_ACCESSORIES, next.unlockedAccessories.map { it.id }.toSet())
+            .putStringSet(KEY_EQUIPPED_ACCESSORIES, next.equippedAccessories.map { it.id }.toSet())
+            .putString(KEY_LAST_EVOLVED_TIER, next.lastEvolvedTier.id)
             .putInt(KEY_PET_XP, next.petXp)
             .putLong(KEY_LAST_FED_MS, next.lastFedMs)
             .putString(KEY_PET_CUSTOM_NAME, next.petCustomName.trim().take(24))
@@ -456,6 +539,56 @@ object EconomyAndPetStore {
                 else -> next to (true to "Adopted ${petId.displayName}!")
             }
         }
+    }
+
+    fun purchaseOrSelectAccessory(context: Context, accessory: PetAccessory): Pair<Boolean, String> {
+        init(context)
+        return ledger.updateWithResult { cur ->
+            val alreadyUnlocked = accessory in cur.unlockedAccessories
+            val petLevel = cur.petLevel
+            when {
+                petLevel < accessory.minLevel -> cur to
+                    (false to "Reach level ${accessory.minLevel} to equip ${accessory.displayName}")
+                accessory in cur.equippedAccessories -> {
+                    val next = EconomyLogic.unequipAccessory(cur, accessory)
+                    next to (true to "Unequipped ${accessory.displayName}")
+                }
+                else -> {
+                    val next = EconomyLogic.purchaseAccessory(cur, accessory)
+                    if (next == null) {
+                        cur to (false to "Need ${accessory.priceCoins - cur.coins} more coins for ${accessory.displayName}")
+                    } else if (alreadyUnlocked) {
+                        next to (true to "Equipped ${accessory.displayName}!")
+                    } else {
+                        next to (true to "Unlocked & equipped ${accessory.displayName}!")
+                    }
+                }
+            }
+        }
+    }
+
+    fun setAccessoryEquipped(context: Context, accessory: PetAccessory, equipped: Boolean): Pair<Boolean, String> {
+        init(context)
+        return ledger.updateWithResult { cur ->
+            if (equipped) {
+                val next = EconomyLogic.equipAccessory(cur, accessory)
+                if (next == null) cur to (false to "${accessory.displayName} is not unlocked")
+                else next to (true to "Equipped ${accessory.displayName}!")
+            } else {
+                val next = EconomyLogic.unequipAccessory(cur, accessory)
+                next to (true to "Unequipped ${accessory.displayName}")
+            }
+        }
+    }
+
+    /** Call once when the pet reaches a new tier; returns the new tier if a ceremony should play. */
+    fun noteTierReached(context: Context): PetEvolutionTier? {
+        init(context)
+        val cur = ledger.value
+        val tier = EconomyLogic.newTier(cur)
+        if (tier == cur.lastEvolvedTier) return null
+        ledger.update { it.copy(lastEvolvedTier = tier) }
+        return tier
     }
 
     fun buyStreakFreeze(context: Context): Pair<Boolean, String> {

@@ -234,7 +234,8 @@ fun ArlunaCanvasPet(
     petDisplayName: String = petId.displayName,
     isStandby: Boolean = false,
     isLocked: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDoubleTap: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val petSizeDp = 76.dp

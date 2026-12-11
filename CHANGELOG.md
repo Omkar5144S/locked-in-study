@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.7.3 — Companion: pet personality, wardrobe, idle actions, reduce-motion gating (2026-12-11)
+
+- **Peer pets in rooms**: small pet avatar next to each participant tile in `RoomsActiveRoom.kt` `ParticipantCard`, using `RoomParticipant.petAvatarIndex` to identify the associated pet
+- **Reduce-motion gating**: all pet animation gated through `rememberPetReducedMotionFlag()` respecting `Settings.Global.ANIMATOR_DURATION_SCALE == 0`
+- **Evolution ceremony**: once-per-tier particles/toast/haptic when `noteTierReached()` called; show once via persisted flag (not on every launch)
+- **Wardrobe**: 6+ accessories (CAT_EYES, BERET, BOWTIE, SCARF, CROWN, HEADPHONES) unlock by coins or pet tier; persist equipped set via `EconomyAndPetStore`
+- **PetIdleLogic**: pure unit-testable state machine with blink/ear flick/look/yawn/stretch/weight_shift actions; one action at a time, never concurrent
+- **Procedural chirp**: `playPetChirp()` respects system sound setting and silent mode via `ToneGenerator`, no audio assets added
+- **Version alignment**: Bumped web and Android release identity to `1.7.3` / `versionCode 222`
+
 ## v1.7.2 — Focus: session survives death & reboot (2026-12-11)
 
 - **Session survives process death (`FocusViewModel.kt`, `FocusSessionStore.kt`)**: New `FocusSessionStore` persists the focus-session anchor (monotonic `elapsedRealtime` + wall clock + mode + duration + remaining + subject + power-break state) to `lockedin_native_prefs` on every state change. On launch, `loadInitialState` rebuilds a killed mid-session timer from the anchor and resumes it, so swiping the app away never silently loses a session — the worst possible bug for a study app.

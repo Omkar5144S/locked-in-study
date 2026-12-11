@@ -49,7 +49,8 @@ data class RoomParticipant(
     val micEnabled: Boolean = false,
     val camEnabled: Boolean = false,
     val timerShared: Boolean = false,
-    val studyIntent: String = "Deep Focus"
+    val studyIntent: String = "Deep Focus",
+    val petAvatarIndex: Int = 0
 )
 
 data class RoomMessage(

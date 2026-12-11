@@ -1495,6 +1495,21 @@ private fun ParticipantCard(
                     color = TextPrimary
                 )
             }
+            // Peer pet avatar (small circle colored by avatar index)
+            val petIndex = peer.petAvatarIndex % 5 + 1
+            val petColors = listOf(
+                Color(0xFF6366F1), // Indigo
+                Color(0xFF10B981), // Emerald
+                Color(0xF59E0B),   // Amber
+                Color(0xEC4899),   // Rose
+                Color(0x64748B)    // Slate
+            )
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(petColors[petIndex - 1]),
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (peer.isSelf) "${peer.displayName} (You)" else peer.displayName,
