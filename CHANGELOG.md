@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.0.2 — No phantom sync error (2026-12-11)
+
+- **Raw HTTP 403 banner over a loaded directory (`FirebaseRoomsRepository.kt`)**: Directory fetch succeeded and listed rooms, yet the lobby showed `Cloud sync retrying: HTTP 403: {…PERMISSION_DENIED…}`. Three leaks fixed: (1) `request()` put the full error body JSON into `lastSyncError` instead of the extracted short detail — banners now read `HTTP 403: PERMISSION_DENIED`; (2) `fetchPublicRooms` let best-effort sub-write failures (seed/prune) overwrite the successful directory GET's error state — the GET result is now snapshot/restored around sub-calls; (3) removed doomed writes that only produced 403s: per-room `persistActiveRoomCount` PATCHes (display counts are computed live anyway) and stale-participant DELETEs in `countActiveParticipants` (rules allow owner/admin only; heartbeat filtering already hides stale docs everywhere they are read).
+- **Legacy room fields vs rules (`firestore.rules`)**: Long-lived room docs (e.g. `MAIN-STUDY-HALL`) carry legacy fields (`isRunning`, `timerEndAt`, `timerMode`, `secondsLeft`) not in `isValidRoom`'s `allowedFields`, so every rules-validated update to such docs 403'd. Fields added to the allowlist with validators. Note: rules take effect on next `firestore.rules` deploy (Release workflow deploys them when Firebase secrets are configured).
+- **Version alignment**: Bumped web and Android release identity to `1.7.0.2` / `versionCode 218`.
+
 ## v1.7.0.1 — Empty halls joinable (2026-12-11)
 
 - **Seeded halls rejected when empty (`FirebaseRoomsRepository.kt`, `RoomPresenceLogicTest.kt`)**: Joining a listed 24/7 hall (e.g. `JEE-01`) with nobody inside failed with "No active room found for code JEE-01" — the join gate only exempted four pinned IDs (`MAIN-STUDY-HALL`, `JEE-ASPIRANTS`, `NEET-GRIND`, `NIGHT-OWLS`), while the directory seeds 23 halls (JEE/NEET/Night Owls 01–04, Commerce/Humanities 01–02, Main 01–04). All seeded halls are now `isJoinableWhenEmpty`: an empty hall can be entered (and re-initialized if its doc was pruned) by the first student. Custom non-seeded rooms keep the existing gate (no resurrecting dead codes). Regression-tested for every seeded hall id.

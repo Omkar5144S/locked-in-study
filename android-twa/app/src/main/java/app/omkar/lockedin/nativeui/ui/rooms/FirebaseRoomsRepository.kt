@@ -328,14 +328,20 @@ class FirebaseRoomsRepository(context: Context) {
         if (res == null) {
             return@withContext fallbackDirectory() to !hasInternetConnection()
         }
+        // The directory GET succeeded; best-effort sub-writes below (seed/prune) must
+        // not leak their errors into lastSyncError — that produced a raw "HTTP 403"
+        // banner over a perfectly loaded directory (v1.7.0.2 device report).
+        val directorySyncError = lastSyncError
+        val directoryHttpCode = lastHttpCode
         val docs = res.optJSONArray("documents") ?: JSONArray()
         val parsed = mutableListOf<StudyRoom>()
         for (i in 0 until docs.length()) {
             val doc = docs.optJSONObject(i) ?: continue
             val room = parseRoomDoc(doc) ?: continue
             if (!room.isPrivate) {
+                // Live count only — persisting activeCount back costs a write per room
+                // per fetch and 403s on legacy room docs under isValidRoom hasOnly.
                 val (activeCount, newestHeartbeat) = countActiveParticipants(room.id, token)
-                persistActiveRoomCount(room.id, activeCount, token)
                 if (room.id == MAIN_ROOM_ID) {
                     parsed.add(room.copy(activeCount = activeCount))
                 } else if (activeCount > 0 || isSeededCommunityRoom(room.id)) {
@@ -354,6 +360,8 @@ class FirebaseRoomsRepository(context: Context) {
         val publicRooms = visiblePublicRooms(parsed).sortedWith(
             compareByDescending<StudyRoom> { it.id == "MAIN-STUDY-HALL" }.thenByDescending { it.activeCount }
         )
+        lastSyncError = directorySyncError
+        lastHttpCode = directoryHttpCode
         publicRooms.map { it.copy(maxParticipants = 16) } to false
     }
 
@@ -1170,12 +1178,6 @@ class FirebaseRoomsRepository(context: Context) {
         return request("PATCH", "$BASE_URL/rooms/$encoded", JSONObject().put("fields", fields).toString(), resolveAuthOrGuest().first) != null
     }
 
-    private fun persistActiveRoomCount(roomId: String, count: Int, token: String?) {
-        val fields = JSONObject().put("activeCount", intVal(count.coerceAtLeast(0)))
-        val query = "updateMask.fieldPaths=activeCount"
-        request("PATCH", "$BASE_URL/rooms/${urlEncode(roomId)}?$query", JSONObject().put("fields", fields).toString(), token)
-    }
-
     private fun fallbackDirectory(): List<StudyRoom> {
         return listOf(
             StudyRoom(
@@ -1289,18 +1291,13 @@ class FirebaseRoomsRepository(context: Context) {
         var newest = 0L
         for (i in 0 until docs.length()) {
             val doc = docs.optJSONObject(i) ?: continue
-            val name = doc.optString("name", "")
             val fields = doc.optJSONObject("fields") ?: continue
             val heartbeat = parseHeartbeatTimestamp(fields)
             newest = maxOf(newest, heartbeat)
+            // Stale docs are filtered by heartbeat everywhere they are read. Deleting
+            // other users' participant docs 403s under the rules (owner/admin only) and
+            // polluted lastSyncError — don't attempt it here (v1.7.0.2).
             if (isParticipantHeartbeatActive(heartbeat, now)) active++
-            else if (name.isNotBlank()) {
-                val deleteUrl = firestoreResourceUrl(name) ?: continue
-                if (request("DELETE", deleteUrl, null, token) != null) {
-                    val staleUid = readStr(fields, "userId")
-                    if (staleUid.isNotBlank()) removeRoomMembershipIfUnused(roomId, staleUid, token)
-                }
-            }
         }
         return active to newest
     }
@@ -1452,7 +1449,7 @@ class FirebaseRoomsRepository(context: Context) {
                 val detail = extractFirestoreError(errBody)
                 val authErr = PresenceAuth.getLastError()
                 lastSyncError = buildString {
-                    append(RoomSessionLogic.diagnosticError(code, errBody.ifBlank { detail }))
+                    append(RoomSessionLogic.diagnosticError(code, detail.ifBlank { errBody }))
                     if (token.isNullOrBlank() && authErr.isNotBlank()) {
                         append(" ($authErr)")
                     }

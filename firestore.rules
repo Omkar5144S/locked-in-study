@@ -350,7 +350,10 @@ service cloud.firestore {
         'roomId', 'roomCode', 'title', 'name', 'sector', 'hostUid', 'hostId',
         'createdAt', 'lastPing', 'updatedAt', 'activeCount',
         'participantCount', 'maxCapacity', 'maxParticipants', 'timerState', 'isPrivate', 'isPublic', 'isActive', 'passcode', 'passcodeHash',
-        'visibility', 'trackTag'
+        'visibility', 'trackTag',
+        // Legacy fields present on long-lived room docs (e.g. MAIN-STUDY-HALL); without
+        // these, isValidRoom hasOnly rejects every update to such docs with 403.
+        'isRunning', 'timerEndAt', 'timerMode', 'secondsLeft'
       ];
 
       return data.keys().hasOnly(allowedFields) &&
@@ -377,7 +380,11 @@ service cloud.firestore {
         (!('isActive' in data) || data.isActive is bool) &&
         (!('passcode' in data) || (data.passcode is string && data.passcode.size() <= 50)) &&
         (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 64)) &&
-        (!('visibility' in data) || (data.visibility in ['public', 'private']));
+        (!('visibility' in data) || (data.visibility in ['public', 'private'])) &&
+        (!('isRunning' in data) || data.isRunning is bool) &&
+        (!('timerEndAt' in data) || data.timerEndAt == null || data.timerEndAt is number || data.timerEndAt is timestamp) &&
+        (!('timerMode' in data) || (data.timerMode is string && data.timerMode.size() <= 30)) &&
+        (!('secondsLeft' in data) || (data.secondsLeft is number && data.secondsLeft >= 0 && data.secondsLeft <= 86400));
     }
 
     // Validator for rooms/{roomId}/participants/{participantId} documents
