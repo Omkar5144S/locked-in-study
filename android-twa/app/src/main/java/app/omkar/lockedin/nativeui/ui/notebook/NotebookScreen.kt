@@ -379,8 +379,28 @@ private fun snapPointToGrid(
     }
 }
 
+/** R2 Step 4: bounded cover cache so scrolling the library doesn't re-render covers. */
+private object DeckCoverCache {
+    private const val MAX_ENTRIES = 48
+    private val map = LinkedHashMap<String, ImageBitmap>(MAX_ENTRIES, 0.75f, true)
+
+    @Synchronized
+    fun get(key: String): ImageBitmap? = map[key]
+
+    @Synchronized
+    fun put(key: String, bmp: ImageBitmap) {
+        map[key] = bmp
+        while (map.size > MAX_ENTRIES) {
+            val eldest = map.keys.first()
+            map.remove(eldest)
+        }
+    }
+}
+
 /** R2 Step 2: generated page-1 cover thumbnail for library cards (null = blank page). */
 private fun generateDeckCover(context: Context, deck: NoteDeck): ImageBitmap? {
+    val cacheKey = "${deck.id}:${deck.updatedAtMs}"
+    DeckCoverCache.get(cacheKey)?.let { return it }
     val page = runCatching { NotesStorage.hydrateDeckPage(deck, 0).pages.firstOrNull() }.getOrNull() ?: return null
     val strokes = page.strokes.filterNot { it.isEraser }
     if (strokes.isEmpty()) return null
@@ -413,7 +433,9 @@ private fun generateDeckCover(context: Context, deck: NoteDeck): ImageBitmap? {
         path.lineTo(s.points.last().x * wPx, s.points.last().y * hPx)
         canvas.drawPath(path, paint)
     }
-    return bmp.asImageBitmap()
+    val result = bmp.asImageBitmap()
+    DeckCoverCache.put(cacheKey, result)
+    return result
 }
 
 private fun loadSavedNotebooksIndex(context: Context): List<NoteDeck> {
@@ -3373,6 +3395,21 @@ internal fun ProNotebookStudio(
             ) {
                 // Layer 1: Baked committed strokes + grid (1:1 screen pixel blit; zero re-execution during live draw/lasso move)
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    // R2 Step 4: grid lives in Layer 1 (not keyed on liveStrokeTick).
+                    withTransform({
+                        translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
+                        scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
+                    }) {
+                        drawNotebookGrid(
+                            gridMode = wbState.gridMode,
+                            paperColor = paperBgColor,
+                            zoomScale = wbState.zoomScale,
+                            minZoom = minZoom,
+                            maxZoom = maxZoom,
+                            panOffsetX = wbState.panOffsetX,
+                            panOffsetY = wbState.panOffsetY
+                        )
+                    }
                     if (isInfiniteBoard && !viewportSettled) {
                         val w = size.width
                         val h = size.height
@@ -3452,15 +3489,8 @@ internal fun ProNotebookStudio(
                         translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
                         scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
                     }) {
-                        drawNotebookGrid(
-                            gridMode = wbState.gridMode,
-                            paperColor = paperBgColor,
-                            zoomScale = wbState.zoomScale,
-                            minZoom = minZoom,
-                            maxZoom = maxZoom,
-                            panOffsetX = wbState.panOffsetX,
-                            panOffsetY = wbState.panOffsetY
-                        )
+                        // R2 Step 4: grid moved to Layer 1 (see below) so it is not
+                        // redrawn on every live-ink tick in this overlay.
                         eraserCursorNorm?.let { ep ->
                             val rPx = ((0.014f + wbState.strokeThickness * 0.0022f) * minOf(w, h)).coerceIn(10f, 48f)
                             val nc = drawContext.canvas.nativeCanvas

@@ -573,12 +573,12 @@ class NativeMainActivity : ComponentActivity() {
                                 )
                                 }
                                 LockedInDestination.Notes -> {
-                                val notesRoomState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                                val notesLaserPulses by roomsViewModel.laserPulsesState.collectAsStateWithLifecycle()
                                 val notesState by notebookViewModel.state.collectAsStateWithLifecycle()
                                 val notesWbState by notebookViewModel.whiteboardState.collectAsStateWithLifecycle()
                                 ProNotebookStudio(
                                     uiState = notesState,
-                                    laserPulses = notesRoomState.laserPulses,
+                                    laserPulses = notesLaserPulses,
                                     wbState = notesWbState,
                                     showCloseButton = false,
                                     isImmersiveFullscreen = isNotesImmersive,
@@ -694,6 +694,7 @@ class NativeMainActivity : ComponentActivity() {
 
                     val globalRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
                     val globalNotebookState by notebookViewModel.state.collectAsStateWithLifecycle()
+                    val globalLaserPulses by roomsViewModel.laserPulsesState.collectAsStateWithLifecycle()
                     val hideMascotOverlay = currentDestination == LockedInDestination.Notes ||
                         (currentDestination == LockedInDestination.Rooms && globalRoomsState.activeRoom != null) ||
                         globalNotebookState.isNotebookOpen ||
@@ -840,7 +841,7 @@ class NativeMainActivity : ComponentActivity() {
                         val notebookState by notebookViewModel.state.collectAsStateWithLifecycle()
                         FullScreenNotebookDialog(
                             uiState = notebookState,
-                            laserPulses = globalRoomsState.laserPulses,
+                            laserPulses = globalLaserPulses,
                             wbState = globalWbState,
                             onDismiss = notebookViewModel::closeNotebookMode,
                             onSelectFolder = notebookViewModel::selectNoteFolder,

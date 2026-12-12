@@ -154,6 +154,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     private val _diagnosticsText = MutableStateFlow("Waiting for room sync…")
     val diagnosticsText: StateFlow<String> = _diagnosticsText.asStateFlow()
 
+    // R2 Step 4: laser pulses on their own flow so room directory/roster changes
+    // never recompose the notebook (and vice versa). RoomsUiState.laserPulses is
+    // kept in sync for the rooms UI.
+    private val _laserPulses = MutableStateFlow<List<LaserPointerPulse>>(emptyList())
+    val laserPulsesState: StateFlow<List<LaserPointerPulse>> = _laserPulses.asStateFlow()
+
     // R2 Step 0: ink canvas (DualWhiteboardState) is owned by NotebookViewModel.
     // Bound once by the host activity via bindNotebook(); room sync only reads
     // shared strokes and calls NotebookViewModel.mergeRemoteSharedStrokes etc.
@@ -335,16 +341,17 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun addLaserPulse(pulse: LaserPointerPulse) {
-        _uiState.update { state ->
-            val now = System.currentTimeMillis()
-            val fresh = state.laserPulses.filter { now - it.createdAtMs < 1500L } + pulse
-            state.copy(laserPulses = fresh.takeLast(8))
-        }
+        val now = System.currentTimeMillis()
+        val fresh = (_laserPulses.value.filter { now - it.createdAtMs < 1500L } + pulse).takeLast(8)
+        _laserPulses.value = fresh
+        _uiState.update { state -> state.copy(laserPulses = fresh) }
         viewModelScope.launch {
             delay(1550L)
-            val now = System.currentTimeMillis()
-            _uiState.update { state ->
-                state.copy(laserPulses = state.laserPulses.filter { now - it.createdAtMs < 1500L })
+            val now2 = System.currentTimeMillis()
+            val pruned = _laserPulses.value.filter { now2 - it.createdAtMs < 1500L }
+            if (pruned.size != _laserPulses.value.size) {
+                _laserPulses.value = pruned
+                _uiState.update { state -> state.copy(laserPulses = pruned) }
             }
         }
     }
