@@ -94,7 +94,14 @@ data class NoteDeck(
     val canvasFormat: NotebookCanvasFormat = NotebookCanvasFormat.A4_PORTRAIT,
     val defaultGridMode: WhiteboardGridMode = WhiteboardGridMode.DOTS,
     val paperBackgroundArgb: Long = 0L,
-    val smartInkRefinement: Boolean = true
+    val smartInkRefinement: Boolean = true,
+    /** R2 Step 2 library fields (serde defaults keep old files readable). */
+    val isFavourite: Boolean = false,
+    val isTrashed: Boolean = false,
+    val trashedAtMs: Long = 0L,
+    val librarySortOrder: Int = 0,
+    /** Transient (never serialized): on-disk .json.gz size filled by loaders. */
+    val fileSizeBytes: Long = 0L
 ) {
     val safePageIndex: Int
         get() = currentPageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
@@ -106,7 +113,29 @@ data class NoteDeck(
         get() = canvasFormat == NotebookCanvasFormat.INFINITE_BOARD
 }
 
+/** R2 Step 2: library deck ordering modes. Favourites always pin to the top. */
+enum class LibrarySortMode { RECENT, NAME, SIZE, CUSTOM }
+
 object NotesStorage {
+
+    /** R2 Step 2: soft-deleted decks are purged after 30 days in trash. */
+    const val TRASH_RETENTION_MS: Long = 30L * 24L * 60L * 60L * 1000L
+
+    fun isTrashExpired(deck: NoteDeck, nowMs: Long): Boolean =
+        deck.isTrashed && deck.trashedAtMs > 0L && (nowMs - deck.trashedAtMs) >= TRASH_RETENTION_MS
+
+    /** Favourites first (pinned), then the requested mode ordering within each group. */
+    fun sortDecksForLibrary(decks: List<NoteDeck>, mode: LibrarySortMode): List<NoteDeck> {
+        val comparator = when (mode) {
+            LibrarySortMode.RECENT -> compareByDescending<NoteDeck> { it.updatedAtMs }
+            LibrarySortMode.NAME -> compareBy<NoteDeck> { it.title.lowercase() }
+            LibrarySortMode.SIZE -> compareByDescending<NoteDeck> { it.fileSizeBytes }
+            LibrarySortMode.CUSTOM -> compareBy<NoteDeck> { it.librarySortOrder }
+                .thenByDescending { it.updatedAtMs }
+        }
+        val (favourites, rest) = decks.partition { it.isFavourite }
+        return favourites.sortedWith(comparator) + rest.sortedWith(comparator)
+    }
     val DEFAULT_FOLDERS = listOf("Physics", "Chemistry", "Maths", "Informatics Practices")
     private const val DIR_NAME = "notebooks"
     private const val MEDIA_DIR_NAME = "media"
@@ -314,8 +343,12 @@ object NotesStorage {
             val prefix = safeFileName(folder) + "__"
             val files = dir.listFiles { f -> f.isFile && f.name.startsWith(prefix) && f.name.endsWith(".json.gz") }
                 .orEmpty()
-            val count = if (files.isEmpty()) 1 else files.size
-            val lastEdited = files.maxOfOrNull { it.lastModified() } ?: 0L
+            // R2 Step 2: trashed decks don't count toward the shelf.
+            val liveFiles = files.filter { file ->
+                runCatching { deserializeDeckActivePageOnly(readGzipText(file)) }.getOrNull()?.isTrashed != true
+            }
+            val count = if (liveFiles.isEmpty()) 1 else liveFiles.size
+            val lastEdited = liveFiles.maxOfOrNull { it.lastModified() } ?: 0L
             SubjectFolderSummary(
                 name = folder,
                 notebookCount = count,
@@ -359,19 +392,53 @@ object NotesStorage {
             .orEmpty()
         val loaded = files.mapNotNull { file ->
             runCatching { deserializeDeckActivePageOnly(readGzipText(file)) }.getOrNull()
+                ?.copy(fileSizeBytes = file.length())
         }
-        if (loaded.isNotEmpty()) return loaded
+        if (loaded.isNotEmpty()) {
+            // R2 Step 2: purge expired trash; hide (but keep) recently trashed decks.
+            // A folder whose decks are all trashed returns empty (no starter) so the
+            // library can show its empty state / trash view.
+            val nowMs = System.currentTimeMillis()
+            loaded.filter { isTrashExpired(it, nowMs) }.forEach { deleteDeck(context, it) }
+            return loaded.filterNot { it.isTrashed }
+        }
+        if (files.isNotEmpty()) {
+            // Every archive failed to deserialize: starter recovery below.
+        } else {
+            val starter = NoteDeck(
+                folderName = folderName,
+                title = "$folderName Notes",
+                pages = listOf(NotePage())
+            )
+            // Starter recovery: persist a fresh starter deck so the folder is usable.
+            // The new random UUID never collides with (and therefore never
+            // overwrites) any corrupt archive already on disk.
+            saveDeck(context, starter)
+            return listOf(starter)
+        }
         val starter = NoteDeck(
             folderName = folderName,
             title = "$folderName Notes",
             pages = listOf(NotePage())
         )
-        // Starter recovery: whether the folder was empty or every archive failed
-        // to deserialize, persist a fresh starter deck so the folder is usable.
-        // The new random UUID never collides with (and therefore never
-        // overwrites) any corrupt archive already on disk.
         saveDeck(context, starter)
         return listOf(starter)
+    }
+
+    /** R2 Step 2: decks currently in trash for a folder (expired ones purged on load). */
+    fun loadTrashedDecksForFolder(context: Context, folderName: String): List<NoteDeck> {
+        val dir = notebooksDir(context)
+        val prefix = safeFileName(folderName) + "__"
+        val files = dir.listFiles { f -> f.isFile && f.name.startsWith(prefix) && f.name.endsWith(".json.gz") }
+            .orEmpty()
+        val loaded = files.mapNotNull { file ->
+            runCatching { deserializeDeckActivePageOnly(readGzipText(file)) }.getOrNull()
+                ?.copy(fileSizeBytes = file.length())
+        }
+        val nowMs = System.currentTimeMillis()
+        loaded.filter { isTrashExpired(it, nowMs) }.forEach { deleteDeck(context, it) }
+        return loaded.filter { it.isTrashed && !isTrashExpired(it, nowMs) }
+            .sortedByDescending { it.trashedAtMs }
     }
 
     fun saveDeck(context: Context, deck: NoteDeck) {
@@ -978,6 +1045,12 @@ object NotesStorage {
             put("defaultGridMode", deck.defaultGridMode.name)
             put("paperBackgroundArgb", deck.paperBackgroundArgb)
             put("smartInkRefinement", deck.smartInkRefinement)
+            if (deck.isFavourite) put("isFavourite", true)
+            if (deck.isTrashed) {
+                put("isTrashed", true)
+                put("trashedAtMs", deck.trashedAtMs)
+            }
+            if (deck.librarySortOrder != 0) put("librarySortOrder", deck.librarySortOrder)
             put("pages", pagesArr)
         }
     }
@@ -1063,7 +1136,11 @@ object NotesStorage {
             canvasFormat = NotebookCanvasFormat.fromId(obj.optString("canvasFormat", NotebookCanvasFormat.A4_PORTRAIT.id)),
             defaultGridMode = gridMode,
             paperBackgroundArgb = obj.optLong("paperBackgroundArgb", 0L),
-            smartInkRefinement = obj.optBoolean("smartInkRefinement", true)
+            smartInkRefinement = obj.optBoolean("smartInkRefinement", true),
+            isFavourite = obj.optBoolean("isFavourite", false),
+            isTrashed = obj.optBoolean("isTrashed", false),
+            trashedAtMs = obj.optLong("trashedAtMs", 0L),
+            librarySortOrder = obj.optInt("librarySortOrder", 0)
         )
     }
 

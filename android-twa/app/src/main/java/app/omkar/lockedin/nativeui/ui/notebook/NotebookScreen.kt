@@ -21,7 +21,10 @@ import android.widget.Toast
 import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,6 +112,7 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -176,6 +180,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.ImageBitmap
@@ -243,6 +248,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -371,6 +377,43 @@ private fun snapPointToGrid(
     } else {
         NormalizedPoint(rx.coerceIn(0f, 1f), ry.coerceIn(0f, 1f))
     }
+}
+
+/** R2 Step 2: generated page-1 cover thumbnail for library cards (null = blank page). */
+private fun generateDeckCover(context: Context, deck: NoteDeck): ImageBitmap? {
+    val page = runCatching { NotesStorage.hydrateDeckPage(deck, 0).pages.firstOrNull() }.getOrNull() ?: return null
+    val strokes = page.strokes.filterNot { it.isEraser }
+    if (strokes.isEmpty()) return null
+    val wPx = 240
+    val hPx = 150
+    val bmp = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    val bg = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb else 0xFF0E1420L
+    canvas.drawColor(Color(bg).toArgb())
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    val path = android.graphics.Path()
+    for (s in strokes) {
+        if (s.points.isEmpty() || s.shape == "text" || s.shape == "photo") continue
+        paint.color = Color(s.colorArgb).toArgb()
+        paint.alpha = (s.alpha.coerceIn(0.1f, 1f) * 255f).roundToInt()
+        paint.strokeWidth = s.thickness.coerceIn(1f, 24f)
+        path.rewind()
+        path.moveTo(s.points.first().x * wPx, s.points.first().y * hPx)
+        for (i in 1 until s.points.lastIndex) {
+            val cx = s.points[i].x * wPx
+            val cy = s.points[i].y * hPx
+            val midX = (cx + s.points[i + 1].x * wPx) * 0.5f
+            val midY = (cy + s.points[i + 1].y * hPx) * 0.5f
+            path.quadTo(cx, cy, midX, midY)
+        }
+        path.lineTo(s.points.last().x * wPx, s.points.last().y * hPx)
+        canvas.drawPath(path, paint)
+    }
+    return bmp.asImageBitmap()
 }
 
 private fun loadSavedNotebooksIndex(context: Context): List<NoteDeck> {
@@ -1301,7 +1344,7 @@ private data class EquationAnswerSuggestion(
     val colorArgb: Long
 )
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun ProNotebookStudio(
     uiState: NotebookUiState,
@@ -5222,6 +5265,39 @@ internal fun ProNotebookStudio(
             }
 
             NotesShelfLevel.NOTEBOOKS -> {
+                // R2 Step 2: library UX state (selection, trash view, covers, drag-reorder).
+                var librarySelectionMode by remember { mutableStateOf(false) }
+                var librarySelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+                var showTrashView by remember { mutableStateOf(false) }
+                var showDeleteForeverConfirm by remember { mutableStateOf(false) }
+                val libraryColumns = if (isLandscape) 3 else 2
+                val visibleDecks = remember(uiState.decks, uiState.trashedDecks, uiState.librarySortMode, showTrashView) {
+                    if (showTrashView) uiState.trashedDecks
+                    else NotesStorage.sortDecksForLibrary(uiState.decks, uiState.librarySortMode)
+                }
+                fun exitLibrarySelection() {
+                    librarySelectionMode = false
+                    librarySelectedIds = emptySet()
+                }
+
+                if (showDeleteForeverConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { showDeleteForeverConfirm = false },
+                        title = { Text("Delete forever?") },
+                        text = { Text("${librarySelectedIds.size} notebook(s) will be permanently deleted. This cannot be undone.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showDeleteForeverConfirm = false
+                                attachedVm?.deleteDecksForever(librarySelectedIds)
+                                exitLibrarySelection()
+                            }) { Text("Delete forever", color = CrimsonAlert) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showDeleteForeverConfirm = false }) { Text("Cancel") }
+                        }
+                    )
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -5252,134 +5328,425 @@ internal fun ProNotebookStudio(
                             }
                             Column {
                                 Text(
-                                    text = uiState.selectedFolder,
+                                    text = if (showTrashView) "Trash" else uiState.selectedFolder,
                                     style = MaterialTheme.typography.titleLarge,
                                     color = palette.textPrimary,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${uiState.decks.size} Chapter Notebooks",
+                                    text = if (showTrashView) "${visibleDecks.size} deleted • 30-day restore" else "${visibleDecks.size} Chapter Notebooks",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = { setNotebookSettingsVisible(true) },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(palette.surface)
-                                .border(1.dp, palette.border, CircleShape)
-                        ) {
-                            Icon(Icons.Rounded.Settings, contentDescription = "Notebook Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(IndigoDim.copy(alpha = 0.65f))
-                                .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                                .clickable { showCreateNotebookDialog = true }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("+ New Notebook", style = MaterialTheme.typography.labelMedium, color = IndigoBright, fontWeight = FontWeight.Bold)
-                        }
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(AmberDim.copy(alpha = 0.45f))
-                                .border(1.dp, AmberStreak.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                                .clickable {
-                                    uiState.decks.firstOrNull()?.let { onOpenNotebookDeck(it) }
-                                    pdfPicker.launch(arrayOf("application/pdf"))
-                                }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import DPP / PDF", style = MaterialTheme.typography.labelMedium, color = AmberStreak, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(if (isLandscape) 3 else 2),
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        gridItemsIndexed(uiState.decks, key = { _, d -> d.id }) { _, itemDeck ->
-                            val accent = Color(itemDeck.coverAccentArgb)
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(palette.surface)
-                                    .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                                    .clickable { onOpenNotebookDeck(itemDeck) }
-                            ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (!showTrashView) {
                                 Box(
                                     modifier = Modifier
-                                        .width(10.dp)
-                                        .height(128.dp)
-                                        .background(accent)
-                                )
-                                Column(
+                                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                                        .background(palette.surface)
+                                        .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
+                                        .clickable {
+                                            showTrashView = true
+                                            exitLibrarySelection()
+                                        }
+                                        .padding(horizontal = Dimens.space2, vertical = Dimens.space1)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Trash", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                                        Text("Trash (${uiState.trashedDecks.size})", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            } else {
+                                Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                                        .background(palette.surface)
+                                        .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
+                                        .clickable {
+                                            showTrashView = false
+                                            exitLibrarySelection()
+                                        }
+                                        .padding(horizontal = Dimens.space2, vertical = Dimens.space1)
+                                ) {
+                                    Text("Notebooks", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            IconButton(
+                                onClick = { setNotebookSettingsVisible(true) },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surface)
+                                    .border(1.dp, palette.border, CircleShape)
+                            ) {
+                                Icon(Icons.Rounded.Settings, contentDescription = "Notebook Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+
+                    if (!librarySelectionMode && !showTrashView) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(IndigoDim.copy(alpha = 0.65f))
+                                    .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                    .clickable { showCreateNotebookDialog = true }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("+ New Notebook", style = MaterialTheme.typography.labelMedium, color = IndigoBright, fontWeight = FontWeight.Bold)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(AmberDim.copy(alpha = 0.45f))
+                                    .border(1.dp, AmberStreak.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        uiState.decks.firstOrNull()?.let { onOpenNotebookDeck(it) }
+                                        pdfPicker.launch(arrayOf("application/pdf"))
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Import DPP / PDF", style = MaterialTheme.typography.labelMedium, color = AmberStreak, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        // Sort chips + explicit Select entry (long-press also enters selection).
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LibrarySortMode.entries.forEach { mode ->
+                                val active = uiState.librarySortMode == mode
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(Dimens.radiusPill))
+                                        .background(if (active) IndigoPrimary else palette.surface)
+                                        .border(1.dp, if (active) IndigoBright else palette.border, RoundedCornerShape(Dimens.radiusPill))
+                                        .clickable { attachedVm?.setLibrarySortMode(mode) }
+                                        .padding(horizontal = Dimens.space3, vertical = Dimens.space1)
+                                ) {
+                                    Text(
+                                        text = when (mode) {
+                                            LibrarySortMode.RECENT -> "Recent"
+                                            LibrarySortMode.NAME -> "Name"
+                                            LibrarySortMode.SIZE -> "Size"
+                                            LibrarySortMode.CUSTOM -> "Custom"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (active) Color.White else palette.textSecondary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = {
+                                librarySelectionMode = true
+                                librarySelectedIds = emptySet()
+                            }) { Text("Select", color = IndigoBright) }
+                        }
+                    }
+
+                    if (librarySelectionMode) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Dimens.radiusMd))
+                                .background(palette.surface)
+                                .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+                                .padding(horizontal = Dimens.space3, vertical = Dimens.space2),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${librarySelectedIds.size} selected",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.weight(1f))
+                            if (!showTrashView) {
+                                TextButton(
+                                    onClick = {
+                                        val targetFav = librarySelectedIds.any { id ->
+                                            visibleDecks.firstOrNull { it.id == id }?.isFavourite != true
+                                        }
+                                        librarySelectedIds.forEach { id ->
+                                            val deck = visibleDecks.firstOrNull { it.id == id }
+                                            if (deck != null && deck.isFavourite != targetFav) {
+                                                attachedVm?.toggleFavourite(id)
+                                            }
+                                        }
+                                    },
+                                    enabled = librarySelectedIds.isNotEmpty()
+                                ) { Text("Favourite") }
+                                TextButton(
+                                    onClick = {
+                                        attachedVm?.trashDecks(librarySelectedIds)
+                                        exitLibrarySelection()
+                                    },
+                                    enabled = librarySelectedIds.isNotEmpty()
+                                ) { Text("Trash", color = CrimsonAlert) }
+                            } else {
+                                TextButton(
+                                    onClick = {
+                                        attachedVm?.restoreDecks(librarySelectedIds)
+                                        exitLibrarySelection()
+                                    },
+                                    enabled = librarySelectedIds.isNotEmpty()
+                                ) { Text("Restore") }
+                                TextButton(
+                                    onClick = { showDeleteForeverConfirm = true },
+                                    enabled = librarySelectedIds.isNotEmpty()
+                                ) { Text("Delete forever", color = CrimsonAlert) }
+                            }
+                            TextButton(onClick = { exitLibrarySelection() }) { Text("Done") }
+                        }
+                    }
+
+                    if (visibleDecks.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LockedInCard(radius = Dimens.radiusLg) {
+                                Column(
+                                    modifier = Modifier.padding(Dimens.space6),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.MenuBook,
+                                        contentDescription = null,
+                                        tint = IndigoBright,
+                                        modifier = Modifier.size(40.dp)
+                                    )
+                                    Text(
+                                        text = if (showTrashView) "Trash is empty" else "Create your first notebook",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (showTrashView) {
+                                            "Deleted notebooks land here and can be restored for 30 days."
+                                        } else {
+                                            "A notebook per chapter keeps Physics, Chemistry and Maths tidy — and works fully offline."
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textSecondary
+                                    )
+                                    if (!showTrashView) {
+                                        Button(onClick = { showCreateNotebookDialog = true }) {
+                                            Text("Create notebook")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(libraryColumns),
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            gridItemsIndexed(visibleDecks, key = { _, d -> d.id }) { index, itemDeck ->
+                                val accent = Color(itemDeck.coverAccentArgb)
+                                val isSelected = itemDeck.id in librarySelectedIds
+                                var cardSizePx by remember(itemDeck.id) { mutableStateOf(IntSize(1, 1)) }
+                                var dragOffset by remember(itemDeck.id) { mutableStateOf(Offset.Zero) }
+                                var coverBitmap by remember(itemDeck.id, itemDeck.updatedAtMs) { mutableStateOf<ImageBitmap?>(null) }
+                                LaunchedEffect(itemDeck.id, itemDeck.updatedAtMs) {
+                                    coverBitmap = withContext(Dispatchers.IO) {
+                                        generateDeckCover(context, itemDeck)
+                                    }
+                                }
+                                LockedInCard(
+                                    modifier = Modifier
+                                        .onSizeChanged { cardSizePx = it }
+                                        .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
+                                        .zIndex(if (dragOffset != Offset.Zero) 1f else 0f)
+                                        .pointerInput(itemDeck.id, uiState.librarySortMode, librarySelectionMode, showTrashView) {
+                                            if (uiState.librarySortMode == LibrarySortMode.CUSTOM && !librarySelectionMode && !showTrashView) {
+                                                detectDragGesturesAfterLongPress(
+                                                    onDragStart = { dragOffset = Offset.Zero },
+                                                    onDragEnd = {
+                                                        val cols = libraryColumns
+                                                        val cellW = (cardSizePx.width + 12.dp.roundToPx()).coerceAtLeast(1)
+                                                        val cellH = (cardSizePx.height + 12.dp.roundToPx()).coerceAtLeast(1)
+                                                        val dCol = (dragOffset.x / cellW).roundToInt()
+                                                        val dRow = (dragOffset.y / cellH).roundToInt()
+                                                        val target = (index + dRow * cols + dCol).coerceIn(0, visibleDecks.lastIndex)
+                                                        if (target != index) {
+                                                            val reordered = visibleDecks.toMutableList().apply {
+                                                                val moved = removeAt(index)
+                                                                add(target, moved)
+                                                            }
+                                                            attachedVm?.reorderDecks(reordered.map { it.id })
+                                                        }
+                                                        dragOffset = Offset.Zero
+                                                    },
+                                                    onDragCancel = { dragOffset = Offset.Zero },
+                                                    onDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        dragOffset += dragAmount
+                                                    }
+                                                )
+                                            }
+                                        },
+                                    radius = Dimens.radiusMd,
+                                    borderColor = if (isSelected) palette.primaryBright else accent.copy(alpha = 0.55f)
                                 ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .combinedClickable(
+                                                onClick = {
+                                                    if (librarySelectionMode) {
+                                                        librarySelectedIds = if (isSelected) {
+                                                            librarySelectedIds - itemDeck.id
+                                                        } else {
+                                                            librarySelectedIds + itemDeck.id
+                                                        }
+                                                    } else if (!showTrashView) {
+                                                        onOpenNotebookDeck(itemDeck)
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    if (uiState.librarySortMode != LibrarySortMode.CUSTOM) {
+                                                        librarySelectionMode = true
+                                                        librarySelectedIds = setOf(itemDeck.id)
+                                                    }
+                                                }
+                                            )
                                     ) {
-                                        Icon(
-                                            if (itemDeck.isInfiniteCanvas) Icons.Rounded.AllInclusive else Icons.Rounded.Book,
-                                            contentDescription = null,
-                                            tint = accent,
-                                            modifier = Modifier.size(18.dp)
+                                        Box(
+                                            modifier = Modifier
+                                                .width(10.dp)
+                                                .height(168.dp)
+                                                .background(accent)
                                         )
-                                        Text(
-                                            text = if (itemDeck.isInfiniteCanvas) "∞ Board" else "${itemDeck.pages.size} pg",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = accent,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            // R2 Step 2: generated page-1 cover (fallback: accent icon tile).
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(52.dp)
+                                                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                                                    .background(accent.copy(alpha = 0.12f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                val bmp = coverBitmap
+                                                if (bmp != null) {
+                                                    Image(
+                                                        bitmap = bmp,
+                                                        contentDescription = "Cover of ${itemDeck.title}",
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        if (itemDeck.isInfiniteCanvas) Icons.Rounded.AllInclusive else Icons.Rounded.Book,
+                                                        contentDescription = null,
+                                                        tint = accent,
+                                                        modifier = Modifier.size(22.dp)
+                                                    )
+                                                }
+                                                if (isSelected) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .padding(4.dp)
+                                                            .size(20.dp)
+                                                            .clip(CircleShape)
+                                                            .background(IndigoPrimary),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(14.dp))
+                                                    }
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    if (itemDeck.isInfiniteCanvas) Icons.Rounded.AllInclusive else Icons.Rounded.Book,
+                                                    contentDescription = null,
+                                                    tint = accent,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(CircleShape)
+                                                            .clickable { attachedVm?.toggleFavourite(itemDeck.id) }
+                                                            .padding(2.dp)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Rounded.PushPin,
+                                                            contentDescription = if (itemDeck.isFavourite) "Favourited" else "Pin as favourite",
+                                                            tint = if (itemDeck.isFavourite) AmberStreak else palette.textSecondary.copy(alpha = 0.45f),
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = if (itemDeck.isInfiniteCanvas) "∞ Board" else "${itemDeck.pages.size} pg",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = accent,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = itemDeck.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = palette.textPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = itemDeck.canvasFormat.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = palette.textSecondary,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                text = if (showTrashView) {
+                                                    "Trashed ${formatTimestamp(itemDeck.trashedAtMs)}"
+                                                } else {
+                                                    formatTimestamp(itemDeck.updatedAtMs)
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = palette.textSecondary.copy(alpha = 0.75f),
+                                                fontSize = 10.sp
+                                            )
+                                        }
                                     }
-                                    Text(
-                                        text = itemDeck.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = palette.textPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = itemDeck.canvasFormat.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textSecondary,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = formatTimestamp(itemDeck.updatedAtMs),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textSecondary.copy(alpha = 0.75f),
-                                        fontSize = 10.sp
-                                    )
                                 }
                             }
                         }

@@ -14,6 +14,7 @@ import app.omkar.lockedin.nativeui.ui.rooms.DualWhiteboardState
 import app.omkar.lockedin.nativeui.ui.rooms.EraserMode
 import app.omkar.lockedin.nativeui.ui.rooms.InkCrossFadeTransition
 import app.omkar.lockedin.nativeui.ui.rooms.InkPoint
+import app.omkar.lockedin.nativeui.ui.rooms.LibrarySortMode
 import app.omkar.lockedin.nativeui.ui.rooms.LaserPointerPulse
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
 import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
@@ -57,7 +58,10 @@ data class NotebookUiState(
     val isNotebookSettingsOpen: Boolean = false,
     val inkStatusMessage: String? = null,
     val inkCrossFade: InkCrossFadeTransition? = null,
-    val ocrExtractedText: String? = null
+    val ocrExtractedText: String? = null,
+    /** R2 Step 2: soft-deleted decks for the current folder + library sort mode. */
+    val trashedDecks: List<NoteDeck> = emptyList(),
+    val librarySortMode: LibrarySortMode = LibrarySortMode.RECENT
 )
 
 /**
@@ -700,6 +704,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val prefs = NotesStorage.loadNotebookPreferences(ctx)
             val folder = _state.value.selectedFolder.takeIf { it in folders } ?: folders.firstOrNull() ?: "Physics"
             val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+            val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
             _state.update {
                 it.copy(
@@ -708,6 +713,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                     notebookPreferences = prefs,
                     selectedFolder = folder,
                     decks = decks,
+                    trashedDecks = trashed,
                     activeDeck = deck
                 )
             }
@@ -761,12 +767,14 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val ctx = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+            val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val summaries = NotesStorage.loadFolderSummaries(ctx)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
             _state.update {
                 it.copy(
                     selectedFolder = folder,
                     decks = decks,
+                    trashedDecks = trashed,
                     activeDeck = deck,
                     folderSummaries = summaries,
                     notesShelfLevel = NotesShelfLevel.NOTEBOOKS
@@ -910,6 +918,114 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // ---- R2 Step 2: library actions (multi-select targets, trash, favourites, reorder) ----
+
+    fun setLibrarySortMode(mode: LibrarySortMode) {
+        _state.update { it.copy(librarySortMode = mode) }
+    }
+
+    private fun refreshFolderLibrary(folder: String = _state.value.selectedFolder) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+            val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
+            _state.update { st ->
+                val active = st.activeDeck?.takeIf { a -> decks.any { it.id == a.id } }
+                    ?: decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
+                st.copy(decks = decks, trashedDecks = trashed, activeDeck = active)
+            }
+        }
+    }
+
+    fun trashDecks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val ctx = getApplication<Application>()
+        val now = System.currentTimeMillis()
+        val targets = _state.value.decks.filter { it.id in ids }
+        val wasActiveOpen = _state.value.activeDeck?.id in ids
+        viewModelScope.launch(Dispatchers.IO) {
+            targets.forEach { deck ->
+                NotesStorage.saveDeck(ctx, deck.copy(isTrashed = true, trashedAtMs = now))
+            }
+            val folder = _state.value.selectedFolder
+            val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+            val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
+            _state.update { st ->
+                val active = st.activeDeck?.takeIf { a -> decks.any { it.id == a.id } }
+                    ?: decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
+                st.copy(
+                    decks = decks, trashedDecks = trashed, activeDeck = active,
+                    inkStatusMessage = "Moved ${targets.size} to Trash (30-day restore)"
+                )
+            }
+            if (wasActiveOpen) {
+                val active = _state.value.activeDeck
+                _whiteboardState.update { wb ->
+                    if (active != null) {
+                        wb.copy(
+                            mode = WhiteboardMode.PERSONAL,
+                            personalStrokes = active.activePage.strokes,
+                            personalRedoStack = active.activePage.redoStack
+                        )
+                    } else {
+                        wb.copy(personalStrokes = emptyList(), personalRedoStack = emptyList())
+                    }
+                }
+            }
+        }
+    }
+
+    fun restoreDecks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val ctx = getApplication<Application>()
+        val targets = _state.value.trashedDecks.filter { it.id in ids }
+        viewModelScope.launch(Dispatchers.IO) {
+            targets.forEach { deck ->
+                NotesStorage.saveDeck(ctx, deck.copy(isTrashed = false, trashedAtMs = 0L))
+            }
+            refreshFolderLibrary()
+            _state.update { it.copy(inkStatusMessage = "Restored ${targets.size} notebook(s)") }
+        }
+    }
+
+    fun deleteDecksForever(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val ctx = getApplication<Application>()
+        val targets = (_state.value.trashedDecks + _state.value.decks).filter { it.id in ids }
+        viewModelScope.launch(Dispatchers.IO) {
+            targets.forEach { deck -> NotesStorage.deleteDeck(ctx, deck) }
+            refreshFolderLibrary()
+            _state.update { it.copy(inkStatusMessage = "Deleted ${targets.size} notebook(s) forever") }
+        }
+    }
+
+    fun toggleFavourite(deckId: String) {
+        val ctx = getApplication<Application>()
+        val target = (_state.value.decks + _state.value.trashedDecks).firstOrNull { it.id == deckId } ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(ctx, target.copy(isFavourite = !target.isFavourite))
+            refreshFolderLibrary()
+        }
+    }
+
+    fun reorderDecks(orderedIds: List<String>) {
+        if (orderedIds.isEmpty()) return
+        syncActiveDeckFromPersonalBoard()
+        val ctx = getApplication<Application>()
+        val byId = _state.value.decks.associateBy { it.id }
+        viewModelScope.launch(Dispatchers.IO) {
+            orderedIds.forEachIndexed { index, id ->
+                val deck = byId[id] ?: return@forEachIndexed
+                if (deck.librarySortOrder != index + 1) {
+                    NotesStorage.saveDeck(ctx, deck.copy(librarySortOrder = index + 1))
+                }
+            }
+            _state.update { it.copy(librarySortMode = LibrarySortMode.CUSTOM) }
+            refreshFolderLibrary()
+        }
+    }
+
+
     fun setPinnedFormula(formulaText: String?) {
         _state.update { it.copy(pinnedFormulaText = formulaText?.trim()?.takeIf(String::isNotBlank)) }
     }
@@ -940,8 +1056,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     fun selectNoteFolder(folder: String) {
         val ctx = getApplication<Application>()
         val decks = NotesStorage.loadDecksForFolder(ctx, folder)
+        val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
         val deck = decks.firstOrNull()
-        _state.update { it.copy(selectedFolder = folder, decks = decks, activeDeck = deck) }
+        _state.update { it.copy(selectedFolder = folder, decks = decks, trashedDecks = trashed, activeDeck = deck) }
         if (deck != null) {
             _whiteboardState.update {
                 it.copy(
