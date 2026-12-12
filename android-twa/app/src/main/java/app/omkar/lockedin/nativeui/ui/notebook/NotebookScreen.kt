@@ -1502,6 +1502,14 @@ internal fun ProNotebookStudio(
     var pendingPdfPageCount by remember { mutableIntStateOf(0) }
     var selectedPdfPageInput by remember { mutableStateOf("1") }
     var isExportingPdf by remember { mutableStateOf(false) }
+    // R2 Step 3: export options dialog state.
+    var showExportDialog by remember { mutableStateOf(false) }
+    var exportScope by remember { mutableStateOf(0) } // 0 whole notebook, 1 current page, 2 range
+    var exportRangeFrom by remember { mutableStateOf("1") }
+    var exportRangeTo by remember { mutableStateOf("") }
+    var exportIncludeTitle by remember { mutableStateOf(true) }
+    var exportIncludeRuled by remember { mutableStateOf(false) }
+    var exportIncludePageNumbers by remember { mutableStateOf(true) }
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
     LaunchedEffect(isInfiniteBoard, canvasSize, wbState.zoomScale, wbState.panOffsetX, wbState.panOffsetY, wbState.personalStrokes) {
         if (!isInfiniteBoard) {
@@ -1717,7 +1725,7 @@ internal fun ProNotebookStudio(
             }
         }
     }
-    val exportAndSharePdf: () -> Unit = {
+    val runPdfExport: () -> Unit = {
         if (!isExportingPdf) {
             isExportingPdf = true
             ioScope.launch {
@@ -1726,8 +1734,25 @@ internal fun ProNotebookStudio(
                     title = "${uiState.selectedFolder} Notes",
                     pages = listOf(NotePage(strokes = wbState.personalStrokes))
                 )
+                val totalPages = baseDeck.pages.size.coerceAtLeast(1)
+                val (firstPage, lastPage) = when (exportScope) {
+                    1 -> baseDeck.safePageIndex to baseDeck.safePageIndex
+                    2 -> {
+                        val a = (exportRangeFrom.toIntOrNull() ?: 1) - 1
+                        val b = (exportRangeTo.toIntOrNull() ?: totalPages) - 1
+                        minOf(a, b).coerceIn(0, totalPages - 1) to maxOf(a, b).coerceIn(0, totalPages - 1)
+                    }
+                    else -> 0 to (totalPages - 1)
+                }
+                val options = NotesStorage.PdfExportOptions(
+                    firstPage = firstPage,
+                    lastPage = lastPage,
+                    includeTitlePage = exportIncludeTitle,
+                    includeRuledBackground = exportIncludeRuled,
+                    includePageNumbers = exportIncludePageNumbers
+                )
                 val pdfFile = withContext(Dispatchers.IO) {
-                    NotesStorage.exportDeckToPdf(context, baseDeck)
+                    NotesStorage.exportDeckToPdf(context, baseDeck, options)
                 }
                 isExportingPdf = false
                 if (pdfFile != null) {
@@ -1737,6 +1762,80 @@ internal fun ProNotebookStudio(
                 }
             }
         }
+    }
+    val exportAndSharePdf: () -> Unit = { showExportDialog = true }
+
+    // R2 Step 3: export options (scope, title page, ruled background, page numbers).
+    if (showExportDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = { Text("Export PDF") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("Whole notebook", "Current page", "Page range").forEachIndexed { idx, label ->
+                        val selected = exportScope == idx
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) IndigoDim.copy(alpha = 0.65f) else palette.surface)
+                                .border(1.dp, if (selected) IndigoBright.copy(alpha = 0.6f) else palette.border, RoundedCornerShape(10.dp))
+                                .clickable { exportScope = idx }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (selected) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(16.dp))
+                            }
+                            Text(label, color = palette.textPrimary, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                    if (exportScope == 2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = exportRangeFrom,
+                                onValueChange = { exportRangeFrom = it.filter { c -> c.isDigit() }.take(4) },
+                                label = { Text("From") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = exportRangeTo,
+                                onValueChange = { exportRangeTo = it.filter { c -> c.isDigit() }.take(4) },
+                                label = { Text("To") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Title page", color = palette.textPrimary)
+                        Switch(checked = exportIncludeTitle, onCheckedChange = { exportIncludeTitle = it })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Ruled background", color = palette.textPrimary)
+                        Switch(checked = exportIncludeRuled, onCheckedChange = { exportIncludeRuled = it })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Page numbers", color = palette.textPrimary)
+                        Switch(checked = exportIncludePageNumbers, onCheckedChange = { exportIncludePageNumbers = it })
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExportDialog = false
+                        runPdfExport()
+                    },
+                    enabled = !isExportingPdf
+                ) { Text(if (isExportingPdf) "Exporting…" else "Export & share") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportDialog = false }) { Text("Cancel") }
+            }
+        )
     }
     LaunchedEffect(wbState.personalStrokes) {
         val lastSelectable = wbState.personalStrokes.lastOrNull { WhiteboardModel.isSelectableShapeOrItem(it) }

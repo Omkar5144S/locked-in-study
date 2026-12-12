@@ -33,6 +33,9 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -486,10 +489,41 @@ object NotesStorage {
      * Renders all pages of [deck] onto crisp A4 pages (595x842 pts) at 2x resolution
      * (`1190x1684` px) and writes the resulting PDF into `cacheDir/exports/`.
      */
-    fun exportDeckToPdf(context: Context, deck: NoteDeck): File? {
+    /** R2 Step 3: shareable PDF export options (0-based inclusive page range). */
+    data class PdfExportOptions(
+        val firstPage: Int = 0,
+        val lastPage: Int = Int.MAX_VALUE,
+        val includeTitlePage: Boolean = true,
+        val includeRuledBackground: Boolean = false,
+        val includePageNumbers: Boolean = true
+    )
+
+    /** R2 Step 3: coerces the requested page range into the deck's bounds. */
+    fun resolveExportRange(totalPages: Int, options: PdfExportOptions): IntRange {
+        val total = totalPages.coerceAtLeast(1)
+        val first = options.firstPage.coerceIn(0, total - 1)
+        val last = options.lastPage.coerceIn(first, total - 1)
+        return first..last
+    }
+
+    /** R2 Step 3: `Physics-Electrostatics-2026-12-12.pdf` style export filename. */
+    fun exportFileName(folderName: String, title: String, dateMs: Long): String {
+        fun slug(raw: String): String =
+            raw.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-')
+        val folder = slug(folderName).ifBlank { "Notebook" }
+        val name = slug(title).ifBlank { folder }
+        val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(dateMs))
+        return "$folder-$name-$date.pdf"
+    }
+
+    fun exportDeckToPdf(
+        context: Context,
+        deck: NoteDeck,
+        options: PdfExportOptions = PdfExportOptions()
+    ): File? {
         return runCatching {
             val exportsDir = File(context.cacheDir, "exports").apply { if (!exists()) mkdirs() }
-            val pdfFile = File(exportsDir, "${safeFileName(deck.title)}_${System.currentTimeMillis()}.pdf")
+            val pdfFile = File(exportsDir, exportFileName(deck.folderName, deck.title, System.currentTimeMillis()))
             val pageWidthPt = 595
             val pageHeightPt = 842
             val scale2x = 2
@@ -501,18 +535,53 @@ object NotesStorage {
             val pdf = PdfDocument()
             try {
                 val hydrated = hydrateAllPages(deck)
-                val pages = hydrated.pages.ifEmpty { listOf(NotePage()) }
-                pages.forEachIndexed { index, page ->
-                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, index + 1).create()
+                val allPages = hydrated.pages.ifEmpty { listOf(NotePage()) }
+                val exportRange = resolveExportRange(allPages.size, options)
+                val first = exportRange.first
+                val last = exportRange.last
+                val selected = allPages.subList(first, last + 1)
+
+                var pageNumber = 1
+                if (options.includeTitlePage) {
+                    val titleInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageNumber).create()
+                    val titlePage = pdf.startPage(titleInfo)
+                    try {
+                        renderTitlePageToCanvas(
+                            canvas = titlePage.canvas,
+                            deck = deck,
+                            pageWidthPt = pageWidthPt,
+                            pageHeightPt = pageHeightPt,
+                            selectedPageCount = selected.size,
+                            includeRuledBackground = options.includeRuledBackground
+                        )
+                    } finally {
+                        pdf.finishPage(titlePage)
+                    }
+                    pageNumber++
+                }
+
+                selected.forEachIndexed { offset, page ->
+                    val originalIndex = first + offset
+                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageNumber).create()
                     val pdfPage = pdf.startPage(pageInfo)
                     val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
                     try {
-                        renderPageToBitmap(context, bmp, deck, page, index, pages.size)
+                        renderPageToBitmap(
+                            context = context,
+                            bmp = bmp,
+                            deck = deck,
+                            page = page,
+                            pageIndex = originalIndex,
+                            totalPages = allPages.size,
+                            includePageNumbers = options.includePageNumbers,
+                            includeRuledBackground = options.includeRuledBackground
+                        )
                         pdfPage.canvas.drawBitmap(bmp, null, dstRect, drawPaint)
                     } finally {
                         bmp.recycle()
                     }
                     pdf.finishPage(pdfPage)
+                    pageNumber++
                 }
                 pdfFile.outputStream().use { out -> pdf.writeTo(out) }
             } finally {
@@ -522,13 +591,81 @@ object NotesStorage {
         }.getOrNull()
     }
 
+    /** R2 Step 3: title page with notebook name, folder/subject, date and page count. */
+    private fun renderTitlePageToCanvas(
+        canvas: Canvas,
+        deck: NoteDeck,
+        pageWidthPt: Int,
+        pageHeightPt: Int,
+        selectedPageCount: Int,
+        includeRuledBackground: Boolean
+    ) {
+        val w = pageWidthPt.toFloat()
+        val h = pageHeightPt.toFloat()
+        val bgColor = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb.toInt() else Color.parseColor("#101722")
+        canvas.drawColor(bgColor)
+        val luminance = (0.299f * Color.red(bgColor) + 0.587f * Color.green(bgColor) + 0.114f * Color.blue(bgColor)) / 255f
+        val isLightPaper = luminance > 0.55f
+        val ink = if (isLightPaper) Color.parseColor("#1E293B") else Color.parseColor("#F1F5F9")
+        val muted = if (isLightPaper) Color.argb(190, 71, 85, 105) else Color.argb(190, 148, 163, 184)
+        val accent: Int = deck.coverAccentArgb.toInt()
+
+        if (includeRuledBackground) {
+            val ruledPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(if (isLightPaper) 44 else 36, Color.red(ink), Color.green(ink), Color.blue(ink))
+                strokeWidth = 1f
+            }
+            var y = h * 0.30f
+            while (y < h * 0.92f) {
+                canvas.drawLine(w * 0.08f, y, w * 0.92f, y, ruledPaint)
+                y += 28f
+            }
+        }
+
+        val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            strokeWidth = 4f
+        }
+        canvas.drawLine(w * 0.08f, h * 0.30f, w * 0.92f, h * 0.30f, rulePaint)
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink
+            textSize = 34f
+            isFakeBoldText = true
+        }
+        canvas.drawText(deck.title, w * 0.08f, h * 0.26f, titlePaint)
+
+        val subjectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            textSize = 18f
+            isFakeBoldText = true
+        }
+        canvas.drawText(deck.folderName.uppercase(Locale.US), w * 0.08f, h * 0.335f, subjectPaint)
+
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = muted
+            textSize = 15f
+        }
+        val dateText = SimpleDateFormat("d MMMM yyyy", Locale.US).format(Date(deck.updatedAtMs))
+        canvas.drawText("Exported $dateText", w * 0.08f, h * 0.38f, bodyPaint)
+        canvas.drawText(
+            if (selectedPageCount == 1) "1 page" else "$selectedPageCount pages",
+            w * 0.08f,
+            h * 0.41f,
+            bodyPaint
+        )
+        canvas.drawText("LOCKED-IN Study notebook export", w * 0.08f, h * 0.44f, bodyPaint)
+    }
+
     private fun renderPageToBitmap(
         context: Context,
         bmp: Bitmap,
         deck: NoteDeck,
         page: NotePage,
         pageIndex: Int,
-        totalPages: Int
+        totalPages: Int,
+        includePageNumbers: Boolean = true,
+        includeRuledBackground: Boolean = false
     ) {
         val canvas = Canvas(bmp)
         val w = bmp.width.toFloat()
@@ -624,6 +761,27 @@ object NotesStorage {
             38f,
             headerPaint
         )
+
+        // R2 Step 3: consistent content margins. Strokes/photos/text below render
+        // inside an inset box via a scaled transform (their *w/*h math is unchanged);
+        // background grid + header above stay full-bleed.
+        val marginX = 72f
+        val marginTop = 64f
+        val marginBottom = 72f
+        val savedState = canvas.save()
+        canvas.translate(marginX, marginTop)
+        canvas.scale((w - marginX * 2f) / w, (h - marginTop - marginBottom) / h)
+        if (includeRuledBackground) {
+            val ruledPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(if (isLightPaper) 44 else 36, Color.red(gridRgb), Color.green(gridRgb), Color.blue(gridRgb))
+                strokeWidth = 1.8f
+            }
+            var ry = 56f
+            while (ry < h) {
+                canvas.drawLine(0f, ry, w, ry, ruledPaint)
+                ry += 56f
+            }
+        }
 
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -848,6 +1006,18 @@ object NotesStorage {
                     canvas.drawPath(path, strokePaint)
                 }
             }
+        }
+
+        canvas.restoreToCount(savedState)
+
+        // R2 Step 3: centered footer page number (original notebook page index).
+        if (includePageNumbers) {
+            val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isLightPaper) Color.argb(170, 55, 65, 81) else Color.argb(170, 200, 210, 230)
+                textSize = 26f
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("${pageIndex + 1}", w * 0.5f, h - 28f, footerPaint)
         }
     }
 
