@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.7.6.2 — Notes: Feel DEVICE fixes round 2 (2026-12-12)
+
+Device feedback on v1.7.6.1: page colour change appeared to do nothing and existing content was hidden, fountain pen felt wrong, stylus still laggy, library long-press still dead, PDF export had issues.
+
+- **Front-buffer transparency (root cause)**: the ink `SurfaceView` never set a transparent pixel format, so its surface was opaque and covered the whole page — paper colour changes were invisible, committed strokes vanished under it on pen-up, and full-screen opaque compositing added lag/jank. Now `PixelFormat.TRANSPARENT` + `setZOrderOnTop(true)`.
+- **Front-buffer scope**: only Fountain/Ballpoint PEN/HIGHLIGHTER use the surface (preview matches committed rendering); Brush/Chisel/Pencil stay on the Compose overlay. If the surface isn't present, the Compose overlay draws the live stroke as fallback (previously the stroke could be invisible while the surface was down).
+- **Library long-press**: card tap/long-press now uses `detectTapGestures` instead of `combinedClickable` (selection entry is reliable in the lazy grid).
+- **PDF export**: stroke colours now go through the same paper calibration as the studio (`calibrateInkColorForPaper`) so dark-on-dark ink stays readable on exported pages; title-page titles shrink-to-fit instead of overflowing.
+- **Version alignment**: `1.7.6.2` / `versionCode 228`.
+
 ## v1.7.6.1 — Notes: Feel DEVICE fixes (2026-12-12)
 
 Device feedback on v1.7.6: stylus still laggy on iQOO 15, jank while writing on Vivo Y33s, and library long-press did nothing.

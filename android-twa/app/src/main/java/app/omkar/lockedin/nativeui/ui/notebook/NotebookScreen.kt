@@ -181,6 +181,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -1579,7 +1580,11 @@ internal fun ProNotebookStudio(
     }
     val frontPath = remember { android.graphics.Path() }
     fun frontBufferActive(): Boolean =
-        wbState.tool == WhiteboardTool.PEN || wbState.tool == WhiteboardTool.HIGHLIGHTER
+        (wbState.tool == WhiteboardTool.PEN || wbState.tool == WhiteboardTool.HIGHLIGHTER) &&
+            (wbState.penStyle == PenStyle.FOUNTAIN || wbState.penStyle == PenStyle.BALLPOINT)
+
+    // Compose overlay is skipped only when the surface is actually present to draw.
+    val frontBufferInUse: Boolean = frontBufferActive() && frontBufferHolder.value != null
 
     fun drawFrontBufferStroke() {
         val holder = frontBufferHolder.value ?: return
@@ -3601,7 +3606,7 @@ internal fun ProNotebookStudio(
                                 revealedItemIds = revealSnapshot,
                                 recallViewEnabled = recallViewEnabled
                             )
-                        } else if (livePointsBuffer.isNotEmpty() && !frontBufferActive()) {
+                        } else if (livePointsBuffer.isNotEmpty() && !frontBufferInUse) {
                             // R2 Step 1b: PEN/HIGHLIGHTER live ink is drawn by the front-buffer SurfaceView.
                             val isLasso = wbState.tool == WhiteboardTool.LASSO || pointerState.barrelLasso
                             val isHi = !isLasso && wbState.tool == WhiteboardTool.HIGHLIGHTER
@@ -3780,6 +3785,9 @@ internal fun ProNotebookStudio(
                 AndroidView(
                     factory = { ctx ->
                         android.view.SurfaceView(ctx).also { sv ->
+                            // CRITICAL: without a transparent format the surface is opaque
+                            // and covers the page (paper colour/content hidden).
+                            sv.holder.setFormat(android.graphics.PixelFormat.TRANSPARENT)
                             sv.setZOrderOnTop(true)
                             sv.isClickable = false
                             sv.isFocusable = false
@@ -5722,23 +5730,25 @@ internal fun ProNotebookStudio(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .combinedClickable(
-                                                onClick = {
-                                                    if (librarySelectionMode) {
-                                                        librarySelectedIds = if (isSelected) {
-                                                            librarySelectedIds - itemDeck.id
-                                                        } else {
-                                                            librarySelectedIds + itemDeck.id
+                                            .pointerInput(itemDeck.id, librarySelectionMode, showTrashView) {
+                                                detectTapGestures(
+                                                    onTap = {
+                                                        if (librarySelectionMode) {
+                                                            librarySelectedIds = if (isSelected) {
+                                                                librarySelectedIds - itemDeck.id
+                                                            } else {
+                                                                librarySelectedIds + itemDeck.id
+                                                            }
+                                                        } else if (!showTrashView) {
+                                                            onOpenNotebookDeck(itemDeck)
                                                         }
-                                                    } else if (!showTrashView) {
-                                                        onOpenNotebookDeck(itemDeck)
+                                                    },
+                                                    onLongPress = {
+                                                        librarySelectionMode = true
+                                                        librarySelectedIds = setOf(itemDeck.id)
                                                     }
-                                                },
-                                                onLongClick = {
-                                                    librarySelectionMode = true
-                                                    librarySelectedIds = setOf(itemDeck.id)
-                                                }
-                                            )
+                                                )
+                                            }
                                     ) {
                                         Box(
                                             modifier = Modifier

@@ -633,6 +633,13 @@ object NotesStorage {
             textSize = 34f
             isFakeBoldText = true
         }
+        // Shrink long titles to fit the page width instead of overflowing.
+        var titleSize = 34f
+        titlePaint.textSize = titleSize
+        while (titlePaint.measureText(deck.title) > w * 0.84f && titleSize > 14f) {
+            titleSize -= 2f
+            titlePaint.textSize = titleSize
+        }
         canvas.drawText(deck.title, w * 0.08f, h * 0.26f, titlePaint)
 
         val subjectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -794,7 +801,7 @@ object NotesStorage {
         for (s in page.strokes) {
             val pts = s.points
             if (pts.isEmpty()) continue
-            val baseColor = if (s.isEraser) bgColor else s.colorArgb.toInt()
+            val baseColor = if (s.isEraser) bgColor else WhiteboardModel.calibrateInkColorForPaper(s.colorArgb, isLightPaper).toInt()
             val alphaInt = ((if (s.isEraser) 1f else s.alpha) * 255f).toInt().coerceIn(25, 255)
             val strokeColor = Color.argb(alphaInt, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
             val widthPx = (s.thickness * 2.2f).coerceAtLeast(2f)
