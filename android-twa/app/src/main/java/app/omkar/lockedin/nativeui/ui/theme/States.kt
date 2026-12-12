@@ -83,6 +83,20 @@ fun LockedInSkeletonList(
     rowHeight: Dp = 64.dp
 ) {
     val scale = rememberMotionDurationScale()
+    if (scale == 0f) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+            repeat(count.coerceIn(1, 12)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(rowHeight)
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(SlateElevated.copy(alpha = 0.6f))
+                )
+            }
+        }
+        return
+    }
     val transition = rememberInfiniteTransition(label = "locked_in_skeleton")
     val alpha by transition.animateFloat(
         initialValue = 0.35f,

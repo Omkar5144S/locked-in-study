@@ -76,10 +76,14 @@ fun Modifier.tactileSheetEntrance(): Modifier = composed {
     val scale = rememberMotionDurationScale()
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = LockedInMotion.sheetSpring(scale)
-        )
+        if (scale == 0f) {
+            progress.snapTo(1f)
+        } else {
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = LockedInMotion.sheetSpring(scale)
+            )
+        }
     }
     this.graphicsLayer {
         val p = progress.value
@@ -98,6 +102,10 @@ fun Modifier.tactileStaggeredEntrance(index: Int): Modifier = composed {
     val scale = rememberMotionDurationScale()
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
+        if (scale == 0f) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
         val delayMs = LockedInMotion.duration(
             LockedInMotion.LIST_STAGGER_MS,
             scale
@@ -127,7 +135,7 @@ fun Modifier.tactileSuccessPulse(trigger: Int): Modifier = composed {
     val scale = rememberMotionDurationScale()
     val anim = remember { Animatable(1f) }
     LaunchedEffect(trigger) {
-        if (trigger <= 0) return@LaunchedEffect
+        if (trigger <= 0 || scale == 0f) return@LaunchedEffect
         anim.snapTo(LockedInMotion.SUCCESS_PEAK_SCALE)
         anim.animateTo(1f, animationSpec = LockedInMotion.successSpring(scale))
     }
@@ -145,7 +153,7 @@ fun Modifier.tactileErrorShake(trigger: Int): Modifier = composed {
     val scale = rememberMotionDurationScale()
     val anim = remember { Animatable(0f) }
     LaunchedEffect(trigger) {
-        if (trigger <= 0) return@LaunchedEffect
+        if (trigger <= 0 || scale == 0f) return@LaunchedEffect
         val step = LockedInMotion.errorShake<Float>(scale)
         repeat(LockedInMotion.ERROR_SHAKE_CYCLES) { cycle ->
             val amplitude = 10f - cycle * 2.5f

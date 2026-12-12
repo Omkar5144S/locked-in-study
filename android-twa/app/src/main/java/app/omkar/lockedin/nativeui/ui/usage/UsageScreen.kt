@@ -116,22 +116,9 @@ fun UsageScreen(
     val context = LocalContext.current
     var limitTargetApp by remember { mutableStateOf<AppUsageItem?>(null) }
     var categoryTarget by remember { mutableStateOf<AppUsageItem?>(null) }
-    var hasNotificationPermission by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    var notificationDenied by remember { mutableStateOf(false) }
     var pendingRationale by remember { mutableStateOf<String?>(null) }
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasNotificationPermission = granted
-        notificationDenied = !granted
-    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         onRefresh()
     }
 
@@ -195,28 +182,6 @@ fun UsageScreen(
                     description = "Grant Usage Access so LOCKED-IN can calculate today's screen time locally. Your app usage never leaves your device.",
                     buttonLabel = "Open Usage Access Settings",
                     onClick = { pendingRationale = "usage" }
-                )
-            }
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
-            item {
-                PermissionCard(
-                    icon = Icons.Rounded.Security,
-                    title = if (notificationDenied) "Notifications Disabled" else "Allow Study Notifications",
-                    description = if (notificationDenied) {
-                        "Notifications were denied. Timers still work in-app, or you can enable notifications in Android App Settings."
-                    } else {
-                        "Show the live focus timer and today's study progress in your notification shade."
-                    },
-                    buttonLabel = if (notificationDenied) "Open App Settings" else "Allow notifications",
-                    onClick = {
-                        if (notificationDenied) {
-                            openAppDetailsSettings(context)
-                        } else {
-                            pendingRationale = "notifications"
-                        }
-                    }
                 )
             }
         }
@@ -398,18 +363,6 @@ fun UsageScreen(
                 context.startActivity(
                     Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
-            },
-            onDismiss = { pendingRationale = null }
-        )
-        "notifications" -> PermissionRationaleDialog(
-            title = "Study Timer Notifications",
-            explanation = "Notifications keep your live focus timer and break alerts visible in the shade without opening the app.",
-            confirmLabel = "Continue",
-            onConfirm = {
-                pendingRationale = null
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
             },
             onDismiss = { pendingRationale = null }
         )

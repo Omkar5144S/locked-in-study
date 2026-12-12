@@ -15,8 +15,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Guided 3-step native onboarding wizard for Android permissions & study app selection.
- * Re-checks real device permission state on every onResume().
+ * Optional 2-step native setup wizard for study-app selection & focus permissions.
+ * Every step is skippable and the app is never blocked behind it. Overlay and
+ * accessibility permissions are requested later, only when focus lock is enabled.
  */
 public class OnboardingActivity extends Activity {
     private TextView stepBadgeTv;
@@ -77,19 +78,29 @@ public class OnboardingActivity extends Activity {
 
         secondaryActionBtn = styledButton("#0F172A", Color.parseColor("#93C5FD"));
         LinearLayout.LayoutParams secLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        secondaryActionBtn.setMinHeight(dp(44));
         secLp.topMargin = dp(10);
         secondaryActionBtn.setLayoutParams(secLp);
         card.addView(secondaryActionBtn);
 
         enterAppBtn = styledButton("#10B981", Color.WHITE);
         LinearLayout.LayoutParams enterLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         enterLp.topMargin = dp(16);
         enterAppBtn.setLayoutParams(enterLp);
-        enterAppBtn.setText("Enter LOCKED-IN ➔");
-        enterAppBtn.setOnClickListener(v -> launchTwaWithVerifiedStatus());
+        enterAppBtn.setText("Enter LOCKED-IN \u2794");
+        enterAppBtn.setOnClickListener(v -> launchApp());
         card.addView(enterAppBtn);
+
+        Button skipBtn = styledButton("#0F172A", Color.parseColor("#94A3B8"));
+        LinearLayout.LayoutParams skipLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        skipLp.topMargin = dp(8);
+        skipBtn.setLayoutParams(skipLp);
+        skipBtn.setText("Skip for now");
+        skipBtn.setOnClickListener(v -> launchApp());
+        card.addView(skipBtn);
 
         root.addView(card, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -107,22 +118,15 @@ public class OnboardingActivity extends Activity {
 
     private void refreshStepState() {
         boolean hasUsage = FocusMonitorService.hasUsageStatsPermission(this);
-        boolean hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
         boolean hasBattery = FocusBridgeActivity.isIgnoringBatteryOptimizations(this);
-
-        if (!hasUsage) {
-            currentStep = 1;
-        } else if (!hasOverlay) {
-            currentStep = 2;
-        } else {
-            currentStep = 3;
-        }
+        currentStep = hasUsage ? 2 : 1;
 
         if (currentStep == 1) {
-            stepBadgeTv.setText("STEP 1 OF 3 · FOCUS SETUP");
-            titleTv.setText("Usage Access");
-            descTv.setText("LOCKED-IN needs Usage Access to gently notice when you open a distracting app during a focus session.");
-            statusTv.setText("Status: Waiting for Usage Access");
+            stepBadgeTv.setText("STEP 1 OF 2 \u00b7 FOCUS GUARD");
+            titleTv.setText("Stay on track while you study");
+            descTv.setText("During a focus session, LOCKED-IN can gently notice when you open a distracting app and remind you to come back.\n\n"
+                    + "This needs Usage Access. You can skip it and enable it later from Focus \u2192 strict mode.");
+            statusTv.setText("Status: Usage Access not granted (optional)");
             statusTv.setTextColor(Color.parseColor("#F59E0B"));
 
             primaryActionBtn.setText("Grant Usage Access");
@@ -130,46 +134,27 @@ public class OnboardingActivity extends Activity {
                 try { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); } catch (Exception ignored) {}
             });
             secondaryActionBtn.setVisibility(View.GONE);
-            enterAppBtn.setEnabled(false);
-            enterAppBtn.setAlpha(0.45f);
-        } else if (currentStep == 2) {
-            stepBadgeTv.setText("STEP 2 OF 3 · GENTLE OVERLAY");
-            titleTv.setText("Display Over Other Apps");
-            descTv.setText("✓ Usage Access granted!\n\nNext, allow Display Over Other Apps so LOCKED-IN can show a gentle reminder to bring you back.");
-            statusTv.setText("Status: Waiting for Overlay Permission");
-            statusTv.setTextColor(Color.parseColor("#F59E0B"));
-
-            primaryActionBtn.setText("Grant Overlay Permission");
-            primaryActionBtn.setOnClickListener(v -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    try {
-                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:" + getPackageName())));
-                    } catch (Exception ignored) {}
-                }
-            });
-            secondaryActionBtn.setVisibility(View.GONE);
-            enterAppBtn.setEnabled(false);
-            enterAppBtn.setAlpha(0.45f);
         } else {
-            stepBadgeTv.setText("STEP 3 OF 3 · STUDY APPS & FINISH");
-            titleTv.setText("Pick Your Study Apps");
-            descTv.setText("✓ Usage Access & Overlay permissions granted!\n\nChoose which apps (like YouTube or Physics Wallah) stay allowed during focus time.");
+            stepBadgeTv.setText("STEP 2 OF 2 \u00b7 STUDY APPS & FINISH");
+            titleTv.setText("Choose what stays allowed");
+            descTv.setText("\u2713 Usage Access granted!\n\n"
+                    + "Pick the apps (like YouTube or Physics Wallah) that stay allowed during focus time, "
+                    + "and optionally protect the timer from battery savers.");
             statusTv.setText(hasBattery
-                    ? "✓ Background battery protection active"
-                    : "Optional: Enable Background Protection for iQOO / Vivo / Xiaomi");
+                    ? "\u2713 Background battery protection active"
+                    : "Optional: enable Background Protection on iQOO / Vivo / Xiaomi");
             statusTv.setTextColor(Color.parseColor(hasBattery ? "#10B981" : "#94A3B8"));
 
             primaryActionBtn.setText("Pick Your Study Apps");
             primaryActionBtn.setOnClickListener(v -> startActivity(new Intent(this, AppPickerActivity.class)));
 
             secondaryActionBtn.setVisibility(View.VISIBLE);
-            secondaryActionBtn.setText(hasBattery ? "✓ Background Protection Enabled" : "Enable Background Protection");
+            secondaryActionBtn.setText(hasBattery ? "\u2713 Background Protection Enabled" : "Enable Background Protection");
             secondaryActionBtn.setOnClickListener(v -> openBatteryExemption());
-
-            enterAppBtn.setEnabled(true);
-            enterAppBtn.setAlpha(1.0f);
         }
+        // Never block the app: both actions are always enabled.
+        enterAppBtn.setEnabled(true);
+        enterAppBtn.setAlpha(1.0f);
     }
 
     private void openBatteryExemption() {
@@ -185,18 +170,13 @@ public class OnboardingActivity extends Activity {
         }
     }
 
-    private void launchTwaWithVerifiedStatus() {
+    private void launchApp() {
         boolean hasUsage = FocusMonitorService.hasUsageStatsPermission(this);
-        boolean hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
         boolean hasBattery = FocusBridgeActivity.isIgnoringBatteryOptimizations(this);
-        if (!hasUsage || !hasOverlay) {
-            refreshStepState();
-            return;
-        }
 
         Uri returnUri = Uri.parse("https://localhost/locked-in-study/index.html").buildUpon()
-                .appendQueryParameter("fg_usage", "1")
-                .appendQueryParameter("fg_overlay", "1")
+                .appendQueryParameter("fg_usage", hasUsage ? "1" : "0")
+                .appendQueryParameter("fg_overlay", "0")
                 .appendQueryParameter("fg_battery", hasBattery ? "1" : "0")
                 .build();
 
@@ -217,7 +197,9 @@ public class OnboardingActivity extends Activity {
         bg.setCornerRadius(dp(12));
         b.setBackground(bg);
         b.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        b.setMinHeight(dp(44));
+        b.setPadding(dp(12), dp(10), dp(12), dp(10));
         return b;
     }
 

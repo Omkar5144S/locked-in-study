@@ -2,9 +2,7 @@ package app.omkar.lockedin;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import app.omkar.lockedin.nativeui.NativeMainActivity;
 
 /**
@@ -17,9 +15,8 @@ public class EntryGateActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         boolean hasUsage = FocusMonitorService.hasUsageStatsPermission(this);
-        boolean hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
 
-        if (!hasUsage || !hasOverlay) {
+        if (!hasUsage) {
             Intent onboarding = new Intent(this, OnboardingActivity.class);
             startActivity(onboarding);
         } else {

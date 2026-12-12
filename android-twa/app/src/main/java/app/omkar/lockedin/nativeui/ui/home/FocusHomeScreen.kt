@@ -178,6 +178,21 @@ fun FocusHomeScreen(
 ) {
     val palette = LocalLockedInPalette.current
     val haptics = rememberLockedInHaptics()
+    val context = LocalContext.current
+    // R5: ask for notifications only when a focus session actually starts.
+    val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+    val startWithNotificationPermission: () -> Unit = {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        onStartOrResume()
+    }
     var showPermissionsSheet by remember { mutableStateOf(false) }
     var showMistakeDialog by remember { mutableStateOf(false) }
     var mistakeNoteInput by remember { mutableStateOf("") }
@@ -522,7 +537,7 @@ fun FocusHomeScreen(
                                 uiState.isRunning && uiState.strictLockActive -> showEmergencyExitDialog = true
                                 !uiState.isRunning && uiState.strictModeEnabled && !uiState.isPaused && uiState.mode != FocusMode.Stopwatch ->
                                     showStrictCommitmentDialog = true
-                                else -> onStartOrResume()
+                                else -> startWithNotificationPermission()
                             }
                         },
                         modifier = Modifier
@@ -1118,7 +1133,7 @@ fun FocusHomeScreen(
                         uiState.isRunning && uiState.strictLockActive -> showEmergencyExitDialog = true
                         !uiState.isRunning && uiState.strictModeEnabled && !uiState.isPaused && uiState.mode != FocusMode.Stopwatch ->
                             showStrictCommitmentDialog = true
-                        else -> onStartOrResume()
+                        else -> startWithNotificationPermission()
                     }
                 },
                 modifier = Modifier
@@ -1400,7 +1415,7 @@ fun FocusHomeScreen(
                 Button(
                     onClick = {
                         showStrictCommitmentDialog = false
-                        onStartOrResume()
+                        startWithNotificationPermission()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus, contentColor = ObsidianBg)
                 ) {

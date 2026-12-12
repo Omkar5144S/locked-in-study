@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.7.9 — Premium: Finish (2026-12-12)
+
+Onboarding, accessibility and consistency pass. This closes the `v1.6.x → v1.7.9` cycle.
+
+- **Step 1 — onboarding (`OnboardingActivity.java`, `EntryGateActivity.java`)**: the setup wizard is now optional and never blocks the app. Every step has a **Skip for now** action and the enter button is always enabled; the overlay/accessibility permission is no longer requested at launch (it is asked only when focus lock is enabled from Focus → strict mode). Wording leads with the value before the permission, and the two steps stay one idea each. Notifications are no longer requested from Usage: `FocusHomeScreen` asks for `POST_NOTIFICATIONS` only when a focus session actually starts. Buttons are wrap-content with a 44 dp minimum so they survive large text.
+- **Step 2 — accessibility**: static audit clean for icon buttons (every `IconButton` icon has a non-null `contentDescription`), all radii/touch targets come from tokens, and the R4 motion primitives now **snap instead of animating when `ANIMATOR_DURATION_SCALE` is 0** (sheet, list stagger, success pulse, error shake, skeleton shimmer). Focus and companion screens already gate their decorative animations on the same setting. Colour is never the only state signal in the touched screens (status text accompanies colour).
+- **Step 3 — consistency sweep**: navigation contains no emoji (verified), one radius per component class (everything through `Dimens`), one colour source (`LockedInColors`), one typography source. The remaining inline `clip/background/border` chains (381 in `ui/`) are recorded in ROADMAP as pending device review rather than mass-rewritten blind.
+- **Step 4 — final audit**: cycle items recorded in ROADMAP.md, including the still-open delivery items (Cloudflare Pages deploy failing on Node 20 vs wrangler's Node 22.12 requirement and missing Cloudflare secrets; TURN server not configured).
+- **Version alignment**: `1.7.9` / `versionCode 231`. The plan's 229 was already used by v1.7.7, 230 by v1.7.8.
+- **Tests**: 7 npm tests green, `npm run build` green, 144 Android unit tests green, `assembleDebug` green. DEVICE verification still required: fresh-install onboarding clarity, 200 % font size, TalkBack walkthrough, reduce-motion check.
+
 ## v1.7.8 — Premium: Foundation (2026-12-12)
 
 Design-system consolidation. No new features: fewer, stricter choices applied everywhere, so later screens inherit the same tokens, motion, haptics and states.
