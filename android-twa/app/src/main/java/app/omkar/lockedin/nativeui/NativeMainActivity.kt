@@ -139,6 +139,7 @@ class NativeMainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestHighestRefreshRate()
+        roomsViewModel.bindNotebook(notebookViewModel)
         SoundscapeController.init(this)
         EconomyAndPetStore.init(this)
         if (PresenceAuth.getApiKey(this).isBlank()) {
@@ -159,8 +160,6 @@ class NativeMainActivity : ComponentActivity() {
             val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
             LockedInTheme(activeTheme = economyState.activeTheme) {
                 val palette = LocalLockedInPalette.current
-                val notebookSource by roomsViewModel.uiState.collectAsStateWithLifecycle()
-                LaunchedEffect(notebookSource) { notebookViewModel.publish(NotebookUiState.from(notebookSource)) }
                 val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
@@ -206,7 +205,7 @@ class NativeMainActivity : ComponentActivity() {
                 LaunchedEffect(currentRoute) {
                     roomsViewModel.setRoomsTabVisible(currentRoute == LockedInDestination.Rooms.route)
                     if (currentRoute == LockedInDestination.Notes.route) {
-                        roomsViewModel.ensureNotebookLoaded()
+                        notebookViewModel.ensureNotebookLoaded()
                     }
                 }
 
@@ -280,17 +279,17 @@ class NativeMainActivity : ComponentActivity() {
                             when {
                                 keyEvent.isCtrlPressed && keyEvent.key == Key.Z && keyEvent.isShiftPressed -> {
                                     if (currentDestination == LockedInDestination.Notes) {
-                                        roomsViewModel.redoWhiteboardStroke(); true
+                                        notebookViewModel.redoWhiteboardStroke(); true
                                     } else false
                                 }
                                 keyEvent.isCtrlPressed && keyEvent.key == Key.Z -> {
                                     if (currentDestination == LockedInDestination.Notes) {
-                                        roomsViewModel.undoWhiteboardStroke(); true
+                                        notebookViewModel.undoWhiteboardStroke(); true
                                     } else false
                                 }
                                 keyEvent.isCtrlPressed && keyEvent.key == Key.Y -> {
                                     if (currentDestination == LockedInDestination.Notes) {
-                                        roomsViewModel.redoWhiteboardStroke(); true
+                                        notebookViewModel.redoWhiteboardStroke(); true
                                     } else false
                                 }
                                 !keyEvent.isCtrlPressed && keyEvent.key == Key.Spacebar -> {
@@ -333,7 +332,7 @@ class NativeMainActivity : ComponentActivity() {
                                     isSoundscapePlaying = soundscapeState.isPlaying,
                                     onSoundscapesClick = { showSoundscapesSheet = true },
                                     isNotesTabActive = currentDestination == LockedInDestination.Notes,
-                                    onNotebookSettingsClick = roomsViewModel::openNotebookSettings
+                                    onNotebookSettingsClick = notebookViewModel::openNotebookSettings
                                 )
                             }
                         },
@@ -444,7 +443,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onResumeSameSubjectFromBreak = focusViewModel::resumeSameSubjectFromBreak,
                                     onSkipPowerBreak = focusViewModel::skipPowerBreak,
                                     onEmergencyExitStrictSession = focusViewModel::emergencyExitStrictSession,
-                                    onOpenNotebook = roomsViewModel::openNotebookMode,
+                                    onOpenNotebook = notebookViewModel::openNotebookMode,
                                     onLaunchCbtMock = { showCbtSimulator = true }
                                 )
                                 }
@@ -480,7 +479,7 @@ class NativeMainActivity : ComponentActivity() {
                                     webRtcClient = roomsViewModel.webRtcClient,
                                     roomRemainingSecondsFlow = roomsViewModel.roomRemainingSeconds,
                                     diagnosticsFlow = roomsViewModel.diagnosticsText,
-                                    whiteboardStateFlow = roomsViewModel.whiteboardState,
+                                    whiteboardStateFlow = notebookViewModel.whiteboardState,
                                     onRefreshDirectory = { roomsViewModel.refreshDirectory(force = true) },
                                     onRefreshIdentity = roomsViewModel::refreshIdentity,
                                     onSyncRoom = roomsViewModel::syncActiveRoomNow,
@@ -535,33 +534,33 @@ class NativeMainActivity : ComponentActivity() {
                                     onChatInputChange = roomsViewModel::updateChatInput,
                                     onSendMessage = roomsViewModel::sendChatMessage,
                                     onSaveRoomSession = roomsViewModel::saveRoomSession,
-                                    onWbSelectMode = roomsViewModel::setWhiteboardMode,
-                                    onWbSelectTool = roomsViewModel::setWhiteboardTool,
-                                    onWbSelectColor = roomsViewModel::setWhiteboardColor,
-                                    onWbCycleThickness = roomsViewModel::cycleWhiteboardThickness,
-                                    onWbCycleGrid = roomsViewModel::cycleWhiteboardGrid,
-                                    onWbCommitStroke = roomsViewModel::commitWhiteboardStroke,
-                                    onWbUpdateStroke = roomsViewModel::updateWhiteboardStroke,
-                                    onWbUndo = roomsViewModel::undoWhiteboardStroke,
-                                    onWbRedo = roomsViewModel::redoWhiteboardStroke,
-                                    onWbClear = roomsViewModel::clearActiveWhiteboard,
-                                    onWbToggleFullscreen = roomsViewModel::toggleWhiteboardFullscreen,
-                                    onWbToggleCollapsed = roomsViewModel::toggleWhiteboardCollapsed,
-                                    onWbResizeHeight = roomsViewModel::setWhiteboardHeightDp,
-                                    onWbZoomPan = roomsViewModel::setWhiteboardZoomPan,
-                                    onWbResetZoom = roomsViewModel::resetWhiteboardZoomPan,
-                                    onWbCommitText = roomsViewModel::commitTextNote,
-                                    onWbCommitPhoto = roomsViewModel::commitPhotoAttachment,
-                                    onWbEmitLaser = roomsViewModel::emitLaserPointer,
-                                    onWbSnapShape = roomsViewModel::snapLastStrokeGeometry,
-                                    onWbRecognizeInk = roomsViewModel::recognizeInkToText,
-                                    onOpenNotebook = roomsViewModel::openNotebookMode,
-                                    onCloseNotebook = roomsViewModel::closeNotebookMode,
-                                    onSelectNoteFolder = roomsViewModel::selectNoteFolder,
-                                    onCreateNoteFolder = roomsViewModel::createNoteFolder,
-                                    onPrevNotePage = roomsViewModel::prevNotePage,
-                                    onNextNotePage = roomsViewModel::nextNotePage,
-                                    onAddNotePage = roomsViewModel::addNotePage,
+                                    onWbSelectMode = notebookViewModel::setWhiteboardMode,
+                                    onWbSelectTool = notebookViewModel::setWhiteboardTool,
+                                    onWbSelectColor = notebookViewModel::setWhiteboardColor,
+                                    onWbCycleThickness = notebookViewModel::cycleWhiteboardThickness,
+                                    onWbCycleGrid = notebookViewModel::cycleWhiteboardGrid,
+                                    onWbCommitStroke = notebookViewModel::commitWhiteboardStroke,
+                                    onWbUpdateStroke = notebookViewModel::updateWhiteboardStroke,
+                                    onWbUndo = notebookViewModel::undoWhiteboardStroke,
+                                    onWbRedo = notebookViewModel::redoWhiteboardStroke,
+                                    onWbClear = notebookViewModel::clearActiveWhiteboard,
+                                    onWbToggleFullscreen = notebookViewModel::toggleWhiteboardFullscreen,
+                                    onWbToggleCollapsed = notebookViewModel::toggleWhiteboardCollapsed,
+                                    onWbResizeHeight = notebookViewModel::setWhiteboardHeightDp,
+                                    onWbZoomPan = notebookViewModel::setWhiteboardZoomPan,
+                                    onWbResetZoom = notebookViewModel::resetWhiteboardZoomPan,
+                                    onWbCommitText = notebookViewModel::commitTextNote,
+                                    onWbCommitPhoto = notebookViewModel::commitPhotoAttachment,
+                                    onWbEmitLaser = notebookViewModel::emitLaserPointer,
+                                    onWbSnapShape = notebookViewModel::snapLastStrokeGeometry,
+                                    onWbRecognizeInk = notebookViewModel::recognizeInkToText,
+                                    onOpenNotebook = notebookViewModel::openNotebookMode,
+                                    onCloseNotebook = notebookViewModel::closeNotebookMode,
+                                    onSelectNoteFolder = notebookViewModel::selectNoteFolder,
+                                    onCreateNoteFolder = notebookViewModel::createNoteFolder,
+                                    onPrevNotePage = notebookViewModel::prevNotePage,
+                                    onNextNotePage = notebookViewModel::nextNotePage,
+                                    onAddNotePage = notebookViewModel::addNotePage,
                                     onToggleShareLiveActivity = { enabled ->
                                         val trackTitle = if (soundscapeState.isPlaying) {
                                             soundscapeState.activeTrack.title
@@ -576,7 +575,7 @@ class NativeMainActivity : ComponentActivity() {
                                 LockedInDestination.Notes -> {
                                 val notesRoomState by roomsViewModel.uiState.collectAsStateWithLifecycle()
                                 val notesState by notebookViewModel.state.collectAsStateWithLifecycle()
-                                val notesWbState by roomsViewModel.whiteboardState.collectAsStateWithLifecycle()
+                                val notesWbState by notebookViewModel.whiteboardState.collectAsStateWithLifecycle()
                                 ProNotebookStudio(
                                     uiState = notesState,
                                     laserPulses = notesRoomState.laserPulses,
@@ -584,50 +583,50 @@ class NativeMainActivity : ComponentActivity() {
                                     showCloseButton = false,
                                     isImmersiveFullscreen = isNotesImmersive,
                                     onToggleImmersiveFullscreen = { isNotesImmersive = it },
-                                    onSelectFolder = roomsViewModel::selectNoteFolder,
-                                    onCreateFolder = roomsViewModel::createNoteFolder,
-                                    onPrevPage = roomsViewModel::prevNotePage,
-                                    onNextPage = roomsViewModel::nextNotePage,
-                                    onAddPage = roomsViewModel::addNotePage,
-                                    onSelectTool = roomsViewModel::setWhiteboardTool,
-                                    onSelectColor = roomsViewModel::setWhiteboardColor,
-                                    onCycleThickness = roomsViewModel::cycleWhiteboardThickness,
-                                    onCycleGrid = roomsViewModel::cycleWhiteboardGrid,
-                                    onCommitStroke = roomsViewModel::commitWhiteboardStroke,
-                                    onCommitStrokeWithWidths = roomsViewModel::commitWhiteboardStrokeWithWidths,
-                                    onUpdateStroke = roomsViewModel::updateWhiteboardStroke,
-                                    onUpdateStrokeGroup = roomsViewModel::updateWhiteboardStrokeGroup,
-                                    onUndo = roomsViewModel::undoWhiteboardStroke,
-                                    onRedo = roomsViewModel::redoWhiteboardStroke,
-                                    onClear = roomsViewModel::clearActiveWhiteboard,
-                                    onZoomPan = roomsViewModel::setWhiteboardZoomPan,
-                                    onResetZoom = roomsViewModel::resetWhiteboardZoomPan,
-                                    onCommitText = roomsViewModel::commitTextNote,
-                                    onCommitPhoto = roomsViewModel::commitPhotoAttachment,
-                                    onEmitLaser = roomsViewModel::emitLaserPointer,
-                                    onSnapShape = roomsViewModel::snapLastStrokeGeometry,
-                                    onRecognizeInk = roomsViewModel::recognizeInkToText,
-                                    onCommitCustomItem = roomsViewModel::commitCustomItem,
-                                    onCommitMindMap = roomsViewModel::commitMindMap,
+                                    onSelectFolder = notebookViewModel::selectNoteFolder,
+                                    onCreateFolder = notebookViewModel::createNoteFolder,
+                                    onPrevPage = notebookViewModel::prevNotePage,
+                                    onNextPage = notebookViewModel::nextNotePage,
+                                    onAddPage = notebookViewModel::addNotePage,
+                                    onSelectTool = notebookViewModel::setWhiteboardTool,
+                                    onSelectColor = notebookViewModel::setWhiteboardColor,
+                                    onCycleThickness = notebookViewModel::cycleWhiteboardThickness,
+                                    onCycleGrid = notebookViewModel::cycleWhiteboardGrid,
+                                    onCommitStroke = notebookViewModel::commitWhiteboardStroke,
+                                    onCommitStrokeWithWidths = notebookViewModel::commitWhiteboardStrokeWithWidths,
+                                    onUpdateStroke = notebookViewModel::updateWhiteboardStroke,
+                                    onUpdateStrokeGroup = notebookViewModel::updateWhiteboardStrokeGroup,
+                                    onUndo = notebookViewModel::undoWhiteboardStroke,
+                                    onRedo = notebookViewModel::redoWhiteboardStroke,
+                                    onClear = notebookViewModel::clearActiveWhiteboard,
+                                    onZoomPan = notebookViewModel::setWhiteboardZoomPan,
+                                    onResetZoom = notebookViewModel::resetWhiteboardZoomPan,
+                                    onCommitText = notebookViewModel::commitTextNote,
+                                    onCommitPhoto = notebookViewModel::commitPhotoAttachment,
+                                    onEmitLaser = notebookViewModel::emitLaserPointer,
+                                    onSnapShape = notebookViewModel::snapLastStrokeGeometry,
+                                    onRecognizeInk = notebookViewModel::recognizeInkToText,
+                                    onCommitCustomItem = notebookViewModel::commitCustomItem,
+                                    onCommitMindMap = notebookViewModel::commitMindMap,
                                     onLaunchFlashcards = { deck -> activeRevisionDeck = deck },
-                                    onToggleZoomWindow = roomsViewModel::toggleZoomWindow,
-                                    onToggleZoomAutoAdvance = roomsViewModel::toggleZoomAutoAdvance,
-                                    onUpdateZoomViewfinder = roomsViewModel::updateZoomViewfinder,
-                                    onToggleRecallView = roomsViewModel::toggleRecallView,
-                                    onTogglePalmGuard = roomsViewModel::togglePalmGuard,
-                                    onSetGridMode = roomsViewModel::setWhiteboardGridMode,
-                                    onCommitSnappedStroke = roomsViewModel::commitSnappedStroke,
-                                    onJumpToPage = roomsViewModel::jumpToNotePage,
-                                    onDuplicatePage = roomsViewModel::duplicateNotePage,
-                                    onInsertPageAfter = roomsViewModel::insertNotePageAfter,
-                                    onDeletePage = roomsViewModel::deleteNotePage,
-                                    onFlagLassoMistake = roomsViewModel::flagLassoSelectionAsMistake,
-                                    onOpenFolderInShelf = roomsViewModel::openFolderInShelf,
-                                    onOpenNotebookDeck = roomsViewModel::openNotebookDeck,
-                                    onNavigateBackInShelf = roomsViewModel::navigateBackInShelf,
-                                    onCreateCustomNotebook = roomsViewModel::createCustomNotebook,
-                                    onUpdateNotebookPreferences = roomsViewModel::updateNotebookPreferences,
-                                    onSetPinnedFormula = roomsViewModel::setPinnedFormula
+                                    onToggleZoomWindow = notebookViewModel::toggleZoomWindow,
+                                    onToggleZoomAutoAdvance = notebookViewModel::toggleZoomAutoAdvance,
+                                    onUpdateZoomViewfinder = notebookViewModel::updateZoomViewfinder,
+                                    onToggleRecallView = notebookViewModel::toggleRecallView,
+                                    onTogglePalmGuard = notebookViewModel::togglePalmGuard,
+                                    onSetGridMode = notebookViewModel::setWhiteboardGridMode,
+                                    onCommitSnappedStroke = notebookViewModel::commitSnappedStroke,
+                                    onJumpToPage = notebookViewModel::jumpToNotePage,
+                                    onDuplicatePage = notebookViewModel::duplicateNotePage,
+                                    onInsertPageAfter = notebookViewModel::insertNotePageAfter,
+                                    onDeletePage = notebookViewModel::deleteNotePage,
+                                    onFlagLassoMistake = notebookViewModel::flagLassoSelectionAsMistake,
+                                    onOpenFolderInShelf = notebookViewModel::openFolderInShelf,
+                                    onOpenNotebookDeck = notebookViewModel::openNotebookDeck,
+                                    onNavigateBackInShelf = notebookViewModel::navigateBackInShelf,
+                                    onCreateCustomNotebook = notebookViewModel::createCustomNotebook,
+                                    onUpdateNotebookPreferences = notebookViewModel::updateNotebookPreferences,
+                                    onSetPinnedFormula = notebookViewModel::setPinnedFormula
                                 )
                                 }
                                 LockedInDestination.Ai -> {
@@ -694,9 +693,10 @@ class NativeMainActivity : ComponentActivity() {
                     }
 
                     val globalRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
+                    val globalNotebookState by notebookViewModel.state.collectAsStateWithLifecycle()
                     val hideMascotOverlay = currentDestination == LockedInDestination.Notes ||
                         (currentDestination == LockedInDestination.Rooms && globalRoomsState.activeRoom != null) ||
-                        globalRoomsState.isNotebookOpen ||
+                        globalNotebookState.isNotebookOpen ||
                         showCbtSimulator
 
                     // Companion orb safe dock. ArlunaCanvasPet keeps its own 104.dp internal
@@ -785,7 +785,7 @@ class NativeMainActivity : ComponentActivity() {
 
                     val anySheetOrModalOpen = showOnboardingAuth || showSettings || showProfileSheet ||
                         showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
-                        showCbtSimulator || activeRevisionDeck != null || globalRoomsState.isNotebookOpen ||
+                        showCbtSimulator || activeRevisionDeck != null || globalNotebookState.isNotebookOpen ||
                         showAccessibilityRationale
 
                     BackHandler(enabled = anySheetOrModalOpen) {
@@ -803,7 +803,7 @@ class NativeMainActivity : ComponentActivity() {
                             showLeaderboardSheet -> showLeaderboardSheet = false
                             showCbtSimulator -> showCbtSimulator = false
                             activeRevisionDeck != null -> activeRevisionDeck = null
-                            globalRoomsState.isNotebookOpen -> roomsViewModel.closeNotebookMode()
+                            globalNotebookState.isNotebookOpen -> notebookViewModel.closeNotebookMode()
                         }
                     }
 
@@ -835,39 +835,39 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (globalRoomsState.isNotebookOpen) {
-                        val globalWbState by roomsViewModel.whiteboardState.collectAsStateWithLifecycle()
+                    if (globalNotebookState.isNotebookOpen) {
+                        val globalWbState by notebookViewModel.whiteboardState.collectAsStateWithLifecycle()
                         val notebookState by notebookViewModel.state.collectAsStateWithLifecycle()
                         FullScreenNotebookDialog(
                             uiState = notebookState,
                             laserPulses = globalRoomsState.laserPulses,
                             wbState = globalWbState,
-                            onDismiss = roomsViewModel::closeNotebookMode,
-                            onSelectFolder = roomsViewModel::selectNoteFolder,
-                            onCreateFolder = roomsViewModel::createNoteFolder,
-                            onPrevPage = roomsViewModel::prevNotePage,
-                            onNextPage = roomsViewModel::nextNotePage,
-                            onAddPage = roomsViewModel::addNotePage,
-                            onSelectTool = roomsViewModel::setWhiteboardTool,
-                            onSelectColor = roomsViewModel::setWhiteboardColor,
-                            onCycleThickness = roomsViewModel::cycleWhiteboardThickness,
-                            onCycleGrid = roomsViewModel::cycleWhiteboardGrid,
-                            onCommitStroke = roomsViewModel::commitWhiteboardStroke,
-                            onCommitStrokeWithWidths = roomsViewModel::commitWhiteboardStrokeWithWidths,
-                            onUpdateStroke = roomsViewModel::updateWhiteboardStroke,
-                            onUpdateStrokeGroup = roomsViewModel::updateWhiteboardStrokeGroup,
-                            onUndo = roomsViewModel::undoWhiteboardStroke,
-                            onRedo = roomsViewModel::redoWhiteboardStroke,
-                            onClear = roomsViewModel::clearActiveWhiteboard,
-                            onZoomPan = roomsViewModel::setWhiteboardZoomPan,
-                            onResetZoom = roomsViewModel::resetWhiteboardZoomPan,
-                            onCommitText = roomsViewModel::commitTextNote,
-                            onCommitPhoto = roomsViewModel::commitPhotoAttachment,
-                            onEmitLaser = roomsViewModel::emitLaserPointer,
-                            onSnapShape = roomsViewModel::snapLastStrokeGeometry,
-                            onRecognizeInk = roomsViewModel::recognizeInkToText,
-                            onCommitCustomItem = roomsViewModel::commitCustomItem,
-                            onCommitMindMap = roomsViewModel::commitMindMap,
+                            onDismiss = notebookViewModel::closeNotebookMode,
+                            onSelectFolder = notebookViewModel::selectNoteFolder,
+                            onCreateFolder = notebookViewModel::createNoteFolder,
+                            onPrevPage = notebookViewModel::prevNotePage,
+                            onNextPage = notebookViewModel::nextNotePage,
+                            onAddPage = notebookViewModel::addNotePage,
+                            onSelectTool = notebookViewModel::setWhiteboardTool,
+                            onSelectColor = notebookViewModel::setWhiteboardColor,
+                            onCycleThickness = notebookViewModel::cycleWhiteboardThickness,
+                            onCycleGrid = notebookViewModel::cycleWhiteboardGrid,
+                            onCommitStroke = notebookViewModel::commitWhiteboardStroke,
+                            onCommitStrokeWithWidths = notebookViewModel::commitWhiteboardStrokeWithWidths,
+                            onUpdateStroke = notebookViewModel::updateWhiteboardStroke,
+                            onUpdateStrokeGroup = notebookViewModel::updateWhiteboardStrokeGroup,
+                            onUndo = notebookViewModel::undoWhiteboardStroke,
+                            onRedo = notebookViewModel::redoWhiteboardStroke,
+                            onClear = notebookViewModel::clearActiveWhiteboard,
+                            onZoomPan = notebookViewModel::setWhiteboardZoomPan,
+                            onResetZoom = notebookViewModel::resetWhiteboardZoomPan,
+                            onCommitText = notebookViewModel::commitTextNote,
+                            onCommitPhoto = notebookViewModel::commitPhotoAttachment,
+                            onEmitLaser = notebookViewModel::emitLaserPointer,
+                            onSnapShape = notebookViewModel::snapLastStrokeGeometry,
+                            onRecognizeInk = notebookViewModel::recognizeInkToText,
+                            onCommitCustomItem = notebookViewModel::commitCustomItem,
+                            onCommitMindMap = notebookViewModel::commitMindMap,
                             onLaunchFlashcards = { deck -> activeRevisionDeck = deck }
                         )
                     }
@@ -1107,7 +1107,7 @@ class NativeMainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         focusViewModel.setAppForeground(false)
-        roomsViewModel.flushPendingNotebookWrites()
+        notebookViewModel.flushPendingNotebookWrites()
         roomsViewModel.setAppForeground(false)
     }
 

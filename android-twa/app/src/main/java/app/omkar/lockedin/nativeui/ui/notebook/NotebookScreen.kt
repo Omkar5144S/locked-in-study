@@ -715,7 +715,7 @@ internal fun FullScreenNotebookDialog(
     var dialogImmersiveFullscreen by rememberSaveable { mutableStateOf(false) }
     val vmOwner = LocalViewModelStoreOwner.current
     val dialogVm = remember(vmOwner) {
-        vmOwner?.let { runCatching { ViewModelProvider(it)[RoomsViewModel::class.java] }.getOrNull() }
+        vmOwner?.let { runCatching { ViewModelProvider(it)[NotebookViewModel::class.java] }.getOrNull() }
     }
     Dialog(
         onDismissRequest = onDismiss,
@@ -1365,7 +1365,7 @@ internal fun ProNotebookStudio(
     val viewModelStoreOwner = LocalViewModelStoreOwner.current
     val attachedVm = remember(viewModelStoreOwner) {
         viewModelStoreOwner?.let {
-            runCatching { ViewModelProvider(it)[RoomsViewModel::class.java] }.getOrNull()
+            runCatching { ViewModelProvider(it)[NotebookViewModel::class.java] }.getOrNull()
         }
     }
     var showCreateNotebookDialog by remember { mutableStateOf(false) }

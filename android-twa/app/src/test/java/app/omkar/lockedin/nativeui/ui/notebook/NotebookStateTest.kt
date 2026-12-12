@@ -1,51 +1,49 @@
 package app.omkar.lockedin.nativeui.ui.notebook
 
-import app.omkar.lockedin.nativeui.ui.rooms.JoinPhase
 import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
+import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
- * R3 Step 1: the notebook must not recompose when room state changes.
- * These tests pin the projection contract that guarantees it.
+ * R2 Step 0: notebook state is physically owned by NotebookViewModel.
+ * RoomsUiState no longer carries notebook fields, so there is no projection
+ * to keep in sync: room-only changes cannot touch notebook state by construction.
  */
 class NotebookStateTest {
 
     @Test
-    fun roomOnlyChangesProduceEqualNotebookState() {
-        val base = RoomsUiState()
-        val busyLobby = base.copy(
-            rooms = base.rooms,
-            isLoadingDirectory = true,
-            joinPhase = JoinPhase.CONNECTING_PEERS,
-            chatInput = "hello",
-            participants = emptyList(),
-            roomRemainingSeconds = 42,
-            roomTimerRunning = true,
-            statusBanner = "Cloud sync retrying",
-            syncErrorReason = "HTTP 403",
-            connectionDiagnostics = "Auth uid=abcdef… bearer=true"
-        )
-        assertEquals(NotebookUiState.from(base), NotebookUiState.from(busyLobby))
+    fun defaultsAreIndependentOfRoomState() {
+        val notebook = NotebookUiState()
+        assertEquals(NotesStorage.DEFAULT_FOLDERS, notebook.folders)
+        assertEquals("Physics", notebook.selectedFolder)
+        assertEquals(emptyList<NoteDeck>(), notebook.decks)
+        assertEquals(null, notebook.activeDeck)
+        assertEquals(false, notebook.isNotebookOpen)
     }
 
     @Test
     fun notebookChangesProduceDifferentNotebookState() {
-        val base = RoomsUiState()
+        val base = NotebookUiState()
         val deck = NoteDeck(id = "deck-1", folderName = base.selectedFolder, title = "Electrostatics")
         val opened = base.copy(activeDeck = deck, isNotebookOpen = true)
-        assertNotEquals(NotebookUiState.from(base), NotebookUiState.from(opened))
-        assertEquals(deck, NotebookUiState.from(opened).activeDeck)
-        assertEquals(true, NotebookUiState.from(opened).isNotebookOpen)
+        assertNotEquals(base, opened)
+        assertEquals(deck, opened.activeDeck)
+        assertEquals(true, opened.isNotebookOpen)
+        // original snapshot is untouched (state is only mutated via NotebookViewModel)
+        assertEquals(null, base.activeDeck)
+        assertEquals(false, base.isNotebookOpen)
     }
 
     @Test
-    fun defaultsMatchTheRoomStateDefaults() {
-        val projected = NotebookUiState.from(RoomsUiState())
-        assertEquals(RoomsUiState().folders, projected.folders)
-        assertEquals(RoomsUiState().selectedFolder, projected.selectedFolder)
-        assertEquals(RoomsUiState().notebookPreferences, projected.notebookPreferences)
+    fun roomStateNoLongerCarriesNotebookFields() {
+        // Compile-time contract: RoomsUiState defaults no longer include notebook
+        // fields. Assert the room defaults that remain are unaffected.
+        val rooms = RoomsUiState()
+        assertEquals(emptyList<app.omkar.lockedin.nativeui.ui.rooms.StudyRoom>(), rooms.rooms)
+        assertEquals(25 * 60, rooms.roomRemainingSeconds)
+        assertEquals(NotebookUiState(), NotebookUiState())
     }
 }

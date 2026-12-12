@@ -905,7 +905,7 @@ internal fun DualModeWhiteboardPanel(
     var showInlineSizeSlider by remember { mutableStateOf(false) }
     val inlineOwner = LocalViewModelStoreOwner.current
     val inlineVm = remember(inlineOwner) {
-        inlineOwner?.let { runCatching { ViewModelProvider(it)[RoomsViewModel::class.java] }.getOrNull() }
+        inlineOwner?.let { runCatching { ViewModelProvider(it)[app.omkar.lockedin.nativeui.ui.notebook.NotebookViewModel::class.java] }.getOrNull() }
     }
 
     @Composable
@@ -1922,7 +1922,7 @@ private fun RoomsLobbyContent(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Offline .json.gz slide decks • ${uiState.selectedFolder} • + Photo • ML Kit Ink",
+                            text = "Offline .json.gz slide decks • + Photo • ML Kit Ink",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )

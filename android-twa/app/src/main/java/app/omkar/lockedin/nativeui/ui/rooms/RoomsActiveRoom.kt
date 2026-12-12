@@ -1024,7 +1024,7 @@ internal fun ActiveRoomContent(
                     Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Open Full-Screen Notebook (${uiState.selectedFolder})",
+                        text = "Open Full-Screen Notebook",
                         style = MaterialTheme.typography.labelMedium,
                         color = EmeraldFocus,
                         fontWeight = FontWeight.SemiBold,
