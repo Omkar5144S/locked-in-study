@@ -35,7 +35,9 @@ data class SharedStroke(
     val imageUri: String = "",
     val pointWidths: List<Float> = emptyList(),
     val penStyle: String = "fountain",
-    val rawPoints: List<InkPoint> = points.mapIndexed { i, p -> InkPoint(p.x, p.y, timeMs = i.toLong()) }
+    val rawPoints: List<InkPoint> = points.mapIndexed { i, p -> InkPoint(p.x, p.y, timeMs = i.toLong()) },
+    /** R3 Step 4: tape stroke — an opaque band that hides content until tapped. */
+    val isTape: Boolean = false
 ) {
     init { require(id.isNotBlank() && thickness > 0f) }
 }
@@ -54,7 +56,9 @@ enum class WhiteboardMode(val label: String) {
 }
 
 enum class WhiteboardTool {
-    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TRIANGLE, ELLIPSE, TEXT, PHOTO, CLOZE, LASSO, LASER, ERASER
+    PEN, HIGHLIGHTER, LINE, DASHED_LINE, ARROW, RECTANGLE, CIRCLE, TRIANGLE, ELLIPSE, TEXT, PHOTO, CLOZE, LASSO, LASER, ERASER,
+    /** R3 Step 4: drag out a tape band, tap it to reveal/hide. */
+    TAPE
 }
 
 enum class PenStyle(val id: String, val label: String) {
@@ -381,11 +385,12 @@ object WhiteboardModel {
         penStyle: String = "fountain",
         smartInkRefinement: Boolean = true,
         rawInkPoints: List<InkPoint>? = null,
-        unrestricted: Boolean = false
+        unrestricted: Boolean = false,
+        isTape: Boolean = false
     ): SharedStroke {
         val rawPoints = points.toList()
         val finalPoints = when (shape) {
-            "line", "dashed_line", "arrow", "rectangle", "circle", "ellipse", "plot", "cloze" -> {
+            "line", "dashed_line", "arrow", "rectangle", "circle", "ellipse", "plot", "cloze", "tape" -> {
                 listOfNotNull(points.firstOrNull(), points.lastOrNull()).distinct().let {
                     if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
                 }
@@ -436,7 +441,8 @@ object WhiteboardModel {
             imageUri = imageUri,
             pointWidths = finalWidths,
             penStyle = penStyle,
-            rawPoints = rawInkPoints?.toList() ?: rawPoints.mapIndexed { i, p -> InkPoint(p.x, p.y, pointWidths.getOrNull(i)?.div(thickness)?.coerceIn(0.1f, 4f) ?: 1f, timeMs = i.toLong()) }
+            rawPoints = rawInkPoints?.toList() ?: rawPoints.mapIndexed { i, p -> InkPoint(p.x, p.y, pointWidths.getOrNull(i)?.div(thickness)?.coerceIn(0.1f, 4f) ?: 1f, timeMs = i.toLong()) },
+            isTape = isTape || shape == "tape"
         )
     }
 
@@ -593,7 +599,7 @@ object WhiteboardModel {
             val s = event.value
             val pts = s.points.joinToString(";") { "${it.x},${it.y}" }
             val safeText = s.text.replace("|", " ").replace("\n", " ")
-            "wb1|s|${s.id}|${s.colorArgb}|${s.thickness}|$pts|${s.shape}|${if (s.isDashed) 1 else 0}|${s.alpha}|${if (s.isEraser) 1 else 0}|$safeText|${s.penStyle}"
+            "wb1|s|${s.id}|${s.colorArgb}|${s.thickness}|$pts|${s.shape}|${if (s.isDashed) 1 else 0}|${s.alpha}|${if (s.isEraser) 1 else 0}|$safeText|${s.penStyle}|${if (s.isTape || s.shape == "tape") 1 else 0}"
         }
         is WhiteboardEvent.Undo -> "wb1|u|${event.strokeId}"
         WhiteboardEvent.Clear -> "wb1|c"
@@ -617,6 +623,7 @@ object WhiteboardModel {
                 val isEraser = fields.getOrNull(9) == "1"
                 val text = fields.getOrNull(10) ?: ""
                 val penStyle = fields.getOrNull(11)?.takeIf { it.isNotBlank() } ?: "fountain"
+                val isTape = fields.getOrNull(12) == "1"
                 WhiteboardEvent.Stroke(
                     SharedStroke(
                         id = fields[2],
@@ -628,7 +635,8 @@ object WhiteboardModel {
                         isDashed = isDashed,
                         alpha = alpha,
                         text = text,
-                        penStyle = penStyle
+                        penStyle = penStyle,
+                        isTape = isTape || shape == "tape"
                     )
                 )
             }
@@ -803,7 +811,8 @@ object WhiteboardModel {
             safeText,
             s.penStyle.ifBlank { "fountain" },
             s.pointWidths.joinToString(",") { it.toString() },
-            encodePoints(s.points)
+            encodePoints(s.points),
+            if (s.isTape || s.shape == "tape") "1" else "0"
         ).joinToString("|");
     }
 
@@ -838,7 +847,8 @@ object WhiteboardModel {
             text = parts[9],
             imageUri = "",
             pointWidths = parts[11].split(',').filter { it.isNotBlank() }.map { it.toFloat() },
-            penStyle = parts[10].ifBlank { "fountain" }
+            penStyle = parts[10].ifBlank { "fountain" },
+            isTape = parts.getOrNull(13) == "1" || parts[6] == "tape"
         );
     }
 
@@ -848,7 +858,7 @@ object WhiteboardModel {
             val eraserFlag = if (s.isEraser) "1" else "0"
             val shapeTag = s.shape.ifBlank { "freehand" }
             val styleTag = s.penStyle.ifBlank { "fountain" }
-            "$safeId|${s.colorArgb}|${s.thickness}|$eraserFlag|${s.createdAtMs}|$shapeTag|${encodePoints(s.points)}|$styleTag"
+            "$safeId|${s.colorArgb}|${s.thickness}|$eraserFlag|${s.createdAtMs}|$shapeTag|${encodePoints(s.points)}|$styleTag|${if (s.isTape || shapeTag == "tape") 1 else 0}"
         }
     }
 
@@ -856,7 +866,7 @@ object WhiteboardModel {
         if (raw.isNullOrBlank()) return emptyList()
         val knownShapes = setOf(
             "freehand", "line", "dashed_line", "arrow", "rectangle", "circle", "ellipse", "triangle",
-            "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch"
+            "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch", "tape"
         )
         return buildList {
             for (line in raw.lineSequence()) {
@@ -884,7 +894,8 @@ object WhiteboardModel {
                         isEraser = isEraser,
                         createdAtMs = ts,
                         shape = shape,
-                        penStyle = penStyle
+                        penStyle = penStyle,
+                        isTape = parts.getOrNull(8) == "1" || shape == "tape"
                     )
                 )
             }
@@ -1698,67 +1709,90 @@ object WhiteboardModel {
      * ([eraserPt], [hitRadius]) and splits remaining runs into clean vector fragments so
      * Paper Background Colors never show mismatched eraser streaks.
      */
+    /**
+     * R3 Step 1 — pixel eraser on one stroke. Splits the stroke wherever the
+     * eraser circle touches it and returns the surviving fragments. Every
+     * parallel sample array (pointWidths / rawPoints) is sliced with the same
+     * index range so a fragment never carries stale stylus samples.
+     */
+    fun eraseStrokeAtPoint(
+        stroke: SharedStroke,
+        eraserPt: NormalizedPoint,
+        hitRadius: Float = 0.028f,
+        zoomScale: Float = 1f
+    ): List<SharedStroke> {
+        val radius = hitRadius / zoomScale.coerceIn(0.25f, 5f)
+        if (stroke.isEraser || stroke.shape != "freehand" || stroke.points.isEmpty()) return listOf(stroke)
+        if (stroke.points.size == 1) {
+            val p = stroke.points.first()
+            val inside = hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= radius
+            return if (inside) emptyList() else listOf(stroke)
+        }
+        val hasWidths = stroke.pointWidths.size == stroke.points.size
+        val hasRaw = stroke.rawPoints.size == stroke.points.size
+        data class Frag(
+            val pts: MutableList<NormalizedPoint> = mutableListOf(),
+            val widths: MutableList<Float> = mutableListOf(),
+            val raw: MutableList<InkPoint> = mutableListOf()
+        )
+        val segments = mutableListOf<Frag>()
+        var cur = Frag()
+        fun flush() {
+            if (cur.pts.size >= 2) segments.add(cur)
+            cur = Frag()
+        }
+        for (i in stroke.points.indices) {
+            val p = stroke.points[i]
+            val inside = hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= radius
+            // Split when the retained segment crosses the eraser circle even if
+            // its sampled endpoints sit outside it (sparse ink, fast stylus).
+            val crosses = !inside && cur.pts.lastOrNull()?.let { prev ->
+                pointToSegmentDistance(eraserPt, prev, p) <= radius
+            } == true
+            if (inside || crosses) flush()
+            if (!inside) {
+                cur.pts.add(p)
+                if (hasWidths) cur.widths.add(stroke.pointWidths[i])
+                if (hasRaw) cur.raw.add(stroke.rawPoints[i])
+            }
+        }
+        flush()
+        return segments.mapIndexed { idx, frag ->
+            stroke.copy(
+                // First fragment keeps the original id so undo/remote refs stay valid.
+                id = if (idx == 0) stroke.id else UUID.randomUUID().toString(),
+                points = frag.pts,
+                pointWidths = if (hasWidths && frag.widths.size == frag.pts.size) frag.widths else emptyList(),
+                rawPoints = if (hasRaw && frag.raw.size == frag.pts.size) frag.raw else frag.pts.mapIndexed { i, p -> InkPoint(p.x, p.y, timeMs = i.toLong()) }
+            )
+        }
+    }
+
     fun erasePartialStrokes(
         strokes: List<SharedStroke>,
         eraserPt: NormalizedPoint,
         hitRadius: Float = 0.028f,
         zoomScale: Float = 1f
-    ): List<SharedStroke> {
-        val effectiveHitRadius = hitRadius / zoomScale.coerceIn(0.25f, 5f)
-        val out = ArrayList<SharedStroke>(strokes.size)
-        for (stroke in strokes) {
-            if (stroke.isEraser || stroke.shape != "freehand" || stroke.points.isEmpty()) {
-                out.add(stroke)
-                continue
-            }
-            if (stroke.points.size == 1) {
-                val p = stroke.points.first()
-                if (hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) > effectiveHitRadius) {
-                    out.add(stroke)
-                }
-                continue
-            }
-            val segments = mutableListOf<Pair<MutableList<NormalizedPoint>, MutableList<Float>>>()
-            var curPts = mutableListOf<NormalizedPoint>()
-            var curWidths = mutableListOf<Float>()
-            val hasWidths = stroke.pointWidths.size == stroke.points.size
-            for (i in stroke.points.indices) {
-                val p = stroke.points[i]
-                val inside = hypot((p.x - eraserPt.x).toDouble(), (p.y - eraserPt.y).toDouble()) <= effectiveHitRadius
-                if (!inside) {
-                    // Check if the segment from the previous retained point crosses the eraser circle
-                    val prevRetained = curPts.lastOrNull()
-                    if (prevRetained != null && pointToSegmentDistance(eraserPt, prevRetained, p) <= effectiveHitRadius) {
-                        if (curPts.size >= 2) {
-                            segments.add(curPts to curWidths)
-                        }
-                        curPts = mutableListOf()
-                        curWidths = mutableListOf()
-                    }
-                    curPts.add(p)
-                    if (hasWidths) curWidths.add(stroke.pointWidths[i])
-                } else {
-                    if (curPts.size >= 2) {
-                        segments.add(curPts to curWidths)
-                    }
-                    curPts = mutableListOf()
-                    curWidths = mutableListOf()
-                }
-            }
-            if (curPts.size >= 2) {
-                segments.add(curPts to curWidths)
-            }
-            segments.forEachIndexed { segIdx, (pts, widths) ->
-                out.add(
-                    stroke.copy(
-                        id = if (segIdx == 0) stroke.id else UUID.randomUUID().toString(),
-                        points = pts,
-                        pointWidths = if (hasWidths && widths.size == pts.size) widths else emptyList()
-                    )
-                )
-            }
-        }
-        return out
+    ): List<SharedStroke> = strokes.flatMap { eraseStrokeAtPoint(it, eraserPt, hitRadius, zoomScale) }
+
+    /** R3 Step 4: normalized rectangle covered by a tape band (first/last drag points). */
+    fun tapeBounds(stroke: SharedStroke): NormalizedBounds? {
+        if (!stroke.isTape || stroke.points.size < 2) return null
+        val a = stroke.points.first()
+        val b = stroke.points.last()
+        return NormalizedBounds(
+            left = minOf(a.x, b.x),
+            top = minOf(a.y, b.y),
+            right = maxOf(a.x, b.x),
+            bottom = maxOf(a.y, b.y)
+        )
+    }
+
+    /** R3 Step 4: tap target for reveal/hide — a small pad makes short tapes tappable. */
+    fun isPointOnTape(pt: NormalizedPoint, stroke: SharedStroke, pad: Float = 0.012f): Boolean {
+        val b = tapeBounds(stroke) ?: return false
+        return pt.x >= b.left - pad && pt.x <= b.right + pad &&
+            pt.y >= b.top - pad && pt.y <= b.bottom + pad
     }
 
     fun computeInkBounds(strokes: List<SharedStroke>): NormalizedBounds? {

@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.7.7 — Notes: Power (2026-12-12)
+
+GoodNotes-parity capability release on top of the v1.7.6 feel work. All eight steps ship; every new field is additive with serde defaults so existing `.json.gz` libraries load unchanged.
+
+- **Step 1 — pixel eraser (`WhiteboardModel.eraseStrokeAtPoint`)**: the partial/pixel eraser now splits a stroke at the erase point, slices `pointWidths` **and** `rawPoints` with the same indices (fragments no longer carry stale stylus samples), and keeps the whole-stroke mode as an option. Both modes remain selectable from the eraser chip.
+- **Step 2 — handwriting search (`NotesPowerStore.kt`, `NotesStorage.kt`)**: ML Kit ink recognition now runs on page save and caches text per page; a JSON index in `filesDir` is upserted atomically; the library gets a "Find" field with matching-page thumbnails, page numbers, and highlighted match snippets. `findMatch` keeps original-text offsets through whitespace/case normalization.
+- **Step 3 — page audio (`NotesPowerUi.PageAudioStrip`)**: per-page `MediaRecorder` (MPEG-4/AAC, reusing the CalendarScreen pattern) writes into `notes/media/` with `note_audio_<pageId>_<ts>.m4a`; timestamps and duration persist in the page JSON; playback uses `MediaPlayer` with a scrubber. `RECORD_AUDIO` permission is requested at record time.
+- **Step 4 — tape (`WhiteboardModel.isTape`, `WhiteboardTool.TAPE`)**: a tape stroke renders as an opaque band in the studio, shared rooms and PDF export; a quick tap reveals/hides it. Persisted through all three wire formats (room events, notebook strokes, personal strokes), Firestore and deck JSON.
+- **Step 5 — presentation mode (`NotesPresentationDialog`)**: full-screen, chrome-free, system bars hidden, swipe between pages, drag-to-draw laser pointer, back/swipe-up exit.
+- **Step 6 — version history (`NotesPowerStore.snapshotDeck`)**: every save snapshots the deck JSON to `filesDir/versions/<deckId>/`, keeping the last 20; a history panel lists snapshots with a title/page-count/text preview and restores one.
+- **Step 7 — auto cloud sync (`NotesPowerSync.kt`)**: debounced Drive `appDataFolder` sync on save (free, no paid service), last-write-wins **per page** keyed by `pageId` with a manual "Merge from Cloud" action for near-simultaneous edits; synced / syncing / offline / conflicts state shown in the notebook header.
+- **Step 8 — split view (`NotesSplitViewPanel`)**: on landscape/720dp+ screens, notes render through the **same `renderNotePageToBitmap` path as PDF export** beside locally rendered PDF pages — offline, no upload.
+- **Version alignment**: `1.7.7` / `versionCode 229` (the plan's 227 was consumed by v1.7.6.1 and 228 by v1.7.6.2, so the code is advanced to keep the updater monotonic).
+- **Tests**: 144 Android unit tests green (new `NotesPowerLogicTest` 16, `NotesPowerSyncTest` 11, plus pixel-eraser and tape round-trip coverage); 7 npm tests green.
+
 ## v1.7.6.2 — Notes: Feel DEVICE fixes round 2 (2026-12-12)
 
 Device feedback on v1.7.6.1: page colour change appeared to do nothing and existing content was hidden, fountain pen felt wrong, stylus still laggy, library long-press still dead, PDF export had issues.

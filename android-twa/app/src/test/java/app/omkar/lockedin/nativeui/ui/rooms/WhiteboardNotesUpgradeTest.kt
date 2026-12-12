@@ -215,4 +215,65 @@ class WhiteboardNotesUpgradeTest {
         assertEquals("Lasso", prefs.barrelSecondaryAction)
         assertEquals("Undo", prefs.barrelDoubleTapAction)
     }
+
+    @Test
+    fun tapeStrokeRoundTripsAndHasTapTarget() {
+        val tape = WhiteboardModel.newStroke(
+            colorArgb = 0xFFFACC15,
+            thickness = 4f,
+            points = listOf(NormalizedPoint(0.20f, 0.30f), NormalizedPoint(0.70f, 0.55f)),
+            shape = "tape"
+        )
+        assertTrue(tape.isTape)
+        val bounds = WhiteboardModel.tapeBounds(tape)
+        assertNotNull(bounds)
+        assertEquals(0.20f, bounds!!.left, 1e-5f)
+        assertTrue(WhiteboardModel.isPointOnTape(NormalizedPoint(0.45f, 0.42f), tape))
+        assertFalse(WhiteboardModel.isPointOnTape(NormalizedPoint(0.90f, 0.90f), tape))
+
+        val decoded = WhiteboardModel.decodeNotebookStroke(WhiteboardModel.encodeNotebookStroke(tape))
+        assertNotNull(decoded)
+        assertTrue(decoded!!.isTape)
+        assertEquals(tape.points, decoded.points)
+
+        val eventDecoded = WhiteboardModel.decode(WhiteboardModel.encode(WhiteboardEvent.Stroke(tape)))
+        assertTrue(eventDecoded is WhiteboardEvent.Stroke)
+        assertTrue((eventDecoded as WhiteboardEvent.Stroke).value.isTape)
+
+        val personal = WhiteboardModel.deserializePersonalStrokes(WhiteboardModel.serializePersonalStrokes(listOf(tape)))
+        assertEquals(1, personal.size)
+        assertTrue(personal.first().isTape)
+    }
+
+    @Test
+    fun pixelEraserSplitsStrokeAndSlicesParallelStylusSamples() {
+        val pts = listOf(
+            NormalizedPoint(0.10f, 0.50f), NormalizedPoint(0.20f, 0.50f),
+            NormalizedPoint(0.80f, 0.50f), NormalizedPoint(0.90f, 0.50f)
+        )
+        val raw = pts.mapIndexed { i, p -> InkPoint(p.x, p.y, pressure = 0.5f + i * 0.1f, timeMs = i * 16L) }
+        val widths = listOf(2f, 3f, 4f, 5f)
+        val stroke = SharedStroke(
+            id = "split-me", colorArgb = 0xFFFFFFFF, thickness = 4f,
+            points = pts, pointWidths = widths, rawPoints = raw, shape = "freehand"
+        )
+        val parts = WhiteboardModel.eraseStrokeAtPoint(
+            stroke, NormalizedPoint(0.50f, 0.50f), hitRadius = 0.03f
+        )
+        assertEquals(2, parts.size)
+        assertEquals("split-me", parts[0].id)
+        assertEquals(listOf(pts[0], pts[1]), parts[0].points)
+        assertEquals(listOf(widths[0], widths[1]), parts[0].pointWidths)
+        assertEquals(listOf(raw[0], raw[1]), parts[0].rawPoints)
+        assertEquals(listOf(pts[2], pts[3]), parts[1].points)
+        assertEquals(listOf(widths[2], widths[3]), parts[1].pointWidths)
+        assertEquals(listOf(raw[2], raw[3]), parts[1].rawPoints)
+        assertTrue(parts[1].id != parts[0].id)
+        // Erasing the whole stroke leaves no fragments.
+        assertTrue(
+            WhiteboardModel.eraseStrokeAtPoint(
+                stroke, NormalizedPoint(0.50f, 0.50f), hitRadius = 0.50f
+            ).isEmpty()
+        )
+    }
 }

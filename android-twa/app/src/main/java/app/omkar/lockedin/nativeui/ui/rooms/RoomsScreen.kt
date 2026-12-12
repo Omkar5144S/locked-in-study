@@ -1354,6 +1354,20 @@ internal fun DualModeWhiteboardPanel(
                         text: String = "",
                         imageUri: String = ""
                     ) {
+                        // R3 Step 4 — tape renders as an opaque band on shared boards too.
+                        if (shape == "tape" && pts.size >= 2) {
+                            val a = pts.first()
+                            val b = pts.last()
+                            drawRect(
+                                color = color,
+                                topLeft = Offset(minOf(a.x, b.x) * w, minOf(a.y, b.y) * h),
+                                size = Size(
+                                    kotlin.math.abs(b.x - a.x) * w,
+                                    kotlin.math.abs(b.y - a.y) * h
+                                )
+                            )
+                            return
+                        }
                         if (shape == "text" && pts.isNotEmpty()) {
                             val p = pts.first()
                             val tp = Paint().apply {

@@ -83,7 +83,15 @@ data class NotePage(
     val strokes: List<SharedStroke> = emptyList(),
     val redoStack: List<SharedStroke> = emptyList(),
     val isHydrated: Boolean = true,
-    val rawJson: String? = null
+    val rawJson: String? = null,
+    /** R3 Step 2: handwriting recognition result cached for library search. Additive (old files default to ""). */
+    val recognizedText: String = "",
+    /** R3 Step 7: per-page write stamp used for last-write-wins merge. Additive (0 = legacy). */
+    val updatedAtMs: Long = 0L,
+    /** R3 Step 3: page audio attachment (path in mediaDir) and metadata. Additive. */
+    val audioPath: String = "",
+    val audioRecordedAtMs: Long = 0L,
+    val audioDurationMs: Long = 0L
 )
 
 data class NoteDeck(
@@ -448,12 +456,23 @@ object NotesStorage {
         val dir = notebooksDir(context)
         val file = File(dir, "${safeFileName(deck.folderName)}__${safeFileName(deck.id)}.json.gz")
         val updated = deck.copy(updatedAtMs = System.currentTimeMillis())
-        writeGzipText(file, serializeDeck(updated).toString())
+        val json = serializeDeck(updated).toString()
+        // Atomic gzip swap happens first; the R3 hooks below run only against
+        // the committed file so they can never corrupt the notebook write.
+        writeGzipText(file, json)
+        runCatching { NotesPowerStore.updateIndexForDeck(context, updated) }
+        runCatching { NotesPowerStore.snapshotDeck(context, updated, json) }
     }
 
     fun deleteDeck(context: Context, deck: NoteDeck) {
         val file = File(notebooksDir(context), "${safeFileName(deck.folderName)}__${safeFileName(deck.id)}.json.gz")
         if (file.exists()) file.delete()
+        runCatching {
+            NotesPowerStore.saveIndex(
+                context,
+                NotesPowerStore.removeDeckEntries(NotesPowerStore.loadIndex(context), deck.id)
+            )
+        }
         pruneOrphanedMedia(context)
     }
 
@@ -825,6 +844,25 @@ object NotesStorage {
                 continue
             }
 
+            // R3 Step 4 — tape is an opaque band in PDF export as well.
+            if (s.isTape || s.shape == "tape") {
+                if (pts.size >= 2) {
+                    val a = pts.first()
+                    val b = pts.last()
+                    fillPaint.color = strokeColor
+                    fillPaint.alpha = 255
+                    canvas.drawRect(
+                        RectF(
+                            minOf(a.x, b.x) * w, minOf(a.y, b.y) * h,
+                            maxOf(a.x, b.x) * w, maxOf(a.y, b.y) * h
+                        ),
+                        fillPaint
+                    )
+                    fillPaint.alpha = 255
+                }
+                continue
+            }
+
             if (s.shape == "text") {
                 val p = pts.first()
                 fillPaint.color = strokeColor
@@ -1028,6 +1066,33 @@ object NotesStorage {
         }
     }
 
+    /**
+     * R3 Step 8 — split view reuses the exact same page renderer as PDF export,
+     * so the notes pane and the exported page never diverge.
+     */
+    fun renderNotePageToBitmap(
+        context: Context,
+        deck: NoteDeck,
+        pageIndex: Int,
+        widthPx: Int = 720,
+        heightPx: Int = 1020
+    ): ImageBitmap? = runCatching {
+        val hydrated = hydrateDeckPage(deck, pageIndex)
+        val idx = pageIndex.coerceIn(0, hydrated.pages.lastIndex)
+        val page = hydrated.pages.getOrNull(idx) ?: return@runCatching null
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        renderPageToBitmap(
+            context = context,
+            bmp = bmp,
+            deck = hydrated,
+            page = page,
+            pageIndex = idx,
+            totalPages = hydrated.pages.size,
+            includePageNumbers = false
+        )
+        bmp.asImageBitmap()
+    }.getOrNull()
+
     private fun loadRawBitmapForPdf(context: Context, pathOrUri: String, maxDimensionPx: Int): Bitmap? {
         return runCatching {
             val file = File(pathOrUri)
@@ -1208,6 +1273,14 @@ object NotesStorage {
                 put("pageId", page.pageId)
                 put("strokes", strokesArr)
                 put("redoStack", redoArr)
+                // R3: additive fields — absent in old files, all default on read.
+                if (page.recognizedText.isNotEmpty()) put("recognizedText", page.recognizedText)
+                if (page.updatedAtMs != 0L) put("updatedAtMs", page.updatedAtMs)
+                if (page.audioPath.isNotEmpty()) {
+                    put("audioPath", page.audioPath)
+                    put("audioRecordedAtMs", page.audioRecordedAtMs)
+                    put("audioDurationMs", page.audioDurationMs)
+                }
             })
         }
         return JSONObject().apply {
@@ -1279,7 +1352,18 @@ object NotesStorage {
                 redoArr.optJSONObject(j)?.let(::deserializeStroke)
             }
         } else emptyList()
-        return NotePage(pageId = pageId, strokes = strokes, redoStack = redoStack, isHydrated = true, rawJson = null)
+        return NotePage(
+            pageId = pageId,
+            strokes = strokes,
+            redoStack = redoStack,
+            isHydrated = true,
+            rawJson = null,
+            recognizedText = pObj.optString("recognizedText", ""),
+            updatedAtMs = pObj.optLong("updatedAtMs", 0L),
+            audioPath = pObj.optString("audioPath", ""),
+            audioRecordedAtMs = pObj.optLong("audioRecordedAtMs", 0L),
+            audioDurationMs = pObj.optLong("audioDurationMs", 0L)
+        )
     }
 
     private fun deserializeDeckObj(obj: JSONObject, hydrateOnlyIndex: Int? = null): NoteDeck? {
@@ -1326,6 +1410,7 @@ object NotesStorage {
         put("colorArgb", s.colorArgb)
         put("thickness", s.thickness.toDouble())
         if (s.isEraser) put("isEraser", true)
+        if (s.isTape || s.shape == "tape") put("isTape", true)
         if (s.authorUid.isNotEmpty()) put("authorUid", s.authorUid)
         if (s.epoch != 0) put("epoch", s.epoch)
         if (s.createdAtMs != 0L) put("createdAtMs", s.createdAtMs)
@@ -1367,6 +1452,7 @@ object NotesStorage {
             thickness = obj.optDouble("thickness", 4.0).toFloat().coerceAtLeast(0.5f),
             points = pts,
             isEraser = obj.optBoolean("isEraser", false),
+            isTape = obj.optBoolean("isTape", false) || obj.optString("shape", "") == "tape",
             authorUid = obj.optString("authorUid", ""),
             epoch = obj.optInt("epoch", 0),
             createdAtMs = obj.optLong("createdAtMs", 0L),

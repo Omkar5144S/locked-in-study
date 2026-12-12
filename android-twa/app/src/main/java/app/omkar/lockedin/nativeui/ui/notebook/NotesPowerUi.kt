@@ -1,0 +1,755 @@
+package app.omkar.lockedin.nativeui.ui.notebook
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.net.Uri
+import android.os.Build
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
+import app.omkar.lockedin.nativeui.ui.rooms.NotePage
+import app.omkar.lockedin.nativeui.ui.rooms.NotesPowerStore
+import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import java.io.File
+import kotlin.math.roundToInt
+
+/* ---------- shared tiny page renderer (used by search, presentation, split view) ---------- */
+
+private fun hydratedPage(deck: NoteDeck?, index: Int): NotePage? {
+    val page = deck?.pages?.getOrNull(index) ?: return null
+    return NotesStorage.hydratePage(page)
+}
+
+@Composable
+private fun NotesPageThumb(
+    deck: NoteDeck?,
+    pageIndex: Int,
+    modifier: Modifier = Modifier,
+    highlight: Boolean = false
+) {
+    val palette = LocalLockedInPalette.current
+    val page = remember(deck, pageIndex) { hydratedPage(deck, pageIndex) }
+    androidx.compose.foundation.Canvas(
+        modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (highlight) Color(0x33FACC15) else palette.surface)
+            .border(1.dp, if (highlight) Color(0xFFFACC15) else palette.border, RoundedCornerShape(6.dp))
+    ) {
+        val w = size.width
+        val h = size.height
+        page?.strokes?.forEach { stroke ->
+            if (stroke.isEraser || stroke.isTape) return@forEach
+            val ink = Color(stroke.colorArgb)
+            val pts = stroke.points
+            if (pts.size == 1) {
+                drawCircle(ink, radius = 1.6f, center = androidx.compose.ui.geometry.Offset(pts[0].x * w, pts[0].y * h))
+            } else {
+                pts.zipWithNext().forEach { (a, b) ->
+                    drawLine(
+                        color = ink,
+                        start = androidx.compose.ui.geometry.Offset(a.x * w, a.y * h),
+                        end = androidx.compose.ui.geometry.Offset(b.x * w, b.y * h),
+                        strokeWidth = 1.4f
+                    )
+                }
+            }
+        }
+    }
+}
+
+/* ---------- R3 Step 2: handwriting search ---------- */
+
+@Composable
+fun NotesSearchPanel(
+    decks: List<NoteDeck>,
+    onOpenHit: (deckId: String, pageIndex: Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    var query by remember { mutableStateOf("") }
+    val hits = remember(query, decks) {
+        if (query.isBlank()) emptyList() else NotesPowerStore.searchNotebooks(context, query)
+    }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(palette.surface)
+                .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+                .padding(12.dp),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.textPrimary),
+            decorationBox = { inner ->
+                if (query.isBlank()) Text("Search handwriting across notebooks…", color = palette.textSecondary)
+                inner()
+            }
+        )
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(hits, key = { "${it.deckId}:${it.pageId}" }) { hit ->
+                val deck = decks.firstOrNull { it.id == hit.deckId }
+                val annotated = buildAnnotatedString {
+                    append(hit.snippet)
+                    NotesPowerStore.findMatch(hit.snippet, query)?.let { (start, end) ->
+                        if (start in 0..end && end <= hit.snippet.length) {
+                            withStyle(SpanStyle(background = Color(0xFFFFC857), color = Color(0xFF0B0C10))) {
+                                append(hit.snippet.substring(start, end))
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.surface)
+                        .clickable { onOpenHit(hit.deckId, hit.pageIndex) }
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NotesPageThumb(deck, hit.pageIndex, Modifier.size(52.dp, 68.dp), highlight = true)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${hit.deckTitle} · ${hit.folderName}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "Page ${hit.pageIndex + 1}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
+                        Text(annotated, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary, maxLines = 3)
+                    }
+                }
+            }
+            if (query.isNotBlank() && hits.isEmpty()) {
+                item { Text("No handwritten matches yet — write a word and it will be indexed on save.", color = palette.textSecondary) }
+            }
+        }
+    }
+}
+
+/* ---------- R3 Step 3: per-page audio ---------- */
+
+@SuppressLint("MissingPermission")
+@Composable
+fun PageAudioStrip(
+    pageId: String,
+    audioPath: String,
+    audioDurationMs: Long,
+    onAttach: (path: String, durationMs: Long) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var recording by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var recordedMs by remember { mutableLongStateOf(audioDurationMs) }
+    var outFile by remember { mutableStateOf<File?>(null) }
+    var currentPath by remember { mutableStateOf(audioPath) }
+
+    LaunchedEffect(audioPath) {
+        if (audioPath != currentPath) {
+            currentPath = audioPath
+            recordedMs = audioDurationMs
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) return@rememberLauncherForActivityResult
+        val now = System.currentTimeMillis()
+        val file = File(NotesStorage.mediaDir(context), NotesPowerStore.pageAudioFileName(pageId, now))
+        try {
+            val rec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION") MediaRecorder()
+            }
+            rec.setAudioSource(MediaRecorder.AudioSource.MIC)
+            rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            rec.setAudioSamplingRate(22050)
+            rec.setAudioEncodingBitRate(64000)
+            rec.setOutputFile(file.absolutePath)
+            rec.prepare()
+            rec.start()
+            recorder = rec
+            outFile = file
+            recording = true
+        } catch (_: Throwable) {
+            recorder = null
+            recording = false
+            if (file.exists()) file.delete()
+        }
+    }
+
+    fun stopRecording() {
+        val rec = recorder ?: return
+        try {
+            rec.stop()
+        } catch (_: Throwable) {
+        }
+        try { rec.release() } catch (_: Throwable) {}
+        recorder = null
+        recording = false
+        val file = outFile
+        outFile = null
+        if (file != null && file.exists() && file.length() > 0L) {
+            val duration = try {
+                val mp = MediaPlayer()
+                mp.setDataSource(file.absolutePath)
+                mp.prepare()
+                val d = mp.duration.toLong()
+                mp.release()
+                d
+            } catch (_: Throwable) { 0L }
+            recordedMs = duration
+            currentPath = file.absolutePath
+            onAttach(file.absolutePath, duration)
+        } else {
+            file?.delete()
+        }
+    }
+
+    fun togglePlayback() {
+        if (playing) {
+            try { player?.pause() } catch (_: Throwable) {}
+            playing = false
+            return
+        }
+        val path = currentPath
+        if (path.isBlank() || !File(path).exists()) return
+        try {
+            val mp = MediaPlayer()
+            mp.setDataSource(path)
+            mp.setOnCompletionListener {
+                try { it.release() } catch (_: Throwable) {}
+                player = null
+                playing = false
+                progress = 0f
+            }
+            mp.prepare()
+            mp.start()
+            player = mp
+            playing = true
+            recordedMs = mp.duration.toLong().coerceAtLeast(1L)
+        } catch (_: Throwable) {
+            player = null
+            playing = false
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            try { recorder?.stop() } catch (_: Throwable) {}
+            try { recorder?.release() } catch (_: Throwable) {}
+            try { player?.release() } catch (_: Throwable) {}
+        }
+    }
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+            .padding(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Page audio", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
+            Spacer(Modifier.weight(1f))
+            if (recording) {
+                IconButton(onClick = { stopRecording() }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Rounded.Stop, "Stop recording", tint = Color(0xFFFF6B6B))
+                }
+            } else {
+                IconButton(
+                    onClick = {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(Icons.Rounded.Mic, "Record page audio", tint = palette.textPrimary)
+                }
+            }
+            if (currentPath.isNotBlank()) {
+                IconButton(onClick = { togglePlayback() }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        if (playing) "Pause" else "Play",
+                        tint = palette.textPrimary
+                    )
+                }
+                IconButton(onClick = { onClear(); currentPath = "" }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Rounded.DeleteOutline, "Delete audio", tint = palette.textSecondary)
+                }
+            }
+        }
+        if (currentPath.isNotBlank()) {
+            Slider(
+                value = progress,
+                onValueChange = {
+                    progress = it
+                    try { player?.seekTo((it * recordedMs).roundToInt()) } catch (_: Throwable) {}
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "${NotesPowerStore.formatAudioDuration((progress * recordedMs).toLong())} / ${NotesPowerStore.formatAudioDuration(recordedMs)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textSecondary
+            )
+        } else if (recording) {
+            Text("Recording… tap stop when done", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+        }
+    }
+}
+
+/* ---------- R3 Step 6: version history ---------- */
+
+@Composable
+private fun VersionPreview(deckId: String, versionId: String) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    val preview = remember(deckId, versionId) {
+        val raw = NotesPowerStore.readVersion(context, deckId, versionId)
+        val deck = raw?.let(NotesPowerStore::restoreVersion)
+        val text = deck?.pages?.firstNotNullOfOrNull { it.recognizedText.takeIf(String::isNotBlank) }
+        Triple(deck?.title.orEmpty(), deck?.pages?.size ?: 0, text.orEmpty())
+    }
+    Column {
+        Text(preview.first.ifBlank { "Untitled notebook" }, color = palette.textPrimary, style = MaterialTheme.typography.bodySmall)
+        Text("${preview.second} page(s)", color = palette.textSecondary, style = MaterialTheme.typography.labelSmall)
+        if (preview.third.isNotBlank()) {
+            Text(
+                preview.third.take(80),
+                color = palette.textSecondary,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun NotesVersionHistoryPanel(
+    viewModel: NotebookViewModel,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    var versions by remember { mutableStateOf(viewModel.listNoteVersions()) }
+    val deckId = remember { viewModel.state.value.activeDeck?.id.orEmpty() }
+    Column(modifier.fillMaxWidth().padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Version history", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Close", tint = palette.textPrimary) }
+        }
+        Text("Last 20 saves are kept offline", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(versions, key = { it.id }) { version ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.surface)
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(NotesPowerStore.versionLabel(version.createdAtMs), color = palette.textPrimary)
+                        Text("${version.byteSize / 1024} KB snapshot", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        VersionPreview(deckId, version.id)
+                    }
+                    TextButton(onClick = {
+                        if (viewModel.restoreNoteVersion(version.id)) {
+                            versions = viewModel.listNoteVersions()
+                            onDismiss()
+                        }
+                    }) { Text("Restore") }
+                }
+            }
+        }
+    }
+}
+
+/* ---------- R3 Step 5: presentation mode ---------- */
+
+@Composable
+fun NotesPresentationDialog(
+    deck: NoteDeck,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val pulses = remember { mutableStateListOf<Triple<Float, Float, Long>>() }
+    val pagerState = rememberPagerState(initialPage = deck.safePageIndex, pageCount = { deck.pages.size })
+
+    DisposableEffect(Unit) {
+        val window = (context as? android.app.Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val previousBrightness = window?.attributes?.screenBrightness
+        if (window != null && controller != null) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            window.attributes = window.attributes.apply {
+                screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+            }
+        }
+        onDispose {
+            if (window != null && controller != null) {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+                if (previousBrightness != null) {
+                    window.attributes = window.attributes.apply { screenBrightness = previousBrightness }
+                }
+            }
+        }
+    }
+    BackHandler(enabled = true) { onExit() }
+
+    Dialog(
+        onDismissRequest = onExit,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true)
+    ) {
+        Box(
+            modifier
+                .fillMaxSize()
+                .background(Color(0xFF07080D))
+                .pointerInput(Unit) {
+                    detectDragGestures { change, _ ->
+                        val x = change.position.x / size.width.toFloat().coerceAtLeast(1f)
+                        val y = change.position.y / size.height.toFloat().coerceAtLeast(1f)
+                        pulses.add(Triple(x, y, System.currentTimeMillis()))
+                    }
+                }
+        ) {
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { pageIndex ->
+                PresentationPage(deck, pageIndex)
+            }
+            pulses.forEach { (x, y, born) ->
+                LaunchedEffect(born) {
+                    kotlinx.coroutines.delay(650L)
+                    pulses.removeAll { it.third == born }
+                }
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color(0xFFFF2A85),
+                        radius = 14f,
+                        center = androidx.compose.ui.geometry.Offset(x * size.width, y * size.height)
+                    )
+                    drawCircle(
+                        color = Color(0xFFFF2A85),
+                        radius = 30f,
+                        center = androidx.compose.ui.geometry.Offset(x * size.width, y * size.height),
+                        style = Stroke(width = 2f)
+                    )
+                }
+            }
+            IconButton(
+                onClick = onExit,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0x99000000))
+            ) {
+                Icon(Icons.Rounded.Close, "Exit presentation", tint = Color.White)
+            }
+            Text(
+                "Swipe pages · drag for laser · back to exit",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xAAFFFFFF),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PresentationPage(deck: NoteDeck, pageIndex: Int) {
+    val page = remember(deck, pageIndex) { hydratedPage(deck, pageIndex) }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val scale = minOf(w / 1000f, h / 1414f).coerceAtMost(1.6f)
+        val ox = (w - 1000f * scale) / 2f
+        val oy = (h - 1414f * scale) / 2f
+        drawRect(Color(0xFFF7F4EC), androidx.compose.ui.geometry.Offset(ox, oy), androidx.compose.ui.geometry.Size(1000f * scale, 1414f * scale))
+        page?.strokes?.forEach { stroke ->
+            if (stroke.isEraser) return@forEach
+            val ink = Color(stroke.colorArgb)
+            val pts = stroke.points
+            if (stroke.isTape || stroke.shape == "tape") {
+                if (pts.size >= 2) {
+                    val a = pts.first()
+                    val b = pts.last()
+                    drawRect(
+                        ink,
+                        androidx.compose.ui.geometry.Offset(ox + minOf(a.x, b.x) * 1000f * scale, oy + minOf(a.y, b.y) * 1414f * scale),
+                        androidx.compose.ui.geometry.Size(
+                            kotlin.math.abs(b.x - a.x) * 1000f * scale,
+                            kotlin.math.abs(b.y - a.y) * 1414f * scale
+                        )
+                    )
+                }
+                return@forEach
+            }
+            if (pts.size == 1) {
+                drawCircle(ink, radius = 2f, center = androidx.compose.ui.geometry.Offset(ox + pts[0].x * 1000f * scale, oy + pts[0].y * 1414f * scale))
+            } else {
+                pts.zipWithNext().forEach { (a, b) ->
+                    drawLine(
+                        ink,
+                        androidx.compose.ui.geometry.Offset(ox + a.x * 1000f * scale, oy + a.y * 1414f * scale),
+                        androidx.compose.ui.geometry.Offset(ox + b.x * 1000f * scale, oy + b.y * 1414f * scale),
+                        strokeWidth = (stroke.thickness * scale).coerceAtLeast(1.5f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/* ---------- R3 Step 8: split view (notes + PDF on wide screens) ---------- */
+
+@Composable
+fun NotesSplitViewPanel(
+    deck: NoteDeck,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    var pdfPaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var pdfPage by remember { mutableStateOf(0) }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        loading = true
+        pdfPaths = emptyList()
+        // Offline-first: render locally through Android PdfRenderer into mediaDir.
+        val rendered = mutableListOf<String>()
+        for (i in 0 until 40) {
+            val path = NotesStorage.importPdfPageAsMedia(context, uri, i, maxDimensionPx = 1400) ?: break
+            rendered.add(path)
+        }
+        pdfPaths = rendered
+        loading = false
+        pdfPage = 0
+    }
+
+    Column(modifier.fillMaxSize().background(palette.bg).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Split view — notes + PDF", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+            Spacer(Modifier.weight(1f))
+            Button(onClick = { pdfLauncher.launch("application/pdf") }) { Text("Open PDF") }
+            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Close split view", tint = palette.textPrimary) }
+        }
+        Row(
+            modifier = Modifier.fillMaxSize().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Text("Notebook — ${deck.title}", color = palette.textSecondary, style = MaterialTheme.typography.labelMedium)
+                val noteBitmap = remember(deck.id, deck.safePageIndex) {
+                    NotesStorage.renderNotePageToBitmap(context, deck, deck.safePageIndex)
+                }
+                if (noteBitmap != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = noteBitmap,
+                        contentDescription = "Notebook page ${deck.safePageIndex + 1}",
+                        modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(6.dp)),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    NotesPageThumb(deck, deck.safePageIndex, Modifier.fillMaxWidth().height(320.dp))
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Text("PDF", color = palette.textSecondary, style = MaterialTheme.typography.labelMedium)
+                when {
+                    loading -> CircularProgressIndicator(Modifier.padding(16.dp))
+                    pdfPaths.isEmpty() -> Text("Pick a PDF to place beside your notes.", color = palette.textSecondary)
+                    else -> {
+                        val path = pdfPaths[pdfPage.coerceIn(0, pdfPaths.lastIndex)]
+                        val bitmap = remember(path) { NotesStorage.loadDownsampledImageBitmap(context, path, maxDimensionPx = 1200) }
+                        if (bitmap != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = bitmap,
+                                contentDescription = "PDF page ${pdfPage + 1}",
+                                modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(6.dp)),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            pdfPaths.forEachIndexed { idx, _ ->
+                                TextButton(onClick = { pdfPage = idx }) { Text("${idx + 1}") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* ---------- compact power-tool bar injected into the notebook header ---------- */
+
+@Composable
+fun NotesPowerBar(
+    syncStatus: NotesSyncStatus,
+    onMerge: () -> Unit,
+    onPresent: () -> Unit,
+    onVersions: () -> Unit,
+    onAudio: () -> Unit,
+    onSplit: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        NotesSyncChip(syncStatus, onMerge, Modifier.padding(end = 2.dp))
+        TextButton(onClick = onPresent, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
+            Text("Present", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+        }
+        TextButton(onClick = onVersions, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
+            Text("History", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+        }
+        TextButton(onClick = onAudio, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
+            Text("Audio", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+        }
+        if (onSplit != null) {
+            TextButton(onClick = onSplit, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
+                Text("Split", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+            }
+        }
+    }
+}
+
+/* ---------- Step 7: visible sync state chip ---------- */
+
+@Composable
+fun NotesSyncChip(status: NotesSyncStatus, onMerge: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalLockedInPalette.current
+    val tint = when (status.state) {
+        NotesSyncState.SYNCED -> Color(0xFF4ADE80)
+        NotesSyncState.SYNCING -> Color(0xFFFACC15)
+        NotesSyncState.CONFLICT -> Color(0xFFFF9F43)
+        NotesSyncState.OFFLINE -> palette.textSecondary
+    }
+    Row(
+        modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+            .clickable(onClick = onMerge)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (status.state == NotesSyncState.SYNCING) {
+            CircularProgressIndicator(Modifier.size(12.dp), color = tint, strokeWidth = 1.5.dp)
+        }
+        Text(NotesPowerSync.statusLabel(status.state), color = tint, style = MaterialTheme.typography.labelSmall)
+    }
+}

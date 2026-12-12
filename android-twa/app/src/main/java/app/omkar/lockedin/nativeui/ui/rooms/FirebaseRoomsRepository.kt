@@ -763,9 +763,11 @@ class FirebaseRoomsRepository(context: Context) {
                         thickness = thickness.coerceAtLeast(0.5f),
                         points = pts,
                         isEraser = readBool(fields, "isEraser", false),
+                        isTape = readBool(fields, "isTape", false) || readStr(fields, "shape") == "tape",
                         authorUid = readStr(fields, "authorUid"),
                         epoch = epoch,
-                        createdAtMs = createdAt
+                        createdAtMs = createdAt,
+                        shape = readStr(fields, "shape").ifBlank { "freehand" }
                     )
                 }
             }
@@ -832,6 +834,8 @@ class FirebaseRoomsRepository(context: Context) {
                     put("colorArgb", intVal(stroke.colorArgb))
                     put("thickness", JSONObject().put("doubleValue", stroke.thickness.toDouble()))
                     put("isEraser", boolVal(stroke.isEraser))
+                    put("isTape", boolVal(stroke.isTape || stroke.shape == "tape"))
+                    put("shape", str(stroke.shape.ifBlank { "freehand" }))
                     put("pointsEncoded", str(encoded))
                     put("epoch", intVal(epoch.coerceAtLeast(0)))
                     put("deleted", boolVal(false))

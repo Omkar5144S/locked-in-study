@@ -927,6 +927,46 @@ private fun DrawScope.renderStudioStroke(
         )
         return
     }
+    // R3 Step 4 — tape is an opaque band over whatever is underneath.
+    if (shape == "tape" && pts.size >= 2) {
+        val p0 = pts.first()
+        val p1 = pts.last()
+        val left = minOf(p0.x, p1.x) * w
+        val top = minOf(p0.y, p1.y) * h
+        val rw = (kotlin.math.abs(p1.x - p0.x) * w).coerceAtLeast(48f)
+        val rh = (kotlin.math.abs(p1.y - p0.y) * h).coerceAtLeast(28f)
+        val revealed = revealedItemIds[strokeId] == true
+        if (revealed) {
+            drawRoundRect(
+                color = color.copy(alpha = 0.18f),
+                topLeft = Offset(left, top),
+                size = Size(rw, rh),
+                cornerRadius = CornerRadius(6f, 6f)
+            )
+            drawRoundRect(
+                color = color.copy(alpha = 0.9f),
+                topLeft = Offset(left, top),
+                size = Size(rw, rh),
+                cornerRadius = CornerRadius(6f, 6f),
+                style = Stroke(width = 1.5f)
+            )
+        } else {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(left, top),
+                size = Size(rw, rh),
+                cornerRadius = CornerRadius(6f, 6f)
+            )
+            drawRoundRect(
+                color = Color(0xFFFFFFFF).copy(alpha = 0.55f),
+                topLeft = Offset(left, top),
+                size = Size(rw, rh),
+                cornerRadius = CornerRadius(6f, 6f),
+                style = Stroke(width = 1.5f)
+            )
+        }
+        return
+    }
     if (shape == "cloze" && pts.isNotEmpty()) {
         val p0 = pts.first()
         val p1 = if (pts.size >= 2) pts.last() else NormalizedPoint(p0.x + 0.24f, p0.y + 0.08f)
@@ -2321,7 +2361,8 @@ internal fun ProNotebookStudio(
                     WhiteboardTool.ARROW,
                     WhiteboardTool.RECTANGLE,
                     WhiteboardTool.CIRCLE,
-                    WhiteboardTool.CLOZE
+                    WhiteboardTool.CLOZE,
+                    WhiteboardTool.TAPE
                 )
                 val isErasing = resolvedTool == WhiteboardTool.ERASER && attachedVm != null
                 pointerState.activePointerId = pId
@@ -2399,7 +2440,8 @@ internal fun ProNotebookStudio(
                     WhiteboardTool.ARROW,
                     WhiteboardTool.RECTANGLE,
                     WhiteboardTool.CIRCLE,
-                    WhiteboardTool.CLOZE
+                    WhiteboardTool.CLOZE,
+                    WhiteboardTool.TAPE
                 )
                 val pt = mapWithOptionalRulerOrGrid(sx, sy, applyGridForShapes = isShape)
 
@@ -2488,10 +2530,14 @@ internal fun ProNotebookStudio(
 
                 if (isQuickTap) {
                     val tappedRevealable = latestStrokes.lastOrNull { s ->
-                        (s.shape == "cloze" || (latestRecallView && s.shape == "mindmap_branch")) &&
-                            WhiteboardModel.strokeBounds(s)?.let { b ->
-                                tapPt.x in b.left..b.right && tapPt.y in b.top..b.bottom
-                            } == true
+                        if (s.isTape || s.shape == "tape") {
+                            WhiteboardModel.isPointOnTape(tapPt, s)
+                        } else {
+                            (s.shape == "cloze" || (latestRecallView && s.shape == "mindmap_branch")) &&
+                                WhiteboardModel.strokeBounds(s)?.let { b ->
+                                    tapPt.x in b.left..b.right && tapPt.y in b.top..b.bottom
+                                } == true
+                        }
                     }
                     if (tappedRevealable != null) {
                         revealedItemIds[tappedRevealable.id] = !(revealedItemIds[tappedRevealable.id] ?: false)
@@ -3630,6 +3676,7 @@ internal fun ProNotebookStudio(
                                 WhiteboardTool.TRIANGLE -> "triangle"
                                 WhiteboardTool.ELLIPSE -> "ellipse"
                                 WhiteboardTool.CLOZE -> "cloze"
+                                WhiteboardTool.TAPE -> "tape"
                                 else -> "freehand"
                             }
                             drawLiveStrokeZeroAlloc(
@@ -5118,6 +5165,7 @@ internal fun ProNotebookStudio(
         WhiteboardTool.RECTANGLE to "Rect",
         WhiteboardTool.CIRCLE to "Circle",
         WhiteboardTool.CLOZE to "Cloze",
+        WhiteboardTool.TAPE to "Tape",
         WhiteboardTool.LASSO to "Lasso",
         WhiteboardTool.LASER to "Laser",
         WhiteboardTool.ERASER to "Eraser"
@@ -5410,6 +5458,8 @@ internal fun ProNotebookStudio(
                 var librarySelectionMode by remember { mutableStateOf(false) }
                 var librarySelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
                 var showTrashView by remember { mutableStateOf(false) }
+                // R3 Step 2: handwriting search field in the library.
+                var showSearchPanel by remember { mutableStateOf(false) }
                 var showDeleteForeverConfirm by remember { mutableStateOf(false) }
                 val libraryColumns = if (isLandscape) 3 else 2
                 val visibleDecks = remember(uiState.decks, uiState.trashedDecks, uiState.librarySortMode, showTrashView) {
@@ -5482,6 +5532,16 @@ internal fun ProNotebookStudio(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { showSearchPanel = !showSearchPanel },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surface)
+                                    .border(1.dp, palette.border, CircleShape)
+                            ) {
+                                Text("Find", style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                            }
                             if (!showTrashView) {
                                 Box(
                                     modifier = Modifier
@@ -5525,6 +5585,25 @@ internal fun ProNotebookStudio(
                                 Icon(Icons.Rounded.Settings, contentDescription = "Notebook Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
                             }
                         }
+                    }
+
+                    // R3 Step 2 — handwriting search with matching page thumbnails.
+                    AnimatedVisibility(showSearchPanel) {
+                        NotesSearchPanel(
+                            decks = uiState.decks,
+                            onOpenHit = { deckId, pageIndex ->
+                                uiState.decks.firstOrNull { it.id == deckId }?.let { target ->
+                                    onOpenNotebookDeck(target)
+                                    onJumpToPage(pageIndex)
+                                    showSearchPanel = false
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 340.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.surface)
+                        )
                     }
 
                     if (!librarySelectionMode && !showTrashView) {
@@ -5907,6 +5986,51 @@ internal fun ProNotebookStudio(
             }
 
             NotesShelfLevel.CANVAS -> {
+                // R3 Steps 3/5/6/8 — power-feature dialogs, opened from the header bar.
+                var showPresentation by remember { mutableStateOf(false) }
+                var showVersionHistory by remember { mutableStateOf(false) }
+                var showAudioPanel by remember { mutableStateOf(false) }
+                var showSplitView by remember { mutableStateOf(false) }
+                val powerDeck = uiState.activeDeck
+                if (showPresentation && powerDeck != null) {
+                    NotesPresentationDialog(powerDeck, onExit = { showPresentation = false })
+                }
+                if (showVersionHistory && attachedVm != null) {
+                    Dialog(
+                        onDismissRequest = { showVersionHistory = false },
+                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                    ) {
+                        Box(Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(16.dp)).background(palette.surface).padding(4.dp)) {
+                            NotesVersionHistoryPanel(attachedVm, onDismiss = { showVersionHistory = false })
+                        }
+                    }
+                }
+                if (showAudioPanel && powerDeck != null) {
+                    Dialog(
+                        onDismissRequest = { showAudioPanel = false },
+                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                    ) {
+                        Box(Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(16.dp)).background(palette.surface).padding(12.dp)) {
+                            PageAudioStrip(
+                                pageId = powerDeck.activePage.pageId,
+                                audioPath = powerDeck.activePage.audioPath,
+                                audioDurationMs = powerDeck.activePage.audioDurationMs,
+                                onAttach = { path, duration -> attachedVm?.attachAudioToActivePage(path, duration) },
+                                onClear = { attachedVm?.clearActivePageAudio() }
+                            )
+                        }
+                    }
+                }
+                if (showSplitView && powerDeck != null && isLandscape) {
+                    Dialog(
+                        onDismissRequest = { showSplitView = false },
+                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                    ) {
+                        Box(Modifier.fillMaxSize(0.94f).clip(RoundedCornerShape(16.dp)).background(palette.bg)) {
+                            NotesSplitViewPanel(powerDeck, onDismiss = { showSplitView = false })
+                        }
+                    }
+                }
                 if (isImmersiveFullscreen) {
                     Column(modifier = Modifier.fillMaxSize().background(paperBgColor)) {
                         canvasComposable(Modifier.fillMaxWidth().weight(1f))
@@ -6021,6 +6145,27 @@ internal fun ProNotebookStudio(
                                         onDismissRequest = { landscapeToolsMenuExpanded = false },
                                         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
                                     ) {
+                                        // R3 power features (landscape — kept in the overflow menu).
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Present (${NotesPowerSync.statusLabel(uiState.syncStatus.state)} sync)") },
+                                            onClick = { landscapeToolsMenuExpanded = false; showPresentation = true }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Version History") },
+                                            onClick = { landscapeToolsMenuExpanded = false; showVersionHistory = true }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Page Audio") },
+                                            onClick = { landscapeToolsMenuExpanded = false; showAudioPanel = true }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Split View (PDF)") },
+                                            onClick = { landscapeToolsMenuExpanded = false; showSplitView = true }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Merge from Cloud") },
+                                            onClick = { landscapeToolsMenuExpanded = false; attachedVm?.mergeNotebookFromCloud() }
+                                        )
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text("Notebook Settings ⚙") },
                                             onClick = { landscapeToolsMenuExpanded = false; setNotebookSettingsVisible(true) }
@@ -6176,6 +6321,7 @@ internal fun ProNotebookStudio(
             WhiteboardTool.RECTANGLE,
             WhiteboardTool.CIRCLE,
             WhiteboardTool.CLOZE,
+            WhiteboardTool.TAPE,
             WhiteboardTool.LASER
         )
 
@@ -6275,6 +6421,17 @@ internal fun ProNotebookStudio(
                         }
                     }
                 }
+
+                // R3 power features — present / history / audio / split + sync state.
+                NotesPowerBar(
+                    syncStatus = uiState.syncStatus,
+                    onMerge = { attachedVm?.mergeNotebookFromCloud() },
+                    onPresent = { showPresentation = true },
+                    onVersions = { showVersionHistory = true },
+                    onAudio = { showAudioPanel = true },
+                    onSplit = if (isLandscape) ({ showSplitView = true }) else null,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
 
                 // Center: Pinned Undo & Redo
                 Row(
@@ -6613,6 +6770,7 @@ internal fun ProNotebookStudio(
                             WhiteboardTool.RECTANGLE to "Rectangle",
                             WhiteboardTool.CIRCLE to "Circle",
                             WhiteboardTool.CLOZE to "Formula Cloze",
+                            WhiteboardTool.TAPE to "Tape (tap to reveal)",
                             WhiteboardTool.LASER to "Laser Pointer"
                         ).forEach { (shapeTool, shapeLabel) ->
                             androidx.compose.material3.DropdownMenuItem(

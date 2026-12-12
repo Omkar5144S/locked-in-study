@@ -21,6 +21,8 @@ import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 import app.omkar.lockedin.nativeui.ui.rooms.NotePage
 import app.omkar.lockedin.nativeui.ui.rooms.NotebookCanvasFormat
 import app.omkar.lockedin.nativeui.ui.rooms.NotebookUserPreferences
+import app.omkar.lockedin.nativeui.ui.rooms.NotesPowerStore
+import app.omkar.lockedin.nativeui.ui.rooms.NoteVersion
 import app.omkar.lockedin.nativeui.ui.rooms.NotesShelfLevel
 import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
 import app.omkar.lockedin.nativeui.ui.rooms.PenStyle
@@ -61,7 +63,9 @@ data class NotebookUiState(
     val ocrExtractedText: String? = null,
     /** R2 Step 2: soft-deleted decks for the current folder + library sort mode. */
     val trashedDecks: List<NoteDeck> = emptyList(),
-    val librarySortMode: LibrarySortMode = LibrarySortMode.RECENT
+    val librarySortMode: LibrarySortMode = LibrarySortMode.RECENT,
+    /** R3 Step 7: visible Drive sync state in the notebook header. */
+    val syncStatus: NotesSyncStatus = NotesSyncStatus()
 )
 
 /**
@@ -104,6 +108,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     private var eraseGestureChanged: Boolean = false
     private var deckWriteJob: Job? = null
     private var personalWriteJob: Job? = null
+    /** R3 Step 7: debounced Drive sync, cancelled when a newer save supersedes it. */
+    private var syncJob: Job? = null
 
     private val _whiteboardState = MutableStateFlow(
         DualWhiteboardState(
@@ -330,6 +336,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             WhiteboardTool.TEXT -> "text"
             WhiteboardTool.PHOTO -> "photo"
             WhiteboardTool.CLOZE -> "cloze"
+            WhiteboardTool.TAPE -> "tape"
             else -> "freehand"
         }
         val effectiveWidths = if (shape == "freehand" && !isEraser && !isHighlighter && wb.penStyle != PenStyle.BALLPOINT) {
@@ -1226,8 +1233,14 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val deck = _state.value.activeDeck ?: return null
         val wb = _whiteboardState.value
         val idx = deck.safePageIndex
+        val now = System.currentTimeMillis()
         val nextPages = deck.pages.mapIndexed { i, page ->
-            if (i == idx) page.copy(strokes = wb.personalStrokes, redoStack = wb.personalRedoStack) else page
+            // R3 Step 7: per-page stamp drives last-write-wins cloud merge.
+            if (i == idx) page.copy(
+                strokes = wb.personalStrokes,
+                redoStack = wb.personalRedoStack,
+                updatedAtMs = now
+            ) else page
         }
         val updatedDeck = deck.copy(pages = nextPages, updatedAtMs = System.currentTimeMillis())
         _state.update { it.copy(activeDeck = updatedDeck) }
@@ -1283,8 +1296,132 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         deckWriteJob?.cancel()
         deckWriteJob = viewModelScope.launch(Dispatchers.IO) {
             delay(450L)
-            NotesStorage.saveDeck(getApplication(), _state.value.activeDeck ?: fallback)
+            val ctx = getApplication<Application>()
+            val deck = _state.value.activeDeck ?: fallback
+            NotesStorage.saveDeck(ctx, deck)
+
+            // R3 Step 2 — index the handwriting on the saved page. Recognition
+            // is asynchronous and model-download aware; results write back to
+            // the page (never to ink) and refresh the search index.
+            val pageIdx = deck.safePageIndex
+            val page = deck.pages.getOrNull(pageIdx)
+            if (page != null && page.strokes.isNotEmpty()) {
+                DigitalInkAndShapeHelper.recognizeInkWithMetadata(
+                    strokes = page.strokes,
+                    canvasWidthPx = 1000f,
+                    canvasHeightPx = 1000f,
+                    onStatus = { },
+                    onRecognized = { text, _, _ ->
+                        if (text.isBlank()) return@recognizeInkWithMetadata
+                        viewModelScope.launch(Dispatchers.IO) {
+                            val current = _state.value.activeDeck ?: return@launch
+                            if (current.id != deck.id || current.safePageIndex != pageIdx) return@launch
+                            if (current.pages.getOrNull(pageIdx)?.recognizedText == text) return@launch
+                            val pages = current.pages.mapIndexed { i, p ->
+                                if (i == pageIdx) p.copy(recognizedText = text) else p
+                            }
+                            val updated = current.copy(pages = pages)
+                            _state.update { it.copy(activeDeck = updated) }
+                            NotesStorage.saveDeck(ctx, updated)
+                        }
+                    }
+                )
+            }
+
+            // R3 Step 7 — debounced, offline-first Drive appDataFolder sync.
+            scheduleCloudSync(deck)
         }
+    }
+
+    private fun scheduleCloudSync(deck: NoteDeck) {
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(1600L)
+            val ctx = getApplication<Application>()
+            if (!NotesPowerSync.isSyncAvailable(ctx)) {
+                _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.OFFLINE, message = "Offline / guest")) }
+                return@launch
+            }
+            _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.SYNCING, message = "Syncing…")) }
+            val result = runCatching { NotesPowerSync.uploadDeck(ctx, _state.value.activeDeck ?: deck) }
+            val status = result.getOrNull()?.getOrNull()
+                ?: NotesSyncStatus(NotesSyncState.OFFLINE, message = result.exceptionOrNull()?.message ?: "Sync unavailable")
+            _state.update { it.copy(syncStatus = status) }
+        }
+    }
+
+    /** R3 Step 7: manual "merge from cloud" entry point (last-write-wins per page). */
+    fun mergeNotebookFromCloud() {
+        val deck = _state.value.activeDeck ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val ctx = getApplication<Application>()
+            if (!NotesPowerSync.isSyncAvailable(ctx)) return@launch
+            _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.SYNCING, message = "Merging…")) }
+            val result = runCatching { NotesPowerSync.mergeFromCloud(ctx, deck) }
+            val merged = result.getOrNull()?.getOrNull()
+            if (merged != null) {
+                _state.update {
+                    it.copy(
+                        activeDeck = merged.pages.let { pages -> (it.activeDeck ?: deck).copy(pages = pages) },
+                        syncStatus = NotesSyncStatus(
+                            if (merged.conflicts > 0) NotesSyncState.CONFLICT else NotesSyncState.SYNCED,
+                            System.currentTimeMillis(),
+                            NotesPowerSync.conflictSummary(merged)
+                        )
+                    )
+                }
+                NotesStorage.saveDeck(ctx, _state.value.activeDeck!!)
+            } else {
+                _state.update {
+                    it.copy(syncStatus = NotesSyncStatus(NotesSyncState.OFFLINE, message = result.exceptionOrNull()?.message ?: "Merge failed"))
+                }
+            }
+        }
+    }
+
+    /** R3 Step 3: attach a recorded page audio file (stored in notes mediaDir). */
+    fun attachAudioToActivePage(path: String, durationMs: Long) {
+        val deck = _state.value.activeDeck ?: return
+        val idx = deck.safePageIndex
+        val now = System.currentTimeMillis()
+        val pages = deck.pages.mapIndexed { i, p ->
+            if (i == idx) p.copy(
+                audioPath = path,
+                audioRecordedAtMs = now,
+                audioDurationMs = durationMs,
+                updatedAtMs = now
+            ) else p
+        }
+        val updated = deck.copy(pages = pages)
+        _state.update { it.copy(activeDeck = updated) }
+        NotesStorage.saveDeck(getApplication(), updated)
+    }
+
+    fun clearActivePageAudio() {
+        val deck = _state.value.activeDeck ?: return
+        val idx = deck.safePageIndex
+        val pages = deck.pages.mapIndexed { i, p ->
+            if (i == idx) p.copy(audioPath = "", audioRecordedAtMs = 0L, audioDurationMs = 0L) else p
+        }
+        val updated = deck.copy(pages = pages)
+        _state.update { it.copy(activeDeck = updated) }
+        NotesStorage.saveDeck(getApplication(), updated)
+    }
+
+    /** R3 Step 6: version snapshots are written on every save; newest first. */
+    fun listNoteVersions(): List<NoteVersion> {
+        val deck = _state.value.activeDeck ?: return emptyList()
+        return runCatching { NotesPowerStore.listVersions(getApplication(), deck.id) }.getOrDefault(emptyList())
+    }
+
+    fun restoreNoteVersion(versionId: String): Boolean {
+        val deck = _state.value.activeDeck ?: return false
+        val ctx = getApplication<Application>()
+        val raw = NotesPowerStore.readVersion(ctx, deck.id, versionId) ?: return false
+        val restored = NotesPowerStore.restoreVersion(raw) ?: return false
+        _state.update { it.copy(activeDeck = restored) }
+        NotesStorage.saveDeck(ctx, restored)
+        return true
     }
 
     fun snapLastStrokeGeometry() {
