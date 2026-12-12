@@ -16,6 +16,16 @@ R5 shipped its data layer in `v1.7.3`/`v1.7.4` but most of the render and UI sid
 - **Version alignment**: web and Android release identity `1.7.5` / `versionCode 224` (the plan's `1.7.3`/219 were already taken by shipped releases).
 - **Tests**: new `CompanionR5LogicTest` covers motion gating, adaptive size, squash curves, idle machine scheduling and peer-pet encoding (101 Android unit tests green).
 
+## v1.7.5.1 — Delivery wiring: Cloudflare Pages + R2 + TURN (2026-12-12)
+
+Infrastructure only. No app features.
+
+- **Cloudflare Pages**: `.github/workflows/deploy.yml` now deploys the landing page to `locked-in-study.pages.dev` on every push to `main`, keeping the GitHub Pages job as a 30-day fallback.
+- **R2 APK upload**: `.github/workflows/android-release.yml` uploads the signed APK and `latest.json` to the `lockedin-releases` R2 bucket on every release tag.
+- **StreamingApkUpdater**: reads `latest.json` from R2 first; GitHub Releases remains the fallback if the R2 fetch fails.
+- **TURN**: `BuildConfig.TURN_URLS`/`TURN_USERNAME`/`TURN_PASSWORD` (CI secrets or `local.properties`) are wired into WebRTC `iceServers` so peers behind symmetric NAT can relay through TURN.
+- **Version alignment**: web and Android release identity `1.7.5.1` / `versionCode 225`.
+
 ## v1.7.4 — Companion tap/idle fixes & Google Sign-In error surfacing (2026-12-11)
 
 - **Pet tap gesture**: single-tap on `ArlunaCanvasPet` now triggers `triggerAffection()` (bounce scale, floating heart particles, haptic feedback, and procedural chirp) instead of collapsing into the name pill; double-tap opens the pet customization/store sheet (`onDoubleTap`)
