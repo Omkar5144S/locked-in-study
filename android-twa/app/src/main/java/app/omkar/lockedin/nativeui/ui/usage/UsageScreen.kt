@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.usage
+import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
+import app.omkar.lockedin.nativeui.ui.theme.LockedInSkeletonList
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -154,7 +156,7 @@ fun UsageScreen(
             .fillMaxSize()
             .then(if (isLandscapeDeck) Modifier.statusBarsPadding() else Modifier),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 148.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
     ) {
         item(contentType = "usage_header") {
             Row(
@@ -250,7 +252,7 @@ fun UsageScreen(
         }
 
         item {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 listOf(null to "All Apps", AppProductivityCategory.PRODUCTIVE to "Productive", AppProductivityCategory.DISTRACTING to "Distracting", AppProductivityCategory.NEUTRAL to "Others").forEach { (category, label) ->
                     FilterChipPill(label, uiState.categoryFilter == category) { onSetCategoryFilter(category) }
                 }
@@ -260,8 +262,8 @@ fun UsageScreen(
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusLg))
                 .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-                .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusLg)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusLg)).padding(Dimens.space4),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 Text("Study rhythm", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
                 Text("Today  ${uiState.focusTodayMinutes / 60}h ${uiState.focusTodayMinutes % 60}m     •     7 days  ${uiState.focusWeekMinutes / 60}h ${uiState.focusWeekMinutes % 60}m", color = AmberStreak)
                 Text("All-time study  ${uiState.allTimeFocusMinutes / 60}h ${uiState.allTimeFocusMinutes % 60}m", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -319,16 +321,7 @@ fun UsageScreen(
         }
 
         if (uiState.isLoading && uiState.apps.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = IndigoPrimary)
-                }
-            }
+            item { LockedInSkeletonList(count = 6, modifier = Modifier.fillMaxWidth()) }
         } else {
             if (!uiState.showAllApps) item(contentType = "show_all_button") {
                 OutlinedButton(onClick = onToggleShowAllApps, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.radiusSm)) {
@@ -337,21 +330,12 @@ fun UsageScreen(
             }
             if (filteredApps.isEmpty()) {
                 item(contentType = "empty_usage_state") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(Dimens.radiusMd))
-                            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No matching apps found.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
-                    }
+                    LockedInEmptyState(
+                        icon = Icons.Rounded.QueryStats,
+                        message = "No app usage matches this filter yet.",
+                        actionLabel = "Clear filter",
+                        onAction = { onSetCategoryFilter(null) }
+                    )
                 }
             } else {
                 items(
@@ -453,7 +437,7 @@ private fun PermissionCard(
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(IndigoDim.copy(alpha = 0.28f))
             .border(1.dp, IndigoPrimary.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
-            .padding(16.dp)
+            .padding(Dimens.space4)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -506,7 +490,7 @@ private fun ScreenTimeSummaryCard(
             .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-            .padding(16.dp)
+            .padding(Dimens.space4)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -528,7 +512,7 @@ private fun ScreenTimeSummaryCard(
                     fontWeight = FontWeight.Bold
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space3)) {
                 BreakdownStat(label = "Productive", minutes = productiveMinutes, color = EmeraldFocus)
                 BreakdownStat(label = "Distracting", minutes = distractingMinutes, color = CrimsonAlert)
             }
@@ -691,7 +675,7 @@ private fun AppUsageRowCard(
                 if (item.isBlocked) CrimsonAlert.copy(alpha = 0.55f) else SlateBorder,
                 RoundedCornerShape(Dimens.radiusMd)
             )
-            .padding(12.dp)
+            .padding(Dimens.space3)
             .clickable(onClick = onOpenCategoryPicker)
     ) {
         Row(
@@ -749,7 +733,7 @@ private fun AppUsageRowCard(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Text(
                         text = formatDuration(item.usageMinutes),
@@ -872,7 +856,7 @@ private fun DailyLimitDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 Text(
                     text = "Set a daily usage target for ${app.appName}. Apps exceeding their limit are highlighted.",
                     style = MaterialTheme.typography.bodySmall,
@@ -904,7 +888,7 @@ private fun DailyLimitDialog(
                     }
                 }
                 var customMinutes by remember { mutableStateOf("") }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     OutlinedTextField(value = customMinutes, onValueChange = { customMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Custom minutes") }, singleLine = true, modifier = Modifier.weight(1f))
                     Button(onClick = { customMinutes.toIntOrNull()?.takeIf(UsageProductivityLogic::isValidCustomLimit)?.let(onSelectLimit) }, enabled = UsageProductivityLogic.isValidCustomLimit(customMinutes.toIntOrNull())) { Text("Set") }
                 }
@@ -938,7 +922,7 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
             .background(SlateSurface)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

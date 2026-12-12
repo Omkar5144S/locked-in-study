@@ -409,7 +409,7 @@ internal fun ActiveRoomContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
                         Text(
                             text = room.name,
                             style = MaterialTheme.typography.titleLarge,
@@ -421,7 +421,7 @@ internal fun ActiveRoomContent(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(top = 4.dp)
+                            modifier = Modifier.padding(top = Dimens.space1)
                         ) {
                             Icon(
                                 imageVector = if (room.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
@@ -454,7 +454,7 @@ internal fun ActiveRoomContent(
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
@@ -489,7 +489,7 @@ internal fun ActiveRoomContent(
                             .clip(RoundedCornerShape(50))
                             .background(badgeBg)
                             .border(1.dp, badgeTint.copy(alpha = 0.55f), RoundedCornerShape(50))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = Dimens.space2, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -564,7 +564,7 @@ internal fun ActiveRoomContent(
                     ?: remember(uiState.connectionDiagnostics) { mutableStateOf(uiState.connectionDiagnostics) }
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusSm)).background(SlateSurface)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm)).padding(horizontal = 12.dp, vertical = 8.dp)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm)).padding(horizontal = Dimens.space3, vertical = 8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()) {
@@ -584,7 +584,7 @@ internal fun ActiveRoomContent(
                         text = diagnosticsText,
                         color = TextSecondary,
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.space1)
                     )
                 }
             }
@@ -606,7 +606,7 @@ internal fun ActiveRoomContent(
                         RoundedCornerShape(Dimens.radiusMd)
                     )
                     .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 val presetTotalSeconds = when (uiState.selectedTimerPreset) {
                     "50/10" -> 50 * 60
@@ -627,7 +627,7 @@ internal fun ActiveRoomContent(
                                     if (preset == "Custom") customMinutes.toIntOrNull()?.let(onResetCustomTimer)
                                     else onSetPreset(preset)
                                 }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .padding(horizontal = Dimens.space3, vertical = 6.dp)
                         ) {
                             Text(
                                 text = preset,
@@ -695,7 +695,7 @@ internal fun ActiveRoomContent(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     IconButton(onClick = onResetRoomTimer) {
                         Icon(
@@ -729,8 +729,8 @@ internal fun ActiveRoomContent(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(SlateSurface)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(Dimens.space3),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -751,7 +751,7 @@ internal fun ActiveRoomContent(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     MediaControlPill(
                         label = if (mediaState.isMicEnabled) "Mic On" else "Muted",
@@ -786,7 +786,7 @@ internal fun ActiveRoomContent(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                if (controlsVisible) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (controlsVisible) Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                     var routeMenuOpen by remember { mutableStateOf(false) }
                     Box {
                         TextButton(onClick = { routeMenuOpen = true }) { Text("Audio · ${mediaState.audioRoute} ▾", color = EmeraldFocus) }
@@ -799,7 +799,7 @@ internal fun ActiveRoomContent(
                 }
                 if (controlsVisible) Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -809,7 +809,7 @@ internal fun ActiveRoomContent(
                             .background(if (uiState.deskDimEnabled) IndigoDim.copy(alpha = 0.4f) else SlateElevated)
                             .border(1.dp, if (uiState.deskDimEnabled) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                             .clickable { onSetDeskDim(!uiState.deskDimEnabled) }
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                            .padding(horizontal = Dimens.space2, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -829,7 +829,7 @@ internal fun ActiveRoomContent(
                             .background(SlateElevated)
                             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                             .clickable(onClick = onSwitchCamera)
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                            .padding(horizontal = Dimens.space2, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -849,7 +849,7 @@ internal fun ActiveRoomContent(
                             .background(if (noiseDrawerExpanded) EmeraldDim.copy(alpha = 0.35f) else SlateElevated)
                             .border(1.dp, if (noiseDrawerExpanded) EmeraldFocus else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                             .clickable { noiseDrawerExpanded = !noiseDrawerExpanded }
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                            .padding(horizontal = Dimens.space2, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -885,7 +885,7 @@ internal fun ActiveRoomContent(
                     )
                 }
                 androidx.compose.animation.AnimatedVisibility(visible = noiseDrawerExpanded && controlsVisible) {
-                    Column(Modifier.fillMaxWidth().background(SlateElevated, RoundedCornerShape(Dimens.radiusSm)).padding(12.dp)) {
+                    Column(Modifier.fillMaxWidth().background(SlateElevated, RoundedCornerShape(Dimens.radiusSm)).padding(Dimens.space3)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Brown / Pink noise", Modifier.weight(1f), color = TextPrimary)
                             Switch(checked = uiState.noiseEnabled, onCheckedChange = onSetNoise)
@@ -913,7 +913,7 @@ internal fun ActiveRoomContent(
                 ?: remember(uiState.roomRemainingSeconds) { mutableIntStateOf(uiState.roomRemainingSeconds) }
             val formattedTimer = remember(remainingSeconds) { RoomsUiState.formatRoomSeconds(remainingSeconds) }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 Text(
                     text = "Participants (${uiState.participants.size})",
                     style = MaterialTheme.typography.titleMedium,
@@ -945,7 +945,7 @@ internal fun ActiveRoomContent(
                             modifier = Modifier.fillMaxWidth())
                     }
                 }
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     ordered.filterNot { it.peerId == pinnedPeer }.forEach { peer ->
                         key(peer.peerId) {
                             ParticipantCard(peer = peer, mediaState = mediaState, webRtcClient = webRtcClient,
@@ -971,7 +971,7 @@ internal fun ActiveRoomContent(
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusMd))
                 .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                 .border(1.dp, AmberStreak.copy(alpha = 0.2f), RoundedCornerShape(Dimens.radiusMd)).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 Text("Session intention & Whiteboard", color = AmberStreak, style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(sessionGoal, { sessionGoal = it.take(100) }, label = { Text("Chapter / problem set goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Box(
@@ -1066,7 +1066,7 @@ internal fun ActiveRoomContent(
                         text = "No messages yet. Say hi or share your study goal!",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted,
-                        modifier = Modifier.padding(vertical = 8.dp)
+                        modifier = Modifier.padding(vertical = Dimens.space2)
                     )
                 } else {
                     // R2 Step 6: grouped messages (same sender within 2 min share a
@@ -1102,7 +1102,7 @@ internal fun ActiveRoomContent(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     OutlinedTextField(
                         value = uiState.chatInput,
@@ -1137,8 +1137,8 @@ internal fun ActiveRoomContent(
                 .pointerInput(uiState.deskDimEnabled) {
                     detectTapGestures(onTap = { lastTouchMs = System.currentTimeMillis(); controlsVisible = true })
                 }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = Dimens.space3, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
             LazyColumn(
                 modifier = Modifier.weight(0.45f).fillMaxHeight(),
@@ -1176,14 +1176,14 @@ internal fun ActiveRoomContent(
                     .background(SlateSurface)
                     .border(1.dp, SlateBorder)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
                         Text(
                             text = room.name,
                             style = MaterialTheme.typography.titleMedium,
@@ -1228,7 +1228,7 @@ internal fun ActiveRoomContent(
                                     if (uiState.roomTimerRunning) EmeraldFocus else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .padding(horizontal = 10.dp, vertical = Dimens.space1)
                         ) {
                             Text(
                                 text = formattedTimer,
@@ -1278,7 +1278,7 @@ internal fun ActiveRoomContent(
                                 .background(if (selected) IndigoDim else SlateElevated)
                                 .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
                                 .clickable { activeRoomTab = idx }
-                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                                .padding(horizontal = Dimens.space2, vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1297,7 +1297,7 @@ internal fun ActiveRoomContent(
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(Dimens.space3)
             ) {
                 when (activeRoomTab) {
                     0 -> {
@@ -1319,7 +1319,7 @@ internal fun ActiveRoomContent(
         AlertDialog(
             onDismissRequest = { showLeaveSummary = false },
             title = { Text("Room session summary") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text = { Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 Text("Goal: ${sessionGoal.ifBlank { "Study session" }}")
                 Text("Notes: ${scratchpad.ifBlank { "No scratchpad notes" }}")
                 Text("Save session time before leaving?")
@@ -1395,9 +1395,9 @@ private fun MediaControlPill(
                 RoundedCornerShape(Dimens.radiusSm)
             )
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(vertical = Dimens.space2, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(Dimens.space1)
     ) {
         Icon(
             imageVector = icon,
@@ -1448,8 +1448,8 @@ private fun ParticipantCard(
                 if (speakerLevel > 0.12f) EmeraldFocus.copy(alpha = speakerLevel.coerceIn(0f, 1f)) else if (peer.isSelf) IndigoPrimary.copy(alpha = 0.6f) else SlateBorder,
                 RoundedCornerShape(Dimens.radiusMd)
             )
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(Dimens.space3),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
         val videoTrack = if (peer.isSelf) mediaState.localVideoTrack else remoteVideoTrack
         if ((peer.isSelf && camOn || !peer.isSelf) && videoTrack != null && webRtcClient != null) {
@@ -1579,7 +1579,7 @@ private fun ParticipantCard(
                         if (focusing) EmeraldFocus.copy(alpha = 0.18f)
                         else IndigoDim.copy(alpha = 0.4f)
                     )
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .padding(horizontal = Dimens.space2, vertical = 3.dp)
             ) {
                 Text(
                     text = if (timerShared) "TIMER $formattedTimer" else peer.status.replace('_', ' '),
@@ -1611,7 +1611,7 @@ private fun ParticipantCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusXs))
                     .background(IndigoDim.copy(alpha = 0.28f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .padding(horizontal = Dimens.space2, vertical = 3.dp)
             ) {
                 Text(
                     text = "🎧 $formattedActivity",
@@ -1629,7 +1629,7 @@ private fun ParticipantCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!peer.isSelf) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                         listOf("🔥", "⚡", "🎯").forEach { emoji ->
                             Box(
                                 modifier = Modifier
@@ -1652,7 +1652,7 @@ private fun ParticipantCard(
                             .clip(RoundedCornerShape(50))
                             .background(EmeraldFocus.copy(alpha = 0.22f))
                             .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(50))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .padding(horizontal = Dimens.space2, vertical = 2.dp)
                     ) {
                         Text(text = "${activeCheer.emoji}!", style = LockedInTypography.bodySmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                     }

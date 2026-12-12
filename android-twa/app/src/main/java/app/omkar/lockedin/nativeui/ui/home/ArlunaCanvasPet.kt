@@ -491,7 +491,7 @@ fun ArlunaCanvasPet(
                         RoundedCornerShape(topStart = Dimens.radiusPill, bottomStart = Dimens.radiusPill)
                     )
                     .clickable { isCollapsed = false }
-                    .padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                    .padding(start = 10.dp, end = Dimens.space2, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {

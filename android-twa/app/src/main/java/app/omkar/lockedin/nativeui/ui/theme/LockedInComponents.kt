@@ -108,11 +108,12 @@ fun LockedInButton(
     variant: ButtonVariant = ButtonVariant.Primary,
     content: @Composable () -> Unit
 ) {
+    val haptics = rememberLockedInHaptics()
     Button(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp),
-        onClick = onClick,
+        onClick = { haptics.confirm(); onClick() },
         enabled = enabled,
         shape = RoundedCornerShape(Dimens.radiusMd),
         colors = when (variant) {

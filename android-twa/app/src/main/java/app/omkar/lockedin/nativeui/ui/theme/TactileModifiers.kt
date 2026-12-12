@@ -1,21 +1,18 @@
 package app.omkar.lockedin.nativeui.ui.theme
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.border
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,27 +20,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
- * Adds subtle press-resistance scale feedback (0.97f on press, spring(dampingRatio = 0.64f) release)
- * without consuming pointer events, deferring scale reads to the GPU Draw phase via graphicsLayer.
+ * R4 motion language, applied through modifiers. Every spec comes from
+ * [LockedInMotion] and every duration respects ANIMATOR_DURATION_SCALE.
  */
-fun Modifier.tactilePressResistance(pressedScale: Float = 0.97f): Modifier = composed {
+
+/**
+ * Button press: scale 0.97 over 90 ms, spring release. Never consumes the pointer.
+ */
+fun Modifier.tactilePressResistance(pressedScale: Float = LockedInMotion.BUTTON_PRESS_SCALE): Modifier = composed {
+    val scale = rememberMotionDurationScale()
     var isPressed by remember { mutableStateOf(false) }
     val scaleState = animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = 0.64f),
+        animationSpec = if (isPressed) {
+            LockedInMotion.buttonPress(scale)
+        } else {
+            LockedInMotion.screenSpring(scale)
+        },
         label = "tactile_press_scale"
     )
     this
         .graphicsLayer {
-            val s = scaleState.value
-            scaleX = s
-            scaleY = s
+            scaleX = scaleState.value
+            scaleY = scaleState.value
         }
         .pointerInput(Unit) {
             awaitEachGesture {
@@ -62,27 +70,91 @@ fun Modifier.tactilePressResistance(pressedScale: Float = 0.97f): Modifier = com
 }
 
 /**
- * GPU-deferred spring scale (0.95f -> 1.0f) + vertical lift entrance for modals and sheets.
+ * Sheet open: slide up with spring damping 0.8 (scale eases 0.95 -> 1).
  */
 fun Modifier.tactileSheetEntrance(): Modifier = composed {
+    val scale = rememberMotionDurationScale()
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.74f,
-                stiffness = Spring.StiffnessMediumLow
-            )
+            animationSpec = LockedInMotion.sheetSpring(scale)
         )
     }
     this.graphicsLayer {
         val p = progress.value
-        val s = 0.95f + 0.05f * p
+        val s = LockedInMotion.SHEET_SCALE + (1f - LockedInMotion.SHEET_SCALE) * p
         scaleX = s
         scaleY = s
         translationY = (1f - p) * 28f
         alpha = p.coerceIn(0f, 1f)
     }
+}
+
+/**
+ * List item appear: fade + 8 dp rise, staggered 30 ms.
+ */
+fun Modifier.tactileStaggeredEntrance(index: Int): Modifier = composed {
+    val scale = rememberMotionDurationScale()
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        val delayMs = LockedInMotion.duration(
+            LockedInMotion.LIST_STAGGER_MS,
+            scale
+        ) * index.coerceIn(0, 12)
+        if (delayMs > 0) delay(delayMs.toLong())
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = LockedInMotion.duration(LockedInMotion.LIST_APPEAR_MS, scale),
+                easing = FastOutSlowInEasing
+            )
+        )
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    this.graphicsLayer {
+        val p = progress.value
+        translationY = (1f - p) * LockedInMotion.LIST_RISE_DP * density.density
+        alpha = p.coerceIn(0f, 1f)
+    }
+}
+
+/**
+ * Success: scale 1.04 -> 1.0 with the success spring. Drive [trigger] from the
+ * event counter so repeated successes replay.
+ */
+fun Modifier.tactileSuccessPulse(trigger: Int): Modifier = composed {
+    val scale = rememberMotionDurationScale()
+    val anim = remember { Animatable(1f) }
+    LaunchedEffect(trigger) {
+        if (trigger <= 0) return@LaunchedEffect
+        anim.snapTo(LockedInMotion.SUCCESS_PEAK_SCALE)
+        anim.animateTo(1f, animationSpec = LockedInMotion.successSpring(scale))
+    }
+    this.graphicsLayer {
+        scaleX = anim.value
+        scaleY = anim.value
+    }
+}
+
+/**
+ * Error: horizontal shake, 3 cycles of 40 ms. Drive [trigger] from the event
+ * counter so repeated errors replay.
+ */
+fun Modifier.tactileErrorShake(trigger: Int): Modifier = composed {
+    val scale = rememberMotionDurationScale()
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(trigger) {
+        if (trigger <= 0) return@LaunchedEffect
+        val step = LockedInMotion.errorShake<Float>(scale)
+        repeat(LockedInMotion.ERROR_SHAKE_CYCLES) { cycle ->
+            val amplitude = 10f - cycle * 2.5f
+            anim.animateTo(amplitude, step)
+            anim.animateTo(-amplitude, step)
+        }
+        anim.animateTo(0f, tween<Float>(durationMillis = LockedInMotion.duration(40, scale)))
+    }
+    this.graphicsLayer { translationX = anim.value }
 }
 
 /**
@@ -109,30 +181,4 @@ fun Modifier.ergonomicFocusAndHoverRing(
                 Modifier
             }
         )
-}
-
-/**
- * GPU-deferred staggered spring entrance for study cards and room tiles.
- */
-fun Modifier.tactileStaggeredEntrance(index: Int): Modifier = composed {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        val delayMs = (index.coerceIn(0, 8) * 32L)
-        if (delayMs > 0L) delay(delayMs)
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.76f,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        )
-    }
-    this.graphicsLayer {
-        val p = progress.value
-        val s = 0.96f + 0.04f * p
-        scaleX = s
-        scaleY = s
-        translationY = (1f - p) * 18f
-        alpha = p.coerceIn(0f, 1f)
-    }
 }

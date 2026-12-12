@@ -398,7 +398,7 @@ fun DockedFocusOrb(
                     ),
                     shape = RoundedCornerShape(50)
                 )
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = Dimens.space2),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -549,7 +549,7 @@ fun FloatingQuickControlCard(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     QuickCardActionChip(
                         label = if (snapshot.isRunning) "Pause" else "Resume",
@@ -569,7 +569,7 @@ fun FloatingQuickControlCard(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     QuickCardActionChip(
                         label = "Mistake Note",
@@ -605,7 +605,7 @@ private fun QuickCardActionChip(
             .background(accent.copy(alpha = 0.14f))
             .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = Dimens.space2, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -716,7 +716,7 @@ fun CenterFocusRingOverlay(
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 Text(
                     text = snapshot.formattedTime,
@@ -752,7 +752,7 @@ fun CenterFocusRingOverlay(
                             .clickable(onClick = onToggleStrictBlocker)
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                             Icon(
                                 if (snapshot.strictModeEnabled) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                                 contentDescription = "Strict Blocker",
@@ -1210,7 +1210,7 @@ fun ExpandedRadialFocusHud(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(HudObsidian.copy(alpha = 0.92f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = Dimens.space3, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.matchParentSize()) {
@@ -1251,7 +1251,7 @@ fun ExpandedRadialFocusHud(
                 modifier = Modifier
                     .offset { IntOffset(0, with(density) { 196.dp.roundToPx() }) }
                     .background(HudObsidian.copy(alpha = 0.85f))
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                    .padding(horizontal = Dimens.space4, vertical = 9.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.matchParentSize()) {

@@ -341,7 +341,7 @@ internal fun ImmersiveFloatingPenPill(
                                     }
                                 }
                             }
-                            .padding(start = 4.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                            .padding(start = Dimens.space1, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -402,7 +402,7 @@ internal fun ImmersiveFloatingPenPill(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                        .padding(horizontal = Dimens.space2, vertical = 10.dp),
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     Row(
@@ -414,7 +414,7 @@ internal fun ImmersiveFloatingPenPill(
                             .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
                     ) {
                         // Collapse to edge bubble
                         IconButton(
@@ -506,11 +506,11 @@ internal fun ImmersiveFloatingPenPill(
                                     properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        modifier = Modifier.padding(horizontal = Dimens.space3, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                                     ) {
                                         Text("Ink Color", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                                             quickColors.forEach { argb ->
                                                 val sel = selectedColorArgb == argb
                                                 Box(
@@ -527,7 +527,7 @@ internal fun ImmersiveFloatingPenPill(
                                             }
                                         }
                                         Text("Stroke Width", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalAlignment = Alignment.CenterVertically) {
                                             ImmersivePenPillLogic.thicknessPresets.forEachIndexed { idx, preset ->
                                                 val sel = activeThicknessPreset == preset
                                                 val lbl = when (idx) { 0 -> "Fine"; 1 -> "Med"; else -> "Bold" }
@@ -714,7 +714,7 @@ internal fun ImmersiveFloatingPenPill(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        .padding(horizontal = Dimens.space3, vertical = 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
@@ -741,7 +741,7 @@ internal fun ImmersiveFloatingPenPill(
                                                         onSelectTool(shapeTool)
                                                         moreMenuExpanded = false
                                                     }
-                                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                                    .padding(horizontal = 7.dp, vertical = Dimens.space1)
                                             ) {
                                                 Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) IndigoBright else palette.textPrimary)
                                             }
@@ -752,12 +752,12 @@ internal fun ImmersiveFloatingPenPill(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        .padding(horizontal = Dimens.space3, vertical = 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.GridOn,
@@ -800,7 +800,7 @@ internal fun ImmersiveFloatingPenPill(
                                                             onCycleGrid()
                                                         }
                                                     }
-                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    .padding(horizontal = Dimens.space2, vertical = 4.dp)
                                             ) {
                                                 Text(
                                                     text = label,
@@ -816,7 +816,7 @@ internal fun ImmersiveFloatingPenPill(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        .padding(horizontal = Dimens.space3, vertical = 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
@@ -843,7 +843,7 @@ internal fun ImmersiveFloatingPenPill(
                                                         onSelectTool(shapeTool)
                                                         moreMenuExpanded = false
                                                     }
-                                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                                    .padding(horizontal = 7.dp, vertical = Dimens.space1)
                                             ) {
                                                 Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) IndigoBright else palette.textPrimary)
                                             }

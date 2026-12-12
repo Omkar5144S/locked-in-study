@@ -85,7 +85,7 @@ fun StudyStoreSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = Dimens.space5, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header with Coin & XP balance
@@ -111,7 +111,7 @@ fun StudyStoreSheet(
                         .clip(RoundedCornerShape(50))
                         .background(AmberDim.copy(alpha = 0.45f))
                         .border(1.dp, AmberStreak.copy(alpha = 0.6f), RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = Dimens.space3, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -141,7 +141,7 @@ fun StudyStoreSheet(
                             if (ok) EmeraldFocus.copy(alpha = 0.6f) else CrimsonAlert.copy(alpha = 0.6f),
                             RoundedCornerShape(Dimens.radiusSm)
                         )
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = Dimens.space3, vertical = 8.dp)
                 ) {
                     Text(
                         text = msg,
@@ -160,7 +160,7 @@ fun StudyStoreSheet(
                     .background(palette.elevated)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -256,7 +256,7 @@ fun StudyStoreSheet(
                             RoundedCornerShape(Dimens.radiusSm)
                         )
                         .clickable { feedback = EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = Dimens.space3, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -336,7 +336,7 @@ fun StudyStoreSheet(
                             RoundedCornerShape(Dimens.radiusSm)
                         )
                         .clickable { feedback = EconomyAndPetStore.purchaseOrSelectPet(context, petId) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = Dimens.space3, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -444,7 +444,7 @@ fun StudyStoreSheet(
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(palette.elevated)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                    .padding(12.dp),
+                    .padding(Dimens.space3),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {

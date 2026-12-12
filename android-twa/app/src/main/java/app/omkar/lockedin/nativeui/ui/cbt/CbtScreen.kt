@@ -123,7 +123,7 @@ fun CbtScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)
+                .padding(start = 14.dp, end = 14.dp, top = Dimens.space2, bottom = Dimens.space3)
         ) {
             // Header bar
             Row(
@@ -133,7 +133,7 @@ fun CbtScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Rounded.Quiz, contentDescription = null, tint = IndigoBright)
@@ -153,7 +153,7 @@ fun CbtScreen(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     val hrs = remainingSeconds / 3600
                     val mins = (remainingSeconds % 3600) / 60
@@ -169,7 +169,7 @@ fun CbtScreen(
                             )
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
                     ) {
                         Icon(
                             Icons.Rounded.Timer,
@@ -213,7 +213,7 @@ fun CbtScreen(
                 // Subject section tabs
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     CbtSubject.entries.forEach { subj ->
                         val isActive = activeQ.subject == subj
@@ -224,7 +224,7 @@ fun CbtScreen(
                                 .background(if (isActive) IndigoDim else SlateElevated)
                                 .border(1.dp, if (isActive) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable { session = CbtSessionStore.selectQuestion(session, subj.startQ) }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = Dimens.space2),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -243,7 +243,7 @@ fun CbtScreen(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space3)
                 ) {
                     // Active Question Card
                     Column(
@@ -252,8 +252,8 @@ fun CbtScreen(
                             .clip(RoundedCornerShape(Dimens.radiusLg))
                             .background(SlateSurface)
                             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(Dimens.space4),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -313,7 +313,7 @@ fun CbtScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                         ) {
                             OutlinedButton(
                                 onClick = {
@@ -378,14 +378,14 @@ fun CbtScreen(
                         @OptIn(ExperimentalLayoutApi::class)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(Dimens.space1)
                         ) {
                             CbtQuestionStatus.entries.forEach { st ->
                                 val c = statusColor(st)
                                 val count = session.questions.count { it.status == st }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -478,7 +478,7 @@ private fun CbtSummaryView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
     ) {
         Column(
             modifier = Modifier
@@ -486,10 +486,10 @@ private fun CbtSummaryView(
                 .clip(RoundedCornerShape(Dimens.radiusLg))
                 .background(SlateSurface)
                 .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(Dimens.space4),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space2)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldFocus)
                 Text(
                     text = "Post-Test Accuracy & Pace Summary",
@@ -528,7 +528,7 @@ private fun CbtSummaryView(
                     .background(SlateSurface)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                     .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 Text(
                     text = "Optional Quick Self-Check (+4 / -1)",
@@ -553,7 +553,7 @@ private fun CbtSummaryView(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (q.isCorrect == true) EmeraldFocus.copy(alpha = 0.25f) else SlateElevated)
                                     .clickable { onSelfGrade(q.number, if (q.isCorrect == true) null else true) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = 4.dp)
                             ) {
                                 Text("✓", color = EmeraldFocus, fontWeight = FontWeight.Bold)
                             }
@@ -562,7 +562,7 @@ private fun CbtSummaryView(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (q.isCorrect == false) CrimsonAlert.copy(alpha = 0.25f) else SlateElevated)
                                     .clickable { onSelfGrade(q.number, if (q.isCorrect == false) null else false) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = 4.dp)
                             ) {
                                 Text("✕", color = CrimsonAlert, fontWeight = FontWeight.Bold)
                             }

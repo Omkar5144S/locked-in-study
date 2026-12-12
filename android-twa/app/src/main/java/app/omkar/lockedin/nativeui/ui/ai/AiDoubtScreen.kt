@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -167,7 +168,7 @@ fun AiDoubtScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
                     Text(
                         text = "AI Doubt Solver",
                         style = MaterialTheme.typography.titleLarge,
@@ -234,7 +235,7 @@ fun AiDoubtScreen(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(AmberDim.copy(alpha = 0.22f))
                     .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
-                    .padding(12.dp),
+                    .padding(Dimens.space3),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
@@ -271,8 +272,8 @@ fun AiDoubtScreen(
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     uiState.subjects.forEach { subject ->
                         val selected = subject == uiState.selectedSubject
@@ -286,7 +287,7 @@ fun AiDoubtScreen(
                                     RoundedCornerShape(50)
                                 )
                                 .clickable { onSelectSubject(subject) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .padding(horizontal = Dimens.space3, vertical = 7.dp)
                         ) {
                             Text(
                                 text = subject,
@@ -313,8 +314,8 @@ fun AiDoubtScreen(
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     TutorMode.entries.forEach { mode ->
                         val selected = mode == uiState.selectedMode
@@ -328,7 +329,7 @@ fun AiDoubtScreen(
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
                                 .clickable { onSelectMode(mode) }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .padding(horizontal = Dimens.space3, vertical = 8.dp)
                         ) {
                             Text(
                                 text = mode.label,
@@ -400,14 +401,14 @@ fun AiDoubtScreen(
                         text = uiState.selectedMode.shortHint,
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        modifier = Modifier.weight(1f).padding(end = Dimens.space2),
                         maxLines = 2
                     )
                     if (uiState.isLoading) {
                         OutlinedButton(
                             onClick = onCancelDoubt,
                             shape = RoundedCornerShape(Dimens.radiusSm),
-                            modifier = Modifier.padding(end = 8.dp)
+                            modifier = Modifier.padding(end = Dimens.space2)
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(15.dp), tint = TextSecondary)
                             Spacer(modifier = Modifier.width(4.dp))
@@ -487,7 +488,7 @@ fun AiDoubtScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                     ) {
                         OutlinedButton(
                             onClick = {
@@ -571,6 +572,14 @@ fun AiDoubtScreen(
         }
 
         // Doubt History
+        if (uiState.history.isEmpty()) {
+            item {
+                LockedInEmptyState(
+                    icon = Icons.Rounded.History,
+                    message = "No doubts yet. Ask your first question above and it will appear here."
+                )
+            }
+        }
         if (uiState.history.isNotEmpty()) {
             item {
                 Row(
@@ -621,8 +630,8 @@ fun AiDoubtScreen(
                             RoundedCornerShape(Dimens.radiusSm)
                         )
                         .clickable { onOpenHistoryEntry(entry) }
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(Dimens.space3),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space1)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -711,7 +720,7 @@ private fun FormattedMarkdownAnswer(markdown: String) {
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(ObsidianBg)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = Dimens.space3, vertical = 10.dp)
                 ) {
                     FormulaCanvas(
                         latex = mathLines.joinToString(" "),
@@ -732,8 +741,8 @@ private fun FormattedMarkdownAnswer(markdown: String) {
                 if (segments.any { it is TextOrFormulaSegment.Formula }) {
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space1),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.space1)
                     ) {
                         segments.forEach { seg ->
                             when (seg) {

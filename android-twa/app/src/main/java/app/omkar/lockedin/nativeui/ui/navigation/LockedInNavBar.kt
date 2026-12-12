@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.navigation
+import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.animation.core.Spring
@@ -75,7 +76,7 @@ fun LockedInNavBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberLockedInHaptics()
     val density = LocalDensity.current
     val destinations = LockedInDestination.entries
     val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
@@ -146,7 +147,7 @@ fun LockedInNavBar(
                             .toInt()
                             .coerceIn(0, destinations.lastIndex)
                         if (destinations[idx].route != latestCurrentRoute) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.confirm()
                             latestOnNavigate(destinations[idx])
                         }
                     }
@@ -163,7 +164,7 @@ fun LockedInNavBar(
                                 .toInt()
                                 .coerceIn(0, destinations.lastIndex)
                             lastScrubIndex = idx
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.confirm()
                             latestOnNavigate(destinations[idx])
                         },
                         onHorizontalDrag = { change, _ ->
@@ -177,7 +178,7 @@ fun LockedInNavBar(
                                 .coerceIn(0, destinations.lastIndex)
                             if (idx != lastScrubIndex) {
                                 lastScrubIndex = idx
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.confirm()
                                 latestOnNavigate(destinations[idx])
                             }
                         },
@@ -277,7 +278,7 @@ fun LockedInLandscapeRail(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberLockedInHaptics()
     val density = LocalDensity.current
     val destinations = LockedInDestination.entries
     val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
@@ -313,11 +314,11 @@ fun LockedInLandscapeRail(
             .fillMaxHeight()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(vertical = 8.dp, horizontal = 6.dp)
+            .padding(vertical = Dimens.space2, horizontal = 6.dp)
             .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(palette.surface.copy(alpha = 0.90f))
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(Dimens.radiusLg))
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(vertical = Dimens.space2, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -378,7 +379,7 @@ fun LockedInLandscapeRail(
                             .toInt()
                             .coerceIn(0, destinations.lastIndex)
                         if (destinations[idx].route != latestCurrentRoute) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.confirm()
                             latestOnNavigate(destinations[idx])
                         }
                     }
@@ -394,7 +395,7 @@ fun LockedInLandscapeRail(
                                 .toInt()
                                 .coerceIn(0, destinations.lastIndex)
                             lastScrubIndex = idx
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.confirm()
                             latestOnNavigate(destinations[idx])
                         },
                         onVerticalDrag = { change, _ ->
@@ -408,7 +409,7 @@ fun LockedInLandscapeRail(
                                 .coerceIn(0, destinations.lastIndex)
                             if (idx != lastScrubIndex) {
                                 lastScrubIndex = idx
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.confirm()
                                 latestOnNavigate(destinations[idx])
                             }
                         },

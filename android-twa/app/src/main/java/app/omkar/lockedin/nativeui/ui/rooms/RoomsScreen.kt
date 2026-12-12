@@ -649,7 +649,7 @@ internal fun ContinuousStrokeWidthPopover(
                 .clip(RoundedCornerShape(Dimens.radiusSm))
                 .background(palette.surface)
                 .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = Dimens.space3, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
@@ -743,7 +743,7 @@ internal fun CustomColorPickerDialog(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
                 ) {
                     Box(
                         modifier = Modifier
@@ -770,7 +770,7 @@ internal fun CustomColorPickerDialog(
                     0xFFFB923CL, 0xFFF472B6L
                 ) + savedSwatches).distinct()
                 @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     quickExtended.forEach { argb ->
                         Box(
                             modifier = Modifier
@@ -826,7 +826,7 @@ internal fun PaperAndGridDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(Dimens.space3)
             ) {
                 Text("Grid Mode", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                 @OptIn(ExperimentalLayoutApi::class)
@@ -842,7 +842,7 @@ internal fun PaperAndGridDialog(
                 }
                 Text("Paper Background Color", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                 @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     paperPresets.forEach { (argb, label) ->
                         val active = currentPaperArgb == argb
                         val preview = resolvePaperColor(argb, palette.bg)
@@ -937,7 +937,7 @@ internal fun DualModeWhiteboardPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(LockedInColors.TranslucentBlue90024)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = Dimens.space2, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -957,7 +957,7 @@ internal fun DualModeWhiteboardPanel(
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(if (active) IndigoPrimary else Color.Transparent)
                                 .clickable { onSelectMode(mode) }
-                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                                .padding(vertical = 6.dp, horizontal = Dimens.space1),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -997,7 +997,7 @@ internal fun DualModeWhiteboardPanel(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = Dimens.space1),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1011,7 +1011,7 @@ internal fun DualModeWhiteboardPanel(
                         color = if (wbState.mode == WhiteboardMode.SHARED && !isOfflineMode) EmeraldFocus else TextMuted
                     )
                     if (!isFull) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                             listOf("S" to 180, "M" to 250, "L" to 360).forEach { (lbl, h) ->
                                 val activeH = kotlin.math.abs(wbState.panelHeightDp - h) < 25
                                 Box(
@@ -1034,7 +1034,7 @@ internal fun DualModeWhiteboardPanel(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = Dimens.space2, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -1071,7 +1071,7 @@ internal fun DualModeWhiteboardPanel(
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(if (wbState.tool == tool) IndigoDim else SlateElevated)
                                 .clickable { onSelectTool(tool) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = Dimens.space2, vertical = 4.dp)
                         ) {
                             Text(label, style = MaterialTheme.typography.labelSmall, color = TextPrimary, maxLines = 1, softWrap = false)
                         }
@@ -1083,7 +1083,7 @@ internal fun DualModeWhiteboardPanel(
                                 .clip(RoundedCornerShape(50))
                                 .background(IndigoDim)
                                 .clickable(onClick = onResetZoom)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = Dimens.space2, vertical = 4.dp)
                         ) {
                             Text("${(wbState.zoomScale * 100).toInt()}% • Reset", style = MaterialTheme.typography.labelSmall, color = IndigoBright, maxLines = 1)
                         }
@@ -1094,7 +1094,7 @@ internal fun DualModeWhiteboardPanel(
                             .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(if (wbState.gridMode != WhiteboardGridMode.NONE) IndigoDim else SlateElevated)
                             .clickable(onClick = onCycleGrid)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = Dimens.space2, vertical = 4.dp)
                     ) {
                         Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = if (wbState.gridMode != WhiteboardGridMode.NONE) IndigoBright else TextSecondary, maxLines = 1, softWrap = false)
                     }
@@ -1106,7 +1106,7 @@ internal fun DualModeWhiteboardPanel(
                             .clickable {
                                 if (inlineVm != null) showInlineSizeSlider = !showInlineSizeSlider else onCycleThickness()
                             }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = Dimens.space2, vertical = 4.dp)
                     ) {
                         Text(
                             text = "${wbState.strokeThickness.roundToInt()}px",
@@ -1152,7 +1152,7 @@ internal fun DualModeWhiteboardPanel(
                     penStyle = wbState.penStyle,
                     onThicknessChange = { inlineVm?.setStrokeThickness(it) },
                     onDismiss = { showInlineSizeSlider = false },
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = Dimens.space2, vertical = 4.dp)
                 )
                 val strokes = wbState.activeStrokes
                 val inlineContext = LocalContext.current
@@ -1796,7 +1796,7 @@ private fun RoomsLobbyContent(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 roomCategories.forEach { category ->
                     val selected = selectedRoomCategory == category
@@ -1804,7 +1804,7 @@ private fun RoomsLobbyContent(
                         text = category,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) EmeraldDim else SlateSurface)
                             .border(1.dp, if (selected) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
-                            .clickable { selectedRoomCategory = category }.padding(horizontal = 14.dp, vertical = 8.dp),
+                            .clickable { selectedRoomCategory = category }.padding(horizontal = 14.dp, vertical = Dimens.space2),
                         color = if (selected) EmeraldFocus else TextSecondary,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -1823,7 +1823,7 @@ private fun RoomsLobbyContent(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = 8.dp)
+                        .padding(end = Dimens.space2)
                 ) {
                     Text(
                         text = "Study Rooms",
@@ -1906,13 +1906,13 @@ private fun RoomsLobbyContent(
                     )
                     .border(1.2.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusLg))
                     .clickable(onClick = onOpenNotebook)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = Dimens.space3),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space3),
                     modifier = Modifier.weight(1f)
                 ) {
                     Box(
@@ -1951,7 +1951,7 @@ private fun RoomsLobbyContent(
                         .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
                 ) {
                     Text(
                         text = "Open",
@@ -2059,8 +2059,8 @@ private fun RoomsLobbyContent(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(CrimsonAlert.copy(alpha = 0.14f))
                         .border(1.dp, CrimsonAlert.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(Dimens.space3),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Text(
                         text = "Cloud Sync Blocked (HTTP 403: PERMISSION_DENIED)",
@@ -2075,7 +2075,7 @@ private fun RoomsLobbyContent(
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                     ) {
                         OutlinedButton(
                             onClick = {
@@ -2116,7 +2116,7 @@ private fun RoomsLobbyContent(
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(AmberDim.copy(alpha = 0.3f))
                         .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = Dimens.space3, vertical = 8.dp)
                 ) {
                     Text(
                         text = uiState.statusBanner,
@@ -2272,9 +2272,9 @@ private fun RoomsLobbyContent(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(SlateSurface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                        .padding(24.dp),
+                        .padding(Dimens.space6),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Groups,
@@ -2416,7 +2416,7 @@ private fun RoomsLobbyContent(
             textContentColor = TextSecondary,
             title = { Text("Firebase Rooms Setup Guide", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     Text("1. Open Firebase Console -> Authentication -> Sign-in method and enable Anonymous Sign-In.")
                     Text("2. Or open Firestore Database -> Rules, tap 'Copy Rules' on the banner, paste the rules, and click Publish.")
                     Text("3. Tap Refresh in Study Rooms. Meanwhile, local/offline room creation, timer, and chat continue working.")
@@ -2490,7 +2490,7 @@ private fun PublicRoomRow(
                         .clip(RoundedCornerShape(50))
                         .background(IndigoDim.copy(alpha = 0.45f))
                         .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .padding(horizontal = Dimens.space2, vertical = 2.dp)
                 ) {
                     Text(
                         text = room.subject,
@@ -2578,7 +2578,7 @@ private fun CreateRoomDialog(
         textContentColor = TextPrimary,
         title = { Text("Create Study Room", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
                 OutlinedTextField(
                     value = roomName,
                     onValueChange = { roomName = it.take(50) },

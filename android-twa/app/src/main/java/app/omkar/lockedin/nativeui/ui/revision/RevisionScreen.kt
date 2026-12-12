@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -140,7 +141,7 @@ fun RevisionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = Dimens.space4, vertical = 12.dp)
         ) {
             // Top bar
             Row(
@@ -180,7 +181,7 @@ fun RevisionScreen(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     val mins = remainingSeconds / 60
                     val secs = remainingSeconds % 60
@@ -215,12 +216,12 @@ fun RevisionScreen(
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.space3),
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusLg))
                             .background(SlateSurface)
                             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-                            .padding(24.dp)
+                            .padding(Dimens.space6)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
@@ -250,6 +251,11 @@ fun RevisionScreen(
                             textAlign = TextAlign.Center
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (deck.cards.isEmpty()) {
+                                TextButton(onClick = onDismiss) {
+                                    Text("Back to library", color = IndigoBright)
+                                }
+                            }
                             if (deck.cards.isNotEmpty()) {
                                 Button(
                                     onClick = {
@@ -332,7 +338,7 @@ fun RevisionScreen(
                                 onDragCancel = { dragOffsetX = 0f }
                             )
                         }
-                        .padding(24.dp),
+                        .padding(Dimens.space6),
                     contentAlignment = Alignment.Center
                 ) {
                     if (flipAngle <= 90f) {
@@ -444,7 +450,7 @@ fun RevisionScreen(
                     // Explicit 4-button grading bar
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                     ) {
                         val gradeColors = mapOf(
                             ReviewGrade.AGAIN to CrimsonAlert,

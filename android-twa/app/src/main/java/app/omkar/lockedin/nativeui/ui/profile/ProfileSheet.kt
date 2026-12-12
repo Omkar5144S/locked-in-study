@@ -155,7 +155,7 @@ fun ProfileSheet(
                 .fillMaxWidth()
                 .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = Dimens.space5, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Avatar + Title Header
@@ -195,7 +195,7 @@ fun ProfileSheet(
                                     .clip(RoundedCornerShape(50))
                                     .background(AmberDim.copy(alpha = 0.45f))
                                     .border(1.dp, AmberStreak, RoundedCornerShape(50))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = "✦ CELESTIAL Lv.30+",
@@ -221,7 +221,7 @@ fun ProfileSheet(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(SlateElevated)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                    .padding(12.dp),
+                    .padding(Dimens.space3),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -240,7 +240,7 @@ fun ProfileSheet(
                         modifier = Modifier.size(50.dp)
                     )
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                     Text(
                         text = "${economyState.effectivePetName} • Lv.${economyState.petLevel} (${economyState.petEvolutionTier.title})",
                         style = MaterialTheme.typography.titleSmall,
@@ -335,7 +335,7 @@ fun ProfileSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 streamChoices.forEach { stream ->
                     val selected = selectedStreamId == stream.id
@@ -354,7 +354,7 @@ fun ProfileSheet(
                                     examTarget = stream.targetPresets.first()
                                 }
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = Dimens.space3, vertical = 6.dp)
                     ) {
                         Text(
                             text = stream.displayName,
@@ -376,7 +376,7 @@ fun ProfileSheet(
                             RoundedCornerShape(50)
                         )
                         .clickable { selectedStreamId = AcademicStreamId.CUSTOM.id }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = Dimens.space3, vertical = 6.dp)
                 ) {
                     Text(
                         text = AcademicStreamId.CUSTOM.displayName,
@@ -425,7 +425,7 @@ fun ProfileSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 activeTargetPresets.forEach { preset ->
                     val selected = examTarget == preset
@@ -439,7 +439,7 @@ fun ProfileSheet(
                                 RoundedCornerShape(50)
                             )
                             .clickable { examTarget = preset }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = Dimens.space3, vertical = 6.dp)
                     ) {
                         Text(
                             text = preset,
@@ -460,7 +460,7 @@ fun ProfileSheet(
                     .background(EmeraldDim.copy(alpha = 0.25f))
                     .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
                     .clickable { showAccountBackupSheet = true }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = Dimens.space3, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -508,7 +508,7 @@ fun ProfileSheet(
                         AccountMigrationManager.signOutToGuest(context)
                         Toast.makeText(context, "Signed out — guest mode active", Toast.LENGTH_SHORT).show()
                     }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = Dimens.space3, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -558,8 +558,8 @@ fun ProfileSheet(
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     curatedThemes.forEach { themeId ->
                         val selected = economyState.activeTheme == themeId
@@ -619,7 +619,7 @@ fun ProfileSheet(
                             }
                         }
                     }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = Dimens.space3, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -712,12 +712,12 @@ private fun StatCard(
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateElevated)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-            .padding(12.dp),
+            .padding(Dimens.space3),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
         ) {
             Box(
                 modifier = Modifier

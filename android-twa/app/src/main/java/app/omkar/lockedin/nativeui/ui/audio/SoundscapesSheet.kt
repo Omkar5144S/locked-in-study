@@ -111,8 +111,8 @@ fun SoundscapesSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
+                .padding(horizontal = Dimens.space5)
+                .padding(bottom = Dimens.space6)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -124,7 +124,7 @@ fun SoundscapesSheet(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
                 ) {
                     Box(
                         modifier = Modifier
@@ -188,8 +188,8 @@ fun SoundscapesSheet(
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 val allSelected = selectedCategory == null
                 Box(
@@ -198,7 +198,7 @@ fun SoundscapesSheet(
                         .background(if (allSelected) IndigoPrimary else SlateElevated)
                         .border(1.dp, if (allSelected) IndigoBright else SlateBorder, RoundedCornerShape(50))
                         .clickable { selectedCategory = null }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = Dimens.space3, vertical = 6.dp)
                 ) {
                     Text(
                         text = "All (${SoundscapeTrack.entries.size})",
@@ -216,7 +216,7 @@ fun SoundscapesSheet(
                             .background(if (active) IndigoPrimary else SlateElevated)
                             .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { selectedCategory = cat }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = Dimens.space3, vertical = 6.dp)
                     ) {
                         Text(
                             text = cat.label,
@@ -231,11 +231,11 @@ fun SoundscapesSheet(
 
             // Grouped Track Cards
             val visibleCategories = selectedCategory?.let { listOf(it) } ?: SoundscapeCategory.entries
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
                 visibleCategories.forEach { category ->
                     val tracksInCat = SoundscapeTrack.entries.filter { it.category == category }
                     if (tracksInCat.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                             Text(
                                 text = category.label.uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
@@ -274,8 +274,8 @@ fun SoundscapesSheet(
                         if (state.secondaryEnabled) IndigoBright.copy(alpha = 0.5f) else SlateBorder,
                         RoundedCornerShape(Dimens.radiusLg)
                     )
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = Dimens.space4, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -390,7 +390,7 @@ fun SoundscapesSheet(
                     .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(SlateElevated)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = Dimens.space4, vertical = 12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -399,7 +399,7 @@ fun SoundscapesSheet(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                     ) {
                         Icon(
                             imageVector = if (state.volume <= 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
@@ -445,14 +445,14 @@ fun SoundscapesSheet(
                         RoundedCornerShape(Dimens.radiusLg)
                     )
                     .clickable { onToggleAutoStopWithTimer(!state.autoStopWithTimer) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = Dimens.space4, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
                 ) {
                     Box(
                         modifier = Modifier
@@ -528,14 +528,14 @@ private fun SoundscapeTrackCard(
             .background(bgColor)
             .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = Dimens.space3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
             Box(
                 modifier = Modifier

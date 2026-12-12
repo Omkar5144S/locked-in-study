@@ -176,7 +176,7 @@ fun NativeSettingsSheet(
                 .fillMaxWidth()
                 .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = Dimens.space5, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -220,7 +220,7 @@ fun NativeSettingsSheet(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                         OutlinedButton(
                             onClick = {
                                 if (dailyGoalHours > 1) {
@@ -283,7 +283,7 @@ fun NativeSettingsSheet(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
@@ -482,7 +482,7 @@ fun NativeSettingsSheet(
                 mainProviders.chunked(2).forEach { rowProviders ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                     ) {
                         rowProviders.forEach { provider ->
                             ProviderChip(
@@ -966,7 +966,7 @@ private fun PermissionStatusRow(
             .background(palette.surface)
             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = Dimens.space3, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -152,7 +152,7 @@ fun NotesSearchPanel(
     val hits = remember(query, decks) {
         if (query.isBlank()) emptyList() else NotesPowerStore.searchNotebooks(context, query)
     }
-    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = Dimens.space3, vertical = 8.dp)) {
         BasicTextField(
             value = query,
             onValueChange = { query = it },
@@ -162,7 +162,7 @@ fun NotesSearchPanel(
                 .clip(RoundedCornerShape(Dimens.radiusSm))
                 .background(palette.surface)
                 .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                .padding(12.dp),
+                .padding(Dimens.space3),
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.textPrimary),
             decorationBox = { inner ->
                 if (query.isBlank()) Text("Search handwriting across notebooks…", color = palette.textSecondary)
@@ -170,7 +170,7 @@ fun NotesSearchPanel(
             }
         )
         Spacer(Modifier.height(8.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
             items(hits, key = { "${it.deckId}:${it.pageId}" }) { hit ->
                 val deck = decks.firstOrNull { it.id == hit.deckId }
                 val annotated = buildAnnotatedString {
@@ -189,7 +189,7 @@ fun NotesSearchPanel(
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(palette.surface)
                         .clickable { onOpenHit(hit.deckId, hit.pageIndex) }
-                        .padding(8.dp),
+                        .padding(Dimens.space2),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -346,7 +346,7 @@ fun PageAudioStrip(
             .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(palette.surface)
             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-            .padding(8.dp)
+            .padding(Dimens.space2)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Page audio", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
@@ -440,7 +440,7 @@ fun NotesVersionHistoryPanel(
     val palette = LocalLockedInPalette.current
     var versions by remember { mutableStateOf(viewModel.listNoteVersions()) }
     val deckId = remember { viewModel.state.value.activeDeck?.id.orEmpty() }
-    Column(modifier.fillMaxWidth().padding(12.dp)) {
+    Column(modifier.fillMaxWidth().padding(Dimens.space3)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Version history", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
             Spacer(Modifier.weight(1f))
@@ -552,7 +552,7 @@ fun NotesPresentationDialog(
                 onClick = onExit,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(12.dp)
+                    .padding(Dimens.space3)
                     .size(40.dp)
                     .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(LockedInColors.TranslucentSlate9004)
@@ -563,7 +563,7 @@ fun NotesPresentationDialog(
                 "Swipe pages · drag for laser · back to exit",
                 style = MaterialTheme.typography.labelSmall,
                 color = LockedInColors.PureWhite,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                modifier = Modifier.align(Alignment.BottomCenter).padding(Dimens.space4)
             )
         }
     }
@@ -642,7 +642,7 @@ fun NotesSplitViewPanel(
         pdfPage = 0
     }
 
-    Column(modifier.fillMaxSize().background(palette.bg).padding(12.dp)) {
+    Column(modifier.fillMaxSize().background(palette.bg).padding(Dimens.space3)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Split view — notes + PDF", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
             Spacer(Modifier.weight(1f))
@@ -650,8 +650,8 @@ fun NotesSplitViewPanel(
             IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Close split view", tint = palette.textPrimary) }
         }
         Row(
-            modifier = Modifier.fillMaxSize().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxSize().padding(top = Dimens.space2),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Text("Notebook — ${deck.title}", color = palette.textSecondary, style = MaterialTheme.typography.labelMedium)
@@ -672,7 +672,7 @@ fun NotesSplitViewPanel(
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Text("PDF", color = palette.textSecondary, style = MaterialTheme.typography.labelMedium)
                 when {
-                    loading -> CircularProgressIndicator(Modifier.padding(16.dp))
+                    loading -> CircularProgressIndicator(Modifier.padding(Dimens.space4))
                     pdfPaths.isEmpty() -> Text("Pick a PDF to place beside your notes.", color = palette.textSecondary)
                     else -> {
                         val path = pdfPaths[pdfPage.coerceIn(0, pdfPaths.lastIndex)]
@@ -685,7 +685,7 @@ fun NotesSplitViewPanel(
                                 contentScale = ContentScale.Fit
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                             pdfPaths.forEachIndexed { idx, _ ->
                                 TextButton(onClick = { pdfPage = idx }) { Text("${idx + 1}") }
                             }
@@ -746,9 +746,9 @@ fun NotesSyncChip(status: NotesSyncStatus, onMerge: () -> Unit, modifier: Modifi
             .background(palette.surface)
             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
             .clickable(onClick = onMerge)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = Dimens.space2, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
     ) {
         if (status.state == NotesSyncState.SYNCING) {
             CircularProgressIndicator(Modifier.size(12.dp), color = tint, strokeWidth = 1.5.dp)

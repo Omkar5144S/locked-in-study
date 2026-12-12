@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.calendar
+import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -399,7 +400,7 @@ fun CalendarScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = 8.dp)
+                        .padding(end = Dimens.space2)
                 ) {
                     Text(
                         text = "Study Calendar & Streak",
@@ -625,7 +626,7 @@ fun CalendarScreen(
             onDismissRequest = { showCalendarExportDialog = false },
             title = { Text("Plan a study session") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
                     Text("Choose a start time and duration before opening your calendar.", color = TextSecondary)
                     Button(
                         onClick = {
@@ -695,7 +696,7 @@ private fun DeviceCalendarEventsCard(
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateSurface).border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
         Text("Device Calendar (Optional)", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
         when {
@@ -713,7 +714,12 @@ private fun DeviceCalendarEventsCard(
                     Text(if (permissionDenied) "Open App Settings" else "Allow calendar access")
                 }
             }
-            events.isEmpty() -> Text("No upcoming events in the next 7 days.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            events.isEmpty() -> LockedInEmptyState(
+                icon = Icons.Rounded.Schedule,
+                message = "No device events in the next 7 days.",
+                actionLabel = if (!hasPermission) "Allow calendar access" else null,
+                onAction = if (!hasPermission) onRequestPermission else null
+            )
             else -> events.forEach { event ->
                 val start = SimpleDateFormat("EEE, h:mm a", Locale.getDefault()).format(java.util.Date(event.startMs))
                 Text("$start  •  ${event.title}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -731,7 +737,7 @@ private fun StreakStatsRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
         StatTile(
             modifier = Modifier.weight(1f),
@@ -814,8 +820,8 @@ private fun ViewModeToggle(
             .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(Dimens.space1),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
     ) {
         CalendarViewMode.entries.forEach { mode ->
             val selected = mode == selectedMode
@@ -826,7 +832,7 @@ private fun ViewModeToggle(
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(if (selected) IndigoPrimary else Color.Transparent)
                     .clickable { onSelectMode(mode) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = Dimens.space2),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -856,7 +862,7 @@ private fun TwelveWeekHeatmapCard(
             .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-            .padding(16.dp)
+            .padding(Dimens.space4)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1076,7 +1082,7 @@ private fun SelectedDayDetailCard(
             .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-            .padding(16.dp)
+            .padding(Dimens.space4)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1106,8 +1112,8 @@ private fun SelectedDayDetailCard(
         if (summary.subjectMinutes.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 summary.subjectMinutes.forEach { (subject, mins) ->
                     Box(
@@ -1150,7 +1156,7 @@ private fun SelectedDayDetailCard(
                 )
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 summary.sessions.forEach { session ->
                     SessionRow(session = session)
                 }
@@ -1166,7 +1172,7 @@ private fun SessionRow(session: StudySessionRecord) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(SlateElevated)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = Dimens.space3, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
@@ -1265,7 +1271,7 @@ private fun MistakeLogCard(
             .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-            .padding(16.dp)
+            .padding(Dimens.space4)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1288,7 +1294,7 @@ private fun MistakeLogCard(
             }
             val avgSeconds = summary.avgSecondsPerQuestion
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (unresolvedCount > 0) {
@@ -1340,8 +1346,8 @@ private fun MistakeLogCard(
         Spacer(modifier = Modifier.height(10.dp))
 
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space2)
         ) {
             subjects.forEach { subject ->
                 val active = selectedSubject == subject
@@ -1351,7 +1357,7 @@ private fun MistakeLogCard(
                         .background(if (active) IndigoPrimary else SlateElevated)
                         .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                         .clickable { onSelectSubject(subject) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = Dimens.space3, vertical = 6.dp)
                 ) {
                     Text(
                         text = subject,
@@ -1385,7 +1391,7 @@ private fun MistakeLogCard(
                 )
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 visibleMistakes.forEach { entry ->
                     key(entry.key) {
                         MistakeNoteRow(
@@ -1440,7 +1446,7 @@ private fun MistakeNoteRow(
             .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(if (entry.isResolved) SlateElevated.copy(alpha = 0.55f) else SlateElevated)
             .clickable(onClick = onToggleResolve)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = Dimens.space3, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top
     ) {
@@ -1529,7 +1535,7 @@ private fun MistakeNoteRow(
                         .background(SlateSurface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onCaptureCameraPhoto)
-                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                        .padding(horizontal = 7.dp, vertical = Dimens.space1)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(Icons.Rounded.CameraAlt, contentDescription = "Camera", tint = IndigoBright, modifier = Modifier.size(13.dp))
@@ -1542,7 +1548,7 @@ private fun MistakeNoteRow(
                         .background(SlateSurface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onPickGalleryPhoto)
-                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                        .padding(horizontal = 7.dp, vertical = Dimens.space1)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Gallery", tint = IndigoBright, modifier = Modifier.size(13.dp))
@@ -1555,7 +1561,7 @@ private fun MistakeNoteRow(
                         .background(if (isRecording) CrimsonAlert.copy(alpha = 0.2f) else SlateSurface)
                         .border(1.dp, if (isRecording) CrimsonAlert else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onToggleRecordVoice)
-                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                        .padding(horizontal = 7.dp, vertical = Dimens.space1)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(
@@ -1579,7 +1585,7 @@ private fun MistakeNoteRow(
                             .background(if (isPlaying) EmeraldFocus.copy(alpha = 0.2f) else IndigoDim.copy(alpha = 0.55f))
                             .border(1.dp, if (isPlaying) EmeraldFocus else IndigoPrimary.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusXs))
                             .clickable(onClick = onTogglePlayVoice)
-                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                            .padding(horizontal = 7.dp, vertical = Dimens.space1)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             Icon(
@@ -1630,7 +1636,7 @@ private fun QuickLogSessionDialog(
         textContentColor = TextPrimary,
         title = { Text("Quick-Log Study Session") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
                 Text(
                     text = "Logging for ${formatReadableDate(dateKey)}",
                     style = MaterialTheme.typography.bodySmall,
@@ -1644,8 +1650,8 @@ private fun QuickLogSessionDialog(
                 )
 
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     presets.forEach { mins ->
                         val active = selectedMinutes == mins && customMinutesText == mins.toString()
@@ -1658,7 +1664,7 @@ private fun QuickLogSessionDialog(
                                     selectedMinutes = mins
                                     customMinutesText = mins.toString()
                                 }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .padding(horizontal = Dimens.space3, vertical = 6.dp)
                         ) {
                             Text(
                                 text = "${mins}m",
@@ -1696,8 +1702,8 @@ private fun QuickLogSessionDialog(
                 )
 
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     subjectPresets.forEach { tag ->
                         val active = subjectText.equals(tag, ignoreCase = true)
@@ -1855,7 +1861,7 @@ private fun Timeline24HourCard(
             .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(SlateSurface)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-            .padding(16.dp),
+            .padding(Dimens.space4),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
@@ -1884,7 +1890,7 @@ private fun Timeline24HourCard(
         }
 
         // 144-slot bar (6 rows x 24 buckets = 144 x 10-min slots, or 4-hour blocks)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
             for (blockIdx in 0 until 6) {
                 val startSlot = blockIdx * 24
                 Row(

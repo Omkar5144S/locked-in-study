@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.profile
+import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import androidx.compose.runtime.LaunchedEffect
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.app.Activity
@@ -68,6 +70,13 @@ fun OnboardingAuthSheet(
     var driveToken by remember { mutableStateOf(AccountMigrationManager.getCachedDriveAccessToken(context)) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
+    val haptics = rememberLockedInHaptics()
+    LaunchedEffect(statusMsg) {
+        val msg = statusMsg ?: return@LaunchedEffect
+        val isError = listOf("failed", "cancel", "unavailable", "could not", "no access token")
+            .any { msg.contains(it, ignoreCase = true) }
+        if (isError) haptics.reject() else haptics.confirm()
+    }
 
     // Google identity authorization (sign-in). One launcher, no shared flag.
     val googleAuthLauncher = rememberLauncherForActivityResult(
@@ -146,7 +155,7 @@ fun OnboardingAuthSheet(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp))
                     Text(
@@ -231,7 +240,7 @@ fun OnboardingAuthSheet(
                     Text("Continue as Guest", color = TextPrimary)
                 }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     TextButton(onClick = { isCreateAccount = true }) {
                         Text("Create / Link", color = if (isCreateAccount) EmeraldFocus else TextMuted)
                     }
@@ -356,7 +365,7 @@ fun OnboardingAuthSheet(
                 }
 
                 if (driveToken.isNotBlank()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = {
                                 scope.launch {

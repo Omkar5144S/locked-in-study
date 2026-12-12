@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.home
+import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -176,7 +177,7 @@ fun FocusHomeScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberLockedInHaptics()
     var showPermissionsSheet by remember { mutableStateOf(false) }
     var showMistakeDialog by remember { mutableStateOf(false) }
     var mistakeNoteInput by remember { mutableStateOf("") }
@@ -186,9 +187,13 @@ fun FocusHomeScreen(
     var emergencyExitInput by remember { mutableStateOf("") }
     val reducedMotion = rememberReducedMotionFlag()
 
+    LaunchedEffect(uiState.sessionJustCompleted) {
+        if (uiState.sessionJustCompleted) haptics.timerComplete()
+    }
+
     LaunchedEffect(uiState.questionLapCueToken) {
         if (uiState.questionLapCueToken > 0) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptics.longPress()
         }
     }
 
@@ -209,8 +214,8 @@ fun FocusHomeScreen(
         Row(
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = Dimens.space4, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space4),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Left Pane: Large Landscape Desk-Clock Timer + Mode Pills
@@ -420,7 +425,7 @@ fun FocusHomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                     ) {
                         uiState.streamSubjects.forEach { tag ->
                             val selected = uiState.subjectTag.equals(tag, ignoreCase = true)
@@ -430,7 +435,7 @@ fun FocusHomeScreen(
                                     .background(if (selected) IndigoPrimary else SlateSurface)
                                     .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
                                     .clickable { onSubjectChange(tag) }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .padding(horizontal = Dimens.space3, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = tag,
@@ -447,7 +452,7 @@ fun FocusHomeScreen(
                 // Live Question Lap & Mistake Counter
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -458,10 +463,10 @@ fun FocusHomeScreen(
                             .background(if (uiState.questionLapOverTwoMinutes) AmberDim.copy(alpha = 0.45f) else SlateElevated)
                             .border(1.dp, if (uiState.questionLapOverTwoMinutes) AmberStreak else SlateBorder, RoundedCornerShape(50))
                             .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.confirm()
                                 onLogQuestionLap()
                             }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = Dimens.space3, vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -490,7 +495,7 @@ fun FocusHomeScreen(
                                 mistakeNoteInput = ""
                                 showMistakeDialog = true
                             }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = Dimens.space3, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Rounded.Flag, contentDescription = "Flag mistake", tint = AmberStreak, modifier = Modifier.size(15.dp))
@@ -581,7 +586,7 @@ fun FocusHomeScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = Dimens.space5, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -589,7 +594,7 @@ fun FocusHomeScreen(
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
         ) {
             items(FocusMode.entries, key = { it.name }) { mode ->
                 val selected = uiState.mode == mode
@@ -639,13 +644,13 @@ fun FocusHomeScreen(
         AnimatedVisibility(visible = uiState.mode == FocusMode.Custom && !uiState.isRunning) {
             Row(
                 modifier = Modifier
-                    .padding(top = 12.dp)
+                    .padding(top = Dimens.space3)
                     .clip(RoundedCornerShape(50))
                     .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                     .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(horizontal = Dimens.space3, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
             ) {
                 FilledTonalIconButton(
                     onClick = { onAdjustCustomMinutes(-5) },
@@ -764,7 +769,7 @@ fun FocusHomeScreen(
                             .clip(RoundedCornerShape(50))
                             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                             .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 10.dp, vertical = Dimens.space1),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -786,7 +791,7 @@ fun FocusHomeScreen(
                             .background(AmberDim.copy(alpha = 0.25f))
                             .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(50))
                             .clickable(onClick = onOpenLeaderboard)
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                            .padding(horizontal = 9.dp, vertical = Dimens.space1),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -864,8 +869,8 @@ fun FocusHomeScreen(
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 uiState.streamSubjects.forEach { tag ->
                     val selected = uiState.subjectTag.equals(tag, ignoreCase = true)
@@ -879,7 +884,7 @@ fun FocusHomeScreen(
                                 shape = RoundedCornerShape(50)
                             )
                             .clickable { onSubjectChange(tag) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = Dimens.space3, vertical = 6.dp)
                     ) {
                         Text(
                             text = tag,
@@ -901,12 +906,12 @@ fun FocusHomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp)
+                        .padding(bottom = Dimens.space3)
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(EmeraldDim.copy(alpha = 0.35f))
                         .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusMd))
                         .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -944,7 +949,7 @@ fun FocusHomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -954,7 +959,7 @@ fun FocusHomeScreen(
                             .background(if (uiState.isLectureSession) IndigoDim.copy(alpha = 0.55f) else SlateSurface)
                             .border(1.dp, if (uiState.isLectureSession) IndigoBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { onToggleLectureSession(!uiState.isLectureSession) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = Dimens.space3, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1002,10 +1007,10 @@ fun FocusHomeScreen(
                     .background(IndigoDim.copy(alpha = 0.45f))
                     .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
                     .clickable {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.confirm()
                         onLogLectureCheckpoint()
                     }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .padding(horizontal = Dimens.space3, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1027,7 +1032,7 @@ fun FocusHomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = Dimens.space3),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1046,10 +1051,10 @@ fun FocusHomeScreen(
                             RoundedCornerShape(50)
                         )
                         .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.confirm()
                             onLogQuestionLap()
                         }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .padding(horizontal = Dimens.space3, vertical = 9.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1079,7 +1084,7 @@ fun FocusHomeScreen(
                             mistakeNoteInput = ""
                             showMistakeDialog = true
                         }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .padding(horizontal = Dimens.space3, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -1104,7 +1109,7 @@ fun FocusHomeScreen(
         // Start / Pause / Reset Controls
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
             Button(
                 onClick = {
@@ -1185,7 +1190,7 @@ fun FocusHomeScreen(
                     color = if (uiState.strictModeEnabled) EmeraldFocus.copy(alpha = 0.55f) else SlateBorder,
                     shape = RoundedCornerShape(Dimens.radiusMd)
                 )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = Dimens.space4, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1232,6 +1237,7 @@ fun FocusHomeScreen(
             Switch(
                 checked = uiState.strictModeEnabled,
                 onCheckedChange = { enabled ->
+                    if (enabled) haptics.toggleOn() else haptics.toggleOff()
                     if (enabled && !uiState.accessibilityEnabled) {
                         showPermissionsSheet = true
                     } else {
@@ -1271,8 +1277,8 @@ fun FocusHomeScreen(
                 .clip(RoundedCornerShape(Dimens.radiusMd))
                 .background(palette.surface)
                 .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = Dimens.space4, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space2)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1282,7 +1288,7 @@ fun FocusHomeScreen(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = 8.dp),
+                        .padding(end = Dimens.space2),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -1377,7 +1383,7 @@ fun FocusHomeScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     Text(
                         text = "You are locking ${uiState.formattedTime} (${uiState.subjectTag.ifBlank { "General Focus" }}).",
                         color = TextPrimary,
@@ -1422,7 +1428,7 @@ fun FocusHomeScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     Text(
                         text = "Strict Mode is active. Type END EARLY to confirm an emergency exit (logged to your session).",
                         color = TextSecondary,
@@ -1563,13 +1569,13 @@ private fun StudyAppsWhitelistCard(
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateSurface)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-            .padding(horizontal = 4.dp, vertical = 14.dp),
+            .padding(horizontal = Dimens.space1, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = Dimens.space2),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1614,7 +1620,7 @@ private fun StudyAppsWhitelistCard(
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
         ) {
             item(key = "allow_youtube") {
                 AllowlistChipToggle(
@@ -1662,7 +1668,7 @@ private fun StudyAppsWhitelistCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = Dimens.space2),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1736,8 +1742,8 @@ private fun StudyAppsPermissionsSetupSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = Dimens.space5, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
             Text(
                 text = "Study-App Guard & Permissions",
@@ -1804,7 +1810,7 @@ private fun StudyAppsPermissionsSetupSheet(
                     onRefresh()
                     onDismiss()
                 },
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = Dimens.space1, bottom = 16.dp),
                 shape = RoundedCornerShape(Dimens.radiusSm),
                 colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
             ) {
@@ -1834,7 +1840,7 @@ private fun PermissionStepRow(
                 if (granted) EmeraldFocus.copy(alpha = 0.45f) else SlateBorder,
                 RoundedCornerShape(Dimens.radiusMd)
             )
-            .padding(12.dp),
+            .padding(Dimens.space3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

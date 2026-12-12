@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.leaderboard
+import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
+import app.omkar.lockedin.nativeui.ui.theme.LockedInSkeletonList
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.background
@@ -96,15 +98,15 @@ fun LeaderboardSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = Dimens.space5, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = AmberStreak)
                     Column {
                         Text("Focus Leaderboard", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -127,7 +129,7 @@ fun LeaderboardSheet(
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(SlateElevated)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                    .padding(4.dp),
+                    .padding(Dimens.space1),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 LeaderboardPeriod.entries.forEach { tab ->
@@ -138,7 +140,7 @@ fun LeaderboardSheet(
                             .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (selected) IndigoPrimary else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { period = tab }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = Dimens.space2),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -160,7 +162,7 @@ fun LeaderboardSheet(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(Brush.linearGradient(listOf(IndigoDim.copy(alpha = 0.45f), EmeraldDim.copy(alpha = 0.25f))))
                         .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = Dimens.space3),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -178,7 +180,7 @@ fun LeaderboardSheet(
                             color = TextPrimary
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space3), verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.End) {
                             Text("${self.points} pts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AmberStreak)
                             Text(
@@ -192,15 +194,20 @@ fun LeaderboardSheet(
             }
 
             if (isLoading && snapshot.entries.isEmpty()) {
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), color = IndigoBright)
-                }
+                LockedInSkeletonList(count = 5, modifier = Modifier.fillMaxWidth())
+            } else if (snapshot.entries.isEmpty()) {
+                LockedInEmptyState(
+                    icon = Icons.Rounded.EmojiEvents,
+                    message = "No rankings yet. Finish a focus session to appear on the board.",
+                    actionLabel = "Refresh",
+                    onAction = { reload(period) }
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     itemsIndexed(snapshot.entries, key = { _, item -> item.uid }) { index, item ->
                         val ecoState by EconomyAndPetStore.state.collectAsState()
@@ -212,7 +219,7 @@ fun LeaderboardSheet(
                     }
                 }
             }
-            Spacer(modifier = Modifier.padding(bottom = 12.dp))
+            Spacer(modifier = Modifier.padding(bottom = Dimens.space3))
         }
     }
 }
@@ -235,7 +242,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
                 if (entry.isSelf) IndigoBright.copy(alpha = 0.55f) else SlateBorder,
                 RoundedCornerShape(Dimens.radiusSm)
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = Dimens.space3, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -315,7 +322,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(AmberDim.copy(alpha = 0.35f))
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .padding(horizontal = 10.dp, vertical = Dimens.space1)
         ) {
             Text(
                 text = "${entry.points} pts",

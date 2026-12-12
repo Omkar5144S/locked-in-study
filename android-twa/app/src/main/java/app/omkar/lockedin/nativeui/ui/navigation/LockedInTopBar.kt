@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.navigation
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,7 +70,7 @@ fun LockedInTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = Dimens.space4, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -128,7 +129,7 @@ fun LockedInTopBar(
                         .clip(RoundedCornerShape(50))
                         .background(AmberDim.copy(alpha = 0.35f))
                         .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = Dimens.space2, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -152,7 +153,7 @@ fun LockedInTopBar(
                         .background(palette.elevated)
                         .border(1.dp, AmberStreak.copy(alpha = 0.4f), RoundedCornerShape(50))
                         .clickable(onClick = onCoinsClick)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = Dimens.space2, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -204,7 +205,7 @@ fun LockedInTopBar(
                             RoundedCornerShape(50)
                         )
                         .clickable(onClick = onSoundscapesClick)
-                        .padding(horizontal = 9.dp, vertical = 8.dp),
+                        .padding(horizontal = 9.dp, vertical = Dimens.space2),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSoundscapePlaying) {

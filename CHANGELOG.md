@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.7.8 — Premium: Foundation (2026-12-12)
+
+Design-system consolidation. No new features: fewer, stricter choices applied everywhere, so later screens inherit the same tokens, motion, haptics and states.
+
+- **Step 1 — audit, then reduce**: measured before the change — 371 raw `Color(0x…)` literals in `ui/`, 17 distinct `RoundedCornerShape` values, 1 964 literal `.dp` values and 62 literal `fontSize` overrides in screen files. After: **0 raw colours** in screen files (128 named tokens in `LockedInColors`), **0 raw radii** (everything is `Dimens.radiusXs/Sm/Md/Lg/Pill`), **0 literal `fontSize`** in screen files (typography slots), and 412 spacing literals moved onto `Dimens.space1..8`. Remaining spacing literals are optical values (6/10/5/14/2 dp) inside dense components and are kept on purpose until device review.
+- **Step 2 — motion language (`Motion.kt`, `TactileModifiers.kt`)**: one spec for the whole app — screen enter slides 14 % with scale 0.95 (spring damping 0.76, `NativeMainActivity` tab transition), sheets slide up at damping 0.8, button press scales to 0.97 in 90 ms, success pulses 1.04 → 1.0, errors shake 3 × 40 ms, list items fade + rise 8 dp staggered 30 ms. Every duration is clamped to 400 ms and multiplied by `ANIMATOR_DURATION_SCALE`; reduced motion still disables tab transitions outright.
+- **Step 3 — haptics (`Haptics.kt`)**: one vocabulary (`LockedInHaptics`) mapped to `CONFIRM` / `REJECT` / `TOGGLE_ON` / `TOGGLE_OFF` / `LONG_PRESS` / timer-complete tick, always respecting the system haptic setting. Applied to nav-bar taps, primary buttons, focus switches, timer completion and auth success/error (nav-bar and focus taps previously used the generic `TextHandleMove`).
+- **Step 4 — empty states (`States.kt`)**: `LockedInEmptyState` (icon + one sentence + one action) now backs the leaderboard, usage, device-calendar and AI history lists; the revision "all reviewed" card gained a real "Back to library" action. Rooms and the notes library already met the rule and keep their richer bespoke states.
+- **Step 5 — loading states**: `LockedInSkeletonList` replaces the leaderboard and usage spinners (Rooms already had skeleton rows); action spinners stay only for short in-button work and long actions keep progress text ("Solving…", "Exporting…").
+- **Version alignment**: `1.7.8` / `versionCode 230`. The plan's 228 was already consumed by v1.7.6.2 and 229 by v1.7.7; the user chose 230 to keep the updater monotonic.
+- **Tests**: 7 npm tests green, `npm run build` green, `assembleDebug` green. DEVICE verification still required: walk every tab and check that no screen still looks different from the rest.
+
 ## v1.7.7 — Notes: Power (2026-12-12)
 
 GoodNotes-parity capability release on top of the v1.7.6 feel work. All eight steps ship; every new field is additive with serde defaults so existing `.json.gz` libraries load unchanged.
