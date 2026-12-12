@@ -311,6 +311,9 @@ private class StudioCanvasPointerState {
     var movedDistancePx: Float = 0f
     var lastScreenPos: Offset = Offset.Zero
     var lastScreenTimeMs: Long = 0L
+    /** R2 Step 1c: EMA of (handler uptime - MotionEvent.eventTime) for live ink samples. */
+    var inputAgeEmaMs: Float = 0f
+    var inputAgeSamples: Int = 0
     var lastSignificantMoveMs: Long = 0L
     var lastSignificantMovePos: Offset = Offset.Zero
     var rulerBaseAngle: Float = 0f
@@ -1489,6 +1492,110 @@ internal fun ProNotebookStudio(
     var lastTapTimeMs by remember { mutableLongStateOf(0L) }
     var lastTapScreenPos by remember { mutableStateOf(Offset.Zero) }
     val context = LocalContext.current
+    // R2 Step 1b/1c: front-buffer surface for the active freehand stroke + latency debug.
+    val latencyDebugEnabled = remember {
+        context.getSharedPreferences("lockedin_latency_debug", Context.MODE_PRIVATE)
+            .getBoolean("enabled", false)
+    }
+    val frontBufferHolder = remember { mutableStateOf<android.view.SurfaceHolder?>(null) }
+    val frontPaint = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+    }
+    val frontPath = remember { android.graphics.Path() }
+    fun frontBufferActive(): Boolean =
+        wbState.tool == WhiteboardTool.PEN || wbState.tool == WhiteboardTool.HIGHLIGHTER
+
+    fun drawFrontBufferStroke() {
+        val holder = frontBufferHolder.value ?: return
+        val canvas = runCatching { holder.lockHardwareCanvas() }.getOrNull() ?: return
+        try {
+            canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+            if (!frontBufferActive()) return
+            val srcPts = livePointsBuffer
+            if (srcPts.isEmpty()) return
+            val w = canvas.width.toFloat()
+            val h = canvas.height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val zoom = wbState.zoomScale.coerceAtLeast(0.25f)
+            canvas.translate(wbState.panOffsetX, wbState.panOffsetY)
+            canvas.scale(zoom, zoom, w * 0.5f, h * 0.5f)
+            val isHi = wbState.tool == WhiteboardTool.HIGHLIGHTER
+            val baseWidth = if (isHi) {
+                (wbState.strokeThickness * 2.2f).coerceIn(6f, 48f)
+            } else {
+                wbState.strokeThickness.coerceIn(1f, 24f)
+            }
+            // R2 Step 1a: append predicted points (render-only) to the live path.
+            val predicted = WhiteboardModel.predictStrokePoints(srcPts, unrestricted = isInfiniteBoard)
+            val pts: List<NormalizedPoint> = if (predicted.isNotEmpty()) srcPts + predicted.drop(1) else srcPts
+            fun mx(nx: Float) = nx * w
+            fun my(ny: Float) = ny * h
+            val argb = Color(wbState.selectedColorArgb).toArgb()
+            frontPaint.color = if (isHi) (argb and 0x00FFFFFF) or (107 shl 24) else argb
+            frontPaint.pathEffect = null
+            if (pts.size == 1) {
+                frontPaint.style = android.graphics.Paint.Style.FILL
+                canvas.drawCircle(mx(pts[0].x), my(pts[0].y), baseWidth * 0.55f, frontPaint)
+                frontPaint.style = android.graphics.Paint.Style.STROKE
+                return
+            }
+            frontPaint.strokeWidth = baseWidth
+            val widths = liveWidthsBuffer
+            val useWidths = !isHi && wbState.penStyle != PenStyle.BALLPOINT &&
+                widths.size == srcPts.size && srcPts.size >= 2
+            if (useWidths && pts.size == 2) {
+                frontPaint.strokeWidth = (((widths[0] + widths[1]) * 0.5f)).coerceAtLeast(0.8f)
+                canvas.drawLine(mx(pts[0].x), my(pts[0].y), mx(pts[1].x), my(pts[1].y), frontPaint)
+            } else if (useWidths) {
+                var prevMidX = mx(pts[0].x)
+                var prevMidY = my(pts[0].y)
+                for (i in 1 until pts.lastIndex) {
+                    val curX = mx(pts[i].x)
+                    val curY = my(pts[i].y)
+                    val midX = (curX + mx(pts[i + 1].x)) * 0.5f
+                    val midY = (curY + my(pts[i + 1].y)) * 0.5f
+                    val wPrev = widths.getOrElse(i - 1) { baseWidth }
+                    val wCur = widths.getOrElse(i) { baseWidth }
+                    val wNext = widths.getOrElse(i + 1) { baseWidth }
+                    frontPaint.strokeWidth = (((wPrev + wCur * 2f + wNext) * 0.25f)).coerceAtLeast(0.8f)
+                    frontPath.rewind()
+                    frontPath.moveTo(prevMidX, prevMidY)
+                    frontPath.quadTo(curX, curY, midX, midY)
+                    canvas.drawPath(frontPath, frontPaint)
+                    prevMidX = midX
+                    prevMidY = midY
+                }
+                frontPaint.strokeWidth = (widths.lastOrNull() ?: baseWidth).coerceAtLeast(0.8f)
+                canvas.drawLine(prevMidX, prevMidY, mx(pts.last().x), my(pts.last().y), frontPaint)
+            } else {
+                frontPath.rewind()
+                frontPath.moveTo(mx(pts[0].x), my(pts[0].y))
+                for (i in 1 until pts.lastIndex) {
+                    val cx = mx(pts[i].x)
+                    val cy = my(pts[i].y)
+                    val midX = (cx + mx(pts[i + 1].x)) * 0.5f
+                    val midY = (cy + my(pts[i + 1].y)) * 0.5f
+                    frontPath.quadTo(cx, cy, midX, midY)
+                }
+                frontPath.lineTo(mx(pts.last().x), my(pts.last().y))
+                canvas.drawPath(frontPath, frontPaint)
+            }
+        } finally {
+            runCatching { holder.unlockCanvasAndPost(canvas) }
+        }
+    }
+
+    LaunchedEffect(
+        liveStrokeTick, wbState.zoomScale, wbState.panOffsetX, wbState.panOffsetY,
+        wbState.selectedColorArgb, wbState.strokeThickness, wbState.tool, wbState.penStyle, canvasSize
+    ) {
+        drawFrontBufferStroke()
+    }
+
     val ioScope = rememberCoroutineScope()
     val photoBitmaps = remember { mutableStateMapOf<String, ImageBitmap?>() }
     val paletteColors = if (isLightPaper) {
@@ -2102,6 +2209,11 @@ internal fun ProNotebookStudio(
             }
 
             fun processInkSample(sx: Float, sy: Float, pressure: Float, tilt: Float, eventTimeMs: Long, isFinalSample: Boolean) {
+                // R2 Step 1c: input-age EMA (uptime at handling - event time).
+                val inputAgeMs = (SystemClock.uptimeMillis() - eventTimeMs).coerceAtLeast(0L).toFloat()
+                pointerState.inputAgeEmaMs = if (pointerState.inputAgeSamples == 0) inputAgeMs
+                    else pointerState.inputAgeEmaMs * 0.8f + inputAgeMs * 0.2f
+                pointerState.inputAgeSamples++
                 val moveDistFromDown = kotlin.math.hypot((sx - pointerState.downPos.x).toDouble(), (sy - pointerState.downPos.y).toDouble()).toFloat()
                 if (moveDistFromDown > pointerState.movedDistancePx) pointerState.movedDistancePx = moveDistFromDown
 
@@ -3314,7 +3426,8 @@ internal fun ProNotebookStudio(
                                 revealedItemIds = revealSnapshot,
                                 recallViewEnabled = recallViewEnabled
                             )
-                        } else if (livePointsBuffer.isNotEmpty()) {
+                        } else if (livePointsBuffer.isNotEmpty() && !frontBufferActive()) {
+                            // R2 Step 1b: PEN/HIGHLIGHTER live ink is drawn by the front-buffer SurfaceView.
                             val isLasso = wbState.tool == WhiteboardTool.LASSO || pointerState.barrelLasso
                             val isHi = !isLasso && wbState.tool == WhiteboardTool.HIGHLIGHTER
                             val isEr = !isLasso && wbState.tool == WhiteboardTool.ERASER
@@ -3356,6 +3469,32 @@ internal fun ProNotebookStudio(
                                 lassoDashEffect = liveLassoDashEffect,
                                 strokeDashEffect = liveStrokeDashEffect
                             )
+                            // R2 Step 1a: predicted segment in a separate draw call (render-only).
+                            if (activeShape == "freehand" && !isLasso) {
+                                val predicted = WhiteboardModel.predictStrokePoints(
+                                    livePointsBuffer,
+                                    unrestricted = latestIsInfiniteBoard
+                                )
+                                if (predicted.isNotEmpty()) {
+                                    drawLiveStrokeZeroAlloc(
+                                        pts = predicted,
+                                        widths = emptyList(),
+                                        color = previewColor,
+                                        width = previewWidth,
+                                        shape = "freehand",
+                                        isDashed = false,
+                                        penStyleId = wbState.penStyle.id,
+                                        isLasso = false,
+                                        canvasW = w,
+                                        canvasH = h,
+                                        nativePath = liveNativePath,
+                                        nativePaint = liveNativePaint,
+                                        haloPaint = liveHaloPaint,
+                                        lassoDashEffect = liveLassoDashEffect,
+                                        strokeDashEffect = liveStrokeDashEffect
+                                    )
+                                }
+                            }
                         }
 
                         // Unified Lasso Group Bounding Box OR Single-Item Bounding Box
@@ -3458,6 +3597,60 @@ internal fun ProNotebookStudio(
                             isLightPaper = isLightPaper
                         )
                     }
+                }
+
+                // R2 Step 1b: front-buffer SurfaceView for the active freehand stroke.
+                // Transparent where not drawing; commits to the Compose canvas on pen-up
+                // (the stroke lands in personalStrokes and Layer 1 re-bakes it).
+                AndroidView(
+                    factory = { ctx ->
+                        android.view.SurfaceView(ctx).also { sv ->
+                            sv.isClickable = false
+                            sv.isFocusable = false
+                            sv.holder.addCallback(object : android.view.SurfaceHolder.Callback {
+                                override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                                    frontBufferHolder.value = holder
+                                    drawFrontBufferStroke()
+                                }
+
+                                override fun surfaceChanged(
+                                    holder: android.view.SurfaceHolder,
+                                    format: Int,
+                                    width: Int,
+                                    height: Int
+                                ) {
+                                    frontBufferHolder.value = holder
+                                    drawFrontBufferStroke()
+                                }
+
+                                override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+                                    if (frontBufferHolder.value == holder) frontBufferHolder.value = null
+                                }
+                            })
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // R2 Step 1c: latency debug overlay (toggled by long-pressing the version
+            // text in Settings). Input age = handler uptime - MotionEvent.eventTime (EMA).
+            if (latencyDebugEnabled) {
+                val overlayTick = liveStrokeTick
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "ink age ${String.format(Locale.US, "%.1f", pointerState.inputAgeEmaMs)} ms EMA • samples ${pointerState.inputAgeSamples} • predict+front-buffer",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
                 }
             }
 

@@ -10,7 +10,9 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,7 +111,7 @@ private val POMODORO_PRESETS = listOf(15, 25, 45, 50, 60)
 private val BREAK_PRESETS = listOf(5, 10, 15)
 private val EXPERIMENTAL_GEMINI_MODELS = emptySet<String>()
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun NativeSettingsSheet(
     appVersion: String,
@@ -773,6 +775,28 @@ fun NativeSettingsSheet(
                         }
                     }
                 }
+
+                // R2 Step 1c: long-press version toggles the ink-latency debug overlay.
+                val latencyPrefs = remember {
+                    context.getSharedPreferences("lockedin_latency_debug", Context.MODE_PRIVATE)
+                }
+                Text(
+                    text = "v$appVersion • long-press: ink latency debug",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                    modifier = Modifier.combinedClickable(
+                        onClick = {},
+                        onLongClick = {
+                            val next = !latencyPrefs.getBoolean("enabled", false)
+                            latencyPrefs.edit().putBoolean("enabled", next).apply()
+                            Toast.makeText(
+                                context,
+                                if (next) "Ink latency overlay ON" else "Ink latency overlay OFF",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))

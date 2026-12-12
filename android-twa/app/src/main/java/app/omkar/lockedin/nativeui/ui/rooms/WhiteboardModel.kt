@@ -661,6 +661,49 @@ object WhiteboardModel {
         )
     }
 
+    /**
+     * R2 Step 1a: stroke prediction for low-latency ink.
+     *
+     * Extrapolates [count] points from the last segment velocity so the live
+     * stroke is drawn ahead of the next frame; real samples replace the
+     * prediction as they arrive (the prediction is render-only, never committed).
+     * Total extension is clamped to [maxExtension] in normalized units so a fast
+     * flick cannot overshoot, and points are clamped to the page unless
+     * [unrestricted] (infinite canvas). Returns a list starting with the last
+     * real point (so it connects), or empty when prediction is not meaningful.
+     */
+    fun predictStrokePoints(
+        points: List<NormalizedPoint>,
+        unrestricted: Boolean,
+        count: Int = 2,
+        maxExtension: Float = 0.02f
+    ): List<NormalizedPoint> {
+        if (points.size < 3 || count <= 0) return emptyList()
+        val last = points.last()
+        val prev = points[points.size - 2]
+        val vx = last.x - prev.x
+        val vy = last.y - prev.y
+        val stepLen = hypot(vx.toDouble(), vy.toDouble()).toFloat()
+        if (stepLen <= 0f || !stepLen.isFinite()) return emptyList()
+        val totalLen = stepLen * count
+        val scale = if (totalLen > maxExtension) maxExtension / totalLen else 1f
+        val sx = vx * scale
+        val sy = vy * scale
+        val out = ArrayList<NormalizedPoint>(count + 1)
+        out.add(last)
+        for (i in 1..count) {
+            var px = last.x + sx * i
+            var py = last.y + sy * i
+            if (!unrestricted) {
+                px = px.coerceIn(0f, 1f)
+                py = py.coerceIn(0f, 1f)
+            }
+            val candidate = NormalizedPoint(px, py)
+            if (candidate != out.last()) out.add(candidate)
+        }
+        return if (out.size > 1) out else emptyList()
+    }
+
     fun undoLast(
         state: DualWhiteboardState,
         authorUid: String? = null,
