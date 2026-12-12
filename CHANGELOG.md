@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.7.6.1 — Notes: Feel DEVICE fixes (2026-12-12)
+
+Device feedback on v1.7.6: stylus still laggy on iQOO 15, jank while writing on Vivo Y33s, and library long-press did nothing.
+
+- **Front-buffer drawn synchronously in the touch handler**: the active-stroke SurfaceView redraw now happens at the end of each ACTION_MOVE batch (and clears synchronously on pen-up) instead of via LaunchedEffect, which landed a frame late. SurfaceView also gets `setZOrderOnTop(true)` so it isn't software-composited behind clipped parents.
+- **Library long-press**: selection entry no longer disabled in Custom sort mode (it silently did nothing after any drag-reorder switched the mode). Drag-reorder moved from whole-card long-press-drag (which conflicted with selection) to an explicit handle on each cover in Custom mode.
+- **Version alignment**: `1.7.6.1` / `versionCode 227`.
+
 ## v1.7.6 — Notes: Feel (2026-12-12)
 
 The notebook now *feels* premium: ink state has a single owner, writing is predicted and front-buffered, the library gets real organisation, and PDF export is shareable. (Note: `v1.7.5.1` was never tagged; its delivery wiring — Cloudflare Pages deploy, R2 upload steps, TURN config — ships inside this release. The R2 upload steps skip with a warning when Cloudflare secrets are absent so the GitHub Release always publishes.)

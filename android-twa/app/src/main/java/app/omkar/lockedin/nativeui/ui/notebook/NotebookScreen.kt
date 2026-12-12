@@ -180,7 +180,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.ImageBitmap
@@ -3270,6 +3269,9 @@ internal fun ProNotebookStudio(
                                                 isFinalSample = true
                                             )
                                             liveStrokeTick++
+                                            // R2 Step 1 fix: draw front-buffer synchronously in the
+                                            // input handler (effect-based redraw landed a frame late).
+                                            drawFrontBufferStroke()
                                         }
                                     }
 
@@ -3378,6 +3380,7 @@ internal fun ProNotebookStudio(
                                             liveStrokeTick++
                                         }
                                         finishInkDrawingGesture(event)
+                                        drawFrontBufferStroke()
                                     }
                                     else -> Unit
                                 }
@@ -3777,6 +3780,7 @@ internal fun ProNotebookStudio(
                 AndroidView(
                     factory = { ctx ->
                         android.view.SurfaceView(ctx).also { sv ->
+                            sv.setZOrderOnTop(true)
                             sv.isClickable = false
                             sv.isFocusable = false
                             sv.holder.addCallback(object : android.view.SurfaceHolder.Callback {
@@ -5711,35 +5715,7 @@ internal fun ProNotebookStudio(
                                     modifier = Modifier
                                         .onSizeChanged { cardSizePx = it }
                                         .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
-                                        .zIndex(if (dragOffset != Offset.Zero) 1f else 0f)
-                                        .pointerInput(itemDeck.id, uiState.librarySortMode, librarySelectionMode, showTrashView) {
-                                            if (uiState.librarySortMode == LibrarySortMode.CUSTOM && !librarySelectionMode && !showTrashView) {
-                                                detectDragGesturesAfterLongPress(
-                                                    onDragStart = { dragOffset = Offset.Zero },
-                                                    onDragEnd = {
-                                                        val cols = libraryColumns
-                                                        val cellW = (cardSizePx.width + 12.dp.roundToPx()).coerceAtLeast(1)
-                                                        val cellH = (cardSizePx.height + 12.dp.roundToPx()).coerceAtLeast(1)
-                                                        val dCol = (dragOffset.x / cellW).roundToInt()
-                                                        val dRow = (dragOffset.y / cellH).roundToInt()
-                                                        val target = (index + dRow * cols + dCol).coerceIn(0, visibleDecks.lastIndex)
-                                                        if (target != index) {
-                                                            val reordered = visibleDecks.toMutableList().apply {
-                                                                val moved = removeAt(index)
-                                                                add(target, moved)
-                                                            }
-                                                            attachedVm?.reorderDecks(reordered.map { it.id })
-                                                        }
-                                                        dragOffset = Offset.Zero
-                                                    },
-                                                    onDragCancel = { dragOffset = Offset.Zero },
-                                                    onDrag = { change, dragAmount ->
-                                                        change.consume()
-                                                        dragOffset += dragAmount
-                                                    }
-                                                )
-                                            }
-                                        },
+                                        .zIndex(if (dragOffset != Offset.Zero) 1f else 0f),
                                     radius = Dimens.radiusMd,
                                     borderColor = if (isSelected) palette.primaryBright else accent.copy(alpha = 0.55f)
                                 ) {
@@ -5759,10 +5735,8 @@ internal fun ProNotebookStudio(
                                                     }
                                                 },
                                                 onLongClick = {
-                                                    if (uiState.librarySortMode != LibrarySortMode.CUSTOM) {
-                                                        librarySelectionMode = true
-                                                        librarySelectedIds = setOf(itemDeck.id)
-                                                    }
+                                                    librarySelectionMode = true
+                                                    librarySelectedIds = setOf(itemDeck.id)
                                                 }
                                             )
                                     ) {
@@ -5802,6 +5776,45 @@ internal fun ProNotebookStudio(
                                                         tint = accent,
                                                         modifier = Modifier.size(22.dp)
                                                     )
+                                                }
+                                                if (uiState.librarySortMode == LibrarySortMode.CUSTOM && !librarySelectionMode && !showTrashView) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopStart)
+                                                            .padding(4.dp)
+                                                            .size(28.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color.Black.copy(alpha = 0.45f))
+                                                            .pointerInput(itemDeck.id) {
+                                                                detectDragGestures(
+                                                                    onDragStart = { dragOffset = Offset.Zero },
+                                                                    onDragEnd = {
+                                                                        val cols = libraryColumns
+                                                                        val cellW = (cardSizePx.width + 12.dp.roundToPx()).coerceAtLeast(1)
+                                                                        val cellH = (cardSizePx.height + 12.dp.roundToPx()).coerceAtLeast(1)
+                                                                        val dCol = (dragOffset.x / cellW).roundToInt()
+                                                                        val dRow = (dragOffset.y / cellH).roundToInt()
+                                                                        val target = (index + dRow * cols + dCol).coerceIn(0, visibleDecks.lastIndex)
+                                                                        if (target != index) {
+                                                                            val reordered = visibleDecks.toMutableList().apply {
+                                                                                val moved = removeAt(index)
+                                                                                add(target, moved)
+                                                                            }
+                                                                            attachedVm?.reorderDecks(reordered.map { it.id })
+                                                                        }
+                                                                        dragOffset = Offset.Zero
+                                                                    },
+                                                                    onDragCancel = { dragOffset = Offset.Zero },
+                                                                    onDrag = { change, dragAmount ->
+                                                                        change.consume()
+                                                                        dragOffset += dragAmount
+                                                                    }
+                                                                )
+                                                            },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Drag to reorder", tint = Color.White, modifier = Modifier.size(16.dp))
+                                                    }
                                                 }
                                                 if (isSelected) {
                                                     Box(
