@@ -30,6 +30,7 @@ if (turnLocalPropsFile.exists()) {
 def turnUrls = System.getenv("TURN_URLS") ?: turnLocalProps.getProperty("TURN_URLS", "") ?: ""
 def turnUsername = System.getenv("TURN_USERNAME") ?: turnLocalProps.getProperty("TURN_USERNAME", "") ?: ""
 def turnPassword = System.getenv("TURN_PASSWORD") ?: turnLocalProps.getProperty("TURN_PASSWORD", "") ?: ""
+def youtubeCatalogUrl = System.getenv("YOUTUBE_CATALOG_URL") ?: turnLocalProps.getProperty("YOUTUBE_CATALOG_URL", "") ?: ""
 
 android {
     compileSdkVersion 36
@@ -38,11 +39,12 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 231
-        versionName "1.7.9"
+        versionCode 233
+        versionName "1.8.1"
         buildConfigField "String", "TURN_URLS", "\"${turnUrls.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_USERNAME", "\"${turnUsername.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_PASSWORD", "\"${turnPassword.replace('\\', '\\\\').replace('"', '\\"')}\""
+        buildConfigField "String", "YOUTUBE_CATALOG_URL", "\"${youtubeCatalogUrl.replace('\\', '\\\\').replace('"', '\\"')}\""
 
         resValue "string", "appName", "LOCKED-IN Study"
         resValue "string", "launcherName", "LOCKED-IN"
@@ -104,6 +106,7 @@ android {
     kotlinOptions {
         jvmTarget = '17'
     }
+    sourceSets.main.assets.srcDir("../../data")
     lintOptions {
         checkReleaseBuilds false
     }
@@ -131,6 +134,7 @@ dependencies {
     implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
     implementation 'androidx.media3:media3-session:1.5.1'
+    implementation 'com.pierfrancescosoffritti.androidyoutubeplayer:core:12.1.0'
     implementation 'androidx.security:security-crypto:1.1.0-alpha06'
     implementation 'io.getstream:stream-webrtc-android:1.2.2'
     implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'

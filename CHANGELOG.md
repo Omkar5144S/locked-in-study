@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.8.1 — PYQ Bank + Daily Question (2026-12-13)
+
+- **Schema & Content (`data/pyq-bank.json`, `scripts/build-pyq-bank.mjs`)**: upgraded the PYQ bank schema with `id`, `subject`, `difficulty`, `solution`, `tags`, and `source` while preserving backward compatibility for legacy 6-field entries. Populated 391 original JEE questions (130 Physics, 130 Chemistry, 131 Maths; 90 easy, 234 medium, 67 hard) covering Class 11 & 12 chapters, each with 4 options, a worked solution, and a named common trap.
+- **Practice UI (`PyqBankScreen.kt`, `PyqBankStore.kt`)**: added Browse (Subject → Chapter → Question), Practice (instant feedback, streak counter, trap reveal, on-demand worked solution), and Timed (20 questions, 30-minute countdown, end-of-test review) modes inside AI → PYQ Bank. Wrong answers are automatically logged to the Mistake Book (`StudyHistoryStore`).
+- **Daily Question & Reminder (`DailyPyqReceiver.kt`, `AndroidManifest.xml`, `NativeMainActivity.kt`)**: deterministic daily selection (`questions[dayOfYear % questions.size]`), daily streak tracking, user-configurable reminder time via `AlarmManager` + `BOOT_COMPLETED` rescheduling, and deep-linking from the notification directly to Today's PYQ.
+- **Analytics & Revision**: added chapter-wise accuracy tracking, weakest 5 chapters summary, and a **Revise these** action that builds a `RevisionDeck` and launches `RevisionScreen`.
+- **Tests**: added `tests/pyq-bank.test.mjs` and `PyqBankLogicTest.kt` covering schema normalization/migration, deterministic daily selection, chapter accuracy, weakest-chapter ranking, and revision deck generation.
+- **Version alignment**: `1.8.1` / `versionCode 233`. Pending DEVICE verification and release tag push.
+
+## v1.8.0 — YouTube Study Mode (2026-12-13)
+
+- Added a manual YouTube Data API catalog builder, channel seed list, committed offline catalog, title-based subject/chapter tagging and 90-second Shorts filter. The YouTube API key is used only by the manual build script.
+- Added local subject, chapter, search, language and duration browsing inside the AI tab, plus an embedded YouTube IFrame player with local resume progress and an offline playback state.
+- Added catalog tests for tags and short filtering, plus Android tests for offline search, progress bounds and duration filtering.
+- Version alignment: `1.8.0` / `versionCode 232`.
+- Release remains incomplete pending an API-key catalog build, R2 catalog URL, device verification, release tag and GitHub Actions APK verification.
+
 ## v1.7.9 — Premium: Finish (2026-12-12)
 
 Onboarding, accessibility and consistency pass. This closes the `v1.6.x → v1.7.9` cycle.

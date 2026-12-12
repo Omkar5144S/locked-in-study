@@ -1,0 +1,105 @@
+package app.omkar.lockedin.nativeui.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class StudyVideo(
+    val id: String,
+    val title: String,
+    val channelId: String,
+    val channelName: String,
+    val durationSec: Int,
+    val publishedAt: String,
+    val subject: String,
+    val chapter: String,
+    val language: String
+)
+
+data class StudyChannel(val id: String, val name: String, val subject: String, val language: String)
+data class YouTubeCatalog(val version: Int, val channels: List<StudyChannel>, val videos: List<StudyVideo>)
+
+object YouTubeStudyLogic {
+    const val MIN_VIDEO_SECONDS = 90
+    fun keepVideo(durationSec: Int): Boolean = durationSec >= MIN_VIDEO_SECONDS
+    fun search(videos: List<StudyVideo>, query: String): List<StudyVideo> {
+        val clean = query.trim()
+        if (clean.isEmpty()) return videos
+        return videos.filter { it.title.contains(clean, true) || it.chapter.contains(clean, true) }
+    }
+    fun progressKey(videoId: String) = "video_progress_$videoId"
+    fun progress(prefs: SharedPreferences, videoId: String): Float = prefs.getFloat(progressKey(videoId), 0f)
+    fun progressPercent(seconds: Float, durationSec: Int): Int =
+        if (durationSec <= 0) 0 else ((seconds / durationSec).coerceIn(0f, 1f) * 100).toInt()
+    fun resumePosition(savedSeconds: Float, durationSec: Int): Float =
+        savedSeconds.coerceIn(0f, durationSec.coerceAtLeast(0).toFloat())
+
+    fun parse(json: String): YouTubeCatalog {
+        val root = JSONObject(json)
+        val channels = root.optJSONArray("channels").toObjects { obj ->
+            StudyChannel(obj.getString("id"), obj.getString("name"), obj.optString("subject", "Mixed"), obj.optString("language", "en"))
+        }
+        val channelNames = channels.associate { it.id to it.name }
+        val videos = root.optJSONArray("videos").toObjects { obj ->
+            val channelId = obj.getString("channelId")
+            StudyVideo(
+                obj.getString("id"), obj.getString("title"), channelId,
+                channelNames[channelId] ?: "YouTube", obj.optInt("durationSec"),
+                obj.optString("publishedAt"), obj.optString("subject", "Mixed"),
+                obj.optString("chapter", "Other"), obj.optString("language", "en")
+            )
+        }.filter { keepVideo(it.durationSec) }
+        return YouTubeCatalog(root.optInt("version", 0), channels, videos)
+    }
+
+    private inline fun <T> JSONArray?.toObjects(map: (JSONObject) -> T): List<T> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { index -> optJSONObject(index)?.let(map) }
+    }
+}
+
+class YouTubeStudyCatalogStore(private val context: Context) {
+    companion object {
+        private const val PREFS = "youtube_study"
+        private const val KEY_JSON = "catalog_json"
+        private const val KEY_CHECKED_AT = "catalog_checked_at"
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+    }
+    private val prefs get() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun loadBundled(): YouTubeCatalog {
+        val bundled = context.assets.open("youtube-catalog.json").bufferedReader().use { it.readText() }
+        val cached = prefs.getString(KEY_JSON, null)
+        val json = cached ?: bundled
+        return YouTubeStudyLogic.parse(json)
+    }
+
+    suspend fun refreshIfDue(url: String): YouTubeCatalog? = withContext(Dispatchers.IO) {
+        if (url.isBlank() || System.currentTimeMillis() - prefs.getLong(KEY_CHECKED_AT, 0L) < DAY_MS) return@withContext null
+        try {
+            val versionConnection = java.net.URL("$url.version.json").openConnection() as java.net.HttpURLConnection
+            versionConnection.connectTimeout = 5_000
+            versionConnection.readTimeout = 8_000
+            val remoteVersion = JSONObject(versionConnection.inputStream.bufferedReader().use { it.readText() }).optInt("version", 0)
+            val current = runCatching { loadBundled().version }.getOrDefault(0)
+            if (remoteVersion <= current) {
+                prefs.edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis()).apply()
+                return@withContext null
+            }
+            val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 8_000
+            connection.setRequestProperty("Accept", "application/json")
+            val remote = connection.inputStream.bufferedReader().use { it.readText() }
+            val catalog = YouTubeStudyLogic.parse(remote)
+            if (catalog.version > current && catalog.version == remoteVersion) prefs.edit().putString(KEY_JSON, remote).apply()
+            prefs.edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis()).apply()
+            catalog.takeIf { it.version > current && it.version == remoteVersion }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}

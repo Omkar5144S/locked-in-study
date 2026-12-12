@@ -32,10 +32,13 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -70,7 +73,9 @@ import app.omkar.lockedin.FocusOverlayActivity
 import app.omkar.lockedin.OnboardingActivity
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.StreamingApkUpdater
+import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
+import app.omkar.lockedin.nativeui.ui.ai.PyqBankScreen
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
@@ -82,6 +87,7 @@ import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtScreen
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtViewModel
+import app.omkar.lockedin.nativeui.ui.ai.YouTubeStudyScreen
 import app.omkar.lockedin.nativeui.ui.audio.SoundscapesSheet
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
@@ -126,6 +132,7 @@ class NativeMainActivity : ComponentActivity() {
     private val calendarViewModel: CalendarViewModel by viewModels()
 
     private var pendingRouteFromIntent by mutableStateOf<String?>(null)
+    private var openPyqDailyTrigger by mutableIntStateOf(0)
 
     private var pendingMediaAction: (() -> Unit)? = null
     private val mediaPermissionLauncher = registerForActivityResult(
@@ -147,6 +154,10 @@ class NativeMainActivity : ComponentActivity() {
             PresenceAuth.configure(this, LeaderboardRepository.WEB_API_KEY)
         }
         pendingRouteFromIntent = intent?.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
+        if (intent?.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_PYQ_DAILY, false) == true) {
+            pendingRouteFromIntent = LockedInDestination.Ai.route
+            openPyqDailyTrigger++
+        }
         if (intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Ai.route) {
             aiDoubtViewModel.prefillFromFocusCheckIn(
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_SUBJECT).orEmpty(),
@@ -627,19 +638,44 @@ class NativeMainActivity : ComponentActivity() {
                                 }
                                 LockedInDestination.Ai -> {
                                 val aiState by aiDoubtViewModel.uiState.collectAsStateWithLifecycle()
-                                AiDoubtScreen(
-                                    uiState = aiState,
-                                    onRefresh = aiDoubtViewModel::refreshConfigAndStream,
-                                    onSelectSubject = aiDoubtViewModel::selectSubject,
-                                    onSelectMode = aiDoubtViewModel::selectMode,
-                                    onQuestionChange = aiDoubtViewModel::updateQuestion,
-                                    onSubmitDoubt = aiDoubtViewModel::submitDoubt,
-                                    onCancelDoubt = aiDoubtViewModel::cancelDoubt,
-                                    onSaveToRevision = aiDoubtViewModel::saveEntryToRevisionDeck,
-                                    onOpenHistoryEntry = aiDoubtViewModel::openHistoryEntry,
-                                    onClearHistory = aiDoubtViewModel::clearHistory,
-                                    onOpenByokSettings = { showSettings = true }
-                                )
+                                var aiSubTab by rememberSaveable { mutableStateOf("ai") }
+                                LaunchedEffect(openPyqDailyTrigger) {
+                                    if (openPyqDailyTrigger > 0) {
+                                        aiSubTab = "pyq"
+                                    }
+                                }
+                                Column {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        androidx.compose.material3.TextButton(onClick = { aiSubTab = "ai" }) { androidx.compose.material3.Text("AI Tutor") }
+                                        androidx.compose.material3.TextButton(onClick = { aiSubTab = "youtube" }) { androidx.compose.material3.Text("YouTube Study") }
+                                        androidx.compose.material3.TextButton(onClick = { aiSubTab = "pyq" }) { androidx.compose.material3.Text("PYQ Bank") }
+                                    }
+                                    when (aiSubTab) {
+                                        "youtube" -> YouTubeStudyScreen(Modifier.weight(1f))
+                                        "pyq" -> PyqBankScreen(
+                                            openDailyTrigger = openPyqDailyTrigger,
+                                            onLaunchRevisionDeck = { deck ->
+                                                RevisionDeckStore.saveDeck(this@NativeMainActivity, deck)
+                                                activeRevisionDeck = deck
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        else -> AiDoubtScreen(
+                                            uiState = aiState,
+                                            onRefresh = aiDoubtViewModel::refreshConfigAndStream,
+                                            onSelectSubject = aiDoubtViewModel::selectSubject,
+                                            onSelectMode = aiDoubtViewModel::selectMode,
+                                            onQuestionChange = aiDoubtViewModel::updateQuestion,
+                                            onSubmitDoubt = aiDoubtViewModel::submitDoubt,
+                                            onCancelDoubt = aiDoubtViewModel::cancelDoubt,
+                                            onSaveToRevision = aiDoubtViewModel::saveEntryToRevisionDeck,
+                                            onOpenHistoryEntry = aiDoubtViewModel::openHistoryEntry,
+                                            onClearHistory = aiDoubtViewModel::clearHistory,
+                                            onOpenByokSettings = { showSettings = true },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
                                 }
                                 LockedInDestination.Calendar -> {
                                 val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
@@ -1082,6 +1118,10 @@ class NativeMainActivity : ComponentActivity() {
         setIntent(intent)
         pendingRouteFromIntent = intent.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
             ?: intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION)
+        if (intent.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_PYQ_DAILY, false)) {
+            pendingRouteFromIntent = LockedInDestination.Ai.route
+            openPyqDailyTrigger++
+        }
         if (intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Ai.route) {
             aiDoubtViewModel.prefillFromFocusCheckIn(
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_SUBJECT).orEmpty(),

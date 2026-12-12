@@ -1,0 +1,1003 @@
+package app.omkar.lockedin.nativeui.ui.ai
+
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
+import app.omkar.lockedin.nativeui.data.PyqAttemptStat
+import app.omkar.lockedin.nativeui.data.PyqBankLogic
+import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.PyqQuestion
+import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.ui.theme.AmberDim
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
+import java.util.Calendar
+import java.util.Locale
+
+private enum class PyqMode(val label: String) {
+    BROWSE("Browse"),
+    PRACTICE("Practice"),
+    TIMED("Timed"),
+    ANALYTICS("Analytics")
+}
+
+private enum class BrowseStep { SUBJECTS, CHAPTERS, QUESTIONS }
+
+@Composable
+fun PyqBankScreen(
+    openDailyTrigger: Int = 0,
+    onLaunchRevisionDeck: (RevisionDeck) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val questions = remember(context) {
+        runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList())
+    }
+    var stats by remember(context) { mutableStateOf(PyqBankStore.getStats(context)) }
+    var dailyStreak by remember(context) { mutableIntStateOf(PyqBankStore.getDailyStreak(context)) }
+    var dailyAnsweredToday by remember(context) { mutableStateOf(PyqBankStore.isDailyAnsweredToday(context)) }
+    var reminderEnabled by remember(context) { mutableStateOf(PyqBankStore.isDailyReminderEnabled(context)) }
+    var reminderHour by remember(context) { mutableIntStateOf(PyqBankStore.getDailyReminderHour(context)) }
+    var reminderMinute by remember(context) { mutableIntStateOf(PyqBankStore.getDailyReminderMinute(context)) }
+
+    val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
+    val dailyQuestion = remember(questions, dayOfYear) {
+        PyqBankLogic.dailyQuestion(questions, dayOfYear)
+    }
+
+    var mode by remember { mutableStateOf(PyqMode.BROWSE) }
+
+    // Browse state
+    var browseStep by remember { mutableStateOf(BrowseStep.SUBJECTS) }
+    var selectedSubject by remember { mutableStateOf("") }
+    var selectedChapter by remember { mutableStateOf("") }
+
+    // Practice state
+    var practiceQueue by remember(questions) { mutableStateOf(questions) }
+    var practiceIndex by remember { mutableIntStateOf(0) }
+    var practiceStreak by remember { mutableIntStateOf(0) }
+    var selectedOpt by remember { mutableStateOf<Int?>(null) }
+    var showSolution by remember { mutableStateOf(false) }
+
+    // Notification permission launcher for Android 13+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            reminderEnabled = true
+            PyqBankStore.setDailyReminderEnabled(context, true)
+            DailyPyqScheduler.scheduleDaily(context, reminderHour, reminderMinute)
+        }
+    }
+
+    val openDailyPractice: () -> Unit = {
+        dailyQuestion?.let { dq ->
+            practiceQueue = listOf(dq) + questions.filterNot { it.id == dq.id }
+            practiceIndex = 0
+            selectedOpt = null
+            showSolution = false
+            mode = PyqMode.PRACTICE
+        }
+    }
+
+    LaunchedEffect(openDailyTrigger) {
+        if (openDailyTrigger > 0 && dailyQuestion != null) {
+            openDailyPractice()
+        }
+    }
+
+    val openTimePicker: () -> Unit = {
+        TimePickerDialog(
+            context,
+            { _, hour, minute ->
+                reminderHour = hour
+                reminderMinute = minute
+                PyqBankStore.setDailyReminderTime(context, hour, minute)
+                if (reminderEnabled) {
+                    DailyPyqScheduler.scheduleDaily(context, hour, minute)
+                }
+            },
+            reminderHour,
+            reminderMinute,
+            false
+        ).show()
+    }
+
+    val toggleReminder: () -> Unit = {
+        if (reminderEnabled) {
+            reminderEnabled = false
+            PyqBankStore.setDailyReminderEnabled(context, false)
+            DailyPyqScheduler.cancelDaily(context)
+        } else {
+            val needsPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            if (needsPerm) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                reminderEnabled = true
+                PyqBankStore.setDailyReminderEnabled(context, true)
+                DailyPyqScheduler.scheduleDaily(context, reminderHour, reminderMinute)
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ObsidianBg)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Daily Question Banner
+        DailyQuestionBanner(
+            dailyQuestion = dailyQuestion,
+            dailyStreak = dailyStreak,
+            answeredToday = dailyAnsweredToday,
+            reminderEnabled = reminderEnabled,
+            reminderTimeLabel = String.format(Locale.US, "%02d:%02d", reminderHour, reminderMinute),
+            onSolveDaily = openDailyPractice,
+            onToggleReminder = toggleReminder,
+            onPickTime = openTimePicker
+        )
+
+        // Mode Switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PyqMode.entries.forEach { m ->
+                FilterChip(
+                    selected = mode == m,
+                    onClick = { mode = m },
+                    label = { Text(m.label) }
+                )
+            }
+        }
+
+        when (mode) {
+            PyqMode.BROWSE -> BrowsePyqView(
+                questions = questions,
+                stats = stats,
+                step = browseStep,
+                selectedSubject = selectedSubject,
+                selectedChapter = selectedChapter,
+                onSelectSubject = { subj ->
+                    selectedSubject = subj
+                    browseStep = BrowseStep.CHAPTERS
+                },
+                onSelectChapter = { chap ->
+                    selectedChapter = chap
+                    browseStep = BrowseStep.QUESTIONS
+                },
+                onBack = {
+                    when (browseStep) {
+                        BrowseStep.QUESTIONS -> {
+                            selectedChapter = ""
+                            browseStep = BrowseStep.CHAPTERS
+                        }
+                        BrowseStep.CHAPTERS -> {
+                            selectedSubject = ""
+                            browseStep = BrowseStep.SUBJECTS
+                        }
+                        BrowseStep.SUBJECTS -> Unit
+                    }
+                },
+                onOpenQuestion = { q, chapterList ->
+                    val idx = chapterList.indexOfFirst { it.id == q.id }.coerceAtLeast(0)
+                    practiceQueue = chapterList
+                    practiceIndex = idx
+                    selectedOpt = null
+                    showSolution = false
+                    mode = PyqMode.PRACTICE
+                },
+                modifier = Modifier.weight(1f)
+            )
+
+            PyqMode.PRACTICE -> PracticePyqView(
+                queue = practiceQueue,
+                index = practiceIndex,
+                streak = practiceStreak,
+                selectedOption = selectedOpt,
+                showSolution = showSolution,
+                isDailyQuestion = practiceQueue.getOrNull(practiceIndex)?.id == dailyQuestion?.id,
+                onSelectOption = { optIdx ->
+                    if (selectedOpt != null) return@PracticePyqView
+                    val q = practiceQueue.getOrNull(practiceIndex) ?: return@PracticePyqView
+                    selectedOpt = optIdx
+                    val correct = PyqBankStore.recordAttempt(context, q, optIdx)
+                    stats = PyqBankStore.getStats(context)
+                    practiceStreak = if (correct) practiceStreak + 1 else 0
+                    if (q.id == dailyQuestion?.id) {
+                        dailyStreak = PyqBankStore.recordDailyAnswered(context)
+                        dailyAnsweredToday = true
+                    }
+                },
+                onToggleSolution = { showSolution = !showSolution },
+                onNext = {
+                    if (practiceQueue.isNotEmpty()) {
+                        practiceIndex = (practiceIndex + 1) % practiceQueue.size
+                        selectedOpt = null
+                        showSolution = false
+                    }
+                },
+                onPrev = {
+                    if (practiceQueue.isNotEmpty()) {
+                        practiceIndex = if (practiceIndex > 0) practiceIndex - 1 else practiceQueue.lastIndex
+                        selectedOpt = null
+                        showSolution = false
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+
+            PyqMode.TIMED -> TimedPyqView(
+                allQuestions = questions,
+                onFinished = {
+                    stats = PyqBankStore.getStats(context)
+                },
+                modifier = Modifier.weight(1f)
+            )
+
+            PyqMode.ANALYTICS -> PyqAnalyticsView(
+                questions = questions,
+                stats = stats,
+                onReviseChapters = { weakChapters ->
+                    val deck = PyqBankLogic.buildRevisionDeckForChapters(questions, weakChapters)
+                    onLaunchRevisionDeck(deck)
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyQuestionBanner(
+    dailyQuestion: PyqQuestion?,
+    dailyStreak: Int,
+    answeredToday: Boolean,
+    reminderEnabled: Boolean,
+    reminderTimeLabel: String,
+    onSolveDaily: () -> Unit,
+    onToggleReminder: () -> Unit,
+    onPickTime: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = SlateSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, if (answeredToday) EmeraldFocus.copy(alpha = 0.5f) else IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Today's PYQ",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = IndigoBright,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(AmberDim.copy(alpha = 0.45f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("$dailyStreak d", style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                }
+                IconButton(onClick = onToggleReminder, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        Icons.Rounded.Notifications,
+                        contentDescription = "Toggle daily reminder",
+                        tint = if (reminderEnabled) EmeraldFocus else TextMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    reminderTimeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (reminderEnabled) TextPrimary else TextMuted,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(SlateElevated)
+                        .clickable(onClick = onPickTime)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+            if (dailyQuestion != null) {
+                Text(
+                    "${dailyQuestion.subject} • ${dailyQuestion.chapter} (${dailyQuestion.difficulty})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        if (answeredToday) "Completed today" else "Tap to keep your daily streak",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (answeredToday) EmeraldFocus else TextMuted
+                    )
+                    Button(
+                        onClick = onSolveDaily,
+                        colors = ButtonDefaults.buttonColors(containerColor = if (answeredToday) SlateElevated else IndigoPrimary),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (answeredToday) "Review" else "Solve Now", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowsePyqView(
+    questions: List<PyqQuestion>,
+    stats: Map<String, PyqAttemptStat>,
+    step: BrowseStep,
+    selectedSubject: String,
+    selectedChapter: String,
+    onSelectSubject: (String) -> Unit,
+    onSelectChapter: (String) -> Unit,
+    onBack: () -> Unit,
+    onOpenQuestion: (PyqQuestion, List<PyqQuestion>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (step != BrowseStep.SUBJECTS) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("← Back", color = IndigoBright) }
+                Text(
+                    when (step) {
+                        BrowseStep.CHAPTERS -> selectedSubject
+                        BrowseStep.QUESTIONS -> "$selectedSubject • $selectedChapter"
+                        BrowseStep.SUBJECTS -> ""
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        when (step) {
+            BrowseStep.SUBJECTS -> {
+                val subjects = remember(questions) {
+                    listOf("Physics", "Chemistry", "Maths").filter { subj ->
+                        questions.any { it.subject.equals(subj, ignoreCase = true) }
+                    } + questions.map { it.subject }.distinct().filterNot {
+                        it in listOf("Physics", "Chemistry", "Maths")
+                    }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(subjects) { subj ->
+                        val list = questions.filter { it.subject == subj }
+                        val attempted = list.count { (stats[it.id]?.attempted ?: 0) > 0 }
+                        BrowseCardRow(
+                            title = subj,
+                            subtitle = "${list.size} questions • $attempted attempted",
+                            onClick = { onSelectSubject(subj) }
+                        )
+                    }
+                }
+            }
+
+            BrowseStep.CHAPTERS -> {
+                val subjList = remember(questions, selectedSubject) {
+                    questions.filter { it.subject == selectedSubject }
+                }
+                val chapters = remember(subjList) { subjList.map { it.chapter }.distinct().sorted() }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(chapters) { chap ->
+                        val cList = subjList.filter { it.chapter == chap }
+                        val attempted = cList.count { (stats[it.id]?.attempted ?: 0) > 0 }
+                        BrowseCardRow(
+                            title = chap,
+                            subtitle = "${cList.size} questions • $attempted attempted",
+                            onClick = { onSelectChapter(chap) }
+                        )
+                    }
+                }
+            }
+
+            BrowseStep.QUESTIONS -> {
+                val qList = remember(questions, selectedSubject, selectedChapter) {
+                    questions.filter { it.subject == selectedSubject && it.chapter == selectedChapter }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(qList) { item ->
+                        val st = stats[item.id]
+                        val statusText = when {
+                            st == null || st.attempted == 0 -> item.difficulty.uppercase(Locale.ROOT)
+                            st.correct > 0 -> "${item.difficulty.uppercase(Locale.ROOT)} • Solved"
+                            else -> "${item.difficulty.uppercase(Locale.ROOT)} • Needs review"
+                        }
+                        BrowseCardRow(
+                            title = item.q,
+                            subtitle = "${item.exam} • $statusText",
+                            onClick = { onOpenQuestion(item, qList) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowseCardRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = SlateSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, fontWeight = FontWeight.Medium, maxLines = 3)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        }
+    }
+}
+
+@Composable
+private fun PracticePyqView(
+    queue: List<PyqQuestion>,
+    index: Int,
+    streak: Int,
+    selectedOption: Int?,
+    showSolution: Boolean,
+    isDailyQuestion: Boolean,
+    onSelectOption: (Int) -> Unit,
+    onToggleSolution: () -> Unit,
+    onNext: () -> Unit,
+    onPrev: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val q = queue.getOrNull(index)
+    if (q == null) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No questions available.", color = TextSecondary)
+        }
+        return
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Header metadata + streak
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "${q.subject} • ${q.chapter}",
+                style = MaterialTheme.typography.labelMedium,
+                color = IndigoBright,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                if (isDailyQuestion) "DAILY • ${index + 1}/${queue.size}" else "${index + 1}/${queue.size} • Streak $streak",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (streak > 0) AmberStreak else TextSecondary,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        // Question card
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = SlateSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "${q.exam} • ${q.difficulty.replaceFirstChar { it.uppercase() }}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+                Text(q.q, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+            }
+        }
+
+        // Options
+        q.opts.forEachIndexed { optIdx, optText ->
+            val answered = selectedOption != null
+            val isCorrectOpt = optIdx == q.ans
+            val isSelected = optIdx == selectedOption
+            val borderColor = when {
+                !answered -> SlateBorder
+                isCorrectOpt -> EmeraldFocus
+                isSelected -> CrimsonAlert
+                else -> SlateBorder
+            }
+            val bgColor = when {
+                !answered -> SlateSurface
+                isCorrectOpt -> EmeraldDim.copy(alpha = 0.45f)
+                isSelected -> CrimsonAlert.copy(alpha = 0.2f)
+                else -> SlateSurface
+            }
+            val label = ('A' + optIdx)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bgColor)
+                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                    .clickable(enabled = !answered) { onSelectOption(optIdx) }
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("$label.", style = MaterialTheme.typography.labelLarge, color = IndigoBright, fontWeight = FontWeight.Bold)
+                Text(optText, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+                if (answered && isCorrectOpt) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = "Correct", tint = EmeraldFocus, modifier = Modifier.size(18.dp))
+                } else if (answered && isSelected) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Incorrect", tint = CrimsonAlert, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+
+        // Post-answer feedback: trap + mistake book notice + solution on demand
+        if (selectedOption != null) {
+            if (selectedOption != q.ans) {
+                Text(
+                    "Added to Mistake Book",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CrimsonAlert,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (q.trap.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = AmberDim.copy(alpha = 0.35f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, AmberStreak.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Common Trap", style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                        Text(q.trap, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                    }
+                }
+            }
+            OutlinedButton(onClick = onToggleSolution, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showSolution) "Hide Solution" else "Show Solution")
+            }
+            if (showSolution && q.solution.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = SlateElevated,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Worked Solution", style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontWeight = FontWeight.Bold)
+                        Text(q.solution, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                    }
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            OutlinedButton(onClick = onPrev) { Text("Previous") }
+            Button(onClick = onNext) { Text("Next Question") }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun TimedPyqView(
+    allQuestions: List<PyqQuestion>,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var testSeed by remember { mutableStateOf(0L) }
+    var activeTest by remember { mutableStateOf<List<PyqQuestion>>(emptyList()) }
+    val answers = remember { mutableStateMapOf<Int, Int>() }
+    var currentIdx by remember { mutableIntStateOf(0) }
+    var remainingSec by remember { mutableIntStateOf(30 * 60) }
+    var submitted by remember { mutableStateOf(false) }
+
+    val submitTest: () -> Unit = {
+        if (!submitted && activeTest.isNotEmpty()) {
+            submitted = true
+            activeTest.forEachIndexed { idx, q ->
+                val chosen = answers[idx]
+                if (chosen != null) {
+                    PyqBankStore.recordAttempt(context, q, chosen)
+                }
+            }
+            onFinished()
+        }
+    }
+
+    LaunchedEffect(testSeed, submitted, activeTest.size) {
+        if (activeTest.isEmpty() || submitted) return@LaunchedEffect
+        while (!submitted && remainingSec > 0) {
+            delay(1000L)
+            remainingSec--
+        }
+        if (!submitted && remainingSec <= 0) {
+            submitTest()
+        }
+    }
+
+    if (activeTest.isEmpty()) {
+        Column(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Rounded.Timer, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp))
+            Spacer(Modifier.height(10.dp))
+            Text("Timed PYQ Sprint", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "20 questions • 30 minutes • No feedback until submit",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = {
+                val seed = System.currentTimeMillis()
+                testSeed = seed
+                activeTest = PyqBankLogic.timedSelection(allQuestions, count = 20, seed = seed)
+                answers.clear()
+                currentIdx = 0
+                remainingSec = 30 * 60
+                submitted = false
+            }) {
+                Text("Start 30-Min Test")
+            }
+        }
+        return
+    }
+
+    if (submitted) {
+        val correctCount = activeTest.indices.count { answers[it] == activeTest[it].ans }
+        val attemptedCount = answers.size
+        LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = SlateSurface,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, IndigoPrimary, RoundedCornerShape(14.dp))
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Test Summary", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Score: $correctCount / ${activeTest.size}  •  Attempted: $attemptedCount",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = EmeraldFocus
+                        )
+                        Text(
+                            "Wrong answers have been added to your Mistake Book.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Button(onClick = { activeTest = emptyList() }) { Text("New Timed Test") }
+                    }
+                }
+            }
+            items(activeTest.size) { idx ->
+                val q = activeTest[idx]
+                val chosen = answers[idx]
+                val isCorrect = chosen == q.ans
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = SlateSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, if (isCorrect) EmeraldFocus else CrimsonAlert, RoundedCornerShape(12.dp))
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Q${idx + 1}. ${q.subject} • ${q.chapter}", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                        Text(q.q, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                        Text(
+                            "Your answer: ${chosen?.let { q.opts.getOrNull(it) } ?: "Skipped"}  |  Correct: ${q.opts.getOrNull(q.ans).orEmpty()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isCorrect) EmeraldFocus else CrimsonAlert
+                        )
+                        if (q.trap.isNotBlank()) {
+                            Text("Trap: ${q.trap}", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
+                        }
+                        if (q.solution.isNotBlank()) {
+                            Text("Solution: ${q.solution}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val q = activeTest[currentIdx]
+    val mins = remainingSec / 60
+    val secs = remainingSec % 60
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                String.format(Locale.US, "Time left %02d:%02d", mins, secs),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (remainingSec < 180) CrimsonAlert else AmberStreak,
+                fontWeight = FontWeight.Bold
+            )
+            Text("Q ${currentIdx + 1} / ${activeTest.size}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Button(onClick = submitTest) { Text("Submit") }
+        }
+
+        // Compact palette
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            activeTest.indices.forEach { idx ->
+                val isCurrent = idx == currentIdx
+                val isAnswered = answers.containsKey(idx)
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            when {
+                                isCurrent -> IndigoPrimary
+                                isAnswered -> EmeraldDim
+                                else -> SlateElevated
+                            }
+                        )
+                        .clickable { currentIdx = idx },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("${idx + 1}", style = MaterialTheme.typography.labelSmall, color = TextPrimary)
+                }
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = SlateSurface,
+            modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${q.subject} • ${q.chapter}", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                Text(q.q, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+            }
+        }
+
+        q.opts.forEachIndexed { optIdx, optText ->
+            val isSelected = answers[currentIdx] == optIdx
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isSelected) IndigoDim.copy(alpha = 0.5f) else SlateSurface)
+                    .border(1.dp, if (isSelected) IndigoPrimary else SlateBorder, RoundedCornerShape(12.dp))
+                    .clickable { answers[currentIdx] = optIdx }
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("${'A' + optIdx}.", style = MaterialTheme.typography.labelLarge, color = IndigoBright, fontWeight = FontWeight.Bold)
+                Text(optText, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            OutlinedButton(
+                onClick = { if (currentIdx > 0) currentIdx-- },
+                enabled = currentIdx > 0
+            ) { Text("Previous") }
+            Button(
+                onClick = { if (currentIdx < activeTest.lastIndex) currentIdx++ },
+                enabled = currentIdx < activeTest.lastIndex
+            ) { Text("Next") }
+        }
+    }
+}
+
+@Composable
+private fun PyqAnalyticsView(
+    questions: List<PyqQuestion>,
+    stats: Map<String, PyqAttemptStat>,
+    onReviseChapters: (List<String>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accuracies = remember(questions, stats) { PyqBankLogic.chapterAccuracy(questions, stats) }
+    val weakest = remember(accuracies) { PyqBankLogic.weakestChapters(accuracies, limit = 5) }
+    val totalAttempted = stats.values.sumOf { it.attempted }
+    val totalCorrect = stats.values.sumOf { it.correct }
+    val overallPct = if (totalAttempted > 0) (totalCorrect * 100) / totalAttempted else 0
+
+    if (accuracies.isEmpty()) {
+        Column(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Rounded.BarChart, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp))
+            Spacer(Modifier.height(10.dp))
+            Text("No PYQ attempts yet", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Solve questions in Practice or Timed mode to see chapter accuracy and weak areas.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+        }
+        return
+    }
+
+    LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = SlateSurface,
+                modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Overall Accuracy", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text(
+                        "$overallPct% ($totalCorrect / $totalAttempted attempts)",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (weakest.isNotEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = SlateSurface,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, AmberStreak.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Weakest ${weakest.size} Chapters", style = MaterialTheme.typography.titleSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                            Button(
+                                onClick = { onReviseChapters(weakest.map { it.chapter }) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Style, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Revise these")
+                            }
+                        }
+                        weakest.forEach { item ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${item.chapter} (${item.subject})", style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1f))
+                                Text("${item.accuracyPercent}% (${item.correct}/${item.attempted})", style = MaterialTheme.typography.labelSmall, color = CrimsonAlert)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Text("Accuracy by Chapter", style = MaterialTheme.typography.titleSmall, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+        }
+
+        items(accuracies) { item ->
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = SlateSurface,
+                modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
+            ) {
+                Row(
+                    Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.chapter, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, fontWeight = FontWeight.Medium)
+                        Text(item.subject, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    }
+                    Text(
+                        "${item.accuracyPercent}% (${item.correct}/${item.attempted})",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (item.accuracyPercent >= 70) EmeraldFocus else if (item.accuracyPercent >= 40) AmberStreak else CrimsonAlert,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
