@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.placeholders
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -228,7 +229,7 @@ fun NativeSettingsSheet(
                                     onProfileSaved()
                                 }
                             },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(Dimens.radiusXs)
                         ) { Text("-") }
                         OutlinedButton(
                             onClick = {
@@ -238,7 +239,7 @@ fun NativeSettingsSheet(
                                     onProfileSaved()
                                 }
                             },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(Dimens.radiusXs)
                         ) { Text("+") }
                     }
                 }
@@ -246,7 +247,7 @@ fun NativeSettingsSheet(
                 OutlinedButton(
                     onClick = onOpenProfileSheet,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text("Edit Profile, Exam Target & Drive Backup")
                 }
@@ -298,7 +299,7 @@ fun NativeSettingsSheet(
                             val (_, msg) = EconomyAndPetStore.renamePet(context, petNameInput)
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(Dimens.radiusSm)
                     ) {
                         Text("Save", maxLines = 1)
                     }
@@ -338,7 +339,7 @@ fun NativeSettingsSheet(
                 OutlinedButton(
                     onClick = onOpenStore,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -458,7 +459,7 @@ fun NativeSettingsSheet(
                 OutlinedButton(
                     onClick = onOpenSetupGuide,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -528,7 +529,7 @@ fun NativeSettingsSheet(
                         singleLine = true,
                         label = { Text("Base URL (e.g. https://api.groq.com/openai/v1)") },
                         colors = settingsFieldColors(palette.primaryBright, palette.border),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(Dimens.radiusSm)
                     )
                 }
 
@@ -553,7 +554,7 @@ fun NativeSettingsSheet(
                         }
                     },
                     colors = settingsFieldColors(palette.primaryBright, palette.border),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 )
 
                 // Strict Per-Provider Model Presets ONLY (experimental models tucked behind toggle)
@@ -619,7 +620,7 @@ fun NativeSettingsSheet(
                         singleLine = true,
                         label = { Text("Custom Model ID") },
                         colors = settingsFieldColors(palette.primaryBright, palette.border),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(Dimens.radiusSm)
                     )
                 }
 
@@ -651,7 +652,7 @@ fun NativeSettingsSheet(
                             onByokSaved()
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Text("Save Key", maxLines = 1, softWrap = false)
@@ -678,7 +679,7 @@ fun NativeSettingsSheet(
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(Dimens.radiusSm)
                     ) {
                         if (isTestingKey) {
                             CircularProgressIndicator(
@@ -708,7 +709,7 @@ fun NativeSettingsSheet(
                             Toast.makeText(context, "Backup JSON copied to clipboard", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -718,7 +719,7 @@ fun NativeSettingsSheet(
                     OutlinedButton(
                         onClick = { showImportDialog = true },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(Dimens.radiusSm)
                     ) {
                         Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -759,7 +760,7 @@ fun NativeSettingsSheet(
                     Button(
                         onClick = onCheckUpdates,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Text("Check Updates")
@@ -768,7 +769,7 @@ fun NativeSettingsSheet(
                         Button(
                             onClick = onInstallAvailableUpdate,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus)
                         ) {
                             Text("Install ${availableVersionLabel ?: "APK"}", color = ObsidianBg)
@@ -855,9 +856,9 @@ private fun SettingsSectionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(palette.elevated)
-            .border(1.dp, palette.border, RoundedCornerShape(14.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -899,12 +900,12 @@ private fun ProviderChip(
     val palette = LocalLockedInPalette.current
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(if (selected) palette.primaryDim.copy(alpha = 0.7f) else palette.surface)
             .border(
                 1.dp,
                 if (selected) palette.primaryBright else palette.border,
-                RoundedCornerShape(10.dp)
+                RoundedCornerShape(Dimens.radiusSm)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp),
@@ -931,12 +932,12 @@ private fun FilterPill(
     val palette = LocalLockedInPalette.current
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(Dimens.radiusXs))
             .background(if (selected) palette.primary.copy(alpha = 0.25f) else palette.surface)
             .border(
                 1.dp,
                 if (selected) palette.primaryBright else palette.border,
-                RoundedCornerShape(8.dp)
+                RoundedCornerShape(Dimens.radiusXs)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -961,9 +962,9 @@ private fun PermissionStatusRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(palette.surface)
-            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

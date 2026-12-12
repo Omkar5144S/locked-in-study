@@ -89,7 +89,7 @@ fun Modifier.tactileSheetEntrance(): Modifier = composed {
  * Visible hover and hardware keyboard focus ring for desktop/tablet ergonomics.
  */
 fun Modifier.ergonomicFocusAndHoverRing(
-    shape: Shape = RoundedCornerShape(12.dp)
+    shape: Shape = RoundedCornerShape(Dimens.radiusSm)
 ): Modifier = composed {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()

@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.usage
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import android.Manifest
 import android.content.Intent
@@ -255,9 +258,9 @@ fun UsageScreen(
         }
 
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-                .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(18.dp)).padding(16.dp),
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusLg))
+                .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+                .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusLg)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Study rhythm", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
                 Text("Today  ${uiState.focusTodayMinutes / 60}h ${uiState.focusTodayMinutes % 60}m     •     7 days  ${uiState.focusWeekMinutes / 60}h ${uiState.focusWeekMinutes % 60}m", color = AmberStreak)
@@ -265,7 +268,7 @@ fun UsageScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
                     uiState.focusLastSevenDays.forEach { (day, minutes) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Box(Modifier.width(28.dp).height((12 + minutes.coerceAtMost(240) * 0.22f).dp).clip(RoundedCornerShape(6.dp))
+                            Box(Modifier.width(28.dp).height((12 + minutes.coerceAtMost(240) * 0.22f).dp).clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(Brush.verticalGradient(listOf(EmeraldFocus, IndigoPrimary.copy(alpha = .45f)))) )
                             Text(day.takeLast(2), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         }
@@ -303,7 +306,7 @@ fun UsageScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(Dimens.radiusMd),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = SlateSurface,
                     unfocusedContainerColor = SlateSurface,
@@ -328,7 +331,7 @@ fun UsageScreen(
             }
         } else {
             if (!uiState.showAllApps) item(contentType = "show_all_button") {
-                OutlinedButton(onClick = onToggleShowAllApps, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = onToggleShowAllApps, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.radiusSm)) {
                     Text("Show All Apps ($zeroUsageCount)", color = IndigoBright)
                 }
             }
@@ -337,9 +340,9 @@ fun UsageScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-                            .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusMd))
+                            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -431,7 +434,7 @@ fun UsageScreen(
 
 @Composable
 private fun FilterChipPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.clip(RoundedCornerShape(30.dp)).background(if (selected) IndigoDim else SlateSurface)) {
+    TextButton(onClick = onClick, modifier = Modifier.clip(RoundedCornerShape(Dimens.radiusPill)).background(if (selected) IndigoDim else SlateSurface)) {
         Text(label, color = if (selected) IndigoBright else TextSecondary, maxLines = 1)
     }
 }
@@ -447,9 +450,9 @@ private fun PermissionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(IndigoDim.copy(alpha = 0.28f))
-            .border(1.dp, IndigoPrimary.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+            .border(1.dp, IndigoPrimary.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -480,7 +483,7 @@ private fun PermissionCard(
         Button(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(Dimens.radiusSm),
             colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
         ) {
             Text(text = buttonLabel, fontWeight = FontWeight.SemiBold)
@@ -500,9 +503,9 @@ private fun ScreenTimeSummaryCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Dimens.radiusLg))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(16.dp)
     ) {
         Row(
@@ -537,7 +540,7 @@ private fun ScreenTimeSummaryCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(Dimens.radiusXs))
                 .background(if (totalMinutes > 0) CrimsonAlert.copy(alpha = 0.75f) else SlateElevated)
         ) {
             if (totalMinutes > 0) {
@@ -545,7 +548,7 @@ private fun ScreenTimeSummaryCard(
                     modifier = Modifier
                         .fillMaxWidth(prodFraction)
                         .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusXs))
                         .background(EmeraldFocus)
                 )
             }
@@ -586,12 +589,12 @@ private fun StrictModeCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
             .border(
                 1.dp,
                 if (strictFocusMode) IndigoPrimary.copy(alpha = 0.7f) else SlateBorder,
-                RoundedCornerShape(16.dp)
+                RoundedCornerShape(Dimens.radiusMd)
             )
             .padding(14.dp)
     ) {
@@ -607,7 +610,7 @@ private fun StrictModeCard(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (strictFocusMode) IndigoPrimary.copy(alpha = 0.22f) else SlateElevated),
                     contentAlignment = Alignment.Center
                 ) {
@@ -653,7 +656,7 @@ private fun StrictModeCard(
         OutlinedButton(
             onClick = onOpenAppPicker,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp)
+            shape = RoundedCornerShape(Dimens.radiusSm)
         ) {
             Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
@@ -681,12 +684,12 @@ private fun AppUsageRowCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
             .border(
                 1.dp,
                 if (item.isBlocked) CrimsonAlert.copy(alpha = 0.55f) else SlateBorder,
-                RoundedCornerShape(16.dp)
+                RoundedCornerShape(Dimens.radiusMd)
             )
             .padding(12.dp)
             .clickable(onClick = onOpenCategoryPicker)
@@ -701,13 +704,13 @@ private fun AppUsageRowCard(
                     contentDescription = item.appName,
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(SlateElevated),
                     contentAlignment = Alignment.Center
                 ) {
@@ -757,7 +760,7 @@ private fun AppUsageRowCard(
                     if (!item.isSystem) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(SlateElevated)
                                 .clickable(onClick = onOpenLimitPicker)
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -816,14 +819,14 @@ private fun AppUsageRowCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusXs))
                     .background(SlateElevated)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(barFraction.coerceAtLeast(0.03f))
                         .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusXs))
                         .background(barColor)
                 )
             }
@@ -835,9 +838,9 @@ private fun AppUsageRowCard(
 private fun StatusChip(label: String, color: Color) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(Dimens.radiusXs))
             .background(color.copy(alpha = 0.16f))
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusXs))
             .padding(horizontal = 6.dp, vertical = 1.dp)
     ) {
         Text(
@@ -880,12 +883,12 @@ private fun DailyLimitDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (selected) IndigoPrimary.copy(alpha = 0.22f) else SlateElevated)
                             .border(
                                 1.dp,
                                 if (selected) IndigoPrimary else SlateBorder,
-                                RoundedCornerShape(10.dp)
+                                RoundedCornerShape(Dimens.radiusSm)
                             )
                             .clickable { onSelectLimit(mins) }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -931,9 +934,9 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(SlateSurface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -961,7 +964,7 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
             buckets.forEach { bucket ->
                 val color = when (bucket.kind) {
                     TimelineBucketKind.STUDY -> Color(StudyHistoryStore.subjectVisualToken(bucket.subject).colorHex)
-                    TimelineBucketKind.POWER_BREAK -> Color(0xFF14B8A6).copy(alpha = 0.72f)
+                    TimelineBucketKind.POWER_BREAK -> LockedInColors.Teal500.copy(alpha = 0.72f)
                     TimelineBucketKind.EMPTY -> SlateElevated
                 }
                 Box(

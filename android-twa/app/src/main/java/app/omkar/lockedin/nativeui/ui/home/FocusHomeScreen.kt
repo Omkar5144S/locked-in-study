@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.home
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import android.content.Intent
 import android.content.res.Configuration
@@ -398,7 +401,7 @@ fun FocusHomeScreen(
                     singleLine = true,
                     placeholder = { Text("What are you studying?", color = TextMuted) },
                     label = { Text("Subject / Task Tag") },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Dimens.radiusMd),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = SlateSurface,
                         unfocusedContainerColor = SlateSurface,
@@ -521,7 +524,7 @@ fun FocusHomeScreen(
                             .weight(1f)
                             .height(48.dp)
                             .tactilePressResistance(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Dimens.radiusMd),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (uiState.isRunning) SlateElevated else IndigoPrimary,
                             contentColor = TextPrimary
@@ -555,7 +558,7 @@ fun FocusHomeScreen(
                         modifier = Modifier
                             .height(48.dp)
                             .tactilePressResistance(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Dimens.radiusMd),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = SlateSurface,
                             contentColor = TextSecondary
@@ -638,7 +641,7 @@ fun FocusHomeScreen(
                 modifier = Modifier
                     .padding(top = 12.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+                    .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                     .border(1.dp, SlateBorder, RoundedCornerShape(50))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -759,7 +762,7 @@ fun FocusHomeScreen(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+                            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                             .border(1.dp, SlateBorder, RoundedCornerShape(50))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -842,7 +845,7 @@ fun FocusHomeScreen(
                 Text("What are you studying? (e.g., Rotational Motion)", color = TextMuted)
             },
             label = { Text("Subject / Task Tag") },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(Dimens.radiusMd),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = SlateSurface,
                 unfocusedContainerColor = SlateSurface,
@@ -899,9 +902,9 @@ fun FocusHomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(EmeraldDim.copy(alpha = 0.35f))
-                        .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusMd))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -927,7 +930,7 @@ fun FocusHomeScreen(
                     Button(
                         onClick = onResumeSameSubjectFromBreak,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus, contentColor = ObsidianBg)
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -995,9 +998,9 @@ fun FocusHomeScreen(
                     .fillMaxWidth()
                     .padding(bottom = 10.dp)
                     .tactilePressResistance()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(IndigoDim.copy(alpha = 0.45f))
-                    .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                    .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onLogLectureCheckpoint()
@@ -1117,7 +1120,7 @@ fun FocusHomeScreen(
                     .weight(1f)
                     .height(52.dp)
                     .tactilePressResistance(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(Dimens.radiusMd),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (uiState.isRunning) SlateElevated else IndigoPrimary,
                     contentColor = TextPrimary
@@ -1151,7 +1154,7 @@ fun FocusHomeScreen(
                 modifier = Modifier
                     .height(52.dp)
                     .tactilePressResistance(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(Dimens.radiusMd),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = SlateSurface,
                     contentColor = if (uiState.strictLockActive) AmberStreak else TextSecondary
@@ -1175,12 +1178,12 @@ fun FocusHomeScreen(
                 .fillMaxWidth()
                 .tactileStaggeredEntrance(0)
                 .tactilePressResistance()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
+                .clip(RoundedCornerShape(Dimens.radiusMd))
+                .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                 .border(
                     width = 1.dp,
                     color = if (uiState.strictModeEnabled) EmeraldFocus.copy(alpha = 0.55f) else SlateBorder,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(Dimens.radiusMd)
                 )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1265,9 +1268,9 @@ fun FocusHomeScreen(
                 .fillMaxWidth()
                 .tactileStaggeredEntrance(2)
                 .tactilePressResistance()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(Dimens.radiusMd))
                 .background(palette.surface)
-                .border(1.dp, palette.border, RoundedCornerShape(16.dp))
+                .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1310,7 +1313,7 @@ fun FocusHomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(
                         onClick = onFeedOrCheerPet,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Icon(
@@ -1323,7 +1326,7 @@ fun FocusHomeScreen(
                     }
                     OutlinedButton(
                         onClick = onOpenStore,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Icon(
@@ -1557,9 +1560,9 @@ private fun StudyAppsWhitelistCard(
             .fillMaxWidth()
             .tactileStaggeredEntrance(1)
             .tactilePressResistance()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateSurface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .padding(horizontal = 4.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1602,7 +1605,7 @@ private fun StudyAppsWhitelistCard(
             }
             OutlinedButton(
                 onClick = onOpenSetupSheet,
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(Dimens.radiusSm)
             ) {
                 Text(if (permsReady) "Status" else "Setup", style = MaterialTheme.typography.labelSmall)
             }
@@ -1670,7 +1673,7 @@ private fun StudyAppsWhitelistCard(
             )
             OutlinedButton(
                 onClick = onOpenAppPicker,
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(Dimens.radiusSm)
             ) {
                 Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(modifier = Modifier.width(4.dp))
@@ -1802,7 +1805,7 @@ private fun StudyAppsPermissionsSetupSheet(
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Dimens.radiusSm),
                 colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
             ) {
                 Text("Done")
@@ -1824,12 +1827,12 @@ private fun PermissionStepRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateElevated)
             .border(
                 1.dp,
                 if (granted) EmeraldFocus.copy(alpha = 0.45f) else SlateBorder,
-                RoundedCornerShape(14.dp)
+                RoundedCornerShape(Dimens.radiusMd)
             )
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1864,7 +1867,7 @@ private fun PermissionStepRow(
         }
         OutlinedButton(
             onClick = onAction,
-            shape = RoundedCornerShape(10.dp)
+            shape = RoundedCornerShape(Dimens.radiusSm)
         ) {
             Text(buttonLabel, style = MaterialTheme.typography.labelSmall)
         }

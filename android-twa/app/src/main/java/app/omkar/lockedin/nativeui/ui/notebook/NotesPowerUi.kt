@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -109,9 +112,9 @@ private fun NotesPageThumb(
     val page = remember(deck, pageIndex) { hydratedPage(deck, pageIndex) }
     androidx.compose.foundation.Canvas(
         modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (highlight) Color(0x33FACC15) else palette.surface)
-            .border(1.dp, if (highlight) Color(0xFFFACC15) else palette.border, RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(Dimens.radiusXs))
+            .background(if (highlight) LockedInColors.MidnightGoldAccent else palette.surface)
+            .border(1.dp, if (highlight) LockedInColors.MidnightGoldAccent2 else palette.border, RoundedCornerShape(Dimens.radiusXs))
     ) {
         val w = size.width
         val h = size.height
@@ -156,9 +159,9 @@ fun NotesSearchPanel(
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(Dimens.radiusSm))
                 .background(palette.surface)
-                .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+                .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
                 .padding(12.dp),
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.textPrimary),
             decorationBox = { inner ->
@@ -174,7 +177,7 @@ fun NotesSearchPanel(
                     append(hit.snippet)
                     NotesPowerStore.findMatch(hit.snippet, query)?.let { (start, end) ->
                         if (start in 0..end && end <= hit.snippet.length) {
-                            withStyle(SpanStyle(background = Color(0xFFFFC857), color = Color(0xFF0B0C10))) {
+                            withStyle(SpanStyle(background = LockedInColors.TranslucentAmber300, color = LockedInColors.TranslucentBlue90018)) {
                                 append(hit.snippet.substring(start, end))
                             }
                         }
@@ -183,7 +186,7 @@ fun NotesSearchPanel(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(palette.surface)
                         .clickable { onOpenHit(hit.deckId, hit.pageIndex) }
                         .padding(8.dp),
@@ -340,9 +343,9 @@ fun PageAudioStrip(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(palette.surface)
-            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
             .padding(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -350,7 +353,7 @@ fun PageAudioStrip(
             Spacer(Modifier.weight(1f))
             if (recording) {
                 IconButton(onClick = { stopRecording() }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Rounded.Stop, "Stop recording", tint = Color(0xFFFF6B6B))
+                    Icon(Icons.Rounded.Stop, "Stop recording", tint = LockedInColors.Rose400Alt)
                 }
             } else {
                 IconButton(
@@ -450,7 +453,7 @@ fun NotesVersionHistoryPanel(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusXs))
                         .background(palette.surface)
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -514,7 +517,7 @@ fun NotesPresentationDialog(
         Box(
             modifier
                 .fillMaxSize()
-                .background(Color(0xFF07080D))
+                .background(LockedInColors.TranslucentBlue90014)
                 .pointerInput(Unit) {
                     detectDragGestures { change, _ ->
                         val x = change.position.x / size.width.toFloat().coerceAtLeast(1f)
@@ -533,12 +536,12 @@ fun NotesPresentationDialog(
                 }
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     drawCircle(
-                        color = Color(0xFFFF2A85),
+                        color = LockedInColors.TranslucentPink400,
                         radius = 14f,
                         center = androidx.compose.ui.geometry.Offset(x * size.width, y * size.height)
                     )
                     drawCircle(
-                        color = Color(0xFFFF2A85),
+                        color = LockedInColors.TranslucentPink400,
                         radius = 30f,
                         center = androidx.compose.ui.geometry.Offset(x * size.width, y * size.height),
                         style = Stroke(width = 2f)
@@ -551,15 +554,15 @@ fun NotesPresentationDialog(
                     .align(Alignment.TopEnd)
                     .padding(12.dp)
                     .size(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0x99000000))
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
+                    .background(LockedInColors.TranslucentSlate9004)
             ) {
                 Icon(Icons.Rounded.Close, "Exit presentation", tint = Color.White)
             }
             Text(
                 "Swipe pages · drag for laser · back to exit",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xAAFFFFFF),
+                color = LockedInColors.PureWhite,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
             )
         }
@@ -575,7 +578,7 @@ private fun PresentationPage(deck: NoteDeck, pageIndex: Int) {
         val scale = minOf(w / 1000f, h / 1414f).coerceAtMost(1.6f)
         val ox = (w - 1000f * scale) / 2f
         val oy = (h - 1414f * scale) / 2f
-        drawRect(Color(0xFFF7F4EC), androidx.compose.ui.geometry.Offset(ox, oy), androidx.compose.ui.geometry.Size(1000f * scale, 1414f * scale))
+        drawRect(LockedInColors.TranslucentAmber50, androidx.compose.ui.geometry.Offset(ox, oy), androidx.compose.ui.geometry.Size(1000f * scale, 1414f * scale))
         page?.strokes?.forEach { stroke ->
             if (stroke.isEraser) return@forEach
             val ink = Color(stroke.colorArgb)
@@ -659,7 +662,7 @@ fun NotesSplitViewPanel(
                     androidx.compose.foundation.Image(
                         bitmap = noteBitmap,
                         contentDescription = "Notebook page ${deck.safePageIndex + 1}",
-                        modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(6.dp)),
+                        modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(Dimens.radiusXs)),
                         contentScale = ContentScale.Fit
                     )
                 } else {
@@ -678,7 +681,7 @@ fun NotesSplitViewPanel(
                             androidx.compose.foundation.Image(
                                 bitmap = bitmap,
                                 contentDescription = "PDF page ${pdfPage + 1}",
-                                modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(6.dp)),
+                                modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(Dimens.radiusXs)),
                                 contentScale = ContentScale.Fit
                             )
                         }
@@ -732,16 +735,16 @@ fun NotesPowerBar(
 fun NotesSyncChip(status: NotesSyncStatus, onMerge: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalLockedInPalette.current
     val tint = when (status.state) {
-        NotesSyncState.SYNCED -> Color(0xFF4ADE80)
-        NotesSyncState.SYNCING -> Color(0xFFFACC15)
-        NotesSyncState.CONFLICT -> Color(0xFFFF9F43)
+        NotesSyncState.SYNCED -> LockedInColors.Green400
+        NotesSyncState.SYNCING -> LockedInColors.MidnightGoldAccent2
+        NotesSyncState.CONFLICT -> LockedInColors.TranslucentAmber4002
         NotesSyncState.OFFLINE -> palette.textSecondary
     }
     Row(
         modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(palette.surface)
-            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
             .clickable(onClick = onMerge)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

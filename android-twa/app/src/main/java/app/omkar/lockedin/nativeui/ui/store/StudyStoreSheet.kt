@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.store
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -133,12 +134,12 @@ fun StudyStoreSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (ok) EmeraldDim.copy(alpha = 0.45f) else CrimsonAlert.copy(alpha = 0.18f))
                         .border(
                             1.dp,
                             if (ok) EmeraldFocus.copy(alpha = 0.6f) else CrimsonAlert.copy(alpha = 0.6f),
-                            RoundedCornerShape(10.dp)
+                            RoundedCornerShape(Dimens.radiusSm)
                         )
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
@@ -155,9 +156,9 @@ fun StudyStoreSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(palette.elevated)
-                    .border(1.dp, palette.border, RoundedCornerShape(14.dp))
+                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -211,7 +212,7 @@ fun StudyStoreSheet(
                     )
                     OutlinedButton(
                         onClick = { feedback = EconomyAndPetStore.feedOrCheerPet(context) },
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(Dimens.radiusSm)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
@@ -247,12 +248,12 @@ fun StudyStoreSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (active) palette.primaryDim.copy(alpha = 0.35f) else palette.elevated)
                         .border(
                             1.dp,
                             if (active) palette.primaryBright else palette.border,
-                            RoundedCornerShape(12.dp)
+                            RoundedCornerShape(Dimens.radiusSm)
                         )
                         .clickable { feedback = EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -327,12 +328,12 @@ fun StudyStoreSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (active) palette.primaryDim.copy(alpha = 0.35f) else palette.elevated)
                         .border(
                             1.dp,
                             if (active) palette.primaryBright else palette.border,
-                            RoundedCornerShape(12.dp)
+                            RoundedCornerShape(Dimens.radiusSm)
                         )
                         .clickable { feedback = EconomyAndPetStore.purchaseOrSelectPet(context, petId) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -347,12 +348,12 @@ fun StudyStoreSheet(
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(palette.surface.copy(alpha = 0.72f))
                                 .border(
                                     1.dp,
                                     if (active) palette.primaryBright.copy(alpha = 0.7f) else palette.border.copy(alpha = 0.6f),
-                                    RoundedCornerShape(12.dp)
+                                    RoundedCornerShape(Dimens.radiusSm)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -419,7 +420,7 @@ fun StudyStoreSheet(
             OutlinedButton(
                 onClick = onOpenWardrobe,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Dimens.radiusSm),
                 border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)
             ) {
                 Icon(
@@ -440,9 +441,9 @@ fun StudyStoreSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(palette.elevated)
-                    .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -471,7 +472,7 @@ fun StudyStoreSheet(
                 Button(
                     onClick = { feedback = EconomyAndPetStore.buyStreakFreeze(context) },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text("${EconomyAndPetStore.STREAK_FREEZE_PRICE} 🪙", fontWeight = FontWeight.Bold)
                 }

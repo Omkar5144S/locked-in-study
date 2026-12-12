@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import android.Manifest
 import android.app.Activity
@@ -395,9 +398,9 @@ internal fun ActiveRoomContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF090A0A))))
-                    .border(1.dp, AmberStreak.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                        .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.Neutral950)))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.26f), RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -436,7 +439,7 @@ internal fun ActiveRoomContent(
                     OutlinedButton(
                         onClick = { showLeaveSummary = true },
                         modifier = Modifier.heightIn(min = 44.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
@@ -560,8 +563,8 @@ internal fun ActiveRoomContent(
                 val diagnosticsText by diagnosticsFlow?.collectAsStateWithLifecycle()
                     ?: remember(uiState.connectionDiagnostics) { mutableStateOf(uiState.connectionDiagnostics) }
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SlateSurface)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusSm)).background(SlateSurface)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm)).padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()) {
@@ -595,12 +598,12 @@ internal fun ActiveRoomContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(if (uiState.roomTimerRunning) listOf(Color(0xFF261A0C), Color(0xFF0D0E0D)) else listOf(Color(0xFF0B211D), Color(0xFF0D0E0D))))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                    .background(Brush.linearGradient(if (uiState.roomTimerRunning) listOf(LockedInColors.TranslucentAmber900, LockedInColors.TranslucentSlate9006) else listOf(LockedInColors.TranslucentTeal900, LockedInColors.TranslucentSlate9006)))
                     .border(
                         1.dp,
                         if (uiState.roomTimerRunning) EmeraldFocus.copy(alpha = 0.6f) else SlateBorder,
-                        RoundedCornerShape(16.dp)
+                        RoundedCornerShape(Dimens.radiusMd)
                     )
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -723,9 +726,9 @@ internal fun ActiveRoomContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(SlateSurface)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -802,9 +805,9 @@ internal fun ActiveRoomContent(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (uiState.deskDimEnabled) IndigoDim.copy(alpha = 0.4f) else SlateElevated)
-                            .border(1.dp, if (uiState.deskDimEnabled) IndigoBright else SlateBorder, RoundedCornerShape(12.dp))
+                            .border(1.dp, if (uiState.deskDimEnabled) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                             .clickable { onSetDeskDim(!uiState.deskDimEnabled) }
                             .padding(horizontal = 8.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -822,9 +825,9 @@ internal fun ActiveRoomContent(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(SlateElevated)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                             .clickable(onClick = onSwitchCamera)
                             .padding(horizontal = 8.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -842,9 +845,9 @@ internal fun ActiveRoomContent(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (noiseDrawerExpanded) EmeraldDim.copy(alpha = 0.35f) else SlateElevated)
-                            .border(1.dp, if (noiseDrawerExpanded) EmeraldFocus else SlateBorder, RoundedCornerShape(12.dp))
+                            .border(1.dp, if (noiseDrawerExpanded) EmeraldFocus else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                             .clickable { noiseDrawerExpanded = !noiseDrawerExpanded }
                             .padding(horizontal = 8.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -882,7 +885,7 @@ internal fun ActiveRoomContent(
                     )
                 }
                 androidx.compose.animation.AnimatedVisibility(visible = noiseDrawerExpanded && controlsVisible) {
-                    Column(Modifier.fillMaxWidth().background(SlateElevated, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                    Column(Modifier.fillMaxWidth().background(SlateElevated, RoundedCornerShape(Dimens.radiusSm)).padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Brown / Pink noise", Modifier.weight(1f), color = TextPrimary)
                             Switch(checked = uiState.noiseEnabled, onCheckedChange = onSetNoise)
@@ -965,9 +968,9 @@ internal fun ActiveRoomContent(
         item(contentType = "whiteboard_panel") {
             val wbState by whiteboardStateFlow?.collectAsStateWithLifecycle()
                 ?: remember { mutableStateOf(DualWhiteboardState()) }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-                .border(1.dp, AmberStreak.copy(alpha = 0.2f), RoundedCornerShape(16.dp)).padding(14.dp),
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusMd))
+                .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+                .border(1.dp, AmberStreak.copy(alpha = 0.2f), RoundedCornerShape(Dimens.radiusMd)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Session intention & Whiteboard", color = AmberStreak, style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(sessionGoal, { sessionGoal = it.take(100) }, label = { Text("Chapter / problem set goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1045,9 +1048,9 @@ internal fun ActiveRoomContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(SlateSurface)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1341,7 +1344,7 @@ private fun FocusOrb(running: Boolean, isIdle: Boolean = false, modifier: Modifi
             repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
         ), label = "focus-orb-pulse"
     )
-    val tint = if (running) Color(0xFFFFB94D) else Color(0xFF42D6B0)
+    val tint = if (running) LockedInColors.TranslucentAmber4003 else LockedInColors.TranslucentTeal500
     val density = LocalDensity.current
     val labelPaint = remember(density) {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -1363,7 +1366,7 @@ private fun FocusOrb(running: Boolean, isIdle: Boolean = false, modifier: Modifi
         drawCircle(tint.copy(alpha = 0.10f), radius = radius * 2.2f, center = center)
         drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.68f), tint.copy(alpha = 0.06f), Color.Transparent), center, radius * 1.5f), radius = radius * 1.5f, center = center)
         drawCircle(tint.copy(alpha = 0.8f), radius = radius, center = center, style = Stroke(width = 1.5.dp.toPx()))
-        drawCircle(Color(0xFF090A0A), radius = radius * 0.70f, center = center)
+        drawCircle(LockedInColors.Neutral950, radius = radius * 0.70f, center = center)
         drawContext.canvas.nativeCanvas.drawText(
             labelText,
             center.x,
@@ -1384,12 +1387,12 @@ private fun MediaControlPill(
     Column(
         modifier = modifier
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(if (active) EmeraldDim.copy(alpha = 0.5f) else SlateElevated)
             .border(
                 1.dp,
                 if (active) EmeraldFocus.copy(alpha = 0.7f) else SlateBorder,
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(Dimens.radiusSm)
             )
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -1454,7 +1457,7 @@ private fun ParticipantCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (spotlight) 300.dp else 110.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(ObsidianBg)
             ) {
                 var rendererRef by remember { mutableStateOf<org.webrtc.SurfaceViewRenderer?>(null) }
@@ -1606,7 +1609,7 @@ private fun ParticipantCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusXs))
                     .background(IndigoDim.copy(alpha = 0.28f))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
@@ -1636,7 +1639,7 @@ private fun ParticipantCard(
                                     .clickable { onSendSilentCheer(emoji) }
                                     .padding(horizontal = 7.dp, vertical = 3.dp)
                             ) {
-                                Text(text = emoji, fontSize = 11.sp)
+                                Text(text = emoji, style = LockedInTypography.labelSmall)
                             }
                         }
                     }
@@ -1651,7 +1654,7 @@ private fun ParticipantCard(
                             .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(50))
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text(text = "${activeCheer.emoji}!", fontSize = 12.sp, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                        Text(text = "${activeCheer.emoji}!", style = LockedInTypography.bodySmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                     }
                 }
             }

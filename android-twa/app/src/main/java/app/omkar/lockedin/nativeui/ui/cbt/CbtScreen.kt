@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.cbt
+import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
@@ -158,12 +160,12 @@ fun CbtScreen(
                     val secs = remainingSeconds % 60
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (remainingSeconds < 600) CrimsonAlert.copy(alpha = 0.2f) else SlateElevated)
                             .border(
                                 1.dp,
                                 if (remainingSeconds < 600) CrimsonAlert else SlateBorder,
-                                RoundedCornerShape(10.dp)
+                                RoundedCornerShape(Dimens.radiusSm)
                             )
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -186,9 +188,9 @@ fun CbtScreen(
                         Button(
                             onClick = { showSubmitConfirm = true },
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
-                            Text("Submit", color = ObsidianBg, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Submit", color = ObsidianBg, fontWeight = FontWeight.Bold, style = LockedInTypography.bodySmall)
                         }
                     }
                     IconButton(onClick = onDismiss) {
@@ -218,9 +220,9 @@ fun CbtScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (isActive) IndigoDim else SlateElevated)
-                                .border(1.dp, if (isActive) IndigoBright else SlateBorder, RoundedCornerShape(10.dp))
+                                .border(1.dp, if (isActive) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable { session = CbtSessionStore.selectQuestion(session, subj.startQ) }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
@@ -247,9 +249,9 @@ fun CbtScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusLg))
                             .background(SlateSurface)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -285,12 +287,12 @@ fun CbtScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(Dimens.radiusSm))
                                         .background(if (selected) EmeraldFocus.copy(alpha = 0.22f) else SlateElevated)
                                         .border(
                                             1.5.dp,
                                             if (selected) EmeraldFocus else SlateBorder,
-                                            RoundedCornerShape(12.dp)
+                                            RoundedCornerShape(Dimens.radiusSm)
                                         )
                                         .clickable {
                                             val next = if (selected) null else opt
@@ -318,9 +320,9 @@ fun CbtScreen(
                                     session = CbtSessionStore.selectOption(session, activeQ.number, null)
                                 },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(Dimens.radiusSm)
                             ) {
-                                Text("Clear", color = TextSecondary, fontSize = 12.sp)
+                                Text("Clear", color = TextSecondary, style = LockedInTypography.bodySmall)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -329,7 +331,7 @@ fun CbtScreen(
                                     session = CbtSessionStore.selectQuestion(toggled, nextQ)
                                 },
                                 modifier = Modifier.weight(1.3f),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(Dimens.radiusSm)
                             ) {
                                 Icon(
                                     Icons.Rounded.Bookmark,
@@ -341,8 +343,7 @@ fun CbtScreen(
                                 Text(
                                     if (activeQ.markedForReview) "Unmark" else "Mark & Next",
                                     color = AmberStreak,
-                                    fontSize = 12.sp
-                                )
+                                    style = LockedInTypography.bodySmall)
                             }
                             Button(
                                 onClick = {
@@ -351,9 +352,9 @@ fun CbtScreen(
                                 },
                                 modifier = Modifier.weight(1.2f),
                                 colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(Dimens.radiusSm)
                             ) {
-                                Text("Save & Next", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Save & Next", style = LockedInTypography.bodySmall, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -362,9 +363,9 @@ fun CbtScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusLg))
                             .background(SlateSurface)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -389,7 +390,7 @@ fun CbtScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(10.dp)
-                                            .clip(RoundedCornerShape(3.dp))
+                                            .clip(RoundedCornerShape(Dimens.radiusXs))
                                             .background(c)
                                     )
                                     Text("${st.label}: $count", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
@@ -407,12 +408,12 @@ fun CbtScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(34.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(bg.copy(alpha = if (q.status == CbtQuestionStatus.NOT_VISITED) 0.45f else 0.85f))
                                         .border(
                                             width = if (isCur) 2.dp else 1.dp,
                                             color = if (isCur) Color.White else SlateBorder,
-                                            shape = RoundedCornerShape(8.dp)
+                                            shape = RoundedCornerShape(Dimens.radiusXs)
                                         )
                                         .clickable { session = CbtSessionStore.selectQuestion(session, q.number) },
                                     contentAlignment = Alignment.Center
@@ -482,9 +483,9 @@ private fun CbtSummaryView(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(Dimens.radiusLg))
                 .background(SlateSurface)
-                .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -523,9 +524,9 @@ private fun CbtSummaryView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(SlateSurface)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -549,7 +550,7 @@ private fun CbtSummaryView(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (q.isCorrect == true) EmeraldFocus.copy(alpha = 0.25f) else SlateElevated)
                                     .clickable { onSelfGrade(q.number, if (q.isCorrect == true) null else true) }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -558,7 +559,7 @@ private fun CbtSummaryView(
                             }
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (q.isCorrect == false) CrimsonAlert.copy(alpha = 0.25f) else SlateElevated)
                                     .clickable { onSelfGrade(q.number, if (q.isCorrect == false) null else false) }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -577,7 +578,7 @@ private fun CbtSummaryView(
                 .fillMaxWidth()
                 .height(48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(Dimens.radiusMd)
         ) {
             Text("Done", fontWeight = FontWeight.Bold)
         }

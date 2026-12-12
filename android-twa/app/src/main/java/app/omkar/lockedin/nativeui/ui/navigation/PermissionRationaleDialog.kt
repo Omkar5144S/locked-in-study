@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.navigation
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.content.Context
 import android.content.Intent
@@ -38,7 +39,7 @@ fun PermissionRationaleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SlateSurface,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(Dimens.radiusLg),
         title = {
             Text(
                 text = title,
@@ -61,7 +62,7 @@ fun PermissionRationaleDialog(
                     containerColor = IndigoPrimary,
                     contentColor = TextPrimary
                 ),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(Dimens.radiusSm)
             ) {
                 Text(confirmLabel)
             }

@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.profile
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.content.Intent
 import android.widget.Toast
@@ -217,9 +218,9 @@ fun ProfileSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -227,9 +228,9 @@ fun ProfileSheet(
                 Box(
                     modifier = Modifier
                         .size(56.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(SlateSurface.copy(alpha = 0.75f))
-                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd)),
                     contentAlignment = Alignment.Center
                 ) {
                     StudyPetPreview(
@@ -262,7 +263,7 @@ fun ProfileSheet(
                                 val (_, msg) = EconomyAndPetStore.renamePet(context, petRenameInput)
                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
                             Text("Rename", maxLines = 1)
                         }
@@ -455,9 +456,9 @@ fun ProfileSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(EmeraldDim.copy(alpha = 0.25f))
-                    .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
                     .clickable { showAccountBackupSheet = true }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -500,9 +501,9 @@ fun ProfileSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .clickable {
                         AccountMigrationManager.signOutToGuest(context)
                         Toast.makeText(context, "Signed out — guest mode active", Toast.LENGTH_SHORT).show()
@@ -564,12 +565,12 @@ fun ProfileSheet(
                         val selected = economyState.activeTheme == themeId
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (selected) IndigoPrimary else SlateElevated)
                                 .border(
                                     1.dp,
                                     if (selected) IndigoBright else SlateBorder,
-                                    RoundedCornerShape(10.dp)
+                                    RoundedCornerShape(Dimens.radiusSm)
                                 )
                                 .clickable {
                                     EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
@@ -592,9 +593,9 @@ fun ProfileSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                     .clickable {
                         val latest = app.omkar.lockedin.CrashLogger.getLatestCrashFile(context)
                         if (latest == null) {
@@ -653,7 +654,7 @@ fun ProfileSheet(
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text("Cancel")
                 }
@@ -672,7 +673,7 @@ fun ProfileSheet(
                         )
                     },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = IndigoPrimary,
                         contentColor = TextPrimary
@@ -708,9 +709,9 @@ private fun StatCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateElevated)
-            .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {

@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.revision
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -153,9 +156,9 @@ fun RevisionScreen(
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(IndigoDim.copy(alpha = 0.4f))
-                            .border(1.dp, IndigoPrimary.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                            .border(1.dp, IndigoPrimary.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusSm)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Rounded.Style, contentDescription = null, tint = IndigoBright)
@@ -183,9 +186,9 @@ fun RevisionScreen(
                     val secs = remainingSeconds % 60
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(SlateElevated)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
+                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
@@ -214,9 +217,9 @@ fun RevisionScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusLg))
                             .background(SlateSurface)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(22.dp))
+                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                             .padding(24.dp)
                     ) {
                         Icon(
@@ -294,10 +297,10 @@ fun RevisionScreen(
                             cameraDistance = 12f * density
                             rotationZ = (dragOffsetX / 36f).coerceIn(-10f, 10f)
                         }
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusLg))
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF1A1D2B), Color(0xFF10131C))
+                                listOf(LockedInColors.TranslucentBlue90025, LockedInColors.TranslucentBlue90022)
                             )
                         )
                         .border(
@@ -308,7 +311,7 @@ fun RevisionScreen(
                                 isFlipped -> IndigoPrimary
                                 else -> SlateBorder
                             },
-                            shape = RoundedCornerShape(24.dp)
+                            shape = RoundedCornerShape(Dimens.radiusLg)
                         )
                         .clickable { isFlipped = !isFlipped }
                         .pointerInput(activeCard.id, isFlipped) {
@@ -432,7 +435,7 @@ fun RevisionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Dimens.radiusMd),
                         colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
                     ) {
                         Text("Reveal Answer", fontWeight = FontWeight.Bold)
@@ -455,9 +458,9 @@ fun RevisionScreen(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(Dimens.radiusSm))
                                     .background(accent.copy(alpha = 0.16f))
-                                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
                                     .clickable { onGrade(grade) }
                                     .padding(vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally

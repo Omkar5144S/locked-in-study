@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.navigation
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -114,7 +115,7 @@ fun LockedInNavBar(
             .padding(horizontal = dockOuterHorizontalPadding, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        val dockShape = RoundedCornerShape(28.dp)
+        val dockShape = RoundedCornerShape(Dimens.radiusPill)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -199,7 +200,7 @@ fun LockedInNavBar(
                         .width(slotWidthDp)
                         .fillMaxHeight()
                         .padding(horizontal = 2.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusLg))
                         .background(
                             Brush.horizontalGradient(
                                 listOf(
@@ -208,7 +209,7 @@ fun LockedInNavBar(
                                 )
                             )
                         )
-                        .border(1.dp, palette.primaryBright.copy(alpha = 0.58f), RoundedCornerShape(22.dp))
+                        .border(1.dp, palette.primaryBright.copy(alpha = 0.58f), RoundedCornerShape(Dimens.radiusLg))
                 )
             }
 
@@ -248,7 +249,6 @@ fun LockedInNavBar(
                         Text(
                             text = destination.label,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = if (selected) TextPrimary else TextMuted,
@@ -314,9 +314,9 @@ fun LockedInLandscapeRail(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(vertical = 8.dp, horizontal = 6.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(palette.surface.copy(alpha = 0.90f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(Dimens.radiusLg))
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
@@ -358,7 +358,6 @@ fun LockedInLandscapeRail(
                 )
                 Text(
                     text = "$streakDays",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = AmberStreak,
                     fontWeight = FontWeight.Bold
                 )
@@ -432,9 +431,9 @@ fun LockedInLandscapeRail(
                         .fillMaxWidth()
                         .height(slotHeightDp)
                         .padding(vertical = 2.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(palette.primary.copy(alpha = 0.36f))
-                        .border(1.dp, palette.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .border(1.dp, palette.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
                 )
             }
 

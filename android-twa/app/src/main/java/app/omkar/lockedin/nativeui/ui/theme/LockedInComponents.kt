@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.theme
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable

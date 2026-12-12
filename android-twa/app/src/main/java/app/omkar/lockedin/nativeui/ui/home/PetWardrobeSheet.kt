@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.home
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -112,9 +113,9 @@ fun PetWardrobeSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(132.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(palette.elevated)
-                    .border(1.dp, palette.border, RoundedCornerShape(18.dp)),
+                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusLg)),
                 contentAlignment = Alignment.Center
             ) {
                 StudyPetPreview(
@@ -150,12 +151,12 @@ fun PetWardrobeSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (equipped) palette.primaryDim.copy(alpha = 0.35f) else palette.elevated)
                             .border(
                                 1.dp,
                                 if (equipped) palette.primaryBright else palette.border,
-                                RoundedCornerShape(12.dp)
+                                RoundedCornerShape(Dimens.radiusSm)
                             )
                             .clickable {
                                 feedback = EconomyAndPetStore.purchaseOrSelectAccessory(context, accessory)
@@ -172,7 +173,7 @@ fun PetWardrobeSheet(
                             Box(
                                 modifier = Modifier
                                     .size(20.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(androidx.compose.ui.graphics.Color(accessory.accent)),
                                 contentAlignment = Alignment.Center
                             ) {

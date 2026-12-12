@@ -1,4 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -227,9 +231,9 @@ fun AiDoubtScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(AmberDim.copy(alpha = 0.22f))
-                    .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -246,7 +250,7 @@ fun AiDoubtScreen(
                 )
                 OutlinedButton(
                     onClick = onOpenByokSettings,
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp), tint = AmberStreak)
                     Spacer(modifier = Modifier.width(6.dp))
@@ -316,12 +320,12 @@ fun AiDoubtScreen(
                         val selected = mode == uiState.selectedMode
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (selected) IndigoPrimary.copy(alpha = 0.28f) else SlateSurface)
                                 .border(
                                     1.dp,
                                     if (selected) IndigoBright else SlateBorder,
-                                    RoundedCornerShape(12.dp)
+                                    RoundedCornerShape(Dimens.radiusSm)
                                 )
                                 .clickable { onSelectMode(mode) }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -345,9 +349,9 @@ fun AiDoubtScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                    .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -370,7 +374,7 @@ fun AiDoubtScreen(
                         unfocusedTextColor = TextPrimary,
                         cursorColor = IndigoBright
                     ),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 )
 
                 if (!uiState.errorMessage.isNullOrBlank()) {
@@ -402,7 +406,7 @@ fun AiDoubtScreen(
                     if (uiState.isLoading) {
                         OutlinedButton(
                             onClick = onCancelDoubt,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
                             modifier = Modifier.padding(end = 8.dp)
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(15.dp), tint = TextSecondary)
@@ -413,7 +417,7 @@ fun AiDoubtScreen(
                     Button(
                         onClick = onSubmitDoubt,
                         enabled = uiState.questionInput.isNotBlank() && !uiState.isLoading,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = IndigoPrimary,
                             contentColor = TextPrimary
@@ -448,9 +452,9 @@ fun AiDoubtScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(SlateElevated)
-                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -491,7 +495,7 @@ fun AiDoubtScreen(
                                 cm.setPrimaryClip(ClipData.newPlainText("AI Answer", active.answer))
                                 Toast.makeText(context, "Answer copied", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy answer", tint = TextSecondary, modifier = Modifier.size(15.dp))
@@ -503,7 +507,7 @@ fun AiDoubtScreen(
                                 onSaveToRevision(active)
                                 Toast.makeText(context, "Saved to Revision Deck", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(15.dp))
@@ -527,7 +531,7 @@ fun AiDoubtScreen(
                                     }
                                 }
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(
@@ -609,12 +613,12 @@ fun AiDoubtScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (isSelected) SlateElevated else SlateSurface)
                         .border(
                             1.dp,
                             if (isSelected) IndigoBright.copy(alpha = 0.55f) else SlateBorder,
-                            RoundedCornerShape(12.dp)
+                            RoundedCornerShape(Dimens.radiusSm)
                         )
                         .clickable { onOpenHistoryEntry(entry) }
                         .padding(12.dp),
@@ -667,16 +671,16 @@ private fun FormattedMarkdownAnswer(markdown: String) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(ObsidianBg)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                         .horizontalScroll(rememberScrollState())
                         .padding(10.dp)
                 ) {
                     Text(
                         text = codeLines.joinToString("\n"),
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
+                        style = LockedInTypography.bodySmall,
                         lineHeight = 18.sp,
                         color = EmeraldFocus
                     )
@@ -704,9 +708,9 @@ private fun FormattedMarkdownAnswer(markdown: String) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(ObsidianBg)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     FormulaCanvas(

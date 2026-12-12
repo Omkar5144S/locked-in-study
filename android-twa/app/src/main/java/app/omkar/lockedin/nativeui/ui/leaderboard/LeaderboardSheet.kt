@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.leaderboard
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,9 +124,9 @@ fun LeaderboardSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -134,7 +135,7 @@ fun LeaderboardSheet(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (selected) IndigoPrimary else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { period = tab }
                             .padding(vertical = 8.dp),
@@ -156,9 +157,9 @@ fun LeaderboardSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(Brush.linearGradient(listOf(IndigoDim.copy(alpha = 0.45f), EmeraldDim.copy(alpha = 0.25f))))
-                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -227,12 +228,12 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(if (entry.isSelf) IndigoDim.copy(alpha = 0.35f) else SlateElevated)
             .border(
                 1.dp,
                 if (entry.isSelf) IndigoBright.copy(alpha = 0.55f) else SlateBorder,
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(Dimens.radiusSm)
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

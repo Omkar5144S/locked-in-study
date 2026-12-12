@@ -1,4 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.home
+import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import android.content.Context
 import android.content.res.Configuration
@@ -231,21 +235,21 @@ internal object CompanionAnimationPolicy {
     }
 
     fun speciesAccentColor(petId: StudyPetId): Color = when (petId) {
-        StudyPetId.EMBER_FOX -> Color(0xFFFF8A00)
-        StudyPetId.ASTRO_AXOLOTL -> Color(0xFFF472B6)
-        StudyPetId.ZEN_OWL -> Color(0xFF34D399)
-        StudyPetId.MECHA_CUBE -> Color(0xFF22D3EE)
-        StudyPetId.SPROUT_DRAGON -> Color(0xFF4ADE80)
-        StudyPetId.CYBER_CAT -> Color(0xFFA855F7)
+        StudyPetId.EMBER_FOX -> LockedInColors.TranslucentAmber5002
+        StudyPetId.ASTRO_AXOLOTL -> LockedInColors.Pink400
+        StudyPetId.ZEN_OWL -> LockedInColors.Emerald400
+        StudyPetId.MECHA_CUBE -> LockedInColors.Cyan400
+        StudyPetId.SPROUT_DRAGON -> LockedInColors.Green400
+        StudyPetId.CYBER_CAT -> LockedInColors.Purple500
     }
 
     fun speciesGlowColors(petId: StudyPetId): Pair<Color, Color> = when (petId) {
-        StudyPetId.EMBER_FOX -> Color(0xFFFF7A00) to Color(0xFFFF3D00)
-        StudyPetId.ASTRO_AXOLOTL -> Color(0xFFF472B6) to Color(0xFF818CF8)
-        StudyPetId.ZEN_OWL -> Color(0xFF34D399) to Color(0xFF0EA5E9)
-        StudyPetId.MECHA_CUBE -> Color(0xFF22D3EE) to Color(0xFF38BDF8)
-        StudyPetId.SPROUT_DRAGON -> Color(0xFF4ADE80) to Color(0xFF059669)
-        StudyPetId.CYBER_CAT -> Color(0xFF22D3EE) to Color(0xFFA855F7)
+        StudyPetId.EMBER_FOX -> LockedInColors.TranslucentAmber500 to LockedInColors.TranslucentRose500
+        StudyPetId.ASTRO_AXOLOTL -> LockedInColors.Pink400 to LockedInColors.IndigoBright
+        StudyPetId.ZEN_OWL -> LockedInColors.Emerald400 to LockedInColors.Sky500
+        StudyPetId.MECHA_CUBE -> LockedInColors.Cyan400 to LockedInColors.Sky400
+        StudyPetId.SPROUT_DRAGON -> LockedInColors.Green400 to LockedInColors.Emerald600
+        StudyPetId.CYBER_CAT -> LockedInColors.Cyan400 to LockedInColors.Purple500
     }
 }
 
@@ -479,12 +483,12 @@ fun ArlunaCanvasPet(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(bottom = 112.dp)
-                    .clip(RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp))
-                    .background(Color(0xE6151926))
+                    .clip(RoundedCornerShape(topStart = Dimens.radiusPill, bottomStart = Dimens.radiusPill))
+                    .background(LockedInColors.TranslucentBlue9007)
                     .border(
                         1.dp,
                         accentColor.copy(alpha = 0.6f),
-                        RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp)
+                        RoundedCornerShape(topStart = Dimens.radiusPill, bottomStart = Dimens.radiusPill)
                     )
                     .clickable { isCollapsed = false }
                     .padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
@@ -495,12 +499,12 @@ fun ArlunaCanvasPet(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(if (isFocusing) Color(0xFF10B981) else accentColor)
+                        .background(if (isFocusing) LockedInColors.EmeraldFocus else accentColor)
                 )
                 Text(
                     text = "‹ ${petDisplayName.substringBefore(' ')}",
-                    color = Color(0xFFF8FAFC),
-                    fontSize = 11.sp,
+                    color = LockedInColors.TextPrimary,
+                    style = LockedInTypography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false
@@ -769,7 +773,7 @@ fun ArlunaCanvasPet(
                     val radius = p.radius.coerceAtLeast(0.5f)
                     if (petId == StudyPetId.ASTRO_AXOLOTL) {
                         drawCircle(
-                            color = Color(0xFFBAE6FD).copy(alpha = alpha * 0.85f),
+                            color = LockedInColors.Sky200.copy(alpha = alpha * 0.85f),
                             radius = radius,
                             center = Offset(p.x, p.y),
                             style = Stroke(width = 1.2f)
@@ -787,7 +791,7 @@ fun ArlunaCanvasPet(
                 if (h.x.isFinite() && h.y.isFinite() && h.alpha > 0f) {
                     val a = h.alpha.coerceIn(0f, 1f)
                     val s = h.size
-                    val heartColor = Color(0xFFFB7185).copy(alpha = a)
+                    val heartColor = LockedInColors.Rose400.copy(alpha = a)
                     drawCircle(color = heartColor, radius = s * 0.34f, center = Offset(h.x - s * 0.25f, h.y - s * 0.15f))
                     drawCircle(color = heartColor, radius = s * 0.34f, center = Offset(h.x + s * 0.25f, h.y - s * 0.15f))
                     val tri = Path().apply {
@@ -802,7 +806,7 @@ fun ArlunaCanvasPet(
             dust.forEach { d ->
                 if (d.x.isFinite() && d.y.isFinite() && d.alpha > 0f) {
                     drawCircle(
-                        color = Color(0xFFE2E8F0).copy(alpha = d.alpha.coerceIn(0f, 1f)),
+                        color = LockedInColors.Slate200.copy(alpha = d.alpha.coerceIn(0f, 1f)),
                         radius = d.radius.coerceAtLeast(0.5f),
                         center = Offset(d.x, d.y)
                     )
@@ -829,12 +833,12 @@ fun ArlunaCanvasPet(
                 }
                 .size(controlSize)
                 .clip(CircleShape)
-                .background(Color(0xE6151926))
+                .background(LockedInColors.TranslucentBlue9007)
                 .border(1.dp, accentColor.copy(alpha = 0.65f), CircleShape)
                 .clickable { isCollapsed = true },
             contentAlignment = Alignment.Center
         ) {
-            Text(text = "–", color = Color(0xFFF8FAFC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(text = "–", color = LockedInColors.TextPrimary, style = LockedInTypography.labelSmall, fontWeight = FontWeight.Bold)
         }
 
         Canvas(
@@ -961,7 +965,7 @@ private fun DrawScope.drawStudyCompanion3D(
     val shadowHeight = r * 0.48f
     drawOval(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0x88000000), Color(0x2E000000), Color.Transparent),
+            colors = listOf(LockedInColors.TranslucentSlate9003, LockedInColors.TranslucentSlate900, Color.Transparent),
             center = Offset(cx, cy + r * 1.24f),
             radius = shadowWidth * 0.68f
         ),
@@ -991,7 +995,7 @@ private fun DrawScope.drawStudyCompanion3D(
     )
 
     if (tier.minLevel >= PetEvolutionTier.NOVA.minLevel) {
-        val ringColor = if (tier == PetEvolutionTier.CELESTIAL) Color(0xFFFACC15) else glowPrimary
+        val ringColor = if (tier == PetEvolutionTier.CELESTIAL) LockedInColors.MidnightGoldAccent2 else glowPrimary
         rotate(degrees = -14f, pivot = Offset(cx, cy)) {
             drawOval(
                 color = ringColor.copy(alpha = if (isLocked) 0.2f else 0.44f),
@@ -1034,7 +1038,7 @@ private fun DrawScope.drawStudyCompanion3D(
     if (idle.mouthOpen > 0.02f && petId != StudyPetId.MECHA_CUBE) {
         val mouthH = (r * 0.20f * idle.mouthOpen).coerceAtLeast(0.6f)
         drawOval(
-            color = Color(0xFF7F1D1D).copy(alpha = 0.85f),
+            color = LockedInColors.Red900.copy(alpha = 0.85f),
             topLeft = Offset(cx + lookOffsetX * 0.4f - r * 0.11f, cy + r * 0.58f),
             size = Size(r * 0.22f, mouthH)
         )
@@ -1045,7 +1049,7 @@ private fun DrawScope.drawStudyCompanion3D(
     scale(scaleX = tierReveal, scaleY = tierReveal, pivot = Offset(cx, cy - r * 0.8f)) {
         if (tier.minLevel >= PetEvolutionTier.FLAME.minLevel) {
             val wispCount = if (tier == PetEvolutionTier.CELESTIAL) 3 else 2
-            val wispColor = if (tier == PetEvolutionTier.CELESTIAL) Color(0xFFFDE047) else CompanionAnimationPolicy.speciesAccentColor(petId)
+            val wispColor = if (tier == PetEvolutionTier.CELESTIAL) LockedInColors.Yellow300 else CompanionAnimationPolicy.speciesAccentColor(petId)
             for (idx in 0 until wispCount) {
                 val angle = flickerPhase + (idx * (2f * PI.toFloat() / wispCount))
                 val wx = cx + cos(angle) * r * 1.44f
@@ -1072,7 +1076,7 @@ private fun DrawScope.drawStudyCompanion3D(
         drawPath(
             path = crown,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFEF08A), Color(0xFFFACC15), Color(0xFFF59E0B)),
+                colors = listOf(LockedInColors.Yellow200, LockedInColors.MidnightGoldAccent2, LockedInColors.AmberStreak),
                 start = Offset(cx - r * 0.3f, crownTopY - r * 0.2f),
                 end = Offset(cx + r * 0.3f, crownTopY + r * 0.2f)
             )
@@ -1091,7 +1095,7 @@ private fun DrawScope.drawStudyCompanion3D(
             val angle = idx * (2f * PI.toFloat() / 14f) + flickerPhase * 0.2f
             val dist = r * (0.6f + 2.1f * p)
             drawCircle(
-                color = Color(0xFFFDE047).copy(alpha = burstAlpha * 0.9f),
+                color = LockedInColors.Yellow300.copy(alpha = burstAlpha * 0.9f),
                 radius = (r * 0.09f * (1f - p * 0.6f)).coerceAtLeast(0.8f),
                 center = Offset(cx + cos(angle) * dist, cy - r * 0.35f + sin(angle) * dist * 0.8f)
             )
@@ -1197,7 +1201,7 @@ private fun DrawScope.drawPetAccessories(
                 }
                 drawPath(path = crown, color = accent.copy(alpha = 0.96f))
                 drawCircle(
-                    color = Color(0xFFFFFBEB).copy(alpha = 0.9f),
+                    color = LockedInColors.Amber50.copy(alpha = 0.9f),
                     radius = (r * 0.055f).coerceAtLeast(0.9f),
                     center = Offset(cx, crownTopY + r * 0.02f)
                 )
@@ -1262,7 +1266,7 @@ private fun DrawScope.drawEmberFox3D(
     drawPath(
         path = outerTail,
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFB703), Color(0xFFFF5400), Color(0xFF7F1D1D)),
+            colors = listOf(LockedInColors.TranslucentAmber5003, LockedInColors.TranslucentOrange500, LockedInColors.Red900),
             center = Offset(cx + r * 1.05f, cy - r * 0.25f),
             radius = r * 1.35f
         )
@@ -1280,7 +1284,7 @@ private fun DrawScope.drawEmberFox3D(
     drawPath(
         path = midTailFlame,
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFFFEF08A), Color(0xFFFF8A00), Color(0xFFEA580C)),
+            colors = listOf(LockedInColors.Yellow200, LockedInColors.TranslucentAmber5002, LockedInColors.Orange600),
             start = Offset(cx + r * 0.95f, cy - r * 0.85f),
             end = Offset(cx + r * 0.6f, cy + r * 0.5f)
         )
@@ -1298,7 +1302,7 @@ private fun DrawScope.drawEmberFox3D(
             drawPath(
                 path = outerEar,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFFF9E44), Color(0xFFEA580C), Color(0xFF7C2D12)),
+                    colors = listOf(LockedInColors.TranslucentAmber400, LockedInColors.Orange600, LockedInColors.Orange900),
                     start = Offset(cx + side * r * 0.4f, cy - r * 1.3f),
                     end = Offset(cx + side * r * 0.8f, cy - r * 0.35f)
                 )
@@ -1312,7 +1316,7 @@ private fun DrawScope.drawEmberFox3D(
             drawPath(
                 path = innerEar,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFFEF3C7), Color(0xFFFBBF24), Color(0xFFEA580C)),
+                    colors = listOf(LockedInColors.Amber100, LockedInColors.Amber400, LockedInColors.Orange600),
                     start = Offset(cx + side * r * 0.6f, cy - r * 1.15f),
                     end = Offset(cx + side * r * 0.6f, cy - r * 0.44f)
                 )
@@ -1332,7 +1336,7 @@ private fun DrawScope.drawEmberFox3D(
     drawPath(
         path = headPath,
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFDBA74), Color(0xFFEA580C), Color(0xFF7C2D12)),
+            colors = listOf(LockedInColors.Orange300, LockedInColors.Orange600, LockedInColors.Orange900),
             center = Offset(cx - r * 0.34f, cy - r * 0.36f),
             radius = r * 1.85f
         )
@@ -1350,7 +1354,7 @@ private fun DrawScope.drawEmberFox3D(
     drawPath(
         path = muzzle,
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFFBEB), Color(0xFFFED7AA)),
+            colors = listOf(LockedInColors.Amber50, LockedInColors.Orange200Alt),
             center = Offset(cx - r * 0.15f, cy + r * 0.45f),
             radius = r * 1.1f
         )
@@ -1359,7 +1363,7 @@ private fun DrawScope.drawEmberFox3D(
     // Amber Specular Rim Light on upper-left crown & cheek
     drawArc(
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFFFFF7ED).copy(alpha = 0.92f), Color(0xFFFF8A00).copy(alpha = 0.75f), Color.Transparent),
+            colors = listOf(LockedInColors.Orange50.copy(alpha = 0.92f), LockedInColors.TranslucentAmber5002.copy(alpha = 0.75f), Color.Transparent),
             start = Offset(cx - r * 0.98f, cy - r * 0.3f),
             end = Offset(cx + r * 0.45f, cy - r * 0.88f)
         ),
@@ -1378,7 +1382,7 @@ private fun DrawScope.drawEmberFox3D(
         lineTo(cx + lookX * 0.4f, cy + r * 0.56f + lookY * 0.4f)
         close()
     }
-    drawPath(nose, Color(0xFF1F1209))
+    drawPath(nose, LockedInColors.TranslucentOrange9002)
 
     // Expressive eyes
     drawStandardSparkleEyes(
@@ -1386,8 +1390,8 @@ private fun DrawScope.drawEmberFox3D(
         eyeY = cy + r * 0.02f + lookY,
         eyeSpacing = r * 0.38f,
         eyeRadius = r * 0.145f,
-        eyeColor = Color(0xFF1E1008),
-        irisColor = Color(0xFFF59E0B),
+        eyeColor = LockedInColors.TranslucentOrange900,
+        irisColor = LockedInColors.AmberStreak,
         isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.55f,
         isHappyArc = petMood == PetMood.CELEBRATING
     )
@@ -1421,7 +1425,7 @@ private fun DrawScope.drawAxolotl3D(
         val drift = if (isLocked || petMood == PetMood.SLEEPING) 0f else ((flickerPhase / (2f * PI.toFloat()) + idx * 0.33f) % 1f) * r * 0.38f
         val bubbleCenter = Offset(cx + bx, acy + by - drift)
         drawCircle(
-            color = Color(0xFFBAE6FD).copy(alpha = if (isLocked) 0.35f else 0.78f),
+            color = LockedInColors.Sky200.copy(alpha = if (isLocked) 0.35f else 0.78f),
             radius = br,
             center = bubbleCenter,
             style = Stroke(width = (br * 0.34f).coerceAtLeast(1.1f))
@@ -1449,15 +1453,15 @@ private fun DrawScope.drawAxolotl3D(
         drawPath(
             path = tailFin,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFBCFE8), Color(0xFFF472B6), Color(0xFF818CF8)),
+                colors = listOf(LockedInColors.Pink200, LockedInColors.Pink400, LockedInColors.IndigoBright),
                 start = Offset(cx + r * 0.7f, acy + r * 0.15f),
                 end = Offset(cx + r * 1.5f, acy + r * 0.78f)
             )
         )
 
         // 2. Three Pairs of Feathery External Gill Fronds (Left & Right)
-        val gillBaseColor = Color(0xFFFB7185)
-        val gillTipColor = Color(0xFFFBCFE8)
+        val gillBaseColor = LockedInColors.Rose400
+        val gillTipColor = LockedInColors.Pink200
         for (side in listOf(-1f, 1f)) {
             val baseAngles = listOf(-32f, -6f, 22f)
             baseAngles.forEachIndexed { idx, deg ->
@@ -1470,7 +1474,7 @@ private fun DrawScope.drawAxolotl3D(
                 val tipY = startY + (sin(rad) * len).toFloat() + flex
                 drawLine(
                     brush = Brush.linearGradient(
-                        colors = listOf(gillBaseColor, Color(0xFFF472B6), gillTipColor),
+                        colors = listOf(gillBaseColor, LockedInColors.Pink400, gillTipColor),
                         start = Offset(startX, startY),
                         end = Offset(tipX, tipY)
                     ),
@@ -1509,7 +1513,7 @@ private fun DrawScope.drawAxolotl3D(
         val headTop = acy - headH * 0.5f
         drawRoundRect(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFDF2F8), Color(0xFFF9A8D4), Color(0xFF9333EA)),
+                colors = listOf(LockedInColors.Pink50, LockedInColors.Pink300, LockedInColors.Purple600),
                 center = Offset(cx - r * 0.38f, acy - r * 0.34f),
                 radius = r * 1.85f
             ),
@@ -1530,10 +1534,10 @@ private fun DrawScope.drawAxolotl3D(
         )
 
         // Rosy cheeks + happy axolotl smile
-        drawCircle(color = Color(0xFFFB7185).copy(alpha = 0.42f), radius = r * 0.16f, center = Offset(cx - r * 0.62f, acy + r * 0.22f))
-        drawCircle(color = Color(0xFFFB7185).copy(alpha = 0.42f), radius = r * 0.16f, center = Offset(cx + r * 0.62f, acy + r * 0.22f))
+        drawCircle(color = LockedInColors.Rose400.copy(alpha = 0.42f), radius = r * 0.16f, center = Offset(cx - r * 0.62f, acy + r * 0.22f))
+        drawCircle(color = LockedInColors.Rose400.copy(alpha = 0.42f), radius = r * 0.16f, center = Offset(cx + r * 0.62f, acy + r * 0.22f))
         drawArc(
-            color = Color(0xFF831843),
+            color = LockedInColors.Pink900,
             startAngle = 20f,
             sweepAngle = 140f,
             useCenter = false,
@@ -1548,7 +1552,7 @@ private fun DrawScope.drawAxolotl3D(
             eyeY = acy - r * 0.04f + lookY,
             eyeSpacing = r * 0.48f,
             eyeRadius = r * 0.135f,
-            eyeColor = Color(0xFF1E1B4B),
+            eyeColor = LockedInColors.Indigo950,
             irisColor = null,
             isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.55f,
             isHappyArc = petMood == PetMood.CELEBRATING
@@ -1585,7 +1589,7 @@ private fun DrawScope.drawAstroOwl3D(
             drawPath(
                 path = outerWing,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF0EA5E9), Color(0xFF0F766E), Color(0xFF1E1B4B)),
+                    colors = listOf(LockedInColors.Sky500, LockedInColors.TranslucentTeal8002, LockedInColors.Indigo950),
                     start = Offset(cx + side * r * 0.7f, cy - r * 0.1f),
                     end = Offset(cx + side * r * 1.2f, cy + r * 0.9f)
                 )
@@ -1600,7 +1604,7 @@ private fun DrawScope.drawAstroOwl3D(
             drawPath(
                 path = innerFeather,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFA7F3D0), Color(0xFF10B981)),
+                    colors = listOf(LockedInColors.Emerald200, LockedInColors.EmeraldFocus),
                     start = Offset(cx + side * r * 0.65f, cy),
                     end = Offset(cx + side * r * 1.1f, cy + r * 0.7f)
                 )
@@ -1619,7 +1623,7 @@ private fun DrawScope.drawAstroOwl3D(
         drawPath(
             path = body,
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF6EE7B7), Color(0xFF0D9488), Color(0xFF134E4A)),
+                colors = listOf(LockedInColors.TranslucentTeal400, LockedInColors.Teal600, LockedInColors.TranslucentTeal8003),
                 center = Offset(cx - r * 0.34f, cy - r * 0.44f),
                 radius = r * 1.95f
             )
@@ -1628,7 +1632,7 @@ private fun DrawScope.drawAstroOwl3D(
         // Soft astro-silver chest patch
         drawOval(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFECFDF5), Color(0xFF99F6E4).copy(alpha = 0.65f)),
+                colors = listOf(LockedInColors.Emerald50, LockedInColors.Teal200.copy(alpha = 0.65f)),
                 center = Offset(cx, cy + r * 0.56f),
                 radius = r * 0.56f
             ),
@@ -1647,7 +1651,7 @@ private fun DrawScope.drawAstroOwl3D(
             drawPath(
                 path = browTuft,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFA7F3D0), Color(0xFF34D399), Color(0xFF0284C7)),
+                    colors = listOf(LockedInColors.Emerald200, LockedInColors.Emerald400, LockedInColors.Sky600),
                     start = Offset(cx + side * r * 0.2f, cy - r * 0.4f),
                     end = Offset(cx + side * r * 1.1f, cy - r * 1.1f)
                 )
@@ -1667,10 +1671,10 @@ private fun DrawScope.drawAstroOwl3D(
         for (side in listOf(-1f, 1f)) {
             val ex = cx + side * eyeSpacing + lookX * 0.6f
             // Cosmic outer socket rim
-            drawCircle(color = Color(0xFF064E3B), radius = eyeR * 1.12f, center = Offset(ex, eyeY))
+            drawCircle(color = LockedInColors.EmeraldDim, radius = eyeR * 1.12f, center = Offset(ex, eyeY))
             if (blinkFrac >= 0.82f) {
                 drawArc(
-                    color = Color(0xFFFACC15),
+                    color = LockedInColors.MidnightGoldAccent2,
                     startAngle = 15f,
                     sweepAngle = 150f,
                     useCenter = false,
@@ -1682,7 +1686,7 @@ private fun DrawScope.drawAstroOwl3D(
                 // Large glowing golden iris
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFFEF08A), Color(0xFFFACC15), Color(0xFFD97706)),
+                        colors = listOf(LockedInColors.Yellow200, LockedInColors.MidnightGoldAccent2, LockedInColors.Amber600),
                         center = Offset(ex - eyeR * 0.2f, eyeY - eyeR * 0.2f),
                         radius = eyeR
                     ),
@@ -1691,7 +1695,7 @@ private fun DrawScope.drawAstroOwl3D(
                 )
                 // Deep pupil
                 drawCircle(
-                    color = Color(0xFF0F172A),
+                    color = LockedInColors.Slate9002,
                     radius = eyeR * 0.48f,
                     center = Offset(ex + lookX * 0.4f, eyeY + lookY * 0.4f)
                 )
@@ -1703,7 +1707,7 @@ private fun DrawScope.drawAstroOwl3D(
                 )
                 if (blinkFrac > 0.05f) {
                     drawArc(
-                        color = Color(0xFF0D9488),
+                        color = LockedInColors.Teal600,
                         startAngle = 180f,
                         sweepAngle = 180f,
                         useCenter = true,
@@ -1727,8 +1731,8 @@ private fun DrawScope.drawAstroOwl3D(
             lineTo(cx, cy + r * 0.50f)
             close()
         }
-        drawPath(leftBeak, Color(0xFFFDE047))
-        drawPath(rightBeak, Color(0xFFD97706))
+        drawPath(leftBeak, LockedInColors.Yellow300)
+        drawPath(rightBeak, LockedInColors.Amber600)
     }
 }
 
@@ -1750,7 +1754,7 @@ private fun DrawScope.drawMechaCube3D(
     // 1. Floating Antenna Ring & Mast above cube
     val ringCenterY = mcy - r * 1.18f + ringHover
     drawLine(
-        color = Color(0xFF94A3B8),
+        color = LockedInColors.TextSecondary2,
         start = Offset(cx, mcy - r * 0.78f),
         end = Offset(cx, ringCenterY),
         strokeWidth = (r * 0.08f).coerceAtLeast(1.6f),
@@ -1758,7 +1762,7 @@ private fun DrawScope.drawMechaCube3D(
     )
     drawOval(
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFFA5F3FC), Color(0xFF22D3EE), Color(0xFF0284C7)),
+            colors = listOf(LockedInColors.Cyan200, LockedInColors.Cyan400, LockedInColors.Sky600),
             start = Offset(cx - r * 0.52f, ringCenterY),
             end = Offset(cx + r * 0.52f, ringCenterY)
         ),
@@ -1767,7 +1771,7 @@ private fun DrawScope.drawMechaCube3D(
         style = Stroke(width = (r * 0.085f).coerceAtLeast(1.8f))
     )
     drawCircle(
-        color = Color(0xFF22D3EE).copy(alpha = if (isLocked) 0.4f else 0.95f),
+        color = LockedInColors.Cyan400.copy(alpha = if (isLocked) 0.4f else 0.95f),
         radius = (r * 0.12f).coerceAtLeast(2.2f),
         center = Offset(cx, ringCenterY)
     )
@@ -1792,7 +1796,7 @@ private fun DrawScope.drawMechaCube3D(
     drawPath(
         path = topFace,
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFFF8FAFC), Color(0xFFCBD5E1), Color(0xFF94A3B8)),
+            colors = listOf(LockedInColors.TextPrimary, LockedInColors.Slate300, LockedInColors.TextSecondary2),
             start = cTopLeft,
             end = cTopRight
         )
@@ -1809,7 +1813,7 @@ private fun DrawScope.drawMechaCube3D(
     drawPath(
         path = leftFace,
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFF64748B), Color(0xFF334155), Color(0xFF1E293B)),
+            colors = listOf(LockedInColors.TextMuted, LockedInColors.Slate700, LockedInColors.Slate8002),
             start = cTopLeft,
             end = cBotCenter
         )
@@ -1826,7 +1830,7 @@ private fun DrawScope.drawMechaCube3D(
     drawPath(
         path = rightFace,
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFF1E293B), Color(0xFF0F172A)),
+            colors = listOf(LockedInColors.Slate8002, LockedInColors.Slate9002),
             start = cCenter,
             end = cBotRight
         )
@@ -1834,9 +1838,9 @@ private fun DrawScope.drawMechaCube3D(
 
     // Crisp beveled edge highlights
     val bevelW = (r * 0.065f).coerceAtLeast(1.4f)
-    drawLine(Color(0xFFF8FAFC).copy(alpha = 0.85f), cTopLeft, cCenter, strokeWidth = bevelW, cap = StrokeCap.Round)
-    drawLine(Color(0xFFE2E8F0).copy(alpha = 0.70f), cCenter, cBotCenter, strokeWidth = bevelW, cap = StrokeCap.Round)
-    drawLine(Color(0xFF38BDF8).copy(alpha = 0.50f), cCenter, cTopRight, strokeWidth = bevelW * 0.8f, cap = StrokeCap.Round)
+    drawLine(LockedInColors.TextPrimary.copy(alpha = 0.85f), cTopLeft, cCenter, strokeWidth = bevelW, cap = StrokeCap.Round)
+    drawLine(LockedInColors.Slate200.copy(alpha = 0.70f), cCenter, cBotCenter, strokeWidth = bevelW, cap = StrokeCap.Round)
+    drawLine(LockedInColors.Sky400.copy(alpha = 0.50f), cCenter, cTopRight, strokeWidth = bevelW * 0.8f, cap = StrokeCap.Round)
 
     // Side cooling vent slits on shadowed face
     for (v in 0..2) {
@@ -1845,7 +1849,7 @@ private fun DrawScope.drawMechaCube3D(
         val sy = cCenter.y + (cBotCenter.y - cCenter.y) * vy
         val ex = cCenter.x + (cTopRight.x - cCenter.x) * 0.78f
         val ey = cTopRight.y + (cBotRight.y - cTopRight.y) * vy - r * 0.05f
-        drawLine(Color(0xFF38BDF8).copy(alpha = 0.45f), Offset(sx, sy), Offset(ex, ey), strokeWidth = (r * 0.05f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
+        drawLine(LockedInColors.Sky400.copy(alpha = 0.45f), Offset(sx, sy), Offset(ex, ey), strokeWidth = (r * 0.05f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
     }
 
     // 3. Recessed OLED Bezel + Glowing Cyan Visor Eye on front-left face
@@ -1858,14 +1862,14 @@ private fun DrawScope.drawMechaCube3D(
         lineTo(faceMidX - r * 0.36f, faceMidY + r * 0.12f)
         close()
     }
-    drawPath(bezel, Color(0xFF060A14))
-    drawPath(bezel, Color(0xFF22D3EE).copy(alpha = 0.45f), style = Stroke(width = 1.3f, join = StrokeJoin.Round))
+    drawPath(bezel, LockedInColors.TranslucentBlue90013)
+    drawPath(bezel, LockedInColors.Cyan400.copy(alpha = 0.45f), style = Stroke(width = 1.3f, join = StrokeJoin.Round))
 
     // Glowing cyan visor eye
     val visorBloomAlpha = if (isLocked) 0.25f else (0.55f * glowPulse).coerceIn(0.25f, 0.85f)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF22D3EE).copy(alpha = visorBloomAlpha), Color.Transparent),
+            colors = listOf(LockedInColors.Cyan400.copy(alpha = visorBloomAlpha), Color.Transparent),
             center = Offset(faceMidX, faceMidY + r * 0.02f),
             radius = r * 0.42f
         ),
@@ -1875,7 +1879,7 @@ private fun DrawScope.drawMechaCube3D(
     val isBlinking = petMood == PetMood.SLEEPING || (!isLocked && blinkCycle > 0.55f)
     if (isBlinking) {
         drawLine(
-            color = Color(0xFF67E8F9),
+            color = LockedInColors.Cyan300,
             start = Offset(faceMidX - r * 0.20f, faceMidY - r * 0.04f),
             end = Offset(faceMidX + r * 0.20f, faceMidY + r * 0.08f),
             strokeWidth = (r * 0.08f).coerceAtLeast(1.8f),
@@ -1883,7 +1887,7 @@ private fun DrawScope.drawMechaCube3D(
         )
     } else if (petMood == PetMood.CELEBRATING) {
         drawArc(
-            color = Color(0xFFA5F3FC),
+            color = LockedInColors.Cyan200,
             startAngle = 195f,
             sweepAngle = 150f,
             useCenter = false,
@@ -1893,14 +1897,14 @@ private fun DrawScope.drawMechaCube3D(
         )
     } else {
         drawLine(
-            color = Color(0xFF06B6D4),
+            color = LockedInColors.TranslucentCyan600,
             start = Offset(faceMidX - r * 0.19f, faceMidY - r * 0.05f),
             end = Offset(faceMidX + r * 0.19f, faceMidY + r * 0.07f),
             strokeWidth = (r * 0.17f).coerceAtLeast(3.2f),
             cap = StrokeCap.Round
         )
         drawLine(
-            color = Color(0xFFECFEFF),
+            color = LockedInColors.Cyan50,
             start = Offset(faceMidX - r * 0.14f, faceMidY - r * 0.04f),
             end = Offset(faceMidX + r * 0.12f, faceMidY + r * 0.04f),
             strokeWidth = (r * 0.075f).coerceAtLeast(1.5f),
@@ -1936,7 +1940,7 @@ private fun DrawScope.drawSproutDragon3D(
         val driftX = if (isLocked || petMood == PetMood.SLEEPING) 0f else cos(breathPhase + idx * 1.1f) * r * 0.08f
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFECFCCB), Color(0xFF4ADE80), Color.Transparent),
+                colors = listOf(LockedInColors.Lime100, LockedInColors.Green400, Color.Transparent),
                 center = Offset(cx + px + driftX, cy + py + driftY),
                 radius = pr * 2.1f
             ),
@@ -1952,7 +1956,7 @@ private fun DrawScope.drawSproutDragon3D(
         quadraticTo(cx + r * 1.10f, cy + r * 0.44f + tailSway * 0.5f, cx + r * 0.58f, cy + r * 0.36f)
         close()
     }
-    drawPath(tailStem, Color(0xFF059669))
+    drawPath(tailStem, LockedInColors.Emerald600)
     val leafCrest = Path().apply {
         moveTo(cx + r * 1.32f, cy + r * 0.28f + tailSway)
         quadraticTo(cx + r * 1.24f, cy - r * 0.22f + tailSway, cx + r * 1.68f, cy - r * 0.24f + tailSway)
@@ -1962,13 +1966,13 @@ private fun DrawScope.drawSproutDragon3D(
     drawPath(
         path = leafCrest,
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFFBEF264), Color(0xFF22C55E), Color(0xFF065F46)),
+            colors = listOf(LockedInColors.Lime300, LockedInColors.TranslucentGreen600, LockedInColors.TranslucentTeal800),
             start = Offset(cx + r * 1.65f, cy - r * 0.2f + tailSway),
             end = Offset(cx + r * 1.32f, cy + r * 0.28f + tailSway)
         )
     )
     drawLine(
-        color = Color(0xFFECFCCB).copy(alpha = 0.85f),
+        color = LockedInColors.Lime100.copy(alpha = 0.85f),
         start = Offset(cx + r * 1.34f, cy + r * 0.24f + tailSway),
         end = Offset(cx + r * 1.58f, cy - r * 0.14f + tailSway),
         strokeWidth = (r * 0.045f).coerceAtLeast(1.0f),
@@ -1990,7 +1994,7 @@ private fun DrawScope.drawSproutDragon3D(
         drawPath(
             path = wing,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFF86EFAC), Color(0xFF059669), Color(0xFF064E3B)),
+                colors = listOf(LockedInColors.Green300, LockedInColors.Emerald600, LockedInColors.EmeraldDim),
                 start = Offset(cx + side * r * 1.2f, cy - r * 0.45f),
                 end = Offset(cx + side * r * 0.75f, cy + r * 0.4f)
             )
@@ -2008,7 +2012,7 @@ private fun DrawScope.drawSproutDragon3D(
         drawPath(
             path = horn,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFEF3C7), Color(0xFFF59E0B), Color(0xFF92400E)),
+                colors = listOf(LockedInColors.Amber100, LockedInColors.AmberStreak, LockedInColors.Amber800),
                 start = Offset(cx + side * r * 0.8f, cy - r * 1.26f),
                 end = Offset(cx + side * r * 0.4f, cy - r * 0.6f)
             )
@@ -2016,7 +2020,7 @@ private fun DrawScope.drawSproutDragon3D(
     }
     // Tiny sprout stem & twin leaves between horns
     drawLine(
-        color = Color(0xFF16A34A),
+        color = LockedInColors.TranslucentGreen700,
         start = Offset(cx, cy - r * 0.78f),
         end = Offset(cx, cy - r * 1.10f),
         strokeWidth = (r * 0.075f).coerceAtLeast(1.4f),
@@ -2029,7 +2033,7 @@ private fun DrawScope.drawSproutDragon3D(
             quadraticTo(cx + side * r * 0.16f, cy - r * 0.96f, cx, cy - r * 1.06f)
             close()
         }
-        drawPath(leaf, Color(0xFF84CC16))
+        drawPath(leaf, LockedInColors.TranslucentGreen6002)
     }
 
     // 4. Sculpted 3D Dragon Head & Cream-Lime Belly Scale Patch
@@ -2044,14 +2048,14 @@ private fun DrawScope.drawSproutDragon3D(
     drawPath(
         path = dragonHead,
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFBEF264), Color(0xFF10B981), Color(0xFF064E3B)),
+            colors = listOf(LockedInColors.Lime300, LockedInColors.EmeraldFocus, LockedInColors.EmeraldDim),
             center = Offset(cx - r * 0.34f, cy - r * 0.36f),
             radius = r * 1.85f
         )
     )
     drawOval(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFECFCCB), Color(0xFFA3E635).copy(alpha = 0.85f)),
+            colors = listOf(LockedInColors.Lime100, LockedInColors.Lime400.copy(alpha = 0.85f)),
             center = Offset(cx, cy + r * 0.56f),
             radius = r * 0.65f
         ),
@@ -2065,13 +2069,13 @@ private fun DrawScope.drawSproutDragon3D(
         eyeY = cy - r * 0.04f + lookY,
         eyeSpacing = r * 0.38f,
         eyeRadius = r * 0.15f,
-        eyeColor = Color(0xFF064E3B),
-        irisColor = Color(0xFFFACC15),
+        eyeColor = LockedInColors.EmeraldDim,
+        irisColor = LockedInColors.MidnightGoldAccent2,
         isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.94f,
         isHappyArc = petMood == PetMood.CELEBRATING
     )
-    drawCircle(Color(0xFF064E3B), radius = (r * 0.04f).coerceAtLeast(1f), center = Offset(cx - r * 0.10f, cy + r * 0.34f))
-    drawCircle(Color(0xFF064E3B), radius = (r * 0.04f).coerceAtLeast(1f), center = Offset(cx + r * 0.10f, cy + r * 0.34f))
+    drawCircle(LockedInColors.EmeraldDim, radius = (r * 0.04f).coerceAtLeast(1f), center = Offset(cx - r * 0.10f, cy + r * 0.34f))
+    drawCircle(LockedInColors.EmeraldDim, radius = (r * 0.04f).coerceAtLeast(1f), center = Offset(cx + r * 0.10f, cy + r * 0.34f))
 }
 
 private fun DrawScope.drawCyberCat3D(
@@ -2094,8 +2098,8 @@ private fun DrawScope.drawCyberCat3D(
         moveTo(cx + r * 0.52f, cy + r * 0.62f)
         cubicTo(cx + r * 1.38f + sweepX * 0.5f, cy + r * 0.64f, cx + r * 1.46f + sweepX, cy - r * 0.12f + tailWave, cx + r * 1.14f + sweepX, cy - r * 0.56f + tailWave)
     }
-    drawPath(tail, color = Color(0xFF4C1D95), style = Stroke(width = (r * 0.18f).coerceAtLeast(3f), cap = StrokeCap.Round))
-    drawCircle(color = Color(0xFF22D3EE), radius = (r * 0.11f).coerceAtLeast(2f), center = Offset(cx + r * 1.14f + sweepX, cy - r * 0.56f + tailWave))
+    drawPath(tail, color = LockedInColors.TranslucentViolet700, style = Stroke(width = (r * 0.18f).coerceAtLeast(3f), cap = StrokeCap.Round))
+    drawCircle(color = LockedInColors.Cyan400, radius = (r * 0.11f).coerceAtLeast(2f), center = Offset(cx + r * 1.14f + sweepX, cy - r * 0.56f + tailWave))
 
     // Holographic pointed cyber cat ears
     for (side in listOf(-1f, 1f)) {
@@ -2108,7 +2112,7 @@ private fun DrawScope.drawCyberCat3D(
         drawPath(
             path = ear,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFA855F7), Color(0xFF3B0764)),
+                colors = listOf(LockedInColors.Purple500, LockedInColors.TranslucentViolet800),
                 start = Offset(cx + side * r * 0.6f, cy - r * 1.4f),
                 end = Offset(cx + side * r * 0.6f, cy - r * 0.4f)
             )
@@ -2119,13 +2123,13 @@ private fun DrawScope.drawCyberCat3D(
             lineTo(cx + side * r * 0.80f, cy - r * 0.48f)
             close()
         }
-        drawPath(innerCircuit, Color(0xFF22D3EE).copy(alpha = 0.78f))
+        drawPath(innerCircuit, LockedInColors.Cyan400.copy(alpha = 0.78f))
     }
 
     // Obsidian-violet 3D feline head
     drawOval(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFC4B5FD), Color(0xFF6D28D9), Color(0xFF1E1B4B)),
+            colors = listOf(LockedInColors.Violet300, LockedInColors.TranslucentViolet500, LockedInColors.Indigo950),
             center = Offset(cx - r * 0.34f, cy - r * 0.38f),
             radius = r * 1.85f
         ),
@@ -2136,8 +2140,8 @@ private fun DrawScope.drawCyberCat3D(
     // Neon whisker filaments
     for (side in listOf(-1f, 1f)) {
         val wy = cy + r * 0.24f
-        drawLine(Color(0xFF67E8F9), Offset(cx + side * r * 0.62f, wy), Offset(cx + side * r * 1.24f, wy - r * 0.14f), strokeWidth = (r * 0.055f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
-        drawLine(Color(0xFF67E8F9), Offset(cx + side * r * 0.62f, wy + r * 0.12f), Offset(cx + side * r * 1.26f, wy + r * 0.14f), strokeWidth = (r * 0.055f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
+        drawLine(LockedInColors.Cyan300, Offset(cx + side * r * 0.62f, wy), Offset(cx + side * r * 1.24f, wy - r * 0.14f), strokeWidth = (r * 0.055f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
+        drawLine(LockedInColors.Cyan300, Offset(cx + side * r * 0.62f, wy + r * 0.12f), Offset(cx + side * r * 1.26f, wy + r * 0.14f), strokeWidth = (r * 0.055f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
     }
 
     // Glowing cyan cyber eyes
@@ -2146,8 +2150,8 @@ private fun DrawScope.drawCyberCat3D(
         eyeY = cy - r * 0.02f + lookY,
         eyeSpacing = r * 0.36f,
         eyeRadius = r * 0.145f,
-        eyeColor = Color(0xFF090D16),
-        irisColor = Color(0xFF22D3EE),
+        eyeColor = LockedInColors.TranslucentBlue90016,
+        irisColor = LockedInColors.Cyan400,
         isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.94f,
         isHappyArc = petMood == PetMood.CELEBRATING
     )

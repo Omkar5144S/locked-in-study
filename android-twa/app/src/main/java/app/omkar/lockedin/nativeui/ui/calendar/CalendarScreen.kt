@@ -1,4 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.calendar
+import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import android.Manifest
 import android.app.TimePickerDialog
@@ -411,7 +415,7 @@ fun CalendarScreen(
                 }
                 Button(
                     onClick = { showQuickLogDialog = true },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Dimens.radiusSm),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
                 ) {
@@ -441,7 +445,7 @@ fun CalendarScreen(
             Button(
                 onClick = { showCalendarExportDialog = true },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Dimens.radiusSm),
                 colors = ButtonDefaults.buttonColors(containerColor = SlateElevated, contentColor = IndigoBright)
             ) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -588,7 +592,7 @@ fun CalendarScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(320.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                            .clip(RoundedCornerShape(Dimens.radiusSm)),
                         contentScale = ContentScale.Fit
                     )
                 } else {
@@ -689,8 +693,8 @@ private fun DeviceCalendarEventsCard(
     onRequestPermission: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(SlateSurface).border(1.dp, SlateBorder, RoundedCornerShape(16.dp)).padding(14.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(SlateSurface).border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Device Calendar (Optional)", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
@@ -767,9 +771,9 @@ private fun StatTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-            .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -807,9 +811,9 @@ private fun ViewModeToggle(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-            .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -819,7 +823,7 @@ private fun ViewModeToggle(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(if (selected) IndigoPrimary else Color.Transparent)
                     .clickable { onSelectMode(mode) }
                     .padding(vertical = 8.dp),
@@ -849,9 +853,9 @@ private fun TwelveWeekHeatmapCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Dimens.radiusLg))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(16.dp)
     ) {
         Row(
@@ -908,7 +912,7 @@ private fun TwelveWeekHeatmapCard(
                             Box(
                                 modifier = Modifier
                                     .size(20.dp)
-                                    .clip(RoundedCornerShape(5.dp))
+                                    .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(heatmapColorForMinutes(mins))
                                     .border(
                                         width = if (isSelected) 1.8.dp else if (isToday) 1.dp else 0.5.dp,
@@ -917,7 +921,7 @@ private fun TwelveWeekHeatmapCard(
                                             isToday -> IndigoBright
                                             else -> SlateBorder
                                         },
-                                        shape = RoundedCornerShape(5.dp)
+                                        shape = RoundedCornerShape(Dimens.radiusXs)
                                     )
                                     .clickable { onSelectDate(cell) }
                             )
@@ -940,9 +944,9 @@ private fun TwelveWeekHeatmapCard(
                 Box(
                     modifier = Modifier
                         .size(12.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusXs))
                         .background(heatmapColorForMinutes(sampleMins))
-                        .border(0.5.dp, SlateBorder, RoundedCornerShape(3.dp))
+                        .border(0.5.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
@@ -975,9 +979,9 @@ private fun MonthlyCalendarCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Dimens.radiusLg))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(14.dp)
     ) {
         Row(
@@ -1032,7 +1036,7 @@ private fun MonthlyCalendarCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(heatmapColorForMinutes(mins))
                                 .border(
                                     width = if (isSelected) 1.8.dp else if (isToday) 1.dp else 0.5.dp,
@@ -1041,7 +1045,7 @@ private fun MonthlyCalendarCard(
                                         isToday -> IndigoBright
                                         else -> SlateBorder
                                     },
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(Dimens.radiusSm)
                                 )
                                 .clickable { onSelectDate(dateKey) },
                             contentAlignment = Alignment.Center
@@ -1069,9 +1073,9 @@ private fun SelectedDayDetailCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Dimens.radiusLg))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(16.dp)
     ) {
         Row(
@@ -1108,9 +1112,9 @@ private fun SelectedDayDetailCard(
                 summary.subjectMinutes.forEach { (subject, mins) ->
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(IndigoDim.copy(alpha = 0.45f))
-                            .border(1.dp, IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .border(1.dp, IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
@@ -1130,7 +1134,7 @@ private fun SelectedDayDetailCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(SlateElevated)
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
@@ -1160,7 +1164,7 @@ private fun SessionRow(session: StudySessionRecord) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(SlateElevated)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1258,9 +1262,9 @@ private fun MistakeLogCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))))
-            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Dimens.radiusLg))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(16.dp)
     ) {
         Row(
@@ -1290,9 +1294,9 @@ private fun MistakeLogCard(
                 if (unresolvedCount > 0) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(EmeraldFocus.copy(alpha = 0.16f))
-                            .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
                             .clickable(onClick = onLaunchTenMinRevision)
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
@@ -1308,12 +1312,12 @@ private fun MistakeLogCard(
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (avgSeconds != null) IndigoDim.copy(alpha = 0.45f) else SlateElevated)
                         .border(
                             1.dp,
                             if (avgSeconds != null) IndigoPrimary.copy(alpha = 0.45f) else SlateBorder,
-                            RoundedCornerShape(10.dp)
+                            RoundedCornerShape(Dimens.radiusSm)
                         )
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
@@ -1343,9 +1347,9 @@ private fun MistakeLogCard(
                 val active = selectedSubject == subject
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (active) IndigoPrimary else SlateElevated)
-                        .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(10.dp))
+                        .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                         .clickable { onSelectSubject(subject) }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
@@ -1365,7 +1369,7 @@ private fun MistakeLogCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(SlateElevated)
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
@@ -1433,7 +1437,7 @@ private fun MistakeNoteRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(if (entry.isResolved) SlateElevated.copy(alpha = 0.55f) else SlateElevated)
             .clickable(onClick = onToggleResolve)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1468,7 +1472,7 @@ private fun MistakeNoteRow(
                     )
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(AmberStreak.copy(alpha = 0.16f))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
@@ -1513,43 +1517,43 @@ private fun MistakeNoteRow(
                         contentDescription = "Attached mistake photo",
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusXs))
+                            .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusXs))
                             .clickable(onClick = onViewPhoto),
                         contentScale = ContentScale.Crop
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusXs))
                         .background(SlateSurface)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(8.dp))
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onCaptureCameraPhoto)
                         .padding(horizontal = 7.dp, vertical = 4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(Icons.Rounded.CameraAlt, contentDescription = "Camera", tint = IndigoBright, modifier = Modifier.size(13.dp))
-                        Text("Cam", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
+                        Text("Cam", style = LockedInTypography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Medium)
                     }
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusXs))
                         .background(SlateSurface)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(8.dp))
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onPickGalleryPhoto)
                         .padding(horizontal = 7.dp, vertical = 4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Gallery", tint = IndigoBright, modifier = Modifier.size(13.dp))
-                        Text("Photo", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
+                        Text("Photo", style = LockedInTypography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Medium)
                     }
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusXs))
                         .background(if (isRecording) CrimsonAlert.copy(alpha = 0.2f) else SlateSurface)
-                        .border(1.dp, if (isRecording) CrimsonAlert else SlateBorder, RoundedCornerShape(8.dp))
+                        .border(1.dp, if (isRecording) CrimsonAlert else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onToggleRecordVoice)
                         .padding(horizontal = 7.dp, vertical = 4.dp)
                 ) {
@@ -1562,7 +1566,7 @@ private fun MistakeNoteRow(
                         )
                         Text(
                             text = if (isRecording) "Stop" else "Voice",
-                            fontSize = 10.sp,
+                            style = LockedInTypography.labelSmall,
                             color = if (isRecording) CrimsonAlert else TextSecondary,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1571,9 +1575,9 @@ private fun MistakeNoteRow(
                 if (entry.audioPath != null) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(if (isPlaying) EmeraldFocus.copy(alpha = 0.2f) else IndigoDim.copy(alpha = 0.55f))
-                            .border(1.dp, if (isPlaying) EmeraldFocus else IndigoPrimary.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            .border(1.dp, if (isPlaying) EmeraldFocus else IndigoPrimary.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusXs))
                             .clickable(onClick = onTogglePlayVoice)
                             .padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
@@ -1586,7 +1590,7 @@ private fun MistakeNoteRow(
                             )
                             Text(
                                 text = if (isPlaying) "Playing" else "Play .m4a",
-                                fontSize = 10.sp,
+                                style = LockedInTypography.labelSmall,
                                 color = if (isPlaying) EmeraldFocus else IndigoBright,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1647,9 +1651,9 @@ private fun QuickLogSessionDialog(
                         val active = selectedMinutes == mins && customMinutesText == mins.toString()
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (active) IndigoPrimary else SlateElevated)
-                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(10.dp))
+                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable {
                                     selectedMinutes = mins
                                     customMinutesText = mins.toString()
@@ -1699,9 +1703,9 @@ private fun QuickLogSessionDialog(
                         val active = subjectText.equals(tag, ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (active) IndigoPrimary else SlateElevated)
-                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(10.dp))
+                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable { subjectText = tag }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
@@ -1848,9 +1852,9 @@ private fun Timeline24HourCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(SlateSurface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1898,7 +1902,7 @@ private fun Timeline24HourCard(
                         val bucket = buckets.getOrNull(startSlot + offset)
                         val bgColor = when (bucket?.kind) {
                             TimelineBucketKind.STUDY -> Color(StudyHistoryStore.subjectVisualToken(bucket.subject).colorHex)
-                            TimelineBucketKind.POWER_BREAK -> Color(0xFF14B8A6).copy(alpha = 0.72f)
+                            TimelineBucketKind.POWER_BREAK -> LockedInColors.Teal500.copy(alpha = 0.72f)
                             else -> SlateElevated
                         }
                         val isSelected = inspectedBucket?.slotIndex == bucket?.slotIndex && bucket != null
@@ -1906,10 +1910,10 @@ private fun Timeline24HourCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(16.dp)
-                                .clip(RoundedCornerShape(3.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(bgColor)
                                 .then(
-                                    if (isSelected) Modifier.border(1.5.dp, TextPrimary, RoundedCornerShape(3.dp))
+                                    if (isSelected) Modifier.border(1.5.dp, TextPrimary, RoundedCornerShape(Dimens.radiusXs))
                                     else Modifier
                                 )
                                 .clickable(enabled = bucket != null) {

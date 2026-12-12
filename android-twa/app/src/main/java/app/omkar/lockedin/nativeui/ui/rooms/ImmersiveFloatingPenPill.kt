@@ -1,4 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
@@ -277,7 +281,7 @@ internal fun ImmersiveFloatingPenPill(
                             .onSizeChanged { bubbleSize = it }
                             .shadow(10.dp, RoundedCornerShape(50))
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xE8101522))
+                            .background(LockedInColors.TranslucentBlue9008)
                             .border(
                                 1.dp,
                                 palette.border.copy(alpha = 0.85f),
@@ -376,7 +380,7 @@ internal fun ImmersiveFloatingPenPill(
                                         6f -> 7.dp
                                         else -> 10.dp
                                     }
-                                    val coreColor = if (dotColor.luminance() > 0.65f) Color(0xFF0F172A) else Color.White.copy(alpha = 0.85f)
+                                    val coreColor = if (dotColor.luminance() > 0.65f) LockedInColors.Slate9002 else Color.White.copy(alpha = 0.85f)
                                     Box(
                                         modifier = Modifier
                                             .size(coreSize)
@@ -405,7 +409,7 @@ internal fun ImmersiveFloatingPenPill(
                         modifier = Modifier
                             .shadow(14.dp, RoundedCornerShape(50))
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xF4101522))
+                            .background(LockedInColors.TranslucentBlue90012)
                             .border(1.dp, palette.border.copy(alpha = 0.9f), RoundedCornerShape(50))
                             .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 7.dp, vertical = 5.dp),
@@ -529,7 +533,7 @@ internal fun ImmersiveFloatingPenPill(
                                                 val lbl = when (idx) { 0 -> "Fine"; 1 -> "Med"; else -> "Bold" }
                                                 Box(
                                                     modifier = Modifier
-                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clip(RoundedCornerShape(Dimens.radiusXs))
                                                         .background(if (sel) IndigoDim else SlateElevated)
                                                         .clickable {
                                                             onSelectThickness(preset)
@@ -731,7 +735,7 @@ internal fun ImmersiveFloatingPenPill(
                                             val sel = activeTool == shapeTool
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clip(RoundedCornerShape(Dimens.radiusXs))
                                                     .background(if (sel) IndigoDim else SlateElevated)
                                                     .clickable {
                                                         onSelectTool(shapeTool)
@@ -739,7 +743,7 @@ internal fun ImmersiveFloatingPenPill(
                                                     }
                                                     .padding(horizontal = 7.dp, vertical = 4.dp)
                                             ) {
-                                                Text(lbl, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = if (sel) IndigoBright else palette.textPrimary)
+                                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) IndigoBright else palette.textPrimary)
                                             }
                                         }
                                     }
@@ -782,12 +786,12 @@ internal fun ImmersiveFloatingPenPill(
                                             val active = gridMode == mode
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clip(RoundedCornerShape(Dimens.radiusXs))
                                                     .background(if (active) IndigoDim else SlateElevated)
                                                     .border(
                                                         1.dp,
                                                         if (active) IndigoBright else palette.border.copy(alpha = 0.6f),
-                                                        RoundedCornerShape(8.dp)
+                                                        RoundedCornerShape(Dimens.radiusXs)
                                                     )
                                                     .clickable {
                                                         if (mode != gridMode) {
@@ -800,7 +804,7 @@ internal fun ImmersiveFloatingPenPill(
                                             ) {
                                                 Text(
                                                     text = label,
-                                                    fontSize = 10.sp,
+                                                    style = LockedInTypography.labelSmall,
                                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                                     color = if (active) IndigoBright else palette.textSecondary
                                                 )
@@ -833,7 +837,7 @@ internal fun ImmersiveFloatingPenPill(
                                             val sel = activeTool == shapeTool
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clip(RoundedCornerShape(Dimens.radiusXs))
                                                     .background(if (sel) IndigoDim else SlateElevated)
                                                     .clickable {
                                                         onSelectTool(shapeTool)
@@ -841,7 +845,7 @@ internal fun ImmersiveFloatingPenPill(
                                                     }
                                                     .padding(horizontal = 7.dp, vertical = 4.dp)
                                             ) {
-                                                Text(lbl, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = if (sel) IndigoBright else palette.textPrimary)
+                                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) IndigoBright else palette.textPrimary)
                                             }
                                         }
                                     }
@@ -986,7 +990,7 @@ private fun SecondaryToggleMenuRow(
         ) {
             Text(
                 text = status,
-                fontSize = 10.sp,
+                style = LockedInTypography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (active) IndigoBright else palette.textSecondary,
                 maxLines = 1
@@ -1008,9 +1012,9 @@ internal fun DrawScope.drawCanvasRulerOverlay(
     val halfThick = ruler.halfThicknessPx.coerceAtLeast(18f)
     val mod45 = abs(ruler.angleDeg % 45f)
     val isCardinalSnapped = mod45 < 0.05f || abs(mod45 - 45f) < 0.05f
-    val borderColor = if (isCardinalSnapped) primaryBright else Color(0xCC94A3B8)
-    val bodyFill = if (isLightPaper) Color(0xDD1E293B) else Color(0xDC0F172A)
-    val tickColor = Color(0xFFE2E8F0)
+    val borderColor = if (isCardinalSnapped) primaryBright else LockedInColors.TextSecondary
+    val bodyFill = if (isLightPaper) LockedInColors.Slate800 else LockedInColors.Slate900
+    val tickColor = LockedInColors.Slate200
 
     rotate(degrees = ruler.angleDeg, pivot = Offset(cx, cy)) {
         val left = cx - halfLen
@@ -1020,7 +1024,7 @@ internal fun DrawScope.drawCanvasRulerOverlay(
         val cr = CornerRadius(10.dp.toPx(), 10.dp.toPx())
 
         drawRoundRect(
-            color = Color(0x44000000),
+            color = LockedInColors.TranslucentSlate9002,
             topLeft = Offset(left + 2f, top + 5f),
             size = Size(rulerW, rulerH),
             cornerRadius = cr
@@ -1074,14 +1078,14 @@ internal fun DrawScope.drawCanvasRulerOverlay(
         }
         val badgeLayout = textMeasurer.measure(
             text = angleText,
-            style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            style = LockedInTypography.labelSmall.copy(fontWeight = FontWeight.Bold)
         )
         val padH = 8.dp.toPx()
         val padV = 3.dp.toPx()
         val bw = badgeLayout.size.width + padH * 2f
         val bh = badgeLayout.size.height + padV * 2f
         drawRoundRect(
-            color = Color(0xEE090D16),
+            color = LockedInColors.TranslucentBlue9009,
             topLeft = Offset(cx - bw * 0.5f, cy - bh * 0.5f),
             size = Size(bw, bh),
             cornerRadius = CornerRadius(bh * 0.5f, bh * 0.5f)
@@ -1095,7 +1099,7 @@ internal fun DrawScope.drawCanvasRulerOverlay(
         )
         drawText(
             textLayoutResult = badgeLayout,
-            color = if (isCardinalSnapped) primaryBright else Color(0xFFF8FAFC),
+            color = if (isCardinalSnapped) primaryBright else LockedInColors.TextPrimary,
             topLeft = Offset(cx - badgeLayout.size.width * 0.5f, cy - badgeLayout.size.height * 0.5f)
         )
 
@@ -1108,7 +1112,7 @@ internal fun DrawScope.drawCanvasRulerOverlay(
             center = knobCenter
         )
         drawCircle(
-            color = Color(0xFF0B1120),
+            color = LockedInColors.TranslucentBlue90019,
             radius = knobR,
             center = knobCenter
         )
@@ -1119,7 +1123,7 @@ internal fun DrawScope.drawCanvasRulerOverlay(
             style = Stroke(width = 1.6.dp.toPx())
         )
         drawArc(
-            color = Color(0xFFF8FAFC),
+            color = LockedInColors.TextPrimary,
             startAngle = -55f,
             sweepAngle = 230f,
             useCenter = false,

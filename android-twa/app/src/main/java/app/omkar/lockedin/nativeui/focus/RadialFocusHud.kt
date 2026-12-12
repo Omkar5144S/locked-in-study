@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.focus
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.view.HapticFeedbackConstants
 import android.provider.Settings
@@ -511,9 +512,9 @@ fun FloatingQuickControlCard(
             Column(
                 modifier = Modifier
                     .width(cardW)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(HudObsidian.copy(alpha = 0.96f))
-                    .border(1.2.dp, subjectColor.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                    .border(1.2.dp, subjectColor.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusLg))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -600,9 +601,9 @@ private fun QuickCardActionChip(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(accent.copy(alpha = 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
@@ -1207,7 +1208,7 @@ fun ExpandedRadialFocusHud(
                     val accent = activeNode.activeAccent
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(HudObsidian.copy(alpha = 0.92f))
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center

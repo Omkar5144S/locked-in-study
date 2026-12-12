@@ -1,4 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.math
+import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -258,7 +262,7 @@ fun drawFunctionPlotToCanvas(
 ) {
     val compiled = MathExpressionEvaluator.compile(expression)
     drawScope.drawRect(
-        color = Color(0xFF0E131F),
+        color = LockedInColors.TranslucentBlue90020,
         topLeft = bounds.topLeft,
         size = bounds.size
     )
@@ -347,14 +351,10 @@ fun drawFunctionPlotToCanvas(
         // Label
         val label = textMeasurer.measure(
             text = "y = $expression",
-            style = TextStyle(
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold
-            )
+            style = LockedInTypography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
         )
         drawRect(
-            color = Color(0xCC0B0D14),
+            color = LockedInColors.TranslucentBlue900,
             topLeft = Offset(bounds.left + 6f, bounds.top + 6f),
             size = Size(label.size.width + 12f, label.size.height + 6f)
         )
@@ -397,9 +397,8 @@ fun InteractiveFunctionPlotterDialog(
                     supportingText = {
                         Text(
                             if (isValid) "Pinch to zoom, drag to pan" else "Supports + - * / ^, sin, cos, tan, sqrt, abs, ln, exp",
-                            color = if (isValid) TextMuted else Color(0xFFFF6B6B),
-                            fontSize = 11.sp
-                        )
+                            color = if (isValid) TextMuted else LockedInColors.Rose400Alt,
+                            style = LockedInTypography.labelSmall)
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -411,12 +410,12 @@ fun InteractiveFunctionPlotterDialog(
                     presets.forEach { preset ->
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (expression == preset) IndigoPrimary.copy(alpha = 0.25f) else SlateElevated)
                                 .border(
                                     1.dp,
                                     if (expression == preset) IndigoPrimary else SlateBorder,
-                                    RoundedCornerShape(10.dp)
+                                    RoundedCornerShape(Dimens.radiusSm)
                                 )
                                 .clickable {
                                     expression = preset
@@ -439,7 +438,7 @@ fun InteractiveFunctionPlotterDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(210.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(ObsidianBg)
                         .pointerInput(Unit) {
                             detectTransformGestures { _, pan, zoom, _ ->
@@ -456,7 +455,7 @@ fun InteractiveFunctionPlotterDialog(
                         textMeasurer = textMeasurer,
                         bounds = Rect(0f, 0f, size.width, size.height),
                         expression = expression,
-                        curveColor = Color(0xFF00F5D4),
+                        curveColor = LockedInColors.CyberObsidianAccent,
                         xRange = xRange,
                         panX = panX,
                         panY = panY

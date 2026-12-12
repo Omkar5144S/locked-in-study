@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.audio
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -126,13 +129,13 @@ fun SoundscapesSheet(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusMd))
                             .background(
                                 Brush.linearGradient(
                                     listOf(IndigoPrimary.copy(alpha = 0.28f), IndigoDim.copy(alpha = 0.5f))
                                 )
                             )
-                            .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                            .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -264,12 +267,12 @@ fun SoundscapesSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(SlateElevated)
                     .border(
                         1.dp,
                         if (state.secondaryEnabled) IndigoBright.copy(alpha = 0.5f) else SlateBorder,
-                        RoundedCornerShape(18.dp)
+                        RoundedCornerShape(Dimens.radiusLg)
                     )
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -384,9 +387,9 @@ fun SoundscapesSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(18.dp))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -434,12 +437,12 @@ fun SoundscapesSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(SlateElevated)
                     .border(
                         1.dp,
                         if (state.autoStopWithTimer) EmeraldFocus.copy(alpha = 0.45f) else SlateBorder,
-                        RoundedCornerShape(18.dp)
+                        RoundedCornerShape(Dimens.radiusLg)
                     )
                     .clickable { onToggleAutoStopWithTimer(!state.autoStopWithTimer) }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -454,7 +457,7 @@ fun SoundscapesSheet(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(
                                 if (state.autoStopWithTimer) EmeraldDim.copy(alpha = 0.6f)
                                 else IndigoDim.copy(alpha = 0.35f)
@@ -521,9 +524,9 @@ private fun SoundscapeTrackCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -537,9 +540,9 @@ private fun SoundscapeTrackCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(accent.copy(alpha = 0.18f))
-                    .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                    .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusSm)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -656,7 +659,7 @@ private fun trackIcon(track: SoundscapeTrack): ImageVector = when (track) {
 
 private fun trackAccentColor(track: SoundscapeTrack): Color = when (track.category) {
     SoundscapeCategory.NOISE -> IndigoBright
-    SoundscapeCategory.NATURE -> if (track == SoundscapeTrack.CRACKLING_FIREPLACE) AmberStreak else Color(0xFF38BDF8)
-    SoundscapeCategory.AMBIENT -> Color(0xFFA78BFA)
+    SoundscapeCategory.NATURE -> if (track == SoundscapeTrack.CRACKLING_FIREPLACE) AmberStreak else LockedInColors.Sky400
+    SoundscapeCategory.AMBIENT -> LockedInColors.Violet400
     SoundscapeCategory.BINAURAL -> EmeraldFocus
 }

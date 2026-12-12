@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
+
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
@@ -524,7 +526,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNotebookGrid(
     val w = size.width
     val h = size.height
     val isLightPaper = paperColor.luminance() > 0.5f
-    val gridInk = if (isLightPaper) Color(0xFF1E293B) else Color.White
+    val gridInk = if (isLightPaper) LockedInColors.Slate8002 else Color.White
     val z = zoomScale.coerceIn(minZoom, maxZoom)
     val vpLeft = (0.5f - (0.5f + panOffsetX / w) / z) * w
     val vpTop = (0.5f - (0.5f + panOffsetY / h) / z) * h
@@ -644,9 +646,9 @@ internal fun ContinuousStrokeWidthPopover(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(Dimens.radiusSm))
                 .background(palette.surface)
-                .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -673,7 +675,7 @@ internal fun ContinuousStrokeWidthPopover(
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
-                            Text("${preset.toInt()}px", style = MaterialTheme.typography.labelSmall, color = if (active) palette.primaryBright else palette.textSecondary, fontSize = 10.sp)
+                            Text("${preset.toInt()}px", style = MaterialTheme.typography.labelSmall, color = if (active) palette.primaryBright else palette.textSecondary)
                         }
                     }
                     Icon(
@@ -927,14 +929,14 @@ internal fun DualModeWhiteboardPanel(
                 .fillMaxWidth()
                 .then(if (isFull) Modifier.fillMaxSize() else Modifier)
                 .clip(RoundedCornerShape(if (isFull) 0.dp else 14.dp))
-                .background(resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF0E1420)))
+                .background(resolvePaperColor(wbState.paperBackgroundArgb, LockedInColors.TranslucentBlue90021))
                 .border(1.dp, SlateBorder, RoundedCornerShape(if (isFull) 0.dp else 14.dp))
         ) {
             // Header: Mode Segmented Toggle + Sync Badge + Collapse / Fullscreen
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF131A29))
+                    .background(LockedInColors.TranslucentBlue90024)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -942,8 +944,8 @@ internal fun DualModeWhiteboardPanel(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF090D16))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(LockedInColors.TranslucentBlue90016)
                         .padding(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
@@ -952,7 +954,7 @@ internal fun DualModeWhiteboardPanel(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(if (active) IndigoPrimary else Color.Transparent)
                                 .clickable { onSelectMode(mode) }
                                 .padding(vertical = 6.dp, horizontal = 4.dp),
@@ -1015,7 +1017,7 @@ internal fun DualModeWhiteboardPanel(
                                 Box(
                                     modifier = Modifier
                                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(if (activeH) IndigoDim else SlateElevated)
                                         .clickable { onResizeHeight(h) }
                                         .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -1066,7 +1068,7 @@ internal fun DualModeWhiteboardPanel(
                         Box(
                             modifier = Modifier
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(if (wbState.tool == tool) IndigoDim else SlateElevated)
                                 .clickable { onSelectTool(tool) }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1089,7 +1091,7 @@ internal fun DualModeWhiteboardPanel(
                     Box(
                         modifier = Modifier
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(if (wbState.gridMode != WhiteboardGridMode.NONE) IndigoDim else SlateElevated)
                             .clickable(onClick = onCycleGrid)
                             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1099,7 +1101,7 @@ internal fun DualModeWhiteboardPanel(
                     Box(
                         modifier = Modifier
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(if (showInlineSizeSlider) IndigoDim else SlateElevated)
                             .clickable {
                                 if (inlineVm != null) showInlineSizeSlider = !showInlineSizeSlider else onCycleThickness()
@@ -1181,8 +1183,8 @@ internal fun DualModeWhiteboardPanel(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (isFull) Modifier.weight(1f) else Modifier.height(wbState.panelHeightDp.dp))
-                        .clip(RoundedCornerShape(0.dp))
-                        .background(resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF101722)))
+                        .clip(RoundedCornerShape(Dimens.radiusXs))
+                        .background(resolvePaperColor(wbState.paperBackgroundArgb, LockedInColors.TranslucentBlue90023))
                         .onSizeChanged { canvasSize = it }
                         .pointerInput(wbState.mode, canvasSize) {
                             awaitEachGesture {
@@ -1338,7 +1340,7 @@ internal fun DualModeWhiteboardPanel(
                     val h = size.height
                     drawNotebookGrid(
                         gridMode = wbState.gridMode,
-                        paperColor = resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF101722)),
+                        paperColor = resolvePaperColor(wbState.paperBackgroundArgb, LockedInColors.TranslucentBlue90023),
                         zoomScale = wbState.zoomScale,
                         minZoom = 0.5f,
                         maxZoom = 4.0f,
@@ -1515,7 +1517,7 @@ internal fun DualModeWhiteboardPanel(
                     }
                     for (rawStroke in strokes) {
                         val stroke = if (activeHandlePreview?.id == rawStroke.id) activeHandlePreview!! else rawStroke
-                        val baseColor = if (stroke.isEraser) Color(0xFF101722) else Color(stroke.colorArgb)
+                        val baseColor = if (stroke.isEraser) LockedInColors.TranslucentBlue90023 else Color(stroke.colorArgb)
                         val inkAlpha = if (kotlin.math.abs(stroke.alpha - 0.35f) < 0.001f) 0.42f else stroke.alpha
                         val color = baseColor.copy(alpha = inkAlpha.coerceIn(0.1f, 1f))
                         drawShapeOrFreehand(stroke.points, color, stroke.thickness, stroke.shape, stroke.isDashed, stroke.text, stroke.imageUri)
@@ -1537,7 +1539,7 @@ internal fun DualModeWhiteboardPanel(
                             style = Stroke(width = 1.6f, pathEffect = selectionDash)
                         )
                         val handleRadius = 12.dp.toPx()
-                        val handleInk = if (resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF101722)).luminance() > 0.5f) Color(0xFF172554) else Color.White
+                        val handleInk = if (resolvePaperColor(wbState.paperBackgroundArgb, LockedInColors.TranslucentBlue90023).luminance() > 0.5f) LockedInColors.Blue950 else Color.White
                         listOf(
                             Offset(left, top),
                             Offset(left + bw, top),
@@ -1553,7 +1555,7 @@ internal fun DualModeWhiteboardPanel(
                     }
                     if (activePoints.isNotEmpty()) {
                         val isHi = wbState.tool == WhiteboardTool.HIGHLIGHTER
-                        val previewColor = (if (wbState.tool == WhiteboardTool.ERASER) resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF101722)) else Color(wbState.selectedColorArgb))
+                        val previewColor = (if (wbState.tool == WhiteboardTool.ERASER) resolvePaperColor(wbState.paperBackgroundArgb, LockedInColors.TranslucentBlue90023) else Color(wbState.selectedColorArgb))
                             .copy(alpha = if (isHi) 0.42f else 1f)
                         val previewWidth = when {
                             wbState.tool == WhiteboardTool.ERASER -> (wbState.strokeThickness * 3.5f).coerceAtLeast(12f)
@@ -1584,7 +1586,7 @@ internal fun DualModeWhiteboardPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(18.dp)
-                            .background(Color(0xFF0A0E17))
+                            .background(LockedInColors.TranslucentBlue90017)
                             .pointerInput(wbState.panelHeightDp) {
                                 detectDragGestures { change, dragAmount ->
                                     change.consume()
@@ -1612,7 +1614,7 @@ internal fun DualModeWhiteboardPanel(
             onDismissRequest = onToggleFullscreen,
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Box(modifier = Modifier.fillMaxSize().background(resolvePaperColor(wbState.paperBackgroundArgb, Color(0xFF0E1420)))) {
+            Box(modifier = Modifier.fillMaxSize().background(resolvePaperColor(wbState.paperBackgroundArgb, LockedInColors.TranslucentBlue90021))) {
                 BoardBody(isFull = true)
             }
         }
@@ -1850,7 +1852,7 @@ private fun RoomsLobbyContent(
                         onClick = { showCreateDialog = true },
                         enabled = !uiState.isEnteringRoom,
                         modifier = Modifier.tactilePressResistance(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = IndigoPrimary,
@@ -1893,7 +1895,7 @@ private fun RoomsLobbyContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .tactilePressResistance()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(
                         Brush.linearGradient(
                             listOf(
@@ -1902,7 +1904,7 @@ private fun RoomsLobbyContent(
                             )
                         )
                     )
-                    .border(1.2.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                    .border(1.2.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusLg))
                     .clickable(onClick = onOpenNotebook)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1916,9 +1918,9 @@ private fun RoomsLobbyContent(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(EmeraldFocus.copy(alpha = 0.18f))
-                            .border(1.dp, EmeraldFocus.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                            .border(1.dp, EmeraldFocus.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusSm)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -2054,9 +2056,9 @@ private fun RoomsLobbyContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(CrimsonAlert.copy(alpha = 0.14f))
-                        .border(1.dp, CrimsonAlert.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .border(1.dp, CrimsonAlert.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -2087,7 +2089,7 @@ private fun RoomsLobbyContent(
                                 Toast.makeText(context, "Firestore rules copied to clipboard", Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -2096,7 +2098,7 @@ private fun RoomsLobbyContent(
                         Button(
                             onClick = { showRulesSetupDialog = true },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
                             colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -2111,9 +2113,9 @@ private fun RoomsLobbyContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(AmberDim.copy(alpha = 0.3f))
-                        .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -2178,9 +2180,9 @@ private fun RoomsLobbyContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .tactilePressResistance()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF090A0A))))
-                    .border(1.dp, AmberStreak.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                    .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.Neutral950)))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.26f), RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -2207,7 +2209,7 @@ private fun RoomsLobbyContent(
                         onClick = { guardedJoin(onJoinByCode) },
                         enabled = !uiState.isEnteringRoom && uiState.joinCodeInput.isNotBlank(),
                         modifier = Modifier.tactilePressResistance(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = IndigoPrimary,
@@ -2267,9 +2269,9 @@ private fun RoomsLobbyContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(SlateSurface)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2458,9 +2460,9 @@ private fun PublicRoomRow(
         modifier = modifier
             .fillMaxWidth()
             .tactilePressResistance()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateSurface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -2508,7 +2510,7 @@ private fun PublicRoomRow(
                 )
                 Text(
                     text = "• ${room.code}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = TextMuted,
                     maxLines = 1,
                     softWrap = false
@@ -2519,7 +2521,7 @@ private fun PublicRoomRow(
             onClick = onJoin,
             enabled = !isEntering,
             modifier = Modifier.tactilePressResistance(),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(Dimens.radiusSm),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = IndigoPrimary,

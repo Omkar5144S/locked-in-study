@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.profile
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.app.Activity
 import android.util.Patterns
@@ -132,9 +133,9 @@ fun OnboardingAuthSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .tactileSheetEntrance()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(Dimens.radiusLg))
                 .background(SlateSurface)
-                .border(1.dp, SlateBorder, RoundedCornerShape(20.dp))
+                .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -204,18 +205,18 @@ fun OnboardingAuthSheet(
                     },
                     enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
                 ) { Text(if (isBusy) "Connecting Google…" else "Continue with Google", fontWeight = FontWeight.SemiBold) }
 
                 Button(
                     onClick = { showEmailForm = true; isCreateAccount = false },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(containerColor = SlateSurface, contentColor = TextPrimary)
                 ) { Text("Sign In (Email)", fontWeight = FontWeight.SemiBold) }
 
-                OutlinedButton(onClick = { showEmailForm = true; isCreateAccount = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = { showEmailForm = true; isCreateAccount = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.radiusSm)) {
                     Text("Create Account (Email)", color = TextPrimary)
                 }
 
@@ -225,7 +226,7 @@ fun OnboardingAuthSheet(
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text("Continue as Guest", color = TextPrimary)
                 }
@@ -305,7 +306,7 @@ fun OnboardingAuthSheet(
                     },
                     enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text(
                         text = if (driveToken.isNotBlank()) "Drive appDataFolder Authorized ✓" else "One-Tap Authorize Google Drive",
@@ -349,7 +350,7 @@ fun OnboardingAuthSheet(
                     },
                     enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text(if (isBusy) "Working…" else if (isCreateAccount) "Link & Save Account" else "Sign In")
                 }
