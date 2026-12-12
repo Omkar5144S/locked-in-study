@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.7.6 — Notes: Feel (2026-12-12)
+
+The notebook now *feels* premium: ink state has a single owner, writing is predicted and front-buffered, the library gets real organisation, and PDF export is shareable. (Note: `v1.7.5.1` was never tagged; its delivery wiring — Cloudflare Pages deploy, R2 upload steps, TURN config — ships inside this release. The R2 upload steps skip with a warning when Cloudflare secrets are absent so the GitHub Release always publishes.)
+
+- **Step 0 — state split finished (`NotebookViewModel.kt`, `RoomsViewModel.kt`)**: `NotebookUiState` no longer projects from `RoomsUiState` (no `from()`/`publish()`); `NotebookViewModel` owns notebook state **and** the `DualWhiteboardState` ink canvas with all whiteboard/notebook actions. The 13 notebook fields are deleted from `RoomsUiState`. Room sync binds `SharedHooks` once: shared-mode commits/undo/redo/clear/laser side effects (WebRTC + Firestore flush) stay in `RoomsViewModel`, remote merges enter via `applyRemoteStrokeEvent`/`mergeRemoteSharedStrokes`. Room-only changes cannot touch notebook state.
+- **Step 1 — latency (`WhiteboardModel.predictStrokePoints`, `NotebookScreen.kt`)**: live strokes extrapolate 1–2 points from last-segment velocity (extension clamped to 0.02 normalized units, page-clamped unless infinite canvas) drawn as a separate render-only segment; PEN/HIGHLIGHTER active ink renders on a front-buffer `SurfaceView` via `lockHardwareCanvas()` with the same pan/zoom transform and per-segment widths, committing to the baked Compose layer on pen-up. Debug overlay (long-press the version text in Settings) shows input-age EMA (handler uptime − `eventTime`).
+- **Step 2 — library UX (`NotesStorage.kt`, notebook shelf)**: long-press multi-select with favourite/trash/restore/delete-forever actions; soft-delete trash with 30-day restore and automatic purge (expired trash is deleted on load); favourites pinned to the top in every sort mode; sort by Recent/Name/Size/Custom; long-press-drag reorder in Custom mode persisted via `librarySortOrder`; generated page-1 cover thumbnails (bounded cache); empty state with a working "Create your first notebook" action. All new deck fields are additive with serde defaults — existing `.json.gz` libraries load unchanged.
+- **Step 3 — export polish (`exportDeckToPdf`)**: title page (notebook name, folder/subject, export date, page count, accent rule), centered footer page numbers using original notebook pagination, consistent content margins under the full-bleed grid/header, optional ruled background, export whole notebook / current page / page range via an options dialog, and `Physics-Electrostatics-2026-12-12.pdf` filenames.
+- **Step 4 — performance**: grid moved out of the per-tick live overlay into the baked layer; laser pulses isolated onto their own flow so room changes never recompose Notes; cover thumbnails cached. On-device fps/latency verification on iQOO 15 + Vivo Y33s follows install.
+- **Version alignment**: web and Android release identity `1.7.6` / `versionCode 226`.
+- **Tests**: `NotebookStateTest` rewritten for the no-projection contract; new `WhiteboardStrokePredictionTest`, `LibrarySortTest`, `PdfExportOptionsTest` (115 Android unit tests + 7 npm tests green).
+
 ## v1.7.5 — Companion R5 completed: squash, idle life, ceremony, wardrobe, peer pets (2026-12-11)
 
 R5 shipped its data layer in `v1.7.3`/`v1.7.4` but most of the render and UI side was never wired. This release makes the personality real.
