@@ -100,7 +100,7 @@ object DailyPyqScheduler {
 
         val openIntent = Intent(context, NativeMainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Ai.route)
+            putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Study.route)
             putExtra(EXTRA_OPEN_PYQ_DAILY, true)
         }
         val contentPi = PendingIntent.getActivity(

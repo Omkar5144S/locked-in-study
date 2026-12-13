@@ -13,7 +13,7 @@
   <string name="nav_focus">फोकस</string>
   <string name="nav_rooms">रूम</string>
   <string name="nav_notes">नोट्स</string>
-  <string name="nav_ai">AI</string>
+  <string name="nav_study">स्टडी</string>
   <string name="nav_usage">उपयोग</string>
   <string name="nav_calendar">कैलेंडर</string>
   <string name="cd_streak">स्ट्रीक</string>
@@ -362,4 +362,15 @@
   <string name="rooms_public_room">पब्लिक रूम</string>
   <string name="rooms_private_room_desc">रूम सूची में छिपा रहेगा; केवल 6-अक्षर कोड से जुड़ें</string>
   <string name="rooms_public_room_desc">1-टैप में जुड़ने के लिए रूम सूची में दिखेगा</string>
+  <string name="focus_continue_lecture">जारी रखें: %1$s</string>
+  <string name="focus_continue_resume">जारी रखें</string>
+  <string name="focus_todays_question">आज का सवाल</string>
+  <string name="focus_todays_question_sub">दैनिक JEE PYQ चुनौती तैयार है</string>
+  <string name="focus_continue_start">शुरू करें</string>
+  <string name="focus_start_learning">पढ़ाई शुरू करें</string>
+  <string name="focus_start_learning_sub">लेक्चर, PYQ बैंक और AI ट्यूटर</string>
+  <string name="study_tab_ai_tutor">AI ट्यूटर</string>
+  <string name="study_tab_youtube">YouTube</string>
+  <string name="study_tab_pyq">PYQ</string>
+  <string name="study_tab_doubts">डाउट्स</string>
 </resources>

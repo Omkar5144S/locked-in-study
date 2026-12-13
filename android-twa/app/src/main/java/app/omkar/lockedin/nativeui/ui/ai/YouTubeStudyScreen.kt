@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,14 +40,20 @@ import app.omkar.lockedin.nativeui.data.YouTubeCatalog
 import app.omkar.lockedin.nativeui.data.YouTubeStudyCatalogStore
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.BuildConfig
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 
 private enum class BrowseLevel { SUBJECTS, CHAPTERS, LECTURES, PLAYER }
 
 @Composable
-fun YouTubeStudyScreen(modifier: Modifier = Modifier) {
+fun YouTubeStudyScreen(
+    modifier: Modifier = Modifier,
+    initialVideoId: String? = null,
+    onInitialVideoHandled: () -> Unit = {}
+) {
     val context = LocalContext.current
     val store = remember(context) { YouTubeStudyCatalogStore(context.applicationContext) }
     var catalog by remember { mutableStateOf(YouTubeCatalog(0, emptyList(), emptyList())) }
@@ -63,19 +72,43 @@ fun YouTubeStudyScreen(modifier: Modifier = Modifier) {
         catalog = runCatching { store.loadBundled() }.getOrElse { YouTubeCatalog(0, emptyList(), emptyList()) }
         store.refreshIfDue(BuildConfig.YOUTUBE_CATALOG_URL)?.let { catalog = it }
     }
+    LaunchedEffect(initialVideoId, catalog.videos) {
+        if (!initialVideoId.isNullOrBlank() && catalog.videos.isNotEmpty()) {
+            val target = catalog.videos.firstOrNull { it.id == initialVideoId }
+            if (target != null) {
+                subject = target.subject
+                chapter = target.chapter
+                selected = target
+                watchedSeconds = YouTubeStudyLogic.progress(prefs, target.id)
+                level = BrowseLevel.PLAYER
+            }
+            onInitialVideoHandled()
+        }
+    }
     BackHandler(level == BrowseLevel.PLAYER) {
         level = BrowseLevel.LECTURES
         selected = null
     }
 
     if (level == BrowseLevel.PLAYER && selected != null) {
+        val currentVideo = selected!!
+        val nextVideo = remember(catalog.videos, currentVideo.id) {
+            YouTubeStudyLogic.nextInChapter(catalog.videos, currentVideo)
+        }
         StudyPlayer(
-            video = selected!!,
+            video = currentVideo,
+            nextVideo = nextVideo,
             startSeconds = watchedSeconds,
             onPlayerReady = { player = it },
             onProgress = { seconds ->
                 watchedSeconds = seconds
-                selected?.let { prefs.edit().putFloat(YouTubeStudyLogic.progressKey(it.id), seconds).apply() }
+                YouTubeStudyLogic.saveLastWatched(prefs, currentVideo)
+                prefs.edit().putFloat(YouTubeStudyLogic.progressKey(currentVideo.id), seconds).apply()
+            },
+            onPlayNext = { next ->
+                YouTubeStudyLogic.saveLastWatched(prefs, next)
+                selected = next
+                watchedSeconds = YouTubeStudyLogic.progress(prefs, next.id)
             },
             onBack = { level = BrowseLevel.LECTURES; selected = null },
             modifier = modifier.fillMaxSize()
@@ -127,9 +160,9 @@ fun YouTubeStudyScreen(modifier: Modifier = Modifier) {
             BrowseLevel.LECTURES -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val continueVideos = filtered.filter { YouTubeStudyLogic.progress(prefs, it.id) > 0f }
                 if (continueVideos.isNotEmpty()) item { Text("Continue watching", style = MaterialTheme.typography.titleMedium) }
-                items(continueVideos) { video -> VideoRow(video, prefs) { openVideo(video) { selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } }
+                items(continueVideos) { video -> VideoRow(video, prefs) { openVideo(video) { YouTubeStudyLogic.saveLastWatched(prefs, it); selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } }
                 }
-                items(filtered.filterNot { video -> continueVideos.any { it.id == video.id } }) { video -> VideoRow(video, prefs) { openVideo(video) { selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } } }
+                items(filtered.filterNot { video -> continueVideos.any { it.id == video.id } }) { video -> VideoRow(video, prefs) { openVideo(video) { YouTubeStudyLogic.saveLastWatched(prefs, it); selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } } }
             }
             BrowseLevel.PLAYER -> Unit
         }
@@ -148,56 +181,100 @@ private fun BrowseRow(title: String, subtitle: String, onClick: () -> Unit) {
 
 @Composable
 private fun VideoRow(video: StudyVideo, prefs: android.content.SharedPreferences, onClick: () -> Unit) {
-    BrowseRow(video.title, "${video.channelName} · ${video.durationSec / 60} min · ${video.chapter}" +
+    val durationLabel = if (video.durationSec > 0) "${video.durationSec / 60} min" else "Lecture"
+    BrowseRow(video.title, "${video.channelName} · $durationLabel · ${video.chapter}" +
         if (YouTubeStudyLogic.progress(prefs, video.id) > 0f) " · Continue" else "", onClick)
 }
 
 @Composable
 private fun StudyPlayer(
     video: StudyVideo,
+    nextVideo: StudyVideo?,
     startSeconds: Float,
     onPlayerReady: (YouTubePlayer) -> Unit,
     onProgress: (Float) -> Unit,
+    onPlayNext: (StudyVideo) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier
 ) {
     val context = LocalContext.current
     var offline by remember(video.id) { mutableStateOf(!isOnline(context)) }
+    var ended by remember(video.id) { mutableStateOf(false) }
     DisposableEffect(Unit) {
         val activity = context as? android.app.Activity
         val oldOrientation = activity?.requestedOrientation
         onDispose { if (activity != null && oldOrientation != null) activity.requestedOrientation = oldOrientation }
     }
-    LaunchedEffect(video.id) { offline = !isOnline(context) }
+    LaunchedEffect(video.id) { offline = !isOnline(context); ended = false }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Back", Modifier.clickable(onClick = onBack).padding(8.dp))
             Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
         }
-        if (offline) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Internet connection needed to play this lecture.")
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (offline) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Internet connection needed to play this lecture.")
+                }
+            } else {
+                androidx.compose.runtime.key(video.id) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            val options = IFramePlayerOptions.Builder()
+                                .controls(1)
+                                .rel(0)
+                                .fullscreen(0)
+                                .build()
+                            YouTubePlayerView(ctx).apply {
+                                enableAutomaticInitialization = false
+                                initialize(object : AbstractYouTubePlayerListener() {
+                                    override fun onReady(youTubePlayer: YouTubePlayer) {
+                                        onPlayerReady(youTubePlayer)
+                                        if (startSeconds > 0f) youTubePlayer.loadVideo(video.id, YouTubeStudyLogic.resumePosition(startSeconds, video.durationSec))
+                                        else youTubePlayer.loadVideo(video.id, 0f)
+                                    }
+                                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) = onProgress(second)
+                                    override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                                        if (state == PlayerConstants.PlayerState.ENDED) ended = true
+                                    }
+                                    override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
+                                        offline = !isOnline(ctx)
+                                    }
+                                }, true, options)
+                            }
+                        }
+                    )
+                }
             }
-        } else {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                factory = { ctx ->
-                    YouTubePlayerView(ctx).apply {
-                        enableAutomaticInitialization = false
-                        initialize(object : AbstractYouTubePlayerListener() {
-                            override fun onReady(youTubePlayer: YouTubePlayer) {
-                                onPlayerReady(youTubePlayer)
-                                if (startSeconds > 0f) youTubePlayer.loadVideo(video.id, YouTubeStudyLogic.resumePosition(startSeconds, video.durationSec))
-                                else youTubePlayer.loadVideo(video.id, 0f)
+            if (ended) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Lecture complete", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(8.dp))
+                        if (nextVideo != null) {
+                            Text("Next in ${video.chapter}", style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.height(6.dp))
+                            Text(nextVideo.title, style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = { onPlayNext(nextVideo) }) {
+                                Text("Play next lecture")
                             }
-                            override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) = onProgress(second)
-                            override fun onError(youTubePlayer: YouTubePlayer, error: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerError) {
-                                offline = !isOnline(ctx)
-                            }
-                        }, true)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        OutlinedButton(onClick = onBack) {
+                            Text("Back to lectures")
+                        }
                     }
                 }
-            )
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text("${video.channelName} · ${video.chapter}", Modifier.padding(12.dp))

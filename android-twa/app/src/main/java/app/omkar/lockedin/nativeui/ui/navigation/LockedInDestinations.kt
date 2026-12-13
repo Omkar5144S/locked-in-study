@@ -2,11 +2,11 @@ package app.omkar.lockedin.nativeui.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.omkar.lockedin.R
@@ -20,7 +20,7 @@ enum class LockedInDestination(
     Focus("focus", "Focus", R.string.nav_focus, Icons.Rounded.Timer),
     Rooms("rooms", "Rooms", R.string.nav_rooms, Icons.Rounded.Groups),
     Notes("notes", "Notes", R.string.nav_notes, Icons.Rounded.MenuBook),
-    Ai("ai", "AI", R.string.nav_ai, Icons.Rounded.AutoAwesome),
+    Study("study", "Study", R.string.nav_study, Icons.Rounded.School),
     Usage("usage", "Usage", R.string.nav_usage, Icons.Rounded.BarChart),
     Calendar("calendar", "Calendar", R.string.nav_calendar, Icons.Rounded.CalendarMonth)
 }

@@ -125,6 +125,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
+import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
@@ -177,6 +179,9 @@ fun FocusHomeScreen(
     onEmergencyExitStrictSession: (String) -> Unit = {},
     onOpenNotebook: () -> Unit = {},
     onLaunchCbtMock: () -> Unit = {},
+    onContinueLecture: (String) -> Unit = {},
+    onOpenDailyPyq: () -> Unit = {},
+    onOpenStudyTab: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -215,9 +220,15 @@ fun FocusHomeScreen(
         }
     }
 
+    var resumeRefreshTick by remember { mutableStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        resumeRefreshTick++
         onRefreshPermissions()
     }
+    val youtubePrefs = remember(context) { context.getSharedPreferences("youtube_study", android.content.Context.MODE_PRIVATE) }
+    val lastVideoId = remember(resumeRefreshTick) { YouTubeStudyLogic.lastWatchedId(youtubePrefs) }
+    val lastVideoTitle = remember(resumeRefreshTick) { YouTubeStudyLogic.lastWatchedTitle(youtubePrefs) }
+    val dailyPyqAnswered = remember(resumeRefreshTick) { PyqBankStore.isDailyAnsweredToday(context) }
 
     // Smooth GPU ring interpolation across 1Hz ViewModel ticks (read in Draw phase)
     val animatedProgressState = animateFloatAsState(
@@ -467,6 +478,15 @@ fun FocusHomeScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
+                ContinueLearningCard(
+                    lastVideoId = lastVideoId,
+                    lastVideoTitle = lastVideoTitle,
+                    dailyPyqAnswered = dailyPyqAnswered,
+                    onContinueLecture = onContinueLecture,
+                    onOpenDailyPyq = onOpenDailyPyq,
+                    onOpenStudyTab = onOpenStudyTab
+                )
+                Spacer(modifier = Modifier.height(10.dp))
                 // Live Question Lap & Mistake Counter
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -700,7 +720,18 @@ fun FocusHomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(14.dp))
+
+        ContinueLearningCard(
+            lastVideoId = lastVideoId,
+            lastVideoTitle = lastVideoTitle,
+            dailyPyqAnswered = dailyPyqAnswered,
+            onContinueLecture = onContinueLecture,
+            onOpenDailyPyq = onOpenDailyPyq,
+            onOpenStudyTab = onOpenStudyTab
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
 
         // Circular Progress Ring + Tabular Timer
         Box(
@@ -2020,6 +2051,94 @@ private fun MilestoneStreakParticles(
                 color = (if (particle.isAccent) accentColor else AmberStreak).copy(alpha = alpha),
                 radius = particle.radiusPx * (1f - p * 0.35f),
                 center = Offset(center.x + dx, center.y + dy)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContinueLearningCard(
+    lastVideoId: String?,
+    lastVideoTitle: String?,
+    dailyPyqAnswered: Boolean,
+    onContinueLecture: (String) -> Unit,
+    onOpenDailyPyq: () -> Unit,
+    onOpenStudyTab: () -> Unit
+) {
+    val hasLecture = !lastVideoId.isNullOrBlank() && !lastVideoTitle.isNullOrBlank()
+    val titleText = when {
+        hasLecture -> stringResource(R.string.focus_continue_lecture, lastVideoTitle!!)
+        !dailyPyqAnswered -> stringResource(R.string.focus_todays_question)
+        else -> stringResource(R.string.focus_start_learning)
+    }
+    val subText = when {
+        hasLecture -> stringResource(R.string.study_tab_youtube)
+        !dailyPyqAnswered -> stringResource(R.string.focus_todays_question_sub)
+        else -> stringResource(R.string.focus_start_learning_sub)
+    }
+    val buttonText = if (hasLecture) {
+        stringResource(R.string.focus_continue_resume)
+    } else {
+        stringResource(R.string.focus_continue_start)
+    }
+    val onAction: () -> Unit = {
+        when {
+            hasLecture -> onContinueLecture(lastVideoId!!)
+            !dailyPyqAnswered -> onOpenDailyPyq()
+            else -> onOpenStudyTab()
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(SlateSurface)
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+            .clickable(onClick = onAction)
+            .padding(horizontal = Dimens.space3, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
+    ) {
+        Icon(
+            imageVector = if (hasLecture) Icons.Rounded.PlayArrow else Icons.Rounded.School,
+            contentDescription = null,
+            tint = IndigoBright,
+            modifier = Modifier.size(22.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = titleText,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subText,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Button(
+            onClick = onAction,
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = IndigoPrimary,
+                contentColor = TextPrimary
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.height(34.dp)
+        ) {
+            Text(
+                text = buttonText,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

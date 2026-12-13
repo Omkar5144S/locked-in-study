@@ -52,7 +52,7 @@
   <string name="nav_focus">Focus</string>
   <string name="nav_rooms">Rooms</string>
   <string name="nav_notes">Notes</string>
-  <string name="nav_ai">AI</string>
+  <string name="nav_study">Study</string>
   <string name="nav_usage">Usage</string>
   <string name="nav_calendar">Calendar</string>
   <string name="cd_streak">Streak</string>
@@ -401,4 +401,15 @@
   <string name="rooms_public_room">Public Room</string>
   <string name="rooms_private_room_desc">Hidden from Rooms; join with its exact 6-character code</string>
   <string name="rooms_public_room_desc">Listed in Rooms for 1-tap joining</string>
+  <string name="focus_continue_lecture">Continue: %1$s</string>
+  <string name="focus_continue_resume">Resume</string>
+  <string name="focus_todays_question">Today\'s question</string>
+  <string name="focus_todays_question_sub">Daily JEE PYQ challenge is ready</string>
+  <string name="focus_continue_start">Start</string>
+  <string name="focus_start_learning">Start learning</string>
+  <string name="focus_start_learning_sub">Lectures, PYQ bank &amp; AI tutor</string>
+  <string name="study_tab_ai_tutor">AI Tutor</string>
+  <string name="study_tab_youtube">YouTube</string>
+  <string name="study_tab_pyq">PYQ</string>
+  <string name="study_tab_doubts">Doubts</string>
 </resources>

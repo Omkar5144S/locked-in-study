@@ -1,0 +1,218 @@
+package app.omkar.lockedin.nativeui.ui.ai
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+
+private data class StudySegment(
+    val key: String,
+    val labelRes: Int,
+    val icon: ImageVector
+)
+
+private val STUDY_SEGMENTS = listOf(
+    StudySegment("ai", R.string.study_tab_ai_tutor, Icons.Rounded.AutoAwesome),
+    StudySegment("youtube", R.string.study_tab_youtube, Icons.Rounded.PlayArrow),
+    StudySegment("pyq", R.string.study_tab_pyq, Icons.Rounded.Quiz),
+    StudySegment("doubts", R.string.study_tab_doubts, Icons.Rounded.History)
+)
+
+@Composable
+fun StudySegmentedControl(
+    selectedTab: String,
+    onSelectTab: (String) -> Unit,
+    primaryColor: Color,
+    surfaceColor: Color,
+    borderColor: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .height(44.dp)
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(surfaceColor)
+            .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        STUDY_SEGMENTS.forEach { seg ->
+            val selected = selectedTab == seg.key
+            val contentColor = if (selected) textPrimary else textSecondary
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(if (selected) primaryColor else Color.Transparent)
+                    .clickable { onSelectTab(seg.key) }
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = seg.icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(seg.labelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun StudyDoubtsHistoryPane(
+    history: List<DoubtHistoryEntry>,
+    onOpenEntry: (DoubtHistoryEntry) -> Unit,
+    onSaveToRevision: (DoubtHistoryEntry) -> Unit,
+    onClearHistory: () -> Unit,
+    onAskNewDoubt: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    if (history.isEmpty()) {
+        Box(modifier = modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = null,
+                    tint = palette.textSecondary,
+                    modifier = Modifier.size(36.dp)
+                )
+                Text(
+                    text = "No saved doubts yet",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = "Ask a question in AI Tutor to save explanations here for revision.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+                Button(onClick = onAskNewDoubt) {
+                    Text("Ask AI Tutor")
+                }
+            }
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Recent Doubts (${history.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(onClick = onClearHistory) {
+                    Text("Clear", color = palette.textSecondary)
+                }
+            }
+        }
+        items(history, key = { it.id }) { entry ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                    .background(palette.surface)
+                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+                    .clickable { onOpenEntry(entry) }
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "${entry.subject} · ${entry.mode.name}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.primary
+                )
+                Text(
+                    text = entry.question,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = entry.answer,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onOpenEntry(entry) }) {
+                        Text("Open")
+                    }
+                    TextButton(onClick = { onSaveToRevision(entry) }) {
+                        Text("Save card")
+                    }
+                }
+            }
+        }
+    }
+}

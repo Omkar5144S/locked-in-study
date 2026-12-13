@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.0 — YouTube that actually works (2026-12-13)
+
+- **Zero-Setup RSS Catalog Builder (`scripts/build-youtube-catalog.mjs`, `data/youtube-channels.json`, `data/youtube-catalog.json`)**: added `--source=rss` (default) alongside `--source=api`, Atom XML parsing (`yt:videoId`, `title`, `published`, Shorts exclusion), `CHAPTER_RULES` keyword tagging across Physics/Chemistry/Maths/Biology with `Other` fallback, and expanded the channel list to 37 verified free lecture channels (385 videos).
+- **Catalog & Resume Logic (`YouTubeStudyCatalog.kt`)**: updated `keepVideo` to allow unknown RSS durations (`durationSec == 0`), fixed `resumePosition` for `durationSec == 0`, added `nextInChapter` and last-watched tracking, and fixed `versionUrlFor` to resolve `youtube-catalog.version.json`.
+- **Study Tab & Surface (`LockedInDestinations.kt`, `NativeMainActivity.kt`, `StudyTabComponents.kt`, `FocusHomeScreen.kt`, `values*/strings.xml`)**: renamed `AI` tab to `Study` (`स्टडी` in Hindi), replaced the 3 text buttons with a 44dp icon segmented control (`AI Tutor`, `YouTube`, `PYQ`, `Doubts`), and added the above-the-fold "Continue learning" card on Focus home.
+- **Distraction-Free Player (`YouTubeStudyScreen.kt`)**: passed `rel=0` and `fullscreen=0` via `IFramePlayerOptions`, added a "Next in chapter" end-screen overlay so YouTube suggestions are never shown, and wired direct resume from Focus home.
+- **Tests (`tests/youtube-catalog.test.mjs`, `YouTubeStudyLogicTest.kt`)**: added RSS parser, `Other` fallback, `keepVideo(0)`, `nextInChapter`, `versionUrlFor`, and catalog size/tag tests.
+- **Version alignment**: `1.9.0` / `versionCode 235`.
+
 ## v1.8.2 — Hindi (key screens) (2026-12-13)
 
 - **Localisation Infrastructure (`AppLanguageManager.kt`, `NativeMainActivity.kt`, `OnboardingActivity.java`, `values/strings.xml`, `values-hi/strings.xml`)**: added `res/values-hi/strings.xml` and `AppLanguageManager` with `System default`, `English`, and `हिन्दी` persisted in `SharedPreferences` and applied via `attachBaseContext`. Untranslated strings fall back to English.

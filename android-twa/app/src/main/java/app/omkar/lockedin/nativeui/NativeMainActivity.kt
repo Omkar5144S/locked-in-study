@@ -88,6 +88,8 @@ import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtScreen
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtViewModel
+import app.omkar.lockedin.nativeui.ui.ai.StudyDoubtsHistoryPane
+import app.omkar.lockedin.nativeui.ui.ai.StudySegmentedControl
 import app.omkar.lockedin.nativeui.ui.ai.YouTubeStudyScreen
 import app.omkar.lockedin.nativeui.ui.audio.SoundscapesSheet
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
@@ -160,15 +162,16 @@ class NativeMainActivity : ComponentActivity() {
         }
         pendingRouteFromIntent = intent?.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
         if (intent?.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_PYQ_DAILY, false) == true) {
-            pendingRouteFromIntent = LockedInDestination.Ai.route
+            pendingRouteFromIntent = LockedInDestination.Study.route
             openPyqDailyTrigger++
         }
-        if (intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Ai.route) {
+        if (intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Study.route ||
+            intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == "ai") {
             aiDoubtViewModel.prefillFromFocusCheckIn(
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_SUBJECT).orEmpty(),
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DOUBT_APP).orEmpty()
             )
-            pendingRouteFromIntent = LockedInDestination.Ai.route
+            pendingRouteFromIntent = LockedInDestination.Study.route
         }
 
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
@@ -180,12 +183,15 @@ class NativeMainActivity : ComponentActivity() {
                 val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
+                var pendingStudySubTab by rememberSaveable { mutableStateOf<String?>(null) }
+                var pendingYouTubeVideoId by rememberSaveable { mutableStateOf<String?>(null) }
                 val currentRoute = currentDestination.route
                 val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
 
                 LaunchedEffect(pendingRouteFromIntent) {
                     val target = pendingRouteFromIntent ?: return@LaunchedEffect
-                    LockedInDestination.entries.firstOrNull { it.route == target }?.let { dest ->
+                    val normalized = if (target == "ai") LockedInDestination.Study.route else target
+                    LockedInDestination.entries.firstOrNull { it.route == normalized }?.let { dest ->
                         currentDestination = dest
                     }
                     pendingRouteFromIntent = null
@@ -456,7 +462,20 @@ class NativeMainActivity : ComponentActivity() {
                                     onSkipPowerBreak = focusViewModel::skipPowerBreak,
                                     onEmergencyExitStrictSession = focusViewModel::emergencyExitStrictSession,
                                     onOpenNotebook = notebookViewModel::openNotebookMode,
-                                    onLaunchCbtMock = { showCbtSimulator = true }
+                                    onLaunchCbtMock = { showCbtSimulator = true },
+                                    onContinueLecture = { videoId ->
+                                        pendingYouTubeVideoId = videoId
+                                        pendingStudySubTab = "youtube"
+                                        currentDestination = LockedInDestination.Study
+                                    },
+                                    onOpenDailyPyq = {
+                                        openPyqDailyTrigger++
+                                        pendingStudySubTab = "pyq"
+                                        currentDestination = LockedInDestination.Study
+                                    },
+                                    onOpenStudyTab = {
+                                        currentDestination = LockedInDestination.Study
+                                    }
                                 )
                                 }
                                 LockedInDestination.Usage -> {
@@ -641,28 +660,52 @@ class NativeMainActivity : ComponentActivity() {
                                     onSetPinnedFormula = notebookViewModel::setPinnedFormula
                                 )
                                 }
-                                LockedInDestination.Ai -> {
+                                LockedInDestination.Study -> {
                                 val aiState by aiDoubtViewModel.uiState.collectAsStateWithLifecycle()
-                                var aiSubTab by rememberSaveable { mutableStateOf("ai") }
+                                var studySubTab by rememberSaveable { mutableStateOf("ai") }
                                 LaunchedEffect(openPyqDailyTrigger) {
                                     if (openPyqDailyTrigger > 0) {
-                                        aiSubTab = "pyq"
+                                        studySubTab = "pyq"
                                     }
                                 }
+                                LaunchedEffect(pendingStudySubTab) {
+                                    val targetSubTab = pendingStudySubTab ?: return@LaunchedEffect
+                                    studySubTab = targetSubTab
+                                    pendingStudySubTab = null
+                                }
                                 Column {
-                                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        androidx.compose.material3.TextButton(onClick = { aiSubTab = "ai" }) { androidx.compose.material3.Text("AI Tutor") }
-                                        androidx.compose.material3.TextButton(onClick = { aiSubTab = "youtube" }) { androidx.compose.material3.Text("YouTube Study") }
-                                        androidx.compose.material3.TextButton(onClick = { aiSubTab = "pyq" }) { androidx.compose.material3.Text("PYQ Bank") }
-                                    }
-                                    when (aiSubTab) {
-                                        "youtube" -> YouTubeStudyScreen(Modifier.weight(1f))
+                                    StudySegmentedControl(
+                                        selectedTab = studySubTab,
+                                        onSelectTab = { studySubTab = it },
+                                        primaryColor = palette.primary,
+                                        surfaceColor = palette.surface,
+                                        borderColor = palette.border,
+                                        textPrimary = palette.textPrimary,
+                                        textSecondary = palette.textSecondary
+                                    )
+                                    when (studySubTab) {
+                                        "youtube" -> YouTubeStudyScreen(
+                                            modifier = Modifier.weight(1f),
+                                            initialVideoId = pendingYouTubeVideoId,
+                                            onInitialVideoHandled = { pendingYouTubeVideoId = null }
+                                        )
                                         "pyq" -> PyqBankScreen(
                                             openDailyTrigger = openPyqDailyTrigger,
                                             onLaunchRevisionDeck = { deck ->
                                                 RevisionDeckStore.saveDeck(this@NativeMainActivity, deck)
                                                 activeRevisionDeck = deck
                                             },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        "doubts" -> StudyDoubtsHistoryPane(
+                                            history = aiState.history,
+                                            onOpenEntry = { entry ->
+                                                aiDoubtViewModel.openHistoryEntry(entry)
+                                                studySubTab = "ai"
+                                            },
+                                            onSaveToRevision = aiDoubtViewModel::saveEntryToRevisionDeck,
+                                            onClearHistory = aiDoubtViewModel::clearHistory,
+                                            onAskNewDoubt = { studySubTab = "ai" },
                                             modifier = Modifier.weight(1f)
                                         )
                                         else -> AiDoubtScreen(
@@ -1124,10 +1167,11 @@ class NativeMainActivity : ComponentActivity() {
         pendingRouteFromIntent = intent.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
             ?: intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION)
         if (intent.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_PYQ_DAILY, false)) {
-            pendingRouteFromIntent = LockedInDestination.Ai.route
+            pendingRouteFromIntent = LockedInDestination.Study.route
             openPyqDailyTrigger++
         }
-        if (intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Ai.route) {
+        if (intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Study.route ||
+            intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == "ai") {
             aiDoubtViewModel.prefillFromFocusCheckIn(
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_SUBJECT).orEmpty(),
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DOUBT_APP).orEmpty()

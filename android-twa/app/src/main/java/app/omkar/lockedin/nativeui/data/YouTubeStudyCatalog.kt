@@ -24,7 +24,7 @@ data class YouTubeCatalog(val version: Int, val channels: List<StudyChannel>, va
 
 object YouTubeStudyLogic {
     const val MIN_VIDEO_SECONDS = 90
-    fun keepVideo(durationSec: Int): Boolean = durationSec >= MIN_VIDEO_SECONDS
+    fun keepVideo(durationSec: Int): Boolean = durationSec == 0 || durationSec >= MIN_VIDEO_SECONDS
     fun search(videos: List<StudyVideo>, query: String): List<StudyVideo> {
         val clean = query.trim()
         if (clean.isEmpty()) return videos
@@ -35,7 +35,39 @@ object YouTubeStudyLogic {
     fun progressPercent(seconds: Float, durationSec: Int): Int =
         if (durationSec <= 0) 0 else ((seconds / durationSec).coerceIn(0f, 1f) * 100).toInt()
     fun resumePosition(savedSeconds: Float, durationSec: Int): Float =
-        savedSeconds.coerceIn(0f, durationSec.coerceAtLeast(0).toFloat())
+        if (durationSec <= 0) savedSeconds.coerceAtLeast(0f)
+        else savedSeconds.coerceIn(0f, durationSec.toFloat())
+
+    fun nextInChapter(videos: List<StudyVideo>, current: StudyVideo): StudyVideo? {
+        val sameChapter = videos.filter { it.subject == current.subject && it.chapter == current.chapter }
+        val idx = sameChapter.indexOfFirst { it.id == current.id }
+        if (idx >= 0 && idx + 1 < sameChapter.size) return sameChapter[idx + 1]
+        val sameSubject = videos.filter { it.subject == current.subject && it.id != current.id }
+        return sameSubject.firstOrNull()
+    }
+
+    private const val KEY_LAST_VIDEO_ID = "last_video_id"
+    private const val KEY_LAST_VIDEO_TITLE = "last_video_title"
+
+    fun saveLastWatched(prefs: SharedPreferences, video: StudyVideo) {
+        prefs.edit()
+            .putString(KEY_LAST_VIDEO_ID, video.id)
+            .putString(KEY_LAST_VIDEO_TITLE, video.title)
+            .apply()
+    }
+
+    fun lastWatchedId(prefs: SharedPreferences): String? =
+        prefs.getString(KEY_LAST_VIDEO_ID, null)?.takeIf { it.isNotBlank() }
+
+    fun lastWatchedTitle(prefs: SharedPreferences): String? =
+        prefs.getString(KEY_LAST_VIDEO_TITLE, null)?.takeIf { it.isNotBlank() }
+
+    fun versionUrlFor(catalogUrl: String): String =
+        if (catalogUrl.endsWith(".json", ignoreCase = true)) {
+            catalogUrl.dropLast(5) + ".version.json"
+        } else {
+            "$catalogUrl.version.json"
+        }
 
     fun parse(json: String): YouTubeCatalog {
         val root = JSONObject(json)
@@ -80,7 +112,7 @@ class YouTubeStudyCatalogStore(private val context: Context) {
     suspend fun refreshIfDue(url: String): YouTubeCatalog? = withContext(Dispatchers.IO) {
         if (url.isBlank() || System.currentTimeMillis() - prefs.getLong(KEY_CHECKED_AT, 0L) < DAY_MS) return@withContext null
         try {
-            val versionConnection = java.net.URL("$url.version.json").openConnection() as java.net.HttpURLConnection
+            val versionConnection = java.net.URL(YouTubeStudyLogic.versionUrlFor(url)).openConnection() as java.net.HttpURLConnection
             versionConnection.connectTimeout = 5_000
             versionConnection.readTimeout = 8_000
             val remoteVersion = JSONObject(versionConnection.inputStream.bufferedReader().use { it.readText() }).optInt("version", 0)
