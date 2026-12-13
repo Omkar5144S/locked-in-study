@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.omkar.lockedin.FocusAccessibilityService
+import app.omkar.lockedin.ExamCountdownWidgetProvider
 import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.FocusMonitorService
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
@@ -23,6 +24,7 @@ import app.omkar.lockedin.nativeui.data.FocusSessionStore
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.PetMood
+import app.omkar.lockedin.nativeui.data.ReferralRepository
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.WeeklyReport
@@ -1036,6 +1038,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         phoneDownMonitor.stopMonitoring()
         recordCompletedFocusMinutes(completedMinutes, phoneDownMins)
         EconomyAndPetStore.awardSessionCompletionBonus(getApplication())
+        viewModelScope.launch {
+            ReferralRepository.onFocusSessionCompleted(getApplication())
+        }
+        ExamCountdownWidgetProvider.updateAll(getApplication())
         sessionAccumulatedMs = 0L
         phoneDownAccumulatedMs = 0L
         questionLapAccumulatedMs = 0L

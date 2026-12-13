@@ -203,6 +203,15 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_screen_balance_info" />
         </receiver>
+        <receiver android:name=".ExamCountdownWidgetProvider" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="app.omkar.lockedin.ACTION_EXAM_WIDGET_MIDNIGHT_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_exam_countdown_info" />
+        </receiver>
 
         <receiver
             android:name=".nativeui.data.DailyPyqReceiver"

@@ -85,6 +85,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.ExamCountdownWidgetProvider
 import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.FocusMonitorService
 import app.omkar.lockedin.R
@@ -185,6 +186,10 @@ fun NativeSettingsSheet(
         mutableStateOf(StudyHistoryStore.isWeeklyReportNotificationEnabled(context))
     }
     var showReminderTimePicker by remember { mutableStateOf(false) }
+
+    // 7. Exam countdown widget state
+    var examDateKey by remember { mutableStateOf(StudyHistoryStore.getExamDateKey(context)) }
+    var examLabel by remember { mutableStateOf(StudyHistoryStore.getExamLabel(context)) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -371,6 +376,91 @@ fun NativeSettingsSheet(
                             StudyHistoryStore.setWeeklyReportNotificationEnabled(context, enabled)
                         }
                     )
+                }
+            }
+
+            // 1c. Exam Countdown Widget
+            val daysLeft = remember(examDateKey) {
+                app.omkar.lockedin.nativeui.data.ExamCountdownLogic.daysUntilExam(
+                    examDateKey,
+                    StudyHistoryStore.todayKey()
+                )
+            }
+            SettingsSectionCard(
+                title = stringResource(R.string.settings_exam_countdown_title),
+                subtitle = app.omkar.lockedin.nativeui.data.ExamCountdownLogic.formatCountdownHeadline(daysLeft, examLabel),
+                icon = Icons.Rounded.Notifications
+            ) {
+                OutlinedTextField(
+                    value = examLabel,
+                    onValueChange = { next ->
+                        examLabel = next.take(32)
+                        StudyHistoryStore.setExamLabel(context, examLabel)
+                        ExamCountdownWidgetProvider.updateAll(context)
+                    },
+                    label = { Text(stringResource(R.string.settings_exam_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (examDateKey.isBlank()) {
+                            stringResource(R.string.settings_exam_date_unset)
+                        } else {
+                            stringResource(R.string.settings_exam_date_value, examDateKey)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val cal = java.util.Calendar.getInstance()
+                            if (examDateKey.length == 10) {
+                                runCatching {
+                                    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                                    fmt.parse(examDateKey)?.let { cal.time = it }
+                                }
+                            }
+                            android.app.DatePickerDialog(
+                                context,
+                                { _, y, m, d ->
+                                    val formatted = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m + 1, d)
+                                    examDateKey = formatted
+                                    StudyHistoryStore.setExamDateKey(context, formatted)
+                                    ExamCountdownWidgetProvider.updateAll(context)
+                                },
+                                cal.get(java.util.Calendar.YEAR),
+                                cal.get(java.util.Calendar.MONTH),
+                                cal.get(java.util.Calendar.DAY_OF_MONTH)
+                            ).show()
+                        },
+                        shape = RoundedCornerShape(Dimens.radiusXs)
+                    ) {
+                        Text(stringResource(R.string.settings_exam_pick_date))
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            val awm = android.appwidget.AppWidgetManager.getInstance(context)
+                            val provider = android.content.ComponentName(context, ExamCountdownWidgetProvider::class.java)
+                            if (awm.isRequestPinAppWidgetSupported) {
+                                awm.requestPinAppWidget(provider, null, null)
+                            } else {
+                                Toast.makeText(context, context.getString(R.string.settings_exam_widget_fallback), Toast.LENGTH_LONG).show()
+                            }
+                        } else {
+                            Toast.makeText(context, context.getString(R.string.settings_exam_widget_fallback), Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(Dimens.radiusSm)
+                ) {
+                    Text(stringResource(R.string.settings_add_exam_widget), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 

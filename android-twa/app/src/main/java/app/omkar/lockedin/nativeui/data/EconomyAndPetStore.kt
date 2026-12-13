@@ -495,6 +495,14 @@ object EconomyAndPetStore {
         return earnedCoins
     }
 
+    fun awardReferralCoins(context: Context, coins: Int): Int {
+        init(context)
+        if (coins <= 0) return 0
+        return ledger.updateWithResult { cur ->
+            cur.copy(coins = cur.coins + coins) to coins
+        }
+    }
+
     fun setPetMood(mood: PetMood) {
         ledger.update { it.copy(petMoodRaw = mood, petCelebratingSinceMs = if (mood == PetMood.CELEBRATING) System.currentTimeMillis() else 0L) }
     }

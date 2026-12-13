@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
+import app.omkar.lockedin.nativeui.data.ReferralLogic
+import app.omkar.lockedin.nativeui.data.ReferralRepository
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -73,6 +75,8 @@ fun OnboardingAuthSheet(
     var driveToken by remember { mutableStateOf(AccountMigrationManager.getCachedDriveAccessToken(context)) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
+    var inviteCodeInput by remember { mutableStateOf(ReferralRepository.getPendingReferralCode(context)) }
+    val referralClaimed = remember { ReferralRepository.isReferralClaimed(context) }
     val haptics = rememberLockedInHaptics()
     LaunchedEffect(statusMsg) {
         val msg = statusMsg ?: return@LaunchedEffect
@@ -187,6 +191,39 @@ fun OnboardingAuthSheet(
 
             if (!statusMsg.isNullOrBlank()) {
                 Text(statusMsg!!, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
+            }
+
+            if (!referralClaimed && !showEmailForm) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = inviteCodeInput,
+                        onValueChange = { inviteCodeInput = ReferralLogic.normalizeCode(it) },
+                        label = { Text(stringResource(R.string.onboarding_invite_code_label)) },
+                        placeholder = { Text(stringResource(R.string.onboarding_invite_code_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            ReferralRepository.savePendingReferralCode(context, inviteCodeInput)
+                                .onSuccess { code ->
+                                    inviteCodeInput = code
+                                    statusMsg = context.getString(R.string.referral_code_saved_msg, code)
+                                }
+                                .onFailure { err ->
+                                    statusMsg = err.message ?: context.getString(R.string.referral_err_invalid_code)
+                                }
+                        },
+                        enabled = inviteCodeInput.length == ReferralLogic.CODE_LENGTH,
+                        shape = RoundedCornerShape(Dimens.radiusSm)
+                    ) {
+                        Text(stringResource(R.string.onboarding_invite_apply), maxLines = 1)
+                    }
+                }
             }
 
             if (!showEmailForm) {

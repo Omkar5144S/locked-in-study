@@ -891,4 +891,18 @@ object StudyHistoryStore {
             .putInt(KEY_PLANNED_CHAPTERS_TODAY, chapters.coerceAtLeast(0))
             .apply()
     }
+
+    fun getExamDateKey(ctx: Context): String =
+        prefs(ctx).getString("exam_date_key", "") ?: ""
+
+    fun setExamDateKey(ctx: Context, dateKey: String) {
+        prefs(ctx).edit().putString("exam_date_key", dateKey.trim()).apply()
+    }
+
+    fun getExamLabel(ctx: Context): String =
+        prefs(ctx).getString("exam_label", "JEE Main")?.ifBlank { "JEE Main" } ?: "JEE Main"
+
+    fun setExamLabel(ctx: Context, label: String) {
+        prefs(ctx).edit().putString("exam_label", label.trim().take(32).ifBlank { "JEE Main" }).apply()
+    }
 }

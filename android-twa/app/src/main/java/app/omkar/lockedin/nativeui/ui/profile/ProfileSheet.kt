@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,8 +42,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.ReferralLogic
+import app.omkar.lockedin.nativeui.data.ReferralRepository
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.AppThemeId
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
@@ -592,6 +597,78 @@ fun ProfileSheet(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
                         }
+                    }
+                }
+            }
+
+            // Invite Friends (one-level referral, capped at 10)
+            val inviteCode = remember(signedInEmail) { ReferralRepository.getMyInviteCode(context) }
+            var referralCount by remember { mutableIntStateOf(ReferralRepository.getKnownReferralCount(context)) }
+            LaunchedEffect(Unit) {
+                val coinsAwarded = ReferralRepository.syncReferrerRewards(context)
+                referralCount = ReferralRepository.getKnownReferralCount(context)
+                if (coinsAwarded > 0) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.referral_coins_earned_toast, coinsAwarded),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+                    .padding(Dimens.space3),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.referral_card_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(R.string.referral_count_badge, referralCount, ReferralLogic.MAX_REFERRALS),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldFocus,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.referral_card_subtitle, ReferralLogic.REFERRAL_REWARD_COINS),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.referral_your_code, inviteCode),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedButton(
+                        onClick = { ReferralRepository.shareInviteCode(context) },
+                        shape = RoundedCornerShape(Dimens.radiusXs)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.referral_share_cta), maxLines = 1)
                     }
                 }
             }

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.2 — Distribution loop (2026-12-13)
+
+- **Shareable Study Report Card (`WeeklyReportCardRenderer.kt`, `FocusHomeScreen.kt`)**: added "Share my week" on `WeeklyReportCard` rendering a dark-theme PNG in `1080×1920` (Story) or `1080×1080` (Post) with weekly hours, streak length, best subject, subject bars, app link badge, and optional student name, saved to cache and shared via `FileProvider` without uploading.
+- **One-Level Referral (`ReferralLogic.kt`, `ReferralRepository.kt`, `EconomyAndPetStore.kt`, `OnboardingAuthSheet.kt`, `ProfileSheet.kt`, `FocusViewModel.kt`, `firestore.rules`)**: deterministic 6-character invite code derived from UID, onboarding invite-code entry, Profile invite card + share sheet (`Join me on LOCKED-IN — code <CODE>`), coin rewards for both users only after the new user completes 1 focus session, stored under `users/{userId}` with a 10-referral cap.
+- **Exam Countdown Widget (`ExamCountdownLogic.kt`, `ExamCountdownWidgetProvider.kt`, `StudyHistoryStore.kt`, `PlaceholderScreens.kt`, `AndroidManifest.xml`, `widget_exam_countdown*.xml`)**: added home-screen widget showing days to exam date and today's study minutes, tapping opens Focus tab, updates at midnight via `AlarmManager` (no background service), and configurable from Settings → Exam Countdown Widget.
+- **Tests (`DistributionLogicTest.kt`)**: added unit tests for 1080×1920 and 1080×1080 report card layout bounds, deterministic invite codes, session-completion gating, 10-referral cap, and exam countdown day math.
+- **Version alignment**: `1.9.2` / `versionCode 237`.
+
 ## v1.9.1 — Retention loop (2026-12-13)
 
 - **Daily Plan Notification (`RetentionLogic.kt`, `DailyPyqReceiver.kt`, `PlaceholderScreens.kt`, `NativeMainActivity.kt`)**: upgraded `DailyPyqScheduler` to use `AlarmManager.setExactAndAllowWhileIdle` (with `canScheduleExactAlarms()` fallback), added Settings time picker (default `08:00`) and daily/Sunday report toggles, enforced at most one notification per day and a 7-day inactivity cutoff, and tailored content + tap targets to the user's plan, active streak, Sunday report, or daily PYQ.

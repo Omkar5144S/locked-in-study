@@ -37,6 +37,10 @@ service cloud.firestore {
     //   - updatedAt: timestamp | number (required) - Last profile sync timestamp
     //   - isAnonymous: bool (optional) - Whether user is using Anonymous Auth
     //   - uid: string (optional, 1-128 chars) - Auth UID mirror
+    //   - inviteCode: string (optional, 6 chars) - User's unique referral invite code
+    //   - referredByUid: string (optional, 1-128 chars) - UID of the referring user
+    //   - referralCount: number (optional, >= 0, <= 10) - Number of completed referrals
+    //   - referralCompleted: bool (optional) - Whether referral onboarding is completed
     //
     // Subcollection: users/{userId}/private/{docId}
     // Document ID: Private document ID (e.g. 'info')
@@ -49,6 +53,13 @@ service cloud.firestore {
     //   - userId: string (optional, 0-128 chars)
     //   - fcmToken: string (optional, 0-500 chars)
     //   - preferences: map (optional)
+    //
+    // Subcollection: users/{userId}/referrals/{referredUid}
+    // Document ID: Referred user's Firebase Auth UID
+    // Fields:
+    //   - referredUid: string (required, immutable) - Auth UID of the referred user
+    //   - inviteCode: string (required, 6 chars, immutable) - Invite code used for referral
+    //   - createdAt: timestamp | number (required, immutable) - Referral creation timestamp
     //
     // Collection: rooms/{roomId}
     // Document ID: Room ID (string)
@@ -275,7 +286,8 @@ service cloud.firestore {
         'weeklyMinutes', 'weeklyPoints', 'weeklyKey',
         'phoneDownMinutes', 'phoneDownPoints',
         'unlockedBadges', 'createdAt', 'updatedAt', 'isAnonymous', 'uid',
-        'unlockedThemes', 'equippedTheme', 'unlockedPets', 'equippedPet'
+        'unlockedThemes', 'equippedTheme', 'unlockedPets', 'equippedPet',
+        'inviteCode', 'referredByUid', 'referralCount', 'referralCompleted'
       ];
 
       return data.keys().hasOnly(allowedFields) &&
@@ -310,6 +322,10 @@ service cloud.firestore {
         (!('equippedTheme' in data) || (data.equippedTheme is string && data.equippedTheme.size() <= 40)) &&
         (!('unlockedPets' in data) || (data.unlockedPets is list && data.unlockedPets.size() <= 30 && data.unlockedPets.all { p : p is string && p.size() <= 40 })) &&
         (!('equippedPet' in data) || (data.equippedPet is string && data.equippedPet.size() <= 40)) &&
+        (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() == 6)) &&
+        (!('referredByUid' in data) || (data.referredByUid is string && data.referredByUid.size() >= 1 && data.referredByUid.size() <= 128)) &&
+        (!('referralCount' in data) || (data.referralCount is number && data.referralCount >= 0 && data.referralCount <= 10)) &&
+        (!('referralCompleted' in data) || data.referralCompleted is bool);
     }
 
     // Validator for users/{userId}/private/{docId} documents (PII & sensitive settings)
@@ -724,6 +740,20 @@ service cloud.firestore {
           isValidPrivateUserInfo(request.resource.data);
 
         allow delete: if isOwner(userId);
+      }
+
+      // Subcollection: One-level user referrals
+      match /referrals/{referredUid} {
+        allow read: if isOwner(userId);
+        allow create: if isAuthenticated() &&
+          request.auth.uid == referredUid &&
+          referredUid != userId &&
+          request.resource.data.keys().hasOnly(['referredUid', 'inviteCode', 'createdAt']) &&
+          request.resource.data.referredUid == request.auth.uid &&
+          request.resource.data.inviteCode is string &&
+          request.resource.data.inviteCode.size() == 6 &&
+          (request.resource.data.createdAt is timestamp || request.resource.data.createdAt is number);
+        allow update, delete: if false;
       }
     }
 

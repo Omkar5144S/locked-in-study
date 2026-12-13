@@ -122,12 +122,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.material.icons.rounded.Share
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.ReportCardFormat
 import app.omkar.lockedin.nativeui.data.RetentionLogic
 import app.omkar.lockedin.nativeui.data.WeeklyReport
+import app.omkar.lockedin.nativeui.data.WeeklyReportCardRenderer
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
@@ -2307,5 +2310,103 @@ private fun WeeklyReportCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
+
+        val shareContext = LocalContext.current
+        var showShareSheetDialog by remember { mutableStateOf(false) }
+        var includeNameOnCard by remember { mutableStateOf(false) }
+
+        OutlinedButton(
+            onClick = { showShareSheetDialog = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(Dimens.radiusSm)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Share,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.weekly_report_share_cta),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (showShareSheetDialog) {
+            val savedName = remember(shareContext) {
+                shareContext.getSharedPreferences(FocusViewModel.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                    .getString("user_name", "")?.trim().orEmpty()
+            }
+            AlertDialog(
+                onDismissRequest = { showShareSheetDialog = false },
+                containerColor = SlateSurface,
+                titleContentColor = TextPrimary,
+                textContentColor = TextSecondary,
+                title = { Text(stringResource(R.string.weekly_report_share_dialog_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = stringResource(R.string.weekly_report_share_dialog_body),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (savedName.isNotBlank()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.weekly_report_share_include_name, savedName),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = includeNameOnCard,
+                                    onCheckedChange = { includeNameOnCard = it }
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                showShareSheetDialog = false
+                                WeeklyReportCardRenderer.shareWeeklyReportCard(
+                                    context = shareContext,
+                                    report = report,
+                                    format = ReportCardFormat.STORY,
+                                    optionalName = if (includeNameOnCard) savedName else null
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(Dimens.radiusSm)
+                        ) {
+                            Text(stringResource(R.string.weekly_report_share_story))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showShareSheetDialog = false
+                                WeeklyReportCardRenderer.shareWeeklyReportCard(
+                                    context = shareContext,
+                                    report = report,
+                                    format = ReportCardFormat.SQUARE,
+                                    optionalName = if (includeNameOnCard) savedName else null
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(Dimens.radiusSm)
+                        ) {
+                            Text(stringResource(R.string.weekly_report_share_square))
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showShareSheetDialog = false }) {
+                        Text(stringResource(R.string.weekly_report_share_cancel))
+                    }
+                }
+            )
+        }
     }
 }
