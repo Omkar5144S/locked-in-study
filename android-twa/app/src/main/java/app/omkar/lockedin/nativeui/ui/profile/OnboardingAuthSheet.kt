@@ -40,10 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
@@ -93,21 +96,21 @@ fun OnboardingAuthSheet(
                 scope.launch {
                     AccountMigrationManager.signInWithGoogleAccessToken(context, token)
                         .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
-                        .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
+                        .onFailure { error -> statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed) }
                     isBusy = false
                 }
             } else {
                 val err = authResult.exceptionOrNull()
                 val apiEx = err as? com.google.android.gms.common.api.ApiException
                 statusMsg = when {
-                    apiEx != null -> "Google Sign-In failed (code ${apiEx.statusCode}: ${apiEx.localizedMessage ?: "error"})."
-                    err != null -> err.localizedMessage ?: "Google Sign-In failed."
-                    else -> "Google Sign-In returned no access token. Offline guest mode remains active."
+                    apiEx != null -> context.getString(R.string.auth_err_google_failed_code, apiEx.statusCode, apiEx.localizedMessage ?: "error")
+                    err != null -> err.localizedMessage ?: context.getString(R.string.auth_err_google_failed)
+                    else -> context.getString(R.string.auth_err_google_no_token)
                 }
                 isBusy = false
             }
         } else {
-            statusMsg = "Google Sign-In cancelled. Offline guest mode remains active."
+            statusMsg = context.getString(R.string.auth_err_google_cancelled)
             isBusy = false
         }
     }
@@ -121,14 +124,14 @@ fun OnboardingAuthSheet(
             val res = AccountMigrationManager.handleDriveAuthorizationResult(act, activityResult.data)
             res.onSuccess { token ->
                 driveToken = token
-                statusMsg = "Google Drive appDataFolder authorized!"
+                statusMsg = context.getString(R.string.auth_msg_drive_authorized)
                 isBusy = false
             }.onFailure { err ->
-                statusMsg = err.localizedMessage ?: "Drive authorization failed"
+                statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_drive_failed)
                 isBusy = false
             }
         } else {
-            statusMsg = "Google Drive authorization cancelled."
+            statusMsg = context.getString(R.string.auth_err_drive_cancelled)
             isBusy = false
         }
     }
@@ -159,7 +162,7 @@ fun OnboardingAuthSheet(
                 ) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp))
                     Text(
-                        text = "Welcome to LOCKED-IN",
+                        text = stringResource(R.string.onboarding_welcome_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
@@ -172,12 +175,12 @@ fun OnboardingAuthSheet(
                     },
                     modifier = Modifier.size(28.dp)
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = TextMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.onboarding_dismiss), tint = TextMuted, modifier = Modifier.size(18.dp))
                 }
             }
 
             Text(
-                text = "Your study logs, notebooks (.json.gz), and focus timer work 100% offline on your device. Sign in or create an account to link your Guest profile and back up to your hidden Google Drive appDataFolder.",
+                text = stringResource(R.string.onboarding_intro_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -189,26 +192,26 @@ fun OnboardingAuthSheet(
             if (!showEmailForm) {
                 Button(
                     onClick = {
-                        val act = context as? Activity ?: run { statusMsg = "Activity unavailable for Google Sign-In."; return@Button }
+                        val act = context as? Activity ?: run { statusMsg = context.getString(R.string.auth_err_activity_unavailable); return@Button }
                         if (isBusy) return@Button
                         isBusy = true
                         scope.launch {
                             val result = AccountMigrationManager.requestGoogleIdentityAuthorization(act) { request ->
                                 runCatching { googleAuthLauncher.launch(request) }.onFailure {
                                     isBusy = false
-                                    statusMsg = "Google Sign-In could not be opened. Offline guest mode remains active."
+                                    statusMsg = context.getString(R.string.auth_err_google_open_failed)
                                 }
                             }
                             result.onSuccess { token ->
                                 if (token.isNotBlank()) {
                                     AccountMigrationManager.signInWithGoogleAccessToken(context, token)
                                         .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
-                                        .onFailure { error -> statusMsg = error.localizedMessage ?: "Google Sign-In failed" }
+                                        .onFailure { error -> statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed) }
                                     isBusy = false
                                 }
                             }.onFailure { error ->
                                 isBusy = false
-                                statusMsg = error.localizedMessage ?: "Google Sign-In failed"
+                                statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed)
                             }
                         }
                     },
@@ -216,17 +219,17 @@ fun OnboardingAuthSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
-                ) { Text(if (isBusy) "Connecting Google…" else "Continue with Google", fontWeight = FontWeight.SemiBold) }
+                ) { Text(if (isBusy) stringResource(R.string.onboarding_connecting_google) else stringResource(R.string.onboarding_continue_google), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
                 Button(
                     onClick = { showEmailForm = true; isCreateAccount = false },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(containerColor = SlateSurface, contentColor = TextPrimary)
-                ) { Text("Sign In (Email)", fontWeight = FontWeight.SemiBold) }
+                ) { Text(stringResource(R.string.onboarding_sign_in_email), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
                 OutlinedButton(onClick = { showEmailForm = true; isCreateAccount = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.radiusSm)) {
-                    Text("Create Account (Email)", color = TextPrimary)
+                    Text(stringResource(R.string.onboarding_create_account_email), color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 OutlinedButton(
@@ -237,28 +240,28 @@ fun OnboardingAuthSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text("Continue as Guest", color = TextPrimary)
+                    Text(stringResource(R.string.onboarding_continue_guest), color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     TextButton(onClick = { isCreateAccount = true }) {
-                        Text("Create / Link", color = if (isCreateAccount) EmeraldFocus else TextMuted)
+                        Text(stringResource(R.string.onboarding_tab_create_link), color = if (isCreateAccount) EmeraldFocus else TextMuted)
                     }
                     TextButton(onClick = { isCreateAccount = false }) {
-                        Text("Sign In", color = if (!isCreateAccount) EmeraldFocus else TextMuted)
+                        Text(stringResource(R.string.onboarding_tab_sign_in), color = if (!isCreateAccount) EmeraldFocus else TextMuted)
                     }
                 }
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Email") },
+                    label = { Text(stringResource(R.string.onboarding_label_email)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password (6+ chars)") },
+                    label = { Text(stringResource(R.string.onboarding_label_password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
@@ -266,32 +269,32 @@ fun OnboardingAuthSheet(
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it },
-                    label = { Text("Confirm password") },
+                    label = { Text(stringResource(R.string.onboarding_label_confirm_password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 TextButton(
                     onClick = {
-                        val act = context as? Activity ?: run { statusMsg = "Activity unavailable."; return@TextButton }
+                        val act = context as? Activity ?: run { statusMsg = context.getString(R.string.auth_err_activity_generic); return@TextButton }
                         if (isBusy) return@TextButton
                         isBusy = true
                         scope.launch {
                             val res = AccountMigrationManager.sendPasswordReset(context, email)
                             isBusy = false
                             res.onSuccess { statusMsg = it }
-                            .onFailure { err -> statusMsg = err.localizedMessage ?: "Password reset failed" }
+                            .onFailure { err -> statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_password_reset_failed) }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Forgot password?", color = IndigoPrimary)
+                    Text(stringResource(R.string.onboarding_forgot_password), color = IndigoPrimary)
                 }
                 OutlinedButton(
                     onClick = {
                         val act = context as? Activity
                         if (act == null) {
-                            statusMsg = "Activity unavailable for Google Sign-In."
+                            statusMsg = context.getString(R.string.auth_err_activity_unavailable)
                             return@OutlinedButton
                         }
                         if (isBusy) return@OutlinedButton
@@ -304,11 +307,11 @@ fun OnboardingAuthSheet(
                             res.onSuccess { token ->
                                 if (token.isNotBlank()) {
                                     driveToken = token
-                                    statusMsg = "Google Drive appDataFolder authorized!"
+                                    statusMsg = context.getString(R.string.auth_msg_drive_authorized)
                                     isBusy = false
                                 }
                             }.onFailure { err ->
-                                statusMsg = err.localizedMessage ?: "Google Drive auth failed"
+                                statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_drive_failed)
                                 isBusy = false
                             }
                         }
@@ -318,7 +321,7 @@ fun OnboardingAuthSheet(
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text(
-                        text = if (driveToken.isNotBlank()) "Drive appDataFolder Authorized ✓" else "One-Tap Authorize Google Drive",
+                        text = if (driveToken.isNotBlank()) stringResource(R.string.onboarding_drive_authorized) else stringResource(R.string.onboarding_drive_authorize_cta),
                         color = if (driveToken.isNotBlank()) EmeraldFocus else TextPrimary
                     )
                 }
@@ -328,15 +331,15 @@ fun OnboardingAuthSheet(
                         if (isBusy) return@Button
                         val cleanEmail = email.trim()
                         if (cleanEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
-                            statusMsg = "Enter a valid email address."
+                            statusMsg = context.getString(R.string.auth_err_invalid_email)
                             return@Button
                         }
                         if (password.length < 6) {
-                            statusMsg = "Password must be 6+ characters."
+                            statusMsg = context.getString(R.string.auth_err_short_password)
                             return@Button
                         }
                         if (isCreateAccount && password != confirmPassword) {
-                            statusMsg = "Passwords do not match."
+                            statusMsg = context.getString(R.string.auth_err_password_mismatch)
                             return@Button
                         }
                         isBusy = true
@@ -353,7 +356,7 @@ fun OnboardingAuthSheet(
                                 onAuthSuccess(msg)
                                 onDismiss()
                             }.onFailure { err ->
-                                statusMsg = err.localizedMessage ?: "Auth failed"
+                                statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_generic)
                             }
                         }
                     },
@@ -361,7 +364,13 @@ fun OnboardingAuthSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text(if (isBusy) "Working…" else if (isCreateAccount) "Link & Save Account" else "Sign In")
+                    Text(
+                        when {
+                            isBusy -> stringResource(R.string.onboarding_working)
+                            isCreateAccount -> stringResource(R.string.onboarding_link_save_account)
+                            else -> stringResource(R.string.onboarding_tab_sign_in)
+                        }
+                    )
                 }
 
                 if (driveToken.isNotBlank()) {
@@ -370,27 +379,27 @@ fun OnboardingAuthSheet(
                             onClick = {
                                 scope.launch {
                                     val r = AccountMigrationManager.uploadBackupToGoogleDriveAppData(context, driveToken)
-                                    statusMsg = r.getOrElse { it.localizedMessage ?: "Backup failed" }
+                                    statusMsg = r.getOrElse { it.localizedMessage ?: context.getString(R.string.auth_err_backup_failed) }
                                 }
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Backup Drive") }
+                        ) { Text(stringResource(R.string.onboarding_backup_drive), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         OutlinedButton(
                             onClick = {
                                 scope.launch {
                                     val r = AccountMigrationManager.restoreBackupFromGoogleDriveAppData(context, driveToken)
-                                    statusMsg = r.getOrElse { it.localizedMessage ?: "Restore failed" }
+                                    statusMsg = r.getOrElse { it.localizedMessage ?: context.getString(R.string.auth_err_restore_failed) }
                                 }
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Restore Drive") }
+                        ) { Text(stringResource(R.string.onboarding_restore_drive), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Privacy: Study data stays local unless you opt in to cloud sync or Drive appDataFolder backup.",
+                text = stringResource(R.string.onboarding_privacy_note),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextMuted
             )

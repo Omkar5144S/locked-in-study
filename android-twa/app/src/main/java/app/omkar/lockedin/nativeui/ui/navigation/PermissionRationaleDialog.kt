@@ -13,8 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
@@ -69,7 +71,7 @@ fun PermissionRationaleDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Not now", color = TextSecondary)
+                Text(stringResource(R.string.action_not_now), color = TextSecondary)
             }
         }
     )

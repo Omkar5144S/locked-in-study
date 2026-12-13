@@ -55,10 +55,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -235,9 +238,10 @@ fun LockedInNavBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
+                        val destLabel = stringResource(destination.labelRes)
                         Icon(
                             imageVector = destination.icon,
-                            contentDescription = destination.label,
+                            contentDescription = destLabel,
                             tint = if (selected) palette.primaryBright else TextMuted,
                             modifier = Modifier
                                 .size(20.dp)
@@ -248,13 +252,14 @@ fun LockedInNavBar(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = destination.label,
+                            text = destLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = if (selected) TextPrimary else TextMuted,
                             maxLines = 1,
-                            softWrap = false
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -353,7 +358,7 @@ fun LockedInLandscapeRail(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.LocalFireDepartment,
-                    contentDescription = "Streak $streakDays, Coins $coins",
+                    contentDescription = stringResource(R.string.cd_streak_coins, streakDays, coins),
                     tint = AmberStreak,
                     modifier = Modifier.size(11.dp)
                 )
@@ -452,7 +457,7 @@ fun LockedInLandscapeRail(
                     ) {
                         Icon(
                             imageVector = dest.icon,
-                            contentDescription = dest.label,
+                            contentDescription = stringResource(dest.labelRes),
                             tint = if (selected) palette.primaryBright else TextMuted,
                             modifier = Modifier.size(20.dp)
                         )
@@ -476,7 +481,7 @@ fun LockedInLandscapeRail(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Headphones,
-                    contentDescription = "Soundscapes",
+                    contentDescription = stringResource(R.string.cd_soundscapes),
                     tint = if (isSoundscapePlaying) EmeraldFocus else TextMuted,
                     modifier = Modifier.size(17.dp)
                 )
@@ -490,7 +495,7 @@ fun LockedInLandscapeRail(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Settings",
+                    contentDescription = stringResource(R.string.cd_settings),
                     tint = TextMuted,
                     modifier = Modifier.size(17.dp)
                 )

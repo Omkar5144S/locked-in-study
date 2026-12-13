@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.8.2 — Hindi (key screens) (2026-12-13)
+
+- **Localisation Infrastructure (`AppLanguageManager.kt`, `NativeMainActivity.kt`, `OnboardingActivity.java`, `values/strings.xml`, `values-hi/strings.xml`)**: added `res/values-hi/strings.xml` and `AppLanguageManager` with `System default`, `English`, and `हिन्दी` persisted in `SharedPreferences` and applied via `attachBaseContext`. Untranslated strings fall back to English.
+- **Language Switcher (`PlaceholderScreens.kt`)**: added App Language selector at the top of Settings (`NativeSettingsSheet`).
+- **Key Screens Extracted & Translated**:
+  - Bottom navigation, top bar & permission rationale (`LockedInDestinations.kt`, `LockedInNavBar.kt`, `LockedInTopBar.kt`, `PermissionRationaleDialog.kt`)
+  - Onboarding & auth (`OnboardingAuthSheet.kt`, `OnboardingActivity.java`)
+  - Focus tab (`FocusHomeScreen.kt`)
+  - Rooms lobby, join, create & in-room (`RoomsScreen.kt`, `RoomsActiveRoom.kt`)
+  - Settings (`PlaceholderScreens.kt`) & Profile (`ProfileSheet.kt`)
+  - Notes, AI, Usage, and Calendar remain in English for a later release.
+- **Tests (`HindiLocalizationTest.kt`)**: added unit tests verifying key parity between `values/strings.xml` and `values-hi/strings.xml`, zero hardcoded user-facing `Text("...")` in extracted screens, and language persistence/resolution.
+- **Version alignment**: `1.8.2` / `versionCode 234`. Pending DEVICE verification and tag/release.
+
 ## v1.8.1 — PYQ Bank + Daily Question (2026-12-13)
 
 - **Schema & Content (`data/pyq-bank.json`, `scripts/build-pyq-bank.mjs`)**: upgraded the PYQ bank schema with `id`, `subject`, `difficulty`, `solution`, `tags`, and `source` while preserving backward compatibility for legacy 6-field entries. Populated 391 original JEE questions (130 Physics, 130 Chemistry, 131 Maths; 90 easy, 234 medium, 67 hard) covering Class 11 & 12 chapters, each with 4 options, a worked solution, and a named common trap.

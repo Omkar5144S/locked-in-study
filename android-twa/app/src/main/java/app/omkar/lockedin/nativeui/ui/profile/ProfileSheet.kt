@@ -51,8 +51,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
@@ -184,7 +187,7 @@ fun ProfileSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = displayName.ifBlank { "Scholar" },
+                            text = displayName.ifBlank { stringResource(R.string.profile_default_name) },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -198,7 +201,7 @@ fun ProfileSheet(
                                     .padding(horizontal = Dimens.space2, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "✦ CELESTIAL Lv.30+",
+                                    text = stringResource(R.string.profile_celestial_badge),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = AmberStreak,
                                     fontWeight = FontWeight.Bold
@@ -207,7 +210,7 @@ fun ProfileSheet(
                         }
                     }
                     Text(
-                        text = examTarget.ifBlank { "Class 11 • JEE 2028" },
+                        text = examTarget.ifBlank { stringResource(R.string.profile_default_target) },
                         style = MaterialTheme.typography.bodySmall,
                         color = IndigoBright
                     )
@@ -242,7 +245,12 @@ fun ProfileSheet(
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                     Text(
-                        text = "${economyState.effectivePetName} • Lv.${economyState.petLevel} (${economyState.petEvolutionTier.title})",
+                        text = stringResource(
+                            R.string.profile_pet_level_title,
+                            economyState.effectivePetName,
+                            economyState.petLevel,
+                            economyState.petEvolutionTier.title
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold
@@ -265,7 +273,7 @@ fun ProfileSheet(
                             },
                             shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
-                            Text("Rename", maxLines = 1)
+                            Text(stringResource(R.string.profile_rename), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -281,18 +289,18 @@ fun ProfileSheet(
                     icon = Icons.Rounded.Timer,
                     iconTint = IndigoBright,
                     badgeBg = IndigoDim.copy(alpha = 0.4f),
-                    label = "Total Focus",
+                    label = stringResource(R.string.profile_stat_total_focus),
                     value = formatMinutes(totalFocusMinutes),
-                    sublabel = "$totalFocusMinutes mins logged"
+                    sublabel = stringResource(R.string.profile_stat_mins_logged, totalFocusMinutes)
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.LocalFireDepartment,
                     iconTint = AmberStreak,
                     badgeBg = AmberDim.copy(alpha = 0.35f),
-                    label = "Current Streak",
-                    value = "$streakDays ${if (streakDays == 1) "day" else "days"}",
-                    sublabel = if (streakDays > 0) "Keep it locked in" else "Start today"
+                    label = stringResource(R.string.profile_stat_current_streak),
+                    value = if (streakDays == 1) stringResource(R.string.profile_streak_day, streakDays) else stringResource(R.string.profile_streak_days, streakDays),
+                    sublabel = if (streakDays > 0) stringResource(R.string.profile_streak_keep_going) else stringResource(R.string.profile_streak_start_today)
                 )
             }
 
@@ -306,8 +314,8 @@ fun ProfileSheet(
                     onValueChange = { next ->
                         displayName = next.take(36)
                     },
-                    label = { Text("Display Name") },
-                    placeholder = { Text("Scholar") },
+                    label = { Text(stringResource(R.string.profile_display_name)) },
+                    placeholder = { Text(stringResource(R.string.profile_default_name)) },
                     singleLine = true,
                     colors = profileTextFieldColors(),
                     modifier = Modifier.weight(1f)
@@ -317,8 +325,8 @@ fun ProfileSheet(
                     onValueChange = { next ->
                         initials = next.filter { it.isLetterOrDigit() }.take(2).uppercase()
                     },
-                    label = { Text("Badge") },
-                    placeholder = { Text("OM") },
+                    label = { Text(stringResource(R.string.profile_badge)) },
+                    placeholder = { Text(stringResource(R.string.profile_badge_placeholder)) },
                     singleLine = true,
                     colors = profileTextFieldColors(),
                     modifier = Modifier.width(88.dp)
@@ -327,7 +335,7 @@ fun ProfileSheet(
 
             // Academic Stream Selector
             Text(
-                text = "Academic Stream",
+                text = stringResource(R.string.profile_academic_stream),
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondary
             )
@@ -392,8 +400,8 @@ fun ProfileSheet(
                 OutlinedTextField(
                     value = customStreamName,
                     onValueChange = { customStreamName = it.take(36) },
-                    label = { Text("Custom Stream Name") },
-                    placeholder = { Text("e.g. Design & Architecture") },
+                    label = { Text(stringResource(R.string.profile_custom_stream_name)) },
+                    placeholder = { Text(stringResource(R.string.profile_custom_stream_placeholder)) },
                     singleLine = true,
                     colors = profileTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -401,8 +409,8 @@ fun ProfileSheet(
                 OutlinedTextField(
                     value = customSubjectsRaw,
                     onValueChange = { customSubjectsRaw = it.take(240) },
-                    label = { Text("Custom Subject Tags (comma-separated)") },
-                    placeholder = { Text("Sketching, CAD, History, Portfolio") },
+                    label = { Text(stringResource(R.string.profile_custom_subjects)) },
+                    placeholder = { Text(stringResource(R.string.profile_custom_subjects_placeholder)) },
                     singleLine = true,
                     colors = profileTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -413,8 +421,8 @@ fun ProfileSheet(
             OutlinedTextField(
                 value = examTarget,
                 onValueChange = { examTarget = it.take(48) },
-                label = { Text("Class & Exam Target") },
-                placeholder = { Text("Class 11 • JEE 2028") },
+                label = { Text(stringResource(R.string.profile_exam_target)) },
+                placeholder = { Text(stringResource(R.string.profile_default_target)) },
                 singleLine = true,
                 colors = profileTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
@@ -473,23 +481,23 @@ fun ProfileSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CloudSync,
-                        contentDescription = "Account & Google Drive Backup",
+                        contentDescription = stringResource(R.string.profile_cd_drive_backup),
                         tint = EmeraldFocus,
                         modifier = Modifier.size(18.dp)
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (signedInEmail.isNotBlank()) "Signed in: $signedInEmail" else "Sign-In & Google Drive Backup",
+                        text = if (signedInEmail.isNotBlank()) stringResource(R.string.profile_signed_in_as, signedInEmail) else stringResource(R.string.profile_signin_drive_title),
                         style = MaterialTheme.typography.labelLarge,
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = if (hasDriveToken) {
-                            "Google Drive appDataFolder connected • Tap to backup/restore"
+                            stringResource(R.string.profile_drive_connected)
                         } else {
-                            "One-tap Google Drive appDataFolder backup & sync"
+                            stringResource(R.string.profile_drive_tap_sync)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = EmeraldFocus
@@ -506,7 +514,7 @@ fun ProfileSheet(
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .clickable {
                         AccountMigrationManager.signOutToGuest(context)
-                        Toast.makeText(context, "Signed out — guest mode active", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.profile_signed_out_toast), Toast.LENGTH_SHORT).show()
                     }
                     .padding(horizontal = Dimens.space3, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -521,20 +529,20 @@ fun ProfileSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ExitToApp,
-                        contentDescription = "Sign out",
+                        contentDescription = stringResource(R.string.profile_sign_out),
                         tint = AmberStreak,
                         modifier = Modifier.size(18.dp)
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Sign out",
+                        text = stringResource(R.string.profile_sign_out),
                         style = MaterialTheme.typography.labelLarge,
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Clears sign-in identity and Drive token; returns to offline guest mode.",
+                        text = stringResource(R.string.profile_sign_out_desc),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
                     )
@@ -551,7 +559,7 @@ fun ProfileSheet(
             )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "OLED & Eye-Comfort Theme",
+                    text = stringResource(R.string.profile_theme_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = TextSecondary,
                     fontWeight = FontWeight.SemiBold
@@ -599,7 +607,7 @@ fun ProfileSheet(
                     .clickable {
                         val latest = app.omkar.lockedin.CrashLogger.getLatestCrashFile(context)
                         if (latest == null) {
-                            Toast.makeText(context, "No crash logs recorded.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.profile_no_crash_logs), Toast.LENGTH_SHORT).show()
                         } else {
                             try {
                                 val uri = FileProvider.getUriForFile(
@@ -609,13 +617,13 @@ fun ProfileSheet(
                                 )
                                 val share = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "LOCKED-IN Study Crash Log")
+                                    putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.profile_crash_subject))
                                     putExtra(Intent.EXTRA_STREAM, uri)
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                context.startActivity(Intent.createChooser(share, "Share crash log"))
+                                context.startActivity(Intent.createChooser(share, context.getString(R.string.profile_share_crash_log)))
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Could not share crash log.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.profile_crash_share_failed), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -625,14 +633,14 @@ fun ProfileSheet(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Share crash log",
+                        text = stringResource(R.string.profile_share_crash_log),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary,
                         fontWeight = FontWeight.Medium
                     )
                     if (lastCrashDate != null) {
                         Text(
-                            text = "Last crash: $lastCrashDate",
+                            text = stringResource(R.string.profile_last_crash, lastCrashDate),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -640,7 +648,7 @@ fun ProfileSheet(
                 }
                 Icon(
                     imageVector = Icons.Rounded.BugReport,
-                    contentDescription = "Share crash log",
+                    contentDescription = stringResource(R.string.profile_share_crash_log),
                     tint = TextSecondary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -656,12 +664,12 @@ fun ProfileSheet(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Button(
                     onClick = {
-                        val cleanName = displayName.trim().ifBlank { "Scholar" }
-                        val cleanTarget = examTarget.trim().ifBlank { "Class 11 • JEE 2028" }
+                        val cleanName = displayName.trim().ifBlank { context.getString(R.string.profile_default_name) }
+                        val cleanTarget = examTarget.trim().ifBlank { context.getString(R.string.profile_default_target) }
                         val cleanInitials = initials.ifBlank { deriveInitials(cleanName) }.take(2).uppercase()
                         onSave(
                             cleanName,
@@ -679,7 +687,7 @@ fun ProfileSheet(
                         contentColor = TextPrimary
                     )
                 ) {
-                    Text("Save Profile", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.profile_save), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 

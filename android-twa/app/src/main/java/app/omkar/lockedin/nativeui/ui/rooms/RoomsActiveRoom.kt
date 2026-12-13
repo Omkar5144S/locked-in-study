@@ -115,7 +115,9 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextMeasurer
+import app.omkar.lockedin.R
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
@@ -430,7 +432,7 @@ internal fun ActiveRoomContent(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "${room.subject} • ${if (room.isPrivate) "Private" else "Public"}",
+                                text = "${room.subject} • ${if (room.isPrivate) stringResource(R.string.room_private) else stringResource(R.string.room_public)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary
                             )
@@ -448,7 +450,7 @@ internal fun ActiveRoomContent(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Leave", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.room_leave), maxLines = 1, softWrap = false)
                     }
                 }
                 @OptIn(ExperimentalLayoutApi::class)
@@ -458,7 +460,7 @@ internal fun ActiveRoomContent(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Participants ${uiState.participants.size}",
+                        text = stringResource(R.string.room_participants_count, uiState.participants.size),
                         color = EmeraldFocus,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
@@ -536,18 +538,18 @@ internal fun ActiveRoomContent(
                         )
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "Copy room code",
+                            contentDescription = stringResource(R.string.room_cd_copy_code),
                             tint = IndigoBright,
                             modifier = Modifier.size(13.dp)
                         )
                     }
                     IconButton(onClick = onSyncRoom, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Sync room", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.room_cd_sync), tint = TextSecondary, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = { diagnosticsExpanded = !diagnosticsExpanded }, modifier = Modifier.size(32.dp)) {
                         Icon(
                             imageVector = Icons.Rounded.BugReport,
-                            contentDescription = "Connection Diagnostics",
+                            contentDescription = stringResource(R.string.room_diagnostics_title),
                             tint = if (diagnosticsExpanded) IndigoBright else TextMuted,
                             modifier = Modifier.size(18.dp)
                         )
@@ -569,7 +571,7 @@ internal fun ActiveRoomContent(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Connection Diagnostics",
+                            text = stringResource(R.string.room_diagnostics_title),
                             color = IndigoBright,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold
@@ -578,7 +580,7 @@ internal fun ActiveRoomContent(
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                             cm?.setPrimaryClip(ClipData.newPlainText("Room connection diagnostics", diagnosticsText))
                             Toast.makeText(context, "Debug log copied", Toast.LENGTH_SHORT).show()
-                        }) { Text("Copy Debug Log", color = EmeraldFocus, style = MaterialTheme.typography.labelSmall) }
+                        }) { Text(stringResource(R.string.room_copy_debug_log), color = EmeraldFocus, style = MaterialTheme.typography.labelSmall) }
                     }
                     Text(
                         text = diagnosticsText,
@@ -639,7 +641,7 @@ internal fun ActiveRoomContent(
                             )
                         }
                     }
-                    OutlinedTextField(customMinutes, { customMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("min") }, singleLine = true, modifier = Modifier.width(72.dp))
+                    OutlinedTextField(customMinutes, { customMinutes = it.filter(Char::isDigit).take(3) }, label = { Text(stringResource(R.string.room_min_label)) }, singleLine = true, modifier = Modifier.width(72.dp))
                 }
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Deep Focus", "Solving Problems", "Open for Doubts", "On Break").forEach { intent ->
@@ -700,7 +702,7 @@ internal fun ActiveRoomContent(
                     IconButton(onClick = onResetRoomTimer) {
                         Icon(
                             imageVector = Icons.Rounded.Replay,
-                            contentDescription = "Reset room timer",
+                            contentDescription = stringResource(R.string.room_cd_reset_timer),
                             tint = TextSecondary
                         )
                     }
@@ -738,7 +740,7 @@ internal fun ActiveRoomContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Co-Study Media",
+                        text = stringResource(R.string.room_co_study_media),
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold
@@ -789,7 +791,7 @@ internal fun ActiveRoomContent(
                 if (controlsVisible) Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                     var routeMenuOpen by remember { mutableStateOf(false) }
                     Box {
-                        TextButton(onClick = { routeMenuOpen = true }) { Text("Audio · ${mediaState.audioRoute} ▾", color = EmeraldFocus) }
+                        TextButton(onClick = { routeMenuOpen = true }) { Text(stringResource(R.string.room_audio_route, mediaState.audioRoute), color = EmeraldFocus) }
                         androidx.compose.material3.DropdownMenu(expanded = routeMenuOpen, onDismissRequest = { routeMenuOpen = false }) {
                             listOf("Bluetooth", "Wired", "Speaker", "Earpiece").forEach { route ->
                                 androidx.compose.material3.DropdownMenuItem(text = { Text(route) }, onClick = { onSetAudioRoute(route); routeMenuOpen = false })
@@ -834,7 +836,7 @@ internal fun ActiveRoomContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Switch cam",
+                            text = stringResource(R.string.room_switch_cam),
                             style = MaterialTheme.typography.labelSmall,
                             color = IndigoBright,
                             fontWeight = FontWeight.SemiBold,
@@ -854,7 +856,7 @@ internal fun ActiveRoomContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Focus sound",
+                            text = stringResource(R.string.room_focus_sound),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (noiseDrawerExpanded) EmeraldFocus else IndigoBright,
                             fontWeight = FontWeight.SemiBold,
@@ -876,8 +878,8 @@ internal fun ActiveRoomContent(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Share Live Study Activity", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
-                        Text("P2P DataChannel only • 0 Firestore quota", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        Text(stringResource(R.string.room_share_activity), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                        Text(stringResource(R.string.room_share_activity_sub), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                     }
                     Switch(
                         checked = uiState.shareLiveActivity,
@@ -887,15 +889,15 @@ internal fun ActiveRoomContent(
                 androidx.compose.animation.AnimatedVisibility(visible = noiseDrawerExpanded && controlsVisible) {
                     Column(Modifier.fillMaxWidth().background(SlateElevated, RoundedCornerShape(Dimens.radiusSm)).padding(Dimens.space3)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Brown / Pink noise", Modifier.weight(1f), color = TextPrimary)
+                            Text(stringResource(R.string.room_noise_label), Modifier.weight(1f), color = TextPrimary)
                             Switch(checked = uiState.noiseEnabled, onCheckedChange = onSetNoise)
                         }
                         Row {
-                            TextButton(onClick = { onSetNoiseColor(app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.BROWN) }) { Text("Brown", color = if (uiState.noiseColor == app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.BROWN) AmberStreak else TextMuted) }
-                            TextButton(onClick = { onSetNoiseColor(app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.PINK) }) { Text("Pink", color = if (uiState.noiseColor == app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.PINK) AmberStreak else TextMuted) }
+                            TextButton(onClick = { onSetNoiseColor(app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.BROWN) }) { Text(stringResource(R.string.room_noise_brown), color = if (uiState.noiseColor == app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.BROWN) AmberStreak else TextMuted) }
+                            TextButton(onClick = { onSetNoiseColor(app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.PINK) }) { Text(stringResource(R.string.room_noise_pink), color = if (uiState.noiseColor == app.omkar.lockedin.nativeui.audio.ProceduralNoisePlayer.Color.PINK) AmberStreak else TextMuted) }
                         }
                         Slider(value = uiState.noiseVolume, onValueChange = onSetNoiseVolume, valueRange = 0f..1f)
-                        Text("${(uiState.noiseVolume * 100).toInt()}% • local playback only", color = TextMuted)
+                        Text(stringResource(R.string.room_noise_vol, (uiState.noiseVolume * 100).toInt()), color = TextMuted)
                     }
                 }
             }
@@ -915,12 +917,12 @@ internal fun ActiveRoomContent(
 
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 Text(
-                    text = "Participants (${uiState.participants.size})",
+                    text = stringResource(R.string.room_participants_parens, uiState.participants.size),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
-                if (!controlsVisible) Text("Desk Dim • tap to wake", color = TextMuted, modifier = Modifier.fillMaxWidth())
+                if (!controlsVisible) Text(stringResource(R.string.room_desk_dim), color = TextMuted, modifier = Modifier.fillMaxWidth())
                 val dedupedParticipants = remember(uiState.participants) {
                     uiState.participants.distinctBy { it.peerId }
                 }
@@ -972,8 +974,8 @@ internal fun ActiveRoomContent(
                 .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                 .border(1.dp, AmberStreak.copy(alpha = 0.2f), RoundedCornerShape(Dimens.radiusMd)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                Text("Session intention & Whiteboard", color = AmberStreak, style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(sessionGoal, { sessionGoal = it.take(100) }, label = { Text("Chapter / problem set goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.room_session_intention_title), color = AmberStreak, style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(sessionGoal, { sessionGoal = it.take(100) }, label = { Text(stringResource(R.string.room_goal_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -983,7 +985,7 @@ internal fun ActiveRoomContent(
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = "Save goal",
+                        text = stringResource(R.string.room_save_goal),
                         style = MaterialTheme.typography.labelSmall,
                         color = EmeraldFocus,
                         fontWeight = FontWeight.SemiBold,
@@ -1027,7 +1029,7 @@ internal fun ActiveRoomContent(
                     Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Open Full-Screen Notebook",
+                        text = stringResource(R.string.room_open_notebook),
                         style = MaterialTheme.typography.labelMedium,
                         color = EmeraldFocus,
                         fontWeight = FontWeight.SemiBold,
@@ -1036,7 +1038,7 @@ internal fun ActiveRoomContent(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                OutlinedTextField(scratchpad, { scratchpad = it.take(500) }, label = { Text("Quick text / math note") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(scratchpad, { scratchpad = it.take(500) }, label = { Text(stringResource(R.string.room_scratchpad_label)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
             }
         }
     }
@@ -1055,7 +1057,7 @@ internal fun ActiveRoomContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Room Chat",
+                    text = stringResource(R.string.room_chat_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.SemiBold
@@ -1063,7 +1065,7 @@ internal fun ActiveRoomContent(
 
                 if (uiState.messages.isEmpty()) {
                     Text(
-                        text = "No messages yet. Say hi or share your study goal!",
+                        text = stringResource(R.string.room_chat_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted,
                         modifier = Modifier.padding(vertical = Dimens.space2)
@@ -1107,7 +1109,7 @@ internal fun ActiveRoomContent(
                     OutlinedTextField(
                         value = uiState.chatInput,
                         onValueChange = onChatInputChange,
-                        placeholder = { Text("Send a message…") },
+                        placeholder = { Text(stringResource(R.string.room_chat_placeholder)) },
                         singleLine = true,
                         colors = roomFieldColors(),
                         modifier = Modifier.weight(1f).heightIn(min = 56.dp)
@@ -1122,7 +1124,7 @@ internal fun ActiveRoomContent(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send message"
+                            contentDescription = stringResource(R.string.room_cd_send_message)
                         )
                     }
                 }
@@ -1209,7 +1211,7 @@ internal fun ActiveRoomContent(
                             )
                             Text("•", color = TextMuted, style = MaterialTheme.typography.labelSmall)
                             Text(
-                                text = "${uiState.participants.size} in room",
+                                text = stringResource(R.string.room_in_room_count, uiState.participants.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = EmeraldFocus
                             )
@@ -1256,7 +1258,7 @@ internal fun ActiveRoomContent(
                         IconButton(onClick = { showLeaveSummary = true }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
-                                contentDescription = "Leave room",
+                                contentDescription = stringResource(R.string.room_cd_leave),
                                 tint = CrimsonAlert,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1318,19 +1320,19 @@ internal fun ActiveRoomContent(
     if (showLeaveSummary) {
         AlertDialog(
             onDismissRequest = { showLeaveSummary = false },
-            title = { Text("Room session summary") },
+            title = { Text(stringResource(R.string.room_summary_title)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                Text("Goal: ${sessionGoal.ifBlank { "Study session" }}")
-                Text("Notes: ${scratchpad.ifBlank { "No scratchpad notes" }}")
-                Text("Save session time before leaving?")
+                Text(stringResource(R.string.room_summary_goal, sessionGoal.ifBlank { stringResource(R.string.room_summary_goal_default) }))
+                Text(stringResource(R.string.room_summary_notes, scratchpad.ifBlank { stringResource(R.string.room_summary_notes_default) }))
+                Text(stringResource(R.string.room_summary_prompt))
             } },
             confirmButton = { TextButton(onClick = {
                 val mins = ((System.currentTimeMillis() - sessionStartedAt).coerceAtLeast(0L) / 60_000L).toInt()
                 onSaveRoomSession(mins, room.subject, sessionGoal.ifBlank { uiState.studyIntent })
                 showLeaveSummary = false
                 onLeaveRoom()
-            }) { Text("Save & Leave") } },
-            dismissButton = { TextButton(onClick = { showLeaveSummary = false; onLeaveRoom() }) { Text("Leave without saving") } }
+            }) { Text(stringResource(R.string.room_save_and_leave)) } },
+            dismissButton = { TextButton(onClick = { showLeaveSummary = false; onLeaveRoom() }) { Text(stringResource(R.string.room_leave_without_saving)) } }
         )
     }
 }
@@ -1478,7 +1480,7 @@ private fun ParticipantCard(
             }
         } else if (videoStalled && !peer.isSelf) {
             Box(Modifier.fillMaxWidth().height(if (spotlight) 300.dp else 90.dp).background(Brush.radialGradient(listOf(EmeraldFocus.copy(alpha = 0.22f), ObsidianBg))), contentAlignment = Alignment.Center) {
-                Text("◉  Audio connected • video recovering", color = EmeraldFocus)
+                Text(stringResource(R.string.room_audio_recovering), color = EmeraldFocus)
             }
         }
 
@@ -1590,7 +1592,7 @@ private fun ParticipantCard(
             }
             if (micOn) {
                 Text(
-                    text = "LIVE",
+                    text = stringResource(R.string.room_live_badge),
                     style = MaterialTheme.typography.labelSmall,
                     color = EmeraldFocus,
                     fontWeight = FontWeight.Bold

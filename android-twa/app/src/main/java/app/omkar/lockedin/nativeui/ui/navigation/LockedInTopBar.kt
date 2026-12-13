@@ -30,9 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.audio.EqualizerPulse
 import app.omkar.lockedin.nativeui.ui.rooms.NotesTabSettingsTrigger
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
@@ -134,7 +136,7 @@ fun LockedInTopBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.LocalFireDepartment,
-                        contentDescription = "Streak",
+                        contentDescription = stringResource(R.string.cd_streak),
                         tint = AmberStreak,
                         modifier = Modifier.size(13.dp)
                     )
@@ -158,7 +160,7 @@ fun LockedInTopBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.MonetizationOn,
-                        contentDescription = "Study Store & Coins",
+                        contentDescription = stringResource(R.string.cd_study_store_coins),
                         tint = AmberStreak,
                         modifier = Modifier.size(13.dp)
                     )
@@ -187,7 +189,7 @@ fun LockedInTopBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.EmojiEvents,
-                        contentDescription = "Leaderboard",
+                        contentDescription = stringResource(R.string.cd_leaderboard),
                         tint = AmberStreak,
                         modifier = Modifier.size(17.dp)
                     )
@@ -217,7 +219,7 @@ fun LockedInTopBar(
                     } else {
                         Icon(
                             imageVector = Icons.Rounded.Headphones,
-                            contentDescription = "Soundscapes",
+                            contentDescription = stringResource(R.string.cd_soundscapes),
                             tint = IndigoBright,
                             modifier = Modifier.size(17.dp)
                         )

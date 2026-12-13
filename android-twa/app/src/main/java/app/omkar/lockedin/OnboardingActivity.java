@@ -1,6 +1,7 @@
 package app.omkar.lockedin;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -29,6 +30,11 @@ public class OnboardingActivity extends Activity {
     private Button enterAppBtn;
 
     private int currentStep = 1;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(app.omkar.lockedin.nativeui.data.AppLanguageManager.wrapContext(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -89,7 +95,7 @@ public class OnboardingActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         enterLp.topMargin = dp(16);
         enterAppBtn.setLayoutParams(enterLp);
-        enterAppBtn.setText("Enter LOCKED-IN \u2794");
+        enterAppBtn.setText(R.string.wizard_enter_app);
         enterAppBtn.setOnClickListener(v -> launchApp());
         card.addView(enterAppBtn);
 
@@ -98,7 +104,7 @@ public class OnboardingActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         skipLp.topMargin = dp(8);
         skipBtn.setLayoutParams(skipLp);
-        skipBtn.setText("Skip for now");
+        skipBtn.setText(R.string.wizard_skip);
         skipBtn.setOnClickListener(v -> launchApp());
         card.addView(skipBtn);
 
@@ -122,34 +128,31 @@ public class OnboardingActivity extends Activity {
         currentStep = hasUsage ? 2 : 1;
 
         if (currentStep == 1) {
-            stepBadgeTv.setText("STEP 1 OF 2 \u00b7 FOCUS GUARD");
-            titleTv.setText("Stay on track while you study");
-            descTv.setText("During a focus session, LOCKED-IN can gently notice when you open a distracting app and remind you to come back.\n\n"
-                    + "This needs Usage Access. You can skip it and enable it later from Focus \u2192 strict mode.");
-            statusTv.setText("Status: Usage Access not granted (optional)");
+            stepBadgeTv.setText(R.string.wizard_step1_badge);
+            titleTv.setText(R.string.wizard_step1_title);
+            descTv.setText(R.string.wizard_step1_desc);
+            statusTv.setText(R.string.wizard_step1_status);
             statusTv.setTextColor(Color.parseColor("#F59E0B"));
 
-            primaryActionBtn.setText("Grant Usage Access");
+            primaryActionBtn.setText(R.string.wizard_step1_cta);
             primaryActionBtn.setOnClickListener(v -> {
                 try { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); } catch (Exception ignored) {}
             });
             secondaryActionBtn.setVisibility(View.GONE);
         } else {
-            stepBadgeTv.setText("STEP 2 OF 2 \u00b7 STUDY APPS & FINISH");
-            titleTv.setText("Choose what stays allowed");
-            descTv.setText("\u2713 Usage Access granted!\n\n"
-                    + "Pick the apps (like YouTube or Physics Wallah) that stay allowed during focus time, "
-                    + "and optionally protect the timer from battery savers.");
+            stepBadgeTv.setText(R.string.wizard_step2_badge);
+            titleTv.setText(R.string.wizard_step2_title);
+            descTv.setText(R.string.wizard_step2_desc);
             statusTv.setText(hasBattery
-                    ? "\u2713 Background battery protection active"
-                    : "Optional: enable Background Protection on iQOO / Vivo / Xiaomi");
+                    ? R.string.wizard_battery_active
+                    : R.string.wizard_battery_optional);
             statusTv.setTextColor(Color.parseColor(hasBattery ? "#10B981" : "#94A3B8"));
 
-            primaryActionBtn.setText("Pick Your Study Apps");
+            primaryActionBtn.setText(R.string.wizard_step2_cta);
             primaryActionBtn.setOnClickListener(v -> startActivity(new Intent(this, AppPickerActivity.class)));
 
             secondaryActionBtn.setVisibility(View.VISIBLE);
-            secondaryActionBtn.setText(hasBattery ? "\u2713 Background Protection Enabled" : "Enable Background Protection");
+            secondaryActionBtn.setText(hasBattery ? R.string.wizard_battery_enabled : R.string.wizard_battery_enable);
             secondaryActionBtn.setOnClickListener(v -> openBatteryExemption());
         }
         // Never block the app: both actions are always enabled.

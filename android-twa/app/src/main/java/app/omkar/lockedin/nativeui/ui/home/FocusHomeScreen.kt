@@ -114,12 +114,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
@@ -257,7 +260,7 @@ fun FocusHomeScreen(
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Text(
-                                text = if (mode == FocusMode.Custom) "Custom (${uiState.customMinutes}m)" else mode.label,
+                                text = if (mode == FocusMode.Custom) stringResource(R.string.focus_mode_custom, uiState.customMinutes) else mode.label,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (selected) TextPrimary else TextSecondary,
                                 maxLines = 1,
@@ -275,7 +278,7 @@ fun FocusHomeScreen(
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Text(
-                                text = "CBT 180m",
+                                text = stringResource(R.string.focus_cbt_pill),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = IndigoBright,
                                 fontWeight = FontWeight.SemiBold,
@@ -398,7 +401,7 @@ fun FocusHomeScreen(
                             )
                         }
                         Text(
-                            text = "${uiState.todayFocusMinutes}m today",
+                            text = stringResource(R.string.focus_today_mins, uiState.todayFocusMinutes),
                             style = MaterialTheme.typography.labelSmall,
                             color = EmeraldFocus
                         )
@@ -419,8 +422,8 @@ fun FocusHomeScreen(
                     value = uiState.subjectTag,
                     onValueChange = onSubjectChange,
                     singleLine = true,
-                    placeholder = { Text("What are you studying?", color = TextMuted) },
-                    label = { Text("Subject / Task Tag") },
+                    placeholder = { Text(stringResource(R.string.focus_subject_placeholder), color = TextMuted) },
+                    label = { Text(stringResource(R.string.focus_subject_label)) },
                     shape = RoundedCornerShape(Dimens.radiusMd),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = SlateSurface,
@@ -487,13 +490,13 @@ fun FocusHomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = "Log question lap",
+                            contentDescription = stringResource(R.string.focus_cd_log_question),
                             tint = if (uiState.questionLapOverTwoMinutes) AmberStreak else EmeraldFocus,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "+1 Q • ${uiState.sessionQuestionsSolved} (${uiState.formattedQuestionLap})",
+                            text = stringResource(R.string.focus_question_lap_short, uiState.sessionQuestionsSolved, uiState.formattedQuestionLap),
                             style = MaterialTheme.typography.labelMedium,
                             color = if (uiState.questionLapOverTwoMinutes) AmberStreak else TextPrimary,
                             fontWeight = FontWeight.SemiBold,
@@ -513,7 +516,7 @@ fun FocusHomeScreen(
                             .padding(horizontal = Dimens.space3, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Flag, contentDescription = "Flag mistake", tint = AmberStreak, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Rounded.Flag, contentDescription = stringResource(R.string.focus_cd_flag_mistake), tint = AmberStreak, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         val mistakeCount = uiState.sessionMistakeNotes.size
                         Text(
@@ -562,12 +565,14 @@ fun FocusHomeScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = when {
-                                uiState.isRunning && uiState.strictLockActive -> "Locked (${uiState.formattedTime})"
-                                uiState.isRunning -> "Pause"
-                                uiState.isPaused -> "Resume"
-                                else -> "Start Focus"
+                                uiState.isRunning && uiState.strictLockActive -> stringResource(R.string.focus_locked_time, uiState.formattedTime)
+                                uiState.isRunning -> stringResource(R.string.focus_pause)
+                                uiState.isPaused -> stringResource(R.string.focus_resume)
+                                else -> stringResource(R.string.focus_start)
                             },
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     OutlinedButton(
@@ -586,11 +591,11 @@ fun FocusHomeScreen(
                     ) {
                         Icon(
                             imageVector = if (uiState.strictLockActive) Icons.Rounded.Lock else Icons.Rounded.Refresh,
-                            contentDescription = "Reset",
+                            contentDescription = stringResource(R.string.focus_reset),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (uiState.strictLockActive) "Locked" else "Reset")
+                        Text(if (uiState.strictLockActive) stringResource(R.string.focus_locked) else stringResource(R.string.focus_reset), maxLines = 1)
                     }
                 }
             }
@@ -626,7 +631,7 @@ fun FocusHomeScreen(
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = if (mode == FocusMode.Custom) "Custom (${uiState.customMinutes}m)" else mode.label,
+                        text = if (mode == FocusMode.Custom) stringResource(R.string.focus_mode_custom, uiState.customMinutes) else mode.label,
                         style = MaterialTheme.typography.labelMedium,
                         color = if (selected) TextPrimary else TextSecondary,
                         maxLines = 1,
@@ -644,7 +649,7 @@ fun FocusHomeScreen(
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = "CBT 180m",
+                        text = stringResource(R.string.focus_cbt_pill),
                         style = MaterialTheme.typography.labelMedium,
                         color = IndigoBright,
                         fontWeight = FontWeight.SemiBold,
@@ -675,10 +680,10 @@ fun FocusHomeScreen(
                         contentColor = TextPrimary
                     )
                 ) {
-                    Icon(Icons.Rounded.Remove, contentDescription = "Decrease 5 minutes", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.focus_cd_decrease_5m), modifier = Modifier.size(16.dp))
                 }
                 Text(
-                    text = "${uiState.customMinutes} min",
+                    text = stringResource(R.string.focus_custom_minutes_label, uiState.customMinutes),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary
                 )
@@ -690,7 +695,7 @@ fun FocusHomeScreen(
                         contentColor = TextPrimary
                     )
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Increase 5 minutes", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.focus_cd_increase_5m), modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -795,7 +800,7 @@ fun FocusHomeScreen(
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "${uiState.todayFocusMinutes}m today",
+                            text = stringResource(R.string.focus_today_mins, uiState.todayFocusMinutes),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -811,13 +816,13 @@ fun FocusHomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.EmojiEvents,
-                            contentDescription = "Open Focus Leaderboard",
+                            contentDescription = stringResource(R.string.focus_cd_leaderboard),
                             tint = AmberStreak,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Ranks",
+                            text = stringResource(R.string.focus_ranks),
                             style = MaterialTheme.typography.labelSmall,
                             color = AmberStreak,
                             fontWeight = FontWeight.SemiBold
@@ -846,7 +851,7 @@ fun FocusHomeScreen(
                     modifier = Modifier.size(15.dp)
                 )
                 Text(
-                    text = "Phone Down • 1.5x Active",
+                    text = stringResource(R.string.focus_phone_down_active),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = EmeraldFocus
@@ -862,9 +867,9 @@ fun FocusHomeScreen(
             onValueChange = onSubjectChange,
             singleLine = true,
             placeholder = {
-                Text("What are you studying? (e.g., Rotational Motion)", color = TextMuted)
+                Text(stringResource(R.string.focus_subject_placeholder_long), color = TextMuted)
             },
-            label = { Text("Subject / Task Tag") },
+            label = { Text(stringResource(R.string.focus_subject_label)) },
             shape = RoundedCornerShape(Dimens.radiusMd),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = SlateSurface,
@@ -937,14 +942,14 @@ fun FocusHomeScreen(
                             Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "${uiState.powerBreakDurationMinutes}m Power Break • ${uiState.formattedPowerBreakTime}",
+                                text = stringResource(R.string.focus_power_break_banner, uiState.powerBreakDurationMinutes, uiState.formattedPowerBreakTime),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         TextButton(onClick = onSkipPowerBreak) {
-                            Text("Skip", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.focus_skip), color = TextSecondary, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     Button(
@@ -955,8 +960,8 @@ fun FocusHomeScreen(
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        val resumeLabel = uiState.lastCompletedSubjectTag.ifBlank { "Same Subject" }
-                        Text("Resume Same Subject ($resumeLabel)", fontWeight = FontWeight.Bold)
+                        val resumeLabel = uiState.lastCompletedSubjectTag.ifBlank { stringResource(R.string.focus_same_subject) }
+                        Text(stringResource(R.string.focus_resume_same_subject, resumeLabel), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             } else {
@@ -986,10 +991,11 @@ fun FocusHomeScreen(
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = if (uiState.isLectureSession) "2x Lecture Mode ON" else "Lecture Mode",
+                            text = if (uiState.isLectureSession) stringResource(R.string.focus_lecture_mode_on) else stringResource(R.string.focus_lecture_mode),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (uiState.isLectureSession) TextPrimary else TextSecondary,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Row(
@@ -1000,10 +1006,10 @@ fun FocusHomeScreen(
                             .padding(horizontal = 5.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Coffee, contentDescription = "Start a power break", tint = EmeraldFocus, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Rounded.Coffee, contentDescription = stringResource(R.string.focus_cd_power_break), tint = EmeraldFocus, modifier = Modifier.size(15.dp))
                         listOf(5, 10, 15).forEach { minutes ->
                             TextButton(onClick = { onStartPowerBreak(minutes) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
-                                Text("${minutes}m", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.settings_duration_mins, minutes), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1030,13 +1036,14 @@ fun FocusHomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Recall checkpoint", tint = IndigoBright, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = stringResource(R.string.focus_cd_recall_checkpoint), tint = IndigoBright, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Recall Checkpoint (${uiState.lectureCheckpointsCount}): \"What can I derive without replay?\"",
+                        text = stringResource(R.string.focus_recall_checkpoint_text, uiState.lectureCheckpointsCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextPrimary,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1075,17 +1082,18 @@ fun FocusHomeScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = "Log question lap",
+                        contentDescription = stringResource(R.string.focus_cd_log_question),
                         tint = if (uiState.questionLapOverTwoMinutes) AmberStreak else EmeraldFocus,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "+1 Q (2:00 Lap) • ${uiState.sessionQuestionsSolved} (${uiState.formattedQuestionLap})",
+                        text = stringResource(R.string.focus_question_lap_long, uiState.sessionQuestionsSolved, uiState.formattedQuestionLap),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (uiState.questionLapOverTwoMinutes) AmberStreak else TextPrimary,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1104,14 +1112,14 @@ fun FocusHomeScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Flag,
-                        contentDescription = "Flag mistake",
+                        contentDescription = stringResource(R.string.focus_cd_flag_mistake),
                         tint = AmberStreak,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     val mistakeCount = uiState.sessionMistakeNotes.size
                     Text(
-                        text = if (mistakeCount > 0) "Flag ($mistakeCount)" else "Flag Mistake",
+                        text = if (mistakeCount > 0) stringResource(R.string.focus_flag_count, mistakeCount) else stringResource(R.string.focus_flag_mistake),
                         style = MaterialTheme.typography.labelMedium,
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold,
@@ -1158,12 +1166,14 @@ fun FocusHomeScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {
-                        uiState.isRunning && uiState.strictLockActive -> "Locked (${uiState.formattedTime})"
-                        uiState.isRunning -> "Pause"
-                        uiState.isPaused -> "Resume"
-                        else -> "Start Focus"
+                        uiState.isRunning && uiState.strictLockActive -> stringResource(R.string.focus_locked_time, uiState.formattedTime)
+                        uiState.isRunning -> stringResource(R.string.focus_pause)
+                        uiState.isPaused -> stringResource(R.string.focus_resume)
+                        else -> stringResource(R.string.focus_start)
                     },
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -1182,11 +1192,11 @@ fun FocusHomeScreen(
             ) {
                 Icon(
                     imageVector = if (uiState.strictLockActive) Icons.Rounded.Lock else Icons.Rounded.Refresh,
-                    contentDescription = if (uiState.strictLockActive) "Emergency Unlock" else "Reset",
+                    contentDescription = if (uiState.strictLockActive) stringResource(R.string.focus_cd_emergency_unlock) else stringResource(R.string.focus_reset),
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(if (uiState.strictLockActive) "Escape" else "Reset")
+                Text(if (uiState.strictLockActive) stringResource(R.string.focus_escape) else stringResource(R.string.focus_reset), maxLines = 1)
             }
         }
 
@@ -1230,19 +1240,19 @@ fun FocusHomeScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Strict Focus Mode",
+                        text = stringResource(R.string.focus_strict_mode_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary
                     )
                     Text(
                         text = if (uiState.accessibilityEnabled) {
                             if (uiState.strictModeEnabled) {
-                                "Blocks Shorts/Reels & apps • Exit via Pause or Emergency Exit"
+                                stringResource(R.string.focus_strict_active_desc)
                             } else {
-                                "Optional: blocks Shorts/Reels & distracting apps while focusing"
+                                stringResource(R.string.focus_strict_optional_desc)
                             }
                         } else {
-                            "Optional: tap switch to review Accessibility Guard setup"
+                            stringResource(R.string.focus_strict_setup_desc)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (uiState.accessibilityEnabled) TextSecondary else IndigoBright
@@ -1315,19 +1325,24 @@ fun FocusHomeScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "${economyState.effectivePetName} • Lv.${economyState.petLevel} (${economyState.petEvolutionTier.title})",
+                            text = stringResource(
+                                R.string.focus_companion_title,
+                                economyState.effectivePetName,
+                                economyState.petLevel,
+                                economyState.petEvolutionTier.title
+                            ),
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Mood: ${economyState.petMood.label} • ${economyState.coins} 🪙",
+                            text = stringResource(R.string.focus_companion_mood, economyState.petMood.label, economyState.coins),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                             maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1343,7 +1358,7 @@ fun FocusHomeScreen(
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Cheer", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.focus_cheer), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = onOpenStore,
@@ -1356,7 +1371,7 @@ fun FocusHomeScreen(
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Store", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.focus_store), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1391,7 +1406,7 @@ fun FocusHomeScreen(
             containerColor = SlateSurface,
             title = {
                 Text(
-                    text = "Strict Focus Commitment",
+                    text = stringResource(R.string.focus_strict_dialog_title),
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
@@ -1400,12 +1415,16 @@ fun FocusHomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     Text(
-                        text = "You are locking ${uiState.formattedTime} (${uiState.subjectTag.ifBlank { "General Focus" }}).",
+                        text = stringResource(
+                            R.string.focus_strict_dialog_locking,
+                            uiState.formattedTime,
+                            uiState.subjectTag.ifBlank { stringResource(R.string.focus_general_focus) }
+                        ),
                         color = TextPrimary,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        text = "• Pause & Reset are locked until the monotonic countdown finishes.\n• YouTube Shorts, Instagram Reels & distracting apps are blocked.\n• YouTube lectures & Physics Wallah stay accessible.",
+                        text = stringResource(R.string.focus_strict_dialog_rules),
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -1419,12 +1438,12 @@ fun FocusHomeScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus, contentColor = ObsidianBg)
                 ) {
-                    Text("Lock & Start", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.focus_lock_and_start), fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStrictCommitmentDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.settings_cancel), color = TextSecondary)
                 }
             }
         )
@@ -1436,7 +1455,7 @@ fun FocusHomeScreen(
             containerColor = SlateSurface,
             title = {
                 Text(
-                    text = "Emergency Strict Exit",
+                    text = stringResource(R.string.focus_emergency_dialog_title),
                     color = AmberStreak,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
@@ -1445,7 +1464,7 @@ fun FocusHomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     Text(
-                        text = "Strict Mode is active. Type END EARLY to confirm an emergency exit (logged to your session).",
+                        text = stringResource(R.string.focus_emergency_dialog_desc),
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -1453,7 +1472,7 @@ fun FocusHomeScreen(
                         value = emergencyExitInput,
                         onValueChange = { emergencyExitInput = it.take(24) },
                         singleLine = true,
-                        placeholder = { Text("Type END EARLY", color = TextMuted) },
+                        placeholder = { Text(stringResource(R.string.focus_emergency_placeholder), color = TextMuted) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary,
@@ -1473,7 +1492,7 @@ fun FocusHomeScreen(
                         onEmergencyExitStrictSession("Manual emergency escape")
                     }
                 ) {
-                    Text("Unlock & Exit", color = AmberStreak, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.focus_unlock_and_exit), color = AmberStreak, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1481,7 +1500,7 @@ fun FocusHomeScreen(
                     showEmergencyExitDialog = false
                     emergencyExitInput = ""
                 }) {
-                    Text("Stay Locked", color = EmeraldFocus)
+                    Text(stringResource(R.string.focus_stay_locked), color = EmeraldFocus)
                 }
             }
         )
@@ -1493,7 +1512,7 @@ fun FocusHomeScreen(
             containerColor = SlateSurface,
             title = {
                 Text(
-                    text = "Flag Mistake & Error Class",
+                    text = stringResource(R.string.focus_flag_mistake_title),
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleMedium
                 )
@@ -1528,7 +1547,7 @@ fun FocusHomeScreen(
                         singleLine = true,
                         placeholder = {
                             Text(
-                                text = "e.g., Sign error in buffer pH",
+                                text = stringResource(R.string.focus_flag_mistake_placeholder),
                                 color = TextMuted
                             )
                         },
@@ -1552,12 +1571,12 @@ fun FocusHomeScreen(
                         showMistakeDialog = false
                     }
                 ) {
-                    Text("Save & Queue SM-2", color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.focus_save_sm2), color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showMistakeDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.settings_cancel), color = TextSecondary)
                 }
             }
         )
@@ -1612,13 +1631,13 @@ private fun StudyAppsWhitelistCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Study Apps Allowed (YouTube / PW)",
+                        text = stringResource(R.string.focus_study_apps_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
                     Text(
-                        text = if (permsReady) "Guard ready • Lectures stay uninterrupted" else "Tap Setup to finish Accessibility & Usage Access",
+                        text = if (permsReady) stringResource(R.string.focus_guard_ready) else stringResource(R.string.focus_guard_tap_setup),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (permsReady) EmeraldFocus else AmberStreak
                     )
@@ -1628,7 +1647,7 @@ private fun StudyAppsWhitelistCard(
                 onClick = onOpenSetupSheet,
                 shape = RoundedCornerShape(Dimens.radiusSm)
             ) {
-                Text(if (permsReady) "Status" else "Setup", style = MaterialTheme.typography.labelSmall)
+                Text(if (permsReady) stringResource(R.string.focus_status) else stringResource(R.string.focus_setup), style = MaterialTheme.typography.labelSmall)
             }
         }
 
@@ -1639,28 +1658,28 @@ private fun StudyAppsWhitelistCard(
         ) {
             item(key = "allow_youtube") {
                 AllowlistChipToggle(
-                    label = "YouTube Lectures",
+                    label = stringResource(R.string.focus_chip_youtube_lectures),
                     selected = uiState.allowYouTubeStudy,
                     onClick = { onToggleAllowYouTube(!uiState.allowYouTubeStudy) }
                 )
             }
             item(key = "allow_pw") {
                 AllowlistChipToggle(
-                    label = "Physics Wallah (PW)",
+                    label = stringResource(R.string.focus_chip_pw),
                     selected = uiState.allowPhysicsWallah,
                     onClick = { onToggleAllowPw(!uiState.allowPhysicsWallah) }
                 )
             }
             item(key = "block_shorts") {
                 AllowlistChipToggle(
-                    label = "Block Shorts",
+                    label = stringResource(R.string.focus_chip_block_shorts),
                     selected = uiState.blockShortsInFocus,
                     onClick = { onToggleBlockShorts(!uiState.blockShortsInFocus) }
                 )
             }
             item(key = "floating_hud") {
                 AllowlistChipToggle(
-                    label = "Floating HUD Bubble",
+                    label = stringResource(R.string.focus_chip_floating_hud),
                     selected = uiState.floatingHudEnabled && uiState.hasOverlayPermission,
                     onClick = {
                         if (!uiState.hasOverlayPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -1687,8 +1706,14 @@ private fun StudyAppsWhitelistCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val activeStr = stringResource(R.string.focus_state_active)
+            val offStr = stringResource(R.string.focus_state_off)
             Text(
-                text = "A11y: ${if (uiState.accessibilityEnabled) "Active" else "Off"} • Usage: ${if (uiState.hasUsagePermission) "Active" else "Off"}",
+                text = stringResource(
+                    R.string.focus_perm_summary,
+                    if (uiState.accessibilityEnabled) activeStr else offStr,
+                    if (uiState.hasUsagePermission) activeStr else offStr
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextMuted
             )
@@ -1698,7 +1723,7 @@ private fun StudyAppsWhitelistCard(
             ) {
                 Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("More Study Apps", style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.focus_more_study_apps), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1761,23 +1786,23 @@ private fun StudyAppsPermissionsSetupSheet(
             verticalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
             Text(
-                text = "Study-App Guard & Permissions",
+                text = stringResource(R.string.focus_guard_sheet_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Enable these Android permissions so LOCKED-IN blocks distracting apps & Shorts without interrupting YouTube lectures or Physics Wallah.",
+                text = stringResource(R.string.focus_guard_sheet_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
 
             PermissionStepRow(
                 stepNumber = "1",
-                title = "Accessibility Guard",
-                subtitle = if (hasAccessibility) "Active — Shorts shield & app guard ready" else "Settings → Downloaded/Installed Apps → LOCKED-IN → Turn On",
+                title = stringResource(R.string.settings_perm_accessibility),
+                subtitle = if (hasAccessibility) stringResource(R.string.focus_perm_a11y_active) else stringResource(R.string.focus_perm_a11y_setup),
                 granted = hasAccessibility,
                 icon = Icons.Rounded.AccessibilityNew,
-                buttonLabel = if (hasAccessibility) "Granted" else "Open Accessibility",
+                buttonLabel = if (hasAccessibility) stringResource(R.string.focus_perm_granted) else stringResource(R.string.focus_perm_open_a11y),
                 onAction = {
                     runCatching {
                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1787,11 +1812,11 @@ private fun StudyAppsPermissionsSetupSheet(
 
             PermissionStepRow(
                 stepNumber = "2",
-                title = "Usage Access",
-                subtitle = if (hasUsageAccess) "Active — accurately detects YouTube & PW sessions" else "Allow Usage Access for LOCKED-IN to detect study vs distracting apps",
+                title = stringResource(R.string.settings_perm_usage_access),
+                subtitle = if (hasUsageAccess) stringResource(R.string.focus_perm_usage_active) else stringResource(R.string.focus_perm_usage_setup),
                 granted = hasUsageAccess,
                 icon = Icons.Rounded.QueryStats,
-                buttonLabel = if (hasUsageAccess) "Granted" else "Open Usage Access",
+                buttonLabel = if (hasUsageAccess) stringResource(R.string.focus_perm_granted) else stringResource(R.string.focus_perm_open_usage),
                 onAction = {
                     runCatching {
                         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1801,11 +1826,11 @@ private fun StudyAppsPermissionsSetupSheet(
 
             PermissionStepRow(
                 stepNumber = "3",
-                title = "Display Over Other Apps",
-                subtitle = if (hasOverlay) "Active — gentle return reminders enabled" else "Allows LOCKED-IN to show a gentle focus reminder card",
+                title = stringResource(R.string.focus_perm_overlay_title),
+                subtitle = if (hasOverlay) stringResource(R.string.focus_perm_overlay_active) else stringResource(R.string.focus_perm_overlay_setup),
                 granted = hasOverlay,
                 icon = Icons.Rounded.Layers,
-                buttonLabel = if (hasOverlay) "Granted" else "Open Overlay",
+                buttonLabel = if (hasOverlay) stringResource(R.string.focus_perm_granted) else stringResource(R.string.focus_perm_open_overlay),
                 onAction = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         runCatching {
@@ -1829,7 +1854,7 @@ private fun StudyAppsPermissionsSetupSheet(
                 shape = RoundedCornerShape(Dimens.radiusSm),
                 colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
             ) {
-                Text("Done")
+                Text(stringResource(R.string.focus_done))
             }
         }
     }
@@ -1875,7 +1900,7 @@ private fun PermissionStepRow(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Step $stepNumber · $title",
+                text = stringResource(R.string.focus_step_title, stepNumber, title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimary

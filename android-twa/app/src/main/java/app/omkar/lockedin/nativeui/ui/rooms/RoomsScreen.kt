@@ -73,6 +73,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import androidx.compose.ui.input.pointer.RequestDisallowInterceptTouchEvent
 import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.input.pointer.pointerInteropFilter
@@ -1679,7 +1681,7 @@ private fun JoinStepsCard(
                 }
             }
             LockedInButton(onClick = onCancel, variant = ButtonVariant.Secondary) {
-                Text("Cancel", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.settings_cancel), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -1708,7 +1710,7 @@ private fun JoiningRoomContent(
         )
         Spacer(modifier = Modifier.height(Dimens.space2))
         Text(
-            text = "Room ${room.code} • ${room.subject}",
+            text = stringResource(R.string.rooms_cancel_joining_title, room.code, room.subject),
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -1826,13 +1828,13 @@ private fun RoomsLobbyContent(
                         .padding(end = Dimens.space2)
                 ) {
                     Text(
-                        text = "Study Rooms",
+                        text = stringResource(R.string.rooms_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Live co-study & synchronized timers",
+                        text = stringResource(R.string.rooms_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -1844,7 +1846,7 @@ private fun RoomsLobbyContent(
                     IconButton(onClick = onRefreshDirectory) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Refresh rooms",
+                            contentDescription = stringResource(R.string.rooms_cd_refresh),
                             tint = TextSecondary
                         )
                     }
@@ -1867,7 +1869,7 @@ private fun RoomsLobbyContent(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Joining…",
+                                text = stringResource(R.string.rooms_joining),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -1877,7 +1879,7 @@ private fun RoomsLobbyContent(
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Create",
+                                text = stringResource(R.string.rooms_create),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -1932,13 +1934,13 @@ private fun RoomsLobbyContent(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Subject Notebooks & Rough-Work Pad",
+                            text = stringResource(R.string.rooms_notebook_card_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Offline .json.gz slide decks • + Photo • ML Kit Ink",
+                            text = stringResource(R.string.rooms_notebook_card_sub),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -1954,7 +1956,7 @@ private fun RoomsLobbyContent(
                     horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
                 ) {
                     Text(
-                        text = "Open",
+                        text = stringResource(R.string.rooms_open),
                         style = MaterialTheme.typography.labelMedium,
                         color = EmeraldFocus,
                         fontWeight = FontWeight.Bold
@@ -2030,7 +2032,7 @@ private fun RoomsLobbyContent(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Retry Sync",
+                            text = stringResource(R.string.rooms_retry_sync),
                             style = MaterialTheme.typography.labelSmall,
                             color = AmberStreak,
                             maxLines = 1,
@@ -2063,13 +2065,13 @@ private fun RoomsLobbyContent(
                     verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Text(
-                        text = "Cloud Sync Blocked (HTTP 403: PERMISSION_DENIED)",
+                        text = stringResource(R.string.rooms_cloud_blocked_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = CrimsonAlert,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Offline/local room mode is active so your timer and chat still work. To enable live cloud sync, deploy firestore.rules or enable Anonymous Sign-In in Firebase Console.",
+                        text = stringResource(R.string.rooms_cloud_blocked_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -2086,14 +2088,14 @@ private fun RoomsLobbyContent(
                                         FirebaseRoomsRepository.PUBLIC_ROOMS_FIRESTORE_RULES
                                     )
                                 )
-                                Toast.makeText(context, "Firestore rules copied to clipboard", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.rooms_rules_copied), Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Copy Rules", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.rooms_copy_rules), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                         Button(
                             onClick = { showRulesSetupDialog = true },
@@ -2103,7 +2105,7 @@ private fun RoomsLobbyContent(
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Setup Guide", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.rooms_setup_guide), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -2140,7 +2142,7 @@ private fun RoomsLobbyContent(
                     verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Text(
-                        text = "Couldn't join room",
+                        text = stringResource(R.string.rooms_join_error_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = CrimsonAlert,
                         fontWeight = FontWeight.Bold
@@ -2160,14 +2162,14 @@ private fun RoomsLobbyContent(
                             shape = RoundedCornerShape(Dimens.radiusSm),
                             colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
                         ) {
-                            Text("Retry", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.rooms_retry), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                             onClick = onDismissJoinFailure,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                             shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
-                            Text("Dismiss", maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.rooms_dismiss), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -2187,7 +2189,7 @@ private fun RoomsLobbyContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Join by Room Code",
+                    text = stringResource(R.string.rooms_join_by_code),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.SemiBold
@@ -2200,7 +2202,7 @@ private fun RoomsLobbyContent(
                     OutlinedTextField(
                         value = uiState.joinCodeInput,
                         onValueChange = onJoinCodeChange,
-                        placeholder = { Text("e.g. X7K9M2") },
+                        placeholder = { Text(stringResource(R.string.rooms_code_placeholder)) },
                         singleLine = true,
                         colors = roomFieldColors(),
                         modifier = Modifier.weight(1f)
@@ -2223,7 +2225,7 @@ private fun RoomsLobbyContent(
                                 color = TextPrimary
                             )
                         } else {
-                            Text("Join", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.rooms_join), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -2238,7 +2240,7 @@ private fun RoomsLobbyContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Public Study Rooms",
+                    text = stringResource(R.string.rooms_public_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.SemiBold
@@ -2251,7 +2253,7 @@ private fun RoomsLobbyContent(
                     )
                 } else {
                     Text(
-                        text = "${uiState.rooms.size} active",
+                        text = stringResource(R.string.rooms_active_count, uiState.rooms.size),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
                     )
@@ -2283,12 +2285,12 @@ private fun RoomsLobbyContent(
                         modifier = Modifier.size(32.dp)
                     )
                     Text(
-                        text = "No public rooms right now — create one",
+                        text = stringResource(R.string.rooms_empty_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Start a 6-character room and invite peers with the code.",
+                        text = stringResource(R.string.rooms_empty_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -2299,7 +2301,7 @@ private fun RoomsLobbyContent(
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
                     ) {
-                        Text("Create a room", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.rooms_create_cta), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -2336,7 +2338,7 @@ private fun RoomsLobbyContent(
             shape = RoundedCornerShape(Dimens.radiusLg),
             title = {
                 Text(
-                    text = "Camera & microphone",
+                    text = stringResource(R.string.rooms_perm_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
@@ -2345,13 +2347,13 @@ private fun RoomsLobbyContent(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     Text(
-                        text = "Rooms can share your camera and microphone — only if you turn them on inside the room, so friends can see and hear you while studying. Joining works without either permission: timer, chat and whiteboard always work.",
+                        text = stringResource(R.string.rooms_perm_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
                     if (permanentlyDenied) {
                         Text(
-                            text = "A permission was permanently denied. Enable it in system settings, or just join without it.",
+                            text = stringResource(R.string.rooms_perm_denied),
                             style = MaterialTheme.typography.bodySmall,
                             color = AmberStreak
                         )
@@ -2360,7 +2362,7 @@ private fun RoomsLobbyContent(
                             pendingJoinAction = null
                             openAppDetailsSettings(context)
                         }) {
-                            Text("Open app settings", color = IndigoBright)
+                            Text(stringResource(R.string.rooms_open_app_settings), color = IndigoBright)
                         }
                     }
                 }
@@ -2371,7 +2373,7 @@ private fun RoomsLobbyContent(
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
                 ) {
-                    Text(if (permanentlyDenied) "Try again" else "Allow & join")
+                    Text(if (permanentlyDenied) stringResource(R.string.rooms_try_again) else stringResource(R.string.rooms_allow_and_join))
                 }
             },
             dismissButton = {
@@ -2382,13 +2384,13 @@ private fun RoomsLobbyContent(
                         pendingJoinAction = null
                         action?.invoke()
                     }) {
-                        Text("Join without", color = TextSecondary)
+                        Text(stringResource(R.string.rooms_join_without), color = TextSecondary)
                     }
                     TextButton(onClick = {
                         showJoinPermissionsDialog = false
                         pendingJoinAction = null
                     }) {
-                        Text("Not now", color = TextSecondary)
+                        Text(stringResource(R.string.action_not_now), color = TextSecondary)
                     }
                 }
             }
@@ -2414,12 +2416,12 @@ private fun RoomsLobbyContent(
             containerColor = SlateSurface,
             titleContentColor = TextPrimary,
             textContentColor = TextSecondary,
-            title = { Text("Firebase Rooms Setup Guide", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.rooms_setup_guide_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                    Text("1. Open Firebase Console -> Authentication -> Sign-in method and enable Anonymous Sign-In.")
-                    Text("2. Or open Firestore Database -> Rules, tap 'Copy Rules' on the banner, paste the rules, and click Publish.")
-                    Text("3. Tap Refresh in Study Rooms. Meanwhile, local/offline room creation, timer, and chat continue working.")
+                    Text(stringResource(R.string.rooms_setup_step1))
+                    Text(stringResource(R.string.rooms_setup_step2))
+                    Text(stringResource(R.string.rooms_setup_step3))
                 }
             },
             confirmButton = {
@@ -2432,17 +2434,17 @@ private fun RoomsLobbyContent(
                                 FirebaseRoomsRepository.PUBLIC_ROOMS_FIRESTORE_RULES
                             )
                         )
-                        Toast.makeText(context, "Firestore rules copied!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.rooms_rules_copied), Toast.LENGTH_SHORT).show()
                         showRulesSetupDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
                 ) {
-                    Text("Copy Rules")
+                    Text(stringResource(R.string.rooms_copy_rules))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRulesSetupDialog = false }) {
-                    Text("Close", color = TextSecondary)
+                    Text(stringResource(R.string.rooms_close), color = TextSecondary)
                 }
             }
         )
@@ -2502,7 +2504,7 @@ private fun PublicRoomRow(
                     )
                 }
                 Text(
-                    text = "${room.activeCount}/${room.maxParticipants} Studying",
+                    text = stringResource(R.string.rooms_studying_count, room.activeCount, room.maxParticipants),
                     style = MaterialTheme.typography.labelSmall,
                     color = EmeraldFocus,
                     maxLines = 1,
@@ -2535,7 +2537,7 @@ private fun PublicRoomRow(
                     color = TextPrimary
                 )
             } else {
-                Text("Join", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.rooms_join), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -2576,20 +2578,20 @@ private fun CreateRoomDialog(
         containerColor = SlateSurface,
         titleContentColor = TextPrimary,
         textContentColor = TextPrimary,
-        title = { Text("Create Study Room", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.rooms_create_dialog_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
                 OutlinedTextField(
                     value = roomName,
                     onValueChange = { roomName = it.take(50) },
-                    label = { Text("Room Name") },
-                    placeholder = { Text("Late Night Focus Grind") },
+                    label = { Text(stringResource(R.string.rooms_room_name_label)) },
+                    placeholder = { Text(stringResource(R.string.rooms_room_name_placeholder)) },
                     singleLine = true,
                     colors = roomFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = "Academic Stream",
+                    text = stringResource(R.string.profile_academic_stream),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary
                 )
@@ -2628,7 +2630,7 @@ private fun CreateRoomDialog(
                 OutlinedTextField(
                     value = subject,
                     onValueChange = {},
-                    label = { Text("Subject Tag") },
+                    label = { Text(stringResource(R.string.rooms_subject_tag_label)) },
                     singleLine = true,
                     readOnly = true,
                     colors = roomFieldColors(),
@@ -2671,12 +2673,12 @@ private fun CreateRoomDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                        text = if (isPrivate) "Private Room" else "Public Room",
+                            text = if (isPrivate) stringResource(R.string.rooms_private_room) else stringResource(R.string.rooms_public_room),
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary
                         )
                         Text(
-                        text = if (isPrivate) "Hidden from Rooms; join with its exact 6-character code" else "Listed in Rooms for 1-tap joining",
+                            text = if (isPrivate) stringResource(R.string.rooms_private_room_desc) else stringResource(R.string.rooms_public_room_desc),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -2700,11 +2702,11 @@ private fun CreateRoomDialog(
                     contentColor = TextPrimary
                 )
             ) {
-                Text("Create & Enter")
+                Text(stringResource(R.string.rooms_create_and_enter), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
 }

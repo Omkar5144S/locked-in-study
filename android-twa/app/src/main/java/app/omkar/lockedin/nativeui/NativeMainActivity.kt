@@ -80,6 +80,7 @@ import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
+import app.omkar.lockedin.nativeui.data.AppLanguageManager
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
@@ -141,6 +142,10 @@ class NativeMainActivity : ComponentActivity() {
         roomsViewModel.refreshMediaPermissions()
         pendingMediaAction?.invoke()
         pendingMediaAction = null
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageManager.wrapContext(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

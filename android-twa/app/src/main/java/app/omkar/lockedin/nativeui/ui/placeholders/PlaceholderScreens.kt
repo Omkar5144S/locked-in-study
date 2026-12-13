@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.placeholders
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -73,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -81,8 +84,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.FocusMonitorService
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ai.AiProvider
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
+import app.omkar.lockedin.nativeui.data.AppLanguageManager
 import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
@@ -180,15 +185,49 @@ fun NativeSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "Settings",
+                text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
 
+            // 0. App Language Switcher
+            var selectedLanguage by remember { mutableStateOf(AppLanguageManager.getLanguage(context)) }
+            SettingsSectionCard(
+                title = stringResource(R.string.settings_language_title),
+                subtitle = stringResource(R.string.settings_language_subtitle),
+                icon = Icons.Rounded.Settings
+            ) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val languageOptions = listOf(
+                        AppLanguageManager.LANG_SYSTEM to stringResource(R.string.lang_system),
+                        AppLanguageManager.LANG_ENGLISH to stringResource(R.string.lang_english),
+                        AppLanguageManager.LANG_HINDI to stringResource(R.string.lang_hindi)
+                    )
+                    languageOptions.forEach { (code, label) ->
+                        FilterPill(
+                            label = label,
+                            selected = selectedLanguage == code,
+                            onClick = {
+                                if (selectedLanguage != code) {
+                                    selectedLanguage = code
+                                    AppLanguageManager.setLanguage(context, code)
+                                    (context as? Activity)?.recreate()
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
             // 1. Academic Stream & Daily Goal (Identity & Drive Backup live in Profile Sheet)
             SettingsSectionCard(
-                title = "Academic Stream & Daily Goal",
-                subtitle = "Subjects & daily focus target (edit identity & backup in Profile)",
+                title = stringResource(R.string.settings_stream_title),
+                subtitle = stringResource(R.string.settings_stream_subtitle),
                 icon = Icons.Rounded.Person
             ) {
                 @OptIn(ExperimentalLayoutApi::class)
@@ -216,7 +255,7 @@ fun NativeSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Daily Focus Goal: ${dailyGoalHours}h",
+                        text = stringResource(R.string.settings_daily_goal, dailyGoalHours),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
@@ -249,13 +288,13 @@ fun NativeSettingsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text("Edit Profile, Exam Target & Drive Backup")
+                    Text(stringResource(R.string.settings_edit_profile_cta), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
             // 2. Appearance & Companion
             SettingsSectionCard(
-                title = "Appearance & Companion",
+                title = stringResource(R.string.settings_appearance_title),
                 subtitle = "${economyState.activeTheme.displayName} • ${economyState.effectivePetName}",
                 icon = Icons.Rounded.Palette
             ) {
@@ -275,7 +314,13 @@ fun NativeSettingsSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(economyState.effectivePetName, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Lv.${economyState.petLevel} • ${economyState.petEvolutionTier.title} (${economyState.petEvolutionTier.badgeLabel}) • ${economyState.petMood.label}",
+                            stringResource(
+                                R.string.settings_companion_level,
+                                economyState.petLevel,
+                                economyState.petEvolutionTier.title,
+                                economyState.petEvolutionTier.badgeLabel,
+                                economyState.petMood.label
+                            ),
                             color = TextSecondary,
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -289,7 +334,7 @@ fun NativeSettingsSheet(
                     OutlinedTextField(
                         value = petNameInput,
                         onValueChange = { if (it.length <= 24) petNameInput = it },
-                        label = { Text("Companion Name") },
+                        label = { Text(stringResource(R.string.settings_companion_name_label)) },
                         placeholder = { Text(economyState.activePet.displayName) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -301,10 +346,10 @@ fun NativeSettingsSheet(
                         },
                         shape = RoundedCornerShape(Dimens.radiusSm)
                     ) {
-                        Text("Save", maxLines = 1)
+                        Text(stringResource(R.string.settings_save), maxLines = 1)
                     }
                 }
-                Text("Unlocked Themes", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(stringResource(R.string.settings_unlocked_themes), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -320,7 +365,7 @@ fun NativeSettingsSheet(
                     }
                 }
 
-                Text("Unlocked Companions", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(stringResource(R.string.settings_unlocked_companions), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -343,24 +388,24 @@ fun NativeSettingsSheet(
                 ) {
                     Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open Study Store (${economyState.coins} 🪙)")
+                    Text(stringResource(R.string.settings_open_store, economyState.coins), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
             // 3. Focus & Blocker Preferences
             SettingsSectionCard(
-                title = "Focus & Blocker Preferences",
-                subtitle = "Timer defaults, strict mode & system permissions",
+                title = stringResource(R.string.settings_focus_title),
+                subtitle = stringResource(R.string.settings_focus_subtitle),
                 icon = Icons.Rounded.Shield
             ) {
-                Text("Default Focus Duration", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(stringResource(R.string.settings_default_focus_duration), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     POMODORO_PRESETS.forEach { mins ->
                         FilterPill(
-                            label = "${mins}m",
+                            label = stringResource(R.string.settings_duration_mins, mins),
                             selected = defaultPomodoroMins == mins,
                             onClick = {
                                 defaultPomodoroMins = mins
@@ -370,14 +415,14 @@ fun NativeSettingsSheet(
                     }
                 }
 
-                Text("Break Duration", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(stringResource(R.string.settings_break_duration), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     BREAK_PRESETS.forEach { mins ->
                         FilterPill(
-                            label = "${mins}m",
+                            label = stringResource(R.string.settings_duration_mins, mins),
                             selected = defaultBreakMins == mins,
                             onClick = {
                                 defaultBreakMins = mins
@@ -393,8 +438,8 @@ fun NativeSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Strict Mode Hard-Lock", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Text("Blocks Shorts/Reels & non-study apps", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text(stringResource(R.string.settings_strict_mode_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.settings_strict_mode_desc), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                     }
                     Switch(
                         checked = strictModeEnabled,
@@ -412,9 +457,9 @@ fun NativeSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Floating HUD Bubble", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.settings_floating_hud_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         Text(
-                            if (hasOverlayPermission) "Radial timer orb while watching lectures" else "Tap to grant Display Over Other Apps",
+                            if (hasOverlayPermission) stringResource(R.string.settings_floating_hud_granted) else stringResource(R.string.settings_floating_hud_grant),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -443,14 +488,14 @@ fun NativeSettingsSheet(
                 }
 
                 PermissionStatusRow(
-                    label = "Usage Access",
+                    label = stringResource(R.string.settings_perm_usage_access),
                     granted = hasUsagePerm,
                     onClick = {
                         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 )
                 PermissionStatusRow(
-                    label = "Accessibility Guard",
+                    label = stringResource(R.string.settings_perm_accessibility),
                     granted = hasA11yPerm,
                     onClick = {
                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -463,14 +508,14 @@ fun NativeSettingsSheet(
                 ) {
                     Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Focus Guard Permissions Guide")
+                    Text(stringResource(R.string.settings_focus_guard_guide), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
             // 4. AI Key / BYOK Encrypted Vault Card (2x2 Grid + Custom Endpoint + Strict Per-Provider Presets)
             SettingsSectionCard(
-                title = "AI Key / BYOK",
-                subtitle = if (initialConfig.isEncrypted) "AES-256 Encrypted Vault (On-Device)" else "Local Private Vault",
+                title = stringResource(R.string.settings_byok_title),
+                subtitle = if (initialConfig.isEncrypted) stringResource(R.string.settings_byok_encrypted) else stringResource(R.string.settings_byok_local),
                 icon = Icons.Rounded.Key
             ) {
                 val mainProviders = listOf(
@@ -527,7 +572,7 @@ fun NativeSettingsSheet(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Base URL (e.g. https://api.groq.com/openai/v1)") },
+                        label = { Text(stringResource(R.string.settings_byok_base_url)) },
                         colors = settingsFieldColors(palette.primaryBright, palette.border),
                         shape = RoundedCornerShape(Dimens.radiusSm)
                     )
@@ -542,13 +587,13 @@ fun NativeSettingsSheet(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("${selectedProvider.shortName} API Key") },
+                    label = { Text(stringResource(R.string.settings_byok_api_key, selectedProvider.shortName)) },
                     visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showApiKey = !showApiKey }) {
                             Icon(
                                 imageVector = if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = if (showApiKey) "Hide API Key" else "Show API Key",
+                                contentDescription = if (showApiKey) stringResource(R.string.settings_byok_hide_key) else stringResource(R.string.settings_byok_show_key),
                                 tint = TextSecondary
                             )
                         }
@@ -590,7 +635,7 @@ fun NativeSettingsSheet(
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = if (showAdvancedModels) "▾ Hide Advanced / Custom Model IDs" else "▸ Advanced / Custom Model IDs",
+                        text = if (showAdvancedModels) stringResource(R.string.settings_byok_hide_advanced) else stringResource(R.string.settings_byok_show_advanced),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.primaryBright
                     )
@@ -618,7 +663,7 @@ fun NativeSettingsSheet(
                         onValueChange = { modelInput = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Custom Model ID") },
+                        label = { Text(stringResource(R.string.settings_byok_custom_model)) },
                         colors = settingsFieldColors(palette.primaryBright, palette.border),
                         shape = RoundedCornerShape(Dimens.radiusSm)
                     )
@@ -648,21 +693,21 @@ fun NativeSettingsSheet(
                         onClick = {
                             ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput, baseUrlInput)
                             keyTestOk = true
-                            keyTestStatus = "Saved to encrypted vault"
+                            keyTestStatus = context.getString(R.string.settings_byok_saved)
                             onByokSaved()
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
-                        Text("Save Key", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.settings_byok_save_key), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
 
                     OutlinedButton(
                         onClick = {
                             if (isTestingKey) return@OutlinedButton
                             isTestingKey = true
-                            keyTestStatus = "Testing connection…"
+                            keyTestStatus = context.getString(R.string.settings_byok_testing)
                             keyTestOk = null
                             ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput, baseUrlInput)
                             onByokSaved()
@@ -671,7 +716,7 @@ fun NativeSettingsSheet(
                                 isTestingKey = false
                                 if (res.ok) {
                                     keyTestOk = true
-                                    keyTestStatus = "● Connected"
+                                    keyTestStatus = context.getString(R.string.settings_byok_connected)
                                 } else {
                                     keyTestOk = false
                                     keyTestStatus = res.errorMessage
@@ -689,15 +734,15 @@ fun NativeSettingsSheet(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                         }
-                        Text("Test Key", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.settings_byok_test_key), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
 
             // 5. Backup & Data
             SettingsSectionCard(
-                title = "Backup & Data",
-                subtitle = "Export or restore coins, pets, themes & profile as JSON",
+                title = stringResource(R.string.settings_backup_title),
+                subtitle = stringResource(R.string.settings_backup_subtitle),
                 icon = Icons.Rounded.Backup
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -706,7 +751,7 @@ fun NativeSettingsSheet(
                             val json = EconomyAndPetStore.exportBackupJson(context)
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Backup JSON", json))
-                            Toast.makeText(context, "Backup JSON copied to clipboard", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.settings_backup_copied), Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(Dimens.radiusSm),
@@ -714,7 +759,7 @@ fun NativeSettingsSheet(
                     ) {
                         Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export JSON", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.settings_export_json), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = { showImportDialog = true },
@@ -723,7 +768,7 @@ fun NativeSettingsSheet(
                     ) {
                         Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Import JSON", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.settings_import_json), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -732,8 +777,8 @@ fun NativeSettingsSheet(
 
             // 6. App Updates
             SettingsSectionCard(
-                title = "App Updates (v$appVersion)",
-                subtitle = "Direct in-app GitHub release updater",
+                title = stringResource(R.string.settings_updates_title, appVersion),
+                subtitle = stringResource(R.string.settings_updates_subtitle),
                 icon = Icons.Rounded.SystemUpdate
             ) {
                 if (updateStatus.isNotBlank()) {
@@ -763,7 +808,7 @@ fun NativeSettingsSheet(
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
-                        Text("Check Updates")
+                        Text(stringResource(R.string.settings_check_updates), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (!availableApkUrl.isNullOrBlank()) {
                         Button(
@@ -772,7 +817,7 @@ fun NativeSettingsSheet(
                             shape = RoundedCornerShape(Dimens.radiusSm),
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus)
                         ) {
-                            Text("Install ${availableVersionLabel ?: "APK"}", color = ObsidianBg)
+                            Text(stringResource(R.string.settings_install_apk, availableVersionLabel ?: "APK"), color = ObsidianBg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -782,7 +827,7 @@ fun NativeSettingsSheet(
                     context.getSharedPreferences("lockedin_latency_debug", Context.MODE_PRIVATE)
                 }
                 Text(
-                    text = "v$appVersion • long-press: ink latency debug",
+                    text = stringResource(R.string.settings_version_debug, appVersion),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted,
                     modifier = Modifier.combinedClickable(
@@ -792,7 +837,7 @@ fun NativeSettingsSheet(
                             latencyPrefs.edit().putBoolean("enabled", next).apply()
                             Toast.makeText(
                                 context,
-                                if (next) "Ink latency overlay ON" else "Ink latency overlay OFF",
+                                if (next) context.getString(R.string.settings_latency_on) else context.getString(R.string.settings_latency_off),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -810,12 +855,12 @@ fun NativeSettingsSheet(
             containerColor = palette.surface,
             titleContentColor = TextPrimary,
             textContentColor = TextSecondary,
-            title = { Text("Import Backup JSON", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.settings_import_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = importJsonInput,
                     onValueChange = { importJsonInput = it },
-                    label = { Text("Paste exported JSON here") },
+                    label = { Text(stringResource(R.string.settings_import_dialog_label)) },
                     maxLines = 6,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -833,12 +878,12 @@ fun NativeSettingsSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
-                    Text("Restore")
+                    Text(stringResource(R.string.settings_restore))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showImportDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.settings_cancel), color = TextSecondary)
                 }
             }
         )
@@ -972,7 +1017,7 @@ private fun PermissionStatusRow(
     ) {
         Text(text = label, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
         Text(
-            text = if (granted) "● Granted" else "● Needs Setup",
+            text = if (granted) stringResource(R.string.settings_perm_granted) else stringResource(R.string.settings_perm_needs_setup),
             style = MaterialTheme.typography.labelSmall,
             color = if (granted) EmeraldFocus else AmberStreak,
             fontWeight = FontWeight.SemiBold
