@@ -251,9 +251,9 @@ service cloud.firestore {
 
     // Check if current user is an admin via Firebase Auth Custom Claims
     function isAdmin() {
-      return isAuthenticated() &&
-        request.auth.token.keys().hasAll(['admin']) &&
-        request.auth.token.admin == true;
+      return isAuthenticated()
+        && request.auth.token.email == 'omkarpatel082010@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
     // Validate that document has all required fields
@@ -1003,6 +1003,16 @@ service cloud.firestore {
 
       // Submitted PYQs are immutable and cannot be updated or deleted by clients
       allow update, delete: if false;
+    }
+
+    match /pyq_custom/{questionId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /youtube_channels/{channelId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // 7. Exam Demand collection: Tracks custom exam interest counts

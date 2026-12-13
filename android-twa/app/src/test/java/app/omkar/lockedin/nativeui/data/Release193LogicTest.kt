@@ -31,12 +31,13 @@ class Release193LogicTest {
     }
 
     @Test
-    fun adminGateAllowsOnlyConfiguredAdminUid() {
+    fun adminGateAllowsOnlyConfiguredAdminEmail() {
         assertFalse(AdminGate.isAdmin(null, ""))
         assertFalse(AdminGate.isAdmin("", ""))
-        assertFalse(AdminGate.isAdmin("guest-123", ""))
-        assertFalse(AdminGate.isAdmin("guest-123", "admin-uid-1"))
-        assertTrue(AdminGate.isAdmin("admin-uid-1", "admin-uid-1"))
+        assertFalse(AdminGate.isAdmin("guest@example.com", ""))
+        assertFalse(AdminGate.isAdmin("guest@example.com", "omkarpatel082010@gmail.com"))
+        assertTrue(AdminGate.isAdmin("omkarpatel082010@gmail.com", "omkarpatel082010@gmail.com"))
+        assertTrue(AdminGate.isAdmin("OmkarPatel082010@gmail.com", "omkarpatel082010@gmail.com"))
     }
 
     @Test

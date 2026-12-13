@@ -5,6 +5,8 @@ package app.omkar.lockedin.nativeui.data
  * Security is enforced server-side in firestore.rules via isAdmin().
  */
 object AdminGate {
-    fun isAdmin(currentUid: String?, adminUid: String): Boolean =
-        adminUid.isNotBlank() && !currentUid.isNullOrBlank() && currentUid == adminUid
+    fun isAdmin(currentEmail: String?, adminEmail: String): Boolean =
+        adminEmail.isNotBlank() &&
+            !currentEmail.isNullOrBlank() &&
+            currentEmail.trim().equals(adminEmail.trim(), ignoreCase = true)
 }

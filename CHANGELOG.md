@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.5 — Admin mode (2026-12-14)
+
+- **Admin Identity (`firestore.rules`, `AdminGate.kt`, `android-twa/gradle.properties`, `android-twa/app/build.gradle`, `PlaceholderScreens.kt`)**: switched `isAdmin()` in Firestore rules to verify `request.auth.token.email == 'omkarpatel082010@gmail.com'` and `email_verified == true`; added `pyq_custom` and `youtube_channels` collections (public read, admin write); updated client gate to compare `AccountMigrationManager.getSignedInEmail(context)` against `BuildConfig.ADMIN_EMAIL` loaded from Gradle property `ADMIN_EMAIL`.
+- **PYQ Editor (`AdminDialogs.kt`, `PyqBankStore.kt`)**: sorted custom PYQs newest first with 60-char question previews, tap-to-edit and long-press/button delete with confirmation; upgraded Add/Edit form with Subject/Exam/Difficulty dropdowns, Chapter suggestions from bundled bank, multiline Question/Solution, single-line Trap, 10-char question minimum validation, and `createdAt` timestamp.
+- **Diagnostics (`AdminDialogs.kt`)**: added `Re-sync custom PYQs` button alongside `Refresh YouTube catalog`, `Copy all diagnostics`, `Copy SHA-1`, and `Share crash log`.
+- **YouTube Channel Management (`AdminYouTubeChannelsStore.kt`, `AdminDialogs.kt`, `scripts/build-youtube-catalog.mjs`)**: added Settings → Admin → YouTube Channels to list bundled + Firestore channels, add channels by URL or `UC…` ID with subject/language, remove Firestore channels, explain desktop catalog rebuild (`scripts/build-youtube-catalog.mjs`), and updated the catalog build script to merge bundled and Firestore channels.
+- **Study App Allowlist (`AdminDialogs.kt`)**: added Settings → Admin → Study Apps to list allowlisted apps, launch `AppPickerActivity`, remove non-protected apps, and toggle `Allow YouTube during focus` via `FocusConfigStore`.
+- **Tests (`Release193LogicTest.kt`, `Release195AdminLogicTest.kt`)**: updated admin email gate tests and added unit tests for PYQ 10-char/exam/difficulty validation, newest-first sorting, YouTube channel ID extraction and merge, and study app allowlist toggle logic.
+- **Version alignment**: `1.9.5` / `versionCode 240`.
+
 ## v1.9.4 — YouTube UI, auth polish & procedural sound (2026-12-14)
 
 - **YouTube Study Feed & Player (`YouTubeStudyScreen.kt`, `YouTubeStudyCatalog.kt`, `android-twa/app/build.gradle`)**: added Coil (`2.7.0`) disk-cached `hqdefault.jpg` thumbnails with subject-colored fallbacks, 2-column phone / 3-column tablet grid feed, `All` / `Continue` / subject filter chips, `Continue watching` row with thumbnail progress bars, duration badges, expandable top-bar search, and full-screen landscape-capable player with "Next in chapter" list and preserved feed scroll position.

@@ -257,18 +257,60 @@ export function parseSourceArg(argv = process.argv.slice(2)) {
   return source;
 }
 
+const FIRESTORE_CHANNELS_URL =
+  'https://firestore.googleapis.com/v1/projects/my-study-project-c37cd/databases/(default)/documents/youtube_channels?pageSize=200';
+
+export async function fetchRemoteChannels(fetchImpl = fetch) {
+  try {
+    const response = await fetchImpl(FIRESTORE_CHANNELS_URL, {
+      headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) return [];
+    const data = await response.json();
+    const docs = Array.isArray(data.documents) ? data.documents : [];
+    return docs
+      .map(doc => {
+        const f = doc.fields || {};
+        const id = (doc.name || '').split('/').pop() || f.id?.stringValue || '';
+        if (!id) return null;
+        return {
+          id,
+          name: f.name?.stringValue || id,
+          subject: f.subject?.stringValue || 'Mixed',
+          language: f.language?.stringValue || 'en'
+        };
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function mergeChannels(bundledChannels = [], remoteChannels = []) {
+  const byId = new Map();
+  for (const ch of bundledChannels) {
+    if (ch?.id) byId.set(ch.id, ch);
+  }
+  for (const ch of remoteChannels) {
+    if (ch?.id) byId.set(ch.id, { ...(byId.get(ch.id) || {}), ...ch });
+  }
+  return [...byId.values()];
+}
+
 async function main() {
   const source = parseSourceArg();
   const input = JSON.parse(await readFile(resolve(root, 'data/youtube-channels.json'), 'utf8'));
   if (!Array.isArray(input.channels)) throw new Error('data/youtube-channels.json must contain a channels array.');
+  const remoteChannels = await fetchRemoteChannels();
+  const mergedChannels = mergeChannels(input.channels, remoteChannels);
 
   let catalog;
   if (source === 'api') {
     const key = process.env.YOUTUBE_API_KEY;
     if (!key) throw new Error('Set YOUTUBE_API_KEY before running with --source=api.');
-    catalog = await generateCatalog({ key, channels: input.channels });
+    catalog = await generateCatalog({ key, channels: mergedChannels });
   } else {
-    catalog = await generateCatalogFromRss({ channels: input.channels });
+    catalog = await generateCatalogFromRss({ channels: mergedChannels });
   }
 
   const json = `${JSON.stringify(catalog, null, 2)}\n`;

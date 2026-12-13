@@ -130,17 +130,26 @@ object PyqBankLogic {
         opts: List<String>,
         ans: Int,
         solution: String,
-        trap: String
+        trap: String,
+        exam: String = "JEE Main",
+        difficulty: String = "medium"
     ): String? {
         if (subject.isBlank()) return "Subject is required."
         if (chapter.isBlank()) return "Chapter is required."
-        if (q.isBlank()) return "Question text is required."
+        if (exam.isBlank()) return "Exam is required."
+        if (difficulty.isBlank()) return "Difficulty is required."
+        if (q.trim().length < 10) return "Question must be at least 10 characters."
         if (opts.size != 4 || opts.any { it.isBlank() }) return "Exactly 4 non-empty options are required."
         if (ans !in 0..3) return "Correct answer index must be between 0 and 3."
         if (solution.isBlank()) return "Solution is required."
         if (trap.isBlank()) return "Trap note is required."
         return null
     }
+
+    fun sortCustomNewestFirst(questions: List<PyqQuestion>): List<PyqQuestion> =
+        questions.sortedByDescending { item ->
+            item.id.removePrefix("custom-").toLongOrNull() ?: 0L
+        }
 
     fun mergeBundledAndCustom(bundled: List<PyqQuestion>, custom: List<PyqQuestion>): List<PyqQuestion> {
         if (custom.isEmpty()) return bundled
@@ -481,6 +490,7 @@ object PyqBankStore {
             .put("trap", strVal(q.trap))
             .put("tags", arrVal(q.tags))
             .put("source", strVal("custom"))
+            .put("createdAt", JSONObject().put("timestampValue", java.time.Instant.now().toString()))
         return JSONObject().put("fields", fields)
     }
 

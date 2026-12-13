@@ -193,8 +193,10 @@ fun NativeSettingsSheet(
     var showReminderTimePicker by remember { mutableStateOf(false) }
     var showAdminPyqEditor by remember { mutableStateOf(false) }
     var showAdminDiagnostics by remember { mutableStateOf(false) }
+    var showAdminYouTubeChannels by remember { mutableStateOf(false) }
+    var showAdminStudyApps by remember { mutableStateOf(false) }
     val isAdminUser = remember(context) {
-        AdminGate.isAdmin(PresenceAuth.getUid(context), BuildConfig.ADMIN_UID)
+        AdminGate.isAdmin(AccountMigrationManager.getSignedInEmail(context), BuildConfig.ADMIN_EMAIL)
     }
 
     // 7. Exam countdown widget state
@@ -1087,24 +1089,42 @@ fun NativeSettingsSheet(
 
                 SettingsSectionCard(
                     title = "Admin",
-                    subtitle = "Custom PYQ editor & live diagnostics",
+                    subtitle = "PYQ editor, diagnostics, YouTube channels & study apps",
                     icon = Icons.Rounded.Security
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { showAdminPyqEditor = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(Dimens.radiusSm),
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-                        ) {
-                            Text("PYQ Editor", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = { showAdminPyqEditor = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(Dimens.radiusSm),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                            ) {
+                                Text("PYQ Editor", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedButton(
+                                onClick = { showAdminDiagnostics = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            ) {
+                                Text("Diagnostics", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { showAdminDiagnostics = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(Dimens.radiusSm)
-                        ) {
-                            Text("Diagnostics", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = { showAdminYouTubeChannels = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            ) {
+                                Text("YouTube Channels", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedButton(
+                                onClick = { showAdminStudyApps = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            ) {
+                                Text("Study Apps", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
@@ -1119,6 +1139,12 @@ fun NativeSettingsSheet(
     }
     if (showAdminDiagnostics) {
         AdminDiagnosticsDialog(onDismiss = { showAdminDiagnostics = false })
+    }
+    if (showAdminYouTubeChannels) {
+        AdminYouTubeChannelsDialog(onDismiss = { showAdminYouTubeChannels = false })
+    }
+    if (showAdminStudyApps) {
+        AdminStudyAppsDialog(onDismiss = { showAdminStudyApps = false })
     }
 
     if (showReminderTimePicker) {

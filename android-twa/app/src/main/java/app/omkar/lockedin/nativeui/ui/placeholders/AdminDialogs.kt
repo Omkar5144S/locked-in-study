@@ -5,7 +5,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,12 +23,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,22 +49,30 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import app.omkar.lockedin.AppPickerActivity
 import app.omkar.lockedin.BuildConfig
 import app.omkar.lockedin.CrashLogger
+import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
-import app.omkar.lockedin.nativeui.data.SigningSha1Helper
+import app.omkar.lockedin.nativeui.data.AdminYouTubeChannel
+import app.omkar.lockedin.nativeui.data.AdminYouTubeChannelsLogic
+import app.omkar.lockedin.nativeui.data.AdminYouTubeChannelsStore
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.PyqQuestion
+import app.omkar.lockedin.nativeui.data.SigningSha1Helper
 import app.omkar.lockedin.nativeui.data.YouTubeStudyCatalogStore
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var customList by remember { mutableStateOf(PyqBankStore.loadCachedCustom(context)) }
+    var customList by remember {
+        mutableStateOf(PyqBankLogic.sortCustomNewestFirst(PyqBankStore.loadCachedCustom(context)))
+    }
     var editing by remember { mutableStateOf<PyqQuestion?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<PyqQuestion?>(null) }
@@ -62,7 +80,7 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        customList = PyqBankStore.syncCustomFromFirestore(context)
+        customList = PyqBankLogic.sortCustomNewestFirst(PyqBankStore.syncCustomFromFirestore(context))
     }
 
     if (pendingDelete != null) {
@@ -81,7 +99,7 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
                             busy = false
                             pendingDelete = null
                             res.onSuccess {
-                                customList = PyqBankStore.loadCachedCustom(context)
+                                customList = PyqBankLogic.sortCustomNewestFirst(PyqBankStore.loadCachedCustom(context))
                                 statusMsg = "Deleted ${target.id}"
                             }.onFailure {
                                 statusMsg = it.message ?: "Delete failed"
@@ -107,7 +125,7 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
                     val res = PyqBankStore.saveCustomQuestion(context, question)
                     busy = false
                     res.onSuccess {
-                        customList = PyqBankStore.loadCachedCustom(context)
+                        customList = PyqBankLogic.sortCustomNewestFirst(PyqBankStore.loadCachedCustom(context))
                         statusMsg = "Saved ${it.id}"
                         showForm = false
                         editing = null
@@ -143,14 +161,24 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
                     Text("No custom questions yet.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     customList.forEach { item ->
+                        val preview = if (item.q.length > 60) "${item.q.take(60)}…" else item.q
                         Surface(
                             tonalElevation = 2.dp,
                             shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { editing = item; showForm = true },
+                                    onLongClick = { pendingDelete = item }
+                                )
                         ) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("${item.subject} • ${item.chapter}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                Text(item.q, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                Text(
+                                    "${item.subject} • ${item.chapter}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(preview, style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = { editing = item; showForm = true }) { Text("Edit") }
                                     OutlinedButton(onClick = { pendingDelete = item }) { Text("Delete") }
@@ -168,14 +196,50 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
+private fun DropdownField(
+    label: String,
+    selected: String,
+    options: List<String>,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("$label: $selected")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PyqFormDialog(
     initial: PyqQuestion?,
     busy: Boolean,
     onDismiss: () -> Unit,
     onSave: (PyqQuestion) -> Unit
 ) {
-    var subject by remember(initial) { mutableStateOf(initial?.subject ?: "Physics") }
+    val context = LocalContext.current
+    val subjects = listOf("Physics", "Chemistry", "Maths", "Biology")
+    val exams = listOf("JEE Main", "JEE Advanced", "NEET")
+    val difficulties = listOf("easy", "medium", "hard")
+
+    var subject by remember(initial) { mutableStateOf(initial?.subject?.takeIf { it in subjects } ?: "Physics") }
     var chapter by remember(initial) { mutableStateOf(initial?.chapter ?: "") }
+    var exam by remember(initial) { mutableStateOf(initial?.exam?.takeIf { it in exams } ?: "JEE Main") }
+    var difficulty by remember(initial) { mutableStateOf(initial?.difficulty?.takeIf { it in difficulties } ?: "medium") }
     var q by remember(initial) { mutableStateOf(initial?.q ?: "") }
     var opt0 by remember(initial) { mutableStateOf(initial?.opts?.getOrNull(0) ?: "") }
     var opt1 by remember(initial) { mutableStateOf(initial?.opts?.getOrNull(1) ?: "") }
@@ -185,6 +249,18 @@ private fun PyqFormDialog(
     var solution by remember(initial) { mutableStateOf(initial?.solution ?: "") }
     var trap by remember(initial) { mutableStateOf(initial?.trap ?: "") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    val bundledChapters = remember(context) {
+        runCatching { PyqBankStore.loadBundledOnly(context) }.getOrDefault(emptyList())
+            .groupBy { it.subject }
+            .mapValues { (_, list) -> list.map { it.chapter }.distinct().sorted() }
+    }
+    val chapterSuggestions = remember(subject, chapter, bundledChapters) {
+        val pool = bundledChapters[subject].orEmpty()
+        val query = chapter.trim()
+        if (query.isEmpty()) pool.take(6)
+        else pool.filter { it.contains(query, ignoreCase = true) && !it.equals(query, ignoreCase = true) }.take(6)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -197,9 +273,40 @@ private fun PyqFormDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(subject, { subject = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(chapter, { chapter = it }, label = { Text("Chapter") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(q, { q = it }, label = { Text("Question") }, modifier = Modifier.fillMaxWidth())
+                DropdownField("Subject", subject, subjects) { subject = it }
+                OutlinedTextField(
+                    value = chapter,
+                    onValueChange = { chapter = it },
+                    label = { Text("Chapter") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (chapterSuggestions.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        chapterSuggestions.forEach { suggestion ->
+                            FilterChip(
+                                selected = chapter == suggestion,
+                                onClick = { chapter = suggestion },
+                                label = { Text(suggestion) }
+                            )
+                        }
+                    }
+                }
+                DropdownField("Exam", exam, exams) { exam = it }
+                DropdownField("Difficulty", difficulty, difficulties) { difficulty = it }
+                OutlinedTextField(
+                    value = q,
+                    onValueChange = { q = it },
+                    label = { Text("Question (min 10 chars)") },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 listOf(
                     0 to opt0,
                     1 to opt1,
@@ -224,8 +331,21 @@ private fun PyqFormDialog(
                         )
                     }
                 }
-                OutlinedTextField(solution, { solution = it }, label = { Text("Solution") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(trap, { trap = it }, label = { Text("Trap / Common Mistake") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = solution,
+                    onValueChange = { solution = it },
+                    label = { Text("Solution") },
+                    minLines = 2,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = trap,
+                    onValueChange = { trap = it },
+                    label = { Text("Trap / Common Mistake") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 if (!errorMsg.isNullOrBlank()) {
                     Text(errorMsg!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
@@ -243,7 +363,9 @@ private fun PyqFormDialog(
                         opts = opts,
                         ans = ans,
                         solution = solution.trim(),
-                        trap = trap.trim()
+                        trap = trap.trim(),
+                        exam = exam.trim(),
+                        difficulty = difficulty.trim()
                     )
                     if (err != null) {
                         errorMsg = err
@@ -254,8 +376,8 @@ private fun PyqFormDialog(
                                 id = initial?.id ?: "custom-${System.currentTimeMillis()}",
                                 subject = subject.trim(),
                                 chapter = chapter.trim(),
-                                exam = initial?.exam ?: "JEE Main",
-                                difficulty = initial?.difficulty ?: "medium",
+                                exam = exam.trim(),
+                                difficulty = difficulty.trim(),
                                 q = q.trim(),
                                 opts = opts,
                                 ans = ans,
@@ -281,6 +403,7 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val ytStore = remember(context) { YouTubeStudyCatalogStore(context.applicationContext) }
     var catalog by remember { mutableStateOf(runCatching { ytStore.loadBundled() }.getOrNull()) }
+    var customPyq by remember { mutableIntStateOf(PyqBankStore.customCount(context)) }
     var firestoreOk by remember { mutableStateOf<Boolean?>(null) }
     var refreshStatus by remember { mutableStateOf("") }
 
@@ -298,7 +421,6 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
     } else 0
     val generatedDate = catalog?.generatedAt?.ifBlank { "(unknown)" } ?: "(unavailable)"
     val bundledPyq = remember(context) { PyqBankStore.bundledCount(context) }
-    val customPyq = remember(context) { PyqBankStore.customCount(context) }
     val lastCrash = remember(context) { CrashLogger.getLastCrashDateWithinDays(context, 365) ?: "None" }
     val turnConfigured = if (BuildConfig.TURN_URLS.isNotBlank()) "yes" else "no"
     val firestoreLabel = when (firestoreOk) {
@@ -371,14 +493,18 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Refresh YouTube catalog") }
 
-                OutlinedButton(
+                Button(
                     onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Signing SHA-1", signingSha1))
-                        Toast.makeText(context, "SHA-1 copied", Toast.LENGTH_SHORT).show()
+                        refreshStatus = "Syncing custom PYQs…"
+                        scope.launch {
+                            val synced = PyqBankStore.syncCustomFromFirestore(context)
+                            customPyq = synced.size
+                            firestoreOk = PyqBankStore.testFirestoreReachable()
+                            refreshStatus = "Synced ${synced.size} custom PYQs."
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Copy SHA-1") }
+                ) { Text("Re-sync custom PYQs") }
 
                 OutlinedButton(
                     onClick = {
@@ -387,7 +513,16 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                         Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Copy diagnostics") }
+                ) { Text("Copy all diagnostics") }
+
+                OutlinedButton(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Signing SHA-1", signingSha1))
+                        Toast.makeText(context, "SHA-1 copied", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Copy SHA-1") }
 
                 OutlinedButton(
                     onClick = {
@@ -415,6 +550,293 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Share crash log") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val bundled = remember(context) { AdminYouTubeChannelsStore.loadBundled(context) }
+    var remote by remember { mutableStateOf<List<AdminYouTubeChannel>>(emptyList()) }
+    val merged = remember(bundled, remote) { AdminYouTubeChannelsLogic.mergeChannels(bundled, remote) }
+
+    var showAddForm by remember { mutableStateOf(false) }
+    var showRebuildHelp by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    var urlOrId by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var subject by remember { mutableStateOf("Physics") }
+    var language by remember { mutableStateOf("hi") }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        remote = AdminYouTubeChannelsStore.fetchRemote()
+    }
+
+    if (showRebuildHelp) {
+        AlertDialog(
+            onDismissRequest = { showRebuildHelp = false },
+            title = { Text("Rebuild YouTube Catalog", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Adding or removing a channel does not fetch videos on the phone.\n\n" +
+                        "Run `node scripts/build-youtube-catalog.mjs` on a desktop to merge bundled + Firestore channels and rebuild `data/youtube-catalog.json`."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showRebuildHelp = false }) { Text("OK") }
+            }
+        )
+    }
+
+    if (showAddForm) {
+        val subjects = listOf("Physics", "Chemistry", "Maths", "Biology", "Mixed")
+        val languages = listOf("hi", "en")
+        AlertDialog(
+            onDismissRequest = { showAddForm = false },
+            title = { Text("Add YouTube Channel", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = urlOrId,
+                        onValueChange = { urlOrId = it },
+                        label = { Text("Channel URL or UC… ID") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Channel Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    DropdownField("Subject", subject, subjects) { subject = it }
+                    DropdownField("Language", language, languages) { language = it }
+                    if (!formError.isNullOrBlank()) {
+                        Text(formError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        val (extractedId, err) = AdminYouTubeChannelsLogic.validateChannelInput(
+                            idOrUrl = urlOrId,
+                            name = name,
+                            subject = subject,
+                            language = language
+                        )
+                        if (err != null || extractedId == null) {
+                            formError = err ?: "Invalid channel."
+                        } else {
+                            formError = null
+                            busy = true
+                            scope.launch {
+                                val res = AdminYouTubeChannelsStore.saveChannel(
+                                    context,
+                                    AdminYouTubeChannel(
+                                        id = extractedId,
+                                        name = name.trim(),
+                                        subject = subject,
+                                        language = language,
+                                        source = "firestore"
+                                    )
+                                )
+                                busy = false
+                                res.onSuccess {
+                                    remote = AdminYouTubeChannelsStore.fetchRemote()
+                                    statusMsg = "Saved ${it.name}. Rebuild catalog on desktop."
+                                    urlOrId = ""
+                                    name = ""
+                                    showAddForm = false
+                                }.onFailure {
+                                    formError = it.message ?: "Save failed"
+                                }
+                            }
+                        }
+                    }
+                ) { Text(if (busy) "Saving…" else "Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddForm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Admin · YouTube Channels (${merged.size})", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "Adding a channel does not fetch videos on the phone. Rebuild the catalog on a desktop.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { showAddForm = true },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("+ Add Channel") }
+                    OutlinedButton(
+                        onClick = { showRebuildHelp = true },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Rebuild catalog") }
+                }
+                if (statusMsg.isNotBlank()) {
+                    Text(statusMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                merged.forEach { ch ->
+                    Surface(
+                        tonalElevation = 2.dp,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(ch.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${ch.subject} • ${ch.language} • ${ch.source}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (ch.source == "firestore") {
+                                OutlinedButton(
+                                    enabled = !busy,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val res = AdminYouTubeChannelsStore.deleteChannel(context, ch.id)
+                                            busy = false
+                                            res.onSuccess {
+                                                remote = AdminYouTubeChannelsStore.fetchRemote()
+                                                statusMsg = "Removed ${ch.name}"
+                                            }.onFailure {
+                                                statusMsg = it.message ?: "Remove failed"
+                                            }
+                                        }
+                                    }
+                                ) { Text("Remove") }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+fun AdminStudyAppsDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    var allowlist by remember { mutableStateOf(FocusConfigStore.getAllowlist(context).sorted()) }
+    var allowYouTube by remember { mutableStateOf(FocusConfigStore.isAllowYouTubeStudy(context)) }
+
+    val pickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        allowlist = FocusConfigStore.getAllowlist(context).sorted()
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Admin · Study Apps (${allowlist.size})", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Allow YouTube during focus", style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = allowYouTube,
+                        onCheckedChange = { checked ->
+                            allowYouTube = checked
+                            FocusConfigStore.setAllowYouTubeStudy(context, checked)
+                            allowlist = FocusConfigStore.getAllowlist(context).sorted()
+                        }
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        pickerLauncher.launch(Intent(context, AppPickerActivity::class.java))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("+ Add Study App")
+                }
+
+                HorizontalDivider()
+
+                allowlist.forEach { pkg ->
+                    val label = remember(pkg) {
+                        runCatching {
+                            val appInfo = pm.getApplicationInfo(pkg, 0)
+                            pm.getApplicationLabel(appInfo).toString()
+                        }.getOrDefault(pkg)
+                    }
+                    val isProtected = remember(pkg) { FocusConfigStore.isProtectedPackage(context, pkg) }
+                    Surface(
+                        tonalElevation = 2.dp,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                Text(pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (isProtected) {
+                                Text("Protected", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextCsv = allowlist.filterNot { it == pkg }.joinToString(",")
+                                        FocusConfigStore.setAllowlistFromCsv(context, nextCsv)
+                                        allowlist = FocusConfigStore.getAllowlist(context).sorted()
+                                    }
+                                ) { Text("Remove") }
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
