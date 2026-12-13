@@ -4,9 +4,12 @@ import androidx.compose.runtime.LaunchedEffect
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.app.Activity
+import android.provider.Settings
 import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,12 +20,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,9 +55,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.audio.UiSoundPlayer
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.ReferralLogic
 import app.omkar.lockedin.nativeui.data.ReferralRepository
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -58,7 +68,21 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+enum class AuthUiPhase {
+    IDLE,
+    WORKING,
+    SUCCESS,
+    FAILURE
+}
+
+internal object AuthStateMachine {
+    fun startWorking(): AuthUiPhase = AuthUiPhase.WORKING
+    fun onResult(success: Boolean): AuthUiPhase = if (success) AuthUiPhase.SUCCESS else AuthUiPhase.FAILURE
+    fun shouldCloseSheet(phase: AuthUiPhase): Boolean = phase == AuthUiPhase.SUCCESS
+}
 
 @Composable
 fun OnboardingAuthSheet(
@@ -74,15 +98,57 @@ fun OnboardingAuthSheet(
     var confirmPassword by remember { mutableStateOf("") }
     var driveToken by remember { mutableStateOf(AccountMigrationManager.getCachedDriveAccessToken(context)) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
-    var isBusy by remember { mutableStateOf(false) }
+    var authPhase by remember { mutableStateOf(AuthUiPhase.IDLE) }
+    var pendingSuccessMessage by remember { mutableStateOf<String?>(null) }
+    val isBusy = authPhase == AuthUiPhase.WORKING
     var inviteCodeInput by remember { mutableStateOf(ReferralRepository.getPendingReferralCode(context)) }
     val referralClaimed = remember { ReferralRepository.isReferralClaimed(context) }
     val haptics = rememberLockedInHaptics()
-    LaunchedEffect(statusMsg) {
-        val msg = statusMsg ?: return@LaunchedEffect
-        val isError = listOf("failed", "cancel", "unavailable", "could not", "no access token")
-            .any { msg.contains(it, ignoreCase = true) }
-        if (isError) haptics.reject() else haptics.confirm()
+
+    val cardScale = remember { Animatable(1f) }
+    val shakeOffsetX = remember { Animatable(0f) }
+    val errorBorderAlpha = remember { Animatable(0f) }
+    val checkAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(authPhase) {
+        val animatorScale = runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        when (authPhase) {
+            AuthUiPhase.SUCCESS -> {
+                haptics.confirm()
+                UiSoundPlayer.playSuccess(context)
+                if (animatorScale > 0f) {
+                    cardScale.animateTo(1.04f, tween(140))
+                    cardScale.animateTo(1f, tween(140))
+                    checkAlpha.animateTo(1f, tween(160))
+                    delay(160L)
+                } else {
+                    checkAlpha.snapTo(1f)
+                }
+                pendingSuccessMessage?.let(onAuthSuccess)
+                if (AuthStateMachine.shouldCloseSheet(authPhase)) {
+                    onDismiss()
+                }
+            }
+            AuthUiPhase.FAILURE -> {
+                haptics.reject()
+                UiSoundPlayer.playError(context)
+                if (animatorScale > 0f) {
+                    errorBorderAlpha.snapTo(1f)
+                    val offsets = listOf(14f, -14f, 12f, -12f, 8f, -8f, 0f)
+                    offsets.forEach { target ->
+                        shakeOffsetX.animateTo(target, tween(40))
+                    }
+                    errorBorderAlpha.animateTo(0f, tween(160))
+                } else {
+                    errorBorderAlpha.snapTo(0f)
+                    shakeOffsetX.snapTo(0f)
+                }
+                authPhase = AuthUiPhase.IDLE
+            }
+            else -> Unit
+        }
     }
 
     // Google identity authorization (sign-in). One launcher, no shared flag.
@@ -99,9 +165,15 @@ fun OnboardingAuthSheet(
             if (!token.isNullOrBlank()) {
                 scope.launch {
                     AccountMigrationManager.signInWithGoogleAccessToken(context, token)
-                        .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
-                        .onFailure { error -> statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed) }
-                    isBusy = false
+                        .onSuccess { message ->
+                            statusMsg = message
+                            pendingSuccessMessage = message
+                            authPhase = AuthStateMachine.onResult(true)
+                        }
+                        .onFailure { error ->
+                            statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed)
+                            authPhase = AuthStateMachine.onResult(false)
+                        }
                 }
             } else {
                 val err = authResult.exceptionOrNull()
@@ -111,11 +183,11 @@ fun OnboardingAuthSheet(
                     err != null -> err.localizedMessage ?: context.getString(R.string.auth_err_google_failed)
                     else -> context.getString(R.string.auth_err_google_no_token)
                 }
-                isBusy = false
+                authPhase = AuthStateMachine.onResult(false)
             }
         } else {
             statusMsg = context.getString(R.string.auth_err_google_cancelled)
-            isBusy = false
+            authPhase = AuthStateMachine.onResult(false)
         }
     }
 
@@ -129,14 +201,14 @@ fun OnboardingAuthSheet(
             res.onSuccess { token ->
                 driveToken = token
                 statusMsg = context.getString(R.string.auth_msg_drive_authorized)
-                isBusy = false
+                authPhase = AuthUiPhase.IDLE
             }.onFailure { err ->
                 statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_drive_failed)
-                isBusy = false
+                authPhase = AuthStateMachine.onResult(false)
             }
         } else {
             statusMsg = context.getString(R.string.auth_err_drive_cancelled)
-            isBusy = false
+            authPhase = AuthStateMachine.onResult(false)
         }
     }
 
@@ -145,13 +217,23 @@ fun OnboardingAuthSheet(
         // card as guest — only an explicit "Continue as Guest" does that.
         onDismiss()
     }) {
+        val cardBorderColor = when {
+            authPhase == AuthUiPhase.SUCCESS -> EmeraldFocus
+            errorBorderAlpha.value > 0f -> lerp(SlateBorder, CrimsonAlert, errorBorderAlpha.value)
+            else -> SlateBorder
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = cardScale.value
+                    scaleY = cardScale.value
+                    translationX = shakeOffsetX.value
+                }
                 .tactileSheetEntrance()
                 .clip(RoundedCornerShape(Dimens.radiusLg))
                 .background(SlateSurface)
-                .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+                .border(1.dp, cardBorderColor, RoundedCornerShape(Dimens.radiusLg))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -171,6 +253,16 @@ fun OnboardingAuthSheet(
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     )
+                    if (authPhase == AuthUiPhase.SUCCESS) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = EmeraldFocus,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { alpha = checkAlpha.value }
+                        )
+                    }
                 }
                 IconButton(
                     onClick = {
@@ -231,24 +323,30 @@ fun OnboardingAuthSheet(
                     onClick = {
                         val act = context as? Activity ?: run { statusMsg = context.getString(R.string.auth_err_activity_unavailable); return@Button }
                         if (isBusy) return@Button
-                        isBusy = true
+                        authPhase = AuthStateMachine.startWorking()
                         scope.launch {
                             val result = AccountMigrationManager.requestGoogleIdentityAuthorization(act) { request ->
                                 runCatching { googleAuthLauncher.launch(request) }.onFailure {
-                                    isBusy = false
                                     statusMsg = context.getString(R.string.auth_err_google_open_failed)
+                                    authPhase = AuthStateMachine.onResult(false)
                                 }
                             }
                             result.onSuccess { token ->
                                 if (token.isNotBlank()) {
                                     AccountMigrationManager.signInWithGoogleAccessToken(context, token)
-                                        .onSuccess { message -> statusMsg = message; onAuthSuccess(message); onDismiss() }
-                                        .onFailure { error -> statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed) }
-                                    isBusy = false
+                                        .onSuccess { message ->
+                                            statusMsg = message
+                                            pendingSuccessMessage = message
+                                            authPhase = AuthStateMachine.onResult(true)
+                                        }
+                                        .onFailure { error ->
+                                            statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed)
+                                            authPhase = AuthStateMachine.onResult(false)
+                                        }
                                 }
                             }.onFailure { error ->
-                                isBusy = false
                                 statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed)
+                                authPhase = AuthStateMachine.onResult(false)
                             }
                         }
                     },
@@ -256,7 +354,19 @@ fun OnboardingAuthSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
-                ) { Text(if (isBusy) stringResource(R.string.onboarding_connecting_google) else stringResource(R.string.onboarding_continue_google), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.onboarding_connecting), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Text(stringResource(R.string.onboarding_continue_google), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
 
                 Button(
                     onClick = { showEmailForm = true; isCreateAccount = false },
@@ -315,12 +425,16 @@ fun OnboardingAuthSheet(
                     onClick = {
                         val act = context as? Activity ?: run { statusMsg = context.getString(R.string.auth_err_activity_generic); return@TextButton }
                         if (isBusy) return@TextButton
-                        isBusy = true
+                        authPhase = AuthStateMachine.startWorking()
                         scope.launch {
                             val res = AccountMigrationManager.sendPasswordReset(context, email)
-                            isBusy = false
-                            res.onSuccess { statusMsg = it }
-                            .onFailure { err -> statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_password_reset_failed) }
+                            res.onSuccess {
+                                statusMsg = it
+                                authPhase = AuthUiPhase.IDLE
+                            }.onFailure { err ->
+                                statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_password_reset_failed)
+                                authPhase = AuthStateMachine.onResult(false)
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -335,7 +449,7 @@ fun OnboardingAuthSheet(
                             return@OutlinedButton
                         }
                         if (isBusy) return@OutlinedButton
-                        isBusy = true
+                        authPhase = AuthStateMachine.startWorking()
                         scope.launch {
                             val res = AccountMigrationManager.requestDriveAppDataAuthorization(
                                 activity = act,
@@ -345,11 +459,11 @@ fun OnboardingAuthSheet(
                                 if (token.isNotBlank()) {
                                     driveToken = token
                                     statusMsg = context.getString(R.string.auth_msg_drive_authorized)
-                                    isBusy = false
+                                    authPhase = AuthUiPhase.IDLE
                                 }
                             }.onFailure { err ->
                                 statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_drive_failed)
-                                isBusy = false
+                                authPhase = AuthStateMachine.onResult(false)
                             }
                         }
                     },
@@ -369,17 +483,20 @@ fun OnboardingAuthSheet(
                         val cleanEmail = email.trim()
                         if (cleanEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
                             statusMsg = context.getString(R.string.auth_err_invalid_email)
+                            authPhase = AuthStateMachine.onResult(false)
                             return@Button
                         }
                         if (password.length < 6) {
                             statusMsg = context.getString(R.string.auth_err_short_password)
+                            authPhase = AuthStateMachine.onResult(false)
                             return@Button
                         }
                         if (isCreateAccount && password != confirmPassword) {
                             statusMsg = context.getString(R.string.auth_err_password_mismatch)
+                            authPhase = AuthStateMachine.onResult(false)
                             return@Button
                         }
-                        isBusy = true
+                        authPhase = AuthStateMachine.startWorking()
                         scope.launch {
                             val res = AccountMigrationManager.linkGuestOrSignIn(
                                 context = context,
@@ -387,13 +504,13 @@ fun OnboardingAuthSheet(
                                 password = password,
                                 createNew = isCreateAccount
                             )
-                            isBusy = false
                             res.onSuccess { msg ->
                                 statusMsg = msg
-                                onAuthSuccess(msg)
-                                onDismiss()
+                                pendingSuccessMessage = msg
+                                authPhase = AuthStateMachine.onResult(true)
                             }.onFailure { err ->
                                 statusMsg = err.localizedMessage ?: context.getString(R.string.auth_err_generic)
+                                authPhase = AuthStateMachine.onResult(false)
                             }
                         }
                     },
@@ -401,13 +518,20 @@ fun OnboardingAuthSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text(
-                        when {
-                            isBusy -> stringResource(R.string.onboarding_working)
-                            isCreateAccount -> stringResource(R.string.onboarding_link_save_account)
-                            else -> stringResource(R.string.onboarding_tab_sign_in)
-                        }
-                    )
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.onboarding_connecting))
+                    } else {
+                        Text(
+                            if (isCreateAccount) stringResource(R.string.onboarding_link_save_account)
+                            else stringResource(R.string.onboarding_tab_sign_in)
+                        )
+                    }
                 }
 
                 if (driveToken.isNotBlank()) {

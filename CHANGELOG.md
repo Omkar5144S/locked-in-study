@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.4 — YouTube UI, auth polish & procedural sound (2026-12-14)
+
+- **YouTube Study Feed & Player (`YouTubeStudyScreen.kt`, `YouTubeStudyCatalog.kt`, `android-twa/app/build.gradle`)**: added Coil (`2.7.0`) disk-cached `hqdefault.jpg` thumbnails with subject-colored fallbacks, 2-column phone / 3-column tablet grid feed, `All` / `Continue` / subject filter chips, `Continue watching` row with thumbnail progress bars, duration badges, expandable top-bar search, and full-screen landscape-capable player with "Next in chapter" list and preserved feed scroll position.
+- **Auth Polish (`ProfileSheet.kt`, `OnboardingAuthSheet.kt`, `values*/strings.xml`)**: updated sign-in card copy (`Sign in` / `Signed in as <email>` / `Tap to manage`), added `Idle -> Working -> Success | Failure` auth state machine with spinner, scale/check success animation, 3-shake red-border failure animation, sign-out fade animation, and `ANIMATOR_DURATION_SCALE` support.
+- **Procedural Sound System (`UiSoundPlayer.kt`, `Haptics.kt`, `PlaceholderScreens.kt`, `FocusViewModel.kt`, `EconomyAndPetStore.kt`, `ArlunaCanvasPet.kt`, `LockedInNavBar.kt`)**: added `AudioTrack`-based procedural sound effects (`Tap`, `Success`, `Error`, `Timer complete`, `Coin award`) with 200 ms throttle and silent-mode check, wired into auth, timer, coin awards, pet tap, and nav tabs, plus Sound effects and Haptics toggles in Settings.
+- **Tests (`YouTubeStudyLogicTest.kt`, `Release194LogicTest.kt`)**: added unit tests for category/continue filtering, thumbnail URL builder, auth state machine transitions, and 200 ms sound throttle.
+- **Version alignment**: `1.9.4` / `versionCode 239`.
+
 ## v1.9.3.1 — Signing SHA-1 diagnostics & OAuth guidance (2026-12-14)
 
 - **Signing SHA-1 in Diagnostics (`SigningSha1Helper.kt`, `AdminDialogs.kt`, `PlaceholderScreens.kt`)**: read the app's signing certificate SHA-1 at runtime via `PackageManager.GET_SIGNING_CERTIFICATES` (with `GET_SIGNATURES` fallback on API 26–27), format as `AA:BB:CC:...`, expose `Settings → Diagnostics` to all users, and add a "Copy SHA-1" button.

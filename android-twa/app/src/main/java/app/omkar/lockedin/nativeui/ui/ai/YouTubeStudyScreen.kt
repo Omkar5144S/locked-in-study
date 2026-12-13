@@ -1,26 +1,55 @@
 package app.omkar.lockedin.nativeui.ui.ai
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,26 +59,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import app.omkar.lockedin.BuildConfig
 import app.omkar.lockedin.nativeui.data.StudyVideo
 import app.omkar.lockedin.nativeui.data.YouTubeCatalog
 import app.omkar.lockedin.nativeui.data.YouTubeStudyCatalogStore
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
-import app.omkar.lockedin.BuildConfig
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import coil.compose.SubcomposeAsyncImage
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
-
-private enum class BrowseLevel { SUBJECTS, CHAPTERS, LECTURES, PLAYER }
 
 @Composable
 fun YouTubeStudyScreen(
@@ -58,21 +101,22 @@ fun YouTubeStudyScreen(
     onInitialVideoHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
     val store = remember(context) { YouTubeStudyCatalogStore(context.applicationContext) }
+    val prefs = remember(context) { context.getSharedPreferences("youtube_study", Context.MODE_PRIVATE) }
+
     var catalog by remember { mutableStateOf(YouTubeCatalog(0, emptyList(), emptyList())) }
     var loadError by remember { mutableStateOf<String?>(null) }
-    var reloadKey by remember { mutableStateOf(0) }
-    var level by remember { mutableStateOf(BrowseLevel.SUBJECTS) }
-    var subject by remember { mutableStateOf("") }
-    var chapter by remember { mutableStateOf("") }
+    var reloadKey by remember { mutableIntStateOf(0) }
+
+    var selectedCategory by remember { mutableStateOf("All") }
+    var searchExpanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var language by remember { mutableStateOf("all") }
-    var durationFilter by remember { mutableStateOf("all") }
-    var showUnclassified by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<StudyVideo?>(null) }
+    var selectedVideo by remember { mutableStateOf<StudyVideo?>(null) }
     var watchedSeconds by remember { mutableStateOf(0f) }
-    var player by remember { mutableStateOf<YouTubePlayer?>(null) }
-    val prefs = remember(context) { context.getSharedPreferences("youtube_study", Context.MODE_PRIVATE) }
+    var progressVersion by remember { mutableIntStateOf(0) }
+
+    val gridState = rememberLazyGridState()
 
     LaunchedEffect(reloadKey) {
         loadError = null
@@ -85,187 +129,523 @@ fun YouTubeStudyScreen(
             loadError = null
         }
     }
+
     LaunchedEffect(initialVideoId, catalog.videos) {
         if (!initialVideoId.isNullOrBlank() && catalog.videos.isNotEmpty()) {
             val target = catalog.videos.firstOrNull { it.id == initialVideoId }
             if (target != null) {
-                subject = target.subject
-                chapter = target.chapter
-                selected = target
+                selectedVideo = target
                 watchedSeconds = YouTubeStudyLogic.progress(prefs, target.id)
-                level = BrowseLevel.PLAYER
             }
             onInitialVideoHandled()
         }
     }
-    BackHandler(level == BrowseLevel.PLAYER) {
-        level = BrowseLevel.LECTURES
-        selected = null
-    }
 
-    if (level == BrowseLevel.PLAYER && selected != null) {
-        val currentVideo = selected!!
-        val nextVideo = remember(catalog.videos, currentVideo.id) {
-            YouTubeStudyLogic.nextInChapter(catalog.videos, currentVideo)
+    val visibleVideos = remember(catalog.videos) {
+        YouTubeStudyLogic.filterUnclassified(catalog.videos, showUnclassified = false)
+    }
+    val subjects = remember(visibleVideos) { YouTubeStudyLogic.subjects(visibleVideos) }
+    val chips = remember(subjects) { listOf("All", "Continue") + subjects }
+
+    val categoryFiltered = remember(visibleVideos, selectedCategory, progressVersion) {
+        YouTubeStudyLogic.filterByCategory(visibleVideos, selectedCategory) { id ->
+            YouTubeStudyLogic.progress(prefs, id)
         }
-        StudyPlayer(
-            video = currentVideo,
-            nextVideo = nextVideo,
-            startSeconds = watchedSeconds,
-            onPlayerReady = { player = it },
-            onProgress = { seconds ->
-                watchedSeconds = seconds
-                YouTubeStudyLogic.saveLastWatched(prefs, currentVideo)
-                prefs.edit().putFloat(YouTubeStudyLogic.progressKey(currentVideo.id), seconds).apply()
-            },
-            onPlayNext = { next ->
-                YouTubeStudyLogic.saveLastWatched(prefs, next)
-                selected = next
-                watchedSeconds = YouTubeStudyLogic.progress(prefs, next.id)
-            },
-            onBack = { level = BrowseLevel.LECTURES; selected = null },
-            modifier = modifier.fillMaxSize()
-        )
-        return
+    }
+    val searchedVideos = remember(categoryFiltered, query) {
+        YouTubeStudyLogic.search(categoryFiltered, query)
+    }
+    val continueWatching = remember(searchedVideos, progressVersion) {
+        YouTubeStudyLogic.continueWatching(searchedVideos) { id ->
+            YouTubeStudyLogic.progress(prefs, id)
+        }
+    }
+    val recommendedVideos = remember(searchedVideos, continueWatching) {
+        if (selectedCategory.equals("Continue", ignoreCase = true)) {
+            emptyList()
+        } else {
+            val continueIds = continueWatching.mapTo(HashSet()) { it.id }
+            searchedVideos.filterNot { it.id in continueIds }
+        }
     }
 
-    val visibleVideos = YouTubeStudyLogic.filterUnclassified(catalog.videos, showUnclassified)
-    val allSubjects = visibleVideos.map { it.subject }.distinct().sorted()
-    val subjectVideos = visibleVideos.filter { subject.isBlank() || it.subject == subject }
-    val chapters = subjectVideos.map { it.chapter }.distinct().sorted()
-    val filtered = YouTubeStudyLogic.search(subjectVideos.filter { chapter.isBlank() || it.chapter == chapter }, query)
-        .filter { language == "all" || it.language.equals(language, true) }
-        .filter { durationFilter == "all" || (durationFilter == "short" && it.durationSec < 20 * 60) || (durationFilter == "full" && it.durationSec >= 20 * 60) }
+    fun openVideo(video: StudyVideo) {
+        YouTubeStudyLogic.saveLastWatched(prefs, video)
+        watchedSeconds = YouTubeStudyLogic.progress(prefs, video.id)
+        selectedVideo = video
+    }
 
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("YouTube Study", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (level != BrowseLevel.SUBJECTS) Text("Back", modifier = Modifier.clickable {
-                when (level) {
-                    BrowseLevel.CHAPTERS -> { level = BrowseLevel.SUBJECTS; subject = "" }
-                    BrowseLevel.LECTURES -> { level = BrowseLevel.CHAPTERS; chapter = "" }
-                    else -> Unit
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.bg)
+    ) {
+        // Top bar with expandable search
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Dimens.space4, vertical = Dimens.space2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (searchExpanded) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Search lectures or chapters") },
+                    singleLine = true,
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            if (query.isNotEmpty()) {
+                                query = ""
+                            } else {
+                                searchExpanded = false
+                            }
+                        }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                        }
+                    }
+                )
+            } else {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "YouTube Study",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Catalog only · No rabbit holes",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
                 }
-            }.padding(8.dp))
+                IconButton(onClick = { searchExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Search lectures",
+                        tint = palette.textPrimary
+                    )
+                }
+            }
         }
-        Text("Catalog works offline. Internet is needed to play lectures.", style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search lectures or chapters") }, singleLine = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = language == "all", onClick = { language = "all" }, label = { Text("All languages") })
-            FilterChip(selected = language == "hi", onClick = { language = "hi" }, label = { Text("Hindi") })
-            FilterChip(selected = language == "en", onClick = { language = "en" }, label = { Text("English") })
+
+        // Category chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = Dimens.space4, vertical = Dimens.space1),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            chips.forEach { chip ->
+                val isSelected = selectedCategory == chip
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isSelected) palette.primary else palette.elevated)
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) palette.primary else palette.border,
+                            shape = RoundedCornerShape(50)
+                        )
+                        .clickable { selectedCategory = chip }
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = chip,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) Color.White else palette.textSecondary,
+                        maxLines = 1
+                    )
+                }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = durationFilter == "all", onClick = { durationFilter = "all" }, label = { Text("All durations") })
-            FilterChip(selected = durationFilter == "short", onClick = { durationFilter = "short" }, label = { Text("Under 20 min") })
-            FilterChip(selected = durationFilter == "full", onClick = { durationFilter = "full" }, label = { Text("20 min or more") })
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        when {
+            loadError != null && catalog.videos.isEmpty() -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(Dimens.space4),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Could not load lectures",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = loadError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { reloadKey++ }) {
+                            Text("Retry")
+                        }
+                        OutlinedButton(onClick = {
+                            val diag = "YouTubeStudy catalog load failed: ${loadError.orEmpty()}\nversion=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN YouTube Diagnostics", diag))
+                            Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text("Copy diagnostics")
+                        }
+                    }
+                }
+            }
+
+            searchedVideos.isEmpty() -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(Dimens.space4),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = if (query.isNotBlank()) "No lectures match" else "No lectures here yet",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (query.isNotBlank()) {
+                            "Try a different keyword or clear search."
+                        } else if (selectedCategory == "Continue") {
+                            "Start watching a lecture to resume it here."
+                        } else {
+                            "Check another subject."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    if (query.isNotBlank() || selectedCategory != "All") {
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(onClick = {
+                            query = ""
+                            searchExpanded = false
+                            selectedCategory = "All"
+                        }) {
+                            Text("Clear search")
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val columns = if (maxWidth >= 600.dp) 3 else 2
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Fixed(columns),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = Dimens.space4,
+                            end = Dimens.space4,
+                            top = Dimens.space2,
+                            bottom = 96.dp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        if (continueWatching.isNotEmpty()) {
+                            item(span = { GridItemSpan(columns) }) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "Continue watching",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        items(continueWatching, key = { "cw_${it.id}" }) { video ->
+                                            val savedSec = YouTubeStudyLogic.progress(prefs, video.id)
+                                            val fraction = YouTubeStudyLogic.progressFraction(savedSec, video.durationSec)
+                                            VideoFeedCard(
+                                                video = video,
+                                                progressFraction = fraction,
+                                                onClick = { openVideo(video) },
+                                                modifier = Modifier.width(220.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (recommendedVideos.isNotEmpty()) {
+                            item(span = { GridItemSpan(columns) }) {
+                                Text(
+                                    text = "Recommended for you",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = if (continueWatching.isNotEmpty()) 4.dp else 0.dp)
+                                )
+                            }
+                            items(recommendedVideos, key = { it.id }) { video ->
+                                val savedSec = YouTubeStudyLogic.progress(prefs, video.id)
+                                val fraction = YouTubeStudyLogic.progressFraction(savedSec, video.durationSec)
+                                VideoFeedCard(
+                                    video = video,
+                                    progressFraction = fraction,
+                                    onClick = { openVideo(video) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = showUnclassified,
-                onClick = { showUnclassified = !showUnclassified },
-                label = { Text("Show unclassified") }
+    }
+
+    val activeVideo = selectedVideo
+    if (activeVideo != null) {
+        val nextList = remember(catalog.videos, activeVideo.id) {
+            YouTubeStudyLogic.nextInChapterList(catalog.videos, activeVideo)
+        }
+        Dialog(
+            onDismissRequest = {
+                selectedVideo = null
+                progressVersion++
+            },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            StudyPlayer(
+                video = activeVideo,
+                nextVideos = nextList,
+                startSeconds = watchedSeconds,
+                onProgress = { seconds ->
+                    watchedSeconds = seconds
+                    YouTubeStudyLogic.saveLastWatched(prefs, activeVideo)
+                    prefs.edit().putFloat(YouTubeStudyLogic.progressKey(activeVideo.id), seconds).apply()
+                },
+                onSelectVideo = { next ->
+                    YouTubeStudyLogic.saveLastWatched(prefs, next)
+                    selectedVideo = next
+                    watchedSeconds = YouTubeStudyLogic.progress(prefs, next.id)
+                },
+                onBack = {
+                    selectedVideo = null
+                    progressVersion++
+                },
+                modifier = Modifier.fillMaxSize()
             )
         }
-        if (loadError != null && catalog.videos.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+    }
+}
+
+@Composable
+private fun VideoFeedCard(
+    video: StudyVideo,
+    progressFraction: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val durationLabel = remember(video.durationSec) { YouTubeStudyLogic.formatDuration(video.durationSec) }
+    val thumbUrl = remember(video.id) { YouTubeStudyLogic.thumbnailUrl(video.id) }
+    val fallbackColor = subjectColor(video.subject)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(palette.elevated)
+        ) {
+            SubcomposeAsyncImage(
+                model = thumbUrl,
+                contentDescription = video.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                loading = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(palette.elevated),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = palette.textMuted,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                },
+                error = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(fallbackColor.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                tint = fallbackColor,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Text(
+                                text = video.subject,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = fallbackColor,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            )
+
+            // Duration badge bottom-right
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Black.copy(alpha = 0.78f))
+                    .padding(horizontal = 5.dp, vertical = 2.dp)
             ) {
-                Text("Could not load the lecture catalog", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = loadError.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = durationLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { reloadKey++ }) {
-                        Text("Retry")
-                    }
-                    OutlinedButton(onClick = {
-                        val diag = "YouTubeStudy catalog load failed: ${loadError.orEmpty()}\nversion=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN YouTube Diagnostics", diag))
-                        Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
-                    }) {
-                        Text("Copy diagnostics")
-                    }
-                }
             }
-        } else {
-            when (level) {
-                BrowseLevel.SUBJECTS -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(allSubjects) { value -> BrowseRow(value, "${visibleVideos.count { it.subject == value }} lectures") {
-                        subject = value; level = BrowseLevel.CHAPTERS
-                    } }
-                }
-                BrowseLevel.CHAPTERS -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(chapters) { value -> BrowseRow(value, "${subjectVideos.count { it.chapter == value }} lectures") {
-                        chapter = value; level = BrowseLevel.LECTURES
-                    } }
-                }
-                BrowseLevel.LECTURES -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val continueVideos = filtered.filter { YouTubeStudyLogic.progress(prefs, it.id) > 0f }
-                    if (continueVideos.isNotEmpty()) item { Text("Continue watching", style = MaterialTheme.typography.titleMedium) }
-                    items(continueVideos) { video -> VideoRow(video, prefs) { openVideo(video) { YouTubeStudyLogic.saveLastWatched(prefs, it); selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } }
-                    }
-                    items(filtered.filterNot { video -> continueVideos.any { it.id == video.id } }) { video -> VideoRow(video, prefs) { openVideo(video) { YouTubeStudyLogic.saveLastWatched(prefs, it); selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } } }
-                }
-                BrowseLevel.PLAYER -> Unit
+
+            // Watch progress bar across bottom of thumbnail
+            if (progressFraction > 0f) {
+                LinearProgressIndicator(
+                    progress = { progressFraction },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = palette.primary,
+                    trackColor = Color.Black.copy(alpha = 0.45f)
+                )
             }
+        }
+
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = video.title,
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${video.channelName} · ${video.chapter}",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
-private fun openVideo(video: StudyVideo, onSelected: (StudyVideo) -> Unit) = onSelected(video)
-
-@Composable
-private fun BrowseRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun VideoRow(video: StudyVideo, prefs: android.content.SharedPreferences, onClick: () -> Unit) {
-    val durationLabel = if (video.durationSec > 0) "${video.durationSec / 60} min" else "Lecture"
-    BrowseRow(video.title, "${video.channelName} · $durationLabel · ${video.chapter}" +
-        if (YouTubeStudyLogic.progress(prefs, video.id) > 0f) " · Continue" else "", onClick)
+private fun subjectColor(subject: String): Color = when (subject.trim().lowercase()) {
+    "physics" -> IndigoPrimary
+    "chemistry" -> EmeraldFocus
+    "maths", "mathematics" -> AmberStreak
+    "biology" -> IndigoBright
+    else -> IndigoPrimary
 }
 
 @Composable
 private fun StudyPlayer(
     video: StudyVideo,
-    nextVideo: StudyVideo?,
+    nextVideos: List<StudyVideo>,
     startSeconds: Float,
-    onPlayerReady: (YouTubePlayer) -> Unit,
     onProgress: (Float) -> Unit,
-    onPlayNext: (StudyVideo) -> Unit,
+    onSelectVideo: (StudyVideo) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     var offline by remember(video.id) { mutableStateOf(!isOnline(context)) }
     var ended by remember(video.id) { mutableStateOf(false) }
+
+    BackHandler(onBack = onBack)
+
     DisposableEffect(Unit) {
-        val activity = context as? android.app.Activity
+        val activity = context as? Activity
         val oldOrientation = activity?.requestedOrientation
-        onDispose { if (activity != null && oldOrientation != null) activity.requestedOrientation = oldOrientation }
-    }
-    LaunchedEffect(video.id) { offline = !isOnline(context); ended = false }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Back", Modifier.clickable(onClick = onBack).padding(8.dp))
-            Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        onDispose {
+            if (activity != null && oldOrientation != null) {
+                activity.requestedOrientation = oldOrientation
+            }
         }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+    }
+
+    LaunchedEffect(video.id) {
+        offline = !isOnline(context)
+        ended = false
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.bg)
+    ) {
+        Box(
+            modifier = if (isLandscape) {
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(Color.Black)
+            }
+        ) {
             if (offline) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Internet connection needed to play this lecture.")
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Internet needed to play",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White
+                    )
                 }
             } else {
                 androidx.compose.runtime.key(video.id) {
@@ -281,15 +661,29 @@ private fun StudyPlayer(
                                 enableAutomaticInitialization = false
                                 initialize(object : AbstractYouTubePlayerListener() {
                                     override fun onReady(youTubePlayer: YouTubePlayer) {
-                                        onPlayerReady(youTubePlayer)
-                                        if (startSeconds > 0f) youTubePlayer.loadVideo(video.id, YouTubeStudyLogic.resumePosition(startSeconds, video.durationSec))
-                                        else youTubePlayer.loadVideo(video.id, 0f)
+                                        val resumeAt = if (startSeconds > 0f) {
+                                            YouTubeStudyLogic.resumePosition(startSeconds, video.durationSec)
+                                        } else {
+                                            0f
+                                        }
+                                        youTubePlayer.loadVideo(video.id, resumeAt)
                                     }
-                                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) = onProgress(second)
-                                    override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+
+                                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                                        onProgress(second)
+                                    }
+
+                                    override fun onStateChange(
+                                        youTubePlayer: YouTubePlayer,
+                                        state: PlayerConstants.PlayerState
+                                    ) {
                                         if (state == PlayerConstants.PlayerState.ENDED) ended = true
                                     }
-                                    override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
+
+                                    override fun onError(
+                                        youTubePlayer: YouTubePlayer,
+                                        error: PlayerConstants.PlayerError
+                                    ) {
                                         offline = !isOnline(ctx)
                                     }
                                 }, true, options)
@@ -298,24 +692,63 @@ private fun StudyPlayer(
                     )
                 }
             }
+
+            // Back button overlay
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f))
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
             if (ended) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                    color = palette.surface.copy(alpha = 0.96f)
                 ) {
+                    val nextUp = nextVideos.firstOrNull()
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Lecture complete", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            text = "Lecture complete",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = palette.textPrimary
+                        )
                         Spacer(Modifier.height(8.dp))
-                        if (nextVideo != null) {
-                            Text("Next in ${video.chapter}", style = MaterialTheme.typography.labelLarge)
+                        if (nextUp != null) {
+                            Text(
+                                text = "Next in ${video.chapter}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.textSecondary
+                            )
                             Spacer(Modifier.height(6.dp))
-                            Text(nextVideo.title, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = nextUp.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Spacer(Modifier.height(16.dp))
-                            Button(onClick = { onPlayNext(nextVideo) }) {
+                            Button(
+                                onClick = { onSelectVideo(nextUp) },
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                            ) {
                                 Text("Play next lecture")
                             }
                             Spacer(Modifier.height(8.dp))
@@ -327,12 +760,94 @@ private fun StudyPlayer(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text("${video.channelName} · ${video.chapter}", Modifier.padding(12.dp))
+
+        if (!isLandscape) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(Dimens.space4),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = video.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${video.channelName} · ${video.chapter} · ${YouTubeStudyLogic.formatDuration(video.durationSec)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                    }
+                }
+
+                if (nextVideos.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "Next in ${video.chapter}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    items(nextVideos, key = { "next_${it.id}" }) { next ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(palette.surface)
+                                .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
+                                .clickable { onSelectVideo(next) }
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(104.dp)
+                                    .aspectRatio(16f / 9f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(palette.elevated)
+                            ) {
+                                SubcomposeAsyncImage(
+                                    model = YouTubeStudyLogic.thumbnailUrl(next.id),
+                                    contentDescription = next.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = next.title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${next.channelName} · ${YouTubeStudyLogic.formatDuration(next.durationSec)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 private fun isOnline(context: Context): Boolean = runCatching {
-    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-    manager.activeNetwork?.let { manager.getNetworkCapabilities(it)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) } == true
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    manager.activeNetwork?.let {
+        manager.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } == true
 }.getOrDefault(false)

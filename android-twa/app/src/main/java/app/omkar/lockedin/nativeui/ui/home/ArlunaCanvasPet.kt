@@ -555,7 +555,7 @@ fun ArlunaCanvasPet(
                     )
                 )
             }
-            coroutineScope.launch { playPetChirp(context) }
+            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(context)
             repeat(5) { idx ->
                 hearts.add(
                     HeartParticle(

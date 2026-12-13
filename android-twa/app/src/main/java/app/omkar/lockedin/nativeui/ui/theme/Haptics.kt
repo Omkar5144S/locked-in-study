@@ -14,13 +14,16 @@ import androidx.compose.ui.platform.LocalView
  * scroll and never bypass the user's choice with FLAG_IGNORE_GLOBAL_SETTING.
  */
 class LockedInHaptics(private val view: View) {
-    private fun isEnabled(): Boolean = runCatching {
-        Settings.System.getInt(
-            view.context.contentResolver,
-            Settings.System.HAPTIC_FEEDBACK_ENABLED,
-            1
-        ) == 1
-    }.getOrDefault(true)
+    private fun isEnabled(): Boolean {
+        if (!app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isHapticsSettingEnabled(view.context)) return false
+        return runCatching {
+            Settings.System.getInt(
+                view.context.contentResolver,
+                Settings.System.HAPTIC_FEEDBACK_ENABLED,
+                1
+            ) == 1
+        }.getOrDefault(true)
+    }
 
     private fun perform(constant: Int) {
         if (isEnabled()) view.performHapticFeedback(constant)

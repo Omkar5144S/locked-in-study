@@ -472,14 +472,19 @@ object EconomyAndPetStore {
         init(context)
         if (focusMinutes <= 0) return 0
         val award = EconomyLogic.focusCoinAward(focusMinutes, streakDays)
-        return ledger.updateWithResult { cur ->
+        val awarded = ledger.updateWithResult { cur ->
             EconomyLogic.applyFocusAward(cur, award) to award.coins
         }
+        if (awarded > 0) {
+            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
+        }
+        return awarded
     }
 
     fun awardSessionCompletionBonus(context: Context) {
         init(context)
         ledger.update { EconomyLogic.applyCompletionBonus(it) }
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
     }
 
     fun awardDoubtSolved(context: Context): Int {
@@ -492,15 +497,20 @@ object EconomyAndPetStore {
                 petXp = cur.petXp + 10
             )
         }
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
         return earnedCoins
     }
 
     fun awardReferralCoins(context: Context, coins: Int): Int {
         init(context)
         if (coins <= 0) return 0
-        return ledger.updateWithResult { cur ->
+        val awarded = ledger.updateWithResult { cur ->
             cur.copy(coins = cur.coins + coins) to coins
         }
+        if (awarded > 0) {
+            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
+        }
+        return awarded
     }
 
     fun setPetMood(mood: PetMood) {

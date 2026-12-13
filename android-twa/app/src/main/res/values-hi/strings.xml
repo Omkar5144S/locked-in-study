@@ -168,8 +168,15 @@
   <string name="profile_exam_target">कक्षा और परीक्षा लक्ष्य</string>
   <string name="profile_cd_drive_backup">अकाउंट और Google Drive बैकअप</string>
   <string name="profile_signed_in_as">%1$s के रूप में साइन इन</string>
+  <string name="profile_signed_in_subtitle">मैनेज करने के लिए टैप करें</string>
   <string name="profile_signin_drive_title">साइन इन करें</string>
-  <string name="profile_signin_subtitle">नोट्स सिंक करें और सभी डिवाइस पर स्ट्रीक सुरक्षित रखें</string>
+  <string name="profile_signin_subtitle">नोट्स सिंक करें और स्ट्रीक बनाए रखें</string>
+  <string name="profile_signed_out_label">साइन आउट हो गया</string>
+  <string name="onboarding_connecting">कनेक्ट हो रहा है…</string>
+  <string name="settings_sound_effects_title">साउंड इफ़ेक्ट्स</string>
+  <string name="settings_sound_effects_desc">टैप, फ़ोकस पूरा होने और रिवॉर्ड पर हल्की आवाज़</string>
+  <string name="settings_haptics_title">हैप्टिक्स</string>
+  <string name="settings_haptics_desc">बटन, टाइमर और साइन-इन पर हल्का वाइब्रेशन</string>
   <string name="profile_drive_connected">Google Drive appDataFolder जुड़ा है • बैकअप/रीस्टोर के लिए टैप करें</string>
   <string name="profile_drive_tap_sync">एक-टैप Google Drive appDataFolder बैकअप और सिंक</string>
   <string name="profile_sign_out">Sign out</string>

@@ -876,6 +876,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         )
         FocusTimerService.sync(ctx, isActiveSession = true)
         FocusOverlayService.sync(ctx)
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(ctx)
         startTicker()
     }
 
@@ -901,6 +902,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         FocusSessionStore.save(getApplication(), currentAnchor())
         FocusTimerService.sync(getApplication(), isActiveSession = true)
         FocusOverlayService.sync(getApplication())
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(getApplication())
     }
 
     fun reset() {
@@ -1051,6 +1053,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         FocusConfigStore.clearStrictDeadline(getApplication())
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
         SoundscapeController.onFocusTimerPausedOrCompleted(getApplication())
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTimerComplete(getApplication())
 
         val resetDuration = state.totalDurationMs
         _uiState.update {

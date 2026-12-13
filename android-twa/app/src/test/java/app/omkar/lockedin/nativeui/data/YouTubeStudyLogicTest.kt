@@ -50,4 +50,26 @@ class YouTubeStudyLogicTest {
         val allVisible = YouTubeStudyLogic.filterUnclassified(withOther, showUnclassified = true)
         assertTrue(allVisible.any { it.id == "4" })
     }
+
+    @Test fun categoryFilterPhysicsShowsOnlyPhysics() {
+        val physics = YouTubeStudyLogic.filterByCategory(sample, "Physics") { 0f }
+        assertEquals(listOf("1", "2"), physics.map { it.id })
+        val all = YouTubeStudyLogic.filterByCategory(sample, "All") { 0f }
+        assertEquals(listOf("1", "2", "3"), all.map { it.id })
+    }
+
+    @Test fun continueFilterShowsOnlyVideosWithProgressGreaterThanZero() {
+        val progressMap = mapOf("1" to 0f, "2" to 120f, "3" to 45f)
+        val filtered = YouTubeStudyLogic.filterByCategory(sample, "Continue") { id -> progressMap[id] ?: 0f }
+        assertEquals(listOf("2", "3"), filtered.map { it.id })
+        val continueList = YouTubeStudyLogic.continueWatching(sample) { id -> progressMap[id] ?: 0f }
+        assertEquals(listOf("2", "3"), continueList.map { it.id })
+    }
+
+    @Test fun thumbnailUrlBuilderFormatsKnownVideoId() {
+        assertEquals(
+            "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            YouTubeStudyLogic.thumbnailUrl("dQw4w9WgXcQ")
+        )
+    }
 }

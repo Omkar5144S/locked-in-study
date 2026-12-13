@@ -162,6 +162,8 @@ fun NativeSettingsSheet(
     // 3. Focus & Blocker state
     var defaultPomodoroMins by remember { mutableIntStateOf(prefs.getInt("default_pomodoro_mins", 25)) }
     var defaultBreakMins by remember { mutableIntStateOf(prefs.getInt("default_break_mins", 5)) }
+    var soundEffectsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isSoundEnabled(context)) }
+    var hapticsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isHapticsSettingEnabled(context)) }
     val hasUsagePerm = remember { FocusMonitorService.hasUsageStatsPermission(context) }
     val hasA11yPerm = remember { FocusAccessibilityService.isServiceEnabled(context) }
 
@@ -689,6 +691,51 @@ fun NativeSettingsSheet(
                     Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.settings_focus_guard_guide), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.settings_sound_effects_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.settings_sound_effects_desc), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    }
+                    Switch(
+                        checked = soundEffectsEnabled,
+                        onCheckedChange = { enabled ->
+                            soundEffectsEnabled = enabled
+                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.setSoundEnabled(context, enabled)
+                            if (enabled) app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(context)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ObsidianBg,
+                            checkedTrackColor = EmeraldFocus
+                        )
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.settings_haptics_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.settings_haptics_desc), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    }
+                    Switch(
+                        checked = hapticsEnabled,
+                        onCheckedChange = { enabled ->
+                            hapticsEnabled = enabled
+                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.setHapticsEnabled(context, enabled)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ObsidianBg,
+                            checkedTrackColor = EmeraldFocus
+                        )
+                    )
                 }
             }
 

@@ -53,6 +53,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -79,6 +80,7 @@ fun LockedInNavBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val context = LocalContext.current
     val haptics = rememberLockedInHaptics()
     val density = LocalDensity.current
     val destinations = LockedInDestination.entries
@@ -151,6 +153,7 @@ fun LockedInNavBar(
                             .coerceIn(0, destinations.lastIndex)
                         if (destinations[idx].route != latestCurrentRoute) {
                             haptics.confirm()
+                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(context)
                             latestOnNavigate(destinations[idx])
                         }
                     }
@@ -283,6 +286,7 @@ fun LockedInLandscapeRail(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val context = LocalContext.current
     val haptics = rememberLockedInHaptics()
     val density = LocalDensity.current
     val destinations = LockedInDestination.entries
@@ -385,6 +389,7 @@ fun LockedInLandscapeRail(
                             .coerceIn(0, destinations.lastIndex)
                         if (destinations[idx].route != latestCurrentRoute) {
                             haptics.confirm()
+                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(context)
                             latestOnNavigate(destinations[idx])
                         }
                     }

@@ -54,6 +54,57 @@ object YouTubeStudyLogic {
         return sameSubject.firstOrNull()
     }
 
+    fun nextInChapterList(videos: List<StudyVideo>, current: StudyVideo): List<StudyVideo> {
+        val sameChapter = videos.filter { it.subject == current.subject && it.chapter == current.chapter }
+        val idx = sameChapter.indexOfFirst { it.id == current.id }
+        val afterInChapter = if (idx >= 0 && idx + 1 < sameChapter.size) {
+            sameChapter.drop(idx + 1)
+        } else {
+            emptyList()
+        }
+        if (afterInChapter.isNotEmpty()) return afterInChapter
+        return videos.filter { it.subject == current.subject && it.id != current.id }.take(10)
+    }
+
+    fun thumbnailUrl(videoId: String): String =
+        "https://img.youtube.com/vi/${videoId.trim()}/hqdefault.jpg"
+
+    fun formatDuration(durationSec: Int): String {
+        if (durationSec <= 0) return "Lecture"
+        val hours = durationSec / 3600
+        val mins = (durationSec % 3600) / 60
+        val secs = durationSec % 60
+        return if (hours > 0) {
+            String.format(java.util.Locale.US, "%d:%02d:%02d", hours, mins, secs)
+        } else {
+            String.format(java.util.Locale.US, "%d:%02d", mins, secs)
+        }
+    }
+
+    fun progressFraction(savedSeconds: Float, durationSec: Int): Float {
+        if (savedSeconds <= 0f) return 0f
+        if (durationSec <= 0) return 0.15f
+        return (savedSeconds / durationSec.toFloat()).coerceIn(0f, 1f)
+    }
+
+    fun subjects(videos: List<StudyVideo>): List<String> =
+        videos.map { it.subject }.filter { it.isNotBlank() }.distinct().sorted()
+
+    fun filterByCategory(
+        videos: List<StudyVideo>,
+        category: String,
+        progressProvider: (String) -> Float
+    ): List<StudyVideo> = when {
+        category.equals("All", ignoreCase = true) || category.isBlank() -> videos
+        category.equals("Continue", ignoreCase = true) -> videos.filter { progressProvider(it.id) > 0f }
+        else -> videos.filter { it.subject.equals(category, ignoreCase = true) }
+    }
+
+    fun continueWatching(
+        videos: List<StudyVideo>,
+        progressProvider: (String) -> Float
+    ): List<StudyVideo> = videos.filter { progressProvider(it.id) > 0f }
+
     private const val KEY_LAST_VIDEO_ID = "last_video_id"
     private const val KEY_LAST_VIDEO_TITLE = "last_video_title"
 

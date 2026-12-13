@@ -2,7 +2,11 @@ package app.omkar.lockedin.nativeui.ui.profile
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.content.Intent
+import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -147,9 +152,15 @@ fun ProfileSheet(
         mutableStateOf(economyState.petCustomName)
     }
     var showAccountBackupSheet by remember { mutableStateOf(false) }
-    // Read afresh every recomposition so sign-in / sign-out are reflected immediately,
-    // instead of being pinned behind `remember(showAccountBackupSheet)`.
-    val signedInEmail = AccountMigrationManager.getSignedInEmail(context)
+    var signedInEmail by remember { mutableStateOf(AccountMigrationManager.getSignedInEmail(context)) }
+    var justSignedOutLabel by remember { mutableStateOf(false) }
+    val signOutCardAlpha = remember { Animatable(1f) }
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(showAccountBackupSheet) {
+        if (!showAccountBackupSheet) {
+            signedInEmail = AccountMigrationManager.getSignedInEmail(context)
+        }
+    }
     val hasDriveToken = !AccountMigrationManager.getCachedDriveAccessToken(context).isNullOrBlank()
 
     val previewInitials = initials.ifBlank { deriveInitials(displayName) }.take(2).uppercase()
@@ -470,6 +481,7 @@ fun ProfileSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer { alpha = signOutCardAlpha.value }
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(EmeraldDim.copy(alpha = 0.25f))
                     .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
@@ -494,13 +506,21 @@ fun ProfileSheet(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (signedInEmail.isNotBlank()) stringResource(R.string.profile_signed_in_as, signedInEmail) else stringResource(R.string.profile_signin_drive_title),
+                        text = when {
+                            justSignedOutLabel -> stringResource(R.string.profile_signed_out_label)
+                            signedInEmail.isNotBlank() -> stringResource(R.string.profile_signed_in_as, signedInEmail)
+                            else -> stringResource(R.string.profile_signin_drive_title)
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = stringResource(R.string.profile_signin_subtitle),
+                        text = if (signedInEmail.isNotBlank()) {
+                            stringResource(R.string.profile_signed_in_subtitle)
+                        } else {
+                            stringResource(R.string.profile_signin_subtitle)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = EmeraldFocus
                     )
@@ -517,6 +537,23 @@ fun ProfileSheet(
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                         .clickable {
                             AccountMigrationManager.signOutToGuest(context)
+                            signedInEmail = ""
+                            justSignedOutLabel = true
+                            coroutineScope.launch {
+                                val scale = runCatching {
+                                    Settings.Global.getFloat(
+                                        context.contentResolver,
+                                        Settings.Global.ANIMATOR_DURATION_SCALE,
+                                        1f
+                                    )
+                                }.getOrDefault(1f)
+                                if (scale > 0f) {
+                                    signOutCardAlpha.animateTo(0.6f, tween(140))
+                                    signOutCardAlpha.animateTo(1f, tween(140))
+                                }
+                                kotlinx.coroutines.delay(300L)
+                                justSignedOutLabel = false
+                            }
                             Toast.makeText(context, context.getString(R.string.profile_signed_out_toast), Toast.LENGTH_SHORT).show()
                         }
                         .padding(horizontal = Dimens.space3, vertical = 10.dp),
