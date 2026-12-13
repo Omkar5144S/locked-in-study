@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
@@ -485,7 +486,7 @@ fun ProfileSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.CloudSync,
+                        imageVector = Icons.Rounded.Person,
                         contentDescription = stringResource(R.string.profile_cd_drive_backup),
                         tint = EmeraldFocus,
                         modifier = Modifier.size(18.dp)
@@ -499,32 +500,29 @@ fun ProfileSheet(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = if (hasDriveToken) {
-                            stringResource(R.string.profile_drive_connected)
-                        } else {
-                            stringResource(R.string.profile_drive_tap_sync)
-                        },
+                        text = stringResource(R.string.profile_signin_subtitle),
                         style = MaterialTheme.typography.labelSmall,
                         color = EmeraldFocus
                     )
                 }
             }
 
-            // Sign out — clears Firebase presence token, email, and Drive token, returning to guest mode
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                    .clickable {
-                        AccountMigrationManager.signOutToGuest(context)
-                        Toast.makeText(context, context.getString(R.string.profile_signed_out_toast), Toast.LENGTH_SHORT).show()
-                    }
-                    .padding(horizontal = Dimens.space3, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            // Sign out — hidden for guests; clears Firebase presence token, email, and Drive token
+            if (AccountMigrationManager.shouldShowSignOut(signedInEmail)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
+                        .background(SlateElevated)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+                        .clickable {
+                            AccountMigrationManager.signOutToGuest(context)
+                            Toast.makeText(context, context.getString(R.string.profile_signed_out_toast), Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(horizontal = Dimens.space3, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 Box(
                     modifier = Modifier
                         .size(34.dp)
@@ -552,6 +550,7 @@ fun ProfileSheet(
                         color = TextSecondary
                     )
                 }
+            }
             }
 
             // Curated OLED & Eye-Comfort Theme Switcher

@@ -1,6 +1,9 @@
 package app.omkar.lockedin.nativeui.ui.ai
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,20 +60,30 @@ fun YouTubeStudyScreen(
     val context = LocalContext.current
     val store = remember(context) { YouTubeStudyCatalogStore(context.applicationContext) }
     var catalog by remember { mutableStateOf(YouTubeCatalog(0, emptyList(), emptyList())) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
     var level by remember { mutableStateOf(BrowseLevel.SUBJECTS) }
     var subject by remember { mutableStateOf("") }
     var chapter by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var language by remember { mutableStateOf("all") }
     var durationFilter by remember { mutableStateOf("all") }
+    var showUnclassified by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<StudyVideo?>(null) }
     var watchedSeconds by remember { mutableStateOf(0f) }
     var player by remember { mutableStateOf<YouTubePlayer?>(null) }
     val prefs = remember(context) { context.getSharedPreferences("youtube_study", Context.MODE_PRIVATE) }
 
-    LaunchedEffect(Unit) {
-        catalog = runCatching { store.loadBundled() }.getOrElse { YouTubeCatalog(0, emptyList(), emptyList()) }
-        store.refreshIfDue(BuildConfig.YOUTUBE_CATALOG_URL)?.let { catalog = it }
+    LaunchedEffect(reloadKey) {
+        loadError = null
+        catalog = runCatching { store.loadBundled() }.getOrElse { e ->
+            loadError = e.message ?: e::class.simpleName ?: "Unknown error"
+            YouTubeCatalog(0, emptyList(), emptyList())
+        }
+        store.refreshIfDue(BuildConfig.YOUTUBE_CATALOG_URL)?.let {
+            catalog = it
+            loadError = null
+        }
     }
     LaunchedEffect(initialVideoId, catalog.videos) {
         if (!initialVideoId.isNullOrBlank() && catalog.videos.isNotEmpty()) {
@@ -116,8 +129,9 @@ fun YouTubeStudyScreen(
         return
     }
 
-    val allSubjects = catalog.videos.map { it.subject }.distinct().sorted()
-    val subjectVideos = catalog.videos.filter { subject.isBlank() || it.subject == subject }
+    val visibleVideos = YouTubeStudyLogic.filterUnclassified(catalog.videos, showUnclassified)
+    val allSubjects = visibleVideos.map { it.subject }.distinct().sorted()
+    val subjectVideos = visibleVideos.filter { subject.isBlank() || it.subject == subject }
     val chapters = subjectVideos.map { it.chapter }.distinct().sorted()
     val filtered = YouTubeStudyLogic.search(subjectVideos.filter { chapter.isBlank() || it.chapter == chapter }, query)
         .filter { language == "all" || it.language.equals(language, true) }
@@ -146,25 +160,62 @@ fun YouTubeStudyScreen(
             FilterChip(selected = durationFilter == "short", onClick = { durationFilter = "short" }, label = { Text("Under 20 min") })
             FilterChip(selected = durationFilter == "full", onClick = { durationFilter = "full" }, label = { Text("20 min or more") })
         }
-        when (level) {
-            BrowseLevel.SUBJECTS -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(allSubjects) { value -> BrowseRow(value, "${catalog.videos.count { it.subject == value }} lectures") {
-                    subject = value; level = BrowseLevel.CHAPTERS
-                } }
-            }
-            BrowseLevel.CHAPTERS -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(chapters) { value -> BrowseRow(value, "${subjectVideos.count { it.chapter == value }} lectures") {
-                    chapter = value; level = BrowseLevel.LECTURES
-                } }
-            }
-            BrowseLevel.LECTURES -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val continueVideos = filtered.filter { YouTubeStudyLogic.progress(prefs, it.id) > 0f }
-                if (continueVideos.isNotEmpty()) item { Text("Continue watching", style = MaterialTheme.typography.titleMedium) }
-                items(continueVideos) { video -> VideoRow(video, prefs) { openVideo(video) { YouTubeStudyLogic.saveLastWatched(prefs, it); selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = showUnclassified,
+                onClick = { showUnclassified = !showUnclassified },
+                label = { Text("Show unclassified") }
+            )
+        }
+        if (loadError != null && catalog.videos.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Could not load the lecture catalog", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = loadError.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { reloadKey++ }) {
+                        Text("Retry")
+                    }
+                    OutlinedButton(onClick = {
+                        val diag = "YouTubeStudy catalog load failed: ${loadError.orEmpty()}\nversion=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN YouTube Diagnostics", diag))
+                        Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("Copy diagnostics")
+                    }
                 }
-                items(filtered.filterNot { video -> continueVideos.any { it.id == video.id } }) { video -> VideoRow(video, prefs) { openVideo(video) { YouTubeStudyLogic.saveLastWatched(prefs, it); selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } } }
             }
-            BrowseLevel.PLAYER -> Unit
+        } else {
+            when (level) {
+                BrowseLevel.SUBJECTS -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(allSubjects) { value -> BrowseRow(value, "${visibleVideos.count { it.subject == value }} lectures") {
+                        subject = value; level = BrowseLevel.CHAPTERS
+                    } }
+                }
+                BrowseLevel.CHAPTERS -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(chapters) { value -> BrowseRow(value, "${subjectVideos.count { it.chapter == value }} lectures") {
+                        chapter = value; level = BrowseLevel.LECTURES
+                    } }
+                }
+                BrowseLevel.LECTURES -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val continueVideos = filtered.filter { YouTubeStudyLogic.progress(prefs, it.id) > 0f }
+                    if (continueVideos.isNotEmpty()) item { Text("Continue watching", style = MaterialTheme.typography.titleMedium) }
+                    items(continueVideos) { video -> VideoRow(video, prefs) { openVideo(video) { YouTubeStudyLogic.saveLastWatched(prefs, it); selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } }
+                    }
+                    items(filtered.filterNot { video -> continueVideos.any { it.id == video.id } }) { video -> VideoRow(video, prefs) { openVideo(video) { YouTubeStudyLogic.saveLastWatched(prefs, it); selected = it; watchedSeconds = YouTubeStudyLogic.progress(prefs, it.id); level = BrowseLevel.PLAYER } } }
+                }
+                BrowseLevel.PLAYER -> Unit
+            }
         }
     }
 }

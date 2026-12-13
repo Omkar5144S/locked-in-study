@@ -53,7 +53,7 @@
   <string name="auth_err_google_failed">Google Sign-In विफल रहा</string>
   <string name="auth_err_google_failed_code">Google Sign-In विफल रहा (कोड %1$d: %2$s)।</string>
   <string name="auth_err_google_no_token">Google Sign-In से टोकन नहीं मिला। ऑफ़लाइन Guest मोड चालू है।</string>
-  <string name="auth_err_google_cancelled">Google Sign-In रद्द किया गया। ऑफ़लाइन Guest मोड चालू है।</string>
+  <string name="auth_err_google_cancelled">Google Sign-In पूरा नहीं हो सका। अगर आपने इसे रद्द नहीं किया है, तो ऐप की signing key Google Cloud में रजिस्टर नहीं है। Settings -> Diagnostics खोलकर अपना SHA-1 कॉपी करें, फिर इसे अपने Android OAuth client में जोड़ें।</string>
   <string name="auth_msg_drive_authorized">Google Drive appDataFolder अधिकृत हो गया!</string>
   <string name="auth_err_drive_failed">Drive प्राधिकरण विफल रहा</string>
   <string name="auth_err_drive_cancelled">Google Drive प्राधिकरण रद्द किया गया।</string>
@@ -167,8 +167,9 @@
   <string name="profile_custom_subjects_placeholder">Sketching, CAD, History, Portfolio</string>
   <string name="profile_exam_target">कक्षा और परीक्षा लक्ष्य</string>
   <string name="profile_cd_drive_backup">अकाउंट और Google Drive बैकअप</string>
-  <string name="profile_signed_in_as">Signed in: %1$s</string>
-  <string name="profile_signin_drive_title">Sign-In और Google Drive बैकअप</string>
+  <string name="profile_signed_in_as">%1$s के रूप में साइन इन</string>
+  <string name="profile_signin_drive_title">साइन इन करें</string>
+  <string name="profile_signin_subtitle">नोट्स सिंक करें और सभी डिवाइस पर स्ट्रीक सुरक्षित रखें</string>
   <string name="profile_drive_connected">Google Drive appDataFolder जुड़ा है • बैकअप/रीस्टोर के लिए टैप करें</string>
   <string name="profile_drive_tap_sync">एक-टैप Google Drive appDataFolder बैकअप और सिंक</string>
   <string name="profile_sign_out">Sign out</string>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { buildCatalog, parseDuration, parseRssFeed, tagVideo } from '../scripts/build-youtube-catalog.mjs';
+import { BLOCK_PATTERNS, buildCatalog, isBlockedTitle, lectureScore, parseDuration, parseRssFeed, tagVideo } from '../scripts/build-youtube-catalog.mjs';
 
 test('catalog parser tags subject and chapter from lecture titles', () => {
   assert.deepEqual(tagVideo('Electrostatics 01'), { subject: 'Physics', chapter: 'Electrostatics' });
@@ -73,12 +73,32 @@ test('duration parser handles hours, minutes, seconds and invalid input', () => 
   assert.equal(parseDuration('bad'), 0);
 });
 
+test('blocklist drops shorts, vlog, and motivation titles', () => {
+  assert.equal(isBlockedTitle('Quick physics #shorts'), true);
+  assert.equal(isBlockedTitle('Kota Hostel Vlog Day 1'), true);
+  assert.equal(isBlockedTitle('JEE Motivation 2027'), true);
+  assert.equal(isBlockedTitle('Electrostatics 01 Lecture'), false);
+
+  const channels = [{ id: 'channel-1', name: 'Test', subject: 'Physics', language: 'en' }];
+  const videos = [
+    { id: 'v-short', snippet: { channelId: 'channel-1', title: 'Physics Shorts Trick', publishedAt: '2026-01-01T00:00:00Z' }, isRss: true },
+    { id: 'v-vlog', snippet: { channelId: 'channel-1', title: 'My Study Vlog', publishedAt: '2026-01-01T00:00:00Z' }, isRss: true },
+    { id: 'v-lec', snippet: { channelId: 'channel-1', title: 'Electrostatics 01 Lecture', publishedAt: '2026-01-01T00:00:00Z' }, isRss: true }
+  ];
+  const catalog = buildCatalog(channels, videos);
+  assert.deepEqual(catalog.videos.map(v => v.id), ['v-lec']);
+  assert.ok(lectureScore('Electrostatics 01 Lecture JEE') > lectureScore('Random note'));
+});
+
 test('committed youtube-catalog.json has at least 300 videos from 20+ channels with subjects and chapters', () => {
   const catalog = JSON.parse(readFileSync(resolve(process.cwd(), 'data/youtube-catalog.json'), 'utf8'));
   assert.ok(catalog.channels.length >= 20, `Expected >= 20 channels, got ${catalog.channels.length}`);
   assert.ok(catalog.videos.length >= 300, `Expected >= 300 videos, got ${catalog.videos.length}`);
+  const otherCount = catalog.videos.filter(v => v.chapter === 'Other').length;
+  assert.ok(otherCount / catalog.videos.length < 0.30, `Expected Other < 30%, got ${otherCount}/${catalog.videos.length}`);
   for (const video of catalog.videos) {
     assert.ok(video.subject && video.subject.length > 0, `Missing subject on ${video.id}`);
     assert.ok(video.chapter && video.chapter.length > 0, `Missing chapter on ${video.id}`);
+    assert.equal(BLOCK_PATTERNS.some(p => p.test(video.title)), false, `Blocked title leaked into catalog: ${video.title}`);
   }
 });

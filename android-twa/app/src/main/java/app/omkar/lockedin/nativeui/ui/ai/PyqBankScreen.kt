@@ -100,8 +100,12 @@ fun PyqBankScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val questions = remember(context) {
-        runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList())
+    var questions by remember(context) {
+        mutableStateOf(runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList()))
+    }
+    LaunchedEffect(Unit) {
+        PyqBankStore.syncCustomFromFirestore(context)
+        questions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(questions)
     }
     var stats by remember(context) { mutableStateOf(PyqBankStore.getStats(context)) }
     var dailyStreak by remember(context) { mutableIntStateOf(PyqBankStore.getDailyStreak(context)) }

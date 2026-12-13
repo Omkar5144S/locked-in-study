@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.placeholders
+import app.omkar.lockedin.BuildConfig
+import app.omkar.lockedin.PresenceAuth
+import app.omkar.lockedin.nativeui.data.AdminGate
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.app.Activity
@@ -186,6 +189,11 @@ fun NativeSettingsSheet(
         mutableStateOf(StudyHistoryStore.isWeeklyReportNotificationEnabled(context))
     }
     var showReminderTimePicker by remember { mutableStateOf(false) }
+    var showAdminPyqEditor by remember { mutableStateOf(false) }
+    var showAdminDiagnostics by remember { mutableStateOf(false) }
+    val isAdminUser = remember(context) {
+        AdminGate.isAdmin(PresenceAuth.getUid(context), BuildConfig.ADMIN_UID)
+    }
 
     // 7. Exam countdown widget state
     var examDateKey by remember { mutableStateOf(StudyHistoryStore.getExamDateKey(context)) }
@@ -994,6 +1002,16 @@ fun NativeSettingsSheet(
                     }
                 }
 
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { showAdminDiagnostics = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(Dimens.radiusSm)
+                    ) {
+                        Text("Diagnostics", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+
                 // R2 Step 1c: long-press version toggles the ink-latency debug overlay.
                 val latencyPrefs = remember {
                     context.getSharedPreferences("lockedin_latency_debug", Context.MODE_PRIVATE)
@@ -1017,8 +1035,43 @@ fun NativeSettingsSheet(
                 )
             }
 
+            if (isAdminUser) {
+                HorizontalDivider(color = palette.border)
+
+                SettingsSectionCard(
+                    title = "Admin",
+                    subtitle = "Custom PYQ editor & live diagnostics",
+                    icon = Icons.Rounded.Security
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { showAdminPyqEditor = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                        ) {
+                            Text("PYQ Editor", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = { showAdminDiagnostics = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(Dimens.radiusSm)
+                        ) {
+                            Text("Diagnostics", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showAdminPyqEditor) {
+        AdminPyqEditorDialog(onDismiss = { showAdminPyqEditor = false })
+    }
+    if (showAdminDiagnostics) {
+        AdminDiagnosticsDialog(onDismiss = { showAdminDiagnostics = false })
     }
 
     if (showReminderTimePicker) {

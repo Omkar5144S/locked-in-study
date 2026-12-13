@@ -67,6 +67,8 @@ object AccountMigrationManager {
             .apply()
     }
 
+    fun shouldShowSignOut(signedInEmail: String): Boolean = signedInEmail.isNotBlank()
+
     fun signOutToGuest(context: Context) {
         PresenceAuth.invalidateToken(context)
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
@@ -221,16 +223,20 @@ object AccountMigrationManager {
     fun mapFirebaseAuthError(rawCode: String): String {
         val code = rawCode.substringBefore(" ").trim().uppercase()
         return when {
-            code.contains("INVALID_IDP_RESPONSE") -> "Google credential rejected. Check Firebase Google provider & SHA-1/256 config."
-            code.contains("OPERATION_NOT_ALLOWED") -> "Google Sign-In is disabled in Firebase Console."
+            code.contains("INVALID_IDP_RESPONSE") ->
+                "Google rejected the sign-in. The app's signing key is not registered in Google Cloud. See Settings → Diagnostics."
+            code.contains("DEVELOPER_ERROR") ->
+                "Sign-in is misconfigured. The SHA-1 fingerprint is missing in Google Cloud."
+            code.contains("OPERATION_NOT_ALLOWED") ->
+                "Google sign-in is disabled for this project."
             code.contains("USER_DISABLED") -> "This account has been disabled."
             code.contains("CREDENTIAL_ALREADY_IN_USE") || code.contains("EMAIL_EXISTS") ->
                 "This Google account is already linked to another profile."
             code.contains("TOO_MANY_ATTEMPTS") -> "Too many sign-in attempts. Wait a moment and try again."
-            code.contains("NETWORK") -> "Network unavailable. Offline guest mode remains active."
+            code.contains("NETWORK") -> "No internet. Try again when you are online."
             code.contains("WEAK_PASSWORD") -> "Password is too weak. Use 6+ characters."
             code.contains("INVALID_EMAIL") -> "Please enter a valid email address."
-            else -> "Sign-in failed ($code). Offline guest mode remains active."
+            else -> "Sign-in failed. Offline guest mode remains active."
         }
     }
 

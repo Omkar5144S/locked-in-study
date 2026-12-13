@@ -92,7 +92,9 @@
   <string name="auth_err_google_failed">Google Sign-In failed</string>
   <string name="auth_err_google_failed_code">Google Sign-In failed (code %1$d: %2$s).</string>
   <string name="auth_err_google_no_token">Google Sign-In returned no access token. Offline guest mode remains active.</string>
-  <string name="auth_err_google_cancelled">Google Sign-In cancelled. Offline guest mode remains active.</string>
+  <!-- Filled from Google Cloud Console -> Credentials -> OAuth 2.0 Client IDs -> Web client -->
+  <string name="default_web_client_id" translatable="false"></string>
+  <string name="auth_err_google_cancelled">Google Sign-In did not complete. If you did not cancel, the app\'s signing key is not registered in Google Cloud. Open Settings -> Diagnostics to copy your SHA-1, then add it to your Android OAuth client.</string>
   <string name="auth_msg_drive_authorized">Google Drive appDataFolder authorized!</string>
   <string name="auth_err_drive_failed">Drive authorization failed</string>
   <string name="auth_err_drive_cancelled">Google Drive authorization cancelled.</string>
@@ -206,8 +208,9 @@
   <string name="profile_custom_subjects_placeholder">Sketching, CAD, History, Portfolio</string>
   <string name="profile_exam_target">Class &amp; Exam Target</string>
   <string name="profile_cd_drive_backup">Account &amp; Google Drive Backup</string>
-  <string name="profile_signed_in_as">Signed in: %1$s</string>
-  <string name="profile_signin_drive_title">Sign-In &amp; Google Drive Backup</string>
+  <string name="profile_signed_in_as">Signed in as %1$s</string>
+  <string name="profile_signin_drive_title">Sign in</string>
+  <string name="profile_signin_subtitle">Sync notes and keep your streak across devices</string>
   <string name="profile_drive_connected">Google Drive appDataFolder connected • Tap to backup/restore</string>
   <string name="profile_drive_tap_sync">One-tap Google Drive appDataFolder backup &amp; sync</string>
   <string name="profile_sign_out">Sign out</string>

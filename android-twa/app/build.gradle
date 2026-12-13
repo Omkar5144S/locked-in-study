@@ -31,6 +31,7 @@ def turnUrls = System.getenv("TURN_URLS") ?: turnLocalProps.getProperty("TURN_UR
 def turnUsername = System.getenv("TURN_USERNAME") ?: turnLocalProps.getProperty("TURN_USERNAME", "") ?: ""
 def turnPassword = System.getenv("TURN_PASSWORD") ?: turnLocalProps.getProperty("TURN_PASSWORD", "") ?: ""
 def youtubeCatalogUrl = System.getenv("YOUTUBE_CATALOG_URL") ?: turnLocalProps.getProperty("YOUTUBE_CATALOG_URL", "") ?: ""
+def adminUid = (System.getenv("ADMIN_UID") ?: project.findProperty("ADMIN_UID") ?: turnLocalProps.getProperty("ADMIN_UID", "") ?: "").toString().trim()
 
 android {
     compileSdkVersion 36
@@ -39,12 +40,13 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 237
-        versionName "1.9.2"
+        versionCode 238
+        versionName "1.9.3.1"
         buildConfigField "String", "TURN_URLS", "\"${turnUrls.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_USERNAME", "\"${turnUsername.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_PASSWORD", "\"${turnPassword.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "YOUTUBE_CATALOG_URL", "\"${youtubeCatalogUrl.replace('\\', '\\\\').replace('"', '\\"')}\""
+        buildConfigField "String", "ADMIN_UID", "\"${adminUid.replace('\\', '\\\\').replace('"', '\\"')}\""
 
         resValue "string", "appName", "LOCKED-IN Study"
         resValue "string", "launcherName", "LOCKED-IN"

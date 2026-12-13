@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.3.1 — Signing SHA-1 diagnostics & OAuth guidance (2026-12-14)
+
+- **Signing SHA-1 in Diagnostics (`SigningSha1Helper.kt`, `AdminDialogs.kt`, `PlaceholderScreens.kt`)**: read the app's signing certificate SHA-1 at runtime via `PackageManager.GET_SIGNING_CERTIFICATES` (with `GET_SIGNATURES` fallback on API 26–27), format as `AA:BB:CC:...`, expose `Settings → Diagnostics` to all users, and add a "Copy SHA-1" button.
+- **Actionable Google Sign-In Error (`values/strings.xml`, `values-hi/strings.xml`)**: updated `auth_err_google_cancelled` in English and Hindi to direct users to `Settings → Diagnostics` to copy their SHA-1 and register it in their Android OAuth client, and added empty `default_web_client_id` placeholder (`translatable="false"`) with console instructions comment.
+- **Tests (`Release193LogicTest.kt`)**: added unit test verifying `SigningSha1Helper` outputs 20 colon-separated uppercase hex pairs.
+- **Version alignment**: `1.9.3.1` / `versionCode 238`.
+
 ## v1.9.2 — Distribution loop (2026-12-13)
 
 - **Shareable Study Report Card (`WeeklyReportCardRenderer.kt`, `FocusHomeScreen.kt`)**: added "Share my week" on `WeeklyReportCard` rendering a dark-theme PNG in `1080×1920` (Story) or `1080×1080` (Post) with weekly hours, streak length, best subject, subject bars, app link badge, and optional student name, saved to cache and shared via `FileProvider` without uploading.

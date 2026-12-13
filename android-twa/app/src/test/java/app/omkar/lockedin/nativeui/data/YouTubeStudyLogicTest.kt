@@ -42,4 +42,12 @@ class YouTubeStudyLogicTest {
             YouTubeStudyLogic.versionUrlFor("https://cdn.example.com/youtube-catalog.json")
         )
     }
+
+    @Test fun unclassifiedOtherVideosAreHiddenByDefaultAndShownWhenToggled() {
+        val withOther = sample + StudyVideo("4", "Random", "c", "Channel", 600, "", "Physics", "Other", "en")
+        val defaultVisible = YouTubeStudyLogic.filterUnclassified(withOther, showUnclassified = false)
+        assertFalse(defaultVisible.any { it.id == "4" })
+        val allVisible = YouTubeStudyLogic.filterUnclassified(withOther, showUnclassified = true)
+        assertTrue(allVisible.any { it.id == "4" })
+    }
 }

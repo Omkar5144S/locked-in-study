@@ -1,8 +1,14 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import app.omkar.lockedin.PresenceAuth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -115,6 +121,54 @@ object PyqBankLogic {
             tags = cleanTags,
             source = cleanSource
         )
+    }
+
+    fun validateCustomQuestion(
+        subject: String,
+        chapter: String,
+        q: String,
+        opts: List<String>,
+        ans: Int,
+        solution: String,
+        trap: String
+    ): String? {
+        if (subject.isBlank()) return "Subject is required."
+        if (chapter.isBlank()) return "Chapter is required."
+        if (q.isBlank()) return "Question text is required."
+        if (opts.size != 4 || opts.any { it.isBlank() }) return "Exactly 4 non-empty options are required."
+        if (ans !in 0..3) return "Correct answer index must be between 0 and 3."
+        if (solution.isBlank()) return "Solution is required."
+        if (trap.isBlank()) return "Trap note is required."
+        return null
+    }
+
+    fun mergeBundledAndCustom(bundled: List<PyqQuestion>, custom: List<PyqQuestion>): List<PyqQuestion> {
+        if (custom.isEmpty()) return bundled
+        val byId = LinkedHashMap<String, PyqQuestion>(bundled.size + custom.size)
+        for (item in bundled) byId[item.id] = item
+        for (item in custom) byId[item.id] = item
+        return byId.values.toList()
+    }
+
+    fun toJsonArray(questions: List<PyqQuestion>): String {
+        val arr = JSONArray()
+        for (item in questions) {
+            arr.put(JSONObject().apply {
+                put("id", item.id)
+                put("subject", item.subject)
+                put("chapter", item.chapter)
+                put("exam", item.exam)
+                put("difficulty", item.difficulty)
+                put("q", item.q)
+                put("opts", JSONArray(item.opts))
+                put("ans", item.ans)
+                put("solution", item.solution)
+                put("trap", item.trap)
+                put("tags", JSONArray(item.tags))
+                put("source", item.source)
+            })
+        }
+        return arr.toString()
     }
 
     fun inferSubject(chapter: String): String {
@@ -260,13 +314,174 @@ object PyqBankStore {
     private const val KEY_REMINDER_ENABLED = "daily_reminder_enabled"
     private const val KEY_REMINDER_HOUR = "daily_reminder_hour"
     private const val KEY_REMINDER_MINUTE = "daily_reminder_minute"
+    private const val KEY_CUSTOM_JSON = "custom_pyq_json"
+    private const val FIRESTORE_BASE =
+        "https://firestore.googleapis.com/v1/projects/my-study-project-c37cd/databases/(default)/documents"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun loadBundled(context: Context): List<PyqQuestion> {
+    fun loadBundledOnly(context: Context): List<PyqQuestion> {
         val json = context.assets.open("pyq-bank.json").bufferedReader().use { it.readText() }
         return PyqBankLogic.parse(json)
+    }
+
+    fun loadBundled(context: Context): List<PyqQuestion> =
+        PyqBankLogic.mergeBundledAndCustom(loadBundledOnly(context), loadCachedCustom(context))
+
+    fun bundledCount(context: Context): Int = runCatching { loadBundledOnly(context).size }.getOrDefault(0)
+
+    fun customCount(context: Context): Int = loadCachedCustom(context).size
+
+    fun loadCachedCustom(context: Context): List<PyqQuestion> {
+        val raw = prefs(context).getString(KEY_CUSTOM_JSON, null) ?: return emptyList()
+        return runCatching { PyqBankLogic.parse(raw) }.getOrDefault(emptyList())
+    }
+
+    private fun saveCachedCustom(context: Context, list: List<PyqQuestion>) {
+        prefs(context).edit().putString(KEY_CUSTOM_JSON, PyqBankLogic.toJsonArray(list)).apply()
+    }
+
+    suspend fun syncCustomFromFirestore(context: Context): List<PyqQuestion> = withContext(Dispatchers.IO) {
+        runCatching {
+            val apiKey = URLEncoder.encode(LeaderboardRepository.WEB_API_KEY, "UTF-8")
+            val conn = (URL("$FIRESTORE_BASE/pyq_custom?pageSize=200&key=$apiKey").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6_000
+                readTimeout = 8_000
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) return@withContext loadCachedCustom(context)
+            val docs = JSONObject(body).optJSONArray("documents") ?: JSONArray()
+            val parsed = (0 until docs.length()).mapNotNull { idx ->
+                val doc = docs.optJSONObject(idx) ?: return@mapNotNull null
+                fromFirestoreDocument(doc)
+            }
+            saveCachedCustom(context, parsed)
+            parsed
+        }.getOrElse { loadCachedCustom(context) }
+    }
+
+    suspend fun saveCustomQuestion(context: Context, question: PyqQuestion): Result<PyqQuestion> = withContext(Dispatchers.IO) {
+        val token = PresenceAuth.getIdToken(context)
+        if (token.isNullOrBlank()) {
+            return@withContext Result.failure(IllegalStateException("Sign in as admin before saving custom PYQs."))
+        }
+        val clean = question.copy(
+            id = question.id.ifBlank { "custom-${System.currentTimeMillis()}" },
+            source = "custom"
+        )
+        runCatching {
+            val apiKey = URLEncoder.encode(LeaderboardRepository.WEB_API_KEY, "UTF-8")
+            val docId = URLEncoder.encode(clean.id, "UTF-8")
+            val conn = (URL("$FIRESTORE_BASE/pyq_custom/$docId?key=$apiKey").openConnection() as HttpURLConnection).apply {
+                requestMethod = "PATCH"
+                connectTimeout = 6_000
+                readTimeout = 8_000
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            }
+            val payload = toFirestoreFields(clean).toString()
+            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                error("Firestore save failed (HTTP $code): ${body.take(180)}")
+            }
+            val updated = loadCachedCustom(context).filterNot { it.id == clean.id } + clean
+            saveCachedCustom(context, updated)
+            clean
+        }
+    }
+
+    suspend fun deleteCustomQuestion(context: Context, questionId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val token = PresenceAuth.getIdToken(context)
+        if (token.isNullOrBlank()) {
+            return@withContext Result.failure(IllegalStateException("Sign in as admin before deleting custom PYQs."))
+        }
+        runCatching {
+            val apiKey = URLEncoder.encode(LeaderboardRepository.WEB_API_KEY, "UTF-8")
+            val docId = URLEncoder.encode(questionId, "UTF-8")
+            val conn = (URL("$FIRESTORE_BASE/pyq_custom/$docId?key=$apiKey").openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                connectTimeout = 6_000
+                readTimeout = 8_000
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299 && code != 404) {
+                error("Firestore delete failed (HTTP $code): ${body.take(180)}")
+            }
+            val updated = loadCachedCustom(context).filterNot { it.id == questionId }
+            saveCachedCustom(context, updated)
+        }
+    }
+
+    suspend fun testFirestoreReachable(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val apiKey = URLEncoder.encode(LeaderboardRepository.WEB_API_KEY, "UTF-8")
+            val conn = (URL("$FIRESTORE_BASE/pyq_custom?pageSize=1&key=$apiKey").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4_000
+                readTimeout = 5_000
+            }
+            conn.responseCode in 200..299
+        }.getOrDefault(false)
+    }
+
+    private fun fromFirestoreDocument(doc: JSONObject): PyqQuestion? {
+        val fields = doc.optJSONObject("fields") ?: return null
+        val docName = doc.optString("name", "")
+        val docId = docName.substringAfterLast('/').ifBlank { fields.optJSONObject("id")?.optString("stringValue", "") ?: "" }
+        val optsValues = fields.optJSONObject("opts")?.optJSONObject("arrayValue")?.optJSONArray("values") ?: return null
+        val opts = (0 until optsValues.length()).mapNotNull { idx ->
+            optsValues.optJSONObject(idx)?.optString("stringValue")
+        }
+        val tagsValues = fields.optJSONObject("tags")?.optJSONObject("arrayValue")?.optJSONArray("values")
+        val tags = if (tagsValues != null) {
+            (0 until tagsValues.length()).mapNotNull { idx -> tagsValues.optJSONObject(idx)?.optString("stringValue") }
+        } else {
+            emptyList()
+        }
+        val ansStr = fields.optJSONObject("ans")?.optString("integerValue") ?: "0"
+        return PyqBankLogic.normalizeQuestion(
+            id = docId,
+            subject = fields.optJSONObject("subject")?.optString("stringValue", "").orEmpty(),
+            chapter = fields.optJSONObject("chapter")?.optString("stringValue", "").orEmpty(),
+            exam = fields.optJSONObject("exam")?.optString("stringValue", "JEE Main").orEmpty(),
+            difficulty = fields.optJSONObject("difficulty")?.optString("stringValue", "medium").orEmpty(),
+            q = fields.optJSONObject("q")?.optString("stringValue", "").orEmpty(),
+            opts = opts,
+            ans = ansStr.toIntOrNull() ?: 0,
+            solution = fields.optJSONObject("solution")?.optString("stringValue", "").orEmpty(),
+            trap = fields.optJSONObject("trap")?.optString("stringValue", "").orEmpty(),
+            tags = tags,
+            source = fields.optJSONObject("source")?.optString("stringValue", "custom").orEmpty()
+        )
+    }
+
+    private fun toFirestoreFields(q: PyqQuestion): JSONObject {
+        fun strVal(v: String) = JSONObject().put("stringValue", v)
+        fun arrVal(items: List<String>) = JSONObject().put(
+            "arrayValue",
+            JSONObject().put("values", JSONArray().apply { items.forEach { put(strVal(it)) } })
+        )
+        val fields = JSONObject()
+            .put("id", strVal(q.id))
+            .put("subject", strVal(q.subject))
+            .put("chapter", strVal(q.chapter))
+            .put("exam", strVal(q.exam))
+            .put("difficulty", strVal(q.difficulty))
+            .put("q", strVal(q.q))
+            .put("opts", arrVal(q.opts))
+            .put("ans", JSONObject().put("integerValue", q.ans.toString()))
+            .put("solution", strVal(q.solution))
+            .put("trap", strVal(q.trap))
+            .put("tags", arrVal(q.tags))
+            .put("source", strVal("custom"))
+        return JSONObject().put("fields", fields)
     }
 
     fun getStats(context: Context): Map<String, PyqAttemptStat> {

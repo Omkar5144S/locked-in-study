@@ -20,11 +20,19 @@ data class StudyVideo(
 )
 
 data class StudyChannel(val id: String, val name: String, val subject: String, val language: String)
-data class YouTubeCatalog(val version: Int, val channels: List<StudyChannel>, val videos: List<StudyVideo>)
+data class YouTubeCatalog(
+    val version: Int,
+    val channels: List<StudyChannel>,
+    val videos: List<StudyVideo>,
+    val generatedAt: String = ""
+)
 
 object YouTubeStudyLogic {
     const val MIN_VIDEO_SECONDS = 90
     fun keepVideo(durationSec: Int): Boolean = durationSec == 0 || durationSec >= MIN_VIDEO_SECONDS
+    fun filterUnclassified(videos: List<StudyVideo>, showUnclassified: Boolean): List<StudyVideo> =
+        if (showUnclassified) videos else videos.filterNot { it.chapter.equals("Other", ignoreCase = true) }
+
     fun search(videos: List<StudyVideo>, query: String): List<StudyVideo> {
         val clean = query.trim()
         if (clean.isEmpty()) return videos
@@ -84,7 +92,7 @@ object YouTubeStudyLogic {
                 obj.optString("chapter", "Other"), obj.optString("language", "en")
             )
         }.filter { keepVideo(it.durationSec) }
-        return YouTubeCatalog(root.optInt("version", 0), channels, videos)
+        return YouTubeCatalog(root.optInt("version", 0), channels, videos, root.optString("generatedAt", ""))
     }
 
     private inline fun <T> JSONArray?.toObjects(map: (JSONObject) -> T): List<T> {
@@ -111,6 +119,11 @@ class YouTubeStudyCatalogStore(private val context: Context) {
 
     suspend fun refreshIfDue(url: String): YouTubeCatalog? = withContext(Dispatchers.IO) {
         if (url.isBlank() || System.currentTimeMillis() - prefs.getLong(KEY_CHECKED_AT, 0L) < DAY_MS) return@withContext null
+        forceRefresh(url)
+    }
+
+    suspend fun forceRefresh(url: String): YouTubeCatalog? = withContext(Dispatchers.IO) {
+        if (url.isBlank()) return@withContext null
         try {
             val versionConnection = java.net.URL(YouTubeStudyLogic.versionUrlFor(url)).openConnection() as java.net.HttpURLConnection
             versionConnection.connectTimeout = 5_000

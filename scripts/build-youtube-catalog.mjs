@@ -12,15 +12,35 @@ export function parseDuration(value = '') {
   return match ? Number(match[1] || 0) * 3600 + Number(match[2] || 0) * 60 + Number(match[3] || 0) : 0;
 }
 
+export const BLOCK_PATTERNS = [
+  /shorts?/i, /vlog/i, /motivation/i, /english speaking/i,
+  /#shorts/i, /reels?/i, /podcast/i, /interview/i,
+  /unboxing/i, /day in (my|the) life/i,
+  /result reaction/i, /emotional/i, /story/i
+];
+
+export function isBlockedTitle(title = '') {
+  return BLOCK_PATTERNS.some(pattern => pattern.test(title));
+}
+
+export function lectureScore(title = '') {
+  let s = 0;
+  if (/\b(lecture|lec|class|chapter|part)\b/i.test(title)) s += 2;
+  if (/\b(jee|neet|cbse|ncert)\b/i.test(title)) s += 1;
+  if (/\d{1,2}:\d{2}/.test(title)) s += 1;
+  if (/\b(full|complete|one shot)\b/i.test(title)) s += 1;
+  return s;
+}
+
 export const CHAPTER_RULES = [
   // Physics
   { chapter: 'Units & Dimensions', subject: 'Physics', patterns: [/units?\s*(and|&)\s*dimensions?/i, /dimensional\s*analysis/i, /significant\s*figures/i, /vernier/i, /screw\s*gauge/i] },
-  { chapter: 'Kinematics', subject: 'Physics', patterns: [/kinematics/i, /projectile/i, /relative\s*motion/i, /motion\s*in\s*(a\s*straight\s*line|1d|2d|plane)/i] },
+  { chapter: 'Kinematics', subject: 'Physics', patterns: [/kinematics/i, /projectile/i, /relative\s*motion/i, /circular\s*motion/i, /motion\s*in\s*(a\s*straight\s*line|1d|2d|plane)/i] },
   { chapter: 'Laws of Motion', subject: 'Physics', patterns: [/laws?\s*of\s*motion/i, /\bnlm\b/i, /friction/i, /pseudo\s*force/i] },
   { chapter: 'Work, Energy & Power', subject: 'Physics', patterns: [/work[\s,]*energy/i, /work\s*power\s*energy/i, /\bwpe\b/i, /collision/i, /centre\s*of\s*mass/i, /center\s*of\s*mass/i] },
   { chapter: 'Rotational Motion', subject: 'Physics', patterns: [/rotat/i, /moment\s*of\s*inertia/i, /torque/i, /angular\s*momentum/i, /rolling\s*motion/i] },
   { chapter: 'Gravitation', subject: 'Physics', patterns: [/gravitation/i, /kepler/i, /orbital\s*velocity/i, /escape\s*velocity/i] },
-  { chapter: 'Properties of Matter', subject: 'Physics', patterns: [/fluid\s*mechanics/i, /bernoulli/i, /surface\s*tension/i, /viscosity/i, /elasticity/i] },
+  { chapter: 'Properties of Matter', subject: 'Physics', patterns: [/fluid\s*mechanics/i, /bernoulli/i, /surface\s*tension/i, /viscosity/i, /elasticity/i, /mechanical\s*properties/i, /thermal\s*properties/i] },
   { chapter: 'Thermodynamics', subject: 'Physics', patterns: [/thermodynamics/i, /\bktg\b/i, /kinetic\s*theory/i, /calorimetry/i, /thermal\s*expansion/i, /heat\s*transfer/i] },
   { chapter: 'Oscillations & Waves', subject: 'Physics', patterns: [/\bshm\b/i, /simple\s*harmonic/i, /oscillation/i, /\bwaves?\b/i, /doppler/i, /standing\s*wave/i] },
   { chapter: 'Electrostatics', subject: 'Physics', patterns: [/electrostat/i, /coulomb/i, /gauss/i, /electric\s*(field|potential|dipole|flux)/i] },
@@ -29,7 +49,7 @@ export const CHAPTER_RULES = [
   { chapter: 'Magnetism', subject: 'Physics', patterns: [/magnet/i, /biot[\s-]*savart/i, /ampere/i, /lorentz/i, /moving\s*charges/i] },
   { chapter: 'EMI & AC', subject: 'Physics', patterns: [/electromagnetic\s*induction/i, /\bemi\b/i, /faraday/i, /lenz/i, /alternating\s*current/i, /\blcr\b/i] },
   { chapter: 'Optics', subject: 'Physics', patterns: [/optics/i, /refraction/i, /reflection/i, /lens/i, /prism/i, /interference/i, /diffraction/i, /ydse/i] },
-  { chapter: 'Modern Physics', subject: 'Physics', patterns: [/modern\s*physics/i, /photoelectric/i, /de\s*broglie/i, /bohr/i, /nuclear/i, /radioactiv/i, /semiconductor/i] },
+  { chapter: 'Modern Physics', subject: 'Physics', patterns: [/modern\s*physics/i, /photoelectric/i, /de\s*broglie/i, /bohr/i, /nuclear/i, /\bnuclei\b/i, /atoms?\b/i, /dual\s*nature/i, /radioactiv/i, /semiconductor/i] },
 
   // Chemistry
   { chapter: 'Mole Concept', subject: 'Chemistry', patterns: [/mole\s*concept/i, /stoichiometr/i, /empirical\s*formula/i, /molarity/i] },
@@ -52,7 +72,7 @@ export const CHAPTER_RULES = [
   { chapter: 'Trigonometry', subject: 'Maths', patterns: [/trigonometr/i, /inverse\s*trig/i] },
   { chapter: 'Permutation & Combination', subject: 'Maths', patterns: [/permutation/i, /combination/i, /\bp\s*&\s*c\b/i, /binomial/i] },
   { chapter: 'Coordinate Geometry', subject: 'Maths', patterns: [/coordinate\s*geometry/i, /straight\s*line/i, /circle/i, /conic/i, /parabola/i, /ellipse/i, /hyperbola/i] },
-  { chapter: 'Limits & Continuity', subject: 'Maths', patterns: [/limits?/i, /continuity/i, /differentiability/i] },
+  { chapter: 'Limits & Continuity', subject: 'Maths', patterns: [/limits?/i, /continuity/i, /differentiability/i, /\blcd\b/i] },
   { chapter: 'Differentiation', subject: 'Maths', patterns: [/differentiat/i, /derivative/i, /\baod\b/i, /application\s*of\s*derivative/i, /maxima/i] },
   { chapter: 'Integration', subject: 'Maths', patterns: [/integrat/i, /definite\s*integral/i, /area\s*under/i, /differential\s*equation/i] },
   { chapter: 'Vectors & 3D', subject: 'Maths', patterns: [/vector/i, /3d\s*geometry/i, /three\s*dimensional/i] },
@@ -105,7 +125,7 @@ export function parseRssFeed(xml, channel) {
     const title = decodeXmlEntities(titleMatch[1].trim());
     const publishedAt = publishedMatch ? publishedMatch[1].trim() : '';
     const href = linkMatch ? linkMatch[1] : '';
-    if (href.includes('/shorts/') || /#shorts\b/i.test(title)) continue;
+    if (href.includes('/shorts/') || isBlockedTitle(title)) continue;
     entries.push({
       id,
       snippet: { channelId: channel.id, title, publishedAt },
@@ -127,6 +147,7 @@ export function buildCatalog(channels, rawVideos, generatedAt = new Date().toISO
     const durationSec = video.isRss ? 0 : parseDuration(video.contentDetails?.duration);
     if (!video.isRss && durationSec > 0 && durationSec < SHORT_LIMIT_SEC) return [];
     if (!video.isRss && durationSec === 0 && video.contentDetails?.duration) return [];
+    if (isBlockedTitle(video.snippet?.title)) return [];
     seenIds.add(video.id);
     const { subject, chapter } = tagVideo(video.snippet.title, channel.subject);
     return [{
@@ -141,7 +162,22 @@ export function buildCatalog(channels, rawVideos, generatedAt = new Date().toISO
       tags: ['jee', 'neet', 'study']
     }];
   });
-  return { version: 1, generatedAt, channels, videos };
+  const indexed = videos.map((v, idx) => ({ v, idx }));
+  indexed.sort((a, b) => {
+    const otherDiff = (a.v.chapter === 'Other' ? 1 : 0) - (b.v.chapter === 'Other' ? 1 : 0);
+    if (otherDiff !== 0) return otherDiff;
+    if (a.v.subject === b.v.subject && a.v.chapter === b.v.chapter) {
+      const scoreDiff = lectureScore(b.v.title) - lectureScore(a.v.title);
+      if (scoreDiff !== 0) return scoreDiff;
+      return String(b.v.publishedAt || '').localeCompare(String(a.v.publishedAt || ''));
+    }
+    return a.idx - b.idx;
+  });
+  const sorted = indexed.map(item => item.v);
+  const matched = sorted.filter(v => v.chapter !== 'Other');
+  const other = sorted.filter(v => v.chapter === 'Other');
+  const cappedOther = matched.length >= 20 ? other.slice(0, Math.floor(matched.length * 0.35)) : other;
+  return { version: 1, generatedAt, channels, videos: [...matched, ...cappedOther] };
 }
 
 async function api(path, params, key) {
@@ -155,19 +191,26 @@ async function api(path, params, key) {
 export async function generateCatalogFromRss({ channels, fetchImpl = fetch, now = () => new Date() }) {
   const rawVideos = [];
   for (const channel of channels) {
-    const url = `${RSS_BASE}?channel_id=${encodeURIComponent(channel.id)}`;
-    try {
-      const response = await fetchImpl(url, {
-        headers: { 'User-Agent': 'LOCKED-IN-Study-CatalogBuilder/1.0' }
-      });
-      if (!response.ok) {
-        console.warn(`RSS fetch skipped for ${channel.name} (${channel.id}): HTTP ${response.status}`);
-        continue;
+    const feedUrls = [`${RSS_BASE}?channel_id=${encodeURIComponent(channel.id)}`];
+    if (Array.isArray(channel.playlists)) {
+      for (const pl of channel.playlists) {
+        feedUrls.push(`${RSS_BASE}?playlist_id=${encodeURIComponent(pl)}`);
       }
-      const xml = await response.text();
-      rawVideos.push(...parseRssFeed(xml, channel));
-    } catch (error) {
-      console.warn(`RSS fetch failed for ${channel.name} (${channel.id}): ${error.message}`);
+    }
+    for (const url of feedUrls) {
+      try {
+        const response = await fetchImpl(url, {
+          headers: { 'User-Agent': 'LOCKED-IN-Study-CatalogBuilder/1.0' }
+        });
+        if (!response.ok) {
+          console.warn(`RSS fetch skipped for ${channel.name} (${url}): HTTP ${response.status}`);
+          continue;
+        }
+        const xml = await response.text();
+        rawVideos.push(...parseRssFeed(xml, channel));
+      } catch (error) {
+        console.warn(`RSS fetch failed for ${channel.name} (${url}): ${error.message}`);
+      }
     }
   }
   return buildCatalog(channels, rawVideos, now().toISOString());
