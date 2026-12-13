@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.5.1 — YouTube embed identity fix (2026-12-14)
+
+- **In-app player (`YouTubeStudyScreen.kt`)**: set `IFramePlayerOptions.origin("https://omkar5144s.github.io")` so the player WebView sends a real `Referer` instead of `https://www.youtube.com`; YouTube now rejects embeds that claim to be youtube.com, which surfaced as `This video is unavailable — Error code: 152-4` on every lecture.
+- **Blocked-embed fallback (`YouTubeStudyScreen.kt`, `AndroidManifest.xml`)**: any player error while online now shows a "YouTube blocked in-app playback" card with a `Watch on YouTube` button that opens the lecture in the YouTube app (`vnd.youtube:<id>`) and falls back to the browser; added a `<queries>` entry for `com.google.android.youtube`.
+- **Version alignment**: `1.9.5.1` / `versionCode 241`.
+
 ## v1.9.5 — Admin mode (2026-12-14)
 
 - **Admin Identity (`firestore.rules`, `AdminGate.kt`, `android-twa/gradle.properties`, `android-twa/app/build.gradle`, `PlaceholderScreens.kt`)**: switched `isAdmin()` in Firestore rules to verify `request.auth.token.email == 'omkarpatel082010@gmail.com'` and `email_verified == true`; added `pyq_custom` and `youtube_channels` collections (public read, admin write); updated client gate to compare `AccountMigrationManager.getSignedInEmail(context)` against `BuildConfig.ADMIN_EMAIL` loaded from Gradle property `ADMIN_EMAIL`.

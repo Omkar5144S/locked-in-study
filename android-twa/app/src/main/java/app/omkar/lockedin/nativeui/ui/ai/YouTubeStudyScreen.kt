@@ -4,10 +4,12 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -600,6 +602,7 @@ private fun StudyPlayer(
 
     var offline by remember(video.id) { mutableStateOf(!isOnline(context)) }
     var ended by remember(video.id) { mutableStateOf(false) }
+    var blocked by remember(video.id) { mutableStateOf(false) }
 
     BackHandler(onBack = onBack)
 
@@ -617,6 +620,7 @@ private fun StudyPlayer(
     LaunchedEffect(video.id) {
         offline = !isOnline(context)
         ended = false
+        blocked = false
     }
 
     Column(
@@ -656,6 +660,10 @@ private fun StudyPlayer(
                                 .controls(1)
                                 .rel(0)
                                 .fullscreen(0)
+                                // YouTube rejects embeds whose Referer is youtube.com itself
+                                // (error 152-4). The library uses this origin as the WebView
+                                // base URL, so it must be a real site we control.
+                                .origin(PLAYER_ORIGIN)
                                 .build()
                             YouTubePlayerView(ctx).apply {
                                 enableAutomaticInitialization = false
@@ -685,6 +693,9 @@ private fun StudyPlayer(
                                         error: PlayerConstants.PlayerError
                                     ) {
                                         offline = !isOnline(ctx)
+                                        // 152/153 arrive as UNKNOWN in this library version,
+                                        // so any error while online means the embed was refused.
+                                        if (!offline) blocked = true
                                     }
                                 }, true, options)
                             }
@@ -709,6 +720,41 @@ private fun StudyPlayer(
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
+            }
+
+            if (blocked && !offline) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.Black.copy(alpha = 0.92f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "YouTube blocked in-app playback",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "This lecture still plays in the YouTube app.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.75f)
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Button(
+                            onClick = { openOnYouTube(context, video.id) },
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                        ) {
+                            Text("Watch on YouTube")
+                        }
+                    }
+                }
             }
 
             if (ended) {
@@ -842,6 +888,19 @@ private fun StudyPlayer(
                 }
             }
         }
+    }
+}
+
+private const val PLAYER_ORIGIN = "https://omkar5144s.github.io"
+
+private fun openOnYouTube(context: Context, videoId: String) {
+    val appIntent = Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$videoId"))
+    val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId"))
+    val opened = runCatching {
+        context.startActivity(appIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
+    if (!opened) {
+        runCatching { context.startActivity(webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
 
