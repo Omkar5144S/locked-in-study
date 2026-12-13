@@ -13,6 +13,7 @@ import android.os.Build
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.NativeMainActivity
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
+import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import java.util.Calendar
 
@@ -63,7 +64,11 @@ object DailyPyqScheduler {
         }
 
         runCatching {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            }
         }
     }
 
@@ -79,29 +84,71 @@ object DailyPyqScheduler {
             if (!granted) return
         }
 
+        val today = StudyHistoryStore.todayKey()
+        val lastNotified = StudyHistoryStore.getLastDailyNotificationDate(context)
+        val lastOpened = StudyHistoryStore.getLastAppOpenedDate(context)
+        if (!RetentionLogic.canSendDailyNotification(lastNotified, today, lastOpened)) {
+            return
+        }
+
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Daily PYQ Question",
+            "Daily Study Reminder",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Daily JEE practice question reminder"
+            description = "Daily study plan, streak, and PYQ reminders"
         }
         nm.createNotificationChannel(channel)
 
-        val questions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList())
-        val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-        val daily = PyqBankLogic.dailyQuestion(questions, dayOfYear)
-        val contentText = if (daily != null) {
-            "${daily.subject} • ${daily.chapter}: ${daily.q.take(80)}"
+        val focusPrefs = context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        val dailyMap = StudyHistoryStore.getDailyMinutesMap(context)
+        val yesterday = StudyHistoryStore.yesterdayKey()
+        val yesterdayMinutes = dailyMap[yesterday] ?: 0
+        val currentStreak = StudyHistoryStore.computeCurrentStreak(
+            dailyMap,
+            today,
+            StudyHistoryStore.getRecoveredDates(context)
+        )
+        val plannedChapters = StudyHistoryStore.getPlannedChaptersToday(context, today)
+        val plannedHours = focusPrefs.getInt("daily_goal_hours", 4).coerceIn(1, 16)
+        val isSunday = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+        val weeklyEnabled = StudyHistoryStore.isWeeklyReportNotificationEnabled(context)
+        val streamSubjects = AcademicStreams.getSubjectsForStream(focusPrefs)
+        val weeklyReport = if (isSunday && weeklyEnabled) {
+            StudyHistoryStore.weeklyReport(context, streamSubjects, today)
         } else {
-            "Today's JEE practice question is ready. Keep your streak alive!"
+            null
         }
+        val weakestSubject = weeklyReport?.subjectSplit?.minByOrNull { it.minutes }?.subject
+            ?: streamSubjects.firstOrNull()
+
+        val content = RetentionLogic.buildDailyNotificationContent(
+            plannedChapters = plannedChapters,
+            plannedHours = plannedHours,
+            yesterdayMinutes = yesterdayMinutes,
+            currentStreak = currentStreak,
+            isSunday = isSunday,
+            weeklyReportEnabled = weeklyEnabled,
+            weeklyTotalMinutes = weeklyReport?.weekMinutes ?: 0,
+            weeklyWeakestSubject = weakestSubject
+        )
 
         val openIntent = Intent(context, NativeMainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Study.route)
-            putExtra(EXTRA_OPEN_PYQ_DAILY, true)
+            when (content.target) {
+                DailyNotificationTarget.PYQ_DAILY -> {
+                    putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Study.route)
+                    putExtra(EXTRA_OPEN_PYQ_DAILY, true)
+                }
+                DailyNotificationTarget.STUDY_PLAN -> {
+                    putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Study.route)
+                }
+                DailyNotificationTarget.FOCUS,
+                DailyNotificationTarget.WEEKLY_REPORT -> {
+                    putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Focus.route)
+                }
+            }
         }
         val contentPi = PendingIntent.getActivity(
             context,
@@ -112,14 +159,15 @@ object DailyPyqScheduler {
 
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Today's PYQ is Ready")
-            .setContentText(contentText)
-            .setStyle(Notification.BigTextStyle().bigText(contentText))
+            .setContentTitle(content.title)
+            .setContentText(content.body)
+            .setStyle(Notification.BigTextStyle().bigText(content.body))
             .setContentIntent(contentPi)
             .setAutoCancel(true)
             .build()
 
         nm.notify(NOTIFICATION_ID, notification)
+        StudyHistoryStore.recordDailyNotificationSent(context, today)
     }
 
     private fun alarmPendingIntent(context: Context): PendingIntent {

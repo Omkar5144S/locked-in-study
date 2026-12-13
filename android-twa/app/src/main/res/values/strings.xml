@@ -412,4 +412,20 @@
   <string name="study_tab_youtube">YouTube</string>
   <string name="study_tab_pyq">PYQ</string>
   <string name="study_tab_doubts">Doubts</string>
+  <string name="streak_recovery_title">Streak Recovery</string>
+  <string name="streak_recovery_message">You missed yesterday. Use your free recovery? (%1$d left this month)</string>
+  <string name="streak_recovery_confirm">Yes, recover</string>
+  <string name="streak_recovery_dismiss">No</string>
+  <string name="weekly_report_title">Weekly Report</string>
+  <string name="weekly_report_delta">%1$s vs last wk</string>
+  <string name="weekly_report_last_week">Last wk: %1$s</string>
+  <string name="weekly_report_best_day">Best day</string>
+  <string name="weekly_report_streak_days">%1$dd streak</string>
+  <string name="weekly_report_recoveries_left">%1$d recovery left</string>
+  <string name="settings_daily_reminder_title">Daily Study Reminder</string>
+  <string name="settings_daily_reminder_subtitle">One notification/day at %1$s</string>
+  <string name="settings_daily_reminder_toggle">Daily reminder</string>
+  <string name="settings_daily_reminder_time">Reminder time</string>
+  <string name="settings_daily_reminder_picker_title">Daily Reminder Time</string>
+  <string name="settings_weekly_report_toggle">Sunday weekly report</string>
 </resources>

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.1 — Retention loop (2026-12-13)
+
+- **Daily Plan Notification (`RetentionLogic.kt`, `DailyPyqReceiver.kt`, `PlaceholderScreens.kt`, `NativeMainActivity.kt`)**: upgraded `DailyPyqScheduler` to use `AlarmManager.setExactAndAllowWhileIdle` (with `canScheduleExactAlarms()` fallback), added Settings time picker (default `08:00`) and daily/Sunday report toggles, enforced at most one notification per day and a 7-day inactivity cutoff, and tailored content + tap targets to the user's plan, active streak, Sunday report, or daily PYQ.
+- **Monthly Streak Recovery (`RetentionLogic.kt`, `StudyHistoryStore.kt`, `FocusViewModel.kt`, `FocusHomeScreen.kt`)**: added one free streak recovery per calendar month (`recovered_dates` without faking study minutes), offered once on app open after a missed day with remaining monthly recoveries shown on Focus home.
+- **Weekly Report (`RetentionLogic.kt`, `StudyHistoryStore.kt`, `FocusHomeScreen.kt`)**: added `WeeklyReportCard` on Focus home and optional Sunday notification summarizing this week vs last week study time, best day, subject split, streak length, and weakest-subject suggestion from `StudyHistoryStore`.
+- **Tests (`RetentionLogicTest.kt`)**: added unit tests for monthly recovery limits, one-notification-per-day gating, 7-day inactivity cutoff, notification content states, and weekly report totals.
+- **Version alignment**: `1.9.1` / `versionCode 236`.
+
 ## v1.9.0 — YouTube that actually works (2026-12-13)
 
 - **Zero-Setup RSS Catalog Builder (`scripts/build-youtube-catalog.mjs`, `data/youtube-channels.json`, `data/youtube-catalog.json`)**: added `--source=rss` (default) alongside `--source=api`, Atom XML parsing (`yt:videoId`, `title`, `published`, Shorts exclusion), `CHAPTER_RULES` keyword tagging across Physics/Chemistry/Maths/Biology with `Other` fallback, and expanded the channel list to 37 verified free lecture channels (385 videos).

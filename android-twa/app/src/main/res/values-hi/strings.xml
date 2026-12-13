@@ -373,4 +373,20 @@
   <string name="study_tab_youtube">YouTube</string>
   <string name="study_tab_pyq">PYQ</string>
   <string name="study_tab_doubts">डाउट्स</string>
+  <string name="streak_recovery_title">स्ट्रीक रिकवरी</string>
+  <string name="streak_recovery_message">कल आपकी पढ़ाई छूट गई थी। क्या अपनी मुफ्त रिकवरी इस्तेमाल करें? (इस महीने %1$d बाकी)</string>
+  <string name="streak_recovery_confirm">हाँ, रिकवर करें</string>
+  <string name="streak_recovery_dismiss">नहीं</string>
+  <string name="weekly_report_title">साप्ताहिक रिपोर्ट</string>
+  <string name="weekly_report_delta">पिछले सप्ताह से %1$s</string>
+  <string name="weekly_report_last_week">पिछला सप्ताह: %1$s</string>
+  <string name="weekly_report_best_day">सर्वश्रेष्ठ दिन</string>
+  <string name="weekly_report_streak_days">%1$d दिन की स्ट्रीक</string>
+  <string name="weekly_report_recoveries_left">%1$d रिकवरी बाकी</string>
+  <string name="settings_daily_reminder_title">दैनिक पढ़ाई रिमाइंडर</string>
+  <string name="settings_daily_reminder_subtitle">प्रतिदिन एक सूचना %1$s बजे</string>
+  <string name="settings_daily_reminder_toggle">दैनिक रिमाइंडर</string>
+  <string name="settings_daily_reminder_time">रिमाइंडर समय</string>
+  <string name="settings_daily_reminder_picker_title">दैनिक रिमाइंडर समय</string>
+  <string name="settings_weekly_report_toggle">रविवार साप्ताहिक रिपोर्ट</string>
 </resources>

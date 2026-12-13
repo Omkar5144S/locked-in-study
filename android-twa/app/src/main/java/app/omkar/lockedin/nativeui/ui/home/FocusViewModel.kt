@@ -25,6 +25,7 @@ import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.WeeklyReport
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,7 +124,10 @@ data class FocusUiState(
     val isPowerBreak: Boolean = false,
     val powerBreakRemainingMs: Long = 10 * 60 * 1000L,
     val powerBreakDurationMinutes: Int = 10,
-    val lastCompletedSubjectTag: String = ""
+    val lastCompletedSubjectTag: String = "",
+    val weeklyReport: WeeklyReport? = null,
+    val showStreakRecoveryPrompt: Boolean = false,
+    val remainingMonthlyRecoveries: Int = 1
 ) {
     val formattedPowerBreakTime: String
         get() {
@@ -501,8 +505,13 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val today = todayString()
         val dailyMap = StudyHistoryStore.getDailyMinutesMap(ctx)
         val todayMins = dailyMap[today] ?: prefs.getInt(KEY_TODAY_MINUTES, 0)
-        val streak = StudyHistoryStore.computeCurrentStreak(dailyMap, today)
+        val recoveredDates = StudyHistoryStore.getRecoveredDates(ctx)
+        val streak = StudyHistoryStore.computeCurrentStreak(dailyMap, today, recoveredDates)
             .coerceAtLeast(prefs.getInt(KEY_STREAK_DAYS, 0))
+        val streamSubjects = AcademicStreams.getSubjectsForStream(prefs)
+        val weeklyReport = StudyHistoryStore.weeklyReport(ctx, streamSubjects, today)
+        val offerRecovery = StudyHistoryStore.shouldOfferStreakRecovery(ctx, today)
+        val remainingRecoveries = StudyHistoryStore.remainingMonthlyRecoveries(ctx, today)
         val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
         val hasUsage = FocusMonitorService.hasUsageStatsPermission(ctx)
         val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(ctx)
@@ -512,16 +521,34 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 todayFocusMinutes = todayMins,
                 streakDays = streak,
                 studentInitials = prefs.getString(KEY_STUDENT_INITIALS, "OM") ?: "OM",
-                streamSubjects = AcademicStreams.getSubjectsForStream(prefs),
+                streamSubjects = streamSubjects,
                 accessibilityEnabled = a11yEnabled,
                 hasUsagePermission = hasUsage,
                 hasOverlayPermission = hasOverlay,
                 strictModeEnabled = strictPref,
                 allowYouTubeStudy = FocusConfigStore.isAllowYouTubeStudy(ctx),
                 allowPhysicsWallah = FocusConfigStore.isAllowPhysicsWallah(ctx),
-                blockShortsInFocus = FocusConfigStore.isBlockShorts(ctx)
+                blockShortsInFocus = FocusConfigStore.isBlockShorts(ctx),
+                weeklyReport = weeklyReport,
+                showStreakRecoveryPrompt = offerRecovery,
+                remainingMonthlyRecoveries = remainingRecoveries
             )
         }
+    }
+
+    fun acceptStreakRecovery() {
+        val ctx = getApplication<Application>()
+        if (StudyHistoryStore.useMonthlyStreakRecovery(ctx)) {
+            refreshFromPrefs()
+        } else {
+            _uiState.update { it.copy(showStreakRecoveryPrompt = false) }
+        }
+    }
+
+    fun dismissStreakRecovery() {
+        val ctx = getApplication<Application>()
+        StudyHistoryStore.dismissRecoveryOffer(ctx)
+        _uiState.update { it.copy(showStreakRecoveryPrompt = false) }
     }
 
     fun selectMode(mode: FocusMode) {

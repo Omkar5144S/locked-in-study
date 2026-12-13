@@ -126,6 +126,8 @@ import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.RetentionLogic
+import app.omkar.lockedin.nativeui.data.WeeklyReport
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
@@ -182,6 +184,8 @@ fun FocusHomeScreen(
     onContinueLecture: (String) -> Unit = {},
     onOpenDailyPyq: () -> Unit = {},
     onOpenStudyTab: () -> Unit = {},
+    onAcceptStreakRecovery: () -> Unit = {},
+    onDismissStreakRecovery: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -486,6 +490,12 @@ fun FocusHomeScreen(
                     onOpenDailyPyq = onOpenDailyPyq,
                     onOpenStudyTab = onOpenStudyTab
                 )
+                uiState.weeklyReport?.let { report ->
+                    WeeklyReportCard(
+                        report = report,
+                        remainingRecoveries = uiState.remainingMonthlyRecoveries
+                    )
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 // Live Question Lap & Mistake Counter
                 Row(
@@ -1417,8 +1427,51 @@ fun FocusHomeScreen(
             )
         }
 
+        uiState.weeklyReport?.let { report ->
+            Spacer(modifier = Modifier.height(12.dp))
+            WeeklyReportCard(
+                report = report,
+                remainingRecoveries = uiState.remainingMonthlyRecoveries
+            )
+        }
+
         Spacer(modifier = Modifier.height(92.dp))
     }
+    }
+
+    if (uiState.showStreakRecoveryPrompt) {
+        AlertDialog(
+            onDismissRequest = onDismissStreakRecovery,
+            containerColor = SlateSurface,
+            title = {
+                Text(
+                    text = stringResource(R.string.streak_recovery_title),
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.streak_recovery_message, uiState.remainingMonthlyRecoveries),
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = onAcceptStreakRecovery,
+                    colors = ButtonDefaults.buttonColors(containerColor = AmberStreak, contentColor = ObsidianBg)
+                ) {
+                    Text(stringResource(R.string.streak_recovery_confirm), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissStreakRecovery) {
+                    Text(stringResource(R.string.streak_recovery_dismiss), color = TextSecondary)
+                }
+            }
+        )
     }
 
     if (showPermissionsSheet) {
@@ -2141,5 +2194,118 @@ private fun ContinueLearningCard(
                 softWrap = false
             )
         }
+    }
+}
+
+@Composable
+private fun WeeklyReportCard(
+    report: WeeklyReport,
+    remainingRecoveries: Int
+) {
+    val palette = LocalLockedInPalette.current
+    val deltaPrefix = if (report.deltaMinutes >= 0) "+" else "-"
+    val deltaShort = "$deltaPrefix${RetentionLogic.formatMinutesShort(kotlin.math.abs(report.deltaMinutes))}"
+    val deltaText = stringResource(R.string.weekly_report_delta, deltaShort)
+    val deltaColor = if (report.deltaMinutes >= 0) EmeraldFocus else AmberStreak
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tactileStaggeredEntrance(3)
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+            .padding(horizontal = Dimens.space4, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.weekly_report_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = deltaText,
+                style = MaterialTheme.typography.labelSmall,
+                color = deltaColor,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = RetentionLogic.formatMinutesShort(report.weekMinutes),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(R.string.weekly_report_last_week, RetentionLogic.formatMinutesShort(report.lastWeekMinutes)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (report.bestDayLabel != null && report.bestDayMinutes > 0) {
+                        "${report.bestDayLabel} • ${RetentionLogic.formatMinutesShort(report.bestDayMinutes)}"
+                    } else {
+                        "—"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.weekly_report_best_day),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.weekly_report_streak_days, report.streakDays),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = AmberStreak,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.weekly_report_recoveries_left, remainingRecoveries),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+            }
+        }
+
+        if (report.subjectSplit.isNotEmpty()) {
+            val splitLine = report.subjectSplit.take(3).joinToString(" • ") {
+                "${it.subject} ${RetentionLogic.formatMinutesShort(it.minutes)}"
+            }
+            Text(
+                text = splitLine,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Text(
+            text = report.suggestion,
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.primaryBright,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

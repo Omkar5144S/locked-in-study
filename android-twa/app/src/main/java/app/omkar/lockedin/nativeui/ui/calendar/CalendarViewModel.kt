@@ -77,7 +77,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 dailyMinutes = dailyMap,
                 selectedDateKey = selectedKey,
                 selectedDaySummary = summary,
-                currentStreak = StudyHistoryStore.computeCurrentStreak(dailyMap, today),
+                currentStreak = StudyHistoryStore.computeCurrentStreak(
+                    dailyMap,
+                    today,
+                    StudyHistoryStore.getRecoveredDates(ctx)
+                ),
                 longestStreak = StudyHistoryStore.computeLongestStreak(dailyMap),
                 total12WeekMinutes = total12W,
                 activeDays12Weeks = active12W,

@@ -143,6 +143,14 @@ object StudyHistoryStore {
     private const val KEY_LECTURE_CHECKPOINTS_JSON = "lecture_checkpoints_json"
     private const val KEY_RESOLVED_MISTAKES = "resolved_mistakes_v1"
     private const val KEY_MISTAKE_MEDIA_JSON = "mistake_media_v1"
+    private const val KEY_RECOVERED_DATES = "streak_recovered_dates_v1"
+    private const val KEY_LAST_RECOVERY_MONTH = "streak_last_recovery_month_v1"
+    private const val KEY_DISMISSED_RECOVERY_DATE = "streak_dismissed_recovery_date_v1"
+    private const val KEY_LAST_APP_OPENED_DATE = "retention_last_app_opened_date_v1"
+    private const val KEY_LAST_DAILY_NOTIFIED_DATE = "retention_last_daily_notified_date_v1"
+    private const val KEY_WEEKLY_REPORT_NOTIF_ENABLED = "retention_weekly_report_notif_enabled_v1"
+    private const val KEY_PLANNED_CHAPTERS_TODAY = "retention_planned_chapters_today_v1"
+    private const val KEY_PLANNED_CHAPTERS_DATE = "retention_planned_chapters_date_v1"
 
     const val TIMELINE_BUCKET_COUNT = 144
     const val TIMELINE_BUCKET_MINUTES = 10
@@ -562,7 +570,7 @@ object StudyHistoryStore {
 
         // 3. Recalculate streak & today's minutes
         val todayMins = dailyMap[today] ?: 0
-        val streak = computeCurrentStreak(dailyMap, today)
+        val streak = computeCurrentStreak(dailyMap, today, getRecoveredDates(ctx))
 
         p.edit()
             .putString(KEY_DAILY_MINUTES_JSON, dailyObj.toString())
@@ -618,25 +626,12 @@ object StudyHistoryStore {
         )
     }
 
-    fun computeCurrentStreak(dailyMap: Map<String, Int>, today: String = todayKey()): Int {
-        val cal = Calendar.getInstance()
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        // If today has focus minutes, start counting from today; otherwise start from yesterday
-        if ((dailyMap[today] ?: 0) <= 0) {
-            cal.add(Calendar.DAY_OF_YEAR, -1)
-        }
-        var streak = 0
-        while (true) {
-            val key = fmt.format(cal.time)
-            if ((dailyMap[key] ?: 0) > 0) {
-                streak++
-                cal.add(Calendar.DAY_OF_YEAR, -1)
-            } else {
-                break
-            }
-        }
-        return streak
-    }
+    @JvmOverloads
+    fun computeCurrentStreak(
+        dailyMap: Map<String, Int>,
+        today: String = todayKey(),
+        recoveredDates: Set<String> = emptySet()
+    ): Int = RetentionLogic.computeStreakWithRecovery(dailyMap, recoveredDates, today)
 
     fun computeLongestStreak(dailyMap: Map<String, Int>): Int {
         val activeDates = dailyMap.filterValues { it > 0 }.keys.sorted()
@@ -800,5 +795,100 @@ object StudyHistoryStore {
         paintSessions(getPowerBreaksForDate(ctx, dateKey), TimelineBucketKind.POWER_BREAK)
         paintSessions(getSessionsForDate(ctx, dateKey), TimelineBucketKind.STUDY)
         return buckets
+    }
+
+    fun getRecoveredDates(ctx: Context): Set<String> =
+        prefs(ctx).getStringSet(KEY_RECOVERED_DATES, emptySet())?.toSet() ?: emptySet()
+
+    fun getLastRecoveryMonth(ctx: Context): String? =
+        prefs(ctx).getString(KEY_LAST_RECOVERY_MONTH, null)
+
+    fun remainingMonthlyRecoveries(ctx: Context, today: String = todayKey()): Int =
+        RetentionLogic.remainingRecoveriesThisMonth(getLastRecoveryMonth(ctx), today)
+
+    fun shouldOfferStreakRecovery(ctx: Context, today: String = todayKey()): Boolean =
+        RetentionLogic.shouldOfferStreakRecovery(
+            dailyMap = getDailyMinutesMap(ctx),
+            recoveredDates = getRecoveredDates(ctx),
+            today = today,
+            lastRecoveryMonth = getLastRecoveryMonth(ctx),
+            dismissedForDate = prefs(ctx).getString(KEY_DISMISSED_RECOVERY_DATE, null)
+        )
+
+    fun dismissRecoveryOffer(ctx: Context, missedDate: String = yesterdayKey()) {
+        prefs(ctx).edit().putString(KEY_DISMISSED_RECOVERY_DATE, missedDate).apply()
+    }
+
+    fun useMonthlyStreakRecovery(ctx: Context, today: String = todayKey()): Boolean {
+        val dailyMap = getDailyMinutesMap(ctx)
+        val result = RetentionLogic.applyStreakRecovery(
+            dailyMap = dailyMap,
+            recoveredDates = getRecoveredDates(ctx),
+            today = today,
+            lastRecoveryMonth = getLastRecoveryMonth(ctx)
+        )
+        if (!result.applied) return false
+        prefs(ctx).edit()
+            .putStringSet(KEY_RECOVERED_DATES, result.recoveredDates)
+            .putString(KEY_LAST_RECOVERY_MONTH, result.lastRecoveryMonth)
+            .putInt(KEY_STREAK_DAYS, result.newStreak)
+            .apply()
+        return true
+    }
+
+    fun weeklyReport(
+        ctx: Context,
+        streamSubjects: List<String>,
+        today: String = todayKey()
+    ): WeeklyReport {
+        val dailyMap = getDailyMinutesMap(ctx)
+        val sessionsByDate = (6 downTo 0).associate { offset ->
+            val key = RetentionLogic.addDays(today, -offset)
+            key to getSessionsForDate(ctx, key)
+        }
+        return RetentionLogic.computeWeeklyReport(
+            dailyMap = dailyMap,
+            sessionsByDate = sessionsByDate,
+            streamSubjects = streamSubjects,
+            recoveredDates = getRecoveredDates(ctx),
+            today = today
+        )
+    }
+
+    fun recordAppOpened(ctx: Context, today: String = todayKey()) {
+        prefs(ctx).edit().putString(KEY_LAST_APP_OPENED_DATE, today).apply()
+    }
+
+    fun getLastAppOpenedDate(ctx: Context): String? =
+        prefs(ctx).getString(KEY_LAST_APP_OPENED_DATE, null)
+
+    fun getLastDailyNotificationDate(ctx: Context): String? =
+        prefs(ctx).getString(KEY_LAST_DAILY_NOTIFIED_DATE, null)
+
+    fun recordDailyNotificationSent(ctx: Context, today: String = todayKey()) {
+        prefs(ctx).edit().putString(KEY_LAST_DAILY_NOTIFIED_DATE, today).apply()
+    }
+
+    fun isWeeklyReportNotificationEnabled(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_WEEKLY_REPORT_NOTIF_ENABLED, true)
+
+    fun setWeeklyReportNotificationEnabled(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_WEEKLY_REPORT_NOTIF_ENABLED, enabled).apply()
+    }
+
+    fun getPlannedChaptersToday(ctx: Context, today: String = todayKey()): Int {
+        val p = prefs(ctx)
+        return if (p.getString(KEY_PLANNED_CHAPTERS_DATE, null) == today) {
+            p.getInt(KEY_PLANNED_CHAPTERS_TODAY, 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+    }
+
+    fun setPlannedChaptersToday(ctx: Context, chapters: Int, today: String = todayKey()) {
+        prefs(ctx).edit()
+            .putString(KEY_PLANNED_CHAPTERS_DATE, today)
+            .putInt(KEY_PLANNED_CHAPTERS_TODAY, chapters.coerceAtLeast(0))
+            .apply()
     }
 }

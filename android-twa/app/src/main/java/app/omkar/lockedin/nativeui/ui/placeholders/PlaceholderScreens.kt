@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Restore
@@ -64,6 +65,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -92,7 +95,10 @@ import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.home.StudyPetPreview
@@ -170,6 +176,15 @@ fun NativeSettingsSheet(
     // 5. Backup dialog state
     var showImportDialog by remember { mutableStateOf(false) }
     var importJsonInput by remember { mutableStateOf("") }
+
+    // 6. Daily notification & weekly report state
+    var dailyReminderEnabled by remember { mutableStateOf(PyqBankStore.isDailyReminderEnabled(context)) }
+    var reminderHour by remember { mutableIntStateOf(PyqBankStore.getDailyReminderHour(context)) }
+    var reminderMinute by remember { mutableIntStateOf(PyqBankStore.getDailyReminderMinute(context)) }
+    var weeklyReportNotifEnabled by remember {
+        mutableStateOf(StudyHistoryStore.isWeeklyReportNotificationEnabled(context))
+    }
+    var showReminderTimePicker by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -289,6 +304,73 @@ fun NativeSettingsSheet(
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text(stringResource(R.string.settings_edit_profile_cta), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
+            // 1b. Daily Reminder & Weekly Report
+            val formattedReminderTime = String.format(java.util.Locale.US, "%02d:%02d", reminderHour, reminderMinute)
+            SettingsSectionCard(
+                title = stringResource(R.string.settings_daily_reminder_title),
+                subtitle = stringResource(R.string.settings_daily_reminder_subtitle, formattedReminderTime),
+                icon = Icons.Rounded.Notifications
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_daily_reminder_toggle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Switch(
+                        checked = dailyReminderEnabled,
+                        onCheckedChange = { enabled ->
+                            dailyReminderEnabled = enabled
+                            PyqBankStore.setDailyReminderEnabled(context, enabled)
+                            if (enabled) {
+                                DailyPyqScheduler.scheduleDaily(context, reminderHour, reminderMinute)
+                            } else {
+                                DailyPyqScheduler.cancelDaily(context)
+                            }
+                        }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_daily_reminder_time),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                    OutlinedButton(
+                        onClick = { showReminderTimePicker = true },
+                        shape = RoundedCornerShape(Dimens.radiusXs)
+                    ) {
+                        Text(formattedReminderTime)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_weekly_report_toggle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Switch(
+                        checked = weeklyReportNotifEnabled,
+                        onCheckedChange = { enabled ->
+                            weeklyReportNotifEnabled = enabled
+                            StudyHistoryStore.setWeeklyReportNotificationEnabled(context, enabled)
+                        }
+                    )
                 }
             }
 
@@ -847,6 +929,41 @@ fun NativeSettingsSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showReminderTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = reminderHour,
+            initialMinute = reminderMinute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showReminderTimePicker = false },
+            containerColor = palette.surface,
+            title = { Text(stringResource(R.string.settings_daily_reminder_picker_title), fontWeight = FontWeight.Bold) },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        reminderHour = timePickerState.hour
+                        reminderMinute = timePickerState.minute
+                        PyqBankStore.setDailyReminderTime(context, reminderHour, reminderMinute)
+                        if (dailyReminderEnabled) {
+                            DailyPyqScheduler.scheduleDaily(context, reminderHour, reminderMinute)
+                        }
+                        showReminderTimePicker = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                ) {
+                    Text(stringResource(R.string.settings_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReminderTimePicker = false }) {
+                    Text(stringResource(R.string.settings_cancel), color = TextSecondary)
+                }
+            }
+        )
     }
 
     if (showImportDialog) {

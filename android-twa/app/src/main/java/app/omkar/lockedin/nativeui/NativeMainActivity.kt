@@ -157,6 +157,7 @@ class NativeMainActivity : ComponentActivity() {
         roomsViewModel.bindNotebook(notebookViewModel)
         SoundscapeController.init(this)
         EconomyAndPetStore.init(this)
+        StudyHistoryStore.recordAppOpened(this)
         if (PresenceAuth.getApiKey(this).isBlank()) {
             PresenceAuth.configure(this, LeaderboardRepository.WEB_API_KEY)
         }
@@ -475,7 +476,9 @@ class NativeMainActivity : ComponentActivity() {
                                     },
                                     onOpenStudyTab = {
                                         currentDestination = LockedInDestination.Study
-                                    }
+                                    },
+                                    onAcceptStreakRecovery = focusViewModel::acceptStreakRecovery,
+                                    onDismissStreakRecovery = focusViewModel::dismissStreakRecovery
                                 )
                                 }
                                 LockedInDestination.Usage -> {
@@ -1181,6 +1184,7 @@ class NativeMainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        StudyHistoryStore.recordAppOpened(this)
         focusViewModel.setAppForeground(true)
         roomsViewModel.setAppForeground(true)
         focusViewModel.refreshFromPrefs()
