@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.0.3 — Usage insights (2026-12-15)
+
+- **Study Consistency Heatmap (`ui/usage/StudyHeatmap.kt`)**: 53×7 GitHub-style contribution grid covering 365 days with 5 intensity levels (`0`, `1–30`, `31–60`, `61–120`, `120+` min), horizontal scroll for older months, current-streak border highlight, and tap-to-inspect date + minutes + subject breakdown.
+- **Best Time of Day (`ui/usage/BestTimeChart.kt`)**: 24-bar hourly average focus chart with `This Week` / `This Month` / `All Time` toggle and peak 2-hour window label (`"You focus best at HH:00–HH:00"`).
+- **Subject Balance (`ui/usage/SubjectBalanceCard.kt`)**: 4-week stacked horizontal bars using subject palette tokens, tap-a-segment hours + chapters/sessions detail, and non-shaming `< 10%` for 2 consecutive weeks neglect chip.
+- **Distraction Score (`ui/usage/DistractionScore.kt`)**: 0–100 score (`100 - 8*opens - 10*earlyStops + 3*cleanSessions`) with neutral verdict (`Locked in` / `Mostly focused` / `Easily distracted`), 7-day sparkline, next-step tip, and tap-to-open `GlassModalBottomSheet` breakdown (which apps, how often, timestamps).
+- **Local Export (`ui/usage/UsageExportManager.kt`)**: 30-day CSV export and monthly `PdfDocument` report (heatmap, best time, subject balance, distraction score) shared locally via `FileProvider` + Android share sheet.
+- **Tests (`Release203UsageInsightsTest.kt`)**: unit tests for 53×7 heatmap grid, best-time windowing, subject balance neglect detection, distraction score formula, and 30-day CSV escaping.
+- **Version alignment**: `2.0.3` / `versionCode 246`.
+
 ## v2.0.2 — Settings hub + legal (2026-12-14)
 
 - **Settings hub**: seven-card hub replacing single scroll (Account, Study, Focus, Appearance, Notifications, Data, About); search filters cards; each opens its own screen; no screen has more than 8 rows

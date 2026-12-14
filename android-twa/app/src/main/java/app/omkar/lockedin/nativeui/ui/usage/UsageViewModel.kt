@@ -79,7 +79,14 @@ data class UsageUiState(
     val focusWeekMinutes: Int = 0,
     val focusBySubject: Map<String, Int> = emptyMap(),
     val focusByIntent: Map<String, Int> = emptyMap(),
-    val focusLastSevenDays: List<Pair<String, Int>> = emptyList()
+    val focusLastSevenDays: List<Pair<String, Int>> = emptyList(),
+    val heatmap: HeatmapData = HeatmapData(emptyList(), emptyList(), 0, 0),
+    val bestTimeRange: BestTimeRange = BestTimeRange.THIS_WEEK,
+    val bestTimeStats: BestTimeStats = BestTimeStats(List(24) { 0f }, 6, 8, "", false),
+    val subjectBalance: SubjectBalanceReport = SubjectBalanceReport(emptyList(), emptyList()),
+    val distractionScore: DistractionScoreReport = DistractionScoreReport(100, "Locked in", "", List(7) { 100 }, 0, 0, 0, emptyList()),
+    val cachedSessionsByDate: Map<String, List<app.omkar.lockedin.nativeui.data.StudySessionRecord>> = emptyMap(),
+    val cachedDailyMinutes: Map<String, Int> = emptyMap()
 ) {
     val displayProductiveMinutes: Int get() = apps.filter { it.usageMs > 0L && !it.isSystem && it.category == AppProductivityCategory.PRODUCTIVE }.sumOf { (it.usageMs / 60_000L).toInt() }
     val displayDistractingMinutes: Int get() = apps.filter { it.usageMs > 0L && !it.isSystem && it.category == AppProductivityCategory.DISTRACTING }.sumOf { (it.usageMs / 60_000L).toInt() }
@@ -108,14 +115,56 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refresh() {
         viewModelScope.launch {
+            val currentRange = _uiState.value.bestTimeRange
             _uiState.update { it.copy(isLoading = true) }
             val loaded = withContext(Dispatchers.IO) {
-                loadUsageSnapshot(getApplication())
+                loadUsageSnapshot(getApplication(), currentRange)
             }
             _uiState.update {
                 loaded.copy(searchQuery = it.searchQuery, isLoading = false)
             }
         }
+    }
+
+    fun setBestTimeRange(range: BestTimeRange) {
+        _uiState.update { state ->
+            state.copy(
+                bestTimeRange = range,
+                bestTimeStats = UsageInsightsCalculator.computeBestTime(
+                    sessionsByDate = state.cachedSessionsByDate,
+                    range = range
+                )
+            )
+        }
+    }
+
+    fun exportCsv(context: Context): Result<java.io.File> {
+        val state = _uiState.value
+        val today = StudyHistoryStore.todayKey()
+        val csv = UsageInsightsCalculator.buildLast30DaysCsv(
+            dailyMinutes = state.cachedDailyMinutes,
+            sessionsByDate = state.cachedSessionsByDate,
+            todayKey = today
+        )
+        return UsageExportManager.exportCsvAndShare(context, csv, today)
+    }
+
+    fun exportMonthlyPdf(context: Context): Result<java.io.File> {
+        val state = _uiState.value
+        val today = StudyHistoryStore.todayKey()
+        val monthlyBestTime = UsageInsightsCalculator.computeBestTime(
+            sessionsByDate = state.cachedSessionsByDate,
+            range = BestTimeRange.THIS_MONTH,
+            todayKey = today
+        )
+        return UsageExportManager.exportMonthlyPdfAndShare(
+            context = context,
+            heatmap = state.heatmap,
+            bestTime = monthlyBestTime,
+            subjectBalance = state.subjectBalance,
+            distractionScore = state.distractionScore,
+            todayKey = today
+        )
     }
 
     fun updateSearchQuery(query: String) {
@@ -179,7 +228,10 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
-    private fun loadUsageSnapshot(ctx: Context): UsageUiState {
+    private fun loadUsageSnapshot(
+        ctx: Context,
+        bestTimeRange: BestTimeRange = BestTimeRange.THIS_WEEK
+    ): UsageUiState {
         val hasUsage = FocusMonitorService.hasUsageStatsPermission(ctx)
         val hasA11y = FocusAccessibilityService.isServiceEnabled(ctx)
         val strictMode = FocusConfigStore.isStrictFocusMode(ctx) && hasA11y
@@ -271,6 +323,40 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
 
         val focus = StudyHistoryStore.analytics(ctx)
         val categories = items.associate { it.packageName to it.category }
+        val appNamesByPkg = items.associate { it.packageName to it.appName }
+        val dailyMinutes = StudyHistoryStore.getDailyMinutesMap(ctx)
+        val sessionsByDate = StudyHistoryStore.getAllSessionsByDate(ctx)
+        val checkpointsByDate = StudyHistoryStore.getAllLectureCheckpointsByDate(ctx)
+        val recoveredDates = StudyHistoryStore.getRecoveredDates(ctx)
+        val todayKey = StudyHistoryStore.todayKey()
+
+        val heatmap = UsageInsightsCalculator.buildHeatmapGrid(
+            dailyMinutes = dailyMinutes,
+            sessionsByDate = sessionsByDate,
+            recoveredDates = recoveredDates,
+            todayKey = todayKey
+        )
+        val bestTimeStats = UsageInsightsCalculator.computeBestTime(
+            sessionsByDate = sessionsByDate,
+            range = bestTimeRange,
+            todayKey = todayKey
+        )
+        val subjectBalance = UsageInsightsCalculator.computeSubjectBalance(
+            sessionsByDate = sessionsByDate,
+            checkpointsByDate = checkpointsByDate,
+            todayKey = todayKey
+        )
+        val distractionEvents = if (hasUsage) {
+            querySevenDayDistractionEvents(ctx, categories, appNamesByPkg, homePackages, selfPkg)
+        } else {
+            emptyList()
+        }
+        val distractionScore = UsageInsightsCalculator.computeDistractionScore(
+            sessionsByDate = sessionsByDate,
+            distractionEvents = distractionEvents,
+            todayKey = todayKey
+        )
+
         return UsageUiState(
             hasUsagePermission = hasUsage,
             hasAccessibilityPermission = hasA11y,
@@ -286,8 +372,51 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
             focusWeekMinutes = focus.weekMinutes,
             focusBySubject = focus.todayBySubject,
             focusByIntent = focus.todayByIntent,
-            focusLastSevenDays = focus.lastSevenDays
+            focusLastSevenDays = focus.lastSevenDays,
+            heatmap = heatmap,
+            bestTimeRange = bestTimeRange,
+            bestTimeStats = bestTimeStats,
+            subjectBalance = subjectBalance,
+            distractionScore = distractionScore,
+            cachedSessionsByDate = sessionsByDate,
+            cachedDailyMinutes = dailyMinutes
         )
+    }
+
+    private fun querySevenDayDistractionEvents(
+        ctx: Context,
+        categories: Map<String, AppProductivityCategory>,
+        appNamesByPkg: Map<String, String>,
+        homePackages: Set<String>,
+        selfPkg: String
+    ): List<DistractionEvent> {
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyList()
+        val endMs = System.currentTimeMillis()
+        val startMs = endMs - 7L * 24L * 60L * 60L * 1000L
+        val events = usm.queryEvents(startMs, endMs) ?: return emptyList()
+        val pm = ctx.packageManager
+        val result = mutableListOf<DistractionEvent>()
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val pkg = event.packageName ?: continue
+            if (pkg == selfPkg || isSystemLauncherPackage(pkg, homePackages)) continue
+            val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+            } else {
+                @Suppress("DEPRECATION")
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            }
+            if (!isResumed) continue
+            val cat = categories[pkg]
+            val isDistracting = cat == AppProductivityCategory.DISTRACTING ||
+                (cat == null && DISTRACTING_HINTS.any { pkg.lowercase(Locale.US).contains(it) })
+            if (isDistracting) {
+                val appName = appNamesByPkg[pkg] ?: resolveAppName(pm, pkg)
+                result.add(DistractionEvent(packageName = pkg, appName = appName, timestampMs = event.timeStamp))
+            }
+        }
+        return result
     }
 
     private fun queryTodayUsageTotals(ctx: Context): Map<String, Long> {

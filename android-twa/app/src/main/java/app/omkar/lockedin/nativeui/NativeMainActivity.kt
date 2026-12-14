@@ -98,6 +98,7 @@ import app.omkar.lockedin.nativeui.ui.cbt.CbtScreen
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.ui.settings.SettingsHub
 import app.omkar.lockedin.nativeui.ui.home.PetWardrobeSheet
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.leaderboard.LeaderboardSheet
@@ -521,7 +522,10 @@ class NativeMainActivity : ComponentActivity() {
                                     },
                                     onOpenAppPicker = {
                                         startActivity(Intent(this@NativeMainActivity, AppPickerActivity::class.java))
-                                    }
+                                    },
+                                    onSelectBestTimeRange = usageViewModel::setBestTimeRange,
+                                    onExportCsv = { usageViewModel.exportCsv(this@NativeMainActivity) },
+                                    onExportPdf = { usageViewModel.exportMonthlyPdf(this@NativeMainActivity) }
                                 )
                                 }
                                 LockedInDestination.Rooms -> {
@@ -1040,7 +1044,7 @@ class NativeMainActivity : ComponentActivity() {
                             onOpenNotifications = {},
                             onOpenData = {},
                             onOpenAbout = {},
-                            palette = LocalLockedInPalette.current,
+                            onDismiss = { showSettingsHub = false }
                         )
                     } else if (showSettings) {
                         NativeSettingsSheet(

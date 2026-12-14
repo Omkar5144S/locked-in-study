@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import app.omkar.lockedin.nativeui.ui.theme.LockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsHub(
     onOpenAccount: () -> Unit,
@@ -148,16 +150,18 @@ private fun AccountSummary(): String {
 
 @Composable
 private fun StudySummary(): String {
-    val prefs = remember {
-        LocalContext.current.getSharedPreferences("academic_streams_prefs", Context.MODE_PRIVATE)
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("academic_streams_prefs", Context.MODE_PRIVATE)
     }
     return stringResource(R.string.summary_study, AcademicStreams.getAllStreams(prefs).size)
 }
 
 @Composable
 private fun FocusSummary(): String {
-    val prefs = remember {
-        LocalContext.current.getSharedPreferences("focus_prefs", Context.MODE_PRIVATE)
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("focus_prefs", Context.MODE_PRIVATE)
     }
     return stringResource(R.string.summary_focus, prefs.getInt("default_pomodoro_mins", 25))
 }

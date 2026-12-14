@@ -4,6 +4,8 @@ import androidx.compose.runtime.LaunchedEffect
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.settings.PrivacyPolicyScreen
 import app.omkar.lockedin.nativeui.ui.settings.TermsScreen
+import androidx.compose.ui.graphics.Color
+import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
 
 import android.app.Activity
 import android.provider.Settings
@@ -299,7 +301,6 @@ fun OnboardingAuthSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                var _ = consentGiven
                 OutlinedButton(
                     onClick = { consentGiven = !consentGiven },
                     modifier = Modifier.weight(1f),
@@ -315,28 +316,28 @@ fun OnboardingAuthSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Column(verticalArrangement = Arrangement.End, modifier = Modifier.padding(start = Dimens.space2)) {
+                Column(verticalArrangement = Arrangement.Bottom, modifier = Modifier.padding(start = Dimens.space2)) {
                     OutlinedButton(
                         onClick = { showPrivacy = true },
-                        modifier = Modifier.weight(1f).align(Alignment.End),
+                        modifier = Modifier.align(Alignment.End),
                         shape = RoundedCornerShape(Dimens.radiusXs),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Transparent,
+                            containerColor = Color.Transparent,
                             contentColor = TextMuted
                         )
                     ) {
-                        Text(stringResource(R.string.privacy_policy), style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = { showTerms = true },
-                        modifier = Modifier.weight(1f).align(Alignment.End),
+                        modifier = Modifier.align(Alignment.End),
                         shape = RoundedCornerShape(Dimens.radiusXs),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Transparent,
+                            containerColor = Color.Transparent,
                             contentColor = TextMuted
                         )
                     ) {
-                        Text(stringResource(R.string.terms_of_service), style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.terms_title), style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

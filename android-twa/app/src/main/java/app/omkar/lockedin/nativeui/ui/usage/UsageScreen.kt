@@ -92,6 +92,8 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
@@ -113,6 +115,9 @@ fun UsageScreen(
     onToggleShowAllApps: () -> Unit = {},
     onToggleStrictMode: (Boolean) -> Unit,
     onOpenAppPicker: () -> Unit,
+    onSelectBestTimeRange: (BestTimeRange) -> Unit = {},
+    onExportCsv: () -> Unit = {},
+    onExportPdf: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -216,6 +221,36 @@ fun UsageScreen(
                 StudyHistoryStore.getUnifiedDailyStudyMinutes(context)
             }
             UsageTimelineBarCard(buckets = todayBuckets, totalStudyMinutes = unifiedTodayStudyMins)
+        }
+
+        item(contentType = "usage_distraction_score") {
+            DistractionScoreCard(
+                report = uiState.distractionScore,
+                hasUsagePermission = uiState.hasUsagePermission
+            )
+        }
+
+        item(contentType = "usage_heatmap") {
+            StudyHeatmap(heatmap = uiState.heatmap)
+        }
+
+        item(contentType = "usage_best_time") {
+            BestTimeChart(
+                stats = uiState.bestTimeStats,
+                selectedRange = uiState.bestTimeRange,
+                onSelectRange = onSelectBestTimeRange
+            )
+        }
+
+        item(contentType = "usage_subject_balance") {
+            SubjectBalanceCard(report = uiState.subjectBalance)
+        }
+
+        item(contentType = "usage_export_reports") {
+            UsageExportCard(
+                onExportCsv = onExportCsv,
+                onExportPdf = onExportPdf
+            )
         }
 
         item {
@@ -939,6 +974,55 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary
             )
+        }
+    }
+}
+
+@Composable
+private fun UsageExportCard(
+    onExportCsv: () -> Unit,
+    onExportPdf: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    LockedInRaised(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(Dimens.space4),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+        ) {
+            Text(
+                text = "Export Insights",
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Saved locally on your device and shared only where you choose.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
+            ) {
+                OutlinedButton(
+                    onClick = onExportCsv,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(Dimens.radiusSm)
+                ) {
+                    Text("Export CSV (30d)", color = IndigoBright)
+                }
+                Button(
+                    onClick = onExportPdf,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(Dimens.radiusSm),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = IndigoPrimary,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Monthly PDF")
+                }
+            }
         }
     }
 }

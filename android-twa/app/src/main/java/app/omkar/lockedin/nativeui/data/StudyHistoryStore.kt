@@ -420,6 +420,26 @@ object StudyHistoryStore {
         }
     }
 
+    fun getAllSessionsByDate(ctx: Context): Map<String, List<StudySessionRecord>> {
+        val raw = prefs(ctx).getString(KEY_SESSIONS_JSON, null) ?: return emptyMap()
+        return try {
+            val root = JSONObject(raw)
+            val result = linkedMapOf<String, List<StudySessionRecord>>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val dateKey = keys.next()
+                val arr = root.optJSONArray(dateKey) ?: continue
+                val parsed = parseSessionsForDay(dateKey, arr)
+                if (parsed.isNotEmpty()) {
+                    result[dateKey] = parsed
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
     /**
      * Collects every flagged mistake note across all saved focus sessions (optionally filtered by subject)
      * and computes average seconds per question (`questionSessionSeconds / totalQuestions` when
@@ -739,25 +759,48 @@ object StudyHistoryStore {
         return try {
             val root = JSONObject(raw)
             val arr = root.optJSONArray(dateKey) ?: return emptyList()
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    add(
-                        LectureCheckpoint(
-                            id = obj.optString("id", "$dateKey-$i"),
-                            dateKey = dateKey,
-                            subject = obj.optString("subject", "Lecture"),
-                            elapsedLabel = obj.optString("elapsedLabel", "00:00"),
-                            prompt = obj.optString("prompt", "What can I derive without replay?"),
-                            timestampMs = obj.optLong("timestampMs", 0L)
-                        )
-                    )
-                }
-            }.sortedByDescending { it.timestampMs }
+            parseCheckpointsForDay(dateKey, arr)
         } catch (_: Exception) {
             emptyList()
         }
     }
+
+    fun getAllLectureCheckpointsByDate(ctx: Context): Map<String, List<LectureCheckpoint>> {
+        val raw = prefs(ctx).getString(KEY_LECTURE_CHECKPOINTS_JSON, null) ?: return emptyMap()
+        return try {
+            val root = JSONObject(raw)
+            val result = linkedMapOf<String, List<LectureCheckpoint>>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val dateKey = keys.next()
+                val arr = root.optJSONArray(dateKey) ?: continue
+                val parsed = parseCheckpointsForDay(dateKey, arr)
+                if (parsed.isNotEmpty()) {
+                    result[dateKey] = parsed
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun parseCheckpointsForDay(dateKey: String, arr: JSONArray): List<LectureCheckpoint> =
+        buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                add(
+                    LectureCheckpoint(
+                        id = obj.optString("id", "$dateKey-$i"),
+                        dateKey = dateKey,
+                        subject = obj.optString("subject", "Lecture"),
+                        elapsedLabel = obj.optString("elapsedLabel", "00:00"),
+                        prompt = obj.optString("prompt", "What can I derive without replay?"),
+                        timestampMs = obj.optLong("timestampMs", 0L)
+                    )
+                )
+            }
+        }.sortedByDescending { it.timestampMs }
 
     /**
      * Builds a YPT-style 144-slot (10-minute bucket) 24-hour timeline for [dateKey],
