@@ -12,11 +12,18 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 enum class UiSoundEvent {
+    TAB_CHANGE,
     TAP,
+    TOGGLE_ON,
+    TOGGLE_OFF,
     SUCCESS,
     ERROR,
+    TIMER_START,
     TIMER_COMPLETE,
-    COIN_AWARD
+    COIN_AWARD,
+    PET_TAP,
+    STREAK_MILESTONE,
+    NOTE_SAVED
 }
 
 internal object SoundThrottle {
@@ -44,21 +51,36 @@ object UiSoundPlayer {
 
     private val cachedBuffers: Map<UiSoundEvent, ShortArray> by lazy {
         mapOf(
+            UiSoundEvent.TAB_CHANGE to generateTone(freqHz = 720f, durationMs = 28, amplitude = 0.13f, decay = 4.2f),
             UiSoundEvent.TAP to generateTone(freqHz = 880f, durationMs = 40, amplitude = 0.18f, decay = 3.5f),
+            UiSoundEvent.TOGGLE_ON to generateTwoNote(freq1 = 587.33f, freq2 = 880f, durationMs = 70, amplitude = 0.18f),
+            UiSoundEvent.TOGGLE_OFF to generateTwoNote(freq1 = 783.99f, freq2 = 523.25f, durationMs = 70, amplitude = 0.17f),
             UiSoundEvent.SUCCESS to generateTwoNote(freq1 = 660f, freq2 = 990f, durationMs = 120, amplitude = 0.24f),
             UiSoundEvent.ERROR to generateTone(freqHz = 220f, durationMs = 160, amplitude = 0.26f, decay = 2.5f),
+            UiSoundEvent.TIMER_START to generateTone(freqHz = 523.25f, durationMs = 85, amplitude = 0.20f, decay = 2.8f),
             UiSoundEvent.TIMER_COMPLETE to generateRisingThreeNote(
                 freqs = floatArrayOf(523.25f, 659.25f, 783.99f),
                 durationMs = 240,
                 amplitude = 0.26f
             ),
-            UiSoundEvent.COIN_AWARD to generateTwoNote(freq1 = 1046.5f, freq2 = 1318.5f, durationMs = 110, amplitude = 0.22f)
+            UiSoundEvent.COIN_AWARD to generateTwoNote(freq1 = 1046.5f, freq2 = 1318.5f, durationMs = 110, amplitude = 0.22f),
+            UiSoundEvent.PET_TAP to generateTwoNote(freq1 = 987.77f, freq2 = 1318.5f, durationMs = 80, amplitude = 0.19f),
+            UiSoundEvent.STREAK_MILESTONE to generateRisingThreeNote(
+                freqs = floatArrayOf(587.33f, 739.99f, 880f, 1174.66f),
+                durationMs = 300,
+                amplitude = 0.27f
+            ),
+            UiSoundEvent.NOTE_SAVED to generateTone(freqHz = 640f, durationMs = 24, amplitude = 0.11f, decay = 4.5f)
         )
     }
 
-    fun isSoundEnabled(context: Context): Boolean {
+    fun isSoundSettingEnabled(context: Context): Boolean {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_SOUND_EFFECTS_ENABLED, true)) return false
+        return prefs.getBoolean(KEY_SOUND_EFFECTS_ENABLED, true)
+    }
+
+    fun isSoundEnabled(context: Context): Boolean {
+        if (!isSoundSettingEnabled(context)) return false
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return false
         return true
@@ -102,11 +124,18 @@ object UiSoundPlayer {
         }
     }
 
+    fun playTabChange(context: Context) = play(context, UiSoundEvent.TAB_CHANGE)
     fun playTap(context: Context) = play(context, UiSoundEvent.TAP)
+    fun playToggleOn(context: Context) = play(context, UiSoundEvent.TOGGLE_ON)
+    fun playToggleOff(context: Context) = play(context, UiSoundEvent.TOGGLE_OFF)
     fun playSuccess(context: Context) = play(context, UiSoundEvent.SUCCESS)
     fun playError(context: Context) = play(context, UiSoundEvent.ERROR)
+    fun playTimerStart(context: Context) = play(context, UiSoundEvent.TIMER_START)
     fun playTimerComplete(context: Context) = play(context, UiSoundEvent.TIMER_COMPLETE)
     fun playCoinAward(context: Context) = play(context, UiSoundEvent.COIN_AWARD)
+    fun playPetTap(context: Context) = play(context, UiSoundEvent.PET_TAP)
+    fun playStreakMilestone(context: Context) = play(context, UiSoundEvent.STREAK_MILESTONE)
+    fun playNoteSaved(context: Context) = play(context, UiSoundEvent.NOTE_SAVED)
 
     private fun getOrCreateTrack(): AudioTrack? {
         sharedTrack?.let {

@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.math
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -384,7 +386,7 @@ fun InteractiveFunctionPlotterDialog(
         onDismissRequest = onDismiss,
         containerColor = SlateSurface,
         title = {
-            Text("Function Plotter", color = TextPrimary, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.math_function_plotter), color = TextPrimary, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -469,12 +471,12 @@ fun InteractiveFunctionPlotterDialog(
                 enabled = isValid,
                 colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
             ) {
-                Text("Insert onto Slide")
+                Text(stringResource(R.string.math_insert_slide))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text(stringResource(R.string.nb_cancel), color = TextSecondary)
             }
         }
     )

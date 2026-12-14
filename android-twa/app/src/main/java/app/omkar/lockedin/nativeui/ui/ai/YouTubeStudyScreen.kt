@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 
 import android.app.Activity
 import android.content.ClipData
@@ -195,7 +197,7 @@ fun YouTubeStudyScreen(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Search lectures or chapters") },
+                    placeholder = { Text(stringResource(R.string.yt_search_hint)) },
                     singleLine = true,
                     trailingIcon = {
                         IconButton(onClick = {
@@ -292,15 +294,15 @@ fun YouTubeStudyScreen(
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = { reloadKey++ }) {
-                            Text("Retry")
+                            Text(stringResource(R.string.yt_retry))
                         }
                         OutlinedButton(onClick = {
                             val diag = "YouTubeStudy catalog load failed: ${loadError.orEmpty()}\nversion=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN YouTube Diagnostics", diag))
+                            cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.yt_diagnostics_title), diag))
                             Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
                         }) {
-                            Text("Copy diagnostics")
+                            Text(stringResource(R.string.yt_copy_diagnostics))
                         }
                     }
                 }
@@ -339,7 +341,7 @@ fun YouTubeStudyScreen(
                             searchExpanded = false
                             selectedCategory = "All"
                         }) {
-                            Text("Clear search")
+                            Text(stringResource(R.string.yt_clear_search))
                         }
                     }
                 }
@@ -751,7 +753,7 @@ private fun StudyPlayer(
                             onClick = { openOnYouTube(context, video.id) },
                             colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                         ) {
-                            Text("Watch on YouTube")
+                            Text(stringResource(R.string.yt_watch_on_youtube))
                         }
                     }
                 }
@@ -795,12 +797,12 @@ private fun StudyPlayer(
                                 onClick = { onSelectVideo(nextUp) },
                                 colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                             ) {
-                                Text("Play next lecture")
+                                Text(stringResource(R.string.yt_play_next))
                             }
                             Spacer(Modifier.height(8.dp))
                         }
                         OutlinedButton(onClick = onBack) {
-                            Text("Back to lectures")
+                            Text(stringResource(R.string.yt_back_to_lectures))
                         }
                     }
                 }

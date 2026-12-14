@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+import app.omkar.lockedin.R
+import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -165,7 +167,7 @@ fun NotesSearchPanel(
                 .padding(Dimens.space3),
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.textPrimary),
             decorationBox = { inner ->
-                if (query.isBlank()) Text("Search handwriting across notebooks…", color = palette.textSecondary)
+                if (query.isBlank()) Text(stringResource(R.string.notes_search_handwriting_hint), color = palette.textSecondary)
                 inner()
             }
         )
@@ -212,7 +214,7 @@ fun NotesSearchPanel(
                 }
             }
             if (query.isNotBlank() && hits.isEmpty()) {
-                item { Text("No handwritten matches yet — write a word and it will be indexed on save.", color = palette.textSecondary) }
+                item { Text(stringResource(R.string.notes_search_handwriting_empty), color = palette.textSecondary) }
             }
         }
     }
@@ -349,7 +351,7 @@ fun PageAudioStrip(
             .padding(Dimens.space2)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Page audio", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
+            Text(stringResource(R.string.notes_page_audio_title), style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
             Spacer(Modifier.weight(1f))
             if (recording) {
                 IconButton(onClick = { stopRecording() }, modifier = Modifier.size(32.dp)) {
@@ -398,7 +400,7 @@ fun PageAudioStrip(
                 color = palette.textSecondary
             )
         } else if (recording) {
-            Text("Recording… tap stop when done", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+            Text(stringResource(R.string.notes_recording_hint), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
         }
     }
 }
@@ -417,7 +419,7 @@ private fun VersionPreview(deckId: String, versionId: String) {
     }
     Column {
         Text(preview.first.ifBlank { "Untitled notebook" }, color = palette.textPrimary, style = MaterialTheme.typography.bodySmall)
-        Text("${preview.second} page(s)", color = palette.textSecondary, style = MaterialTheme.typography.labelSmall)
+        Text(stringResource(R.string.notes_page_count, preview.second), color = palette.textSecondary, style = MaterialTheme.typography.labelSmall)
         if (preview.third.isNotBlank()) {
             Text(
                 preview.third.take(80),
@@ -442,11 +444,11 @@ fun NotesVersionHistoryPanel(
     val deckId = remember { viewModel.state.value.activeDeck?.id.orEmpty() }
     Column(modifier.fillMaxWidth().padding(Dimens.space3)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Version history", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+            Text(stringResource(R.string.notes_version_history_title), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Close", tint = palette.textPrimary) }
         }
-        Text("Last 20 saves are kept offline", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+        Text(stringResource(R.string.notes_version_history_subtitle), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
         Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(versions, key = { it.id }) { version ->
@@ -460,7 +462,7 @@ fun NotesVersionHistoryPanel(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(NotesPowerStore.versionLabel(version.createdAtMs), color = palette.textPrimary)
-                        Text("${version.byteSize / 1024} KB snapshot", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        Text(stringResource(R.string.notes_snapshot_kb, version.byteSize / 1024), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                         VersionPreview(deckId, version.id)
                     }
                     TextButton(onClick = {
@@ -468,7 +470,7 @@ fun NotesVersionHistoryPanel(
                             versions = viewModel.listNoteVersions()
                             onDismiss()
                         }
-                    }) { Text("Restore") }
+                    }) { Text(stringResource(R.string.notes_restore)) }
                 }
             }
         }
@@ -644,9 +646,9 @@ fun NotesSplitViewPanel(
 
     Column(modifier.fillMaxSize().background(palette.bg).padding(Dimens.space3)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Split view — notes + PDF", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+            Text(stringResource(R.string.notes_split_view_title), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
             Spacer(Modifier.weight(1f))
-            Button(onClick = { pdfLauncher.launch("application/pdf") }) { Text("Open PDF") }
+            Button(onClick = { pdfLauncher.launch("application/pdf") }) { Text(stringResource(R.string.notes_open_pdf)) }
             IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Close split view", tint = palette.textPrimary) }
         }
         Row(
@@ -654,7 +656,7 @@ fun NotesSplitViewPanel(
             horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Text("Notebook — ${deck.title}", color = palette.textSecondary, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.notes_split_notebook_label, deck.title), color = palette.textSecondary, style = MaterialTheme.typography.labelMedium)
                 val noteBitmap = remember(deck.id, deck.safePageIndex) {
                     NotesStorage.renderNotePageToBitmap(context, deck, deck.safePageIndex)
                 }
@@ -673,7 +675,7 @@ fun NotesSplitViewPanel(
                 Text("PDF", color = palette.textSecondary, style = MaterialTheme.typography.labelMedium)
                 when {
                     loading -> CircularProgressIndicator(Modifier.padding(Dimens.space4))
-                    pdfPaths.isEmpty() -> Text("Pick a PDF to place beside your notes.", color = palette.textSecondary)
+                    pdfPaths.isEmpty() -> Text(stringResource(R.string.notes_split_pick_pdf_hint), color = palette.textSecondary)
                     else -> {
                         val path = pdfPaths[pdfPage.coerceIn(0, pdfPaths.lastIndex)]
                         val bitmap = remember(path) { NotesStorage.loadDownsampledImageBitmap(context, path, maxDimensionPx = 1200) }
@@ -713,17 +715,17 @@ fun NotesPowerBar(
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         NotesSyncChip(syncStatus, onMerge, Modifier.padding(end = 2.dp))
         TextButton(onClick = onPresent, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-            Text("Present", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+            Text(stringResource(R.string.notes_action_present), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
         }
         TextButton(onClick = onVersions, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-            Text("History", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+            Text(stringResource(R.string.notes_action_history), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
         }
         TextButton(onClick = onAudio, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-            Text("Audio", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+            Text(stringResource(R.string.notes_action_audio), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
         }
         if (onSplit != null) {
             TextButton(onClick = onSplit, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-                Text("Split", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+                Text(stringResource(R.string.notes_action_split), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
             }
         }
     }

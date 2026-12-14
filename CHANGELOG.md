@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.6 — Feel and quality (2026-12-14)
+
+- **Sound & Haptics Everywhere (`UiSoundPlayer.kt`, `Haptics.kt`, `LockedInNavBar.kt`, `FocusViewModel.kt`, `ArlunaCanvasPet.kt`, `PlaceholderScreens.kt`, `NotebookViewModel.kt`)**: expanded `UiSoundEvent` to cover all 12 events (`TAB_CHANGE`, `TAP`, `TOGGLE_ON`, `TOGGLE_OFF`, `SUCCESS`, `ERROR`, `TIMER_START`, `TIMER_COMPLETE`, `COIN_AWARD`, `PET_TAP`, `STREAK_MILESTONE`, `NOTE_SAVED`) using a single reused `AudioTrack` with 200 ms throttle and silent-mode check; added `isSoundSettingEnabled` so Settings toggles reflect persisted state even in silent mode; added `textureTick()` and waveform-pattern haptics for `timerComplete()` and `streakMilestone()` in `LockedInHaptics`.
+- **Motion Polish (`SoundscapesSheet.kt`, `Motion.kt`, `TactileModifiers.kt`)**: capped equalizer animations to `<= 400 ms` and respected `rememberMotionDurationScale()` (`ANIMATOR_DURATION_SCALE == 0f` freezes motion).
+- **Full Hindi Localization (`values/strings.xml`, `values-hi/strings.xml`, Notes/AI/Usage/Calendar/Rooms/Admin screens)**: extracted remaining hardcoded `Text("…")` strings across 18 Compose UI files into `values/strings.xml` and translated all to `values-hi/strings.xml` (657 EN / 655 HI keys, 100% translatable parity).
+- **APK Size Reduction (`android-twa/app/build.gradle`)**: enabled `packaging.jniLibs.useLegacyPackaging = true` so native `.so` libraries (`libjingle_peerconnection_so.so`, `libdigitalink.so`) are deflate-compressed inside the APK while preserving `com.google.mlkit:digital-ink-recognition:19.0.0` compatibility.
+- **Tests (`Release196LogicTest.kt`)**: added unit tests for 12-event `UiSoundEvent` coverage, 200 ms `SoundThrottle` boundary, and `LockedInMotion.duration` 400 ms cap / scale handling.
+- **Version alignment**: `1.9.6` / `versionCode 242`.
+
 ## v1.9.5.1 — YouTube embed identity fix (2026-12-14)
 
 - **In-app player (`YouTubeStudyScreen.kt`)**: set `IFramePlayerOptions.origin("https://omkar5144s.github.io")` so the player WebView sends a real `Referer` instead of `https://www.youtube.com`; YouTube now rejects embeds that claim to be youtube.com, which surfaced as `This video is unavailable — Error code: 152-4` on every lecture.

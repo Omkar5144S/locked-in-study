@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.R
+import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -509,7 +511,7 @@ internal fun ImmersiveFloatingPenPill(
                                         modifier = Modifier.padding(horizontal = Dimens.space3, vertical = 8.dp),
                                         verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                                     ) {
-                                        Text("Ink Color", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        Text(stringResource(R.string.pen_ink_color), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                                             quickColors.forEach { argb ->
                                                 val sel = selectedColorArgb == argb
@@ -526,7 +528,7 @@ internal fun ImmersiveFloatingPenPill(
                                                 )
                                             }
                                         }
-                                        Text("Stroke Width", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        Text(stringResource(R.string.pen_stroke_width), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalAlignment = Alignment.CenterVertically) {
                                             ImmersivePenPillLogic.thicknessPresets.forEachIndexed { idx, preset ->
                                                 val sel = activeThicknessPreset == preset

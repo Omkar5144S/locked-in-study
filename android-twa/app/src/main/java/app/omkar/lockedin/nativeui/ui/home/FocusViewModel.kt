@@ -876,7 +876,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         )
         FocusTimerService.sync(ctx, isActiveSession = true)
         FocusOverlayService.sync(ctx)
-        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(ctx)
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTimerStart(ctx)
         startTicker()
     }
 
@@ -1094,6 +1094,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             RevisionDeckStore.syncMistakeRevisionDeck(getApplication())
         }
         EconomyAndPetStore.awardFocusCoins(getApplication(), minutes, streak)
+        if (streak > state.streakDays && streak in setOf(3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365)) {
+            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playStreakMilestone(getApplication())
+        }
         leaderboardRepository.recordFocusSession(
             totalMinutes = minutes,
             phoneDownMinutes = phoneDownMinutes,

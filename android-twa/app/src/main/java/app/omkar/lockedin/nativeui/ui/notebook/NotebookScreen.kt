@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+
+import app.omkar.lockedin.R
+import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -1836,7 +1839,7 @@ internal fun ProNotebookStudio(
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("Export PDF") },
+            title = { Text(stringResource(R.string.nb_export_pdf)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf("Whole notebook", "Current page", "Page range").forEachIndexed { idx, label ->
@@ -1863,29 +1866,29 @@ internal fun ProNotebookStudio(
                             OutlinedTextField(
                                 value = exportRangeFrom,
                                 onValueChange = { exportRangeFrom = it.filter { c -> c.isDigit() }.take(4) },
-                                label = { Text("From") },
+                                label = { Text(stringResource(R.string.nb_from)) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = exportRangeTo,
                                 onValueChange = { exportRangeTo = it.filter { c -> c.isDigit() }.take(4) },
-                                label = { Text("To") },
+                                label = { Text(stringResource(R.string.nb_to)) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Title page", color = palette.textPrimary)
+                        Text(stringResource(R.string.nb_title_page), color = palette.textPrimary)
                         Switch(checked = exportIncludeTitle, onCheckedChange = { exportIncludeTitle = it })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Ruled background", color = palette.textPrimary)
+                        Text(stringResource(R.string.nb_ruled_background), color = palette.textPrimary)
                         Switch(checked = exportIncludeRuled, onCheckedChange = { exportIncludeRuled = it })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Page numbers", color = palette.textPrimary)
+                        Text(stringResource(R.string.nb_page_numbers), color = palette.textPrimary)
                         Switch(checked = exportIncludePageNumbers, onCheckedChange = { exportIncludePageNumbers = it })
                     }
                 }
@@ -1900,7 +1903,7 @@ internal fun ProNotebookStudio(
                 ) { Text(if (isExportingPdf) "Exporting…" else "Export & share") }
             },
             dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showExportDialog = false }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }
@@ -4137,7 +4140,7 @@ internal fun ProNotebookStudio(
                                 .padding(vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("+ Add $activeCat", style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.nb_add_category, activeCat), style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontWeight = FontWeight.Bold)
                         }
                         if (taggedItems.isNotEmpty()) {
                             Box(
@@ -4152,7 +4155,7 @@ internal fun ProNotebookStudio(
                                     .padding(horizontal = 10.dp, vertical = 7.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Flashcards", style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.nb_flashcards), style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -5075,7 +5078,7 @@ internal fun ProNotebookStudio(
                         val pickable = allSavedDecks.ifEmpty { uiState.decks }
                         if (pickable.isEmpty()) {
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("No notebooks found", color = palette.textSecondary) },
+                                text = { Text(stringResource(R.string.nb_no_notebooks_found), color = palette.textSecondary) },
                                 onClick = { showTabPickerMenu = false }
                             )
                         } else {
@@ -5233,7 +5236,7 @@ internal fun ProNotebookStudio(
                                     .clickable { showNewFolderDialog = true }
                                     .padding(horizontal = Dimens.space3, vertical = 7.dp)
                             ) {
-                                Text("+ New Folder", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.nb_new_folder_btn), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -5453,17 +5456,17 @@ internal fun ProNotebookStudio(
                 if (showDeleteForeverConfirm) {
                     AlertDialog(
                         onDismissRequest = { showDeleteForeverConfirm = false },
-                        title = { Text("Delete forever?") },
-                        text = { Text("${librarySelectedIds.size} notebook(s) will be permanently deleted. This cannot be undone.") },
+                        title = { Text(stringResource(R.string.nb_delete_forever_q)) },
+                        text = { Text(stringResource(R.string.nb_delete_forever_msg, librarySelectedIds.size)) },
                         confirmButton = {
                             TextButton(onClick = {
                                 showDeleteForeverConfirm = false
                                 attachedVm?.deleteDecksForever(librarySelectedIds)
                                 exitLibrarySelection()
-                            }) { Text("Delete forever", color = CrimsonAlert) }
+                            }) { Text(stringResource(R.string.nb_delete_forever), color = CrimsonAlert) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showDeleteForeverConfirm = false }) { Text("Cancel") }
+                            TextButton(onClick = { showDeleteForeverConfirm = false }) { Text(stringResource(R.string.nb_cancel)) }
                         }
                     )
                 }
@@ -5519,7 +5522,7 @@ internal fun ProNotebookStudio(
                                     .background(palette.surface)
                                     .border(1.dp, palette.border, CircleShape)
                             ) {
-                                Text("Find", style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.nb_find), style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold)
                             }
                             if (!showTrashView) {
                                 Box(
@@ -5535,7 +5538,7 @@ internal fun ProNotebookStudio(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Trash", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
-                                        Text("Trash (${uiState.trashedDecks.size})", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.nb_trash_count, uiState.trashedDecks.size), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             } else {
@@ -5550,7 +5553,7 @@ internal fun ProNotebookStudio(
                                         }
                                         .padding(horizontal = Dimens.space2, vertical = Dimens.space1)
                                 ) {
-                                    Text("Notebooks", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.nb_notebooks_title), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                                 }
                             }
                             IconButton(
@@ -5603,7 +5606,7 @@ internal fun ProNotebookStudio(
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("+ New Notebook", style = MaterialTheme.typography.labelMedium, color = IndigoBright, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.nb_new_notebook_btn), style = MaterialTheme.typography.labelMedium, color = IndigoBright, fontWeight = FontWeight.Bold)
                             }
                             Row(
                                 modifier = Modifier
@@ -5621,7 +5624,7 @@ internal fun ProNotebookStudio(
                             ) {
                                 Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Import DPP / PDF", style = MaterialTheme.typography.labelMedium, color = AmberStreak, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.nb_import_dpp_pdf), style = MaterialTheme.typography.labelMedium, color = AmberStreak, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -5658,7 +5661,7 @@ internal fun ProNotebookStudio(
                             TextButton(onClick = {
                                 librarySelectionMode = true
                                 librarySelectedIds = emptySet()
-                            }) { Text("Select", color = IndigoBright) }
+                            }) { Text(stringResource(R.string.nb_select), color = IndigoBright) }
                         }
                     }
 
@@ -5694,14 +5697,14 @@ internal fun ProNotebookStudio(
                                         }
                                     },
                                     enabled = librarySelectedIds.isNotEmpty()
-                                ) { Text("Favourite") }
+                                ) { Text(stringResource(R.string.nb_favourite)) }
                                 TextButton(
                                     onClick = {
                                         attachedVm?.trashDecks(librarySelectedIds)
                                         exitLibrarySelection()
                                     },
                                     enabled = librarySelectedIds.isNotEmpty()
-                                ) { Text("Trash", color = CrimsonAlert) }
+                                ) { Text(stringResource(R.string.nb_trash), color = CrimsonAlert) }
                             } else {
                                 TextButton(
                                     onClick = {
@@ -5709,13 +5712,13 @@ internal fun ProNotebookStudio(
                                         exitLibrarySelection()
                                     },
                                     enabled = librarySelectedIds.isNotEmpty()
-                                ) { Text("Restore") }
+                                ) { Text(stringResource(R.string.nb_restore)) }
                                 TextButton(
                                     onClick = { showDeleteForeverConfirm = true },
                                     enabled = librarySelectedIds.isNotEmpty()
-                                ) { Text("Delete forever", color = CrimsonAlert) }
+                                ) { Text(stringResource(R.string.nb_delete_forever), color = CrimsonAlert) }
                             }
-                            TextButton(onClick = { exitLibrarySelection() }) { Text("Done") }
+                            TextButton(onClick = { exitLibrarySelection() }) { Text(stringResource(R.string.nb_done)) }
                         }
                     }
 
@@ -5753,7 +5756,7 @@ internal fun ProNotebookStudio(
                                     )
                                     if (!showTrashView) {
                                         Button(onClick = { showCreateNotebookDialog = true }) {
-                                            Text("Create notebook")
+                                            Text(stringResource(R.string.nb_create_notebook))
                                         }
                                     }
                                 }
@@ -6054,7 +6057,7 @@ internal fun ProNotebookStudio(
                                 ) {
                                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = palette.primaryBright, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Back to Shelf", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.nb_back_to_shelf), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, fontWeight = FontWeight.Bold)
                                 }
                                 if (isInfiniteBoard) {
                                     Text(
@@ -6081,11 +6084,11 @@ internal fun ProNotebookStudio(
                                         Icon(Icons.Rounded.ChevronRight, contentDescription = "Next", tint = if (pageNum < pageCount) palette.textPrimary else TextMuted, modifier = Modifier.size(16.dp))
                                     }
                                     TextButton(onClick = onAddPage, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                                        Text("+Page", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.nb_add_page), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 if (showTabletOnlyTools && !isInfiniteBoard && zoomWindowEnabled) {
-                                    Text("Zoom ${String.format(Locale.US, "%.1f×", zoomDockScale)}", style = MaterialTheme.typography.labelSmall, color = palette.secondary, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.nb_zoom_fmt, String.format(Locale.US, "%.1f×", zoomDockScale)), style = MaterialTheme.typography.labelSmall, color = palette.secondary, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             Row(
@@ -6105,7 +6108,7 @@ internal fun ProNotebookStudio(
                                         .clickable(onClick = onToggleZoomWindow)
                                         .padding(horizontal = Dimens.space2, vertical = 3.dp)
                                 ) {
-                                    Text("Zoom ${String.format(Locale.US, "%.1f×", zoomDockScale)}", style = MaterialTheme.typography.labelSmall, color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright)
+                                    Text(stringResource(R.string.nb_zoom_fmt, String.format(Locale.US, "%.1f×", zoomDockScale)), style = MaterialTheme.typography.labelSmall, color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright)
                                 }
                                 IconButton(
                                     onClick = { onToggleImmersiveFullscreen(true) },
@@ -6124,35 +6127,35 @@ internal fun ProNotebookStudio(
                                     ) {
                                         // R3 power features (landscape — kept in the overflow menu).
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Present (${NotesPowerSync.statusLabel(uiState.syncStatus.state)} sync)") },
+                                            text = { Text(stringResource(R.string.nb_present_sync, NotesPowerSync.statusLabel(uiState.syncStatus.state))) },
                                             onClick = { landscapeToolsMenuExpanded = false; showPresentation = true }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Version History") },
+                                            text = { Text(stringResource(R.string.nb_version_history)) },
                                             onClick = { landscapeToolsMenuExpanded = false; showVersionHistory = true }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Page Audio") },
+                                            text = { Text(stringResource(R.string.nb_page_audio)) },
                                             onClick = { landscapeToolsMenuExpanded = false; showAudioPanel = true }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Split View (PDF)") },
+                                            text = { Text(stringResource(R.string.nb_split_view_pdf)) },
                                             onClick = { landscapeToolsMenuExpanded = false; showSplitView = true }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Merge from Cloud") },
+                                            text = { Text(stringResource(R.string.nb_merge_from_cloud)) },
                                             onClick = { landscapeToolsMenuExpanded = false; attachedVm?.mergeNotebookFromCloud() }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Notebook Settings ⚙") },
+                                            text = { Text(stringResource(R.string.nb_settings_title)) },
                                             onClick = { landscapeToolsMenuExpanded = false; setNotebookSettingsVisible(true) }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Import PDF", color = AmberStreak) },
+                                            text = { Text(stringResource(R.string.nb_import_pdf), color = AmberStreak) },
                                             onClick = { landscapeToolsMenuExpanded = false; pdfPicker.launch(arrayOf("application/pdf")) }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("OCR Extract (DPP/Photo)", color = EmeraldFocus) },
+                                            text = { Text(stringResource(R.string.nb_ocr_extract_compact), color = EmeraldFocus) },
                                             onClick = {
                                                 landscapeToolsMenuExpanded = false
                                                 val photoUri = wbState.personalStrokes.lastOrNull { it.shape == "photo" && it.imageUri.isNotBlank() }?.imageUri
@@ -6161,25 +6164,25 @@ internal fun ProNotebookStudio(
                                             }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Share PDF", color = EmeraldFocus) },
+                                            text = { Text(stringResource(R.string.nb_share_pdf), color = EmeraldFocus) },
                                             onClick = { landscapeToolsMenuExpanded = false; exportAndSharePdf() }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Paper & Grid (${wbState.gridMode.label})") },
+                                            text = { Text(stringResource(R.string.nb_paper_grid, wbState.gridMode.label)) },
                                             onClick = { landscapeToolsMenuExpanded = false; showPaperGridDialog = true }
                                         )
                                         if (!showTabStrip) {
                                             androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text("Show Notebook Tabs", color = IndigoBright) },
+                                                text = { Text(stringResource(R.string.nb_show_tabs), color = IndigoBright) },
                                                 onClick = { landscapeToolsMenuExpanded = false; showTabStrip = true }
                                             )
                                         }
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Ink → Text") },
+                                            text = { Text(stringResource(R.string.nb_ink_to_text)) },
                                             onClick = { landscapeToolsMenuExpanded = false; onRecognizeInk(canvasSize.width.toFloat(), canvasSize.height.toFloat()) }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("Clear Page", color = CrimsonAlert) },
+                                            text = { Text(stringResource(R.string.nb_clear_page), color = CrimsonAlert) },
                                             onClick = {
                                                 landscapeToolsMenuExpanded = false
                                                 selectedStrokeId = null
@@ -6271,7 +6274,7 @@ internal fun ProNotebookStudio(
                                         .padding(vertical = 5.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("${wbState.strokeThickness.roundToInt()}px", style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.nb_px_value, wbState.strokeThickness.roundToInt()), style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -6481,21 +6484,21 @@ internal fun ProNotebookStudio(
                             properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
                         ) {
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Notebook Settings ⚙") },
+                                text = { Text(stringResource(R.string.nb_settings_title)) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     setNotebookSettingsVisible(true)
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Import PDF", color = AmberStreak) },
+                                text = { Text(stringResource(R.string.nb_import_pdf), color = AmberStreak) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     pdfPicker.launch(arrayOf("application/pdf"))
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("OCR Extract (DPP / Photo)", color = EmeraldFocus) },
+                                text = { Text(stringResource(R.string.nb_ocr_extract_wide), color = EmeraldFocus) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     val photoUri = wbState.personalStrokes.lastOrNull { it.shape == "photo" && it.imageUri.isNotBlank() }?.imageUri
@@ -6515,14 +6518,14 @@ internal fun ProNotebookStudio(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Plot Function", color = LockedInColors.CyberObsidianAccent) },
+                                text = { Text(stringResource(R.string.nb_plot_function), color = LockedInColors.CyberObsidianAccent) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     showPlotterDialog = true
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Mind-Map", color = IndigoBright) },
+                                text = { Text(stringResource(R.string.nb_mind_map), color = IndigoBright) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
@@ -6536,8 +6539,8 @@ internal fun ProNotebookStudio(
                             androidx.compose.material3.DropdownMenuItem(
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("Active Recall (Hide Blanks)", color = if (recallViewEnabled) EmeraldFocus else TextPrimary)
-                                        Text("Tap a hidden cloze to reveal its answer", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        Text(stringResource(R.string.nb_active_recall), color = if (recallViewEnabled) EmeraldFocus else TextPrimary)
+                                        Text(stringResource(R.string.nb_active_recall_hint), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                                     }
                                 },
                                 onClick = {
@@ -6546,7 +6549,7 @@ internal fun ProNotebookStudio(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Flashcards", color = AmberStreak) },
+                                text = { Text(stringResource(R.string.nb_flashcards), color = AmberStreak) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     val items = wbState.personalStrokes.filter {
@@ -6557,35 +6560,35 @@ internal fun ProNotebookStudio(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Add Text Box") },
+                                text = { Text(stringResource(R.string.nb_add_text_box)) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     showTextDialog = true
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Attach Photo") },
+                                text = { Text(stringResource(R.string.nb_attach_photo)) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     photoPicker.launch("image/*")
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Snap Shape") },
+                                text = { Text(stringResource(R.string.nb_snap_shape)) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     onSnapShape()
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Ink → Text") },
+                                text = { Text(stringResource(R.string.nb_ink_to_text)) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     onRecognizeInk(canvasSize.width.toFloat(), canvasSize.height.toFloat())
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Paper & Grid (${wbState.gridMode.label})") },
+                                text = { Text(stringResource(R.string.nb_paper_grid, wbState.gridMode.label)) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     showPaperGridDialog = true
@@ -6593,7 +6596,7 @@ internal fun ProNotebookStudio(
                             )
                             if (!showTabStrip) {
                                 androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("Show Notebook Tabs", color = IndigoBright) },
+                                    text = { Text(stringResource(R.string.nb_show_tabs), color = IndigoBright) },
                                     onClick = {
                                         toolsMenuExpanded = false
                                         showTabStrip = true
@@ -6601,7 +6604,7 @@ internal fun ProNotebookStudio(
                                 )
                             }
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Clear Page", color = CrimsonAlert) },
+                                text = { Text(stringResource(R.string.nb_clear_page), color = CrimsonAlert) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     selectedStrokeId = null
@@ -7020,7 +7023,7 @@ internal fun ProNotebookStudio(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Ink", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                            Text(stringResource(R.string.nb_ink_label), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                             scratchpadColors.forEach { argb ->
                                 val selected = roughSheetColor == argb
                                 Box(
@@ -7118,7 +7121,7 @@ internal fun ProNotebookStudio(
         AlertDialog(
             onDismissRequest = { showCreateNotebookDialog = false },
             containerColor = palette.surface,
-            title = { Text("New Chapter Notebook", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.nb_new_chapter_notebook), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -7127,12 +7130,12 @@ internal fun ProNotebookStudio(
                     OutlinedTextField(
                         value = nbTitle,
                         onValueChange = { nbTitle = it.take(48) },
-                        label = { Text("Notebook Title (e.g. Rotational Motion)") },
+                        label = { Text(stringResource(R.string.nb_title_placeholder)) },
                         singleLine = true,
                         colors = roomFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Cover Accent", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_cover_accent), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                         accentChoices.forEach { argb ->
                             Box(
@@ -7145,7 +7148,7 @@ internal fun ProNotebookStudio(
                             )
                         }
                     }
-                    Text("Canvas Format", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_canvas_format), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NotebookCanvasFormat.entries.forEach { fmt ->
@@ -7162,7 +7165,7 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Paper Template", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_paper_template), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         WhiteboardGridMode.entries.forEach { gm ->
@@ -7184,7 +7187,7 @@ internal fun ProNotebookStudio(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Smart Ink Refinement", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                        Text(stringResource(R.string.nb_smart_ink), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
                         Switch(checked = nbSmartInk, onCheckedChange = { nbSmartInk = it })
                     }
                 }
@@ -7195,11 +7198,11 @@ internal fun ProNotebookStudio(
                     onCreateCustomNotebook(uiState.selectedFolder, title, nbAccent, nbFormat, nbGrid, nbSmartInk)
                     showCreateNotebookDialog = false
                 }) {
-                    Text("Create")
+                    Text(stringResource(R.string.nb_create))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateNotebookDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showCreateNotebookDialog = false }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }
@@ -7222,7 +7225,7 @@ internal fun ProNotebookStudio(
         AlertDialog(
             onDismissRequest = { setNotebookSettingsVisible(false) },
             containerColor = palette.surface,
-            title = { Text("Notebook Settings ⚙", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.nb_settings_title), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -7245,7 +7248,7 @@ internal fun ProNotebookStudio(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Smart Ink Refinement", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                        Text(stringResource(R.string.nb_smart_ink), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
                         Switch(checked = prefSmartInk, onCheckedChange = { prefSmartInk = it })
                     }
                     Row(
@@ -7254,8 +7257,8 @@ internal fun ProNotebookStudio(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
-                            Text("Auto-Solve Math (=)", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
-                            Text("Show a tappable answer when a handwritten equation ends with =", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                            Text(stringResource(R.string.nb_auto_solve_math), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                            Text(stringResource(R.string.nb_auto_solve_hint), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                         }
                         Switch(checked = prefAutoSolveMath, onCheckedChange = { prefAutoSolveMath = it })
                     }
@@ -7264,7 +7267,7 @@ internal fun ProNotebookStudio(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Default Palm Guard", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                        Text(stringResource(R.string.nb_default_palm_guard), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
                         Switch(checked = prefPalmGuard, onCheckedChange = { prefPalmGuard = it })
                     }
                     Row(
@@ -7273,12 +7276,12 @@ internal fun ProNotebookStudio(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
-                            Text("Hands = Scroll / Pan Only", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
-                            Text("Finger touches pan/zoom while stylus draws ink", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                            Text(stringResource(R.string.nb_hands_scroll_only), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.nb_hands_scroll_hint), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                         }
                         Switch(checked = prefHandsScrollPanOnly, onCheckedChange = { prefHandsScrollPanOnly = it })
                     }
-                    Text("Stylus Barrel Primary Button", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_stylus_primary), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Eraser", "Lasso", "Laser", "Pen ↔ Eraser", "Undo").forEach { opt ->
@@ -7294,7 +7297,7 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Stylus Hold Action", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_stylus_hold), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Lasso", "Eraser", "Laser", "Snap Shape", "None").forEach { opt ->
@@ -7310,7 +7313,7 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Stylus Secondary Button", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_stylus_secondary), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Pen ↔ Eraser", "Undo", "Redo", "Eraser", "Lasso").forEach { opt ->
@@ -7326,7 +7329,7 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Stylus Double-Tap Action", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_stylus_double_tap), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Pen ↔ Eraser", "Undo", "Redo", "Eraser", "Lasso").forEach { opt ->
@@ -7342,7 +7345,7 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Stylus Extra Button", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_stylus_extra), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Undo", "Redo", "Zoom Window", "Ink → Text", "Pen ↔ Eraser").forEach { opt ->
@@ -7358,11 +7361,11 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Default Stroke Thickness: ${prefThickness.roundToInt()}px", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_default_stroke_thickness, prefThickness.roundToInt()), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     Slider(value = prefThickness, onValueChange = { prefThickness = it.coerceIn(1f, 24f) }, valueRange = 1f..24f)
                     }
                     if (settingsSection == "Paper & Templates") {
-                    Text("Curated Templates", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_curated_templates), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
@@ -7387,7 +7390,7 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Default Grid Mode", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_default_grid_mode), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         WhiteboardGridMode.entries.forEach { gm ->
@@ -7403,7 +7406,7 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    Text("Default Paper Color", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_default_paper_color), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
@@ -7453,16 +7456,16 @@ internal fun ProNotebookStudio(
                                     }
                                 }
                             },
-                            label = { Text("Custom Paper Hex (#RRGGBB)", style = LockedInTypography.labelSmall) },
+                            label = { Text(stringResource(R.string.nb_custom_paper_hex), style = LockedInTypography.labelSmall) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                     }
                     }
                     if (settingsSection == "Export & Backup") {
-                        Text("Keep notebook export actions in one place. Imports and exports stay on-device until you share them.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                        Text(stringResource(R.string.nb_export_actions_note), style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                            OutlinedButton(modifier = Modifier.weight(1f), onClick = { pdfPicker.launch(arrayOf("application/pdf")) }) { Text("Import PDF") }
+                            OutlinedButton(modifier = Modifier.weight(1f), onClick = { pdfPicker.launch(arrayOf("application/pdf")) }) { Text(stringResource(R.string.nb_import_pdf)) }
                             Button(modifier = Modifier.weight(1f), enabled = !isExportingPdf, onClick = exportAndSharePdf) { Text(if (isExportingPdf) "Exporting…" else "Export PDF") }
                         }
                     }
@@ -7489,11 +7492,11 @@ internal fun ProNotebookStudio(
                     )
                     setNotebookSettingsVisible(false)
                 }) {
-                    Text("Save")
+                    Text(stringResource(R.string.nb_save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { setNotebookSettingsVisible(false) }) { Text("Cancel") }
+                TextButton(onClick = { setNotebookSettingsVisible(false) }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }
@@ -7550,18 +7553,18 @@ internal fun ProNotebookStudio(
         AlertDialog(
             onDismissRequest = { showEditPinnedFormulaDialog = false },
             containerColor = palette.surface,
-            title = { Text("Pin Formula / Reference", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.nb_pin_formula_title), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     OutlinedTextField(
                         value = formulaInput,
                         onValueChange = { formulaInput = it },
-                        label = { Text("Formula or reminder to pin above canvas") },
+                        label = { Text(stringResource(R.string.nb_pin_formula_hint)) },
                         minLines = 2,
                         colors = roomFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Quick Presets (${uiState.selectedFolder})", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(stringResource(R.string.nb_quick_presets, uiState.selectedFolder), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     subjectPresets.forEach { preset ->
                         Text(
                             text = preset,
@@ -7583,14 +7586,14 @@ internal fun ProNotebookStudio(
                     formulaStripExpanded = true
                     showEditPinnedFormulaDialog = false
                 }) {
-                    Text("Pin")
+                    Text(stringResource(R.string.nb_pin))
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
                     onSetPinnedFormula(null)
                     showEditPinnedFormulaDialog = false
-                }) { Text("Reset Default") }
+                }) { Text(stringResource(R.string.nb_reset_default)) }
             }
         )
     }
@@ -7601,7 +7604,7 @@ internal fun ProNotebookStudio(
         AlertDialog(
             onDismissRequest = { attachedVm?.clearOcrExtractedText() },
             containerColor = palette.surface,
-            title = { Text("ML Kit OCR Extracted Text", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.nb_ocr_result_title), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     OutlinedTextField(
@@ -7615,14 +7618,14 @@ internal fun ProNotebookStudio(
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                         TextButton(onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("OCR Text", editableOcr))
+                            cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.nb_ocr_text_label), editableOcr))
                             Toast.makeText(context, "Copied OCR text", Toast.LENGTH_SHORT).show()
-                        }) { Text("Copy") }
+                        }) { Text(stringResource(R.string.nb_copy)) }
                         TextButton(onClick = {
                             onSetPinnedFormula(editableOcr.replace('\n', ' ').take(140))
                             formulaStripExpanded = true
                             attachedVm?.clearOcrExtractedText()
-                        }) { Text("Pin to Strip") }
+                        }) { Text(stringResource(R.string.nb_pin_to_strip)) }
                     }
                 }
             },
@@ -7631,11 +7634,11 @@ internal fun ProNotebookStudio(
                     onCommitText(0.08f, 0.16f, editableOcr)
                     attachedVm?.clearOcrExtractedText()
                 }) {
-                    Text("Place on Page")
+                    Text(stringResource(R.string.nb_place_on_page))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { attachedVm?.clearOcrExtractedText() }) { Text("Close") }
+                TextButton(onClick = { attachedVm?.clearOcrExtractedText() }) { Text(stringResource(R.string.nb_close)) }
             }
         )
     }
@@ -7708,7 +7711,7 @@ internal fun ProNotebookStudio(
                             }
                             .padding(horizontal = 10.dp, vertical = Dimens.space1)
                     ) {
-                        Text("+ Folder", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.nb_plus_folder), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                     }
                 }
                 LazyVerticalGrid(
@@ -7870,12 +7873,12 @@ internal fun ProNotebookStudio(
     if (showNewFolderDialog) {
         AlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
-            title = { Text("New Subject Folder") },
+            title = { Text(stringResource(R.string.nb_new_subject_folder)) },
             text = {
                 OutlinedTextField(
                     value = newFolderName,
                     onValueChange = { newFolderName = it },
-                    label = { Text("Folder name (e.g. Organic Chem)") },
+                    label = { Text(stringResource(R.string.nb_folder_name_hint)) },
                     singleLine = true
                 )
             },
@@ -7884,10 +7887,10 @@ internal fun ProNotebookStudio(
                     onCreateFolder(newFolderName)
                     newFolderName = ""
                     showNewFolderDialog = false
-                }) { Text("Create") }
+                }) { Text(stringResource(R.string.nb_create)) }
             },
             dismissButton = {
-                TextButton(onClick = { showNewFolderDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showNewFolderDialog = false }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }
@@ -7895,12 +7898,12 @@ internal fun ProNotebookStudio(
     if (showTextDialog) {
         AlertDialog(
             onDismissRequest = { showTextDialog = false },
-            title = { Text("Add Text Box") },
+            title = { Text(stringResource(R.string.nb_add_text_box)) },
             text = {
                 OutlinedTextField(
                     value = pendingTextInput,
                     onValueChange = { pendingTextInput = it },
-                    label = { Text("Note / formula text") }
+                    label = { Text(stringResource(R.string.nb_note_formula_text)) }
                 )
             },
             confirmButton = {
@@ -7908,10 +7911,10 @@ internal fun ProNotebookStudio(
                     onCommitText(pendingTextNorm.x, pendingTextNorm.y, pendingTextInput)
                     pendingTextInput = ""
                     showTextDialog = false
-                }) { Text("Place") }
+                }) { Text(stringResource(R.string.nb_place)) }
             },
             dismissButton = {
-                TextButton(onClick = { showTextDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showTextDialog = false }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }
@@ -7934,19 +7937,19 @@ internal fun ProNotebookStudio(
     if (showMindMapDialog) {
         AlertDialog(
             onDismissRequest = { showMindMapDialog = false },
-            title = { Text("Spider-Node Mind-Map") },
+            title = { Text(stringResource(R.string.nb_spider_mind_map)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     OutlinedTextField(
                         value = mindMapHubInput,
                         onValueChange = { mindMapHubInput = it },
-                        label = { Text("Central Topic") },
+                        label = { Text(stringResource(R.string.nb_central_topic)) },
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = mindMapBranchesInput,
                         onValueChange = { mindMapBranchesInput = it },
-                        label = { Text("Branches (one per line or comma-separated)") },
+                        label = { Text(stringResource(R.string.nb_branches_hint)) },
                         minLines = 3
                     )
                 }
@@ -7959,10 +7962,10 @@ internal fun ProNotebookStudio(
                         .filter { it.isNotBlank() }
                     onCommitMindMap(mindMapHubInput.ifBlank { uiState.selectedFolder }, branches)
                     showMindMapDialog = false
-                }) { Text("Generate") }
+                }) { Text(stringResource(R.string.nb_generate)) }
             },
             dismissButton = {
-                TextButton(onClick = { showMindMapDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showMindMapDialog = false }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }
@@ -7972,7 +7975,7 @@ internal fun ProNotebookStudio(
         val currentPick = (selectedPdfPageInput.toIntOrNull() ?: 1).coerceIn(1, pendingPdfPageCount)
         AlertDialog(
             onDismissRequest = { pendingPdfUri = null },
-            title = { Text("Import DPP / PDF Page") },
+            title = { Text(stringResource(R.string.nb_import_dpp_page)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -7987,18 +7990,18 @@ internal fun ProNotebookStudio(
                         TextButton(
                             onClick = { selectedPdfPageInput = (currentPick - 1).coerceAtLeast(1).toString() },
                             enabled = currentPick > 1
-                        ) { Text("Prev") }
+                        ) { Text(stringResource(R.string.nb_prev)) }
                         OutlinedTextField(
                             value = selectedPdfPageInput,
                             onValueChange = { v -> selectedPdfPageInput = v.filter { it.isDigit() }.take(4) },
-                            label = { Text("Page") },
+                            label = { Text(stringResource(R.string.nb_page)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(
                             onClick = { selectedPdfPageInput = (currentPick + 1).coerceAtMost(pendingPdfPageCount).toString() },
                             enabled = currentPick < pendingPdfPageCount
-                        ) { Text("Next") }
+                        ) { Text(stringResource(R.string.nb_next)) }
                     }
                 }
             },
@@ -8018,10 +8021,10 @@ internal fun ProNotebookStudio(
                             Toast.makeText(context, "Failed to render PDF page", Toast.LENGTH_SHORT).show()
                         }
                     }
-                }) { Text("Import Page") }
+                }) { Text(stringResource(R.string.nb_import_page)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingPdfUri = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingPdfUri = null }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }

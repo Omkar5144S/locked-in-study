@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.store
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.background
@@ -220,7 +222,7 @@ fun StudyStoreSheet(
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Feed (${EconomyAndPetStore.PET_TREAT_PRICE}🪙)", style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.store_feed_pet, EconomyAndPetStore.PET_TREAT_PRICE), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

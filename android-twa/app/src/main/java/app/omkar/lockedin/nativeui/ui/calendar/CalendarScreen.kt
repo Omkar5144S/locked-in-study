@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.calendar
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -451,7 +453,7 @@ fun CalendarScreen(
             ) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(17.dp))
                 Spacer(modifier = Modifier.width(7.dp))
-                Text("Add study session to device calendar", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.cal_add_to_device), fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -584,7 +586,7 @@ fun CalendarScreen(
         AlertDialog(
             onDismissRequest = { previewPhotoPath = null },
             containerColor = SlateSurface,
-            title = { Text("Mistake Photo", color = TextPrimary) },
+            title = { Text(stringResource(R.string.cal_mistake_photo), color = TextPrimary) },
             text = {
                 if (bmp != null) {
                     Image(
@@ -597,12 +599,12 @@ fun CalendarScreen(
                         contentScale = ContentScale.Fit
                     )
                 } else {
-                    Text("Photo file unavailable.", color = TextSecondary)
+                    Text(stringResource(R.string.cal_photo_unavailable), color = TextSecondary)
                 }
             },
             confirmButton = {
                 TextButton(onClick = { previewPhotoPath = null }) {
-                    Text("Close", color = IndigoBright)
+                    Text(stringResource(R.string.nb_close), color = IndigoBright)
                 }
             }
         )
@@ -624,10 +626,10 @@ fun CalendarScreen(
         val startCalendar = Calendar.getInstance().apply { timeInMillis = selectedExportStartMs }
         AlertDialog(
             onDismissRequest = { showCalendarExportDialog = false },
-            title = { Text("Plan a study session") },
+            title = { Text(stringResource(R.string.cal_plan_session)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
-                    Text("Choose a start time and duration before opening your calendar.", color = TextSecondary)
+                    Text(stringResource(R.string.cal_plan_session_desc), color = TextSecondary)
                     Button(
                         onClick = {
                             TimePickerDialog(
@@ -648,9 +650,9 @@ fun CalendarScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = SlateElevated, contentColor = IndigoBright)
                     ) {
-                        Text("Start ${SimpleDateFormat("EEE, h:mm a", Locale.getDefault()).format(startCalendar.time)}")
+                        Text(stringResource(R.string.cal_start_time, SimpleDateFormat("EEE, h:mm a", Locale.getDefault()).format(startCalendar.time)))
                     }
-                    Text("Duration", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.cal_duration), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(15, 25, 45, 60, 90).forEach { minutes ->
                             TextButton(
@@ -658,7 +660,7 @@ fun CalendarScreen(
                                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
                                     contentColor = if (selectedExportDuration == minutes) IndigoBright else TextSecondary
                                 )
-                            ) { Text("${minutes}m") }
+                            ) { Text(stringResource(R.string.cal_minutes_short, minutes)) }
                         }
                     }
                 }
@@ -677,9 +679,9 @@ fun CalendarScreen(
                     runCatching { context.startActivity(intent) }
                         .onFailure { Toast.makeText(context, "No calendar app is available.", Toast.LENGTH_SHORT).show() }
                     showCalendarExportDialog = false
-                }) { Text("Open calendar") }
+                }) { Text(stringResource(R.string.cal_open_calendar)) }
             },
-            dismissButton = { TextButton(onClick = { showCalendarExportDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showCalendarExportDialog = false }) { Text(stringResource(R.string.nb_cancel)) } }
         )
     }
 }
@@ -698,7 +700,7 @@ private fun DeviceCalendarEventsCard(
             .background(SlateSurface).border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
-        Text("Device Calendar (Optional)", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.cal_device_optional), style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
         when {
             !hasPermission -> {
                 Text(
@@ -944,7 +946,7 @@ private fun TwelveWeekHeatmapCard(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Less", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            Text(stringResource(R.string.cal_less), style = MaterialTheme.typography.labelSmall, color = TextMuted)
             Spacer(modifier = Modifier.width(6.dp))
             listOf(0, 15, 45, 90, 150).forEach { sampleMins ->
                 Box(
@@ -956,7 +958,7 @@ private fun TwelveWeekHeatmapCard(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
-            Text("More", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            Text(stringResource(R.string.cal_more), style = MaterialTheme.typography.labelSmall, color = TextMuted)
         }
     }
 }
@@ -1105,7 +1107,7 @@ private fun SelectedDayDetailCard(
             TextButton(onClick = onOpenQuickLog) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Log Session")
+                Text(stringResource(R.string.cal_log_session))
             }
         }
 
@@ -1539,7 +1541,7 @@ private fun MistakeNoteRow(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(Icons.Rounded.CameraAlt, contentDescription = "Camera", tint = IndigoBright, modifier = Modifier.size(13.dp))
-                        Text("Cam", style = LockedInTypography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.cal_cam), style = LockedInTypography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Medium)
                     }
                 }
                 Box(
@@ -1552,7 +1554,7 @@ private fun MistakeNoteRow(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Gallery", tint = IndigoBright, modifier = Modifier.size(13.dp))
-                        Text("Photo", style = LockedInTypography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.cal_photo), style = LockedInTypography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Medium)
                     }
                 }
                 Box(
@@ -1634,7 +1636,7 @@ private fun QuickLogSessionDialog(
         containerColor = SlateSurface,
         titleContentColor = TextPrimary,
         textContentColor = TextPrimary,
-        title = { Text("Quick-Log Study Session") },
+        title = { Text(stringResource(R.string.cal_quick_log_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
                 Text(
@@ -1682,7 +1684,7 @@ private fun QuickLogSessionDialog(
                         customMinutesText = digits
                         selectedMinutes = digits.toIntOrNull()?.coerceIn(1, 360) ?: 0
                     },
-                    label = { Text("Custom minutes") },
+                    label = { Text(stringResource(R.string.cal_custom_minutes)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1727,7 +1729,7 @@ private fun QuickLogSessionDialog(
                 OutlinedTextField(
                     value = subjectText,
                     onValueChange = { subjectText = it.take(48) },
-                    label = { Text("Subject") },
+                    label = { Text(stringResource(R.string.cal_subject)) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = ObsidianBg,
@@ -1750,11 +1752,11 @@ private fun QuickLogSessionDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
             ) {
-                Text("Save Session")
+                Text(stringResource(R.string.cal_save_session))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.nb_cancel)) }
         }
     )
 }

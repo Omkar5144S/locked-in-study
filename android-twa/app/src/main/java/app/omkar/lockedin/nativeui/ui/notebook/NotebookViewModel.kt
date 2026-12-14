@@ -1299,6 +1299,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val ctx = getApplication<Application>()
             val deck = _state.value.activeDeck ?: fallback
             NotesStorage.saveDeck(ctx, deck)
+            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playNoteSaved(ctx)
 
             // R3 Step 2 — index the handwriting on the saved page. Recognition
             // is asynchronous and model-download aware; results write back to

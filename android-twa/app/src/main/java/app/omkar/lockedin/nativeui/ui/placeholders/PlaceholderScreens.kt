@@ -162,8 +162,9 @@ fun NativeSettingsSheet(
     // 3. Focus & Blocker state
     var defaultPomodoroMins by remember { mutableIntStateOf(prefs.getInt("default_pomodoro_mins", 25)) }
     var defaultBreakMins by remember { mutableIntStateOf(prefs.getInt("default_break_mins", 5)) }
-    var soundEffectsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isSoundEnabled(context)) }
+    var soundEffectsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isSoundSettingEnabled(context)) }
     var hapticsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isHapticsSettingEnabled(context)) }
+    val haptics = app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics()
     val hasUsagePerm = remember { FocusMonitorService.hasUsageStatsPermission(context) }
     val hasA11yPerm = remember { FocusAccessibilityService.isServiceEnabled(context) }
 
@@ -709,7 +710,12 @@ fun NativeSettingsSheet(
                         onCheckedChange = { enabled ->
                             soundEffectsEnabled = enabled
                             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.setSoundEnabled(context, enabled)
-                            if (enabled) app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(context)
+                            if (enabled) {
+                                haptics.toggleOn()
+                                app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playToggleOn(context)
+                            } else {
+                                haptics.toggleOff()
+                            }
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = ObsidianBg,
@@ -732,6 +738,12 @@ fun NativeSettingsSheet(
                         onCheckedChange = { enabled ->
                             hapticsEnabled = enabled
                             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.setHapticsEnabled(context, enabled)
+                            if (enabled) {
+                                haptics.toggleOn()
+                                app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playToggleOn(context)
+                            } else {
+                                app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playToggleOff(context)
+                            }
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = ObsidianBg,
@@ -1057,7 +1069,7 @@ fun NativeSettingsSheet(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(Dimens.radiusSm)
                     ) {
-                        Text("Diagnostics", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.settings_diagnostics), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -1100,14 +1112,14 @@ fun NativeSettingsSheet(
                                 shape = RoundedCornerShape(Dimens.radiusSm),
                                 colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                             ) {
-                                Text("PYQ Editor", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.admin_pyq_editor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             OutlinedButton(
                                 onClick = { showAdminDiagnostics = true },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(Dimens.radiusSm)
                             ) {
-                                Text("Diagnostics", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.settings_diagnostics), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1116,14 +1128,14 @@ fun NativeSettingsSheet(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(Dimens.radiusSm)
                             ) {
-                                Text("YouTube Channels", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.admin_yt_channels), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             OutlinedButton(
                                 onClick = { showAdminStudyApps = true },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(Dimens.radiusSm)
                             ) {
-                                Text("Study Apps", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.admin_study_apps), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

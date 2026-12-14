@@ -152,8 +152,8 @@ fun LockedInNavBar(
                             .toInt()
                             .coerceIn(0, destinations.lastIndex)
                         if (destinations[idx].route != latestCurrentRoute) {
-                            haptics.confirm()
-                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(context)
+                            haptics.textureTick()
+                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTabChange(context)
                             latestOnNavigate(destinations[idx])
                         }
                     }
@@ -388,8 +388,8 @@ fun LockedInLandscapeRail(
                             .toInt()
                             .coerceIn(0, destinations.lastIndex)
                         if (destinations[idx].route != latestCurrentRoute) {
-                            haptics.confirm()
-                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(context)
+                            haptics.textureTick()
+                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTabChange(context)
                             latestOnNavigate(destinations[idx])
                         }
                     }

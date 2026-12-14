@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.usage
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
 import app.omkar.lockedin.nativeui.ui.theme.LockedInSkeletonList
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -229,9 +231,9 @@ fun UsageScreen(
                 .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                 .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusLg)).padding(Dimens.space4),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                Text("Study rhythm", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
-                Text("Today  ${uiState.focusTodayMinutes / 60}h ${uiState.focusTodayMinutes % 60}m     •     7 days  ${uiState.focusWeekMinutes / 60}h ${uiState.focusWeekMinutes % 60}m", color = AmberStreak)
-                Text("All-time study  ${uiState.allTimeFocusMinutes / 60}h ${uiState.allTimeFocusMinutes % 60}m", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.usage_study_rhythm), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.usage_today_7days, uiState.focusTodayMinutes / 60, uiState.focusTodayMinutes % 60, uiState.focusWeekMinutes / 60, uiState.focusWeekMinutes % 60), color = AmberStreak)
+                Text(stringResource(R.string.usage_all_time, uiState.allTimeFocusMinutes / 60, uiState.allTimeFocusMinutes % 60), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
                     uiState.focusLastSevenDays.forEach { (day, minutes) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -241,8 +243,8 @@ fun UsageScreen(
                         }
                     }
                 }
-                if (uiState.focusBySubject.isNotEmpty()) Text("Subjects  •  " + uiState.focusBySubject.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} ${it.value}m" }, color = TextSecondary)
-                if (uiState.focusByIntent.isNotEmpty()) Text("Intent  •  " + uiState.focusByIntent.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} ${it.value}m" }, color = TextSecondary)
+                if (uiState.focusBySubject.isNotEmpty()) Text(stringResource(R.string.usage_subjects_dot) + uiState.focusBySubject.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} ${it.value}m" }, color = TextSecondary)
+                if (uiState.focusByIntent.isNotEmpty()) Text(stringResource(R.string.usage_intent_dot) + uiState.focusByIntent.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} ${it.value}m" }, color = TextSecondary)
             }
         }
 
@@ -261,7 +263,7 @@ fun UsageScreen(
                 value = uiState.searchQuery,
                 onValueChange = onSearchQueryChange,
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search installed apps...", color = TextMuted) },
+                placeholder = { Text(stringResource(R.string.usage_search_apps), color = TextMuted) },
                 leadingIcon = {
                     Icon(Icons.Rounded.Search, contentDescription = null, tint = TextSecondary)
                 },
@@ -290,7 +292,7 @@ fun UsageScreen(
         } else {
             if (!uiState.showAllApps) item(contentType = "show_all_button") {
                 OutlinedButton(onClick = onToggleShowAllApps, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.radiusSm)) {
-                    Text("Show All Apps ($zeroUsageCount)", color = IndigoBright)
+                    Text(stringResource(R.string.usage_show_all_apps, zeroUsageCount), color = IndigoBright)
                 }
             }
             if (filteredApps.isEmpty()) {
@@ -333,12 +335,12 @@ fun UsageScreen(
     }
     categoryTarget?.let { target ->
         AlertDialog(onDismissRequest = { categoryTarget = null }, containerColor = SlateSurface,
-            title = { Text("Classify ${target.appName}", color = TextPrimary) },
+            title = { Text(stringResource(R.string.usage_classify_app, target.appName), color = TextPrimary) },
             text = { Column { AppProductivityCategory.entries.forEach { category ->
                 TextButton(onClick = { onSetAppCategory(target.packageName, category); categoryTarget = null }) {
                     Text(when(category) { AppProductivityCategory.PRODUCTIVE -> "Productive (Study)"; AppProductivityCategory.DISTRACTING -> "Distracting"; AppProductivityCategory.NEUTRAL -> "Neutral / Other" })
                 }
-            } } }, confirmButton = { TextButton(onClick = { categoryTarget = null }) { Text("Close") } })
+            } } }, confirmButton = { TextButton(onClick = { categoryTarget = null }) { Text(stringResource(R.string.nb_close)) } })
     }
 
     when (pendingRationale) {
@@ -597,7 +599,7 @@ private fun StrictModeCard(
         ) {
             Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Edit Allowed Study Apps")
+            Text(stringResource(R.string.usage_edit_allowed_apps))
         }
     }
 }
@@ -842,13 +844,13 @@ private fun DailyLimitDialog(
                 }
                 var customMinutes by remember { mutableStateOf("") }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                    OutlinedTextField(value = customMinutes, onValueChange = { customMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Custom minutes") }, singleLine = true, modifier = Modifier.weight(1f))
-                    Button(onClick = { customMinutes.toIntOrNull()?.takeIf(UsageProductivityLogic::isValidCustomLimit)?.let(onSelectLimit) }, enabled = UsageProductivityLogic.isValidCustomLimit(customMinutes.toIntOrNull())) { Text("Set") }
+                    OutlinedTextField(value = customMinutes, onValueChange = { customMinutes = it.filter(Char::isDigit).take(3) }, label = { Text(stringResource(R.string.cal_custom_minutes)) }, singleLine = true, modifier = Modifier.weight(1f))
+                    Button(onClick = { customMinutes.toIntOrNull()?.takeIf(UsageProductivityLogic::isValidCustomLimit)?.let(onSelectLimit) }, enabled = UsageProductivityLogic.isValidCustomLimit(customMinutes.toIntOrNull())) { Text(stringResource(R.string.usage_set)) }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.nb_close)) }
         }
     )
 }

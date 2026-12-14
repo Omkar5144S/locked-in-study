@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.cbt
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -190,7 +192,7 @@ fun CbtScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus),
                             shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
-                            Text("Submit", color = ObsidianBg, fontWeight = FontWeight.Bold, style = LockedInTypography.bodySmall)
+                            Text(stringResource(R.string.pyq_submit), color = ObsidianBg, fontWeight = FontWeight.Bold, style = LockedInTypography.bodySmall)
                         }
                     }
                     IconButton(onClick = onDismiss) {
@@ -322,7 +324,7 @@ fun CbtScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(Dimens.radiusSm)
                             ) {
-                                Text("Clear", color = TextSecondary, style = LockedInTypography.bodySmall)
+                                Text(stringResource(R.string.ai_clear), color = TextSecondary, style = LockedInTypography.bodySmall)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -354,7 +356,7 @@ fun CbtScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
                                 shape = RoundedCornerShape(Dimens.radiusSm)
                             ) {
-                                Text("Save & Next", style = LockedInTypography.bodySmall, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.cbt_save_and_next), style = LockedInTypography.bodySmall, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -437,7 +439,7 @@ fun CbtScreen(
         val summary = CbtSessionStore.computeSummary(session)
         AlertDialog(
             onDismissRequest = { showSubmitConfirm = false },
-            title = { Text("Submit JEE CBT Mock?") },
+            title = { Text(stringResource(R.string.cbt_submit_mock_q)) },
             text = {
                 Text(
                     "Attempted: ${summary.attempted} / ${summary.totalQuestions}\n" +
@@ -453,12 +455,12 @@ fun CbtScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus)
                 ) {
-                    Text("Submit Test", color = ObsidianBg, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cbt_submit_test), color = ObsidianBg, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showSubmitConfirm = false }) {
-                    Text("Continue Test")
+                    Text(stringResource(R.string.cbt_continue_test))
                 }
             }
         )
@@ -580,7 +582,7 @@ private fun CbtSummaryView(
             colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
             shape = RoundedCornerShape(Dimens.radiusMd)
         ) {
-            Text("Done", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.nb_done), fontWeight = FontWeight.Bold)
         }
     }
 }

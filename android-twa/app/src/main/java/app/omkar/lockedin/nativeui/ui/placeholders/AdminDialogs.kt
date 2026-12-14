@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.placeholders
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -87,7 +89,7 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
         val target = pendingDelete!!
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete custom PYQ?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.admin_delete_pyq_q), fontWeight = FontWeight.Bold) },
             text = { Text("${target.subject} • ${target.chapter}\n\n${target.q}") },
             confirmButton = {
                 Button(
@@ -106,10 +108,10 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
                             }
                         }
                     }
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.admin_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }
@@ -139,7 +141,7 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Admin · PYQ Editor (${customList.size})", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.admin_pyq_editor_count, customList.size), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -152,13 +154,13 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
                     onClick = { editing = null; showForm = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("+ Add Custom PYQ")
+                    Text(stringResource(R.string.admin_add_custom_pyq))
                 }
                 if (statusMsg.isNotBlank()) {
                     Text(statusMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
                 if (customList.isEmpty()) {
-                    Text("No custom questions yet.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.admin_no_custom_pyqs), style = MaterialTheme.typography.bodySmall)
                 } else {
                     customList.forEach { item ->
                         val preview = if (item.q.length > 60) "${item.q.take(60)}…" else item.q
@@ -180,8 +182,8 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
                                 )
                                 Text(preview, style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { editing = item; showForm = true }) { Text("Edit") }
-                                    OutlinedButton(onClick = { pendingDelete = item }) { Text("Delete") }
+                                    OutlinedButton(onClick = { editing = item; showForm = true }) { Text(stringResource(R.string.admin_edit)) }
+                                    OutlinedButton(onClick = { pendingDelete = item }) { Text(stringResource(R.string.admin_delete)) }
                                 }
                             }
                         }
@@ -190,7 +192,7 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.nb_close)) }
         }
     )
 }
@@ -277,7 +279,7 @@ private fun PyqFormDialog(
                 OutlinedTextField(
                     value = chapter,
                     onValueChange = { chapter = it },
-                    label = { Text("Chapter") },
+                    label = { Text(stringResource(R.string.admin_chapter)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -302,7 +304,7 @@ private fun PyqFormDialog(
                 OutlinedTextField(
                     value = q,
                     onValueChange = { q = it },
-                    label = { Text("Question (min 10 chars)") },
+                    label = { Text(stringResource(R.string.admin_question_hint)) },
                     minLines = 3,
                     maxLines = 6,
                     modifier = Modifier.fillMaxWidth()
@@ -325,7 +327,7 @@ private fun PyqFormDialog(
                                     3 -> opt3 = next
                                 }
                             },
-                            label = { Text("Option ${idx + 1}") },
+                            label = { Text(stringResource(R.string.admin_option_n, idx + 1)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -334,7 +336,7 @@ private fun PyqFormDialog(
                 OutlinedTextField(
                     value = solution,
                     onValueChange = { solution = it },
-                    label = { Text("Solution") },
+                    label = { Text(stringResource(R.string.admin_solution)) },
                     minLines = 2,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth()
@@ -342,7 +344,7 @@ private fun PyqFormDialog(
                 OutlinedTextField(
                     value = trap,
                     onValueChange = { trap = it },
-                    label = { Text("Trap / Common Mistake") },
+                    label = { Text(stringResource(R.string.admin_trap_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -392,7 +394,7 @@ private fun PyqFormDialog(
             ) { Text(if (busy) "Saving…" else "Save") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.nb_cancel)) }
         }
     )
 }
@@ -444,7 +446,7 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Admin · Diagnostics", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.admin_diagnostics_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -491,7 +493,7 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Refresh YouTube catalog") }
+                ) { Text(stringResource(R.string.admin_refresh_yt)) }
 
                 Button(
                     onClick = {
@@ -504,7 +506,7 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Re-sync custom PYQs") }
+                ) { Text(stringResource(R.string.admin_resync_pyqs)) }
 
                 OutlinedButton(
                     onClick = {
@@ -513,7 +515,7 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                         Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Copy all diagnostics") }
+                ) { Text(stringResource(R.string.admin_copy_diagnostics)) }
 
                 OutlinedButton(
                     onClick = {
@@ -522,7 +524,7 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                         Toast.makeText(context, "SHA-1 copied", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Copy SHA-1") }
+                ) { Text(stringResource(R.string.admin_copy_sha1)) }
 
                 OutlinedButton(
                     onClick = {
@@ -549,11 +551,11 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Share crash log") }
+                ) { Text(stringResource(R.string.admin_share_crash_log)) }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.nb_close)) }
         }
     )
 }
@@ -584,7 +586,7 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
     if (showRebuildHelp) {
         AlertDialog(
             onDismissRequest = { showRebuildHelp = false },
-            title = { Text("Rebuild YouTube Catalog", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.admin_rebuild_yt_title), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "Adding or removing a channel does not fetch videos on the phone.\n\n" +
@@ -592,7 +594,7 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showRebuildHelp = false }) { Text("OK") }
+                TextButton(onClick = { showRebuildHelp = false }) { Text(stringResource(R.string.admin_ok)) }
             }
         )
     }
@@ -602,20 +604,20 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
         val languages = listOf("hi", "en")
         AlertDialog(
             onDismissRequest = { showAddForm = false },
-            title = { Text("Add YouTube Channel", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.admin_add_yt_channel), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = urlOrId,
                         onValueChange = { urlOrId = it },
-                        label = { Text("Channel URL or UC… ID") },
+                        label = { Text(stringResource(R.string.admin_channel_url_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Channel Name") },
+                        label = { Text(stringResource(R.string.admin_channel_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -668,14 +670,14 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
                 ) { Text(if (busy) "Saving…" else "Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddForm = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddForm = false }) { Text(stringResource(R.string.nb_cancel)) }
             }
         )
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Admin · YouTube Channels (${merged.size})", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.admin_yt_channels_count, merged.size), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -693,11 +695,11 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
                     Button(
                         onClick = { showAddForm = true },
                         modifier = Modifier.weight(1f)
-                    ) { Text("+ Add Channel") }
+                    ) { Text(stringResource(R.string.admin_add_channel_btn)) }
                     OutlinedButton(
                         onClick = { showRebuildHelp = true },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Rebuild catalog") }
+                    ) { Text(stringResource(R.string.admin_rebuild_catalog)) }
                 }
                 if (statusMsg.isNotBlank()) {
                     Text(statusMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -737,7 +739,7 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
                                             }
                                         }
                                     }
-                                ) { Text("Remove") }
+                                ) { Text(stringResource(R.string.admin_remove)) }
                             }
                         }
                     }
@@ -745,7 +747,7 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.nb_close)) }
         }
     )
 }
@@ -765,7 +767,7 @@ fun AdminStudyAppsDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Admin · Study Apps (${allowlist.size})", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.admin_study_apps_count, allowlist.size), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -779,7 +781,7 @@ fun AdminStudyAppsDialog(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Allow YouTube during focus", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.admin_allow_yt_focus), style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = allowYouTube,
                         onCheckedChange = { checked ->
@@ -796,7 +798,7 @@ fun AdminStudyAppsDialog(onDismiss: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("+ Add Study App")
+                    Text(stringResource(R.string.admin_add_study_app))
                 }
 
                 HorizontalDivider()
@@ -824,7 +826,7 @@ fun AdminStudyAppsDialog(onDismiss: () -> Unit) {
                                 Text(pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (isProtected) {
-                                Text("Protected", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(stringResource(R.string.admin_protected), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             } else {
                                 OutlinedButton(
                                     onClick = {
@@ -832,7 +834,7 @@ fun AdminStudyAppsDialog(onDismiss: () -> Unit) {
                                         FocusConfigStore.setAllowlistFromCsv(context, nextCsv)
                                         allowlist = FocusConfigStore.getAllowlist(context).sorted()
                                     }
-                                ) { Text("Remove") }
+                                ) { Text(stringResource(R.string.admin_remove)) }
                             }
                         }
                     }
@@ -840,7 +842,7 @@ fun AdminStudyAppsDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.nb_close)) }
         }
     )
 }

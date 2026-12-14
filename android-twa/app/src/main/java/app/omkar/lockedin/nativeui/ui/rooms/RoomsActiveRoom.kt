@@ -578,7 +578,7 @@ internal fun ActiveRoomContent(
                         )
                         TextButton(onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Room connection diagnostics", diagnosticsText))
+                            cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.rooms_conn_diagnostics), diagnosticsText))
                             Toast.makeText(context, "Debug log copied", Toast.LENGTH_SHORT).show()
                         }) { Text(stringResource(R.string.room_copy_debug_log), color = EmeraldFocus, style = MaterialTheme.typography.labelSmall) }
                     }

@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.audio
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -317,7 +319,7 @@ fun SoundscapesSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Primary: ${state.activeTrack.title}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text(stringResource(R.string.audio_primary_track, state.activeTrack.title), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                     Text("${(state.primaryVolume * 100f).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                 }
                 Slider(
@@ -367,7 +369,7 @@ fun SoundscapesSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Layer: ${state.secondaryTrack.title}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text(stringResource(R.string.audio_layer_track, state.secondaryTrack.title), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         Text("${(state.secondaryVolume * 100f).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
                     }
                     Slider(
@@ -593,34 +595,35 @@ fun EqualizerPulse(
     maxHeight: Dp = 14.dp,
     modifier: Modifier = Modifier
 ) {
+    val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
     val transition = rememberInfiniteTransition(label = "eqPulse")
-    val bar1 by transition.animateFloat(
+    val bar1 = if (motionScale == 0f) 0.7f else transition.animateFloat(
         initialValue = 0.3f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(420, easing = FastOutSlowInEasing),
+            animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(360, motionScale), easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "bar1"
-    )
-    val bar2 by transition.animateFloat(
+    ).value
+    val bar2 = if (motionScale == 0f) 0.5f else transition.animateFloat(
         initialValue = 0.9f,
         targetValue = 0.25f,
         animationSpec = infiniteRepeatable(
-            animation = tween(540, easing = FastOutSlowInEasing),
+            animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(400, motionScale), easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "bar2"
-    )
-    val bar3 by transition.animateFloat(
+    ).value
+    val bar3 = if (motionScale == 0f) 0.8f else transition.animateFloat(
         initialValue = 0.45f,
         targetValue = 0.95f,
         animationSpec = infiniteRepeatable(
-            animation = tween(360, easing = FastOutSlowInEasing),
+            animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(320, motionScale), easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "bar3"
-    )
+    ).value
 
     Row(
         modifier = modifier.height(maxHeight),

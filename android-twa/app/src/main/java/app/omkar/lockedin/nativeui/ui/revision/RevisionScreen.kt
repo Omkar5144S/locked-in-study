@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.revision
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -253,7 +255,7 @@ fun RevisionScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (deck.cards.isEmpty()) {
                                 TextButton(onClick = onDismiss) {
-                                    Text("Back to library", color = IndigoBright)
+                                    Text(stringResource(R.string.rev_back_to_library), color = IndigoBright)
                                 }
                             }
                             if (deck.cards.isNotEmpty()) {
@@ -265,14 +267,14 @@ fun RevisionScreen(
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
                                 ) {
-                                    Text("Practice All (${deck.cards.size})")
+                                    Text(stringResource(R.string.rev_practice_all, deck.cards.size))
                                 }
                             }
                             Button(
                                 onClick = onDismiss,
                                 colors = ButtonDefaults.buttonColors(containerColor = SlateElevated)
                             ) {
-                                Text("Done", color = TextPrimary)
+                                Text(stringResource(R.string.nb_done), color = TextPrimary)
                             }
                         }
                     }
@@ -444,7 +446,7 @@ fun RevisionScreen(
                         shape = RoundedCornerShape(Dimens.radiusMd),
                         colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
                     ) {
-                        Text("Reveal Answer", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.rev_reveal_answer), fontWeight = FontWeight.Bold)
                     }
                 } else {
                     // Explicit 4-button grading bar

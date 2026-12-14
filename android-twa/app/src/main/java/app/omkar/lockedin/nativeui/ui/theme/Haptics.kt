@@ -1,6 +1,10 @@
 package app.omkar.lockedin.nativeui.ui.theme
 
+import android.content.Context
 import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -59,8 +63,49 @@ class LockedInHaptics(private val view: View) {
 
     fun longPress() = perform(HapticFeedbackConstants.LONG_PRESS)
 
-    /** Short clock tick for a finished focus timer. */
-    fun timerComplete() = perform(HapticFeedbackConstants.CLOCK_TICK)
+    /** Subtle tick for tab switches and selection steps. */
+    fun textureTick() = perform(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackConstants.SEGMENT_TICK
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+    )
+
+    private fun performPattern(timings: LongArray, amplitudes: IntArray) {
+        if (!isEnabled()) return
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (view.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            view.context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (vibrator != null && vibrator.hasVibrator()) {
+            runCatching {
+                if (vibrator.hasAmplitudeControl()) {
+                    vibrator.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
+                } else {
+                    vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+                }
+            }.onFailure {
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            }
+        } else {
+            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        }
+    }
+
+    /** Rising three-pulse pattern for a finished focus timer. */
+    fun timerComplete() = performPattern(
+        timings = longArrayOf(0L, 35L, 55L, 45L, 55L, 65L),
+        amplitudes = intArrayOf(0, 110, 0, 175, 0, 240)
+    )
+
+    /** Celebratory pattern for a streak milestone. */
+    fun streakMilestone() = performPattern(
+        timings = longArrayOf(0L, 40L, 50L, 45L, 50L, 80L),
+        amplitudes = intArrayOf(0, 140, 0, 190, 0, 255)
+    )
 }
 
 @Composable

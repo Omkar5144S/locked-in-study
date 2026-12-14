@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.leaderboard
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
 import app.omkar.lockedin.nativeui.ui.theme.LockedInSkeletonList
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -109,7 +111,7 @@ fun LeaderboardSheet(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = AmberStreak)
                     Column {
-                        Text("Focus Leaderboard", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.lb_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(
                             text = if (snapshot.isOffline) "Local rank • syncs when online" else "Verified deep-focus minutes & 1.5x Phone-Down bonus",
                             style = MaterialTheme.typography.labelSmall,
@@ -182,7 +184,7 @@ fun LeaderboardSheet(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space3), verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("${self.points} pts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AmberStreak)
+                            Text(stringResource(R.string.lb_pts, self.points), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AmberStreak)
                             Text(
                                 text = "${self.minutes}m • ${self.phoneDownMinutes}m 1.5x",
                                 style = MaterialTheme.typography.labelSmall,
@@ -313,7 +315,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Icon(Icons.Rounded.PhonelinkLock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(10.dp))
-                        Text("${entry.phoneDownMinutes}m 1.5x", style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
+                        Text(stringResource(R.string.lb_phone_down_bonus, entry.phoneDownMinutes), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
                     }
                 }
             }

@@ -739,7 +739,7 @@ internal fun CustomColorPickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.surface,
-        title = { Text("Custom Ink Color", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.rooms_custom_ink_color), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -756,14 +756,14 @@ internal fun CustomColorPickerDialog(
                     )
                     Column {
                         Text(hexLabel, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold)
-                        Text("Drag sliders or pick a swatch below", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        Text(stringResource(R.string.rooms_drag_sliders), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     }
                 }
-                Text("Hue (${hue.roundToInt()}°)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                Text(stringResource(R.string.rooms_hue_deg, hue.roundToInt()), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                 Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
-                Text("Saturation (${(sat * 100).roundToInt()}%)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                Text(stringResource(R.string.rooms_sat_pct, (sat * 100).roundToInt()), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                 Slider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
-                Text("Brightness (${(value * 100).roundToInt()}%)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                Text(stringResource(R.string.rooms_brightness_pct, (value * 100).roundToInt()), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                 Slider(value = value, onValueChange = { value = it }, valueRange = 0.08f..1f)
 
                 val quickExtended = (listOf(
@@ -794,11 +794,11 @@ internal fun CustomColorPickerDialog(
                 onSelectColor(previewArgb)
                 onDismiss()
             }) {
-                Text("Use Color")
+                Text(stringResource(R.string.rooms_use_color))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.nb_cancel)) }
         }
     )
 }
@@ -824,13 +824,13 @@ internal fun PaperAndGridDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.surface,
-        title = { Text("Paper & Grid Style", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.rooms_paper_grid_style), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space3)
             ) {
-                Text("Grid Mode", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.rooms_grid_mode), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     WhiteboardGridMode.entries.forEach { gm ->
@@ -842,7 +842,7 @@ internal fun PaperAndGridDialog(
                         )
                     }
                 }
-                Text("Paper Background Color", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.rooms_paper_bg_color), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     paperPresets.forEach { (argb, label) ->
@@ -872,7 +872,7 @@ internal fun PaperAndGridDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) { Text("Done") }
+            Button(onClick = onDismiss) { Text(stringResource(R.string.nb_done)) }
         }
     )
 }
@@ -1087,7 +1087,7 @@ internal fun DualModeWhiteboardPanel(
                                 .clickable(onClick = onResetZoom)
                                 .padding(horizontal = Dimens.space2, vertical = 4.dp)
                         ) {
-                            Text("${(wbState.zoomScale * 100).toInt()}% • Reset", style = MaterialTheme.typography.labelSmall, color = IndigoBright, maxLines = 1)
+                            Text(stringResource(R.string.rooms_zoom_reset, (wbState.zoomScale * 100).toInt()), style = MaterialTheme.typography.labelSmall, color = IndigoBright, maxLines = 1)
                         }
                     }
                     Box(

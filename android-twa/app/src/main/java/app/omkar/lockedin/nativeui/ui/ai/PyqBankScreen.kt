@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 
 import android.Manifest
 import android.app.TimePickerDialog
@@ -363,7 +365,7 @@ private fun DailyQuestionBanner(
                 ) {
                     Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("$dailyStreak d", style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.pyq_streak_days, dailyStreak), style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
                 }
                 IconButton(onClick = onToggleReminder, modifier = Modifier.size(30.dp)) {
                     Icon(
@@ -427,7 +429,7 @@ private fun BrowsePyqView(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (step != BrowseStep.SUBJECTS) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("← Back", color = IndigoBright) }
+                TextButton(onClick = onBack) { Text(stringResource(R.string.pyq_back), color = IndigoBright) }
                 Text(
                     when (step) {
                         BrowseStep.CHAPTERS -> selectedSubject
@@ -539,7 +541,7 @@ private fun PracticePyqView(
     val q = queue.getOrNull(index)
     if (q == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No questions available.", color = TextSecondary)
+            Text(stringResource(R.string.pyq_no_questions), color = TextSecondary)
         }
         return
     }
@@ -646,7 +648,7 @@ private fun PracticePyqView(
                         .border(1.dp, AmberStreak.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Common Trap", style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.pyq_common_trap), style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
                         Text(q.trap, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                     }
                 }
@@ -663,7 +665,7 @@ private fun PracticePyqView(
                         .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Worked Solution", style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.pyq_worked_solution), style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontWeight = FontWeight.Bold)
                         Text(q.solution, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                     }
                 }
@@ -671,8 +673,8 @@ private fun PracticePyqView(
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onPrev) { Text("Previous") }
-            Button(onClick = onNext) { Text("Next Question") }
+            OutlinedButton(onClick = onPrev) { Text(stringResource(R.string.pyq_previous)) }
+            Button(onClick = onNext) { Text(stringResource(R.string.pyq_next_question)) }
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -724,7 +726,7 @@ private fun TimedPyqView(
         ) {
             Icon(Icons.Rounded.Timer, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(10.dp))
-            Text("Timed PYQ Sprint", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.pyq_timed_sprint), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(
                 "20 questions • 30 minutes • No feedback until submit",
@@ -741,7 +743,7 @@ private fun TimedPyqView(
                 remainingSec = 30 * 60
                 submitted = false
             }) {
-                Text("Start 30-Min Test")
+                Text(stringResource(R.string.pyq_start_30_min))
             }
         }
         return
@@ -758,7 +760,7 @@ private fun TimedPyqView(
                     modifier = Modifier.fillMaxWidth().border(1.dp, IndigoPrimary, RoundedCornerShape(14.dp))
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Test Summary", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.pyq_test_summary), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
                         Text(
                             "Score: $correctCount / ${activeTest.size}  •  Attempted: $attemptedCount",
                             style = MaterialTheme.typography.bodyMedium,
@@ -769,7 +771,7 @@ private fun TimedPyqView(
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
-                        Button(onClick = { activeTest = emptyList() }) { Text("New Timed Test") }
+                        Button(onClick = { activeTest = emptyList() }) { Text(stringResource(R.string.pyq_new_timed_test)) }
                     }
                 }
             }
@@ -785,7 +787,7 @@ private fun TimedPyqView(
                         .border(1.dp, if (isCorrect) EmeraldFocus else CrimsonAlert, RoundedCornerShape(12.dp))
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Q${idx + 1}. ${q.subject} • ${q.chapter}", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                        Text(stringResource(R.string.pyq_q_subject_chapter, idx + 1, q.subject, q.chapter), style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                         Text(q.q, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                         Text(
                             "Your answer: ${chosen?.let { q.opts.getOrNull(it) } ?: "Skipped"}  |  Correct: ${q.opts.getOrNull(q.ans).orEmpty()}",
@@ -793,10 +795,10 @@ private fun TimedPyqView(
                             color = if (isCorrect) EmeraldFocus else CrimsonAlert
                         )
                         if (q.trap.isNotBlank()) {
-                            Text("Trap: ${q.trap}", style = MaterialTheme.typography.labelSmall, color = AmberStreak)
+                            Text(stringResource(R.string.pyq_trap_fmt, q.trap), style = MaterialTheme.typography.labelSmall, color = AmberStreak)
                         }
                         if (q.solution.isNotBlank()) {
-                            Text("Solution: ${q.solution}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            Text(stringResource(R.string.pyq_solution_fmt, q.solution), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                         }
                     }
                 }
@@ -821,8 +823,8 @@ private fun TimedPyqView(
                 color = if (remainingSec < 180) CrimsonAlert else AmberStreak,
                 fontWeight = FontWeight.Bold
             )
-            Text("Q ${currentIdx + 1} / ${activeTest.size}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-            Button(onClick = submitTest) { Text("Submit") }
+            Text(stringResource(R.string.pyq_q_progress, currentIdx + 1, activeTest.size), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Button(onClick = submitTest) { Text(stringResource(R.string.pyq_submit)) }
         }
 
         // Compact palette
@@ -885,11 +887,11 @@ private fun TimedPyqView(
             OutlinedButton(
                 onClick = { if (currentIdx > 0) currentIdx-- },
                 enabled = currentIdx > 0
-            ) { Text("Previous") }
+            ) { Text(stringResource(R.string.pyq_previous)) }
             Button(
                 onClick = { if (currentIdx < activeTest.lastIndex) currentIdx++ },
                 enabled = currentIdx < activeTest.lastIndex
-            ) { Text("Next") }
+            ) { Text(stringResource(R.string.pyq_next)) }
         }
     }
 }
@@ -915,7 +917,7 @@ private fun PyqAnalyticsView(
         ) {
             Icon(Icons.Rounded.BarChart, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(10.dp))
-            Text("No PYQ attempts yet", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Text(stringResource(R.string.pyq_no_attempts), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Spacer(Modifier.height(4.dp))
             Text(
                 "Solve questions in Practice or Timed mode to see chapter accuracy and weak areas.",
@@ -934,7 +936,7 @@ private fun PyqAnalyticsView(
                 modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Overall Accuracy", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text(stringResource(R.string.pyq_overall_accuracy), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                     Text(
                         "$overallPct% ($totalCorrect / $totalAttempted attempts)",
                         style = MaterialTheme.typography.titleLarge,
@@ -954,14 +956,14 @@ private fun PyqAnalyticsView(
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Weakest ${weakest.size} Chapters", style = MaterialTheme.typography.titleSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.pyq_weakest_chapters, weakest.size), style = MaterialTheme.typography.titleSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
                             Button(
                                 onClick = { onReviseChapters(weakest.map { it.chapter }) },
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Icon(Icons.Rounded.Style, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Revise these")
+                                Text(stringResource(R.string.pyq_revise_these))
                             }
                         }
                         weakest.forEach { item ->
@@ -976,7 +978,7 @@ private fun PyqAnalyticsView(
         }
 
         item {
-            Text("Accuracy by Chapter", style = MaterialTheme.typography.titleSmall, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.pyq_accuracy_by_chapter), style = MaterialTheme.typography.titleSmall, color = TextSecondary, fontWeight = FontWeight.SemiBold)
         }
 
         items(accuracies) { item ->

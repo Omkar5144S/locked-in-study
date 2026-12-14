@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -255,7 +257,7 @@ fun AiDoubtScreen(
                 ) {
                     Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp), tint = AmberStreak)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Set Up AI Key", color = TextPrimary)
+                    Text(stringResource(R.string.ai_setup_key), color = TextPrimary)
                 }
             }
         }
@@ -412,7 +414,7 @@ fun AiDoubtScreen(
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(15.dp), tint = TextSecondary)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Cancel", color = TextSecondary, maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.nb_cancel), color = TextSecondary, maxLines = 1, softWrap = false)
                         }
                     }
                     Button(
@@ -431,7 +433,7 @@ fun AiDoubtScreen(
                                 color = TextPrimary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Solving…", maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.ai_solving), maxLines = 1, softWrap = false)
                         } else {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
@@ -439,7 +441,7 @@ fun AiDoubtScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Solve", maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.ai_solve), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -493,7 +495,7 @@ fun AiDoubtScreen(
                         OutlinedButton(
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("AI Answer", active.answer))
+                                cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.ai_answer_label), active.answer))
                                 Toast.makeText(context, "Answer copied", Toast.LENGTH_SHORT).show()
                             },
                             shape = RoundedCornerShape(Dimens.radiusSm),
@@ -501,7 +503,7 @@ fun AiDoubtScreen(
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy answer", tint = TextSecondary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Copy", color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.nb_copy), color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = {
@@ -513,7 +515,7 @@ fun AiDoubtScreen(
                         ) {
                             Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Save", color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.nb_save), color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = {
@@ -612,7 +614,7 @@ fun AiDoubtScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Clear", color = TextMuted)
+                        Text(stringResource(R.string.ai_clear), color = TextMuted)
                     }
                 }
             }

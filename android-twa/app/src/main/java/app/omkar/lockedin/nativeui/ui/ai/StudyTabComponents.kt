@@ -145,7 +145,7 @@ fun StudyDoubtsHistoryPane(
                     color = palette.textSecondary
                 )
                 Button(onClick = onAskNewDoubt) {
-                    Text("Ask AI Tutor")
+                    Text(stringResource(R.string.study_ask_ai_tutor))
                 }
             }
         }
@@ -170,7 +170,7 @@ fun StudyDoubtsHistoryPane(
                     fontWeight = FontWeight.SemiBold
                 )
                 TextButton(onClick = onClearHistory) {
-                    Text("Clear", color = palette.textSecondary)
+                    Text(stringResource(R.string.ai_clear), color = palette.textSecondary)
                 }
             }
         }
@@ -206,10 +206,10 @@ fun StudyDoubtsHistoryPane(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onOpenEntry(entry) }) {
-                        Text("Open")
+                        Text(stringResource(R.string.study_open))
                     }
                     TextButton(onClick = { onSaveToRevision(entry) }) {
-                        Text("Save card")
+                        Text(stringResource(R.string.study_save_card))
                     }
                 }
             }
