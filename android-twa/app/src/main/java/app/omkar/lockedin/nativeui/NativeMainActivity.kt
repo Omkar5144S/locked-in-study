@@ -117,10 +117,12 @@ import app.omkar.lockedin.nativeui.ui.notebook.NotebookUiState
 import app.omkar.lockedin.nativeui.ui.notebook.NotebookViewModel
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
 import app.omkar.lockedin.nativeui.ui.store.StudyStoreSheet
+import app.omkar.lockedin.nativeui.ui.theme.AmbientBackground
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.resolveAmbientFocusState
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.usage.UsageScreen
 import app.omkar.lockedin.nativeui.ui.usage.UsageViewModel
@@ -294,10 +296,17 @@ class NativeMainActivity : ComponentActivity() {
                     showProfileSheet = true
                 }
 
-                Box(
+                val ambientState = resolveAmbientFocusState(
+                    isRunning = uiState.isRunning,
+                    isPowerBreak = uiState.isPowerBreak,
+                    streakDays = uiState.streakDays,
+                    sessionJustCompleted = uiState.sessionJustCompleted
+                )
+
+                AmbientBackground(
+                    focusState = ambientState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(palette.bg)
                         .onKeyEvent { keyEvent ->
                             if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
                             when {

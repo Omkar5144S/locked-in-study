@@ -136,4 +136,9 @@ object LockedInColors {
     val Orange50 = Color(0xFFFFF7ED)
     val Amber50 = Color(0xFFFFFBEB)
     val PureWhite2 = Color(0xFFFFFFFF)
+
+    // v2.0.0 Design Language surface & depth tokens
+    val OverlayScrim = Color(0x8F000000)
+    val RaisedBorderWhite = Color(0x14FFFFFF)  // 0.08 alpha
+    val OverlayBorderWhite = Color(0x26FFFFFF) // 0.15 alpha
 }

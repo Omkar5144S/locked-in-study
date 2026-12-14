@@ -41,7 +41,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -165,10 +165,8 @@ fun ProfileSheet(
 
     val previewInitials = initials.ifBlank { deriveInitials(displayName) }.take(2).uppercase()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = SlateSurface,
-        contentColor = TextPrimary
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier

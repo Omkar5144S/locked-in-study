@@ -60,7 +60,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -204,10 +204,8 @@ fun NativeSettingsSheet(
     var examDateKey by remember { mutableStateOf(StudyHistoryStore.getExamDateKey(context)) }
     var examLabel by remember { mutableStateOf(StudyHistoryStore.getExamLabel(context)) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surface,
-        contentColor = TextPrimary
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier

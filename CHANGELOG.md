@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.0.0 — Design language v2 (2026-12-14)
+
+- **Four Surface Levels (`Theme.kt`, `ScreenColors.kt`)**: added `surface0`, `surface1`, `surface2`, `surface3` to `LockedInPalette` with fixed `0.035` HSL lightness steps for dark themes (`surface0 < 0.20` lightness) and tonal steps for `E_INK_PAPER`; kept `bg`, `surface`, and `elevated` as one-release migration aliases.
+- **Depth Layers (`LockedInComponents.kt`)**: added `LockedInBase`, `LockedInRaised` (1 dp + 0.08 white border, max 2 nested layers), and `LockedInOverlay` (8 dp + scrim + 0.15 white border), and updated `LockedInCard`, `LockedInChip`, `LockedInButton`, and `LockedInSectionHeader` to consume `LocalLockedInPalette`.
+- **Surgical Glass (`GlassSurface.kt`, bottom sheets)**: added `GlassSurface` (12–24 dp blur, 2-layer cap, solid `surface3` 0.92 alpha fallback on low-RAM / `ANIMATOR_DURATION_SCALE == 0` / API < 31) and `GlassModalBottomSheet`, wired into `LeaderboardSheet`, `StudyStoreSheet`, `SoundscapesSheet`, `ProfileSheet`, `PetWardrobeSheet`, `NativeSettingsSheet`, and `FocusGuardSheet`.
+- **Chromatic Accent & Tabular Typography (`Theme.kt`, `Type.kt`, `FocusHomeScreen.kt`, `NotebookScreen.kt`)**: added `error`, `success`, `activeBorder`, `focusRing`, and `progressBrush` to `LockedInPalette`; added `DisplayTimerStyle` (56 sp, `tnum`, tight tracking), `TextStyle.tabular()`, and `landscapeTimerTextStyle` in `Type.kt` and removed raw `fontSize` overrides from `FocusHomeScreen.kt` and `NotebookScreen.kt`.
+- **Ambient Background (`AmbientBackground.kt`, `NativeMainActivity.kt`)**: added a static-zero-cost two-orb radial gradient that shifts smoothly over 2.5 s across `IDLE`, `FOCUSING`, `BREAK`, and `STREAK_MILESTONE` states and snaps immediately when reduce-motion is enabled.
+- **Tests (`Release200DesignTest.kt`)**: added unit tests for 4-level surface ordering, `surface0` lightness cap, glass blur clamping and fallback rules, tabular timer typography, and ambient focus state mapping.
+- **Version alignment**: `2.0.0` / `versionCode 243`.
+
 ## v1.9.6 — Feel and quality (2026-12-14)
 
 - **Sound & Haptics Everywhere (`UiSoundPlayer.kt`, `Haptics.kt`, `LockedInNavBar.kt`, `FocusViewModel.kt`, `ArlunaCanvasPet.kt`, `PlaceholderScreens.kt`, `NotebookViewModel.kt`)**: expanded `UiSoundEvent` to cover all 12 events (`TAB_CHANGE`, `TAP`, `TOGGLE_ON`, `TOGGLE_OFF`, `SUCCESS`, `ERROR`, `TIMER_START`, `TIMER_COMPLETE`, `COIN_AWARD`, `PET_TAP`, `STREAK_MILESTONE`, `NOTE_SAVED`) using a single reused `AudioTrack` with 200 ms throttle and silent-mode check; added `isSoundSettingEnabled` so Settings toggles reflect persisted state even in silent mode; added `textureTick()` and waveform-pattern haptics for `timerComplete()` and `streakMilestone()` in `LockedInHaptics`.

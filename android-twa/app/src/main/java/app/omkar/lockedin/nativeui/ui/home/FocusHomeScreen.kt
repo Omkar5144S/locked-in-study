@@ -86,7 +86,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
+import app.omkar.lockedin.nativeui.ui.theme.DisplayTimerStyle
+import app.omkar.lockedin.nativeui.ui.theme.landscapeTimerTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -362,12 +364,7 @@ fun FocusHomeScreen(
                             fontWeight = FontWeight.Bold
                         )
                         if (isLandscape && uiState.mode != FocusMode.Stopwatch) {
-                            val timerFontSp = FocusTimerLogic.landscapeTimerFontSizeSp(uiState.formattedTime)
-                            val landscapeTimerStyle = MaterialTheme.typography.displayMedium.copy(
-                                fontSize = timerFontSp.sp,
-                                lineHeight = (timerFontSp + 6f).sp,
-                                fontFeatureSettings = "tnum"
-                            )
+                            val landscapeTimerStyle = landscapeTimerTextStyle(uiState.formattedTime)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -819,7 +816,7 @@ fun FocusHomeScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 RollingTimerDigits(
                     formattedTime = uiState.formattedTime,
-                    style = MaterialTheme.typography.displayLarge,
+                    style = DisplayTimerStyle,
                     color = TextPrimary,
                     reducedMotion = rememberReducedMotionFlag()
                 )
@@ -1861,10 +1858,8 @@ private fun StudyAppsPermissionsSetupSheet(
         onRefresh()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surface,
-        contentColor = TextPrimary
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier

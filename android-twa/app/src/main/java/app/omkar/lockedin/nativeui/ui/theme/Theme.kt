@@ -10,19 +10,70 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.AppThemeId
+import kotlin.math.max
+import kotlin.math.min
+
+/** Fixed HSL lightness step between surface0 -> surface1 -> surface2 -> surface3 on dark themes. */
+internal const val DARK_SURFACE_LIGHTNESS_STEP = 0.035f
+internal const val MAX_DARK_SURFACE0_LIGHTNESS = 0.20f
+
+internal fun hslLightness(color: Color): Float {
+    val r = color.red
+    val g = color.green
+    val b = color.blue
+    return (max(r, max(g, b)) + min(r, min(g, b))) / 2f
+}
+
+internal fun stepDarkSurface(base: Color, level: Int): Color {
+    if (level <= 0) return base
+    val r = base.red
+    val g = base.green
+    val b = base.blue
+    val maxC = max(r, max(g, b))
+    val minC = min(r, min(g, b))
+    val l = (maxC + minC) / 2f
+    val d = maxC - minC
+    val s = if (d == 0f) 0f else d / (1f - kotlin.math.abs(2f * l - 1f))
+    val h = when {
+        d == 0f -> 0f
+        maxC == r -> ((g - b) / d + (if (g < b) 6f else 0f)) / 6f
+        maxC == g -> ((b - r) / d + 2f) / 6f
+        else -> ((r - g) / d + 4f) / 6f
+    }
+    val newL = (l + level * DARK_SURFACE_LIGHTNESS_STEP).coerceIn(0f, 0.35f)
+    val c = (1f - kotlin.math.abs(2f * newL - 1f)) * s
+    val x = c * (1f - kotlin.math.abs((h * 6f) % 2f - 1f))
+    val m = newL - c / 2f
+    val (rp, gp, bp) = when ((h * 6f).toInt().coerceIn(0, 5)) {
+        0 -> Triple(c, x, 0f)
+        1 -> Triple(x, c, 0f)
+        2 -> Triple(0f, c, x)
+        3 -> Triple(0f, x, c)
+        4 -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    return Color(
+        red = (rp + m).coerceIn(0f, 1f),
+        green = (gp + m).coerceIn(0f, 1f),
+        blue = (bp + m).coerceIn(0f, 1f),
+        alpha = base.alpha
+    )
+}
 
 @Immutable
 data class LockedInPalette(
     val id: AppThemeId,
-    val bg: Color,
-    val surface: Color,
-    val elevated: Color,
+    val surface0: Color,
+    val surface1: Color,
+    val surface2: Color,
+    val surface3: Color,
     val border: Color,
     val primary: Color,
     val primaryBright: Color,
@@ -30,11 +81,23 @@ data class LockedInPalette(
     val secondary: Color,
     val secondaryDim: Color,
     val accent: Color,
+    val error: Color = CrimsonAlert,
+    val success: Color = EmeraldFocus,
     val textPrimary: Color = TextPrimary,
     val textSecondary: Color = TextSecondary,
     val textMuted: Color = TextMuted,
     val isLight: Boolean = false
-)
+) {
+    // Migration aliases kept for one release (v2.0.0) before removal.
+    val bg: Color get() = surface0
+    val surface: Color get() = surface1
+    val elevated: Color get() = surface2
+
+    // Chromatic accent discipline helpers.
+    val activeBorder: Color get() = primary.copy(alpha = 0.6f)
+    val focusRing: Color get() = primaryBright
+    val progressBrush: Brush get() = Brush.horizontalGradient(listOf(primary, accent))
+}
 
 enum class WindowWidthTier {
     COMPACT_360,
@@ -52,16 +115,51 @@ val LocalLockedInPalette = staticCompositionLocalOf {
     paletteForTheme(AppThemeId.MIDNIGHT_OBSIDIAN)
 }
 
-fun Modifier.luminousStudySurface(corner: androidx.compose.ui.unit.Dp = 18.dp): Modifier = this
-    .background(Brush.linearGradient(listOf(Color(0xFF171716), Color(0xFF0B0B0D))), RoundedCornerShape(corner))
-    .border(1.dp, AmberStreak.copy(alpha = 0.18f), RoundedCornerShape(corner))
+@Composable
+fun Modifier.luminousStudySurface(corner: androidx.compose.ui.unit.Dp = 18.dp): Modifier {
+    val palette = LocalLockedInPalette.current
+    val borderColor = if (palette.isLight) palette.border else Color.White.copy(alpha = 0.08f)
+    return this
+        .background(palette.surface1, RoundedCornerShape(corner))
+        .border(1.dp, borderColor, RoundedCornerShape(corner))
+}
+
+private fun darkPalette(
+    id: AppThemeId,
+    surface0: Color,
+    border: Color,
+    primary: Color,
+    primaryBright: Color,
+    primaryDim: Color,
+    secondary: Color,
+    secondaryDim: Color,
+    accent: Color,
+    textPrimary: Color = TextPrimary,
+    textSecondary: Color = TextSecondary,
+    textMuted: Color = TextMuted
+): LockedInPalette = LockedInPalette(
+    id = id,
+    surface0 = surface0,
+    surface1 = stepDarkSurface(surface0, 1),
+    surface2 = stepDarkSurface(surface0, 2),
+    surface3 = stepDarkSurface(surface0, 3),
+    border = border,
+    primary = primary,
+    primaryBright = primaryBright,
+    primaryDim = primaryDim,
+    secondary = secondary,
+    secondaryDim = secondaryDim,
+    accent = accent,
+    textPrimary = textPrimary,
+    textSecondary = textSecondary,
+    textMuted = textMuted,
+    isLight = false
+)
 
 fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
-    AppThemeId.MIDNIGHT_OBSIDIAN -> LockedInPalette(
+    AppThemeId.MIDNIGHT_OBSIDIAN -> darkPalette(
         id = AppThemeId.MIDNIGHT_OBSIDIAN,
-        bg = ObsidianBg,
-        surface = SlateSurface,
-        elevated = SlateElevated,
+        surface0 = ObsidianBg,
         border = SlateBorder,
         primary = IndigoPrimary,
         primaryBright = IndigoBright,
@@ -70,11 +168,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = EmeraldDim,
         accent = AmberStreak
     )
-    AppThemeId.OBSIDIAN_TACTICAL -> LockedInPalette(
+    AppThemeId.OBSIDIAN_TACTICAL -> darkPalette(
         id = AppThemeId.OBSIDIAN_TACTICAL,
-        bg = ObsidianTacticalBg,
-        surface = Color(0xFF10131C),
-        elevated = Color(0xFF171B28),
+        surface0 = ObsidianTacticalBg,
         border = Color(0xFF262D42),
         primary = IndigoPrimary,
         primaryBright = IndigoBright,
@@ -85,9 +181,10 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
     )
     AppThemeId.E_INK_PAPER -> LockedInPalette(
         id = AppThemeId.E_INK_PAPER,
-        bg = EInkPaperBg,
-        surface = Color(0xFFEDE9DF),
-        elevated = Color(0xFFE3DEC8),
+        surface0 = EInkPaperBg,
+        surface1 = Color(0xFFEDE9DF),
+        surface2 = Color(0xFFE3DEC8),
+        surface3 = Color(0xFFFAF8F4),
         border = Color(0xFFC8C1AE),
         primary = Color(0xFF3730A3),
         primaryBright = Color(0xFF4338CA),
@@ -100,11 +197,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         textMuted = Color(0xFF4B5563),
         isLight = true
     )
-    AppThemeId.NORDIC_SLATE -> LockedInPalette(
+    AppThemeId.NORDIC_SLATE -> darkPalette(
         id = AppThemeId.NORDIC_SLATE,
-        bg = NordicSlateBg,
-        surface = Color(0xFF131E2E),
-        elevated = Color(0xFF1B293D),
+        surface0 = NordicSlateBg,
         border = Color(0xFF2A3D58),
         primary = Color(0xFF38BDF8),
         primaryBright = Color(0xFF7DD3FC),
@@ -116,11 +211,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         textSecondary = Color(0xFFCBD5E1),
         textMuted = Color(0xFF94A3B8)
     )
-    AppThemeId.AMBER_TERMINAL -> LockedInPalette(
+    AppThemeId.AMBER_TERMINAL -> darkPalette(
         id = AppThemeId.AMBER_TERMINAL,
-        bg = AmberTerminalBg,
-        surface = Color(0xFF15100C),
-        elevated = Color(0xFF201811),
+        surface0 = AmberTerminalBg,
         border = Color(0xFF38291C),
         primary = AmberTerminalAccent,
         primaryBright = Color(0xFFFFCC80),
@@ -132,11 +225,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         textSecondary = Color(0xFFFFCC80),
         textMuted = Color(0xFFBC9A6C)
     )
-    AppThemeId.CYBER_OBSIDIAN -> LockedInPalette(
+    AppThemeId.CYBER_OBSIDIAN -> darkPalette(
         id = AppThemeId.CYBER_OBSIDIAN,
-        bg = Color(0xFF07090F),
-        surface = Color(0xFF0E121B),
-        elevated = Color(0xFF151B28),
+        surface0 = Color(0xFF07090F),
         border = Color(0xFF1F2A3D),
         primary = CyberObsidianAccent,
         primaryBright = Color(0xFF5EEAD4),
@@ -145,11 +236,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = Color(0xFF0B3A4A),
         accent = MidnightGoldAccent
     )
-    AppThemeId.MIDNIGHT_GOLD -> LockedInPalette(
+    AppThemeId.MIDNIGHT_GOLD -> darkPalette(
         id = AppThemeId.MIDNIGHT_GOLD,
-        bg = Color(0xFF08080C),
-        surface = Color(0xFF121219),
-        elevated = Color(0xFF1A1A24),
+        surface0 = Color(0xFF08080C),
         border = Color(0xFF2B281E),
         primary = MidnightGoldAccent,
         primaryBright = Color(0xFFFDE047),
@@ -158,11 +247,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = Color(0xFF452707),
         accent = Color(0xFF38BDF8)
     )
-    AppThemeId.EMERALD_STEALTH -> LockedInPalette(
+    AppThemeId.EMERALD_STEALTH -> darkPalette(
         id = AppThemeId.EMERALD_STEALTH,
-        bg = Color(0xFF060B09),
-        surface = Color(0xFF0D1612),
-        elevated = Color(0xFF14221C),
+        surface0 = Color(0xFF060B09),
         border = Color(0xFF1E352B),
         primary = EmeraldStealthAccent,
         primaryBright = Color(0xFF34D399),
@@ -171,11 +258,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = Color(0xFF063B2C),
         accent = CyberObsidianAccent
     )
-    AppThemeId.AMOLED_BLACK -> LockedInPalette(
+    AppThemeId.AMOLED_BLACK -> darkPalette(
         id = AppThemeId.AMOLED_BLACK,
-        bg = Color(0xFF000000),
-        surface = Color(0xFF08090D),
-        elevated = Color(0xFF11131C),
+        surface0 = Color(0xFF000000),
         border = Color(0xFF1E2233),
         primary = IndigoPrimary,
         primaryBright = IndigoBright,
@@ -184,11 +269,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = EmeraldDim,
         accent = AmberStreak
     )
-    AppThemeId.CYBER_EMERALD -> LockedInPalette(
+    AppThemeId.CYBER_EMERALD -> darkPalette(
         id = AppThemeId.CYBER_EMERALD,
-        bg = Color(0xFF050D0B),
-        surface = Color(0xFF0B1915),
-        elevated = Color(0xFF112620),
+        surface0 = Color(0xFF050D0B),
         border = Color(0xFF1C3E34),
         primary = Color(0xFF10B981),
         primaryBright = Color(0xFF34D399),
@@ -197,11 +280,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = Color(0xFF0E7490),
         accent = Color(0xFFF59E0B)
     )
-    AppThemeId.SOLAR_AMBER -> LockedInPalette(
+    AppThemeId.SOLAR_AMBER -> darkPalette(
         id = AppThemeId.SOLAR_AMBER,
-        bg = Color(0xFF0F0B05),
-        surface = Color(0xFF1A140B),
-        elevated = Color(0xFF261D10),
+        surface0 = Color(0xFF0F0B05),
         border = Color(0xFF3D2E18),
         primary = Color(0xFFF59E0B),
         primaryBright = Color(0xFFFBBF24),
@@ -210,11 +291,9 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = Color(0xFF064E3B),
         accent = Color(0xFFFB923C)
     )
-    AppThemeId.SAKURA_DUSK -> LockedInPalette(
+    AppThemeId.SAKURA_DUSK -> darkPalette(
         id = AppThemeId.SAKURA_DUSK,
-        bg = Color(0xFF100912),
-        surface = Color(0xFF1C1020),
-        elevated = Color(0xFF28182E),
+        surface0 = Color(0xFF100912),
         border = Color(0xFF3F2547),
         primary = Color(0xFFEC4899),
         primaryBright = Color(0xFFF472B6),
@@ -237,14 +316,14 @@ private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {
         onSecondaryContainer = secondary,
         tertiary = accent,
         onTertiary = Color.White,
-        background = bg,
+        background = surface0,
         onBackground = textPrimary,
-        surface = surface,
+        surface = surface1,
         onSurface = textPrimary,
-        surfaceVariant = elevated,
+        surfaceVariant = surface2,
         onSurfaceVariant = textSecondary,
         outline = border,
-        error = CrimsonAlert,
+        error = error,
         onError = Color.White
     )
 } else {
@@ -254,19 +333,19 @@ private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {
         primaryContainer = primaryDim,
         onPrimaryContainer = primaryBright,
         secondary = secondary,
-        onSecondary = bg,
+        onSecondary = surface0,
         secondaryContainer = secondaryDim,
         onSecondaryContainer = secondary,
         tertiary = accent,
-        onTertiary = bg,
-        background = bg,
+        onTertiary = surface0,
+        background = surface0,
         onBackground = textPrimary,
-        surface = surface,
+        surface = surface1,
         onSurface = textPrimary,
-        surfaceVariant = elevated,
+        surfaceVariant = surface2,
         onSurfaceVariant = textSecondary,
         outline = border,
-        error = CrimsonAlert,
+        error = error,
         onError = textPrimary
     )
 }

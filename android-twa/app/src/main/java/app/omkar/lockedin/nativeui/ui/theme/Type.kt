@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.nativeui.ui.home.FocusTimerLogic
 
 /**
  * Brand font family. Plus Jakarta Sans source files live in
@@ -123,3 +124,29 @@ val LockedInTypography = Typography(
         letterSpacing = 0.3.sp
     )
 )
+
+/** 56 sp tabular numeral timer style with tight tracking so digits never shift. */
+val DisplayTimerStyle = TextStyle(
+    fontFamily = LockedInFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 56.sp,
+    lineHeight = 62.sp,
+    letterSpacing = (-1.5).sp,
+    fontFeatureSettings = "tnum"
+)
+
+/** Apply tabular numerals (`tnum`) to any typography slot used for timers or counters. */
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/** Landscape timer typography slot sized from [FocusTimerLogic.landscapeTimerFontSizeSp] with `tnum`. */
+fun landscapeTimerTextStyle(formattedTime: String): TextStyle {
+    val sizeSp = FocusTimerLogic.landscapeTimerFontSizeSp(formattedTime)
+    return TextStyle(
+        fontFamily = LockedInFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = sizeSp.sp,
+        lineHeight = (sizeSp + 6f).sp,
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum"
+    )
+}

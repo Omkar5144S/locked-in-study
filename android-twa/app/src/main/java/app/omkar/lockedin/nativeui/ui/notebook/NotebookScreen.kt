@@ -1030,10 +1030,14 @@ private fun DrawScope.renderStudioStroke(
         val p = pts.first()
         val hidden = recallViewEnabled && shape == "mindmap_branch" && revealedItemIds[strokeId] != true
         val display = if (hidden) "Tap to recall" else text
+        val basePillStyle = if (shape == "mindmap_hub") {
+            app.omkar.lockedin.nativeui.ui.theme.LockedInTypography.labelMedium
+        } else {
+            app.omkar.lockedin.nativeui.ui.theme.LockedInTypography.labelSmall
+        }
         val pillRes = textMeasurer.measure(
             text = display,
-            style = TextStyle(
-                fontSize = if (shape == "mindmap_hub") 13.sp else 11.5.sp,
+            style = basePillStyle.copy(
                 fontWeight = if (shape == "mindmap_hub") FontWeight.Bold else FontWeight.SemiBold
             )
         )
