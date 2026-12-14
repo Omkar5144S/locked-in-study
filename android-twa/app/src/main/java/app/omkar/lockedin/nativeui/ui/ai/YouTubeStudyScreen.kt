@@ -15,9 +15,21 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +81,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +89,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -84,6 +100,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.omkar.lockedin.BuildConfig
@@ -97,6 +115,9 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
+import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import coil.compose.SubcomposeAsyncImage
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
@@ -621,6 +642,8 @@ fun StudyPlayer(
     onProgress: (Float) -> Unit,
     onSelectVideo: (StudyVideo) -> Unit,
     onBack: () -> Unit,
+    aiViewModel: AiDoubtViewModel? = null,
+    onOpenByokSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -630,6 +653,61 @@ fun StudyPlayer(
     var offline by remember(video.id) { mutableStateOf(!isOnline(context)) }
     var ended by remember(video.id) { mutableStateOf(false) }
     var blocked by remember(video.id) { mutableStateOf(false) }
+
+    // v2.0.7 Theater: mode, auto-hiding overlay controls, live position for
+    // timestamped notes, and the player handle used to seek from the drawer.
+    val haptics = rememberLockedInHaptics()
+    val motionScale = rememberMotionDurationScale()
+    val fallbackAiViewModel: AiDoubtViewModel = viewModel()
+    val effectiveAiViewModel = aiViewModel ?: fallbackAiViewModel
+    var theaterMode by remember(video.id) { mutableStateOf(TheaterMode.CINEMA) }
+    var controlsVisible by remember(video.id) { mutableStateOf(true) }
+    var controlsTimerKey by remember(video.id) { mutableIntStateOf(0) }
+    val pokeControls: () -> Unit = {
+        controlsVisible = true
+        controlsTimerKey++
+    }
+    var currentSecond by remember(video.id) { mutableFloatStateOf(startSeconds) }
+    var activePlayer by remember(video.id) { mutableStateOf<YouTubePlayer?>(null) }
+
+    LaunchedEffect(controlsVisible, controlsTimerKey, video.id) {
+        if (controlsVisible) {
+            delay(TheaterLayoutLogic.CONTROLS_AUTO_HIDE_MS)
+            controlsVisible = false
+        }
+    }
+
+    // Player entrance (Step 4): subtle scale/fade settled with an 0.8-damping
+    // spring; instant when ANIMATOR_DURATION_SCALE is 0.
+    var entered by remember(video.id) { mutableStateOf(false) }
+    LaunchedEffect(video.id) { entered = true }
+    val enterScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.96f,
+        animationSpec = if (motionScale == 0f) {
+            snap()
+        } else {
+            spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "theater_player_enter_scale"
+    )
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = if (motionScale == 0f) {
+            snap()
+        } else {
+            tween(durationMillis = LockedInMotion.duration(180, motionScale))
+        },
+        label = "theater_player_enter_alpha"
+    )
+    val controlsAlpha by animateFloatAsState(
+        targetValue = if (controlsVisible) 1f else 0f,
+        animationSpec = if (motionScale == 0f) {
+            snap()
+        } else {
+            tween(durationMillis = LockedInMotion.duration(180, motionScale))
+        },
+        label = "theater_controls_alpha"
+    )
 
     BackHandler(onBack = onBack)
 
@@ -650,13 +728,28 @@ fun StudyPlayer(
         blocked = false
     }
 
-    Column(
+    val drawerWidthDp = TheaterLayoutLogic.drawerWidthDp(
+        LocalConfiguration.current.screenWidthDp.toFloat()
+    )
+    val effectiveMode = TheaterLayoutLogic.effectiveMode(theaterMode, isLandscape)
+
+    Row(
         modifier = modifier
             .fillMaxSize()
             .background(palette.bg)
+            .graphicsLayer {
+                scaleX = enterScale
+                scaleY = enterScale
+                alpha = enterAlpha
+            }
+    ) {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
     ) {
         Box(
-            modifier = if (isLandscape) {
+            modifier = (if (isLandscape) {
                 Modifier
                     .fillMaxSize()
                     .background(Color.Black)
@@ -666,6 +759,10 @@ fun StudyPlayer(
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .aspectRatio(16f / 9f)
                     .background(Color.Black)
+            }).pointerInput(video.id) {
+                detectTapGestures {
+                    if (controlsVisible) controlsVisible = false else pokeControls()
+                }
             },
             contentAlignment = Alignment.Center
         ) {
@@ -712,6 +809,7 @@ fun StudyPlayer(
                                     enableAutomaticInitialization = false
                                     initialize(object : AbstractYouTubePlayerListener() {
                                         override fun onReady(youTubePlayer: YouTubePlayer) {
+                                            activePlayer = youTubePlayer
                                             val resumeAt = if (startSeconds > 0f) {
                                                 YouTubeStudyLogic.resumePosition(startSeconds, video.durationSec)
                                             } else {
@@ -721,6 +819,7 @@ fun StudyPlayer(
                                         }
 
                                         override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                                            currentSecond = second
                                             onProgress(second)
                                         }
 
@@ -749,6 +848,7 @@ fun StudyPlayer(
             }
 
             // Back button overlay (safeDrawing applied only to overlay controls)
+            if (controlsVisible) {
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
@@ -765,6 +865,83 @@ fun StudyPlayer(
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
+            }
+            }
+
+            // Title + channel in a top gradient scrim (Cinema, Step 2). Fades
+            // with the other overlay controls and auto-hides with them.
+            if (controlsVisible) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = controlsAlpha }
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.82f), Color.Transparent)
+                            )
+                        )
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(start = 56.dp, end = Dimens.space4, top = Dimens.space3, bottom = Dimens.space6)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = video.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${video.channelName} · ${video.chapter}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.82f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // Mode switcher (Step 3). Split Study is landscape-only; in
+            // portrait the player stays Cinema and this switcher is hidden.
+            if (controlsVisible && isLandscape) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = Dimens.space3)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .graphicsLayer { alpha = controlsAlpha }
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    TheaterModePill(
+                        label = "Cinema",
+                        selected = theaterMode == TheaterMode.CINEMA,
+                        onClick = {
+                            if (theaterMode != TheaterMode.CINEMA) {
+                                theaterMode = TheaterMode.CINEMA
+                                haptics.confirm()
+                            }
+                            pokeControls()
+                        }
+                    )
+                    TheaterModePill(
+                        label = "Split Study",
+                        selected = theaterMode == TheaterMode.SPLIT,
+                        onClick = {
+                            if (theaterMode != TheaterMode.SPLIT) {
+                                theaterMode = TheaterMode.SPLIT
+                                haptics.confirm()
+                            }
+                            pokeControls()
+                        }
+                    )
+                }
             }
 
             if (blocked && !offline) {
@@ -933,6 +1110,51 @@ fun StudyPlayer(
                 }
             }
         }
+    }
+
+    // Split Study drawer (Step 3): slides in from the right beside the
+    // still-playing video. Landscape only — effectiveMode forces Cinema in
+    // portrait, so this never appears there. The video is never paused.
+    AnimatedVisibility(
+        visible = effectiveMode == TheaterMode.SPLIT,
+        enter = if (motionScale == 0f) {
+            EnterTransition.None
+        } else {
+            slideInHorizontally(
+                animationSpec = spring(
+                    dampingRatio = TheaterLayoutLogic.DRAWER_SLIDE_DAMPING,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) { it } + fadeIn()
+        },
+        exit = if (motionScale == 0f) {
+            ExitTransition.None
+        } else {
+            slideOutHorizontally(
+                animationSpec = spring(
+                    dampingRatio = TheaterLayoutLogic.DRAWER_SLIDE_DAMPING,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) { it } + fadeOut()
+        },
+        modifier = Modifier
+            .width(drawerWidthDp.dp)
+            .fillMaxHeight()
+    ) {
+        StudySplitPane(
+            video = video,
+            currentSecond = currentSecond,
+            onSeek = { second ->
+                activePlayer?.seekTo(second)
+                currentSecond = second
+            },
+            aiViewModel = effectiveAiViewModel,
+            onOpenByokSettings = onOpenByokSettings,
+            modifier = Modifier
+                .width(drawerWidthDp.dp)
+                .fillMaxHeight()
+        )
+    }
     }
 }
 

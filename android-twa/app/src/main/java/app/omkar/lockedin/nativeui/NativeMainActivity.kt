@@ -1290,23 +1290,51 @@ class NativeMainActivity : ComponentActivity() {
                     val playingVideo = activeStudyVideo
                     if (playingVideo != null) {
                         val ytPrefs = remember { getSharedPreferences("youtube_study", Context.MODE_PRIVATE) }
-                        StudyPlayer(
-                            video = playingVideo,
-                            nextVideos = activeStudyNextVideos,
-                            startSeconds = activeStudyVideoSeconds,
-                            onProgress = { seconds ->
-                                activeStudyVideoSeconds = seconds
-                                YouTubeStudyLogic.saveLastWatched(ytPrefs, playingVideo)
-                                ytPrefs.edit().putFloat(YouTubeStudyLogic.progressKey(playingVideo.id), seconds).apply()
-                            },
-                            onSelectVideo = { next ->
-                                YouTubeStudyLogic.saveLastWatched(ytPrefs, next)
-                                activeStudyVideo = next
-                                activeStudyVideoSeconds = YouTubeStudyLogic.progress(ytPrefs, next.id)
-                            },
-                            onBack = { activeStudyVideo = null },
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        // v2.0.7 Theater: in landscape the rail stays beside the
+                        // player as a collapsing strip (72 dp -> 44 dp while a
+                        // video plays), so the video gains 28 dp of width.
+                        // Portrait keeps the full-screen Cinema player.
+                        val theaterPlayer: @Composable (Modifier) -> Unit = { playerModifier ->
+                            StudyPlayer(
+                                video = playingVideo,
+                                nextVideos = activeStudyNextVideos,
+                                startSeconds = activeStudyVideoSeconds,
+                                onProgress = { seconds ->
+                                    activeStudyVideoSeconds = seconds
+                                    YouTubeStudyLogic.saveLastWatched(ytPrefs, playingVideo)
+                                    ytPrefs.edit().putFloat(YouTubeStudyLogic.progressKey(playingVideo.id), seconds).apply()
+                                },
+                                onSelectVideo = { next ->
+                                    YouTubeStudyLogic.saveLastWatched(ytPrefs, next)
+                                    activeStudyVideo = next
+                                    activeStudyVideoSeconds = YouTubeStudyLogic.progress(ytPrefs, next.id)
+                                },
+                                onBack = { activeStudyVideo = null },
+                                aiViewModel = aiDoubtViewModel,
+                                onOpenByokSettings = { showSettings = true },
+                                modifier = playerModifier
+                            )
+                        }
+                        if (isLandscape) {
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                LockedInLandscapeRail(
+                                    initials = uiState.studentInitials,
+                                    streakDays = uiState.streakDays,
+                                    coins = economyState.coins,
+                                    currentRoute = currentRoute,
+                                    isSoundscapePlaying = soundscapeState.isPlaying,
+                                    isVideoPlaying = true,
+                                    onNavigate = { dest -> currentDestination = dest },
+                                    onAvatarClick = openProfileAction,
+                                    onCoinsClick = { showStoreSheet = true },
+                                    onSoundscapesClick = { showSoundscapesSheet = true },
+                                    onSettingsClick = { showSettings = true }
+                                )
+                                theaterPlayer(Modifier.weight(1f).fillMaxHeight())
+                            }
+                        } else {
+                            theaterPlayer(Modifier.fillMaxSize())
+                        }
                     }
                 }
             }

@@ -114,6 +114,29 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * v2.0.7 Split Study: prefill the doubt box with the playing lecture and
+     * the current timestamp, so the student only adds the actual question.
+     * Uses the existing AI client/state only — no new provider.
+     */
+    fun prefillFromVideo(videoTitle: String, channelName: String, positionSeconds: Float) {
+        val title = videoTitle.trim().take(120).ifBlank { "this lecture" }
+        val channel = channelName.trim().take(60)
+        val stamp = TheaterLayoutLogic.formatTimestamp(positionSeconds)
+        val prompt = if (channel.isBlank()) {
+            "I'm watching \"$title\" at $stamp. My doubt: "
+        } else {
+            "I'm watching \"$title\" by $channel at $stamp. My doubt: "
+        }
+        _uiState.update { state ->
+            state.copy(
+                questionInput = prompt,
+                activeEntry = null,
+                errorMessage = null
+            )
+        }
+    }
+
     fun selectSubject(subject: String) {
         _uiState.update { it.copy(selectedSubject = subject, errorMessage = null) }
     }

@@ -3,7 +3,9 @@ import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,13 +33,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,8 +79,30 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+
+/**
+ * v2.0.7 Step 1: while a video plays the landscape rail collapses from 72 dp
+ * to a 44 dp edge-docked strip, so the video gains 28 dp of width. Pure rules
+ * so the unit tests assert real arithmetic, not strings.
+ */
+object RailCollapseLogic {
+    const val EXPANDED_WIDTH_DP = 72f
+    const val COLLAPSED_WIDTH_DP = 44f
+    const val AUTO_HIDE_MS = 3000L
+
+    fun widthDp(collapsed: Boolean): Float =
+        if (collapsed) COLLAPSED_WIDTH_DP else EXPANDED_WIDTH_DP
+
+    /** Extra video width once collapsed: 72 - 44 = 28 dp (Step 1 acceptance). */
+    fun widthGainDp(): Float = EXPANDED_WIDTH_DP - COLLAPSED_WIDTH_DP
+
+    fun isCollapsed(isVideoPlaying: Boolean, idleMs: Long, manuallyRevealed: Boolean): Boolean =
+        isVideoPlaying && !manuallyRevealed && idleMs >= AUTO_HIDE_MS
+}
 
 @Composable
 fun LockedInNavBar(
@@ -271,6 +302,7 @@ fun LockedInNavBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LockedInLandscapeRail(
     initials: String,
@@ -278,6 +310,7 @@ fun LockedInLandscapeRail(
     coins: Int,
     currentRoute: String?,
     isSoundscapePlaying: Boolean,
+    isVideoPlaying: Boolean = false,
     onNavigate: (LockedInDestination) -> Unit,
     onAvatarClick: () -> Unit,
     onCoinsClick: () -> Unit,
@@ -317,9 +350,49 @@ fun LockedInLandscapeRail(
         label = "landscape_rail_scrub_scale"
     )
 
+    // v2.0.7 Step 1: collapse to a 44 dp strip during playback, auto-hide after
+    // 3 s idle, reveal by touching/swiping the strip. Width spring damping
+    // 0.8, and snaps instantly when the system animator scale is 0.
+    val motionScale = rememberMotionDurationScale()
+    var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var manualReveal by remember { mutableStateOf(false) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val pokeRail: () -> Unit = {
+        val now = System.currentTimeMillis()
+        lastInteractionMs = now
+        nowMs = now
+        if (isVideoPlaying) manualReveal = true
+    }
+    LaunchedEffect(isVideoPlaying) {
+        lastInteractionMs = System.currentTimeMillis()
+        nowMs = lastInteractionMs
+        manualReveal = false
+        while (isVideoPlaying) {
+            delay(250)
+            nowMs = System.currentTimeMillis()
+            if (manualReveal && nowMs - lastInteractionMs >= RailCollapseLogic.AUTO_HIDE_MS) {
+                manualReveal = false
+            }
+        }
+    }
+    val railCollapsed = RailCollapseLogic.isCollapsed(
+        isVideoPlaying = isVideoPlaying,
+        idleMs = nowMs - lastInteractionMs,
+        manuallyRevealed = manualReveal
+    )
+    val railWidth by animateDpAsState(
+        targetValue = RailCollapseLogic.widthDp(railCollapsed).dp,
+        animationSpec = if (motionScale == 0f) {
+            snap()
+        } else {
+            spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "landscape_rail_collapse_width"
+    )
+
     Column(
         modifier = modifier
-            .width(72.dp)
+            .width(railWidth)
             .fillMaxHeight()
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -327,7 +400,20 @@ fun LockedInLandscapeRail(
             .clip(RoundedCornerShape(Dimens.radiusLg))
             .background(palette.surface.copy(alpha = 0.90f))
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(Dimens.radiusLg))
-            .padding(vertical = Dimens.space2, horizontal = 4.dp),
+            .padding(vertical = Dimens.space2, horizontal = 4.dp)
+            // Edge swipe on the collapsed strip reveals the full rail again.
+            .pointerInput(isVideoPlaying, railCollapsed) {
+                detectHorizontalDragGestures(
+                    onDragStart = { if (railCollapsed) pokeRail() },
+                    onDragEnd = {},
+                    onDragCancel = {}
+                ) { _, _ -> }
+            }
+            .pointerInput(isVideoPlaying, railCollapsed) {
+                if (isVideoPlaying && railCollapsed) {
+                    detectTapGestures { pokeRail() }
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -342,7 +428,7 @@ fun LockedInLandscapeRail(
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(palette.primary, palette.primaryBright)))
                     .border(1.dp, palette.border, CircleShape)
-                    .clickable(onClick = onAvatarClick),
+                    .clickable(onClick = { pokeRail(); onAvatarClick() }),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -352,11 +438,12 @@ fun LockedInLandscapeRail(
                     color = TextPrimary
                 )
             }
+            if (!railCollapsed) {
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(AmberDim.copy(alpha = 0.35f))
-                    .clickable(onClick = onCoinsClick)
+                    .clickable(onClick = { pokeRail(); onCoinsClick() })
                     .padding(horizontal = 5.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -371,6 +458,7 @@ fun LockedInLandscapeRail(
                     color = AmberStreak,
                     fontWeight = FontWeight.Bold
                 )
+            }
             }
         }
 
@@ -387,6 +475,7 @@ fun LockedInLandscapeRail(
                         val idx = ((offset.y / h) * destinations.size)
                             .toInt()
                             .coerceIn(0, destinations.lastIndex)
+                        pokeRail()
                         if (destinations[idx].route != latestCurrentRoute) {
                             haptics.textureTick()
                             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTabChange(context)
@@ -397,6 +486,7 @@ fun LockedInLandscapeRail(
                 .pointerInput(destinations.size) {
                     detectVerticalDragGestures(
                         onDragStart = { offset ->
+                            pokeRail()
                             isScrubbing = true
                             val h = railHeightPx.toFloat().coerceAtLeast(1f)
                             val slotH = h / destinations.size
@@ -460,12 +550,19 @@ fun LockedInLandscapeRail(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = dest.icon,
-                            contentDescription = stringResource(dest.labelRes),
-                            tint = if (selected) palette.primary else TextMuted,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        val destLabel = stringResource(dest.labelRes)
+                        TooltipBox(
+                            tooltip = { PlainTooltip { Text(destLabel) } },
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            state = rememberTooltipState()
+                        ) {
+                            Icon(
+                                imageVector = dest.icon,
+                                contentDescription = destLabel,
+                                tint = if (selected) palette.primary else TextMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -481,29 +578,41 @@ fun LockedInLandscapeRail(
                     .size(32.dp)
                     .clip(CircleShape)
                     .background(if (isSoundscapePlaying) EmeraldFocus.copy(alpha = 0.22f) else Color.Transparent)
-                    .clickable(onClick = onSoundscapesClick),
+                    .clickable(onClick = { pokeRail(); onSoundscapesClick() }),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Headphones,
-                    contentDescription = stringResource(R.string.cd_soundscapes),
-                    tint = if (isSoundscapePlaying) EmeraldFocus else TextMuted,
-                    modifier = Modifier.size(17.dp)
-                )
+                TooltipBox(
+                    tooltip = { PlainTooltip { Text(stringResource(R.string.cd_soundscapes)) } },
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    state = rememberTooltipState()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Headphones,
+                        contentDescription = stringResource(R.string.cd_soundscapes),
+                        tint = if (isSoundscapePlaying) EmeraldFocus else TextMuted,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
             Box(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onSettingsClick),
+                    .clickable(onClick = { pokeRail(); onSettingsClick() }),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = stringResource(R.string.cd_settings),
-                    tint = TextMuted,
-                    modifier = Modifier.size(17.dp)
-                )
+                TooltipBox(
+                    tooltip = { PlainTooltip { Text(stringResource(R.string.cd_settings)) } },
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    state = rememberTooltipState()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.cd_settings),
+                        tint = TextMuted,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
         }
     }

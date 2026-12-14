@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.0.7 — Theater mode + tactile polish (2026-12-15)
+
+- **Auto-collapsing rail (`LockedInNavBar.kt`, `NativeMainActivity.kt`)**: In landscape the rail now stays beside the player during playback and collapses from 72 dp to a 44 dp edge-docked strip after 3 s idle (`RailCollapseLogic`, spring damping 0.8, snaps instantly when `ANIMATOR_DURATION_SCALE` is 0), so the video gains 28 dp of width. A tap or an edge swipe on the strip reveals it again, and rail icons (destinations, soundscapes, settings) get long-press `PlainTooltip`s.
+- **Cinema mode (`YouTubeStudyScreen.kt`)**: Full-bleed, centred, letterboxed (`ContentScale.Fit`-equivalent 16:9 box) playback with overlay controls that auto-hide after 3 s and reappear on tap. Title and channel sit in a top gradient scrim; Back exits the player.
+- **Split Study mode (`StudySplitPane.kt`)**: A `[Cinema] [Split Study]` switcher in the player (haptic on switch, landscape-only — portrait always stays Cinema). The drawer takes 35% of the width (min 280 dp), slides in from the right with an 0.8-damping spring, and the video keeps playing pinned and uncropped beside it. Tabs crossfade in 120 ms.
+- **Timestamped notes**: Quick notes store the current video second per video ID (SharedPreferences, pipe-escaped codec). Tapping a note seeks the player to that second; saving plays the soft `NOTE_SAVED` tick.
+- **Scratchpad**: A small ink canvas reusing `WhiteboardModel` (`newStroke`, pixel eraser, `serializePersonalStrokes`), persisted per video ID with Undo / Eraser / Clear.
+- **Ask AI**: The drawer tab embeds the existing AI doubt client (`AiDoubtScreen` + `AiDoubtViewModel.prefillFromVideo`) prefilled with the video title, channel, and current timestamp — no new AI provider.
+- **Motion & tactile**: Player entrance scale/fade, drawer slide, and tab crossfade all route through `LockedInMotion` / `rememberMotionDurationScale`, so every animation respects `ANIMATOR_DURATION_SCALE`.
+- **Tests (`Release207TheaterTest.kt`)**: 11 unit tests covering rail widths and the 28 dp gain, collapse timing boundaries, drawer 35%/min-280 dp math, the landscape-only split gate, timestamp formatting, the notes codec (pipes, backslashes, newlines, unicode), and scratchpad stroke serde.
+- **Version alignment**: `2.0.7` / `versionCode 250`.
+
 ## v2.0.6 — Bento grid + Kinetic Focus Engine (2026-12-15)
 
 - **Three-column bento (`LandscapeDashboard.kt`)**: Replaced the 2-column split with a 32/38/30 bento grid (`FocusEngineTile` left; `TodaysPlanTile` + `ContinueLearningTile` middle; `StreakTile` + `UsageTile` + `RecoveryTile` right), filling column heights with tablet gutter (`Dimens.space5`) support.
