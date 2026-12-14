@@ -377,6 +377,13 @@
   <string name="focus_continue_start">शुरू करें</string>
   <string name="focus_start_learning">पढ़ाई शुरू करें</string>
   <string name="focus_start_learning_sub">लेक्चर, PYQ बैंक और AI ट्यूटर</string>
+  <string name="dashboard_todays_plan">आज की योजना</string>
+  <string name="dashboard_continue_learning">सीखना जारी रखें</string>
+  <string name="dashboard_usage">उपयोग</string>
+  <string name="dashboard_last_7_days">पिछले 7 दिन</string>
+  <string name="dashboard_no_lecture_yet">अभी कोई लेक्चर नहीं</string>
+  <string name="dashboard_streak_days">%1$d दिन</string>
+  <string name="dashboard_recovery_available">रिकवरी उपलब्ध</string>
   <string name="study_tab_ai_tutor">AI ट्यूटर</string>
   <string name="study_tab_youtube">YouTube</string>
   <string name="study_tab_pyq">PYQ</string>

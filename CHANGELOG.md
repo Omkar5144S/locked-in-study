@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.0.1 — Landscape OS mode (2026-12-14)
+
+- **In-app status line (`ui/shell/StatusLine.kt`)**: thin 28 dp row shown in landscape — time (HH:mm, tabular numerals), focus state + elapsed when a session is active, and battery percent + charging indicator (clock ticks once per minute, battery once per 5%); themed with `textSecondary`, hidden in portrait.
+- **Full-screen landscape (`NativeMainActivity.kt`)**: system bars hidden whenever landscape (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, edge swipe still reveals them); the status line shows in the top bar instead of the top app bar.
+- **Left rail (`LockedInNavBar.kt`)**: 72 dp icon-only rail in landscape, filled pill + `palette.primary` active icon, sits below the status line; bottom bar is unchanged in portrait.
+- **Bento dashboard (`ui/home/LandscapeDashboard.kt`)**: landscape home is a no-scroll grid of six raised tiles — focus timer (large), streak, PYQ, today's plan, continue learning, usage sparkline — every tile opens its screen or a real action; portrait layout is untouched.
+- **Tests (`Release201LandscapeTest.kt`)**: clock format, elapsed formatting, and battery 5% bucketing.
+- **Version alignment**: `2.0.1` / `versionCode 244`.
+
 ## v2.0.0 — Design language v2 (2026-12-14)
 
 - **Four Surface Levels (`Theme.kt`, `ScreenColors.kt`)**: added `surface0`, `surface1`, `surface2`, `surface3` to `LockedInPalette` with fixed `0.035` HSL lightness steps for dark themes (`surface0 < 0.20` lightness) and tonal steps for `E_INK_PAPER`; kept `bg`, `surface`, and `elevated` as one-release migration aliases.

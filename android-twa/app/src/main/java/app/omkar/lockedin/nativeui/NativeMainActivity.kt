@@ -107,6 +107,7 @@ import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
 import app.omkar.lockedin.nativeui.ui.navigation.PermissionRationaleDialog
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
+import app.omkar.lockedin.nativeui.ui.shell.StatusLine
 import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
 import app.omkar.lockedin.nativeui.ui.revision.RevisionScreen
@@ -271,9 +272,9 @@ class NativeMainActivity : ComponentActivity() {
                     }
                 }
 
-                LaunchedEffect(isNotesImmersive) {
+                LaunchedEffect(isLandscape, isNotesImmersive) {
                     val controller = WindowInsetsControllerCompat(window, window.decorView)
-                    if (isNotesImmersive) {
+                    if (isLandscape || isNotesImmersive) {
                         controller.systemBarsBehavior =
                             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                         controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -353,7 +354,12 @@ class NativeMainActivity : ComponentActivity() {
                     Scaffold(
                         containerColor = Color.Transparent,
                         topBar = {
-                            if (!isLandscape && !isNotesImmersive) {
+                            if (isLandscape) {
+                                StatusLine(
+                                    isFocusRunning = uiState.isRunning,
+                                    elapsedMs = uiState.elapsedMs
+                                )
+                            } else if (!isNotesImmersive) {
                                 LockedInTopBar(
                                     initials = uiState.studentInitials,
                                     streakDays = uiState.streakDays,
@@ -485,6 +491,9 @@ class NativeMainActivity : ComponentActivity() {
                                     },
                                     onOpenStudyTab = {
                                         currentDestination = LockedInDestination.Study
+                                    },
+                                    onOpenUsage = {
+                                        currentDestination = LockedInDestination.Usage
                                     },
                                     onAcceptStreakRecovery = focusViewModel::acceptStreakRecovery,
                                     onDismissStreakRecovery = focusViewModel::dismissStreakRecovery

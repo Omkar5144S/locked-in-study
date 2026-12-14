@@ -418,6 +418,13 @@
   <string name="focus_continue_start">Start</string>
   <string name="focus_start_learning">Start learning</string>
   <string name="focus_start_learning_sub">Lectures, PYQ bank &amp; AI tutor</string>
+  <string name="dashboard_todays_plan">Today\'s plan</string>
+  <string name="dashboard_continue_learning">Continue learning</string>
+  <string name="dashboard_usage">Usage</string>
+  <string name="dashboard_last_7_days">Last 7 days</string>
+  <string name="dashboard_no_lecture_yet">No lecture yet</string>
+  <string name="dashboard_streak_days">%1$d days</string>
+  <string name="dashboard_recovery_available">Recovery available</string>
   <string name="study_tab_ai_tutor">AI Tutor</string>
   <string name="study_tab_youtube">YouTube</string>
   <string name="study_tab_pyq">PYQ</string>

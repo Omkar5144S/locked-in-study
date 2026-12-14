@@ -319,7 +319,7 @@ fun LockedInLandscapeRail(
 
     Column(
         modifier = modifier
-            .width(60.dp)
+            .width(72.dp)
             .fillMaxHeight()
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -443,8 +443,8 @@ fun LockedInLandscapeRail(
                         .height(slotHeightDp)
                         .padding(vertical = 2.dp)
                         .clip(RoundedCornerShape(Dimens.radiusMd))
-                        .background(palette.primary.copy(alpha = 0.36f))
-                        .border(1.dp, palette.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
+                        .background(palette.primary.copy(alpha = 0.28f))
+                        .border(1.dp, palette.primary.copy(alpha = 0.60f), RoundedCornerShape(Dimens.radiusMd))
                 )
             }
 
@@ -463,7 +463,7 @@ fun LockedInLandscapeRail(
                         Icon(
                             imageVector = dest.icon,
                             contentDescription = stringResource(dest.labelRes),
-                            tint = if (selected) palette.primaryBright else TextMuted,
+                            tint = if (selected) palette.primary else TextMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }
