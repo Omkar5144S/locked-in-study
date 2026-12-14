@@ -119,6 +119,7 @@ import app.omkar.lockedin.nativeui.ui.notebook.NotebookUiState
 import app.omkar.lockedin.nativeui.ui.notebook.NotebookViewModel
 import app.omkar.lockedin.nativeui.ui.rooms.RoomsViewModel
 import app.omkar.lockedin.nativeui.ui.store.StudyStoreSheet
+import app.omkar.lockedin.nativeui.ui.settings.AppearanceScreen
 import app.omkar.lockedin.nativeui.ui.theme.AmbientBackground
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
@@ -239,6 +240,7 @@ class NativeMainActivity : ComponentActivity() {
 
                 var showSettings by remember { mutableStateOf(false) }
                 var showSettingsHub by remember { mutableStateOf(false) }
+                var showAppearanceSheet by remember { mutableStateOf(false) }
                 var showAccessibilityRationale by remember { mutableStateOf(false) }
                 var showProfileSheet by remember { mutableStateOf(false) }
                 var showSoundscapesSheet by remember { mutableStateOf(false) }
@@ -499,7 +501,8 @@ class NativeMainActivity : ComponentActivity() {
                                         currentDestination = LockedInDestination.Usage
                                     },
                                     onAcceptStreakRecovery = focusViewModel::acceptStreakRecovery,
-                                    onDismissStreakRecovery = focusViewModel::dismissStreakRecovery
+                                    onDismissStreakRecovery = focusViewModel::dismissStreakRecovery,
+                                    onDismissReplay = focusViewModel::dismissFocusReplay
                                 )
                                 }
                                 LockedInDestination.Usage -> {
@@ -1035,12 +1038,22 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
+                    if (showAppearanceSheet) {
+                        AppearanceScreen(
+                            onOpenThemeStore = { showStoreSheet = true },
+                            onDismiss = { showAppearanceSheet = false }
+                        )
+                    }
+
                     if (showSettingsHub) {
                         SettingsHub(
                             onOpenAccount = { showAccountSheet = true },
                             onOpenStudy = {},
                             onOpenFocus = {},
-                            onOpenAppearance = {},
+                            onOpenAppearance = {
+                                showSettingsHub = false
+                                showAppearanceSheet = true
+                            },
                             onOpenNotifications = {},
                             onOpenData = {},
                             onOpenAbout = {},

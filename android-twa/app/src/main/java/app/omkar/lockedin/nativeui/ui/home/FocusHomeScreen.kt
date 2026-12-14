@@ -136,6 +136,7 @@ import app.omkar.lockedin.nativeui.data.WeeklyReportCardRenderer
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
+import app.omkar.lockedin.nativeui.ui.focus.FocusReplayDialog
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
@@ -192,6 +193,7 @@ fun FocusHomeScreen(
     onOpenUsage: () -> Unit = {},
     onAcceptStreakRecovery: () -> Unit = {},
     onDismissStreakRecovery: () -> Unit = {},
+    onDismissReplay: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -222,6 +224,14 @@ fun FocusHomeScreen(
 
     LaunchedEffect(uiState.sessionJustCompleted) {
         if (uiState.sessionJustCompleted) haptics.timerComplete()
+    }
+
+    val replaySummary = uiState.lastSessionReplay
+    if (replaySummary != null) {
+        FocusReplayDialog(
+            summary = replaySummary,
+            onDismiss = onDismissReplay
+        )
     }
 
     LaunchedEffect(uiState.questionLapCueToken) {

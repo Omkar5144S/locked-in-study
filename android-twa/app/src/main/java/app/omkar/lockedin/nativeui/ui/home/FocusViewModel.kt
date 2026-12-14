@@ -28,6 +28,8 @@ import app.omkar.lockedin.nativeui.data.ReferralRepository
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.WeeklyReport
+import app.omkar.lockedin.nativeui.ui.focus.FocusReplayRepository
+import app.omkar.lockedin.nativeui.ui.focus.FocusReplaySummary
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,7 +131,8 @@ data class FocusUiState(
     val lastCompletedSubjectTag: String = "",
     val weeklyReport: WeeklyReport? = null,
     val showStreakRecoveryPrompt: Boolean = false,
-    val remainingMonthlyRecoveries: Int = 1
+    val remainingMonthlyRecoveries: Int = 1,
+    val lastSessionReplay: FocusReplaySummary? = null
 ) {
     val formattedPowerBreakTime: String
         get() {
@@ -196,6 +199,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private var powerBreakJob: Job? = null
     private var powerBreakAnchorElapsedMs: Long = 0L
     private var powerBreakAnchorRemainingMs: Long = 10 * 60 * 1000L
+    private var sessionStartWallMs: Long = 0L
 
     init {
         viewModelScope.launch {
@@ -825,6 +829,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         if (!state.isPaused) {
             sessionAccumulatedMs = 0L
             phoneDownAccumulatedMs = 0L
+            sessionStartWallMs = System.currentTimeMillis()
+        } else if (sessionStartWallMs <= 0L) {
+            sessionStartWallMs = System.currentTimeMillis() - sessionAccumulatedMs
         }
 
         val ctx = getApplication<Application>()
@@ -919,11 +926,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         phoneDownMonitor.stopMonitoring()
         val completedMins = (sessionAccumulatedMs / 60_000L).toInt()
         val phoneDownMins = (phoneDownAccumulatedMs / 60_000L).toInt().coerceIn(0, completedMins.coerceAtLeast(0))
-        if (EconomyLogic.isPartialSessionEligible(completedMins)) {
+        val replaySummary = if (EconomyLogic.isPartialSessionEligible(completedMins)) {
             recordCompletedFocusMinutes(completedMins, phoneDownMins)
-        }
+            val endWall = System.currentTimeMillis()
+            val startWall = if (sessionStartWallMs > 0L) sessionStartWallMs else endWall - (completedMins * 60_000L)
+            FocusReplayRepository.loadSessionReplay(getApplication(), startWall, endWall, state.subjectTag)
+        } else null
         sessionAccumulatedMs = 0L
         phoneDownAccumulatedMs = 0L
+        sessionStartWallMs = 0L
         questionLapAccumulatedMs = 0L
         questionLapCuedForCurrentLap = false
 
@@ -955,7 +966,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 questionLapOverTwoMinutes = false,
                 sessionMistakeNotes = emptyList(),
                 strictLockActive = false,
-                strictDeadlineElapsedMs = 0L
+                strictDeadlineElapsedMs = 0L,
+                lastSessionReplay = replaySummary
             )
         }
         // R4: session ended by the user — drop the saved anchor.
@@ -1044,8 +1056,17 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             ReferralRepository.onFocusSessionCompleted(getApplication())
         }
         ExamCountdownWidgetProvider.updateAll(getApplication())
+        val endWall = System.currentTimeMillis()
+        val startWall = if (sessionStartWallMs > 0L) sessionStartWallMs else endWall - (completedMinutes * 60_000L)
+        val replaySummary = FocusReplayRepository.loadSessionReplay(
+            getApplication(),
+            startWall,
+            endWall,
+            state.subjectTag
+        )
         sessionAccumulatedMs = 0L
         phoneDownAccumulatedMs = 0L
+        sessionStartWallMs = 0L
         questionLapAccumulatedMs = 0L
         questionLapCuedForCurrentLap = false
 
@@ -1064,6 +1085,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 isPhoneDownActive = false,
                 phoneDownMinutesSession = 0,
                 sessionJustCompleted = true,
+                lastSessionReplay = replaySummary,
                 lastCompletedSubjectTag = state.subjectTag.ifBlank { it.lastCompletedSubjectTag },
                 strictLockActive = false,
                 strictDeadlineElapsedMs = 0L,
@@ -1132,6 +1154,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun todayString(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    fun dismissFocusReplay() {
+        _uiState.update { it.copy(lastSessionReplay = null) }
+    }
 
     override fun onCleared() {
         tickerJob?.cancel()

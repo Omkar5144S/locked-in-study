@@ -230,6 +230,9 @@ class FocusTimerService : Service() {
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setShowWhen(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_PROGRESS)
             .setProgress(progressMax, if (snap.isPowerBreak) 0 else progressCurrent, indeterminate && !snap.isPowerBreak)
         if (!snap.isPowerBreak) {
             builder

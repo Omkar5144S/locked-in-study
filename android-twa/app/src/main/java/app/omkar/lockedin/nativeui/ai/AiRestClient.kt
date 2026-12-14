@@ -145,6 +145,25 @@ object AiRestClient {
             }
         }
 
+    suspend fun generateWeeklyPlan(config: ByokConfig, aggregateSummary: String): AiRestResponse =
+        withContext(Dispatchers.IO) {
+            if (!config.isConfigured) {
+                return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
+            }
+            val system = """
+                You are an exam study coach. Given ONLY aggregate study numbers (14-day minutes, subject split, days since last studied, PYQ accuracy %, streak), output a 7-day study plan for Mon through Sun.
+                Format exactly 7 lines, one per day:
+                Mon | Subject | Topic or Focus (reason) | XX min
+                Tue | ...
+                Keep each line concise, actionable, and grounded in the numbers provided. Prioritize weak accuracy (<60%) and neglected subjects.
+            """.trimIndent()
+            when (config.provider) {
+                AiProvider.GEMINI -> callGemini(config.apiKey.trim(), config.model.trim().ifBlank { config.provider.defaultModel }, system, aggregateSummary)
+                AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
+                    callOpenAiCompatible(config.provider, config.apiKey.trim(), config.model.trim().ifBlank { config.provider.defaultModel }, config.baseUrl, system, aggregateSummary)
+            }
+        }
+
     private fun buildSystemPrompt(
         streamName: String,
         subject: String,

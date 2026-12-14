@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.theme
 
+import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -7,18 +8,60 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.Calendar
 
 enum class AmbientFocusState {
     IDLE,
     FOCUSING,
     BREAK,
     STREAK_MILESTONE
+}
+
+enum class TimeOfDayTone {
+    WARM_AMBER,
+    NEUTRAL_COOL,
+    VIOLET,
+    DEEP_BLUE
+}
+
+object AdaptiveThemePrefs {
+    private const val PREFS_NAME = "lockedin_native_prefs"
+    private const val KEY_ADAPTIVE_AMBIENT = "adaptive_ambient_enabled"
+    private val _enabledFlow = MutableStateFlow<Boolean?>(null)
+    val enabledFlow: StateFlow<Boolean?> = _enabledFlow.asStateFlow()
+
+    fun isEnabled(context: Context): Boolean {
+        val cached = _enabledFlow.value
+        if (cached != null) return cached
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val value = prefs.getBoolean(KEY_ADAPTIVE_AMBIENT, true)
+        _enabledFlow.value = value
+        return value
+    }
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ADAPTIVE_AMBIENT, enabled)
+            .apply()
+        _enabledFlow.value = enabled
+    }
 }
 
 internal const val AMBIENT_TRANSITION_MS = 2500
@@ -31,6 +74,26 @@ private val AmbientAmberPrimary = Color(0xFFF59E0B)
 private val AmbientAmberSecondary = Color(0xFFFB923C)
 private val AmbientVioletPrimary = Color(0xFFA855F7)
 private val AmbientVioletSecondary = Color(0xFF818CF8)
+
+private val AmbientDeepBluePrimary = Color(0xFF1D4ED8)
+private val AmbientDeepBlueSecondary = Color(0xFF312E81)
+
+/**
+ * Maps local hour (0..23) to subtle time-of-day ambient tone:
+ * - 05:00–09:00: warm amber
+ * - 09:00–17:00: neutral cool
+ * - 17:00–21:00: violet
+ * - 21:00–05:00: deep blue
+ */
+internal fun resolveTimeOfDayTone(hourOfDay: Int): TimeOfDayTone {
+    val h = ((hourOfDay % 24) + 24) % 24
+    return when (h) {
+        in 5..8 -> TimeOfDayTone.WARM_AMBER
+        in 9..16 -> TimeOfDayTone.NEUTRAL_COOL
+        in 17..20 -> TimeOfDayTone.VIOLET
+        else -> TimeOfDayTone.DEEP_BLUE
+    }
+}
 
 internal fun resolveAmbientFocusState(
     isRunning: Boolean,
@@ -47,14 +110,29 @@ internal fun resolveAmbientFocusState(
 
 internal fun ambientGradientColors(
     state: AmbientFocusState,
-    isLight: Boolean
+    isLight: Boolean,
+    timeOfDayTone: TimeOfDayTone? = null
 ): Pair<Color, Color> {
-    val alphaPrimary = if (isLight) 0.06f else 0.08f
-    val alphaSecondary = if (isLight) 0.06f else 0.06f
+    val alphaPrimary = if (isLight) 0.065f else 0.08f
+    val alphaSecondary = if (isLight) 0.065f else 0.065f
     return when (state) {
-        AmbientFocusState.IDLE ->
-            AmbientNeutralPrimary.copy(alpha = alphaPrimary * 0.75f) to
-                AmbientNeutralSecondary.copy(alpha = alphaSecondary * 0.75f)
+        AmbientFocusState.IDLE -> when (timeOfDayTone) {
+            TimeOfDayTone.WARM_AMBER ->
+                AmbientAmberPrimary.copy(alpha = alphaPrimary) to
+                    AmbientAmberSecondary.copy(alpha = alphaSecondary)
+            TimeOfDayTone.NEUTRAL_COOL ->
+                AmbientNeutralPrimary.copy(alpha = alphaPrimary) to
+                    AmbientNeutralSecondary.copy(alpha = alphaSecondary)
+            TimeOfDayTone.VIOLET ->
+                AmbientVioletPrimary.copy(alpha = alphaPrimary) to
+                    AmbientVioletSecondary.copy(alpha = alphaSecondary)
+            TimeOfDayTone.DEEP_BLUE ->
+                AmbientDeepBluePrimary.copy(alpha = 0.09f) to
+                    AmbientDeepBlueSecondary.copy(alpha = 0.07f)
+            null ->
+                AmbientNeutralPrimary.copy(alpha = alphaPrimary * 0.75f) to
+                    AmbientNeutralSecondary.copy(alpha = alphaSecondary * 0.75f)
+        }
         AmbientFocusState.FOCUSING ->
             AmbientBluePrimary.copy(alpha = alphaPrimary) to
                 AmbientBlueSecondary.copy(alpha = alphaSecondary)
@@ -78,10 +156,24 @@ fun AmbientBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val context = LocalContext.current
+    val adaptiveFlowValue by AdaptiveThemePrefs.enabledFlow.collectAsState()
+    val adaptiveEnabled = adaptiveFlowValue ?: remember(context) { AdaptiveThemePrefs.isEnabled(context) }
+    var currentHour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+
+    LaunchedEffect(adaptiveEnabled) {
+        if (!adaptiveEnabled) return@LaunchedEffect
+        while (true) {
+            currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            delay(5 * 60_000L)
+        }
+    }
+
     val palette = LocalLockedInPalette.current
     val motionScale = rememberMotionDurationScale()
     val durationMs = if (motionScale <= 0f) 0 else AMBIENT_TRANSITION_MS
-    val (targetTop, targetBottom) = ambientGradientColors(focusState, palette.isLight)
+    val tone = if (adaptiveEnabled) resolveTimeOfDayTone(currentHour) else null
+    val (targetTop, targetBottom) = ambientGradientColors(focusState, palette.isLight, tone)
 
     val topOrbColor by animateColorAsState(
         targetValue = targetTop,

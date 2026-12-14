@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.0.4 — Innovations (2026-12-15)
+
+- **Focus Replay (`ui/focus/FocusReplay.kt`)**: Post-session timeline showing actual focus windows, phone unlocks, and granted-access app distractions (app names + durations only, never content) on a single non-scrolling screen, with PNG image sharing via `FileProvider`.
+- **AI Study Coach (`ui/ai/StudyCoach.kt`)**: `"Plan my week"` generator in AI Doubt Solver using last 14 days of study minutes, subject split, PYQ chapter accuracy, and streak (aggregate stats only, never notes or personal content), with BYOK AI support and deterministic rule-based fallback when no API key is configured.
+- **Adaptive Theme (`ui/theme/AmbientBackground.kt`, `ui/settings/AppearanceScreen.kt`)**: Subtle time-of-day ambient gradient shift (05:00–09:00 warm amber, 09:00–17:00 neutral cool, 17:00–21:00 violet, 21:00–05:00 deep blue; alpha `0.065–0.09`), respecting reduce-motion and toggleable in Appearance.
+- **Quick Settings Tile & Lock Screen Timer (`focus/FocusTileService.kt`, `focus/FocusTimerService.kt`)**: Quick Settings tile to start a 25-minute focus session with one tap, long-press to open the app, live remaining-time subtitle (API 29+), and `setShowWhen(true)` + `VISIBILITY_PUBLIC` chronometer on the lock screen.
+- **Tests (`Release204InnovationsTest.kt`)**: Unit tests for Focus Replay timeline mapping, Study Coach rule-based fallback and AI parsing, Adaptive Theme schedule + alpha bounds, and Quick Settings tile subtitle formatting.
+- **Version alignment**: `2.0.4` / `versionCode 247`.
+
 ## v2.0.3 — Usage insights (2026-12-15)
 
 - **Study Consistency Heatmap (`ui/usage/StudyHeatmap.kt`)**: 53×7 GitHub-style contribution grid covering 365 days with 5 intensity levels (`0`, `1–30`, `31–60`, `61–120`, `120+` min), horizontal scroll for older months, current-streak border highlight, and tap-to-inspect date + minutes + subject breakdown.

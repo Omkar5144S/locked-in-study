@@ -229,6 +229,10 @@ fun AiDoubtScreen(
         }
     }
 
+    item {
+        StudyCoachCard()
+    }
+
     if (!uiState.byokConfig.isConfigured) {
         item {
             Column(
