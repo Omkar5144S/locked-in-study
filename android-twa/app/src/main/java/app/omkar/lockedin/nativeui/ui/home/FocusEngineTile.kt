@@ -1,0 +1,508 @@
+package app.omkar.lockedin.nativeui.ui.home
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.audio.UiSoundPlayer
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+private val MomentumAmber = Color(0xFFF59E0B)
+private val MomentumCyan = Color(0xFF22D3EE)
+private val MomentumViolet = Color(0xFFA855F7)
+private val MomentumMagenta = Color(0xFFEC4899)
+
+fun momentumColorFor(state: MomentumState): Color = when (state) {
+    MomentumState.WARMING_UP -> MomentumAmber
+    MomentumState.LOCKED_IN -> MomentumCyan
+    MomentumState.IN_FLOW -> MomentumViolet
+    MomentumState.OVERDRIVE -> MomentumMagenta
+}
+
+data class AnimatedMomentumState(
+    val momentum: MomentumState,
+    val color: State<Color>,
+    val glowAlpha: State<Float>
+)
+
+@Composable
+fun rememberAnimatedMomentum(
+    uiState: FocusUiState,
+    reducedMotion: Boolean
+): AnimatedMomentumState {
+    val elapsedMinutes = FocusEngineLogic.elapsedFocusMinutes(
+        mode = uiState.mode,
+        totalDurationMs = uiState.totalDurationMs,
+        remainingMs = uiState.remainingMs,
+        elapsedMs = uiState.elapsedMs
+    )
+    val momentum = FocusEngineLogic.momentumForElapsedMinutes(elapsedMinutes)
+    val targetColor = momentumColorFor(momentum)
+    val targetGlow = if (uiState.isRunning) momentum.glowAlpha else 0.08f
+    val animColor = animateColorAsState(
+        targetValue = targetColor,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = FocusEngineLogic.MOMENTUM_TRANSITION_MS),
+        label = "momentum_color"
+    )
+    val animGlow = animateFloatAsState(
+        targetValue = targetGlow,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = FocusEngineLogic.MOMENTUM_TRANSITION_MS),
+        label = "momentum_glow"
+    )
+    return remember(momentum) {
+        AnimatedMomentumState(momentum = momentum, color = animColor, glowAlpha = animGlow)
+    }.copy(momentum = momentum)
+}
+
+@Composable
+fun FocusSubjectPill(
+    subjectTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val label = subjectTag.trim().ifBlank { "Tap to set subject" }
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(palette.surface2)
+            .border(1.dp, palette.border, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (subjectTag.isBlank()) palette.textSecondary else palette.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Icon(
+            imageVector = Icons.Rounded.Edit,
+            contentDescription = null,
+            tint = palette.textSecondary,
+            modifier = Modifier.size(12.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FocusSubjectPickerDialog(
+    currentTag: String,
+    streamSubjects: List<String>,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    var draft by remember(currentTag) { mutableStateOf(currentTag) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surface1,
+        title = {
+            Text(
+                text = "Study Subject & Chapter",
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    streamSubjects.forEach { subject ->
+                        val selected = draft.equals(subject, ignoreCase = true)
+                        FilterChip(
+                            selected = selected,
+                            onClick = { draft = subject },
+                            label = { Text(subject, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = palette.primary,
+                                selectedLabelColor = TextPrimary
+                            )
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(48) },
+                    label = { Text("Subject / Chapter (e.g. Organic Chem · Ch 7)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSelect(draft.trim())
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+            ) {
+                Text("Save", color = TextPrimary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = palette.textSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+fun FocusPresetRow(
+    uiState: FocusUiState,
+    onSelectPreset: (FocusPreset) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val context = LocalContext.current
+    val haptics = rememberLockedInHaptics()
+    val active = FocusEngineLogic.activePreset(uiState.mode, uiState.totalDurationMs)
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FocusPreset.entries.forEach { preset ->
+            val selected = active == preset
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (selected) palette.primary else palette.surface2)
+                    .border(
+                        width = 1.dp,
+                        color = if (selected) palette.primaryBright else palette.border,
+                        shape = RoundedCornerShape(50)
+                    )
+                    .clickable(enabled = !uiState.isRunning) {
+                        haptics.textureTick()
+                        UiSoundPlayer.playPresetChange(context)
+                        onSelectPreset(preset)
+                    }
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = preset.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (selected) TextPrimary else TextSecondary,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun FocusPrimaryActionButton(
+    uiState: FocusUiState,
+    onStartOrResume: () -> Unit,
+    onPause: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val haptics = rememberLockedInHaptics()
+    val label = when {
+        uiState.isRunning -> stringResource(R.string.focus_pause)
+        uiState.isPaused -> "RESUME"
+        else -> "START FOCUS"
+    }
+    Button(
+        onClick = {
+            if (uiState.isRunning) {
+                haptics.toggleOff()
+                onPause()
+            } else {
+                haptics.confirm()
+                onStartOrResume()
+            }
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        shape = RoundedCornerShape(Dimens.radiusMd),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (uiState.isRunning) palette.surface2 else palette.primary,
+            contentColor = TextPrimary
+        )
+    ) {
+        Icon(
+            imageVector = if (uiState.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * Kinetic Focus Engine tile for the 32% left bento column in landscape.
+ * 240° orbital arc gauge with per-second ticks, momentum glow, preset dial, and subject pill.
+ */
+@Composable
+fun FocusEngineTile(
+    uiState: FocusUiState,
+    reducedMotion: Boolean,
+    onSelectPreset: (FocusPreset) -> Unit,
+    onUpdateSubjectTag: (String) -> Unit,
+    onStartOrResume: () -> Unit,
+    onPause: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    var showSubjectPicker by remember { mutableStateOf(false) }
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = uiState.progress,
+        animationSpec = if (reducedMotion) snap() else tween(
+            durationMillis = if (uiState.isRunning) 900 else 300,
+            easing = LinearEasing
+        ),
+        label = "kinetic_orbital_progress"
+    )
+    val momentumState = rememberAnimatedMomentum(uiState = uiState, reducedMotion = reducedMotion)
+    val momentumColor = momentumState.color.value
+    val glowAlpha = momentumState.glowAlpha.value
+
+    LockedInRaised(
+        modifier = modifier,
+        active = uiState.isRunning
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            FocusSubjectPill(
+                subjectTag = uiState.subjectTag,
+                onClick = { showSubjectPicker = true }
+            )
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                val diameter = min(maxWidth.value, maxHeight.value).coerceAtLeast(110f).dp
+                val digitSp = FocusTimerLogic.landscapeTimerFontSizeSp(uiState.formattedTime)
+                    .coerceAtMost((diameter.value * 0.22f).coerceAtLeast(24f))
+
+                Box(
+                    modifier = Modifier.size(diameter),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeWidth = 10.dp.toPx()
+                        val tickOuterOffset = 4.dp.toPx()
+                        val inset = strokeWidth / 2f + tickOuterOffset + 4.dp.toPx()
+                        val arcSize = Size(
+                            (size.width - inset * 2f).coerceAtLeast(10f),
+                            (size.height - inset * 2f).coerceAtLeast(10f)
+                        )
+                        val topLeft = Offset(inset, inset)
+                        val radius = arcSize.width / 2f
+
+                        // Momentum glow behind arc
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(momentumColor.copy(alpha = glowAlpha), Color.Transparent),
+                                center = center,
+                                radius = size.minDimension * 0.54f
+                            ),
+                            radius = size.minDimension * 0.54f,
+                            center = center
+                        )
+
+                        // 240° track
+                        drawArc(
+                            color = palette.surface2,
+                            startAngle = FocusEngineLogic.ORBITAL_START_ANGLE,
+                            sweepAngle = FocusEngineLogic.ORBITAL_SWEEP_ANGLE,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                        )
+
+                        // 240° progress arc: primary -> accent (with momentum tint)
+                        val sweep = (animatedProgress * FocusEngineLogic.ORBITAL_SWEEP_ANGLE)
+                            .coerceIn(0f, FocusEngineLogic.ORBITAL_SWEEP_ANGLE)
+                        if (sweep > 0f) {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    colors = listOf(palette.primary, momentumColor, palette.accent)
+                                ),
+                                startAngle = FocusEngineLogic.ORBITAL_START_ANGLE,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                        }
+
+                        // 1 px tick per second, 1 dp tick per minute (every 5th tick)
+                        val tickCount = 60
+                        val outerR = radius + strokeWidth / 2f + tickOuterOffset
+                        val minuteTickStroke = 1.dp.toPx()
+                        for (i in 0..tickCount) {
+                            val angleDeg = FocusEngineLogic.ORBITAL_START_ANGLE +
+                                (FocusEngineLogic.ORBITAL_SWEEP_ANGLE * i / tickCount.toFloat())
+                            val angleRad = angleDeg * (PI / 180.0)
+                            val isMinuteTick = i % 5 == 0
+                            val tickLen = if (isMinuteTick) 5.dp.toPx() else 2.5.dp.toPx()
+                            val innerR = outerR - tickLen
+                            val cosA = cos(angleRad).toFloat()
+                            val sinA = sin(angleRad).toFloat()
+                            drawLine(
+                                color = if (isMinuteTick) {
+                                    palette.textSecondary.copy(alpha = 0.65f)
+                                } else {
+                                    palette.textSecondary.copy(alpha = 0.28f)
+                                },
+                                start = Offset(center.x + innerR * cosA, center.y + innerR * sinA),
+                                end = Offset(center.x + outerR * cosA, center.y + outerR * sinA),
+                                strokeWidth = if (isMinuteTick) minuteTickStroke else 1f,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = uiState.formattedTime,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = digitSp.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = when {
+                                uiState.isRunning -> momentumState.momentum.label
+                                uiState.isPaused -> "PAUSED"
+                                else -> momentumState.momentum.label
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = momentumColor,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FocusPresetRow(
+                    uiState = uiState,
+                    onSelectPreset = onSelectPreset
+                )
+                FocusPrimaryActionButton(
+                    uiState = uiState,
+                    onStartOrResume = onStartOrResume,
+                    onPause = onPause
+                )
+            }
+        }
+    }
+
+    if (showSubjectPicker) {
+        FocusSubjectPickerDialog(
+            currentTag = uiState.subjectTag,
+            streamSubjects = uiState.streamSubjects,
+            onSelect = onUpdateSubjectTag,
+            onDismiss = { showSubjectPicker = false }
+        )
+    }
+}

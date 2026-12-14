@@ -1,55 +1,61 @@
 package app.omkar.lockedin.nativeui.ui.home
 
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
-import app.omkar.lockedin.nativeui.ui.theme.Dimens
-import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
-import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
-import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
-import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Canvas
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.ui.theme.AmberDim
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 
-/** Landscape home: a bento grid of six raised tiles, no scrolling, one viewport. */
+/** Landscape home: 32/38/30 three-column bento grid, no scrolling, one viewport. */
 @Composable
 fun LandscapeDashboard(
     uiState: FocusUiState,
+    reducedMotion: Boolean = false,
     lastVideoId: String?,
     lastVideoTitle: String?,
+    onSelectPreset: (FocusPreset) -> Unit = {},
+    onUpdateSubjectTag: (String) -> Unit = {},
     onStartOrResume: () -> Unit,
     onPause: () -> Unit,
     onAcceptStreakRecovery: () -> Unit,
@@ -59,63 +65,95 @@ fun LandscapeDashboard(
     onOpenUsage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalLockedInPalette.current
     val haptics = rememberLockedInHaptics()
     val hasLecture = !lastVideoId.isNullOrBlank() && !lastVideoTitle.isNullOrBlank()
     val recoveryAvailable = uiState.remainingMonthlyRecoveries > 0
+    val isTablet = LocalConfiguration.current.screenWidthDp >= 900
+    val gutter = if (isTablet) Dimens.space5 else Dimens.space3
 
     Row(
         modifier = modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
+        horizontalArrangement = Arrangement.spacedBy(gutter)
     ) {
-        // Left column: focus timer tile spans the full height.
-        FocusTimerTile(
-            uiState = uiState,
-            onStartOrResume = { haptics.confirm(); onStartOrResume() },
-            onPause = { haptics.confirm(); onPause() },
-            modifier = Modifier.weight(1f).fillMaxHeight()
-        )
-
-        // Right column: five smaller tiles stacked in three rows.
+        // Column 1 (32%): Kinetic Focus Engine
         Column(
-            modifier = Modifier.weight(1f).fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+            modifier = Modifier
+                .weight(FocusEngineLogic.COLUMN_WEIGHT_FOCUS)
+                .fillMaxHeight()
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
-            ) {
-                StreakTile(
-                    days = uiState.streakDays,
-                    recoveryAvailable = recoveryAvailable,
-                    onClick = {
-                        haptics.confirm()
-                        if (recoveryAvailable) onAcceptStreakRecovery() else onStartOrResume()
-                    },
-                    modifier = Modifier.weight(0.5f).fillMaxHeight()
-                )
-                PyqTile(onClick = { haptics.confirm(); onOpenDailyPyq() }, modifier = Modifier.weight(0.5f).fillMaxHeight())
-            }
+            FocusEngineTile(
+                uiState = uiState,
+                reducedMotion = reducedMotion,
+                onSelectPreset = onSelectPreset,
+                onUpdateSubjectTag = onUpdateSubjectTag,
+                onStartOrResume = onStartOrResume,
+                onPause = onPause,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // Column 2 (38%): Today's Plan + Continue Learning
+        Column(
+            modifier = Modifier
+                .weight(FocusEngineLogic.COLUMN_WEIGHT_PLAN)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(gutter)
+        ) {
             TodaysPlanTile(
                 minutes = uiState.todayFocusMinutes,
-                onClick = { haptics.confirm(); onOpenStudyTab() },
-                modifier = Modifier.fillMaxWidth().weight(1f)
+                questionsSolved = uiState.sessionQuestionsSolved,
+                subjectTag = uiState.subjectTag,
+                onOpenStudyTab = { haptics.confirm(); onOpenStudyTab() },
+                onOpenDailyPyq = { haptics.confirm(); onOpenDailyPyq() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
-            ) {
-                ContinueLearningTile(
-                    hasLecture = hasLecture,
-                    title = lastVideoTitle ?: "",
-                    onClick = {
-                        haptics.confirm()
-                        if (hasLecture) onContinueLecture(lastVideoId ?: "") else onOpenStudyTab()
-                    },
-                    modifier = Modifier.weight(0.5f).fillMaxHeight()
-                )
-                UsageTile(onClick = { haptics.confirm(); onOpenUsage() }, modifier = Modifier.weight(0.5f).fillMaxHeight())
-            }
+            ContinueLearningTile(
+                hasLecture = hasLecture,
+                title = lastVideoTitle ?: "",
+                onClick = {
+                    haptics.confirm()
+                    if (hasLecture) onContinueLecture(lastVideoId ?: "") else onOpenStudyTab()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.7f)
+            )
+        }
+
+        // Column 3 (30%): Streak + Usage + Recovery
+        Column(
+            modifier = Modifier
+                .weight(FocusEngineLogic.COLUMN_WEIGHT_METRICS)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(gutter)
+        ) {
+            StreakTile(
+                days = uiState.streakDays,
+                onClick = { haptics.confirm(); onStartOrResume() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.8f)
+            )
+            UsageTile(
+                todayMinutes = uiState.todayFocusMinutes,
+                onClick = { haptics.confirm(); onOpenUsage() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
+            RecoveryTile(
+                remainingRecoveries = uiState.remainingMonthlyRecoveries,
+                recoveryAvailable = recoveryAvailable,
+                onClick = {
+                    haptics.confirm()
+                    if (recoveryAvailable) onAcceptStreakRecovery() else onOpenDailyPyq()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.6f)
+            )
         }
     }
 }
@@ -130,14 +168,14 @@ private fun DashboardTile(
     onClick: () -> Unit = {},
     content: @Composable () -> Unit
 ) {
-    val palette = LocalLockedInPalette.current
     LockedInRaised(
         modifier = modifier.clickable(onClick = onClick),
         active = active,
         content = {
             Column(
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = title,
@@ -157,6 +195,7 @@ private fun DashboardTile(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(modifier = Modifier.height(6.dp))
                 content()
             }
         }
@@ -164,124 +203,69 @@ private fun DashboardTile(
 }
 
 @Composable
-private fun FocusTimerTile(
-    uiState: FocusUiState,
-    onStartOrResume: () -> Unit,
-    onPause: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalLockedInPalette.current
-    DashboardTile(
-        title = stringResource(R.string.nav_focus),
-        subtitle = when {
-            uiState.isRunning -> stringResource(R.string.focus_state_active)
-            uiState.isPaused -> stringResource(R.string.focus_pause)
-            else -> stringResource(R.string.focus_state_off)
-        },
-        active = uiState.isRunning,
-        modifier = modifier,
-        onClick = { if (uiState.isRunning) onPause() else onStartOrResume() }
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = uiState.formattedTime,
-                style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
-                color = if (uiState.isRunning) app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus else TextPrimary,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.focus_today_mins, uiState.todayFocusMinutes),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Button(
-                onClick = { if (uiState.isRunning) onPause() else onStartOrResume() },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (uiState.isRunning) palette.surface2 else palette.primary,
-                    contentColor = TextPrimary
-                )
-            ) {
-                Text(if (uiState.isRunning) stringResource(R.string.focus_pause) else stringResource(R.string.focus_start))
-            }
-        }
-    }
-}
-
-@Composable
-private fun StreakTile(
-    days: Int,
-    recoveryAvailable: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalLockedInPalette.current
-    DashboardTile(
-        title = stringResource(R.string.cd_streak),
-        subtitle = "$days ${stringResource(R.string.dashboard_streak_days, days)}" + (if (recoveryAvailable) "  •  ${stringResource(R.string.dashboard_recovery_available)}" else ""),
-        modifier = modifier,
-        onClick = onClick
-    ) {
-        if (recoveryAvailable) {
-            Box(
-                modifier = Modifier
-                    .background(app.omkar.lockedin.nativeui.ui.theme.AmberDim.copy(alpha = 0.35f))
-                    .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.AmberStreak.copy(alpha = 0.5f), RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.dashboard_recovery_available),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = app.omkar.lockedin.nativeui.ui.theme.AmberStreak,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PyqTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    DashboardTile(
-        title = stringResource(R.string.study_tab_pyq),
-        subtitle = stringResource(R.string.focus_todays_question),
-        modifier = modifier,
-        onClick = onClick
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.List,
-            contentDescription = null,
-            tint = TextSecondary,
-            modifier = Modifier.size(24.dp)
-        )
-    }
-}
-
-@Composable
 private fun TodaysPlanTile(
     minutes: Int,
-    onClick: () -> Unit,
+    questionsSolved: Int,
+    subjectTag: String,
+    onOpenStudyTab: () -> Unit,
+    onOpenDailyPyq: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
     DashboardTile(
         title = stringResource(R.string.dashboard_todays_plan),
-        subtitle = stringResource(R.string.focus_today_mins, minutes),
+        subtitle = buildString {
+            append(stringResource(R.string.focus_today_mins, minutes))
+            if (subjectTag.isNotBlank()) append(" • $subjectTag")
+        },
         modifier = modifier,
-        onClick = onClick
+        onClick = onOpenStudyTab
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.primaryBright, modifier = Modifier.size(18.dp))
-            Text(
-                text = stringResource(R.string.focus_start_learning),
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.primaryBright,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = palette.primaryBright,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(R.string.focus_start_learning),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.primaryBright,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.surface2)
+                    .clickable(onClick = onOpenDailyPyq)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.List,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = "${stringResource(R.string.study_tab_pyq)} • $questionsSolved",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -303,30 +287,108 @@ private fun ContinueLearningTile(
             imageVector = if (hasLecture) Icons.Rounded.PlayArrow else Icons.Rounded.Place,
             contentDescription = null,
             tint = TextSecondary,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(22.dp)
         )
     }
 }
 
 @Composable
-private fun UsageTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun StreakTile(
+    days: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    DashboardTile(
+        title = stringResource(R.string.cd_streak),
+        subtitle = "$days ${stringResource(R.string.dashboard_streak_days, days)}",
+        modifier = modifier,
+        onClick = onClick
+    ) {
+        Text(
+            text = "${days}d",
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            color = AmberStreak,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun UsageTile(
+    todayMinutes: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val palette = LocalLockedInPalette.current
     DashboardTile(
         title = stringResource(R.string.dashboard_usage),
-        subtitle = stringResource(R.string.dashboard_last_7_days),
+        subtitle = "${stringResource(R.string.dashboard_last_7_days)} • ${todayMinutes}m",
         modifier = modifier,
         onClick = onClick
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Sparkline(modifier = Modifier.size(56.dp, 24.dp))
-            Spacer(modifier = Modifier.height(6.dp))
+            Sparkline(modifier = Modifier.size(64.dp, 24.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.focus_start_learning),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = palette.primaryBright,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
+        }
+    }
+}
+
+@Composable
+private fun RecoveryTile(
+    remainingRecoveries: Int,
+    recoveryAvailable: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    DashboardTile(
+        title = "RECOVERY",
+        subtitle = if (recoveryAvailable) {
+            stringResource(R.string.dashboard_recovery_available)
+        } else {
+            "0 shields left"
+        },
+        modifier = modifier,
+        onClick = onClick
+    ) {
+        Box(
+            modifier = Modifier
+                .background(
+                    if (recoveryAvailable) AmberDim.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f),
+                    RoundedCornerShape(50)
+                )
+                .border(
+                    1.dp,
+                    if (recoveryAvailable) AmberStreak.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.12f),
+                    RoundedCornerShape(50)
+                )
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Shield,
+                    contentDescription = null,
+                    tint = if (recoveryAvailable) AmberStreak else TextSecondary,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = "$remainingRecoveries left",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (recoveryAvailable) AmberStreak else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

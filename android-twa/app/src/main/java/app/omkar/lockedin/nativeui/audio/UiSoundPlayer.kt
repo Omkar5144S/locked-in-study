@@ -20,6 +20,7 @@ enum class UiSoundEvent {
     ERROR,
     TIMER_START,
     TIMER_COMPLETE,
+    PRESET_CHANGE,
     COIN_AWARD,
     PET_TAP,
     STREAK_MILESTONE,
@@ -57,12 +58,13 @@ object UiSoundPlayer {
             UiSoundEvent.TOGGLE_OFF to generateTwoNote(freq1 = 783.99f, freq2 = 523.25f, durationMs = 70, amplitude = 0.17f),
             UiSoundEvent.SUCCESS to generateTwoNote(freq1 = 660f, freq2 = 990f, durationMs = 120, amplitude = 0.24f),
             UiSoundEvent.ERROR to generateTone(freqHz = 220f, durationMs = 160, amplitude = 0.26f, decay = 2.5f),
-            UiSoundEvent.TIMER_START to generateTone(freqHz = 523.25f, durationMs = 85, amplitude = 0.20f, decay = 2.8f),
+            UiSoundEvent.TIMER_START to generateTwoNote(freq1 = 660f, freq2 = 990f, durationMs = 120, amplitude = 0.22f),
             UiSoundEvent.TIMER_COMPLETE to generateRisingThreeNote(
-                freqs = floatArrayOf(523.25f, 659.25f, 783.99f),
+                freqs = floatArrayOf(660f, 880f, 1320f),
                 durationMs = 240,
                 amplitude = 0.26f
             ),
+            UiSoundEvent.PRESET_CHANGE to generateTone(freqHz = 1200f, durationMs = 30, amplitude = 0.16f, decay = 4.5f),
             UiSoundEvent.COIN_AWARD to generateTwoNote(freq1 = 1046.5f, freq2 = 1318.5f, durationMs = 110, amplitude = 0.22f),
             UiSoundEvent.PET_TAP to generateTwoNote(freq1 = 987.77f, freq2 = 1318.5f, durationMs = 80, amplitude = 0.19f),
             UiSoundEvent.STREAK_MILESTONE to generateRisingThreeNote(
@@ -132,6 +134,7 @@ object UiSoundPlayer {
     fun playError(context: Context) = play(context, UiSoundEvent.ERROR)
     fun playTimerStart(context: Context) = play(context, UiSoundEvent.TIMER_START)
     fun playTimerComplete(context: Context) = play(context, UiSoundEvent.TIMER_COMPLETE)
+    fun playPresetChange(context: Context) = play(context, UiSoundEvent.PRESET_CHANGE)
     fun playCoinAward(context: Context) = play(context, UiSoundEvent.COIN_AWARD)
     fun playPetTap(context: Context) = play(context, UiSoundEvent.PET_TAP)
     fun playStreakMilestone(context: Context) = play(context, UiSoundEvent.STREAK_MILESTONE)

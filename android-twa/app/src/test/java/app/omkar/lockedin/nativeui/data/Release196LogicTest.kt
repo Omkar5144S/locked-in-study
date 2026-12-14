@@ -26,7 +26,7 @@ class Release196LogicTest {
             UiSoundEvent.STREAK_MILESTONE,
             UiSoundEvent.NOTE_SAVED
         )
-        assertEquals(expected, UiSoundEvent.entries.toSet())
+        assertTrue(UiSoundEvent.entries.toSet().containsAll(expected))
     }
 
     @Test

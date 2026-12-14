@@ -91,6 +91,54 @@ object FocusTimerLogic {
         durationMs.coerceIn(MIN_SESSION_MINUTES * 60_000L, MAX_SESSION_MINUTES * 60_000L)
 }
 
+enum class FocusPreset(val label: String, val minutes: Int) {
+    P25("25", 25),
+    P50("50", 50),
+    P90("90", 90),
+    FLOW("Flow", 0)
+}
+
+enum class MomentumState(val label: String, val glowAlpha: Float) {
+    WARMING_UP("WARMING UP", 0.16f),
+    LOCKED_IN("LOCKED IN", 0.22f),
+    IN_FLOW("IN FLOW", 0.28f),
+    OVERDRIVE("OVERDRIVE", 0.36f)
+}
+
+object FocusEngineLogic {
+    const val COLUMN_WEIGHT_FOCUS = 0.32f
+    const val COLUMN_WEIGHT_PLAN = 0.38f
+    const val COLUMN_WEIGHT_METRICS = 0.30f
+    const val ORBITAL_START_ANGLE = 150f
+    const val ORBITAL_SWEEP_ANGLE = 240f
+    const val MOMENTUM_TRANSITION_MS = 2000
+
+    fun momentumForElapsedMinutes(elapsedMinutes: Long): MomentumState = when {
+        elapsedMinutes < 5L -> MomentumState.WARMING_UP
+        elapsedMinutes < 25L -> MomentumState.LOCKED_IN
+        elapsedMinutes < 60L -> MomentumState.IN_FLOW
+        else -> MomentumState.OVERDRIVE
+    }
+
+    fun elapsedFocusMinutes(
+        mode: FocusMode,
+        totalDurationMs: Long,
+        remainingMs: Long,
+        elapsedMs: Long
+    ): Long = if (mode == FocusMode.Stopwatch) {
+        elapsedMs.coerceAtLeast(0L) / 60_000L
+    } else {
+        (totalDurationMs - remainingMs).coerceAtLeast(0L) / 60_000L
+    }
+
+    fun activePreset(mode: FocusMode, totalDurationMs: Long): FocusPreset? = when (mode) {
+        FocusMode.Pomodoro -> FocusPreset.P25
+        FocusMode.DeepWork -> FocusPreset.P50
+        FocusMode.Custom -> if (totalDurationMs == 90 * 60_000L) FocusPreset.P90 else null
+        FocusMode.Stopwatch -> FocusPreset.FLOW
+    }
+}
+
 data class FocusUiState(
     val mode: FocusMode = FocusMode.Pomodoro,
     val customMinutes: Int = 35,
@@ -574,6 +622,29 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 isPaused = false,
                 sessionJustCompleted = false
             )
+        }
+    }
+
+    fun selectPreset(preset: FocusPreset) {
+        if (_uiState.value.isRunning) return
+        when (preset) {
+            FocusPreset.P25 -> selectMode(FocusMode.Pomodoro)
+            FocusPreset.P50 -> selectMode(FocusMode.DeepWork)
+            FocusPreset.P90 -> {
+                val durationMs = 90 * 60 * 1000L
+                _uiState.update {
+                    it.copy(
+                        mode = FocusMode.Custom,
+                        customMinutes = 90,
+                        totalDurationMs = durationMs,
+                        remainingMs = durationMs,
+                        elapsedMs = 0L,
+                        isPaused = false,
+                        sessionJustCompleted = false
+                    )
+                }
+            }
+            FocusPreset.FLOW -> selectMode(FocusMode.Stopwatch)
         }
     }
 

@@ -161,6 +161,7 @@ fun FocusHomeScreen(
     uiState: FocusUiState,
     economyState: EconomyState = EconomyState(),
     onSelectMode: (FocusMode) -> Unit,
+    onSelectPreset: (FocusPreset) -> Unit = {},
     onAdjustCustomMinutes: (Int) -> Unit,
     onAdjustDurationMinutes: (Int) -> Unit = {},
     onSubjectChange: (String) -> Unit,
@@ -262,8 +263,11 @@ fun FocusHomeScreen(
     if (isLandscape) {
         LandscapeDashboard(
             uiState = uiState,
+            reducedMotion = reducedMotion,
             lastVideoId = lastVideoId,
             lastVideoTitle = lastVideoTitle,
+            onSelectPreset = onSelectPreset,
+            onUpdateSubjectTag = onSubjectChange,
             onStartOrResume = { startWithNotificationPermission() },
             onPause = onPause,
             onAcceptStreakRecovery = onAcceptStreakRecovery,
@@ -274,6 +278,10 @@ fun FocusHomeScreen(
             modifier = modifier
         )
     } else {
+    var showPortraitSubjectPicker by remember { mutableStateOf(false) }
+    val momentumState = rememberAnimatedMomentum(uiState = uiState, reducedMotion = reducedMotion)
+    val momentumColor = momentumState.color.value
+    val momentumGlow = momentumState.glowAlpha.value
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -283,14 +291,22 @@ fun FocusHomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        // Mode Pills (edge-to-edge rail with 12.dp gutters so chips never clip on scroll)
+        FocusPresetRow(
+            uiState = uiState,
+            onSelectPreset = onSelectPreset,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Custom + CBT Mock pills
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
         ) {
-            items(FocusMode.entries, key = { it.name }) { mode ->
-                val selected = uiState.mode == mode
+            item(key = "custom_mode_pill") {
+                val selected = uiState.mode == FocusMode.Custom &&
+                    FocusEngineLogic.activePreset(uiState.mode, uiState.totalDurationMs) == null
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -300,11 +316,11 @@ fun FocusHomeScreen(
                             color = if (selected) IndigoBright else SlateBorder,
                             shape = RoundedCornerShape(50)
                         )
-                        .clickable(enabled = !uiState.isRunning) { onSelectMode(mode) }
+                        .clickable(enabled = !uiState.isRunning) { onSelectMode(FocusMode.Custom) }
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = if (mode == FocusMode.Custom) stringResource(R.string.focus_mode_custom, uiState.customMinutes) else mode.label,
+                        text = stringResource(R.string.focus_mode_custom, uiState.customMinutes),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (selected) TextPrimary else TextSecondary,
                         maxLines = 1,
@@ -386,13 +402,29 @@ fun FocusHomeScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        FocusSubjectPill(
+            subjectTag = uiState.subjectTag,
+            onClick = { showPortraitSubjectPicker = true }
+        )
+
+        if (showPortraitSubjectPicker) {
+            FocusSubjectPickerDialog(
+                currentTag = uiState.subjectTag,
+                streamSubjects = uiState.streamSubjects,
+                onSelect = onSubjectChange,
+                onDismiss = { showPortraitSubjectPicker = false }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         // Circular Progress Ring + Tabular Timer
         Box(
             modifier = Modifier.size(252.dp),
             contentAlignment = Alignment.Center
         ) {
-            val activeAccent = if (uiState.isRunning) EmeraldFocus else IndigoPrimary
-            val activeGlow = if (uiState.isRunning) EmeraldFocus.copy(alpha = 0.22f) else IndigoPrimary.copy(alpha = 0.20f)
+            val activeAccent = momentumColor
+            val activeGlow = momentumColor.copy(alpha = momentumGlow)
 
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val strokeWidth = 14.dp.toPx()
@@ -447,13 +479,13 @@ fun FocusHomeScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = when {
-                        uiState.isRunning -> "FOCUSING"
+                        uiState.isRunning -> momentumState.momentum.label
                         uiState.isPaused -> "PAUSED"
                         uiState.sessionJustCompleted -> "COMPLETED"
-                        else -> "READY"
+                        else -> momentumState.momentum.label
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (uiState.isRunning) EmeraldFocus else TextSecondary,
+                    color = if (uiState.isRunning) momentumColor else TextSecondary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))

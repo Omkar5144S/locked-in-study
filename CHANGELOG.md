@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.0.6 — Bento grid + Kinetic Focus Engine (2026-12-15)
+
+- **Three-column bento (`LandscapeDashboard.kt`)**: Replaced the 2-column split with a 32/38/30 bento grid (`FocusEngineTile` left; `TodaysPlanTile` + `ContinueLearningTile` middle; `StreakTile` + `UsageTile` + `RecoveryTile` right), filling column heights with tablet gutter (`Dimens.space5`) support.
+- **Kinetic Focus Engine (`FocusEngineTile.kt`, `FocusViewModel.kt`)**: Added 240° orbital arc gauge with 60 second/minute ticks, tabular numerals, 2 s animated momentum states (`WARMING UP` 0–5m amber, `LOCKED IN` 5–25m cyan, `IN FLOW` 25–60m violet, `OVERDRIVE` 60+m magenta), `[25] [50] [90] [Flow]` presets, editable subject pill, and 48 dp full-width primary action button.
+- **Procedural audio & haptics (`UiSoundPlayer.kt`, `FocusEngineTile.kt`)**: Added 1200 Hz 30 ms `PRESET_CHANGE` tick, updated `TIMER_START` to 660 → 990 Hz harmonic and `TIMER_COMPLETE` to 660 → 880 → 1320 Hz rising chime, and wired `TEXTURE_TICK` / `CONFIRM` / `TOGGLE_OFF` / 3-pulse completion haptics.
+- **Portrait parity (`FocusHomeScreen.kt`)**: Shared `FocusPresetRow`, `FocusSubjectPill` + `FocusSubjectPickerDialog`, and `rememberAnimatedMomentum` with the portrait 360° ring.
+- **SettingsHub wiring (`NativeMainActivity.kt`)**: Wired `AccountScreen` (`showAccountSheet`) and `onOpenStudy`, `onOpenFocus`, `onOpenNotifications`, and `onOpenData` in `SettingsHub`.
+- **Tests (`FocusEngineLogicTest.kt`)**: Added unit tests for 32/38/30 column weights, 240° arc, momentum thresholds, preset mapping, and 200 ms sound throttle.
+- **Version alignment**: `2.0.6` / `versionCode 249`.
+
 ## v2.0.5 — Layout correctness (2026-12-15)
 
 - **Safe areas everywhere (`NativeMainActivity.kt`, `StatusLine.kt`, `OnboardingAuthSheet.kt`)**: Applied `innerPadding`, `consumeWindowInsets`, `displayCutout` horizontal insets on the landscape rail and content pane, `safeDrawing` insets on dialogs/sheets, and `navigationBarsPadding()` on bottom sheets.

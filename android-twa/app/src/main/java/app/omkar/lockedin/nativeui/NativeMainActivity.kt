@@ -107,6 +107,7 @@ import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.settings.AboutSheet
+import app.omkar.lockedin.nativeui.ui.settings.AccountScreen
 import app.omkar.lockedin.nativeui.ui.settings.SettingsHub
 import app.omkar.lockedin.nativeui.ui.home.PetWardrobeSheet
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
@@ -463,6 +464,7 @@ class NativeMainActivity : ComponentActivity() {
                                     uiState = uiState,
                                     economyState = economyState,
                                     onSelectMode = focusViewModel::selectMode,
+                                    onSelectPreset = focusViewModel::selectPreset,
                                     onAdjustCustomMinutes = focusViewModel::adjustCustomMinutes,
                                     onAdjustDurationMinutes = focusViewModel::adjustDurationMinutes,
                                     onSubjectChange = focusViewModel::updateSubjectTag,
@@ -1162,17 +1164,36 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
+                    if (showAccountSheet) {
+                        AccountScreen(onBack = { showAccountSheet = false })
+                    }
+
                     if (showSettingsHub) {
                         SettingsHub(
-                            onOpenAccount = { showAccountSheet = true },
-                            onOpenStudy = {},
-                            onOpenFocus = {},
+                            onOpenAccount = {
+                                showSettingsHub = false
+                                showAccountSheet = true
+                            },
+                            onOpenStudy = {
+                                showSettingsHub = false
+                                showSettings = true
+                            },
+                            onOpenFocus = {
+                                showSettingsHub = false
+                                showSettings = true
+                            },
                             onOpenAppearance = {
                                 showSettingsHub = false
                                 showAppearanceSheet = true
                             },
-                            onOpenNotifications = {},
-                            onOpenData = {},
+                            onOpenNotifications = {
+                                showSettingsHub = false
+                                showSettings = true
+                            },
+                            onOpenData = {
+                                showSettingsHub = false
+                                showSettings = true
+                            },
                             onOpenAbout = {
                                 showSettingsHub = false
                                 showAboutSheet = true
