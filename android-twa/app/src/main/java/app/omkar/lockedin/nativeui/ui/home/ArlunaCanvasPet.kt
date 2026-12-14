@@ -30,9 +30,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -469,51 +469,59 @@ fun ArlunaCanvasPet(
         breathPhase = 0f
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        var isCollapsed by rememberSaveable { mutableStateOf(false) }
-        val maxWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(petSizePx)
-        val maxHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(petSizePx)
-        // Keep the bubble clear of the bottom navigation and nearby interactive controls.
-        val floorMarginPx = with(density) { 104.dp.toPx() }
-        val maxX = (maxWidthPx - petSizePx).coerceAtLeast(0f)
-        val maxY = (maxHeightPx - petSizePx - floorMarginPx).coerceAtLeast(0f)
+    val context = LocalContext.current
+    val companionPrefs = remember(context) {
+        context.getSharedPreferences("lockedin_companion_prefs", Context.MODE_PRIVATE)
+    }
+    var isCollapsed by remember {
+        mutableStateOf(companionPrefs.getBoolean("mascot_collapsed", false))
+    }
+    fun setCollapsed(collapsed: Boolean) {
+        isCollapsed = collapsed
+        companionPrefs.edit().putBoolean("mascot_collapsed", collapsed).apply()
+    }
 
-        if (isCollapsed) {
-            Row(
+    if (isCollapsed) {
+        Row(
+            modifier = modifier
+                .height(40.dp)
+                .clip(RoundedCornerShape(topStart = Dimens.radiusPill, bottomStart = Dimens.radiusPill))
+                .background(LockedInColors.TranslucentBlue9007)
+                .border(
+                    1.dp,
+                    accentColor.copy(alpha = 0.6f),
+                    RoundedCornerShape(topStart = Dimens.radiusPill, bottomStart = Dimens.radiusPill)
+                )
+                .clickable { setCollapsed(false) }
+                .padding(start = 10.dp, end = Dimens.space2, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 112.dp)
-                    .clip(RoundedCornerShape(topStart = Dimens.radiusPill, bottomStart = Dimens.radiusPill))
-                    .background(LockedInColors.TranslucentBlue9007)
-                    .border(
-                        1.dp,
-                        accentColor.copy(alpha = 0.6f),
-                        RoundedCornerShape(topStart = Dimens.radiusPill, bottomStart = Dimens.radiusPill)
-                    )
-                    .clickable { isCollapsed = false }
-                    .padding(start = 10.dp, end = Dimens.space2, top = 7.dp, bottom = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (isFocusing) LockedInColors.EmeraldFocus else accentColor)
-                )
-                Text(
-                    text = "‹ ${petDisplayName.substringBefore(' ')}",
-                    color = LockedInColors.TextPrimary,
-                    style = LockedInTypography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-            return@BoxWithConstraints
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (isFocusing) LockedInColors.EmeraldFocus else accentColor)
+            )
+            Text(
+                text = "‹ ${petDisplayName.substringBefore(' ')}",
+                color = LockedInColors.TextPrimary,
+                style = LockedInTypography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
+        return
+    }
 
-        var posX by remember { mutableFloatStateOf((maxX - with(density) { 16.dp.toPx() }).coerceAtLeast(0f)) }
+    Box(modifier = modifier.size(120.dp)) {
+        val maxWidthPx = with(density) { 120.dp.toPx() }.coerceAtLeast(petSizePx)
+        val maxHeightPx = with(density) { 120.dp.toPx() }.coerceAtLeast(petSizePx)
+        val maxX = (maxWidthPx - petSizePx).coerceAtLeast(0f)
+        val maxY = (maxHeightPx - petSizePx).coerceAtLeast(0f)
+
+        var posX by remember { mutableFloatStateOf((maxX - with(density) { 8.dp.toPx() }).coerceAtLeast(0f)) }
         var posY by remember { mutableFloatStateOf(maxY) }
         var velX by remember { mutableFloatStateOf(0f) }
         var velY by remember { mutableFloatStateOf(0f) }
@@ -538,7 +546,6 @@ fun ArlunaCanvasPet(
         var happyPulse by remember { mutableFloatStateOf(0f) }
         val coroutineScope = rememberCoroutineScope()
         val view = LocalView.current
-        val context = LocalContext.current
 
         fun triggerAffection() {
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -827,15 +834,15 @@ fun ArlunaCanvasPet(
             modifier = Modifier
                 .offset {
                     IntOffset(
-                        (safeOffsetX + petSizePx - with(density) { controlSize.toPx() }).roundToInt(),
-                        (safeOffsetY - with(density) { 6.dp.toPx() }).roundToInt()
+                        (safeOffsetX + petSizePx - with(density) { controlSize.toPx() }).roundToInt().coerceAtLeast(0),
+                        (safeOffsetY - with(density) { 6.dp.toPx() }).roundToInt().coerceAtLeast(0)
                     )
                 }
                 .size(controlSize)
                 .clip(CircleShape)
                 .background(LockedInColors.TranslucentBlue9007)
                 .border(1.dp, accentColor.copy(alpha = 0.65f), CircleShape)
-                .clickable { isCollapsed = true },
+                .clickable { setCollapsed(true) },
             contentAlignment = Alignment.Center
         ) {
             Text(text = "–", color = LockedInColors.TextPrimary, style = LockedInTypography.labelSmall, fontWeight = FontWeight.Bold)

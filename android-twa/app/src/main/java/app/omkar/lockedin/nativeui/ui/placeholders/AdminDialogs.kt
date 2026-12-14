@@ -514,8 +514,13 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                         cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Diagnostics", summaryText))
                         Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(stringResource(R.string.admin_copy_diagnostics)) }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.admin_copy_diagnostics),
+                        maxLines = 2
+                    )
+                }
 
                 OutlinedButton(
                     onClick = {

@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.0.5 — Layout correctness (2026-12-15)
+
+- **Safe areas everywhere (`NativeMainActivity.kt`, `StatusLine.kt`, `OnboardingAuthSheet.kt`)**: Applied `innerPadding`, `consumeWindowInsets`, `displayCutout` horizontal insets on the landscape rail and content pane, `safeDrawing` insets on dialogs/sheets, and `navigationBarsPadding()` on bottom sheets.
+- **YouTube sub-nav clipping (`StudyTabComponents.kt`, `YouTubeStudyScreen.kt`)**: Added `statusBarsPadding()` to the top bar and sub-nav, capped landscape height at `44.dp`, and made the pill row horizontally scrollable on narrow widths so it never wraps or clips.
+- **Full-screen video player (`NativeMainActivity.kt`, `YouTubeStudyScreen.kt`)**: Hoisted `StudyPlayer` to a full-screen surface above the shell that hides the landscape rail, status line, and mascot; centers 16:9 video letterboxed without cropping; applies `WindowInsets.safeDrawing` only to overlay controls; exits cleanly on Back.
+- **Opaque modals (`GlassSurface.kt`, `SettingsHub.kt`)**: Switched `GlassModalBottomSheet` container from `Color.Transparent` to `palette.surface3.copy(alpha = 0.96f)` with `0.55f` scrim, `navigationBarsPadding()`, generous bottom padding, `heightIn(min = 44.dp)`, and `maxLines = 2`.
+- **Mascot dock (`ArlunaCanvasPet.kt`, `NativeMainActivity.kt`)**: Replaced the full-screen `BoxWithConstraints` overlay with a fixed `120.dp` `BottomEnd` docked container (or `40.dp` collapsed pill) with persisted collapsed state in `SharedPreferences`, hiding automatically during video playback or open modals and never intercepting touches outside pet bounds.
+- **Portrait modal text fixes (`strings.xml`, `values-hi/strings.xml`, `AdminDialogs.kt`, `PlaceholderScreens.kt`)**: Fixed `100%%` typo in English and Hindi onboarding copy, gave `Copy all diagnostics` `heightIn(min = 48.dp)` + `maxLines = 2`, and moved `YouTube Channels` and `Study Apps` onto full-width rows so labels never truncate.
+- **About auto-updater (`SettingsHub.kt`, `NativeMainActivity.kt`)**: Wired `SettingsHub.onOpenAbout` to `AboutSheet` backed by `StreamingApkUpdater` (remote GitHub release check, APK download progress, and package installer `Intent`).
+- **Version alignment**: `2.0.5` / `versionCode 248`.
+
 ## v2.0.4 — Innovations (2026-12-15)
 
 - **Focus Replay (`ui/focus/FocusReplay.kt`)**: Post-session timeline showing actual focus windows, phone unlocks, and granted-access app distractions (app names + durations only, never content) on a single non-scrolling screen, with PNG image sharing via `FileProvider`.

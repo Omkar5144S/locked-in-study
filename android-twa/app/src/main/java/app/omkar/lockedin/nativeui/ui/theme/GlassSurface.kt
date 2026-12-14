@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -129,8 +131,9 @@ fun GlassModalBottomSheet(
         modifier = modifier,
         sheetState = sheetState,
         shape = sheetShape,
-        containerColor = Color.Transparent,
+        containerColor = palette.surface3.copy(alpha = 0.96f),
         contentColor = palette.textPrimary,
+        scrimColor = Color.Black.copy(alpha = 0.55f),
         dragHandle = null
     ) {
         GlassSurface(
@@ -139,7 +142,10 @@ fun GlassModalBottomSheet(
             shape = sheetShape
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = Dimens.space4),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 BottomSheetDefaults.DragHandle(color = palette.textMuted.copy(alpha = 0.55f))

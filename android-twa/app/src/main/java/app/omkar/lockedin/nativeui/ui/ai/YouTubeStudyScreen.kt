@@ -26,13 +26,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -102,7 +108,8 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 fun YouTubeStudyScreen(
     modifier: Modifier = Modifier,
     initialVideoId: String? = null,
-    onInitialVideoHandled: () -> Unit = {}
+    onInitialVideoHandled: () -> Unit = {},
+    onOpenVideo: ((StudyVideo, List<StudyVideo>) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val palette = LocalLockedInPalette.current
@@ -138,8 +145,13 @@ fun YouTubeStudyScreen(
         if (!initialVideoId.isNullOrBlank() && catalog.videos.isNotEmpty()) {
             val target = catalog.videos.firstOrNull { it.id == initialVideoId }
             if (target != null) {
-                selectedVideo = target
+                YouTubeStudyLogic.saveLastWatched(prefs, target)
                 watchedSeconds = YouTubeStudyLogic.progress(prefs, target.id)
+                if (onOpenVideo != null) {
+                    onOpenVideo(target, YouTubeStudyLogic.nextInChapterList(catalog.videos, target))
+                } else {
+                    selectedVideo = target
+                }
             }
             onInitialVideoHandled()
         }
@@ -176,9 +188,14 @@ fun YouTubeStudyScreen(
     fun openVideo(video: StudyVideo) {
         YouTubeStudyLogic.saveLastWatched(prefs, video)
         watchedSeconds = YouTubeStudyLogic.progress(prefs, video.id)
-        selectedVideo = video
+        if (onOpenVideo != null) {
+            onOpenVideo(video, YouTubeStudyLogic.nextInChapterList(catalog.videos, video))
+        } else {
+            selectedVideo = video
+        }
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -188,7 +205,15 @@ fun YouTubeStudyScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Dimens.space4, vertical = Dimens.space2),
+                .statusBarsPadding()
+                .then(
+                    if (isLandscape && !searchExpanded) {
+                        Modifier.heightIn(max = 44.dp)
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = Dimens.space4, vertical = if (isLandscape) 2.dp else Dimens.space2),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -589,7 +614,7 @@ private fun subjectColor(subject: String): Color = when (subject.trim().lowercas
 }
 
 @Composable
-private fun StudyPlayer(
+fun StudyPlayer(
     video: StudyVideo,
     nextVideos: List<StudyVideo>,
     startSeconds: Float,
@@ -638,9 +663,11 @@ private fun StudyPlayer(
             } else {
                 Modifier
                     .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .aspectRatio(16f / 9f)
                     .background(Color.Black)
-            }
+            },
+            contentAlignment = Alignment.Center
         ) {
             if (offline) {
                 Box(
@@ -654,63 +681,79 @@ private fun StudyPlayer(
                     )
                 }
             } else {
-                androidx.compose.runtime.key(video.id) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            val options = IFramePlayerOptions.Builder()
-                                .controls(1)
-                                .rel(0)
-                                .fullscreen(0)
-                                // YouTube rejects embeds whose Referer is youtube.com itself
-                                // (error 152-4). The library uses this origin as the WebView
-                                // base URL, so it must be a real site we control.
-                                .origin(PLAYER_ORIGIN)
-                                .build()
-                            YouTubePlayerView(ctx).apply {
-                                enableAutomaticInitialization = false
-                                initialize(object : AbstractYouTubePlayerListener() {
-                                    override fun onReady(youTubePlayer: YouTubePlayer) {
-                                        val resumeAt = if (startSeconds > 0f) {
-                                            YouTubeStudyLogic.resumePosition(startSeconds, video.durationSec)
-                                        } else {
-                                            0f
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val containerRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else (16f / 9f)
+                    val videoModifier = if (containerRatio >= 16f / 9f) {
+                        Modifier
+                            .fillMaxHeight()
+                            .aspectRatio(16f / 9f)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                    }
+                    androidx.compose.runtime.key(video.id) {
+                        AndroidView(
+                            modifier = videoModifier,
+                            factory = { ctx ->
+                                val options = IFramePlayerOptions.Builder()
+                                    .controls(1)
+                                    .rel(0)
+                                    .fullscreen(0)
+                                    // YouTube rejects embeds whose Referer is youtube.com itself
+                                    // (error 152-4). The library uses this origin as the WebView
+                                    // base URL, so it must be a real site we control.
+                                    .origin(PLAYER_ORIGIN)
+                                    .build()
+                                YouTubePlayerView(ctx).apply {
+                                    enableAutomaticInitialization = false
+                                    initialize(object : AbstractYouTubePlayerListener() {
+                                        override fun onReady(youTubePlayer: YouTubePlayer) {
+                                            val resumeAt = if (startSeconds > 0f) {
+                                                YouTubeStudyLogic.resumePosition(startSeconds, video.durationSec)
+                                            } else {
+                                                0f
+                                            }
+                                            youTubePlayer.loadVideo(video.id, resumeAt)
                                         }
-                                        youTubePlayer.loadVideo(video.id, resumeAt)
-                                    }
 
-                                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
-                                        onProgress(second)
-                                    }
+                                        override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                                            onProgress(second)
+                                        }
 
-                                    override fun onStateChange(
-                                        youTubePlayer: YouTubePlayer,
-                                        state: PlayerConstants.PlayerState
-                                    ) {
-                                        if (state == PlayerConstants.PlayerState.ENDED) ended = true
-                                    }
+                                        override fun onStateChange(
+                                            youTubePlayer: YouTubePlayer,
+                                            state: PlayerConstants.PlayerState
+                                        ) {
+                                            if (state == PlayerConstants.PlayerState.ENDED) ended = true
+                                        }
 
-                                    override fun onError(
-                                        youTubePlayer: YouTubePlayer,
-                                        error: PlayerConstants.PlayerError
-                                    ) {
-                                        offline = !isOnline(ctx)
-                                        // 152/153 arrive as UNKNOWN in this library version,
-                                        // so any error while online means the embed was refused.
-                                        if (!offline) blocked = true
-                                    }
-                                }, true, options)
+                                        override fun onError(
+                                            youTubePlayer: YouTubePlayer,
+                                            error: PlayerConstants.PlayerError
+                                        ) {
+                                            offline = !isOnline(ctx)
+                                            // 152/153 arrive as UNKNOWN in this library version,
+                                            // so any error while online means the embed was refused.
+                                            if (!offline) blocked = true
+                                        }
+                                    }, true, options)
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
 
-            // Back button overlay
+            // Back button overlay (safeDrawing applied only to overlay controls)
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(10.dp)
                     .size(36.dp)
                     .clip(CircleShape)

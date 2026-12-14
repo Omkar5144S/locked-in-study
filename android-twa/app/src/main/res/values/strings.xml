@@ -67,7 +67,7 @@
   <!-- Onboarding & Auth -->
   <string name="onboarding_welcome_title">Welcome to LOCKED-IN</string>
   <string name="onboarding_dismiss">Dismiss</string>
-  <string name="onboarding_intro_body">Your study logs, notebooks (.json.gz), and focus timer work 100%% offline on your device. Sign in or create an account to link your Guest profile and back up to your hidden Google Drive appDataFolder.</string>
+  <string name="onboarding_intro_body">Your study logs, notebooks (.json.gz), and focus timer work 100% offline on your device. Sign in or create an account to link your Guest profile and back up to your hidden Google Drive appDataFolder.</string>
   <string name="onboarding_connecting_google">Connecting Google…</string>
   <string name="onboarding_continue_google">Continue with Google</string>
   <string name="onboarding_sign_in_email">Sign In (Email)</string>

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1120,21 +1121,27 @@ fun NativeSettingsSheet(
                                 Text(stringResource(R.string.settings_diagnostics), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = { showAdminYouTubeChannels = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(Dimens.radiusSm)
-                            ) {
-                                Text(stringResource(R.string.admin_yt_channels), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            OutlinedButton(
-                                onClick = { showAdminStudyApps = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(Dimens.radiusSm)
-                            ) {
-                                Text(stringResource(R.string.admin_study_apps), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                        OutlinedButton(
+                            onClick = { showAdminYouTubeChannels = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.admin_yt_channels),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { showAdminStudyApps = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.admin_study_apps),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

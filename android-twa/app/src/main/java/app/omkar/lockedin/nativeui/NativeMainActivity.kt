@@ -36,12 +36,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -86,9 +91,12 @@ import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.StudyVideo
+import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtScreen
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtViewModel
 import app.omkar.lockedin.nativeui.ui.ai.StudyDoubtsHistoryPane
+import app.omkar.lockedin.nativeui.ui.ai.StudyPlayer
 import app.omkar.lockedin.nativeui.ui.ai.StudySegmentedControl
 import app.omkar.lockedin.nativeui.ui.ai.YouTubeStudyScreen
 import app.omkar.lockedin.nativeui.ui.audio.SoundscapesSheet
@@ -98,6 +106,7 @@ import app.omkar.lockedin.nativeui.ui.cbt.CbtScreen
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.ui.settings.AboutSheet
 import app.omkar.lockedin.nativeui.ui.settings.SettingsHub
 import app.omkar.lockedin.nativeui.ui.home.PetWardrobeSheet
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
@@ -240,6 +249,7 @@ class NativeMainActivity : ComponentActivity() {
 
                 var showSettings by remember { mutableStateOf(false) }
                 var showSettingsHub by remember { mutableStateOf(false) }
+                var showAboutSheet by remember { mutableStateOf(false) }
                 var showAppearanceSheet by remember { mutableStateOf(false) }
                 var showAccessibilityRationale by remember { mutableStateOf(false) }
                 var showProfileSheet by remember { mutableStateOf(false) }
@@ -268,6 +278,9 @@ class NativeMainActivity : ComponentActivity() {
                 var availableApkUrl by remember { mutableStateOf<String?>(null) }
                 var availableVersionLabel by remember { mutableStateOf<String?>(null) }
                 var activeRevisionDeck by remember { mutableStateOf<RevisionDeck?>(null) }
+                var activeStudyVideo by remember { mutableStateOf<StudyVideo?>(null) }
+                var activeStudyNextVideos by remember { mutableStateOf<List<StudyVideo>>(emptyList()) }
+                var activeStudyVideoSeconds by remember { mutableStateOf(0f) }
                 var showCbtSimulator by remember { mutableStateOf(false) }
                 var isNotesImmersive by rememberSaveable { mutableStateOf(false) }
 
@@ -359,7 +372,9 @@ class NativeMainActivity : ComponentActivity() {
                     Scaffold(
                         containerColor = Color.Transparent,
                         topBar = {
-                            if (isLandscape) {
+                            if (activeStudyVideo != null) {
+                                // Full-screen player hides status line & top bar
+                            } else if (isLandscape) {
                                 StatusLine(
                                     isFocusRunning = uiState.isRunning,
                                     elapsedMs = uiState.elapsedMs
@@ -381,7 +396,7 @@ class NativeMainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar = {
-                            if (!isLandscape && !isNotesImmersive) {
+                            if (activeStudyVideo == null && !isLandscape && !isNotesImmersive) {
                                 LockedInNavBar(
                                     currentRoute = currentRoute,
                                     onNavigate = { dest ->
@@ -717,7 +732,14 @@ class NativeMainActivity : ComponentActivity() {
                                         "youtube" -> YouTubeStudyScreen(
                                             modifier = Modifier.weight(1f),
                                             initialVideoId = pendingYouTubeVideoId,
-                                            onInitialVideoHandled = { pendingYouTubeVideoId = null }
+                                            onInitialVideoHandled = { pendingYouTubeVideoId = null },
+                                            onOpenVideo = { video, nextList ->
+                                                val ytPrefs = getSharedPreferences("youtube_study", Context.MODE_PRIVATE)
+                                                YouTubeStudyLogic.saveLastWatched(ytPrefs, video)
+                                                activeStudyVideoSeconds = YouTubeStudyLogic.progress(ytPrefs, video.id)
+                                                activeStudyNextVideos = nextList
+                                                activeStudyVideo = video
+                                            }
                                         )
                                         "pyq" -> PyqBankScreen(
                                             openDailyTrigger = openPyqDailyTrigger,
@@ -780,8 +802,14 @@ class NativeMainActivity : ComponentActivity() {
                         }
                         }
                         if (isLandscape) {
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                if (!isNotesImmersive) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                                    .consumeWindowInsets(innerPadding)
+                                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                            ) {
+                                if (!isNotesImmersive && activeStudyVideo == null) {
                                     LockedInLandscapeRail(
                                         initials = uiState.studentInitials,
                                         streakDays = uiState.streakDays,
@@ -798,40 +826,47 @@ class NativeMainActivity : ComponentActivity() {
                                 contentPane(Modifier.weight(1f).fillMaxHeight())
                             }
                         } else {
-                            contentPane(if (isNotesImmersive) Modifier.fillMaxSize() else Modifier.padding(innerPadding))
+                            contentPane(
+                                if (isNotesImmersive) {
+                                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                                } else {
+                                    Modifier
+                                        .padding(innerPadding)
+                                        .consumeWindowInsets(innerPadding)
+                                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                                }
+                            )
                         }
                     }
 
                     val globalRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
                     val globalNotebookState by notebookViewModel.state.collectAsStateWithLifecycle()
                     val globalLaserPulses by roomsViewModel.laserPulsesState.collectAsStateWithLifecycle()
+                    val anySheetOrModalOpen = showOnboardingAuth || showSettings || showSettingsHub ||
+                        showAboutSheet || showAppearanceSheet || showAccountSheet || showProfileSheet ||
+                        showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
+                        showCbtSimulator || activeRevisionDeck != null || globalNotebookState.isNotebookOpen ||
+                        showAccessibilityRationale
+
                     val hideMascotOverlay = currentDestination == LockedInDestination.Notes ||
                         (currentDestination == LockedInDestination.Rooms && globalRoomsState.activeRoom != null) ||
                         globalNotebookState.isNotebookOpen ||
-                        showCbtSimulator
+                        showCbtSimulator ||
+                        activeStudyVideo != null ||
+                        anySheetOrModalOpen
 
-                    // Companion orb safe dock. ArlunaCanvasPet keeps its own 104.dp internal
-                    // floor margin, so only the shortfall is applied here: the orb now rests fully
-                    // clear of the 62.dp floating glass nav dock (+ 10.dp padding and the live
-                    // navigation-bar inset) instead of grazing it on 3-button-nav devices, and it
-                    // is nudged in from landscape cutouts / side bars. It parks in the bottom-end
-                    // safe corner, never over the Strict Focus Mode switches, the 12-Week Study
-                    // Heatmap header, or the timer's centre action row.
                     val companionDensity = LocalDensity.current
                     val companionLayoutDirection = LocalLayoutDirection.current
                     val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(companionDensity)
                     val sideSystemInsetPx =
                         WindowInsets.safeDrawing.getRight(companionDensity, companionLayoutDirection)
-                    val arlunaInternalFloorPx = with(companionDensity) { 104.dp.toPx() }
-                    val companionRequiredFloorPx = if (isLandscape || isNotesImmersive) {
-                        navBarBottomInsetPx + with(companionDensity) { 12.dp.toPx() }
-                    } else {
-                        navBarBottomInsetPx + with(companionDensity) { 94.dp.toPx() }
-                    }
                     val companionDockBottom = with(companionDensity) {
-                        (companionRequiredFloorPx - arlunaInternalFloorPx)
-                            .coerceAtLeast(0f)
-                            .toDp()
+                        val floorPx = if (isLandscape || isNotesImmersive) {
+                            navBarBottomInsetPx + 12.dp.toPx()
+                        } else {
+                            navBarBottomInsetPx + 94.dp.toPx()
+                        }
+                        floorPx.coerceAtLeast(0f).toDp()
                     }
                     val companionDockEnd = with(companionDensity) { sideSystemInsetPx.toDp() }
 
@@ -873,10 +908,12 @@ class NativeMainActivity : ComponentActivity() {
                             isStandby = uiState.isPhoneDownActive,
                             equippedAccessories = economyState.equippedAccessories,
                             ceremonyTrigger = evolutionCeremonyTrigger,
-                            modifier = Modifier.padding(
-                                end = companionDockEnd,
-                                bottom = companionDockBottom
-                            ),
+                            modifier = Modifier
+                                .align(androidx.compose.ui.Alignment.BottomEnd)
+                                .padding(
+                                    end = companionDockEnd,
+                                    bottom = companionDockBottom
+                                ),
                             onDoubleTap = { showStoreSheet = true }
                         )
                     }
@@ -894,11 +931,6 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
-                    val anySheetOrModalOpen = showOnboardingAuth || showSettings || showProfileSheet ||
-                        showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
-                        showCbtSimulator || activeRevisionDeck != null || globalNotebookState.isNotebookOpen ||
-                        showAccessibilityRationale
-
                     BackHandler(enabled = anySheetOrModalOpen) {
                         when {
                             showAccessibilityRationale -> showAccessibilityRationale = false
@@ -906,6 +938,10 @@ class NativeMainActivity : ComponentActivity() {
                                 AccountMigrationManager.dismissFirstLaunchCard(this@NativeMainActivity, asGuest = true)
                                 showOnboardingAuth = false
                             }
+                            showAboutSheet -> showAboutSheet = false
+                            showAppearanceSheet -> showAppearanceSheet = false
+                            showAccountSheet -> showAccountSheet = false
+                            showSettingsHub -> showSettingsHub = false
                             showSettings -> showSettings = false
                             showProfileSheet -> showProfileSheet = false
                             showSoundscapesSheet -> showSoundscapesSheet = false
@@ -1045,6 +1081,87 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
+                    val checkForUpdatesAction: () -> Unit = {
+                        updateStatus = "Checking for updates…"
+                        updateProgress = null
+                        Toast.makeText(this@NativeMainActivity, "Checking for updates...", Toast.LENGTH_SHORT).show()
+                        StreamingApkUpdater.checkLatestRelease(
+                            this@NativeMainActivity,
+                            object : StreamingApkUpdater.ReleaseCheckCallback {
+                                override fun onResult(info: StreamingApkUpdater.ReleaseInfo) {
+                                    runOnUiThread {
+                                        if (StreamingApkUpdater.isNewerVersion(info.version, info.installedVersion)
+                                            && info.apkUrl.isNotBlank()
+                                        ) {
+                                            availableApkUrl = info.apkUrl
+                                            availableVersionLabel = "v${info.version}"
+                                            updateStatus = "Update available: v${info.version}"
+                                            Toast.makeText(this@NativeMainActivity, "Update available: v${info.version}", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            availableApkUrl = null
+                                            availableVersionLabel = null
+                                            updateStatus = "You're on the latest version (v${info.installedVersion})."
+                                            Toast.makeText(this@NativeMainActivity, "You're on the latest version (v${info.installedVersion})", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+
+                                override fun onError(message: String) {
+                                    runOnUiThread {
+                                        updateStatus = message
+                                        Toast.makeText(this@NativeMainActivity, message, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    val installAvailableUpdateAction: () -> Unit = {
+                        val url = availableApkUrl
+                        if (url != null) {
+                            updateStatus = "Downloading update… 0%"
+                            updateProgress = 0
+                            StreamingApkUpdater.downloadAndInstall(
+                                this@NativeMainActivity,
+                                url,
+                                object : StreamingApkUpdater.DownloadCallback {
+                                    override fun onProgress(percent: Int, status: String) {
+                                        runOnUiThread {
+                                            if (percent >= 0) {
+                                                updateProgress = percent
+                                                updateStatus = if (status == "completed") {
+                                                    "Download complete. Launching installer…"
+                                                } else {
+                                                    "Downloading update… $percent%"
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    override fun onError(message: String) {
+                                        runOnUiThread {
+                                            updateProgress = null
+                                            updateStatus = message
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    if (showAboutSheet) {
+                        AboutSheet(
+                            appVersion = StreamingApkUpdater.getInstalledVersionName(this@NativeMainActivity),
+                            updateStatus = updateStatus,
+                            updateProgress = updateProgress,
+                            availableApkUrl = availableApkUrl,
+                            availableVersionLabel = availableVersionLabel,
+                            onCheckUpdates = checkForUpdatesAction,
+                            onInstallAvailableUpdate = installAvailableUpdateAction,
+                            onDismiss = { showAboutSheet = false }
+                        )
+                    }
+
                     if (showSettingsHub) {
                         SettingsHub(
                             onOpenAccount = { showAccountSheet = true },
@@ -1056,7 +1173,10 @@ class NativeMainActivity : ComponentActivity() {
                             },
                             onOpenNotifications = {},
                             onOpenData = {},
-                            onOpenAbout = {},
+                            onOpenAbout = {
+                                showSettingsHub = false
+                                showAboutSheet = true
+                            },
                             onDismiss = { showSettingsHub = false }
                         )
                     } else if (showSettings) {
@@ -1097,70 +1217,8 @@ class NativeMainActivity : ComponentActivity() {
                                 showSettings = false
                                 startActivity(Intent(this@NativeMainActivity, OnboardingActivity::class.java))
                             },
-                            onCheckUpdates = {
-                                updateStatus = "Checking for updates…"
-                                updateProgress = null
-                                Toast.makeText(this@NativeMainActivity, "Checking for updates...", Toast.LENGTH_SHORT).show()
-                                StreamingApkUpdater.checkLatestRelease(
-                                    this@NativeMainActivity,
-                                    object : StreamingApkUpdater.ReleaseCheckCallback {
-                                        override fun onResult(info: StreamingApkUpdater.ReleaseInfo) {
-                                            runOnUiThread {
-                                                if (StreamingApkUpdater.isNewerVersion(info.version, info.installedVersion)
-                                                    && info.apkUrl.isNotBlank()
-                                                ) {
-                                                    availableApkUrl = info.apkUrl
-                                                    availableVersionLabel = "v${info.version}"
-                                                    updateStatus = "Update available: v${info.version}"
-                                                    Toast.makeText(this@NativeMainActivity, "Update available: v${info.version}", Toast.LENGTH_SHORT).show()
-                                                } else {
-                                                    availableApkUrl = null
-                                                    availableVersionLabel = null
-                                                    updateStatus = "You're on the latest version (v${info.installedVersion})."
-                                                    Toast.makeText(this@NativeMainActivity, "You're on the latest version (v${info.installedVersion})", Toast.LENGTH_SHORT).show()
-                                                }
-                                            }
-                                        }
-
-                                        override fun onError(message: String) {
-                                            runOnUiThread {
-                                                updateStatus = message
-                                                Toast.makeText(this@NativeMainActivity, message, Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    }
-                                )
-                            },
-                            onInstallAvailableUpdate = {
-                                val url = availableApkUrl ?: return@NativeSettingsSheet
-                                updateStatus = "Downloading update… 0%"
-                                updateProgress = 0
-                                StreamingApkUpdater.downloadAndInstall(
-                                    this@NativeMainActivity,
-                                    url,
-                                    object : StreamingApkUpdater.DownloadCallback {
-                                        override fun onProgress(percent: Int, status: String) {
-                                            runOnUiThread {
-                                                if (percent >= 0) {
-                                                    updateProgress = percent
-                                                    updateStatus = if (status == "completed") {
-                                                        "Download complete. Launching installer…"
-                                                    } else {
-                                                        "Downloading update… $percent%"
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        override fun onError(message: String) {
-                                            runOnUiThread {
-                                                updateProgress = null
-                                                updateStatus = message
-                                            }
-                                        }
-                                    }
-                                )
-                            },
+                            onCheckUpdates = checkForUpdatesAction,
+                            onInstallAvailableUpdate = installAvailableUpdateAction,
                             onByokSaved = {
                                 aiDoubtViewModel.refreshConfigAndStream()
                             },
@@ -1205,6 +1263,28 @@ class NativeMainActivity : ComponentActivity() {
                                 showProfileSheet = false
                             },
                             onDismiss = { showProfileSheet = false }
+                        )
+                    }
+
+                    val playingVideo = activeStudyVideo
+                    if (playingVideo != null) {
+                        val ytPrefs = remember { getSharedPreferences("youtube_study", Context.MODE_PRIVATE) }
+                        StudyPlayer(
+                            video = playingVideo,
+                            nextVideos = activeStudyNextVideos,
+                            startSeconds = activeStudyVideoSeconds,
+                            onProgress = { seconds ->
+                                activeStudyVideoSeconds = seconds
+                                YouTubeStudyLogic.saveLastWatched(ytPrefs, playingVideo)
+                                ytPrefs.edit().putFloat(YouTubeStudyLogic.progressKey(playingVideo.id), seconds).apply()
+                            },
+                            onSelectVideo = { next ->
+                                YouTubeStudyLogic.saveLastWatched(ytPrefs, next)
+                                activeStudyVideo = next
+                                activeStudyVideoSeconds = YouTubeStudyLogic.progress(ytPrefs, next.id)
+                            },
+                            onBack = { activeStudyVideo = null },
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }

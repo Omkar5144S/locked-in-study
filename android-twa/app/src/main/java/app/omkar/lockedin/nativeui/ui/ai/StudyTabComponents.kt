@@ -3,8 +3,10 @@ package app.omkar.lockedin.nativeui.ui.ai
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,11 +15,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -68,48 +74,69 @@ fun StudySegmentedControl(
     textSecondary: Color,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
+            .statusBarsPadding()
             .padding(horizontal = 12.dp, vertical = 6.dp)
+            .heightIn(max = 44.dp)
             .height(44.dp)
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(surfaceColor)
             .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(3.dp)
     ) {
-        STUDY_SEGMENTS.forEach { seg ->
-            val selected = selectedTab == seg.key
-            val contentColor = if (selected) textPrimary else textSecondary
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(if (selected) primaryColor else Color.Transparent)
-                    .clickable { onSelectTab(seg.key) }
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = seg.icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = stringResource(seg.labelRes),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = contentColor,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+        val useScroll = maxWidth < 360.dp
+        val rowModifier = if (useScroll) {
+            Modifier
+                .fillMaxSize()
+                .horizontalScroll(rememberScrollState())
+        } else {
+            Modifier.fillMaxSize()
+        }
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            STUDY_SEGMENTS.forEach { seg ->
+                val selected = selectedTab == seg.key
+                val contentColor = if (selected) textPrimary else textSecondary
+                val itemModifier = if (useScroll) {
+                    Modifier
+                        .widthIn(min = 84.dp)
+                        .fillMaxHeight()
+                } else {
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                }
+                Row(
+                    modifier = itemModifier
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(if (selected) primaryColor else Color.Transparent)
+                        .clickable { onSelectTab(seg.key) }
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = seg.icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(seg.labelRes),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
