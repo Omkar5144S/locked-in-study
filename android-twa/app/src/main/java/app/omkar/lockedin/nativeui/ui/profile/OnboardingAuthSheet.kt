@@ -2,6 +2,8 @@ package app.omkar.lockedin.nativeui.ui.profile
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import androidx.compose.runtime.LaunchedEffect
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.settings.PrivacyPolicyScreen
+import app.omkar.lockedin.nativeui.ui.settings.TermsScreen
 
 import android.app.Activity
 import android.provider.Settings
@@ -67,7 +69,10 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
-import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Surface
+import app.omkar.lockedin.nativeui.ui.settings.PrivacyPolicyContent
+import app.omkar.lockedin.nativeui.ui.settings.TermsContent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -101,6 +106,9 @@ fun OnboardingAuthSheet(
     var authPhase by remember { mutableStateOf(AuthUiPhase.IDLE) }
     var pendingSuccessMessage by remember { mutableStateOf<String?>(null) }
     val isBusy = authPhase == AuthUiPhase.WORKING
+    var consentGiven by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
+    var showTerms by remember { mutableStateOf(false) }
     var inviteCodeInput by remember { mutableStateOf(ReferralRepository.getPendingReferralCode(context)) }
     val referralClaimed = remember { ReferralRepository.isReferralClaimed(context) }
     val haptics = rememberLockedInHaptics()
@@ -285,6 +293,54 @@ fun OnboardingAuthSheet(
                 Text(statusMsg!!, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
             }
 
+            // 0. Consent for Privacy Policy & Terms of Service
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.space3),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                var _ = consentGiven
+                OutlinedButton(
+                    onClick = { consentGiven = !consentGiven },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(Dimens.radiusSm),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (consentGiven) EmeraldFocus else SlateSurface,
+                        contentColor = if (consentGiven) TextPrimary else TextSecondary
+                    )
+                ) {
+                    Text(
+                        text = if (consentGiven) stringResource(R.string.onboarding_consent_agreed) else stringResource(R.string.onboarding_consent_unagreed),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(verticalArrangement = Arrangement.End, modifier = Modifier.padding(start = Dimens.space2)) {
+                    OutlinedButton(
+                        onClick = { showPrivacy = true },
+                        modifier = Modifier.weight(1f).align(Alignment.End),
+                        shape = RoundedCornerShape(Dimens.radiusXs),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Transparent,
+                            contentColor = TextMuted
+                        )
+                    ) {
+                        Text(stringResource(R.string.privacy_policy), style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { showTerms = true },
+                        modifier = Modifier.weight(1f).align(Alignment.End),
+                        shape = RoundedCornerShape(Dimens.radiusXs),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Transparent,
+                            contentColor = TextMuted
+                        )
+                    ) {
+                        Text(stringResource(R.string.terms_of_service), style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+
             if (!referralClaimed && !showEmailForm) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -323,6 +379,11 @@ fun OnboardingAuthSheet(
                     onClick = {
                         val act = context as? Activity ?: run { statusMsg = context.getString(R.string.auth_err_activity_unavailable); return@Button }
                         if (isBusy) return@Button
+                        if (!consentGiven) {
+                            statusMsg = context.getString(R.string.onboarding_consent_required)
+                            haptics.reject()
+                            return@Button
+                        }
                         authPhase = AuthStateMachine.startWorking()
                         scope.launch {
                             val result = AccountMigrationManager.requestGoogleIdentityAuthorization(act) { request ->
@@ -350,7 +411,7 @@ fun OnboardingAuthSheet(
                             }
                         }
                     },
-                    enabled = !isBusy,
+                    enabled = consentGiven && !isBusy,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
@@ -372,7 +433,7 @@ fun OnboardingAuthSheet(
                     onClick = { showEmailForm = true; isCreateAccount = false },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm),
-                    colors = ButtonDefaults.buttonColors(containerColor = SlateSurface, contentColor = TextPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = if (consentGiven) SlateSurface else SlateSurface.copy(alpha = 0.5f), contentColor = if (consentGiven) TextPrimary else TextMuted),
                 ) { Text(stringResource(R.string.onboarding_sign_in_email), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
                 OutlinedButton(onClick = { showEmailForm = true; isCreateAccount = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.radiusSm)) {
@@ -564,6 +625,27 @@ fun OnboardingAuthSheet(
                 style = MaterialTheme.typography.labelSmall,
                 color = TextMuted
             )
+        }
+    }
+
+    if (showPrivacy) {
+        Dialog(onDismissRequest = { showPrivacy = false }) {
+            Surface(
+                shape = RoundedCornerShape(Dimens.radiusLg),
+                color = SlateSurface
+            ) {
+                PrivacyPolicyContent(Modifier.heightIn(max = 560.dp))
+            }
+        }
+    }
+    if (showTerms) {
+        Dialog(onDismissRequest = { showTerms = false }) {
+            Surface(
+                shape = RoundedCornerShape(Dimens.radiusLg),
+                color = SlateSurface
+            ) {
+                TermsContent(Modifier.heightIn(max = 560.dp))
+            }
         }
     }
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.0.2 — Settings hub + legal (2026-12-14)
+
+- **Settings hub**: seven-card hub replacing single scroll (Account, Study, Focus, Appearance, Notifications, Data, About); search filters cards; each opens its own screen; no screen has more than 8 rows
+- **Privacy policy screen**: complete content hosted at `https://locked-in-study.pages.dev/privacy`; covers data collection, local storage, camera/mic, accessibility, usage stats, Drive, YouTube, third parties, account deletion
+- **Terms of service screen**: short plain TOS hosted at `/terms`; free app as-is, notes belong to user, no harassment in rooms, peer-to-peer rooms no recording, YouTube content belongs to creators, no warranty on exam outcomes
+- **Consent at sign-up**: `[ ] I agree to the Privacy Policy and Terms of Service` blocks Google and email sign-in until checked; choice persists locally; "Continue as Guest" shows note that cloud features need an account
+- **Delete account**: typed confirmation "DELETE" required; two-step confirmation; explains Firebase profile, room history, leaderboard rows, room history deleted; local notes preserved unless app data also cleared; calls Firebase `accounts:delete` endpoint; signs out to guest mode
+- **Version alignment**: `2.0.2` / `versionCode 245`
+
 ## v2.0.1 — Landscape OS mode (2026-12-14)
 
 - **In-app status line (`ui/shell/StatusLine.kt`)**: thin 28 dp row shown in landscape — time (HH:mm, tabular numerals), focus state + elapsed when a session is active, and battery percent + charging indicator (clock ticks once per minute, battery once per 5%); themed with `textSecondary`, hidden in portrait.

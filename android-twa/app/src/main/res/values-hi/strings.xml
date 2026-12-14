@@ -680,4 +680,43 @@
   <string name="audio_primary_track">मुख्य: %1$s</string>
   <string name="audio_layer_track">लेयर: %1$s</string>
   <string name="store_feed_pet">खिलाएं (%1$d🪙)</string>
+
+  <!-- Settings Hub cards -->
+  <string name="card_account">अकाउंट</string>
+  <string name="card_study">पढ़ाई</string>
+  <string name="card_focus">फोकस</string>
+  <string name="card_appearance">दिखावा</string>
+  <string name="card_notifications">नोटिफिकेशन</string>
+  <string name="card_data">डेटा</string>
+  <string name="card_about">के बारे में</string>
+
+  <!-- Card summaries -->
+  <string name="summary_guest">Guest मोड</string>
+  <string name="summary_account">%1$s में साइन इन</string>
+  <string name="summary_study">%1$d विषय</string>
+  <string name="summary_focus">%1$dm फोकस</string>
+  <string name="summary_theme">%1$s • %2$s</string>
+  <string name="summary_notifications">नोटिफिकेशन ON</string>
+  <string name="summary_data">%1$d आइटम स्टोर</string>
+  <string name="summary_about">वर्जन %1$s</string>
+
+  <!-- Onboarding consent -->
+  <string name="onboarding_consent_unagreed">मैं गोपनीयता नीति और सेवा की शर्तों से सहमत हूं</string>
+  <string name="onboarding_consent_agreed">सहमत</string>
+  <string name="onboarding_consent_required">साइन इन करने से पहले गोपनीयता नीति और सेवा की शर्तों से सहमत होना आवश्यक है</string>
+
+  <!-- Account screen -->
+  <string name="account_title">अकाउंट हटाएं</string>
+  <string name="account_delete_prompt">स्थायी रूप से अपना अकाउंट हटाने के लिए \"DELETE\" टाइप करें</string>
+  <string name="account_confirm_label">पुष्टिकरण</string>
+  <string name="account_delete_button">अकाउंट हटाएं</string>
+  <string name="account_delete_confirm_title">अकाउंट स्थायी रूप से हटाएं</string>
+  <string name="account_delete_confirm_body">Firebase प्रोफ़ाइल, रूम इतिहास, लीडरबोर्ड प्रविष्टियाँ और जुड़ा हुआ डेटा हटाया जाएगा। स्थानीय नोट्स तब तक संरक्षित रहेंगे जब तक ऐप डेटा भी साफ न किया जाए。</string>
+  <string name="account_delete_cancel">रद्द करें</string>
+  <string name="account_delete_confirm">हटाएं</string>
+  <string name="account_deleted_toast">अकाउंट सफलतापूर्वक हटाया गया</string>
+
+  <!-- Privacy & Terms -->
+  <string name="privacy_title">निजीता नीति</string>
+  <string name="terms_title">सेवा की शर्तें</string>
 </resources>

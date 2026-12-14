@@ -721,4 +721,43 @@
   <string name="audio_primary_track">Primary: %1$s</string>
   <string name="audio_layer_track">Layer: %1$s</string>
   <string name="store_feed_pet">Feed (%1$d🪙)</string>
+
+  <!-- Settings Hub cards -->
+  <string name="card_account">Account</string>
+  <string name="card_study">Study</string>
+  <string name="card_focus">Focus</string>
+  <string name="card_appearance">Appearance</string>
+  <string name="card_notifications">Notifications</string>
+  <string name="card_data">Data</string>
+  <string name="card_about">About</string>
+
+  <!-- Card summaries -->
+  <string name="summary_guest">Guest mode</string>
+  <string name="summary_account">%1$s signed in</string>
+  <string name="summary_study">%1$d subject(s)</string>
+  <string name="summary_focus">%1$dm default focus</string>
+  <string name="summary_theme">%1$s • %2$s</string>
+  <string name="summary_notifications">Notifications on</string>
+  <string name="summary_data">%1$d items stored</string>
+  <string name="summary_about">Version %1$s</string>
+
+  <!-- Onboarding consent -->
+  <string name="onboarding_consent_unagreed">I agree to the Privacy Policy and Terms of Service</string>
+  <string name="onboarding_consent_agreed">Agreed</string>
+  <string name="onboarding_consent_required">You must agree to the Privacy Policy and Terms of Service before signing in</string>
+
+  <!-- Account screen -->
+  <string name="account_title">Delete Account</string>
+  <string name="account_delete_prompt">Type \"DELETE\" to confirm permanent deletion of your account</string>
+  <string name="account_confirm_label">Confirmation</string>
+  <string name="account_delete_button">Delete Account</string>
+  <string name="account_delete_confirm_title">Permanently Delete Account</string>
+  <string name="account_delete_confirm_body">Are you sure you want to delete your account? This will remove: Firebase profile, room history, leaderboard entries, and linked data. Local notes will be preserved unless app data is also cleared.</string>
+  <string name="account_delete_cancel">Cancel</string>
+  <string name="account_delete_confirm">Delete</string>
+  <string name="account_deleted_toast">Account deleted successfully</string>
+
+  <!-- Privacy & Terms -->
+  <string name="privacy_title">Privacy Policy</string>
+  <string name="terms_title">Terms of Service</string>
 </resources>

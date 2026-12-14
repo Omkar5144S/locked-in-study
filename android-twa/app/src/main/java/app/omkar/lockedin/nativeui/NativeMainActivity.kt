@@ -237,6 +237,7 @@ class NativeMainActivity : ComponentActivity() {
                 }
 
                 var showSettings by remember { mutableStateOf(false) }
+                var showSettingsHub by remember { mutableStateOf(false) }
                 var showAccessibilityRationale by remember { mutableStateOf(false) }
                 var showProfileSheet by remember { mutableStateOf(false) }
                 var showSoundscapesSheet by remember { mutableStateOf(false) }
@@ -244,6 +245,7 @@ class NativeMainActivity : ComponentActivity() {
                 var showWardrobeSheet by remember { mutableStateOf(false) }
                 var evolutionCeremonyTrigger by remember { mutableIntStateOf(0) }
                 var showLeaderboardSheet by remember { mutableStateOf(false) }
+                var showAccountSheet by remember { mutableStateOf(false) }
                 var showOnboardingAuth by remember {
                     mutableStateOf(AccountMigrationManager.shouldShowFirstLaunchCard(this@NativeMainActivity))
                 }
@@ -367,7 +369,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onAvatarClick = openProfileAction,
                                     onCoinsClick = { showStoreSheet = true },
                                     onLeaderboardClick = { showLeaderboardSheet = true },
-                                    onSettingsClick = { showSettings = true },
+                                    onSettingsClick = { showSettingsHub = true },
                                     isSoundscapePlaying = soundscapeState.isPlaying,
                                     onSoundscapesClick = { showSoundscapesSheet = true },
                                     isNotesTabActive = currentDestination == LockedInDestination.Notes,
@@ -1029,7 +1031,18 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (showSettings) {
+                    if (showSettingsHub) {
+                        SettingsHub(
+                            onOpenAccount = { showAccountSheet = true },
+                            onOpenStudy = {},
+                            onOpenFocus = {},
+                            onOpenAppearance = {},
+                            onOpenNotifications = {},
+                            onOpenData = {},
+                            onOpenAbout = {},
+                            palette = LocalLockedInPalette.current,
+                        )
+                    } else if (showSettings) {
                         NativeSettingsSheet(
                             appVersion = StreamingApkUpdater.getInstalledVersionName(this@NativeMainActivity),
                             updateStatus = updateStatus,
