@@ -137,11 +137,12 @@ object StudyHistoryStore {
     const val KEY_LAST_STREAK_DATE = "last_streak_date"
     const val KEY_TODAY_MINUTES = "today_focus_minutes"
     const val KEY_TODAY_DATE = "today_date"
-    private const val KEY_DAILY_MINUTES_JSON = "daily_focus_minutes_json"
-    private const val KEY_SESSIONS_JSON = "study_sessions_json"
-    private const val KEY_BREAK_SESSIONS_JSON = "power_break_sessions_json"
-    private const val KEY_LECTURE_CHECKPOINTS_JSON = "lecture_checkpoints_json"
-    private const val KEY_RESOLVED_MISTAKES = "resolved_mistakes_v1"
+    // internal: AccountSyncManager reads/writes these blobs for multi-device account sync.
+    internal const val KEY_DAILY_MINUTES_JSON = "daily_focus_minutes_json"
+    internal const val KEY_SESSIONS_JSON = "study_sessions_json"
+    internal const val KEY_BREAK_SESSIONS_JSON = "power_break_sessions_json"
+    internal const val KEY_LECTURE_CHECKPOINTS_JSON = "lecture_checkpoints_json"
+    internal const val KEY_RESOLVED_MISTAKES = "resolved_mistakes_v1"
     private const val KEY_MISTAKE_MEDIA_JSON = "mistake_media_v1"
     private const val KEY_RECOVERED_DATES = "streak_recovered_dates_v1"
     private const val KEY_LAST_RECOVERY_MONTH = "streak_last_recovery_month_v1"
@@ -200,6 +201,7 @@ object StudyHistoryStore {
             true
         }
         prefs(ctx).edit().putStringSet(KEY_RESOLVED_MISTAKES, current).apply()
+        notifyCloudSync(ctx)
         return nowResolved
     }
 
@@ -315,6 +317,14 @@ object StudyHistoryStore {
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /**
+     * Debounced cloud push after a local study write. No-op for guests, signed-out users and
+     * offline devices, so it never blocks the local-first write path.
+     */
+    private fun notifyCloudSync(ctx: Context) {
+        runCatching { AccountSyncManager.requestSync(ctx) }
+    }
 
     fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
@@ -698,6 +708,7 @@ object StudyHistoryStore {
             .putInt(KEY_STREAK_DAYS, streak)
             .apply()
 
+        notifyCloudSync(ctx)
         return Pair(todayMins, streak)
     }
 
@@ -733,6 +744,7 @@ object StudyHistoryStore {
         dayArr.put(entry)
         sessionsRoot.put(dateKey, dayArr)
         p.edit().putString(KEY_SESSIONS_JSON, sessionsRoot.toString()).apply()
+        notifyCloudSync(ctx)
         return FlaggedMistakeEntry(
             dateKey = dateKey,
             subject = cleanSubject,
@@ -800,6 +812,7 @@ object StudyHistoryStore {
         })
         root.put(dateKey, dayArr)
         p.edit().putString(KEY_BREAK_SESSIONS_JSON, root.toString()).apply()
+        notifyCloudSync(ctx)
     }
 
     fun getPowerBreaksForDate(ctx: Context, dateKey: String): List<StudySessionRecord> {
@@ -848,6 +861,7 @@ object StudyHistoryStore {
         })
         root.put(dateKey, arr)
         p.edit().putString(KEY_LECTURE_CHECKPOINTS_JSON, root.toString()).apply()
+        notifyCloudSync(ctx)
         return checkpoint
     }
 

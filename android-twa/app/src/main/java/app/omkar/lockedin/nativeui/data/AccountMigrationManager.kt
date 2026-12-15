@@ -70,6 +70,7 @@ object AccountMigrationManager {
     fun shouldShowSignOut(signedInEmail: String): Boolean = signedInEmail.isNotBlank()
 
     fun signOutToGuest(context: Context) {
+        AccountSyncManager.onSignedOut()
         PresenceAuth.invalidateToken(context)
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
             .remove(KEY_SIGNED_IN_EMAIL)
@@ -217,6 +218,9 @@ object AccountMigrationManager {
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
             .putString(KEY_SIGNED_IN_EMAIL, response.optString("email", ""))
             .putBoolean(KEY_IS_GUEST, false).putBoolean(KEY_ONBOARDING_DISMISSED, true).apply()
+        // Guest-to-Google migration: merge whatever this device accumulated as a guest into
+        // the account document, then keep pushing changes to it.
+        AccountSyncManager.onSignedIn(context)
         Result.success("Signed in with Google")
     }
 
@@ -284,6 +288,9 @@ object AccountMigrationManager {
             .putBoolean(KEY_IS_GUEST, false)
             .putBoolean(KEY_ONBOARDING_DISMISSED, true)
             .apply()
+        // Link or sign-in succeeded: merge local guest progress into the account, never the
+        // other way round, then keep the account document up to date.
+        AccountSyncManager.onSignedIn(context)
         Result.success("Signed in as $cleanEmail")
     }
 

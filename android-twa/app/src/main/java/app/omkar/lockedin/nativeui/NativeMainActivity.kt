@@ -86,6 +86,7 @@ import app.omkar.lockedin.nativeui.data.AcademicStreamId
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.AppLanguageManager
+import app.omkar.lockedin.nativeui.data.AccountSyncManager
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.ProgressSyncCoordinator
 import app.omkar.lockedin.nativeui.data.PetMood
@@ -1373,6 +1374,13 @@ class NativeMainActivity : ComponentActivity() {
         ProgressSyncCoordinator.retryNow(this)
         aiDoubtViewModel.refreshConfigAndStream()
         calendarViewModel.refresh()
+        // Account sync: pull changes from other devices while the app is in the foreground and
+        // refresh the dashboard views when a pull changes local state (no manual reload).
+        AccountSyncManager.start(this) {
+            focusViewModel.refreshFromPrefs()
+            usageViewModel.refresh()
+            calendarViewModel.refresh()
+        }
     }
 
     override fun onPause() {
@@ -1380,6 +1388,7 @@ class NativeMainActivity : ComponentActivity() {
         focusViewModel.setAppForeground(false)
         notebookViewModel.flushPendingNotebookWrites()
         roomsViewModel.setAppForeground(false)
+        AccountSyncManager.stop()
     }
 
     private fun requestHighestRefreshRate() {

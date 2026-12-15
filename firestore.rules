@@ -705,6 +705,17 @@ service cloud.firestore {
     // Rules Collections
     // ===============================================================
 
+    // Validator for users/{userId}/sync/{docId} — one gzipped account snapshot per device set.
+    // Payloads are opaque to rules but size-capped so a document stays inside the Firestore limit.
+    function isValidSyncSnapshot(data) {
+      return data.keys().hasOnly(['schema', 'payload', 'updatedAtMs', 'deviceId', 'uid']) &&
+        data.schema == 'lockedin_account_sync_v1' &&
+        data.payload is string && data.payload.size() > 0 && data.payload.size() <= 900000 &&
+        data.updatedAtMs is number && data.updatedAtMs > 0 &&
+        (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 80)) &&
+        (!('uid' in data) || (data.uid is string && data.uid.size() <= 128));
+    }
+
     // Root-level default deny
     match /{document=**} {
       allow read, write: if false;
@@ -760,6 +771,14 @@ service cloud.firestore {
       // Subcollection: Synced progress snapshot (numbers only, never notes/audio)
       match /progress/{docId} {
         allow read, write: if isOwner(userId);
+      }
+
+      // Subcollection: Multi-device account sync (study sessions, progress, settings, dashboard state)
+      // Strictly owner-only: this holds the user's private study history.
+      match /sync/{docId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidSyncSnapshot(request.resource.data);
+        allow delete: if isOwner(userId);
       }
     }
 
