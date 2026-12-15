@@ -109,6 +109,9 @@ import app.omkar.lockedin.nativeui.data.StudyVideo
 import app.omkar.lockedin.nativeui.data.YouTubeCatalog
 import app.omkar.lockedin.nativeui.data.YouTubeStudyCatalogStore
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
+import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMood
+import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionZone
+import app.omkar.lockedin.nativeui.ui.ai.companion.RoamingCompanionMascot
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -669,6 +672,12 @@ fun StudyPlayer(
     }
     var currentSecond by remember(video.id) { mutableFloatStateOf(startSeconds) }
     var activePlayer by remember(video.id) { mutableStateOf<YouTubePlayer?>(null) }
+    var isPlayerPaused by remember(video.id) { mutableStateOf(false) }
+    var companionVisible by remember(video.id) { mutableStateOf(false) }
+    var companionDocked by remember(video.id) { mutableStateOf(true) }
+    var companionMood by remember(video.id) { mutableStateOf(CompanionMood.IDLE) }
+    var companionZone by remember(video.id) { mutableStateOf(CompanionZone.DOCK) }
+    var companionCue by remember(video.id) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(controlsVisible, controlsTimerKey, video.id) {
         if (controlsVisible) {
@@ -827,7 +836,20 @@ fun StudyPlayer(
                                             youTubePlayer: YouTubePlayer,
                                             state: PlayerConstants.PlayerState
                                         ) {
-                                            if (state == PlayerConstants.PlayerState.ENDED) ended = true
+                                            when (state) {
+                                                PlayerConstants.PlayerState.ENDED -> ended = true
+                                                PlayerConstants.PlayerState.PAUSED -> {
+                                                    isPlayerPaused = true
+                                                    companionVisible = true
+                                                    companionMood = CompanionMood.PAUSED
+                                                    companionZone = CompanionZone.VIDEO_PAUSE
+                                                    companionCue = null
+                                                }
+                                                PlayerConstants.PlayerState.PLAYING -> {
+                                                    isPlayerPaused = false
+                                                }
+                                                else -> Unit
+                                            }
                                         }
 
                                         override fun onError(
@@ -936,13 +958,46 @@ fun StudyPlayer(
                         onClick = {
                             if (theaterMode != TheaterMode.SPLIT) {
                                 theaterMode = TheaterMode.SPLIT
+                                companionVisible = true
+                                companionDocked = false
+                                companionMood = CompanionMood.ROADMAP
+                                companionZone = CompanionZone.ROADMAP_NEXT
                                 haptics.confirm()
                             }
                             pokeControls()
                         }
                     )
+                    TheaterModePill(
+                        label = if (!companionDocked && companionVisible) "Dock AI" else "AI Guide",
+                        selected = companionVisible && !companionDocked,
+                        onClick = {
+                            if (!companionVisible || companionDocked) {
+                                companionVisible = true
+                                companionDocked = false
+                                companionMood = if (isPlayerPaused) CompanionMood.PAUSED else CompanionMood.EXPLAINING
+                                companionZone = if (isPlayerPaused) CompanionZone.VIDEO_PAUSE else CompanionZone.WHITEBOARD_STEP
+                            } else {
+                                companionDocked = true
+                            }
+                            haptics.confirm()
+                            pokeControls()
+                        }
+                    )
                 }
             }
+
+            RoamingCompanionMascot(
+                visible = companionVisible || isPlayerPaused || effectiveMode == TheaterMode.SPLIT,
+                docked = companionDocked,
+                mood = companionMood,
+                zone = companionZone,
+                customCue = companionCue,
+                onDockToggle = { nextDocked -> companionDocked = nextDocked },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = 54.dp, end = 12.dp)
+            )
 
             if (blocked && !offline) {
                 Surface(
@@ -1150,6 +1205,13 @@ fun StudyPlayer(
             },
             aiViewModel = effectiveAiViewModel,
             onOpenByokSettings = onOpenByokSettings,
+            onCompanionSignal = { nextZone, nextMood, nextCue ->
+                companionVisible = true
+                companionDocked = false
+                companionZone = nextZone
+                companionMood = nextMood
+                companionCue = nextCue
+            },
             modifier = Modifier
                 .width(drawerWidthDp.dp)
                 .fillMaxHeight()

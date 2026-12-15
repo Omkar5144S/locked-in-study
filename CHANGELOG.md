@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0.9 — AI companion, analytics & Firestore rules fix (2026-12-15)
+
+- **Firestore rules (`firestore.rules`)**: Fixed syntax error in security rules.
+- **AI Companion & Study Split (`android-twa/.../ui/ai/companion/`, `StudySplitPane.kt`, `YouTubeStudyScreen.kt`, `js/ai-companion/`)**: Added AI companion UI, mascot, whiteboard, and video roadmap support.
+- **Analytics (`android-twa/.../ui/analytics/`, `NativeMainActivity.kt`, `LockedInDestinations.kt`)**: Added analytics screen and navigation wiring.
+- **Web utilities (`js/data-backup.js`, `js/error-boundary.js`, `js/feedback/`, `js/storage-guard.js`, `js/ui-a11y.js`, `index.html`)**: Added backup/restore, error boundary, feedback/haptics, storage guard, and accessibility helpers with unit tests.
+- **Version alignment**: `2.0.9` / `versionCode 252`.
+
 ## v2.0.8 — Admin powers + account persistence (2026-12-15)
 
 - **Admin unlimited coins (`EconomyAndPetStore.kt`)**: `EconomyState` gains `isAdminUnlimited` + `updatedAtMs` (both persisted). `spendCoins` keeps its negative-price guard first, then returns the state unchanged when unlimited; accessory level gates are skipped for admins. The flag can only be enabled via `setAdminUnlimitedEnabled` when `AdminGate.isAdmin(...)` passes, and load-time restore re-checks the signed-in email so a persisted flag never survives sign-out. Coin displays show `∞` in the top bar (`LockedInTopBar.kt`, `NativeMainActivity.kt`), study store (`StudyStoreSheet.kt`), pet wardrobe (`PetWardrobeSheet.kt`), settings (`PlaceholderScreens.kt`) and companion card (`FocusHomeScreen.kt`, new no-coin string variants in `values/` + `values-hi/`).

@@ -102,6 +102,8 @@ import app.omkar.lockedin.nativeui.ui.ai.StudyPlayer
 import app.omkar.lockedin.nativeui.ui.ai.StudySegmentedControl
 import app.omkar.lockedin.nativeui.ui.ai.YouTubeStudyScreen
 import app.omkar.lockedin.nativeui.ui.audio.SoundscapesSheet
+import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsScreen
+import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsViewModel
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
 import app.omkar.lockedin.nativeui.ui.cbt.CbtScreen
@@ -146,6 +148,7 @@ class NativeMainActivity : ComponentActivity() {
 
     private val focusViewModel: FocusViewModel by viewModels()
     private val usageViewModel: UsageViewModel by viewModels()
+    private val analyticsViewModel: AnalyticsViewModel by viewModels()
     private val roomsViewModel: RoomsViewModel by viewModels()
     private val notebookViewModel: NotebookViewModel by viewModels()
     private val aiDoubtViewModel: AiDoubtViewModel by viewModels()
@@ -549,6 +552,14 @@ class NativeMainActivity : ComponentActivity() {
                                     onSelectBestTimeRange = usageViewModel::setBestTimeRange,
                                     onExportCsv = { usageViewModel.exportCsv(this@NativeMainActivity) },
                                     onExportPdf = { usageViewModel.exportMonthlyPdf(this@NativeMainActivity) }
+                                )
+                                }
+                                LockedInDestination.Analytics -> {
+                                val analyticsState by analyticsViewModel.uiState.collectAsStateWithLifecycle()
+                                AnalyticsScreen(
+                                    state = analyticsState,
+                                    onSelectWindow = analyticsViewModel::selectWindow,
+                                    onRefresh = analyticsViewModel::refresh
                                 )
                                 }
                                 LockedInDestination.Rooms -> {

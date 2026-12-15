@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const ROOT = process.cwd();
+const DIR = 'js/ai-companion';
+const FILES = [
+  'mascot-figurine.js',
+  'socratic-whiteboard.js',
+  'video-roadmap.js',
+  'companion-overlay.js',
+  'index.js'
+];
+
+function loadCompanionModules() {
+  const store = new Map();
+  const sandbox = {
+    console,
+    URL,
+    Date,
+    Math,
+    JSON,
+    setTimeout,
+    clearTimeout,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+      clear: () => store.clear()
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  for (const f of ['mascot-figurine.js', 'socratic-whiteboard.js', 'video-roadmap.js']) {
+    const code = fs.readFileSync(path.join(ROOT, DIR, f), 'utf8');
+    vm.runInContext(code, ctx, { filename: `${DIR}/${f}` });
+  }
+  return sandbox;
+}
+
+const { AiCompanionMascot: mascot, AiSocraticWhiteboard: whiteboard, AiVideoRoadmap: roadmap } = loadCompanionModules();
+
+test('ai-companion files stay isolated inside js/ai-companion and wire once in index.html', () => {
+  for (const f of FILES) {
+    assert.ok(fs.existsSync(path.join(ROOT, DIR, f)), `missing ${DIR}/${f}`);
+  }
+  const actual = fs.readdirSync(path.join(ROOT, DIR)).sort();
+  assert.deepEqual(actual, [...FILES].sort());
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal((html.match(/js\/ai-companion\/index\.js/g) || []).length, 1);
+});
+
+test('Pillar 1 mascot builds lightweight SVG figurine, Hinglish cues, and clamped zone coordinates', () => {
+  const svg = mascot.buildMascotSvg('test');
+  assert.match(svg, /<svg[^>]+viewBox="0 0 120 132"/);
+  assert.match(svg, /data-part="arm-r"/);
+  assert.match(svg, /data-part="head"/);
+  assert.doesNotMatch(svg, /WebGL|THREE/i);
+
+  const pausedCue = mascot.pickCue('paused', 0);
+  assert.match(pausedCue, /Achha|Ruko|Break/i);
+
+  const coords = mascot.resolveZoneCoords('whiteboard-step', 400, 320);
+  assert.ok(coords.x >= 46 && coords.x <= 354);
+  assert.ok(coords.y >= 54 && coords.y <= 266);
+  assert.equal(coords.armPose, 'point-left');
+
+  const angles = mascot.computeArmAngles('celebrate', 0.5);
+  assert.ok(angles.leftShoulder > 100);
+  assert.ok(angles.rightShoulder < -100);
+});
+
+test('Pillar 2 whiteboard gates next step until recall check or 1-attempt Hint/Reveal escape hatch', () => {
+  const deck = whiteboard.buildTopicDeck('Rotational Motion Rolling', 'Physics');
+  const session = whiteboard.createWhiteboardSession(deck);
+
+  assert.equal(session.getStepIndex(), 0);
+  assert.equal(session.canAdvance(), false);
+  assert.equal(session.nextStep(), false);
+  assert.equal(session.showHint().allowed, false, 'hint requires 1 attempt first');
+  assert.equal(session.revealAndUnlock().allowed, false, 'reveal requires 1 attempt first');
+
+  // 1st weak attempt unlocks Hint & Reveal Escape Hatch so student is never soft-locked
+  const attempt1 = session.submitAttempt('no');
+  assert.equal(attempt1.passed, false);
+  assert.equal(session.canEscapeHatch(), true);
+  assert.equal(session.showHint().allowed, true);
+  assert.ok(session.revealAndUnlock().allowed);
+  assert.equal(session.canAdvance(), true);
+  assert.equal(session.nextStep(), true);
+  assert.equal(session.getStepIndex(), 1);
+
+  // Strong reasoning attempt unlocks immediately
+  const attempt2 = session.submitAttempt('Acceleration decreases because larger moment of inertia demands more torque');
+  assert.equal(attempt2.passed, true);
+  assert.equal(session.canAdvance(), true);
+});
+
+test('Pillar 3 video roadmap extracts YouTube IDs, slices long lectures, and tracks completion', () => {
+  assert.equal(roadmap.extractYouTubeId('https://www.youtube.com/watch?v=bhiW5wR6n7E&t=120s'), 'bhiW5wR6n7E');
+  assert.equal(roadmap.extractYouTubeId('https://youtu.be/8p1z7xM2q9K'), '8p1z7xM2q9K');
+  assert.equal(roadmap.formatTimestamp(4680), '1:18:00');
+  assert.equal(roadmap.formatTimestamp(1455), '24:15');
+
+  const plan = roadmap.buildLectureBlocks({
+    videoId: 'bhiW5wR6n7E',
+    title: 'Rotational Motion One-Shot',
+    subject: 'Physics',
+    durationSec: 4680
+  });
+  // 4 video chunks + 4 active recall checkpoints = 8 blocks
+  assert.equal(plan.blocks.length, 8);
+  assert.equal(plan.blocks[0].type, 'video');
+  assert.equal(plan.blocks[0].startSec, 0);
+  assert.equal(plan.blocks[1].type, 'recall');
+
+  const doneAfterToggle = roadmap.toggleBlockDone('bhiW5wR6n7E', 'bhiW5wR6n7E_part_1', true);
+  assert.equal(doneAfterToggle.bhiW5wR6n7E_part_1, true);
+
+  const summary = roadmap.computeProgress(plan, { bhiW5wR6n7E_part_1: true, bhiW5wR6n7E_recall_1: true });
+  assert.equal(summary.done, 2);
+  assert.equal(summary.total, 8);
+  assert.equal(summary.percent, 25);
+  assert.equal(summary.nextBlock.id, 'bhiW5wR6n7E_part_2');
+});

@@ -44,6 +44,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/storage-guard.js?v=6.10"></script>
+  <script src="js/error-boundary.js?v=6.10"></script>
 </head>
 <body>
 
@@ -672,6 +674,13 @@
               <input type="file" id="input-import-profile" accept="application/json" style="display:none;">
             </label>
             <button type="button" id="btn-generate-og" class="mod-btn" style="font-size:0.76rem;">📸 OG Preview</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+            <button type="button" id="btn-export-data-backup" class="mod-btn" style="font-size:0.76rem;" title="Download a JSON backup of study stats, tasks, and settings">💾 Export Data Backup</button>
+            <label class="mod-btn" style="cursor:pointer; display:inline-flex; align-items:center; font-size:0.76rem;" title="Restore study stats, tasks, and settings from a backup">
+              📥 Import Data Backup
+              <input type="file" id="input-import-data-backup" accept=".json" style="display:none;">
+            </label>
           </div>
         </div>
         <!-- Admin PIN Authentication (Hidden by default; revealed via ?admin=true or Ctrl+Shift+A) -->
@@ -1547,6 +1556,7 @@
   <script src="js/study-hub.js?v=6.9" defer></script>
   <script src="js/premium-features.js?v=6.4" defer></script>
   <script src="js/ui-feedback.js?v=6.4" defer></script>
+  <script src="js/feedback/index.js?v=2.0.8" defer></script>
   <script src="js/games/memory-match.js?v=6.9" defer></script>
   <script src="js/games/sudoku.js?v=6.9" defer></script>
   <script src="js/games/chess-puzzle.js?v=6.9" defer></script>
@@ -1554,5 +1564,8 @@
   <script src="js/games/word-search.js?v=6.9" defer></script>
   <script src="js/games/brain-gym.js?v=6.9" defer></script>
   <script src="js/app.js?v=6.9"></script>
+  <script src="js/ui-a11y.js?v=6.10"></script>
+  <script src="js/data-backup.js?v=6.10"></script>
+  <script src="js/ai-companion/index.js?v=2.0.8" defer></script>
 </body>
 </html>

@@ -54,6 +54,7 @@
   <string name="nav_notes">Notes</string>
   <string name="nav_study">Study</string>
   <string name="nav_usage">Usage</string>
+  <string name="nav_analytics">Analytics</string>
   <string name="nav_calendar">Calendar</string>
   <string name="cd_streak">Streak</string>
   <string name="cd_streak_coins">Streak %1$d, Coins %2$d</string>

@@ -63,6 +63,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.audio.UiSoundPlayer
 import app.omkar.lockedin.nativeui.data.StudyVideo
+import app.omkar.lockedin.nativeui.ui.ai.companion.AiCompanionDrawer
+import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMood
+import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionZone
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardModel
@@ -81,7 +84,8 @@ enum class TheaterMode { CINEMA, SPLIT }
 enum class SplitTab(val label: String) {
     NOTES("Notes"),
     SCRATCHPAD("Scratchpad"),
-    ASK_AI("Ask AI")
+    ASK_AI("Ask AI"),
+    COMPANION("AI Guide")
 }
 
 /**
@@ -258,6 +262,7 @@ fun StudySplitPane(
     onSeek: (Float) -> Unit,
     aiViewModel: AiDoubtViewModel,
     onOpenByokSettings: () -> Unit = {},
+    onCompanionSignal: (CompanionZone, CompanionMood, String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -355,6 +360,13 @@ fun StudySplitPane(
                     currentSecond = currentSecond,
                     aiViewModel = aiViewModel,
                     onOpenByokSettings = onOpenByokSettings,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                SplitTab.COMPANION -> AiCompanionDrawer(
+                    video = video,
+                    onSeek = onSeek,
+                    onCompanionSignal = onCompanionSignal,
                     modifier = Modifier.fillMaxSize()
                 )
             }

@@ -1,0 +1,315 @@
+package app.omkar.lockedin.nativeui.ui.ai.companion
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+
+/**
+ * Pillar 1 Compose Mascot: 3D-shaded articulated humanoid figurine rendered via
+ * Canvas + GPU-deferred graphicsLayer transforms. Hops between zones, reacts
+ * with Hinglish/English micro-cues, and docks into a tiny pill anytime without
+ * blocking video controls.
+ */
+@Composable
+fun RoamingCompanionMascot(
+    visible: Boolean,
+    docked: Boolean,
+    mood: CompanionMood,
+    zone: CompanionZone,
+    customCue: String? = null,
+    onDockToggle: (Boolean) -> Unit,
+    onTapCueCycle: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    if (!visible) return
+
+    val palette = LocalLockedInPalette.current
+    val motionScale = rememberMotionDurationScale()
+    var cueSeed by remember { mutableIntStateOf(0) }
+
+    if (docked) {
+        Row(
+            modifier = modifier
+                .clip(RoundedCornerShape(50))
+                .background(palette.surface.copy(alpha = 0.94f))
+                .border(1.dp, palette.primary.copy(alpha = 0.55f), RoundedCornerShape(50))
+                .clickable { onDockToggle(false) }
+                .padding(horizontal = 11.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF34D399))
+            )
+            Text(
+                text = "AI Guide",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+        return
+    }
+
+    val phase: Float
+    if (motionScale > 0f) {
+        val infinite = rememberInfiniteTransition(label = "companion_hop")
+        phase = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "companion_phase"
+        ).value
+    } else {
+        phase = 0f
+    }
+
+    val targetOffsetX = when (zone) {
+        CompanionZone.VIDEO_PAUSE -> -12f
+        CompanionZone.WHITEBOARD_STEP, CompanionZone.ROADMAP_NEXT, CompanionZone.RECALL_GATE -> 10f
+        CompanionZone.DOCK -> 0f
+    }
+    val hopShiftX by animateFloatAsState(
+        targetValue = targetOffsetX,
+        animationSpec = if (motionScale == 0f) snap() else spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        label = "companion_hop_x"
+    )
+
+    val cueText = customCue?.takeIf { it.isNotBlank() } ?: CompanionMascotLogic.pickCue(mood, cueSeed)
+    val armPose = when (mood) {
+        CompanionMood.CELEBRATING -> "celebrate"
+        CompanionMood.THINKING -> "think"
+        else -> zone.armPose
+    }
+    val angles = CompanionMascotLogic.armAngles(armPose, phase)
+    val bobY = if (motionScale == 0f) 0f else sin(phase * 2f) * 4f
+    val hopBounce = if (motionScale == 0f) 0f else abs(sin(phase)) * 6f
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        // Speech cue bubble + minimize button
+        Row(
+            modifier = Modifier
+                .widthIn(max = 210.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xEE0F172A))
+                .border(
+                    1.dp,
+                    if (mood == CompanionMood.CELEBRATING) Color(0xFF34D399) else Color(0xFF38BDF8).copy(alpha = 0.6f),
+                    RoundedCornerShape(12.dp)
+                )
+                .padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = cueText,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "✕",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF94A3B8),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clickable { onDockToggle(true) }
+                    .padding(horizontal = 3.dp)
+            )
+        }
+
+        // Articulated 3D-shaded humanoid figurine on Canvas
+        Canvas(
+            modifier = Modifier
+                .size(width = 72.dp, height = 82.dp)
+                .graphicsLayer {
+                    translationX = hopShiftX
+                    translationY = -bobY - hopBounce
+                }
+                .clickable {
+                    cueSeed++
+                    onTapCueCycle()
+                }
+        ) {
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+
+            // Ground shadow
+            drawOval(
+                color = Color.Black.copy(alpha = 0.36f),
+                topLeft = Offset(cx - w * 0.24f, h * 0.89f),
+                size = Size(w * 0.48f, h * 0.08f)
+            )
+
+            // Legs
+            val legW = w * 0.10f
+            val legH = h * 0.18f
+            drawRoundRect(
+                color = Color(0xFF3B82F6),
+                topLeft = Offset(cx - w * 0.14f, h * 0.70f),
+                size = Size(legW, legH),
+                cornerRadius = CornerRadius(legW / 2f, legW / 2f)
+            )
+            drawRoundRect(
+                color = Color(0xFF3B82F6),
+                topLeft = Offset(cx + w * 0.04f, h * 0.70f),
+                size = Size(legW, legH),
+                cornerRadius = CornerRadius(legW / 2f, legW / 2f)
+            )
+
+            // Left Articulated Arm
+            rotate(degrees = angles.leftShoulderDeg * 0.35f, pivot = Offset(cx - w * 0.20f, h * 0.48f)) {
+                drawRoundRect(
+                    color = Color(0xFF93C5FD),
+                    topLeft = Offset(cx - w * 0.29f, h * 0.46f),
+                    size = Size(w * 0.09f, h * 0.22f),
+                    cornerRadius = CornerRadius(8f, 8f)
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = w * 0.045f,
+                    center = Offset(cx - w * 0.245f, h * 0.69f)
+                )
+            }
+
+            // 3D-shaded Torso
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF38BDF8), Color(0xFF4F46E5), Color(0xFF1E1B4B)),
+                    start = Offset(cx - w * 0.18f, h * 0.42f),
+                    end = Offset(cx + w * 0.20f, h * 0.73f)
+                ),
+                topLeft = Offset(cx - w * 0.19f, h * 0.43f),
+                size = Size(w * 0.38f, h * 0.30f),
+                cornerRadius = CornerRadius(w * 0.14f, w * 0.14f)
+            )
+            // Chest core emblem
+            drawCircle(
+                color = if (mood == CompanionMood.CELEBRATING) Color(0xFFFBBF24) else Color(0xFF34D399),
+                radius = w * 0.055f,
+                center = Offset(cx, h * 0.58f)
+            )
+
+            // Right Articulated Arm (pointing/waving)
+            rotate(degrees = angles.rightShoulderDeg * 0.35f, pivot = Offset(cx + w * 0.20f, h * 0.48f)) {
+                drawRoundRect(
+                    color = Color(0xFFBAE6FD),
+                    topLeft = Offset(cx + w * 0.20f, h * 0.46f),
+                    size = Size(w * 0.09f, h * 0.22f),
+                    cornerRadius = CornerRadius(8f, 8f)
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = w * 0.045f,
+                    center = Offset(cx + w * 0.245f, h * 0.69f)
+                )
+            }
+
+            // Head + Antenna + Visor
+            val headTilt = if (mood == CompanionMood.THINKING) -8f else sin(phase) * 4f
+            rotate(degrees = headTilt, pivot = Offset(cx, h * 0.34f)) {
+                drawLine(
+                    color = Color(0xFF93C5FD),
+                    start = Offset(cx, h * 0.13f),
+                    end = Offset(cx, h * 0.04f),
+                    strokeWidth = 4f,
+                    cap = StrokeCap.Round
+                )
+                drawCircle(color = Color(0xFF34D399), radius = w * 0.036f, center = Offset(cx, h * 0.04f))
+                drawRoundRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFE0F2FE), Color(0xFF60A5FA), Color(0xFF1D4ED8)),
+                        center = Offset(cx - w * 0.06f, h * 0.20f),
+                        radius = w * 0.40f
+                    ),
+                    topLeft = Offset(cx - w * 0.24f, h * 0.12f),
+                    size = Size(w * 0.48f, h * 0.32f),
+                    cornerRadius = CornerRadius(w * 0.18f, w * 0.18f)
+                )
+                // Visor
+                drawRoundRect(
+                    color = Color(0xFF0F172A),
+                    topLeft = Offset(cx - w * 0.18f, h * 0.19f),
+                    size = Size(w * 0.36f, h * 0.18f),
+                    cornerRadius = CornerRadius(w * 0.09f, w * 0.09f)
+                )
+                // Eyes
+                drawCircle(color = Color(0xFF38BDF8), radius = w * 0.032f, center = Offset(cx - w * 0.08f, h * 0.26f))
+                drawCircle(color = Color(0xFF38BDF8), radius = w * 0.032f, center = Offset(cx + w * 0.08f, h * 0.26f))
+                // Smile / Thinking mouth
+                val mouthPath = Path().apply {
+                    moveTo(cx - w * 0.055f, h * 0.32f)
+                    if (mood == CompanionMood.CELEBRATING) {
+                        quadraticTo(cx, h * 0.37f, cx + w * 0.055f, h * 0.32f)
+                    } else {
+                        quadraticTo(cx, h * 0.345f, cx + w * 0.055f, h * 0.32f)
+                    }
+                }
+                drawPath(
+                    path = mouthPath,
+                    color = Color(0xFF67E8F9),
+                    style = Stroke(width = 2.6f, cap = StrokeCap.Round)
+                )
+            }
+        }
+    }
+}
