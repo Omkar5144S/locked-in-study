@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.navigation
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.PremiumCoinGlyph
+import app.omkar.lockedin.nativeui.ui.theme.tabular
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -143,7 +145,7 @@ fun LockedInTopBar(
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         text = "$streakDays",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                         color = AmberStreak,
                         fontWeight = FontWeight.Bold
                     )
@@ -158,16 +160,14 @@ fun LockedInTopBar(
                         .padding(horizontal = Dimens.space2, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MonetizationOn,
-                        contentDescription = stringResource(R.string.cd_study_store_coins),
-                        tint = AmberStreak,
-                        modifier = Modifier.size(13.dp)
+                    PremiumCoinGlyph(
+                        size = 13.dp,
+                        tint = AmberStreak
                     )
-                    Spacer(modifier = Modifier.width(2.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = coinsLabel,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     )

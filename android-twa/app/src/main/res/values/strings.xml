@@ -50,12 +50,17 @@
 
   <!-- Bottom Navigation & Top Bar -->
   <string name="nav_focus">Focus</string>
-  <string name="nav_rooms">Rooms</string>
-  <string name="nav_notes">Notes</string>
   <string name="nav_study">Study</string>
+  <string name="nav_notes">Notes</string>
+  <string name="nav_rooms">Rooms</string>
+  <string name="nav_insights">Insights</string>
   <string name="nav_usage">Usage</string>
   <string name="nav_analytics">Analytics</string>
   <string name="nav_calendar">Calendar</string>
+  <string name="insights_tab_overview">Overview</string>
+  <string name="insights_tab_calendar">Calendar</string>
+  <string name="insights_tab_app_usage">App Usage</string>
+  <string name="focus_start_focus">Start Focus</string>
   <string name="cd_streak">Streak</string>
   <string name="cd_streak_coins">Streak %1$d, Coins %2$d</string>
   <string name="cd_study_store_coins">Study Store &amp; Coins</string>
@@ -295,9 +300,10 @@
   <string name="focus_chip_pw">Physics Wallah (PW)</string>
   <string name="focus_chip_block_shorts">Block Shorts</string>
   <string name="focus_chip_floating_hud">Floating HUD Bubble</string>
-  <string name="focus_perm_summary">A11y: %1$s • Usage: %2$s</string>
+  <string name="focus_perm_summary">App Blocker: %1$s • Usage: %2$s</string>
   <string name="focus_state_active">Active</string>
   <string name="focus_state_off">Off</string>
+  <string name="focus_state_setup_needed">Setup needed</string>
   <string name="focus_more_study_apps">More Study Apps</string>
   <string name="focus_guard_sheet_title">Study-App Guard &amp; Permissions</string>
   <string name="focus_guard_sheet_desc">Enable these Android permissions so LOCKED-IN blocks distracting apps &amp; Shorts without interrupting YouTube lectures or Physics Wallah.</string>
@@ -326,8 +332,8 @@
   <string name="rooms_cd_refresh">Refresh rooms</string>
   <string name="rooms_joining">Joining…</string>
   <string name="rooms_create">Create</string>
-  <string name="rooms_notebook_card_title">Subject Notebooks &amp; Rough-Work Pad</string>
-  <string name="rooms_notebook_card_sub">Offline .json.gz slide decks • + Photo • ML Kit Ink</string>
+  <string name="rooms_notebook_card_title">Subject Notebooks</string>
+  <string name="rooms_notebook_card_sub">Offline notebooks • Photo &amp; stylus ink</string>
   <string name="rooms_open">Open</string>
   <string name="rooms_retry_sync">Retry Sync</string>
   <string name="rooms_cloud_blocked_title">Cloud Sync Blocked (HTTP 403: PERMISSION_DENIED)</string>
@@ -749,6 +755,7 @@
   <string name="summary_notifications">Notifications on</string>
   <string name="summary_data">%1$d items stored</string>
   <string name="summary_about">Version %1$s</string>
+  <string name="about_diagnostics_desc">App version, signing info, and crash log export.</string>
 
   <!-- Onboarding consent -->
   <string name="onboarding_consent_unagreed">I agree to the Privacy Policy and Terms of Service</string>

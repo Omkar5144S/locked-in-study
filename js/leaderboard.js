@@ -156,11 +156,14 @@ class LeaderboardManager {
     }
     const streakBadge = document.getElementById('user-streak-badge');
     if (streakBadge) {
-      streakBadge.textContent = `🔥 ${this.currentUser.dailyStreak || 1} Day`;
+      streakBadge.textContent = `${this.currentUser.dailyStreak || 1} Day`;
     }
     const gamificationPill = document.getElementById('user-gamification-pill');
     if (gamificationPill) {
-      gamificationPill.textContent = `⭐ Lvl ${this.currentUser.level || 1} | 🔥 ${this.currentUser.dailyStreak || 1}d | 🪙 ${this.currentUser.coins || 0}`;
+      gamificationPill.innerHTML =
+        `<span style="color:#f59e0b;">Lvl ${this.currentUser.level || 1}</span> · ` +
+        `<span>${this.currentUser.dailyStreak || 1}d</span> · ` +
+        `<span style="color:#f59e0b;">${this.currentUser.coins || 0}c</span>`;
     }
     const petEl = document.getElementById('study-pet-hud');
     if (petEl) {
@@ -315,10 +318,10 @@ class LeaderboardManager {
           const tr = document.createElement('tr');
           tr.className = u.uid === this.currentUser.uid ? 'current-user-row' : '';
 
-          let rankBadge = `${index + 1}`;
-          if (index === 0) rankBadge = '🥇';
-          else if (index === 1) rankBadge = '🥈';
-          else if (index === 2) rankBadge = '🥉';
+          let rankBadge = `#${index + 1}`;
+          if (index === 0) rankBadge = '<span style="color:#f59e0b;font-weight:800;">#1</span>';
+          else if (index === 1) rankBadge = '<span style="color:#cbd5e1;font-weight:800;">#2</span>';
+          else if (index === 2) rankBadge = '<span style="color:#d97706;font-weight:800;">#3</span>';
 
           const hours = (u.cleanStudyMinutes / 60).toFixed(1);
 
@@ -351,8 +354,8 @@ class LeaderboardManager {
           const tr = document.createElement('tr');
           tr.className = u.uid === this.currentUser.uid ? 'current-user-shame-row' : '';
 
-          let rankBadge = `${index + 1}`;
-          if (index === 0) rankBadge = '🤡 #1 Slacker';
+          let rankBadge = `#${index + 1}`;
+          if (index === 0) rankBadge = '#1 Slacker';
 
           const readableTrigger = (u.topTrigger || 'None')
             .replace(/_/g, ' ')
@@ -365,7 +368,7 @@ class LeaderboardManager {
               <span class="user-name shame-text">${this.escapeHtml(u.displayName)}</span>
               <span class="shame-reason">Top: ${this.escapeHtml(readableTrigger)}</span>
             </td>
-            <td class="shame-count-col">🚨 ${u.shameCount}x</td>
+            <td class="shame-count-col">${u.shameCount}x</td>
             <td class="penalty-col"><span class="minus-points">-${u.pointsLost || u.shameCount * 20}</span></td>
           `;
           shameTbody.appendChild(tr);

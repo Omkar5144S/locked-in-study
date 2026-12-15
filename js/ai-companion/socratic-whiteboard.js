@@ -1,14 +1,120 @@
 /**
  * socratic-whiteboard.js
- * Pillar 2: Socratic & Feynman Interactive Whiteboard.
- * Step-by-step diagrammatic explanations + formulas + Active-Recall Gate
- * with a smart 1-attempt Hint / Reveal Escape Hatch so students never get soft-locked.
+ * Pillar 2: Socratic & Feynman Interactive Whiteboard (v2.2.0).
+ * Subject-aware diagrammatic explanations (Biology, Organic/Physical/Inorganic Chemistry,
+ * Physics, Maths, IP/Coding) + strict non-empty diagram nodes + Active-Recall Gate.
  */
 (function (root) {
   'use strict';
 
+  const FALLBACK_NODES = {
+    'Biology': ['Precursor / Stimulus', 'Physiological Pathway', 'NCERT Output'],
+    'Organic Chemistry': ['Substrate + Reagent', 'Intermediate / TS', 'Major Product'],
+    'Physical Chemistry': ['Initial State', 'Governing Law', 'Equilibrium / Yield'],
+    'Inorganic Chemistry': ['Valence / Ligands', 'Orbital / CFT Split', 'Geometry & Trend'],
+    'Physics': ['Forces / Field', 'Conservation Law', 'Target Quantity'],
+    'Maths': ['Domain & Setup', 'Key Transform', 'Exact Solution'],
+    'IP / Coding': ['Input / Schema', 'Logic / Query', 'Output & Complexity']
+  };
+
+  const BIO_TERMS = [
+    'biolog', 'neet', 'botan', 'zoolog', 'respirat', 'alveol', 'hemoglobin',
+    'oxyhemoglobin', 'breathing', 'gas exchange', 'photosynth', 'calvin', 'krebs',
+    'glycolys', 'nephron', 'cardiac', 'synapse', 'neuron', 'mitosis', 'meiosis',
+    'dna', 'rna', 'transcript', 'translat', 'genetics', 'mendel', 'enzyme',
+    'endocrine', 'hormone', 'kidney', 'heart', 'circulation', 'digestion',
+    'plant physio', 'human physio', 'ecology', 'biomolecul', 'cell cycle', 'ncert bio'
+  ];
+  const ORGANIC_TERMS = [
+    'organic', 'goc', 'hydrocarbon', 'alkane', 'alkene', 'alkyne', 'haloa',
+    'alcohol', 'phenol', 'ether', 'aldehyde', 'ketone', 'carboxyl', 'amine',
+    'isomer', 'sn1', 'sn2', 'aldol', 'cannizzaro', 'carbocation', 'resonance',
+    'inductive', 'aromatic', 'benzene', 'iupac', 'grignard', 'reaction mech'
+  ];
+  const INORGANIC_TERMS = [
+    'inorganic', 'periodic', 'p-block', 'd-block', 'f-block', 's-block',
+    'coordination', 'ligand', 'vsepr', 'hybridiz', 'metallurg', 'chemical bonding',
+    'crystal field', 'molecular orbital'
+  ];
+  const PHYSICAL_CHEM_TERMS = [
+    'physical chem', 'enthalpy', 'entropy', 'gibbs', 'equilibr', 'electrochem',
+    'nernst', 'kinetics', 'rate law', 'arrhenius', 'mole concept', 'stoichiometr',
+    'atomic structure', 'colligative', 'raoult', 'solid state', 'surface chem',
+    'thermochemistry', 'ionic eq'
+  ];
+  const CODING_TERMS = [
+    'informatics', 'python', 'pandas', 'dataframe', 'sql', 'mysql', 'database',
+    'coding', 'programming', 'algorithm', 'data structure', 'binary search',
+    'recursion', 'linked list', 'stack', 'queue', 'computer science', 'kotlin', 'javascript'
+  ];
+  const MATHS_TERMS = [
+    'math', 'calcul', 'integr', 'different', 'algebra', 'matrix', 'matrices',
+    'determinant', 'vector', '3d geom', 'conic', 'parabola', 'ellipse',
+    'hyperbola', 'trigon', 'probab', 'permut', 'combinat', 'complex number',
+    'quadratic', 'sequence', 'series', 'continuity', 'king property'
+  ];
+  const PHYSICS_TERMS = [
+    'phys', 'rotat', 'torque', 'rolling', 'gauss', 'electrostat', 'flux',
+    'kinematic', 'newton', 'gravitat', 'fluid', 'optic', 'magnet', 'semiconductor',
+    'current elec', 'capacit', 'induct', 'moment of inertia'
+  ];
+
+  function hasAny(haystack, terms) {
+    for (let i = 0; i < terms.length; i++) {
+      if (haystack.indexOf(terms[i]) !== -1) return true;
+    }
+    return false;
+  }
+
+  function detectSubject(title, category, tags) {
+    const tagText = Array.isArray(tags) ? tags.join(' ') : String(tags || '');
+    const titleAndTags = (String(title || '') + ' ' + tagText).toLowerCase();
+    const catLow = String(category || '').trim().toLowerCase();
+
+    if (hasAny(titleAndTags, BIO_TERMS)) return 'Biology';
+    if (hasAny(titleAndTags, ORGANIC_TERMS)) return 'Organic Chemistry';
+    if (hasAny(titleAndTags, INORGANIC_TERMS)) return 'Inorganic Chemistry';
+    if (hasAny(titleAndTags, PHYSICAL_CHEM_TERMS)) return 'Physical Chemistry';
+    if (hasAny(titleAndTags, CODING_TERMS)) return 'IP / Coding';
+    if (hasAny(titleAndTags, MATHS_TERMS)) return 'Maths';
+    if (hasAny(titleAndTags, PHYSICS_TERMS)) return 'Physics';
+
+    if (catLow.indexOf('bio') !== -1 || catLow.indexOf('botan') !== -1 || catLow.indexOf('zool') !== -1) return 'Biology';
+    if (catLow.indexOf('organic') !== -1) return 'Organic Chemistry';
+    if (catLow.indexOf('inorganic') !== -1) return 'Inorganic Chemistry';
+    if (catLow.indexOf('chem') !== -1 || titleAndTags.indexOf('chem') !== -1) return 'Physical Chemistry';
+    if (catLow.indexOf('informatic') !== -1 || catLow.indexOf('cod') !== -1 || catLow.indexOf('comp') !== -1 || catLow === 'ip') return 'IP / Coding';
+    if (catLow.indexOf('math') !== -1) return 'Maths';
+    return 'Physics';
+  }
+
+  function validateDiagramNodes(nodes, subject) {
+    const fallback = FALLBACK_NODES[subject] || FALLBACK_NODES.Physics;
+    const list = Array.isArray(nodes) ? nodes : [];
+    const out = [];
+    for (let i = 0; i < 3; i++) {
+      const candidate = String(list[i] || '').trim();
+      out.push(candidate || fallback[i]);
+    }
+    return out;
+  }
+
+  function normalizeDeck(deck) {
+    const subj = deck.subject || 'Physics';
+    return {
+      id: deck.id,
+      subject: subj,
+      title: deck.title,
+      steps: (deck.steps || []).map(function (st) {
+        return Object.assign({}, st, {
+          diagramNodes: validateDiagramNodes(st.diagramNodes, subj)
+        });
+      })
+    };
+  }
+
   const DEMO_DECKS = [
-    {
+    normalizeDeck({
       id: 'torque-equilibrium',
       subject: 'Physics',
       title: 'Rotational Torque & Rolling Condition',
@@ -17,6 +123,7 @@
           badge: 'Step 1 · Visual Setup',
           title: 'Free-Body Diagram on an Incline',
           diagramKind: 'incline',
+          diagramNodes: ['mg sin(theta)', 'Static Friction f_s', 'Pure Rolling v = wR'],
           formula: 'tau = r x F = R * f_s   and   mg sin(theta) - f_s = m * a',
           callout: 'Gravity pulls the centre of mass down; static friction acts uphill at the contact point to spin the wheel.',
           gate: {
@@ -30,6 +137,7 @@
           badge: 'Step 2 · Rotational Law',
           title: 'Coupling Angular & Linear Acceleration',
           diagramKind: 'couple',
+          diagramNodes: ['Torque = f_s * R', 'I * alpha Coupling', 'Linear a = alpha * R'],
           formula: 'f_s * R = I * alpha   and   a = alpha * R',
           callout: 'No slipping locks translation and rotation together: faster spin requires proportionately higher linear acceleration.',
           gate: {
@@ -43,6 +151,7 @@
           badge: 'Step 3 · Exam Shortcut',
           title: 'Universal Incline Acceleration Formula',
           diagramKind: 'graph',
+          diagramNodes: ['Sphere (2/5)', 'Cylinder (1/2)', 'Ring (1)'],
           formula: 'a = (g * sin(theta)) / (1 + k^2 / R^2)',
           callout: 'Sphere (k^2/R^2 = 2/5) beats Cylinder (1/2), which beats Ring (1) — independent of mass and radius!',
           gate: {
@@ -53,8 +162,8 @@
           }
         }
       ]
-    },
-    {
+    }),
+    normalizeDeck({
       id: 'gauss-law',
       subject: 'Physics',
       title: 'Electrostatics · Gauss Law Symmetry',
@@ -63,6 +172,7 @@
           badge: 'Step 1 · Gaussian Surface',
           title: 'Pick Symmetry Where |E| Is Constant',
           diagramKind: 'sphere',
+          diagramNodes: ['+Q Enclosed', 'Gaussian Surface', 'Flux = Q / eps_0'],
           formula: 'Flux = integral(E . dA) = Q_enclosed / epsilon_0',
           callout: 'Never integrate blind! Choose a sphere, cylinder, or pillbox where E is either parallel or perpendicular to dA.',
           gate: {
@@ -76,6 +186,7 @@
           badge: 'Step 2 · Inside vs Outside',
           title: 'Solid Non-Conducting Sphere Field',
           diagramKind: 'graph',
+          diagramNodes: ['Inside: E ~ r', 'Surface: kQ/R^2', 'Outside: E ~ 1/r^2'],
           formula: 'Inside (r < R): E = (rho * r) / (3 * epsilon_0)   |   Outside: E = kQ / r^2',
           callout: 'Inside a uniform sphere, enclosed charge scales as r^3 while area scales as r^2 — leaving E linearly proportional to r!',
           gate: {
@@ -86,8 +197,8 @@
           }
         }
       ]
-    },
-    {
+    }),
+    normalizeDeck({
       id: 'kings-property',
       subject: 'Maths',
       title: 'Definite Integration · King Property',
@@ -96,6 +207,7 @@
           badge: 'Step 1 · Reflection Trick',
           title: 'Mirror Limits with x -> (a + b - x)',
           diagramKind: 'graph',
+          diagramNodes: ['f(x) on [a, b]', 'Mirror f(a + b - x)', '2I = int 1 dx'],
           formula: 'I = int_a^b f(x) dx = int_a^b f(a + b - x) dx',
           callout: 'Adding the original integral and its mirrored version often collapses messy denominators to 1!',
           gate: {
@@ -109,6 +221,7 @@
           badge: 'Step 2 · Symmetry Check',
           title: 'Zero-to-2a Split & Odd/Even Shortcut',
           diagramKind: 'couple',
+          diagramNodes: ['Test f(2a - x)', 'Check Odd / Even', 'Collapse or Double'],
           formula: 'int_-a^a f(x) dx = 0  if f(-x) = -f(x)   |   2 int_0^a f(x) dx  if even',
           callout: 'Always test f(-x) first on symmetric limits [-a, a] — 30% of JEE definite integral problems vanish to 0!',
           gate: {
@@ -119,55 +232,351 @@
           }
         }
       ]
-    }
-  ];
-
-  function buildTopicDeck(topicTitle, subject) {
-    const clean = String(topicTitle || '').trim();
-    const low = clean.toLowerCase();
-    if (low.includes('gauss') || low.includes('electrostat') || low.includes('flux')) return DEMO_DECKS[1];
-    if (low.includes('integr') || low.includes('king') || low.includes('calculus') || (subject || '').toLowerCase() === 'maths') {
-      return DEMO_DECKS[2];
-    }
-    if (!clean || low.includes('rotat') || low.includes('torque') || low.includes('physics')) {
-      return DEMO_DECKS[0];
-    }
-    return {
-      id: 'custom-' + low.replace(/[^a-z0-9]+/g, '-').slice(0, 28),
-      subject: subject || 'Study',
-      title: clean,
+    }),
+    normalizeDeck({
+      id: 'bio-respiration',
+      subject: 'Biology',
+      title: 'Breathing & Exchange of Gases (NCERT)',
       steps: [
         {
-          badge: 'Step 1 · Core Model',
-          title: 'Break "' + clean.slice(0, 42) + '" to First Principles',
+          badge: 'Step 1 · Physiological Pathway',
+          title: 'Alveolar Diffusion & Oxygen Binding',
           diagramKind: 'couple',
-          formula: 'Inputs  --->  Governing Law / Invariant  --->  Target Output',
-          callout: 'Identify what stays conserved or constant before plugging in numbers.',
+          diagramNodes: ['Alveolar Air', 'Partial Pressure Gradient', 'Oxyhemoglobin'],
+          formula: 'pO2: Alveoli (104 mmHg) ---> Blood (40 mmHg)  |  Hb + 4 O2 <-> Hb(O2)4',
+          callout: 'Oxygen diffuses across the 3-layer respiratory membrane down its partial pressure gradient to form oxyhemoglobin.',
           gate: {
-            prompt: 'Explain in 1 line: what is the main physical or logical invariant in this topic?',
-            keywords: ['constant', 'conserv', 'equal', 'rate', 'law', 'energy', 'mass', 'balance', 'same', 'change', 'proportional'],
-            hint: 'Ask yourself: what quantity does NOT change or links the input directly to the output?',
-            revealAnswer: 'State the conserved quantity or governing relation (e.g., energy/charge/mass balance or rate law) linking given variables.'
+            prompt: 'In 1 line, what drives O2 diffusion from alveoli into pulmonary capillary blood?',
+            keywords: ['partial', 'pressure', 'gradient', '104', '40', 'high', 'low', 'diffuse', 'alveoli'],
+            hint: 'Compare pO2 in alveolar air (104 mmHg) vs deoxygenated blood (40 mmHg).',
+            revealAnswer: 'A steep partial pressure gradient (pO2 104 mmHg in alveoli vs 40 mmHg in blood) drives passive diffusion.'
           }
         },
         {
-          badge: 'Step 2 · Edge Case & Trap',
-          title: 'Check Boundary Conditions & Units',
+          badge: 'Step 2 · NCERT Curve Check',
+          title: 'Bohr Effect & Dissociation Shift',
           diagramKind: 'graph',
-          formula: 'Limit check: x -> 0, x -> infinity, and sign convention',
-          callout: 'Exam traps live at extreme boundaries and sign flips. Verify units on both sides.',
+          diagramNodes: ['High pCO2 & H+', 'Right Shift of Hb', 'O2 Tissue Release'],
+          formula: 'High pCO2 + Low pH + High Temp  --->  Right Shift (O2 Dissociation)',
+          callout: 'Active tissues produce CO2 and H+, reducing hemoglobin affinity for O2 so tissues receive more oxygen.',
+          gate: {
+            prompt: 'Which way does the oxygen-hemoglobin curve shift during intense exercise, and why?',
+            keywords: ['right', 'unload', 'release', 'co2', 'acid', 'ph', 'bohr', 'affinity'],
+            hint: 'Active muscles elevate pCO2 and H+, reducing Hb affinity for O2.',
+            revealAnswer: 'It shifts right (Bohr effect) because high pCO2 and H+ lower Hb affinity for O2, promoting tissue unloading.'
+          }
+        }
+      ]
+    })
+  ];
+
+  function buildBiologyDeck(cleanTitle) {
+    const low = cleanTitle.toLowerCase();
+    if (low.includes('respirat') || low.includes('breath') || low.includes('alveol') || low.includes('gas') || low.includes('hemoglobin')) {
+      return DEMO_DECKS[3];
+    }
+    let nodes1 = ['Stimulus / Substrate', 'Enzyme / Receptor Step', 'NCERT Output'];
+    let nodes2 = ['Normal Homeostasis', 'Hormonal / Feedback', 'NCERT Exception'];
+    if (low.includes('photosynth') || low.includes('calvin')) {
+      nodes1 = ['Photosystem II & I', 'ATP & NADPH Synth', 'Calvin Cycle (RuBisCO)'];
+      nodes2 = ['RuBP + CO2 Fixation', '3-PGA Reduction', 'Glucose + RuBP Regen'];
+    } else if (low.includes('dna') || low.includes('rna') || low.includes('transcript') || low.includes('genetic')) {
+      nodes1 = ['DNA Template (3->5)', 'RNA Polymerase', 'mRNA Transcript'];
+      nodes2 = ['Promoter Binding', '5-Cap & Splicing', 'Ribosome Translation'];
+    }
+    return normalizeDeck({
+      id: 'bio-' + low.replace(/[^a-z0-9]+/g, '-').slice(0, 24),
+      subject: 'Biology',
+      title: cleanTitle,
+      steps: [
+        {
+          badge: 'Step 1 · Physiological Pathway',
+          title: 'NCERT Sequence: ' + cleanTitle.slice(0, 34),
+          diagramKind: 'couple',
+          diagramNodes: nodes1,
+          formula: nodes1[0] + '  --->  ' + nodes1[1] + '  --->  ' + nodes1[2],
+          callout: 'Map each biological structure, enzyme, and directional transport step strictly as stated in NCERT.',
+          gate: {
+            prompt: 'Explain in 1 line the key biological trigger or regulatory step in this pathway.',
+            keywords: ['enzyme', 'hormone', 'receptor', 'gradient', 'membrane', 'cell', 'atp', 'signal', 'blood', 'transport', 'active', 'passive', 'ncert', 'tissue'],
+            hint: 'Name the enzyme, membrane gradient, or hormonal signal connecting the first and final node.',
+            revealAnswer: 'Identify the regulatory enzyme, membrane gradient, or signaling hormone driving ' + nodes1[1] + ' toward ' + nodes1[2] + '.'
+          }
+        },
+        {
+          badge: 'Step 2 · NCERT Checkpoint',
+          title: 'Feedback Control & Exam Exceptions',
+          diagramKind: 'couple',
+          diagramNodes: nodes2,
+          formula: 'Check: Enzyme optimum, cofactor/ion & NCERT bold-line exception',
+          callout: 'NEET questions hinge on exact NCERT exceptions, anatomical locations, and feedback direction.',
+          gate: {
+            prompt: 'Name 1 NCERT exception, cofactor, or feedback trap tested in this chapter.',
+            keywords: ['exception', 'feedback', 'inhibit', 'activate', 'ph', 'temp', 'ion', 'negative', 'positive', 'location', 'ncert', 'absent', 'only'],
+            hint: 'Think of negative feedback direction, anatomical site, or an organism/enzyme exception.',
+            revealAnswer: 'Verify the exact anatomical location, cofactor/pH optimum, and negative-feedback rule from NCERT.'
+          }
+        }
+      ]
+    });
+  }
+
+  function buildSubjectDeck(cleanTitle, detectedSubject) {
+    const low = cleanTitle.toLowerCase();
+    const slug = low.replace(/[^a-z0-9]+/g, '-').slice(0, 24) || 'topic';
+    if (detectedSubject === 'Biology') return buildBiologyDeck(cleanTitle);
+
+    if (detectedSubject === 'Organic Chemistry') {
+      return normalizeDeck({
+        id: 'org-' + slug,
+        subject: detectedSubject,
+        title: cleanTitle,
+        steps: [
+          {
+            badge: 'Step 1 · Mechanism Flow',
+            title: 'Reagent & Intermediate: ' + cleanTitle.slice(0, 30),
+            diagramKind: 'couple',
+            diagramNodes: ['Substrate + Reagent', 'Carbocation / TS', 'Major Product'],
+            formula: 'Nucleophile / Electrophile  --->  Most Stable Intermediate  --->  Major Product',
+            callout: 'Compare +I, +M/Resonance, and hyperconjugation before choosing the reaction pathway.',
+            gate: {
+              prompt: 'In 1 line, which electronic effect or intermediate stability decides the major product?',
+              keywords: ['resonance', 'carbocation', 'stability', 'inductive', 'steric', 'nucleophile', 'electrophile', 'hyperconjugation', 'leaving'],
+              hint: 'Check whether resonance, hyperconjugation, or steric hindrance stabilizes the key intermediate.',
+              revealAnswer: 'The pathway proceeds through the most resonance/hyperconjugation-stabilized intermediate with minimal steric clash.'
+            }
+          },
+          {
+            badge: 'Step 2 · Selectivity Trap',
+            title: 'Regio- & Stereochemistry Check',
+            diagramKind: 'couple',
+            diagramNodes: ['Solvent / Temp', 'Syn / Anti / Inversion', 'Rearrangement Check'],
+            formula: 'Polar Protic (SN1/E1) vs Polar Aprotic (SN2)  |  Check 1,2-Hydride Shift',
+            callout: 'Test for carbocation rearrangement and Walden inversion before locking answers.',
+            gate: {
+              prompt: 'Name 1 stereochemical or rearrangement check to run before picking the product.',
+              keywords: ['shift', 'rearrange', 'inversion', 'racemic', 'anti', 'syn', 'markovnikov', 'solvent', 'aprotic', 'protic'],
+              hint: 'Ask: can the carbocation undergo a 1,2-hydride/methyl shift, or does SN2 invert configuration?',
+              revealAnswer: 'Check for 1,2-hydride/methyl rearrangement in carbocations and inversion/anti geometry in concerted steps.'
+            }
+          }
+        ]
+      });
+    }
+
+    if (detectedSubject === 'Physical Chemistry') {
+      return normalizeDeck({
+        id: 'pchem-' + slug,
+        subject: detectedSubject,
+        title: cleanTitle,
+        steps: [
+          {
+            badge: 'Step 1 · Governing Law',
+            title: 'State & Units: ' + cleanTitle.slice(0, 34),
+            diagramKind: 'couple',
+            diagramNodes: ['Initial State (P,V,T)', 'Delta G / Rate Law', 'Equilibrium / Yield'],
+            formula: 'Check Units (K, J/mol, L-atm)  |  R = 8.314 J/mol-K vs 0.0821 L-atm/mol-K',
+            callout: 'Most Physical Chemistry errors come from mismatched R constants or Celsius instead of Kelvin.',
+            gate: {
+              prompt: 'In 1 line, what sign convention or unit trap must you verify in this formula?',
+              keywords: ['kelvin', 'unit', 'sign', 'joule', 'atm', 'log', 'ln', 'molar', 'standard', 'negative', 'positive'],
+              hint: 'Check temperature in Kelvin, work/heat sign convention, or R = 8.314 vs 0.0821.',
+              revealAnswer: 'Convert temperature to Kelvin, match R units with pressure/energy, and verify IUPAC sign convention.'
+            }
+          },
+          {
+            badge: 'Step 2 · Approximation & Graph',
+            title: 'Limiting Curves & Small-x Check',
+            diagramKind: 'graph',
+            diagramNodes: ['Low Conc / T Limit', 'Slope / Intercept', '5% Approx Check'],
+            formula: 'Linearize y = mx + c  |  Valid approximation when x / C < 0.05',
+            callout: 'Verify whether the 5% dilution/dissociation approximation holds before skipping the quadratic.',
+            gate: {
+              prompt: 'When must you drop the small-x approximation and solve the full quadratic?',
+              keywords: ['5%', '0.05', 'large', 'dilute', 'quadratic', 'comparable', 'fail', 'alpha'],
+              hint: 'Check the ratio of dissociated x (or alpha) relative to initial concentration C.',
+              revealAnswer: 'Drop the small-x shortcut whenever alpha > 5% (0.05) or concentration is very dilute.'
+            }
+          }
+        ]
+      });
+    }
+
+    if (detectedSubject === 'Inorganic Chemistry') {
+      return normalizeDeck({
+        id: 'inorg-' + slug,
+        subject: detectedSubject,
+        title: cleanTitle,
+        steps: [
+          {
+            badge: 'Step 1 · Structure & Bonding',
+            title: 'Electronic Config: ' + cleanTitle.slice(0, 32),
+            diagramKind: 'couple',
+            diagramNodes: ['Valence e- / Ligands', 'Hybridization / CFT', 'Geometry & Magnetism'],
+            formula: 'Steric Number = sigma + LP  |  Strong Field Ligand -> Pairing (Low Spin)',
+            callout: 'Count valence electrons and ligand field strength before predicting geometry or magnetism.',
+            gate: {
+              prompt: 'In 1 line, how do lone pairs or strong-field ligands alter geometry or spin?',
+              keywords: ['lone', 'pair', 'repulsion', 'ligand', 'strong', 'spin', 'hybrid', 'unpaired', 'geometry', 'd-orbital'],
+              hint: 'Recall VSEPR lone-pair repulsion or spectrochemical series pairing energy vs Delta_o.',
+              revealAnswer: 'Lone pairs compress bond angles (VSEPR) and strong-field ligands increase Delta_o > P to pair electrons.'
+            }
+          },
+          {
+            badge: 'Step 2 · NCERT Exceptions',
+            title: 'Anomalous Trends & Colour Tests',
+            diagramKind: 'couple',
+            diagramNodes: ['Group Trend', 'd/f Shielding Effect', 'NCERT Exception'],
+            formula: 'Lanthanoid Contraction / Inert Pair Effect  --->  Lower Oxidation State Stability',
+            callout: 'Heavy p-block elements favour lower oxidation states due to poor s-orbital shielding.',
+            gate: {
+              prompt: 'Name 1 periodic exception (inert pair, back-bonding, or contraction) relevant here.',
+              keywords: ['inert', 'pair', 'contraction', 'shield', 'back', 'bonding', 'size', 'ionization', 'exception', 'oxidation'],
+              hint: 'Think of inert pair effect down p-block, lanthanoid contraction, or back-bonding.',
+              revealAnswer: 'Poor d/f shielding causes lanthanoid contraction and stabilizes lower oxidation states via inert pair effect.'
+            }
+          }
+        ]
+      });
+    }
+
+    if (detectedSubject === 'IP / Coding') {
+      return normalizeDeck({
+        id: 'code-' + slug,
+        subject: detectedSubject,
+        title: cleanTitle,
+        steps: [
+          {
+            badge: 'Step 1 · Data & Control Flow',
+            title: 'Trace Logic: ' + cleanTitle.slice(0, 34),
+            diagramKind: 'couple',
+            diagramNodes: ['Input / SQL Schema', 'Filter / Loop Transform', 'Output & O(n)'],
+            formula: 'SQL Order: FROM -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY',
+            callout: 'Trace data types, index bounds, and query execution order step-by-step on a 3-row sample.',
+            gate: {
+              prompt: 'In 1 line, why does data order or filtering BEFORE grouping matter in this logic?',
+              keywords: ['where', 'having', 'group', 'filter', 'before', 'after', 'aggregate', 'complexity', 'index', 'loop', 'null'],
+              hint: 'Think about filtering individual rows before aggregation or avoiding nested O(n^2) scans.',
+              revealAnswer: 'Filtering rows early (WHERE / pre-check) reduces work before aggregation or inner loops.'
+            }
+          },
+          {
+            badge: 'Step 2 · Edge-Case Audit',
+            title: 'NULLs, Empty Inputs & Off-by-One',
+            diagramKind: 'couple',
+            diagramNodes: ['NULL / Empty Input', 'Boundary Index [0..n-1]', 'Verified Dry-Run'],
+            formula: 'Guard: len == 0, NULL != 0, and range(start, stop) excludes stop',
+            callout: 'Board & coding bugs hide in NULL comparisons (IS NULL), empty collections, and off-by-one slices.',
+            gate: {
+              prompt: 'Name 1 edge case (NULL, empty input, or slice bound) to test before finalizing.',
+              keywords: ['null', 'empty', 'zero', 'index', 'bound', 'slice', 'duplicate', 'overflow', 'off-by-one', 'nan'],
+              hint: 'Consider how COUNT(*), NaN/NULL, or Python exclusive end-index behaves on edge inputs.',
+              revealAnswer: 'Test empty/NULL rows (IS NULL), duplicate keys, and exclusive upper slice bounds on a dry-run.'
+            }
+          }
+        ]
+      });
+    }
+
+    if (detectedSubject === 'Maths') {
+      return normalizeDeck({
+        id: 'math-' + slug,
+        subject: detectedSubject,
+        title: cleanTitle,
+        steps: [
+          {
+            badge: 'Step 1 · Domain & Form',
+            title: 'Structure: ' + cleanTitle.slice(0, 36),
+            diagramKind: 'graph',
+            diagramNodes: ['Domain & Constraints', 'Identity / Transform', 'Exact Solution'],
+            formula: 'Check Domain (denom != 0, log arg > 0, sqrt >= 0) BEFORE simplifying',
+            callout: 'Always lock the domain first so algebraic squaring never introduces extraneous roots.',
+            gate: {
+              prompt: 'In 1 line, what domain restriction or symmetry check simplifies this problem?',
+              keywords: ['domain', 'zero', 'positive', 'symmetry', 'odd', 'even', 'substitute', 'identity', 'root', 'range'],
+              hint: 'Check denominator != 0, positivity inside log/sqrt, or odd/even symmetry.',
+              revealAnswer: 'Enforce domain constraints first and apply symmetry or substitution to reduce degree.'
+            }
+          },
+          {
+            badge: 'Step 2 · Boundary Check',
+            title: 'Endpoints & Extraneous Roots',
+            diagramKind: 'couple',
+            diagramNodes: ['Candidate Roots', 'Endpoint / Equality Test', 'Final Solution Set'],
+            formula: 'Verify endpoints (<= vs <) and substitute back into original equation',
+            callout: 'JEE options intentionally include extraneous roots from squaring or missed boundary equalities.',
+            gate: {
+              prompt: 'Name 1 boundary check to verify before locking your final answer.',
+              keywords: ['endpoint', 'extraneous', 'square', 'equality', 'zero', 'infinity', 'sign', 'plug', 'boundary'],
+              hint: 'Think of plugging roots back in or testing open vs closed interval endpoints.',
+              revealAnswer: 'Substitute candidate roots into the original equation and check open/closed boundary endpoints.'
+            }
+          }
+        ]
+      });
+    }
+
+    return normalizeDeck({
+      id: 'phys-' + slug,
+      subject: 'Physics',
+      title: cleanTitle,
+      steps: [
+        {
+          badge: 'Step 1 · Core Model',
+          title: 'First Principles: ' + cleanTitle.slice(0, 34),
+          diagramKind: 'couple',
+          diagramNodes: ['Free-Body / Forces', 'Conservation Law', 'Target Kinematics'],
+          formula: 'Identify System  --->  Check Net External Force / Torque  --->  Solve',
+          callout: 'Spot whether energy, linear momentum, or angular momentum is conserved before writing equations.',
+          gate: {
+            prompt: 'Explain in 1 line: what stays conserved or constant in this physical system?',
+            keywords: ['constant', 'conserv', 'equal', 'rate', 'law', 'energy', 'momentum', 'charge', 'flux', 'balance', 'zero'],
+            hint: 'Ask what quantity does NOT change when external force or torque is zero.',
+            revealAnswer: 'Identify the conserved quantity (energy, momentum, or charge) when net external impulse/flux vanishes.'
+          }
+        },
+        {
+          badge: 'Step 2 · Trap Check',
+          title: 'Boundary Conditions & Units',
+          diagramKind: 'graph',
+          diagramNodes: ['Limit x -> 0', 'Sign & Direction', 'Dimension Check'],
+          formula: 'Limit check: x -> 0, x -> infinity, and dimensional consistency',
+          callout: 'Exam traps live at extreme boundaries and sign flips. Verify dimensions on both sides.',
           gate: {
             prompt: 'Name 1 boundary check or common trap to test before locking your answer.',
             keywords: ['sign', 'unit', 'zero', 'limit', 'infinity', 'dimension', 'direction', 'minus', 'trap', 'boundary'],
-            hint: 'Think about extreme values (0 or infinity), sign direction, or dimensional consistency.',
+            hint: 'Think about extreme values (0 or infinity), vector direction, or dimensional consistency.',
             revealAnswer: 'Check extreme limits (x -> 0 or infinity), direction/sign convention, and dimensional equality on LHS and RHS.'
           }
         }
       ]
-    };
+    });
   }
 
-  function renderDiagramSvg(kind) {
+  function buildTopicDeck(topicTitle, subject, tags) {
+    const clean = String(topicTitle || '').trim();
+    const low = clean.toLowerCase();
+    const detected = detectSubject(clean, subject, tags);
+
+    if (detected === 'Physics') {
+      if (low.includes('gauss') || low.includes('electrostat') || low.includes('flux')) return DEMO_DECKS[1];
+      if (!clean || low.includes('rotat') || low.includes('torque') || low.includes('rolling')) return DEMO_DECKS[0];
+    }
+    if (detected === 'Maths' && (low.includes('integr') || low.includes('king') || low.includes('calculus'))) {
+      return DEMO_DECKS[2];
+    }
+    return buildSubjectDeck(clean || detected, detected);
+  }
+
+  function escapeSvgText(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function renderDiagramSvg(kind, nodes, subject) {
+    const safeNodes = validateDiagramNodes(nodes, subject || 'Physics');
     if (kind === 'incline') {
       return (
         '<svg viewBox="0 0 280 116" class="aic-wb-svg" role="img" aria-label="Incline free body diagram">' +
@@ -201,27 +610,29 @@
     if (kind === 'graph') {
       return (
         '<svg viewBox="0 0 280 116" class="aic-wb-svg" role="img" aria-label="Concept trend graph">' +
-        '  <line x1="36" y1="98" x2="254" y2="98" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>' +
-        '  <line x1="36" y1="16" x2="36" y2="98" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>' +
-        '  <path d="M 36 98 L 128 30 Q 178 44 246 84" fill="none" stroke="#38bdf8" stroke-width="2.5"/>' +
-        '  <line x1="128" y1="18" x2="128" y2="98" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="4,3"/>' +
-        '  <circle cx="128" cy="30" r="4" fill="#34d399"/>' +
-        '  <text x="134" y="26" fill="#fde68a" font-size="10" font-family="monospace">Peak / Boundary</text>' +
-        '  <text x="176" y="72" fill="#93c5fd" font-size="10" font-family="monospace">Decay / Limit</text>' +
+        '  <line x1="36" y1="90" x2="254" y2="90" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>' +
+        '  <line x1="36" y1="14" x2="36" y2="90" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>' +
+        '  <path d="M 36 90 L 128 28 Q 178 42 246 78" fill="none" stroke="#38bdf8" stroke-width="2.5"/>' +
+        '  <line x1="128" y1="16" x2="128" y2="90" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="4,3"/>' +
+        '  <circle cx="128" cy="28" r="4" fill="#34d399"/>' +
+        '  <text x="134" y="24" fill="#fde68a" font-size="9" font-family="monospace">' + escapeSvgText(safeNodes[1].slice(0, 22)) + '</text>' +
+        '  <text x="40" y="106" fill="#93c5fd" font-size="8.5" font-family="monospace">' + escapeSvgText(safeNodes[0].slice(0, 18)) + ' -> ' + escapeSvgText(safeNodes[2].slice(0, 18)) + '</text>' +
         '</svg>'
       );
     }
+    const n1 = escapeSvgText(safeNodes[0].slice(0, 16));
+    const n2 = escapeSvgText(safeNodes[1].slice(0, 18));
+    const n3 = escapeSvgText(safeNodes[2].slice(0, 16));
     return (
-      '<svg viewBox="0 0 280 116" class="aic-wb-svg" role="img" aria-label="Concept cause and effect diagram">' +
-      '  <rect x="18" y="34" width="66" height="44" rx="10" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="1.6"/>' +
-      '  <text x="51" y="59" text-anchor="middle" fill="#e0f2fe" font-size="10" font-family="monospace">Cause</text>' +
-      '  <line x1="86" y1="56" x2="108" y2="56" stroke="#34d399" stroke-width="2.2"/>' +
-      '  <rect x="110" y="30" width="70" height="52" rx="12" fill="rgba(99,102,241,0.25)" stroke="#818cf8" stroke-width="1.8"/>' +
-      '  <text x="145" y="54" text-anchor="middle" fill="#e0e7ff" font-size="10" font-family="monospace">Core</text>' +
-      '  <text x="145" y="67" text-anchor="middle" fill="#a5b4fc" font-size="9" font-family="monospace">Invariant</text>' +
-      '  <line x1="182" y1="56" x2="204" y2="56" stroke="#34d399" stroke-width="2.2"/>' +
-      '  <rect x="206" y="34" width="58" height="44" rx="10" fill="rgba(52,211,153,0.18)" stroke="#34d399" stroke-width="1.6"/>' +
-      '  <text x="235" y="59" text-anchor="middle" fill="#d1fae5" font-size="10" font-family="monospace">Result</text>' +
+      '<svg viewBox="0 0 280 116" class="aic-wb-svg" role="img" aria-label="Concept pathway diagram">' +
+      '  <rect x="8" y="34" width="76" height="44" rx="10" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="1.6"/>' +
+      '  <text x="46" y="60" text-anchor="middle" fill="#e0f2fe" font-size="8.5" font-family="monospace">' + n1 + '</text>' +
+      '  <line x1="86" y1="56" x2="100" y2="56" stroke="#34d399" stroke-width="2.2"/>' +
+      '  <rect x="102" y="30" width="80" height="52" rx="12" fill="rgba(99,102,241,0.25)" stroke="#818cf8" stroke-width="1.8"/>' +
+      '  <text x="142" y="60" text-anchor="middle" fill="#e0e7ff" font-size="8.5" font-family="monospace">' + n2 + '</text>' +
+      '  <line x1="184" y1="56" x2="198" y2="56" stroke="#34d399" stroke-width="2.2"/>' +
+      '  <rect x="200" y="34" width="72" height="44" rx="10" fill="rgba(52,211,153,0.18)" stroke="#34d399" stroke-width="1.6"/>' +
+      '  <text x="236" y="60" text-anchor="middle" fill="#d1fae5" font-size="8.5" font-family="monospace">' + n3 + '</text>' +
       '</svg>'
     );
   }
@@ -255,12 +666,12 @@
     }
     return {
       passed: false,
-      feedback: 'Close! Connect your 1-liner to the core invariant — Hint & Reveal are now unlocked.'
+      feedback: 'Close! Connect your 1-liner to the core concept — Hint & Reveal are now unlocked.'
     };
   }
 
   function createWhiteboardSession(deck) {
-    const activeDeck = deck || DEMO_DECKS[0];
+    const activeDeck = normalizeDeck(deck || DEMO_DECKS[0]);
     let stepIndex = 0;
     const stepStates = activeDeck.steps.map(function () {
       return { attempts: 0, unlocked: false, hintShown: false, revealed: false, lastAnswer: '', feedback: '' };
@@ -347,10 +758,11 @@
 
   async function maybeEnhanceDeckWithGemini(topicTitle, subject, apiKey) {
     if (!apiKey || typeof fetch !== 'function') return buildTopicDeck(topicTitle, subject);
+    const detected = detectSubject(topicTitle, subject);
     try {
       const prompt =
-        'Create a 3-step Socratic Feynman whiteboard plan for "' + topicTitle + '" (' + (subject || 'STEM') + '). ' +
-        'Return strict JSON array of 3 objects with keys: badge, title, formula, callout, prompt, hint, revealAnswer.';
+        'Create a 3-step Socratic Feynman whiteboard plan for "' + topicTitle + '" (' + detected + '). ' +
+        'Return strict JSON array of 3 objects with keys: badge, title, diagramNodes (3 non-empty labels), formula, callout, prompt, hint, revealAnswer.';
       const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -370,27 +782,28 @@
       if (!jsonMatch) return buildTopicDeck(topicTitle, subject);
       const parsed = JSON.parse(jsonMatch[0]);
       if (!Array.isArray(parsed) || parsed.length === 0) return buildTopicDeck(topicTitle, subject);
-      const kinds = ['incline', 'couple', 'graph'];
-      return {
+      const kinds = ['couple', 'graph', 'couple'];
+      return normalizeDeck({
         id: 'gemini-' + Date.now(),
-        subject: subject || 'AI Guide',
+        subject: detected,
         title: topicTitle,
         steps: parsed.slice(0, 4).map(function (item, idx) {
           return {
             badge: String(item.badge || ('Step ' + (idx + 1))),
             title: String(item.title || ('Concept Step ' + (idx + 1))),
             diagramKind: kinds[idx % kinds.length],
+            diagramNodes: validateDiagramNodes(item.diagramNodes, detected),
             formula: String(item.formula || ''),
             callout: String(item.callout || ''),
             gate: {
               prompt: String(item.prompt || 'Explain why this step works in 1 line.'),
-              keywords: ['because', 'force', 'rate', 'energy', 'law', 'equal', 'change', 'zero', 'same', 'mass', 'charge'],
-              hint: String(item.hint || 'Focus on the main physical or mathematical reason.'),
-              revealAnswer: String(item.revealAnswer || 'Step holds from the governing invariant above.')
+              keywords: ['because', 'rate', 'law', 'equal', 'change', 'zero', 'same', 'gradient', 'enzyme', 'resonance'],
+              hint: String(item.hint || 'Focus on the main domain principle above.'),
+              revealAnswer: String(item.revealAnswer || 'Step holds from the governing pathway above.')
             }
           };
         })
-      };
+      });
     } catch (e) {
       return buildTopicDeck(topicTitle, subject);
     }
@@ -398,6 +811,8 @@
 
   const api = {
     DEMO_DECKS: DEMO_DECKS,
+    detectSubject: detectSubject,
+    validateDiagramNodes: validateDiagramNodes,
     buildTopicDeck: buildTopicDeck,
     renderDiagramSvg: renderDiagramSvg,
     evaluateRecallAttempt: evaluateRecallAttempt,

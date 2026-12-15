@@ -708,64 +708,6 @@ fun ProfileSheet(
                 }
             }
 
-            // Crash Log Visibility (offline-first, never auto-uploaded)
-            val lastCrashDate = remember { app.omkar.lockedin.CrashLogger.getLastCrashDateWithinDays(context, 7) }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                    .clickable {
-                        val latest = app.omkar.lockedin.CrashLogger.getLatestCrashFile(context)
-                        if (latest == null) {
-                            Toast.makeText(context, context.getString(R.string.profile_no_crash_logs), Toast.LENGTH_SHORT).show()
-                        } else {
-                            try {
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    latest
-                                )
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.profile_crash_subject))
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(share, context.getString(R.string.profile_share_crash_log)))
-                            } catch (e: Exception) {
-                                Toast.makeText(context, context.getString(R.string.profile_crash_share_failed), Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                    .padding(horizontal = Dimens.space3, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.profile_share_crash_log),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Medium
-                    )
-                    if (lastCrashDate != null) {
-                        Text(
-                            text = stringResource(R.string.profile_last_crash, lastCrashDate),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = Icons.Rounded.BugReport,
-                    contentDescription = stringResource(R.string.profile_share_crash_log),
-                    tint = TextSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
             // Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),

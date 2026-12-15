@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,10 +68,12 @@ import app.omkar.lockedin.nativeui.data.StudyVideo
 import app.omkar.lockedin.nativeui.ui.ai.companion.AiCompanionDrawer
 import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMood
 import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionZone
+import app.omkar.lockedin.nativeui.ui.ai.companion.RoamingCompanionMascot
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardModel
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
@@ -262,6 +266,12 @@ fun StudySplitPane(
     onSeek: (Float) -> Unit,
     aiViewModel: AiDoubtViewModel,
     onOpenByokSettings: () -> Unit = {},
+    companionVisible: Boolean = true,
+    companionDocked: Boolean = true,
+    companionMood: CompanionMood = CompanionMood.IDLE,
+    companionZone: CompanionZone = CompanionZone.DOCK,
+    companionCue: String? = null,
+    onCompanionDockToggle: (Boolean) -> Unit = {},
     onCompanionSignal: (CompanionZone, CompanionMood, String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
@@ -282,14 +292,15 @@ fun StudySplitPane(
         verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             SplitTab.entries.forEach { item ->
                 val selected = tab == item
                 Box(
                     modifier = Modifier
-                        .weight(1f)
                         .clip(RoundedCornerShape(50))
                         .background(if (selected) palette.primary else palette.elevated)
                         .clickable {
@@ -298,7 +309,7 @@ fun StudySplitPane(
                                 haptics.textureTick()
                             }
                         }
-                        .padding(vertical = 7.dp),
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -306,9 +317,39 @@ fun StudySplitPane(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) Color.White else palette.textSecondary,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
+            }
+        }
+
+        if (companionVisible) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(palette.surface1)
+                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!companionDocked) {
+                    GeometricFocusOrb(
+                        size = 28.dp,
+                        active = companionMood != CompanionMood.IDLE,
+                        reducedMotion = motionScale == 0f
+                    )
+                }
+                RoamingCompanionMascot(
+                    visible = true,
+                    docked = companionDocked,
+                    mood = companionMood,
+                    zone = companionZone,
+                    customCue = companionCue,
+                    onDockToggle = onCompanionDockToggle
+                )
             }
         }
 
@@ -519,17 +560,20 @@ private fun ScratchpadTab(videoId: String, prefs: SharedPreferences, modifier: M
             OutlinedButton(
                 onClick = { persist(latestStrokes.dropLast(1)) },
                 enabled = strokes.isNotEmpty(),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f)
-            ) { Text("Undo") }
+            ) { Text("Undo", maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = { eraser = !eraser },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f)
-            ) { Text(if (eraser) "Pen" else "Eraser") }
+            ) { Text(if (eraser) "Pen" else "Eraser", maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = { persist(emptyList()) },
                 enabled = strokes.isNotEmpty(),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f)
-            ) { Text("Clear") }
+            ) { Text("Clear", maxLines = 1, softWrap = false) }
         }
 
         Box(

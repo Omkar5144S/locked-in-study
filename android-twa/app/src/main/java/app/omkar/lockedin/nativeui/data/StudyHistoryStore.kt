@@ -171,6 +171,18 @@ object StudyHistoryStore {
         return if (clean.startsWith("[")) clean else "[${errorClass.label}] $clean"
     }
 
+    private val DISTINCT_SUBJECT_COLORS = longArrayOf(
+        0xFF06B6D4L, // cyan
+        0xFFEC4899L, // pink
+        0xFFA855F7L, // purple
+        0xFFF97316L, // orange
+        0xFFF43F5EL, // rose
+        0xFF84CCL, // fallback overridden below
+    )
+
+    fun isAccidentalShortStopwatch(mode: String, minutes: Int): Boolean =
+        mode.contains("stopwatch", ignoreCase = true) && minutes < 2
+
     fun subjectVisualToken(subject: String): SubjectVisualToken {
         val lower = subject.trim().lowercase(Locale.US)
         return when {
@@ -178,9 +190,21 @@ object StudyHistoryStore {
             lower.contains("chem") -> SubjectVisualToken(0xFF10B981L, "Triangle", "▲")
             lower.contains("math") -> SubjectVisualToken(0xFFF59E0BL, "Square", "■")
             lower.contains("bio") || lower.contains("botan") || lower.contains("zool") ->
+                SubjectVisualToken(0xFFEC4899L, "Diamond", "◆")
+            lower.contains("informatic") || lower.contains("comp") || lower.contains("cs") || lower.contains("cod") ->
                 SubjectVisualToken(0xFF06B6D4L, "Diamond", "◆")
+            lower.contains("eng") || lower.contains("hindi") || lower.contains("lang") ->
+                SubjectVisualToken(0xFFA855F7L, "Star", "★")
+            lower.contains("econ") || lower.contains("account") || lower.contains("bus") ->
+                SubjectVisualToken(0xFFF97316L, "Hex", "⬢")
+            lower.contains("hist") || lower.contains("pol") || lower.contains("geo") ->
+                SubjectVisualToken(0xFFF43F5EL, "Hex", "⬢")
             lower.contains("break") -> SubjectVisualToken(0xFF14B8A6L, "Ring", "◎")
-            else -> SubjectVisualToken(0xFF818CF8L, "Hex", "⬢")
+            else -> {
+                val palette = longArrayOf(0xFF38BDF8L, 0xFFFB7185L, 0xFFA78BFAL, 0xFF22D3EEL, 0xFF84CC16L, 0xFFE879F9L)
+                val color = palette[(lower.hashCode() and 0x7FFFFFFF) % palette.size]
+                SubjectVisualToken(color, "Hex", "⬢")
+            }
         }
     }
 
@@ -471,6 +495,7 @@ object StudyHistoryStore {
             key to mins
         }.reversed()
         val sessions = days.flatMap { getSessionsForDate(ctx, it.first) }
+            .filterNot { isAccidentalShortStopwatch(it.mode, it.minutes) }
         val subjects = sessions.groupBy { it.subject }.mapValues { (_, rows) -> rows.sumOf { it.minutes } }.toMutableMap()
         val intents = sessions.groupBy { it.mode }.mapValues { (_, rows) -> rows.sumOf { it.minutes } }
         val sessionToday = sessions.filter { it.dateKey == today }.sumOf { it.minutes }
@@ -652,7 +677,7 @@ object StudyHistoryStore {
         questionsSolved: Int = 0,
         mistakeNotes: List<String> = emptyList()
     ): Pair<Int, Int> {
-        if (minutes <= 0) {
+        if (minutes <= 0 || isAccidentalShortStopwatch(mode, minutes)) {
             val p = prefs(ctx)
             return Pair(p.getInt(KEY_TODAY_MINUTES, 0), p.getInt(KEY_STREAK_DAYS, 0))
         }

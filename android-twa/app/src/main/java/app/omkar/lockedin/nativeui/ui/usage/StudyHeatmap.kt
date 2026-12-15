@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -108,7 +109,7 @@ fun StudyHeatmap(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(
-                    modifier = Modifier.padding(top = 18.dp, end = 6.dp),
+                    modifier = Modifier.padding(top = 24.dp, end = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(cellGap)
                 ) {
                     dayLabels.forEachIndexed { idx, label ->
@@ -132,22 +133,27 @@ fun StudyHeatmap(
                         .weight(1f)
                         .horizontalScroll(scrollState)
                 ) {
-                    // Month header row
+                    // Month header row with generous top padding & unclipped label offsets
                     val monthByCol = remember(heatmap.monthLabels) { heatmap.monthLabels.toMap() }
-                    Row(horizontalArrangement = Arrangement.spacedBy(cellGap)) {
+                    val colCount = heatmap.columns.size.coerceAtLeast(1)
+                    val totalGridWidth = cellSize * colCount + cellGap * (colCount - 1)
+                    Box(
+                        modifier = Modifier
+                            .width(totalGridWidth)
+                            .height(20.dp)
+                            .padding(top = 2.dp)
+                    ) {
                         for (col in heatmap.columns.indices) {
-                            val label = monthByCol[col]
-                            Box(modifier = Modifier.width(cellSize)) {
-                                if (label != null) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textMuted,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
+                            val label = monthByCol[col] ?: continue
+                            val xOffset = (cellSize + cellGap) * col
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.offset(x = xOffset)
+                            )
                         }
                     }
                     Spacer(Modifier.height(4.dp))
@@ -177,11 +183,11 @@ fun StudyHeatmap(
                                     Box(
                                         modifier = Modifier
                                             .size(cellSize)
-                                            .clip(RoundedCornerShape(3.dp))
+                                            .clip(RoundedCornerShape(4.dp))
                                             .background(cellColor)
                                             .then(
                                                 if (borderWidth > 0.dp) {
-                                                    Modifier.border(borderWidth, borderColor, RoundedCornerShape(3.dp))
+                                                    Modifier.border(borderWidth, borderColor, RoundedCornerShape(4.dp))
                                                 } else {
                                                     Modifier
                                                 }
@@ -222,7 +228,7 @@ fun StudyHeatmap(
                         modifier = Modifier
                             .padding(horizontal = 2.dp)
                             .size(10.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(4.dp))
                             .background(heatmapCellColor(level, true, palette.surface2, EmeraldFocus))
                     )
                 }

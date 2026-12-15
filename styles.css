@@ -4015,7 +4015,7 @@ button:active,
 
 .heatmap-cell {
   aspect-ratio: 1;
-  border-radius: 2px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.06);
 }
 
@@ -5025,4 +5025,93 @@ html {
   background: rgba(48, 209, 88, 0.24);
   border-color: #30d158;
   color: #30d158;
+}
+
+/* Sprint B v2.2.0: Tabular numerals, BYOK onboarding & responsive tablet/laptop rules */
+.gamification-pill,
+.user-points-badge,
+#user-streak-badge,
+.timer-display {
+  font-variant-numeric: tabular-nums;
+}
+
+.vec-dot-live {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.ai-byok-onboarding-card {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.ai-byok-onboarding-card.hidden {
+  display: none;
+}
+
+.ai-byok-steps {
+  margin: 0 0 10px 18px;
+  padding: 0;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.sample-doubt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sample-doubt-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  background: rgba(15, 23, 42, 0.7);
+  color: var(--text-primary);
+  font-size: 0.74rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sample-doubt-btn strong {
+  color: #f59e0b;
+  font-size: 0.72rem;
+}
+
+.sample-doubt-btn span {
+  color: var(--text-secondary);
+  font-size: 0.71rem;
+}
+
+@media (min-width: 600px) and (max-width: 840px) {
+  .lobby-container,
+  .study-room-layout {
+    padding-left: 20px;
+    padding-right: 20px;
+    gap: 16px;
+  }
+}
+
+@media (min-width: 841px) {
+  .lobby-container,
+  .study-room-layout {
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 28px;
+    padding-right: 28px;
+    gap: 20px;
+  }
 }

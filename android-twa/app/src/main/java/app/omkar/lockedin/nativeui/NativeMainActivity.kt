@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
@@ -102,20 +103,22 @@ import app.omkar.lockedin.nativeui.ui.ai.StudyPlayer
 import app.omkar.lockedin.nativeui.ui.ai.StudySegmentedControl
 import app.omkar.lockedin.nativeui.ui.ai.YouTubeStudyScreen
 import app.omkar.lockedin.nativeui.ui.audio.SoundscapesSheet
-import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsScreen
 import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsViewModel
-import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
 import app.omkar.lockedin.nativeui.ui.cbt.CbtScreen
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.ui.insights.InsightsScreen
+import app.omkar.lockedin.nativeui.ui.insights.InsightsSubTab
 import app.omkar.lockedin.nativeui.ui.settings.AboutSheet
 import app.omkar.lockedin.nativeui.ui.settings.AccountScreen
 import app.omkar.lockedin.nativeui.ui.settings.SettingsHub
 import app.omkar.lockedin.nativeui.ui.home.PetWardrobeSheet
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.leaderboard.LeaderboardSheet
+import app.omkar.lockedin.nativeui.ui.navigation.HardwareShortcutAction
+import app.omkar.lockedin.nativeui.ui.navigation.HardwareShortcutLogic
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInLandscapeRail
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
@@ -141,7 +144,6 @@ import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.resolveAmbientFocusState
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
-import app.omkar.lockedin.nativeui.ui.usage.UsageScreen
 import app.omkar.lockedin.nativeui.ui.usage.UsageViewModel
 
 class NativeMainActivity : ComponentActivity() {
@@ -205,16 +207,34 @@ class NativeMainActivity : ComponentActivity() {
                 val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
+                var insightsSubTab by rememberSaveable { mutableStateOf(InsightsSubTab.OVERVIEW) }
                 var pendingStudySubTab by rememberSaveable { mutableStateOf<String?>(null) }
                 var pendingYouTubeVideoId by rememberSaveable { mutableStateOf<String?>(null) }
+                var focusAiInputTrigger by remember { mutableIntStateOf(0) }
                 val currentRoute = currentDestination.route
                 val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
 
                 LaunchedEffect(pendingRouteFromIntent) {
                     val target = pendingRouteFromIntent ?: return@LaunchedEffect
-                    val normalized = if (target == "ai") LockedInDestination.Study.route else target
-                    LockedInDestination.entries.firstOrNull { it.route == normalized }?.let { dest ->
-                        currentDestination = dest
+                    when (target) {
+                        "ai" -> currentDestination = LockedInDestination.Study
+                        "usage" -> {
+                            insightsSubTab = InsightsSubTab.APP_USAGE
+                            currentDestination = LockedInDestination.Insights
+                        }
+                        "analytics" -> {
+                            insightsSubTab = InsightsSubTab.OVERVIEW
+                            currentDestination = LockedInDestination.Insights
+                        }
+                        "calendar" -> {
+                            insightsSubTab = InsightsSubTab.CALENDAR
+                            currentDestination = LockedInDestination.Insights
+                        }
+                        else -> {
+                            LockedInDestination.entries.firstOrNull { it.route == target }?.let { dest ->
+                                currentDestination = dest
+                            }
+                        }
                     }
                     pendingRouteFromIntent = null
                 }
@@ -351,28 +371,43 @@ class NativeMainActivity : ComponentActivity() {
                                         notebookViewModel.redoWhiteboardStroke(); true
                                     } else false
                                 }
-                                !keyEvent.isCtrlPressed && keyEvent.key == Key.Spacebar -> {
-                                    if (uiState.isRunning) focusViewModel.pause() else focusViewModel.startOrResume()
-                                    true
-                                }
-                                !keyEvent.isCtrlPressed && keyEvent.key in setOf(
-                                    Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six
-                                ) -> {
-                                    val idx = when (keyEvent.key) {
-                                        Key.One -> 0
-                                        Key.Two -> 1
-                                        Key.Three -> 2
-                                        Key.Four -> 3
-                                        Key.Five -> 4
-                                        Key.Six -> 5
-                                        else -> -1
+                                else -> {
+                                    val digit = when (keyEvent.key) {
+                                        Key.One -> 1
+                                        Key.Two -> 2
+                                        Key.Three -> 3
+                                        Key.Four -> 4
+                                        Key.Five -> 5
+                                        else -> null
                                     }
-                                    LockedInDestination.entries.getOrNull(idx)?.let {
-                                        currentDestination = it
+                                    val resolved = HardwareShortcutLogic.resolve(
+                                        keyDigit = digit,
+                                        isSpace = keyEvent.key == Key.Spacebar,
+                                        isKeyK = keyEvent.key == Key.K,
+                                        isCtrlPressed = keyEvent.isCtrlPressed,
+                                        isAltPressed = keyEvent.isAltPressed,
+                                        isShiftPressed = keyEvent.isShiftPressed
+                                    )
+                                    when (resolved?.action) {
+                                        HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT -> {
+                                            pendingStudySubTab = "ai"
+                                            currentDestination = LockedInDestination.Study
+                                            focusAiInputTrigger++
+                                            true
+                                        }
+                                        HardwareShortcutAction.SWITCH_TAB -> {
+                                            LockedInDestination.entries.getOrNull(resolved.destinationIndex)?.let {
+                                                currentDestination = it
+                                            }
+                                            true
+                                        }
+                                        HardwareShortcutAction.TOGGLE_FOCUS_TIMER -> {
+                                            if (uiState.isRunning) focusViewModel.pause() else focusViewModel.startOrResume()
+                                            true
+                                        }
+                                        null -> false
                                     }
-                                    idx in LockedInDestination.entries.indices
                                 }
-                                else -> false
                             }
                         }
                 ) {
@@ -521,45 +556,50 @@ class NativeMainActivity : ComponentActivity() {
                                         currentDestination = LockedInDestination.Study
                                     },
                                     onOpenUsage = {
-                                        currentDestination = LockedInDestination.Usage
+                                        insightsSubTab = InsightsSubTab.APP_USAGE
+                                        currentDestination = LockedInDestination.Insights
                                     },
                                     onAcceptStreakRecovery = focusViewModel::acceptStreakRecovery,
                                     onDismissStreakRecovery = focusViewModel::dismissStreakRecovery,
                                     onDismissReplay = focusViewModel::dismissFocusReplay
                                 )
                                 }
-                                LockedInDestination.Usage -> {
+                                LockedInDestination.Insights -> {
                                 val usageState by usageViewModel.uiState.collectAsStateWithLifecycle()
-                                UsageScreen(
-                                    uiState = usageState,
-                                    onRefresh = usageViewModel::refresh,
-                                    onSearchQueryChange = usageViewModel::updateSearchQuery,
+                                val analyticsState by analyticsViewModel.uiState.collectAsStateWithLifecycle()
+                                val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
+                                InsightsScreen(
+                                    selectedTab = insightsSubTab,
+                                    onSelectTab = { insightsSubTab = it },
+                                    analyticsState = analyticsState,
+                                    onSelectAnalyticsWindow = analyticsViewModel::selectWindow,
+                                    onRefreshAnalytics = analyticsViewModel::refresh,
+                                    calendarState = calendarState,
+                                    onRefreshCalendar = calendarViewModel::refresh,
+                                    onSelectCalendarDate = calendarViewModel::selectDate,
+                                    onSetCalendarViewMode = calendarViewModel::setViewMode,
+                                    onShiftCalendarMonth = calendarViewModel::shiftMonth,
+                                    onLogManualSession = { dateKey, mins, subject ->
+                                        calendarViewModel.logManualSession(dateKey, mins, subject)
+                                        focusViewModel.refreshFromPrefs()
+                                    },
+                                    onLaunchTenMinRevision = { subjectFilter ->
+                                        activeRevisionDeck = RevisionDeckStore.syncMistakeRevisionDeck(
+                                            this@NativeMainActivity,
+                                            subjectFilter
+                                        )
+                                    },
+                                    usageState = usageState,
+                                    onRefreshUsage = usageViewModel::refresh,
+                                    onSearchUsageQueryChange = usageViewModel::updateSearchQuery,
                                     onToggleAppBlocked = usageViewModel::toggleAppBlocked,
                                     onSetAppDailyLimit = usageViewModel::setAppDailyLimit,
                                     onSetAppCategory = usageViewModel::setAppCategory,
                                     onSetCategoryFilter = usageViewModel::setCategoryFilter,
                                     onToggleShowAllApps = usageViewModel::toggleShowAllApps,
-                                    onToggleStrictMode = { enabled ->
-                                        val ok = usageViewModel.setStrictFocusMode(enabled)
-                                        focusViewModel.refreshFromPrefs()
-                                        if (!ok && enabled) {
-                                            showAccessibilityRationale = true
-                                        }
-                                    },
-                                    onOpenAppPicker = {
-                                        startActivity(Intent(this@NativeMainActivity, AppPickerActivity::class.java))
-                                    },
                                     onSelectBestTimeRange = usageViewModel::setBestTimeRange,
                                     onExportCsv = { usageViewModel.exportCsv(this@NativeMainActivity) },
                                     onExportPdf = { usageViewModel.exportMonthlyPdf(this@NativeMainActivity) }
-                                )
-                                }
-                                LockedInDestination.Analytics -> {
-                                val analyticsState by analyticsViewModel.uiState.collectAsStateWithLifecycle()
-                                AnalyticsScreen(
-                                    state = analyticsState,
-                                    onSelectWindow = analyticsViewModel::selectWindow,
-                                    onRefresh = analyticsViewModel::refresh
                                 )
                                 }
                                 LockedInDestination.Rooms -> {
@@ -786,32 +826,14 @@ class NativeMainActivity : ComponentActivity() {
                                             onCancelDoubt = aiDoubtViewModel::cancelDoubt,
                                             onSaveToRevision = aiDoubtViewModel::saveEntryToRevisionDeck,
                                             onOpenHistoryEntry = aiDoubtViewModel::openHistoryEntry,
+                                            onOpenSampleDoubt = aiDoubtViewModel::openSampleDoubt,
                                             onClearHistory = aiDoubtViewModel::clearHistory,
                                             onOpenByokSettings = { showSettings = true },
+                                            focusInputTrigger = focusAiInputTrigger,
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
                                 }
-                                }
-                                LockedInDestination.Calendar -> {
-                                val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
-                                CalendarScreen(
-                                    uiState = calendarState,
-                                    onRefresh = calendarViewModel::refresh,
-                                    onSelectDate = calendarViewModel::selectDate,
-                                    onSetViewMode = calendarViewModel::setViewMode,
-                                    onShiftMonth = calendarViewModel::shiftMonth,
-                                    onLogManualSession = { dateKey, mins, subject ->
-                                        calendarViewModel.logManualSession(dateKey, mins, subject)
-                                        focusViewModel.refreshFromPrefs()
-                                    },
-                                    onLaunchTenMinRevision = { subjectFilter ->
-                                        activeRevisionDeck = RevisionDeckStore.syncMistakeRevisionDeck(
-                                            this@NativeMainActivity,
-                                            subjectFilter
-                                        )
-                                    }
-                                )
                                 }
                             }
                         }
@@ -864,8 +886,7 @@ class NativeMainActivity : ComponentActivity() {
                         showCbtSimulator || activeRevisionDeck != null || globalNotebookState.isNotebookOpen ||
                         showAccessibilityRationale
 
-                    val hideMascotOverlay = currentDestination == LockedInDestination.Notes ||
-                        (currentDestination == LockedInDestination.Rooms && globalRoomsState.activeRoom != null) ||
+                    val hideMascotOverlay = currentDestination != LockedInDestination.Focus ||
                         globalNotebookState.isNotebookOpen ||
                         showCbtSimulator ||
                         activeStudyVideo != null ||

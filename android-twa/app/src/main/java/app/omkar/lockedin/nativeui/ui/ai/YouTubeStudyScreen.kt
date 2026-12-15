@@ -111,7 +111,6 @@ import app.omkar.lockedin.nativeui.data.YouTubeStudyCatalogStore
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMood
 import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionZone
-import app.omkar.lockedin.nativeui.ui.ai.companion.RoamingCompanionMascot
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -119,6 +118,7 @@ import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
+import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import coil.compose.SubcomposeAsyncImage
@@ -398,19 +398,20 @@ fun YouTubeStudyScreen(
 
             else -> {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val columns = if (maxWidth >= 600.dp) 3 else 2
+                    val metrics = adaptiveLayoutMetrics(maxWidth.value.toInt())
+                    val columns = metrics.gridColumns
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(columns),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = Dimens.space4,
-                            end = Dimens.space4,
+                            start = metrics.horizontalPaddingDp.dp,
+                            end = metrics.horizontalPaddingDp.dp,
                             top = Dimens.space2,
                             bottom = 96.dp
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(metrics.gutterDp.dp),
+                        verticalArrangement = Arrangement.spacedBy(metrics.gutterDp.dp)
                     ) {
                         if (continueWatching.isNotEmpty()) {
                             item(span = { GridItemSpan(columns) }) {
@@ -968,10 +969,16 @@ fun StudyPlayer(
                         }
                     )
                     TheaterModePill(
-                        label = if (!companionDocked && companionVisible) "Dock AI" else "AI Guide",
-                        selected = companionVisible && !companionDocked,
+                        label = if (effectiveMode == TheaterMode.SPLIT && !companionDocked && companionVisible) "Dock AI" else "AI Guide",
+                        selected = effectiveMode == TheaterMode.SPLIT && companionVisible && !companionDocked,
                         onClick = {
-                            if (!companionVisible || companionDocked) {
+                            if (theaterMode != TheaterMode.SPLIT) {
+                                theaterMode = TheaterMode.SPLIT
+                                companionVisible = true
+                                companionDocked = false
+                                companionMood = if (isPlayerPaused) CompanionMood.PAUSED else CompanionMood.EXPLAINING
+                                companionZone = if (isPlayerPaused) CompanionZone.VIDEO_PAUSE else CompanionZone.WHITEBOARD_STEP
+                            } else if (!companionVisible || companionDocked) {
                                 companionVisible = true
                                 companionDocked = false
                                 companionMood = if (isPlayerPaused) CompanionMood.PAUSED else CompanionMood.EXPLAINING
@@ -985,19 +992,6 @@ fun StudyPlayer(
                     )
                 }
             }
-
-            RoamingCompanionMascot(
-                visible = companionVisible || isPlayerPaused || effectiveMode == TheaterMode.SPLIT,
-                docked = companionDocked,
-                mood = companionMood,
-                zone = companionZone,
-                customCue = companionCue,
-                onDockToggle = { nextDocked -> companionDocked = nextDocked },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = 54.dp, end = 12.dp)
-            )
 
             if (blocked && !offline) {
                 Surface(
@@ -1205,6 +1199,12 @@ fun StudyPlayer(
             },
             aiViewModel = effectiveAiViewModel,
             onOpenByokSettings = onOpenByokSettings,
+            companionVisible = companionVisible || isPlayerPaused,
+            companionDocked = companionDocked,
+            companionMood = companionMood,
+            companionZone = companionZone,
+            companionCue = companionCue,
+            onCompanionDockToggle = { nextDocked -> companionDocked = nextDocked },
             onCompanionSignal = { nextZone, nextMood, nextCue ->
                 companionVisible = true
                 companionDocked = false

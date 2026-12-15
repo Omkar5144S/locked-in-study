@@ -396,6 +396,7 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         val events = usm.queryEvents(startMs, endMs) ?: return emptyList()
         val pm = ctx.packageManager
         val result = mutableListOf<DistractionEvent>()
+        val lastOpenByPkg = HashMap<String, Long>()
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
@@ -412,8 +413,12 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
             val isDistracting = cat == AppProductivityCategory.DISTRACTING ||
                 (cat == null && DISTRACTING_HINTS.any { pkg.lowercase(Locale.US).contains(it) })
             if (isDistracting) {
-                val appName = appNamesByPkg[pkg] ?: resolveAppName(pm, pkg)
-                result.add(DistractionEvent(packageName = pkg, appName = appName, timestampMs = event.timeStamp))
+                val prevTs = lastOpenByPkg[pkg] ?: 0L
+                if (event.timeStamp - prevTs >= 30_000L) {
+                    lastOpenByPkg[pkg] = event.timeStamp
+                    val appName = appNamesByPkg[pkg] ?: resolveAppName(pm, pkg)
+                    result.add(DistractionEvent(packageName = pkg, appName = appName, timestampMs = event.timeStamp))
+                }
             }
         }
         return result

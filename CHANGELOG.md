@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.2.0 — Sprint B: Vector System, Subject-Aware AI Companion, BYOK Onboarding & Responsiveness (2026-12-15)
+
+- **Premium Vector Iconography & Tabular Numerals (`PremiumVectors.kt`, `LockedInTopBar.kt`, `LockedInNavBar.kt`, `FocusHomeScreen.kt`, `AnalyticsScreen.kt`, `UsageScreen.kt`, `PetWardrobeSheet.kt`, `StudyStoreSheet.kt`, `LeaderboardSheet.kt`, `RoomsActiveRoom.kt`, `RoomsScreen.kt`, `CalendarScreen.kt`, `CbtScreen.kt`, `index.html`, `js/`, `styles.css`)**: Replaced raw system emojis across primary UI headers, top bar pills, coins, leaderboard medals, room cheers, subject chips, and insights cards with crisp 2-tone Compose `Canvas`/Material Rounded & 1.75px stroke SVG glyphs. Enforced `fontFeatureSettings = "tnum"` / `tabular-nums` across timers, streaks, and analytics metrics, and added the 28.dp animated `GeometricFocusOrb` avatar for the Focus card and docked AI Guide.
+- **Subject-Aware Socratic Whiteboard & Video Roadmap (`AiCompanionModels.kt`, `AiCompanionDrawer.kt`, `socratic-whiteboard.js`, `video-roadmap.js`, `companion-overlay.js`)**: Added `SubjectDetector` (`Biology`, `Organic Chemistry`, `Physical Chemistry`, `Inorganic Chemistry`, `Physics`, `Maths`, `IP / Coding`) from lecture title/category/tags so Biology/NEET lectures generate NCERT physiological pathways and labeled diagram nodes instead of Physics templates, with strict non-empty diagram node validation (`validateDiagramNodes`).
+- **Frictionless First-Run BYOK Onboarding & Tablet/Laptop Ergonomics (`AiDoubtScreen.kt`, `AiDoubtViewModel.kt`, `NativeMainActivity.kt`, `Theme.kt`, `YouTubeStudyScreen.kt`, `index.html`, `js/app.js`)**: Added a 3-step free Gemini key setup card alongside 3 one-tap sample solved doubts (Physics, Biology, Coding), `Medium (600–840dp)` & `Expanded (>840dp)` responsive layout metrics (`AdaptiveWidthClass`), and hardware keyboard shortcuts (`Space` to toggle timer, `Alt+1..5` to switch the 5 main tabs, `Ctrl+K` to focus AI Doubt input).
+- **Sprint A Hardening**: Guarded the duplicate `setNotebookSettingsVisible(true)` button in `NotebookScreen.kt` behind `isLandscape` and moved `DataSummary()` disk/JSON counting in `SettingsHub.kt` into `produceState(..., Dispatchers.IO)`.
+- **Version alignment**: `2.2.0` / `versionCode 254`.
+
 ## v2.0.9 — AI companion, analytics & Firestore rules fix (2026-12-15)
 
 - **Firestore rules (`firestore.rules`)**: Fixed syntax error in security rules.

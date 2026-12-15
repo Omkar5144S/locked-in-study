@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Quiz
@@ -557,7 +558,7 @@ private fun CbtSummaryView(
                                     .clickable { onSelfGrade(q.number, if (q.isCorrect == true) null else true) }
                                     .padding(horizontal = Dimens.space2, vertical = 4.dp)
                             ) {
-                                Text("✓", color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Rounded.Check, contentDescription = "Correct", tint = EmeraldFocus, modifier = Modifier.size(15.dp))
                             }
                             Box(
                                 modifier = Modifier
@@ -566,7 +567,7 @@ private fun CbtSummaryView(
                                     .clickable { onSelfGrade(q.number, if (q.isCorrect == false) null else false) }
                                     .padding(horizontal = Dimens.space2, vertical = 4.dp)
                             ) {
-                                Text("✕", color = CrimsonAlert, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Rounded.Close, contentDescription = "Incorrect", tint = CrimsonAlert, modifier = Modifier.size(15.dp))
                             }
                         }
                     }

@@ -199,6 +199,7 @@
     }
 
     .aic-guide-pane {
+      position: relative;
       display: flex;
       flex-direction: column;
       min-height: 0;
@@ -419,13 +420,22 @@
     function getWhiteboardApi() { return root.AiSocraticWhiteboard; }
     function getMascotApi() { return root.AiCompanionMascot; }
 
+    function buildOrbSvg(size) {
+      const s = size || 22;
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 28 28" fill="none" aria-hidden="true">' +
+        '<circle cx="14" cy="14" r="11" stroke="#818cf8" stroke-width="1.75" opacity="0.65"/>' +
+        '<path d="M14 3 A11 11 0 0 1 25 14" stroke="#f59e0b" stroke-width="1.75" stroke-linecap="round"/>' +
+        '<polygon points="14,8 20,14 14,20 8,14" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-width="1.75" stroke-linejoin="round"/>' +
+        '</svg>';
+    }
+
     function buildLauncher() {
       if (typeof document === 'undefined' || document.getElementById(LAUNCHER_ID)) return;
       launcherEl = document.createElement('button');
       launcherEl.id = LAUNCHER_ID;
       launcherEl.type = 'button';
       launcherEl.title = 'Open 3-Pillar AI Study Companion (Split Session + Socratic Whiteboard + Roadmap)';
-      launcherEl.innerHTML = '<span>🤖 AI Guide</span><span class="aic-launch-badge">Split</span>';
+      launcherEl.innerHTML = buildOrbSvg(20) + '<span>AI Guide</span><span class="aic-launch-badge">Split</span>';
       launcherEl.addEventListener('click', function () {
         openCompanion({ summon: true });
       });
@@ -445,13 +455,14 @@
         '<div class="aic-shell">' +
         '  <div class="aic-topbar">' +
         '    <div class="aic-brand">' +
-        '      <span>🤖 AI Study Companion</span>' +
+        buildOrbSvg(24) +
+        '      <span>AI Study Companion</span>' +
         '      <span class="aic-pill-tag">3-Pillar Split Guide</span>' +
         '    </div>' +
         '    <div class="aic-top-actions">' +
-        '      <button type="button" class="aic-btn aic-btn-emerald" id="aic-btn-sim-pause">⏸ Pause &amp; Ask Guide</button>' +
-        '      <button type="button" class="aic-btn" id="aic-btn-summon-mascot">Hop-On Mascot</button>' +
-        '      <button type="button" class="aic-btn" id="aic-btn-close" aria-label="Close AI Study Companion">✕ Close</button>' +
+        '      <button type="button" class="aic-btn aic-btn-emerald" id="aic-btn-sim-pause">Pause &amp; Ask Guide</button>' +
+        '      <button type="button" class="aic-btn" id="aic-btn-summon-mascot">Hop-On Guide</button>' +
+        '      <button type="button" class="aic-btn" id="aic-btn-close" aria-label="Close AI Study Companion">Close</button>' +
         '    </div>' +
         '  </div>' +
         '  <div class="aic-split-body">' +
@@ -472,22 +483,22 @@
         '        <div id="aic-player-fallback" class="aic-player-fallback hidden">' +
         '          <strong style="font-size:0.88rem;">Offline / Local Demo Lecture Mode</strong>' +
         '          <span id="aic-fallback-title" style="font-size:0.76rem; color:#94a3b8;"></span>' +
-        '          <button type="button" id="aic-btn-resume-demo" class="aic-btn aic-btn-primary" style="margin-top:4px;">▶ Simulate Play / Pause</button>' +
+        '          <button type="button" id="aic-btn-resume-demo" class="aic-btn aic-btn-primary" style="margin-top:4px;">Simulate Play / Pause</button>' +
         '        </div>' +
         '      </div>' +
         '      <div class="aic-player-meta">' +
         '        <span id="aic-video-title" style="font-weight:600; color:#e2e8f0;"></span>' +
-        '        <span class="aic-time-badge" id="aic-time-badge">00:00</span>' +
+        '        <span class="aic-time-badge" id="aic-time-badge" style="font-variant-numeric:tabular-nums;">00:00</span>' +
         '      </div>' +
         '      <div style="display:flex; gap:6px; flex-wrap:wrap;">' +
-        '        <button type="button" class="aic-btn" id="aic-btn-open-wb-paused">📝 Explain Current Pause on Whiteboard</button>' +
-        '        <button type="button" class="aic-btn" id="aic-btn-jump-next">⏭ Jump to Next Incomplete Block</button>' +
+        '        <button type="button" class="aic-btn" id="aic-btn-open-wb-paused">Explain Current Pause on Whiteboard</button>' +
+        '        <button type="button" class="aic-btn" id="aic-btn-jump-next">Jump to Next Incomplete Block</button>' +
         '      </div>' +
         '    </section>' +
         '    <section class="aic-guide-pane">' +
         '      <div class="aic-tabs" role="tablist">' +
-        '        <button type="button" class="aic-tab-btn active" data-aictab="roadmap" role="tab" aria-selected="true">🧭 Study Roadmap</button>' +
-        '        <button type="button" class="aic-tab-btn" data-aictab="whiteboard" role="tab" aria-selected="false">📝 Feynman Whiteboard</button>' +
+        '        <button type="button" class="aic-tab-btn active" data-aictab="roadmap" role="tab" aria-selected="true">Study Roadmap</button>' +
+        '        <button type="button" class="aic-tab-btn" data-aictab="whiteboard" role="tab" aria-selected="false">Feynman Whiteboard</button>' +
         '      </div>' +
         '      <div id="aic-panel-roadmap" class="aic-tab-panel"></div>' +
         '      <div id="aic-panel-whiteboard" class="aic-tab-panel hidden"></div>' +
@@ -498,14 +509,14 @@
       document.body.appendChild(overlayEl);
       bindOverlayEvents();
 
-      const shell = overlayEl.querySelector('.aic-shell');
+      const guidePane = overlayEl.querySelector('.aic-guide-pane');
       const mascotApi = getMascotApi();
-      if (mascotApi && shell) {
+      if (mascotApi && guidePane) {
         mascot = mascotApi.createMascotController({
-          container: shell,
+          container: guidePane,
           zone: 'roadmap-next',
           mood: 'idle',
-          startDocked: false
+          startDocked: true
         });
       }
     }
@@ -631,17 +642,17 @@
       currentRoadmap.blocks.forEach(function (block) {
         const done = !!completedMap[block.id];
         const cls = 'aic-block-card' + (block.type === 'recall' ? ' recall' : '') + (done ? ' done' : '');
-        const icon = block.type === 'recall' ? '🧠' : '🎬';
+        const tag = block.type === 'recall' ? '[Recall]' : '[Video]';
         html +=
           '<div class="' + cls + '">' +
           '  <input type="checkbox" class="aic-block-check" data-block-id="' + escapeAttr(block.id) + '" ' + (done ? 'checked' : '') + ' aria-label="Mark ' + escapeAttr(block.title) + ' complete">' +
           '  <div style="flex:1; min-width:0;">' +
-          '    <div class="aic-block-title">' + icon + ' ' + escapeHtml(block.title) + '</div>' +
-          '    <div class="aic-block-sub"><strong>' + escapeHtml(block.rangeLabel) + '</strong> · ' + escapeHtml(block.focusHint) + '</div>' +
+          '    <div class="aic-block-title"><span style="color:#f59e0b;font-size:0.72rem;margin-right:4px;">' + tag + '</span>' + escapeHtml(block.title) + '</div>' +
+          '    <div class="aic-block-sub"><strong style="font-variant-numeric:tabular-nums;">' + escapeHtml(block.rangeLabel) + '</strong> · ' + escapeHtml(block.focusHint) + '</div>' +
           '    <div class="aic-block-actions">' +
           (block.type === 'video'
-            ? '<button type="button" class="aic-btn aic-btn-primary aic-jump-btn" data-seek="' + block.startSec + '" data-label="' + escapeAttr(block.title) + '">▶ Jump ' + escapeHtml(api.formatTimestamp(block.startSec)) + '</button>'
-            : '<button type="button" class="aic-btn aic-btn-emerald aic-recall-open-btn">📝 Open Feynman Gate</button>') +
+            ? '<button type="button" class="aic-btn aic-btn-primary aic-jump-btn" data-seek="' + block.startSec + '" data-label="' + escapeAttr(block.title) + '">Jump ' + escapeHtml(api.formatTimestamp(block.startSec)) + '</button>'
+            : '<button type="button" class="aic-btn aic-btn-emerald aic-recall-open-btn">Open Feynman Gate</button>') +
           '    </div>' +
           '  </div>' +
           '</div>';
@@ -691,15 +702,15 @@
       panel.innerHTML =
         '<div class="aic-wb-card">' +
         '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-        '    <span class="aic-pill-tag">' + escapeHtml(step.badge) + ' (' + (idx + 1) + '/' + total + ')</span>' +
-        '    <button type="button" id="aic-wb-ai-refresh" class="aic-btn" style="font-size:0.71rem;">✨ Refresh Board</button>' +
+        '    <span class="aic-pill-tag">' + escapeHtml(step.badge) + ' (' + (idx + 1) + '/' + total + ') · ' + escapeHtml(wbSession.getDeck().subject || 'Study') + '</span>' +
+        '    <button type="button" id="aic-wb-ai-refresh" class="aic-btn" style="font-size:0.71rem;">Refresh Board</button>' +
         '  </div>' +
         '  <strong style="font-size:0.9rem;">' + escapeHtml(step.title) + '</strong>' +
-        '  <div class="aic-wb-canvas">' + wbApi.renderDiagramSvg(step.diagramKind) + '</div>' +
+        '  <div class="aic-wb-canvas">' + wbApi.renderDiagramSvg(step.diagramKind, step.diagramNodes, wbSession.getDeck().subject) + '</div>' +
         '  <div class="aic-wb-formula">' + escapeHtml(step.formula) + '</div>' +
         '  <p style="margin:0; font-size:0.78rem; color:#cbd5e1; line-height:1.45;">' + escapeHtml(step.callout) + '</p>' +
         '  <div class="aic-gate-box">' +
-        '    <strong style="font-size:0.78rem; color:#c7d2fe;">🔒 Active-Recall Gate (Feynman Check)</strong>' +
+        '    <strong style="font-size:0.78rem; color:#c7d2fe;">Active-Recall Gate (Feynman Check)</strong>' +
         '    <span style="font-size:0.78rem; color:#f8fafc;">' + escapeHtml(step.gate.prompt) + '</span>' +
         '    <div style="display:flex; gap:6px; flex-wrap:wrap;">' +
         '      <input type="text" id="aic-gate-input" class="aic-input" value="' + escapeAttr(gateState.lastAnswer || '') + '" placeholder="Explain in 1 line...">' +
@@ -709,23 +720,23 @@
           ? '<div class="aic-gate-feedback' + (gateState.unlocked ? ' ok' : '') + '">' + escapeHtml(gateState.feedback) + '</div>'
           : '') +
         (gateState.hintShown
-          ? '<div class="aic-hint-box">💡 <strong>Hint:</strong> ' + escapeHtml(step.gate.hint) + '</div>'
+          ? '<div class="aic-hint-box"><strong>Hint:</strong> ' + escapeHtml(step.gate.hint) + '</div>'
           : '') +
         (gateState.revealed
-          ? '<div class="aic-hint-box" style="background:rgba(52,211,153,0.12); border-color:rgba(52,211,153,0.35); color:#a7f3d0;">🔓 <strong>Answer:</strong> ' + escapeHtml(step.gate.revealAnswer) + '</div>'
+          ? '<div class="aic-hint-box" style="background:rgba(52,211,153,0.12); border-color:rgba(52,211,153,0.35); color:#a7f3d0;"><strong>Answer:</strong> ' + escapeHtml(step.gate.revealAnswer) + '</div>'
           : '') +
         '    <div style="display:flex; gap:6px; flex-wrap:wrap;">' +
         (escapeReady
-          ? '<button type="button" id="aic-gate-hint" class="aic-btn">💡 Show Hint</button>' +
-            '<button type="button" id="aic-gate-reveal" class="aic-btn aic-btn-emerald">🔓 Reveal &amp; Unlock</button>'
+          ? '<button type="button" id="aic-gate-hint" class="aic-btn">Show Hint</button>' +
+            '<button type="button" id="aic-gate-reveal" class="aic-btn aic-btn-emerald">Reveal &amp; Unlock</button>'
           : '') +
         '    </div>' +
         '  </div>' +
         '  <div style="display:flex; justify-content:space-between; gap:8px;">' +
-        '    <button type="button" id="aic-wb-prev" class="aic-btn" ' + (idx === 0 ? 'disabled' : '') + '>◀ Prev Step</button>' +
+        '    <button type="button" id="aic-wb-prev" class="aic-btn" ' + (idx === 0 ? 'disabled' : '') + '>Prev Step</button>' +
         (atEnd
-          ? '<button type="button" id="aic-wb-finish" class="aic-btn aic-btn-emerald" ' + (canNext ? '' : 'disabled') + '>✅ Finish Concept</button>'
-          : '<button type="button" id="aic-wb-next" class="aic-btn aic-btn-primary" ' + (canNext ? '' : 'disabled') + '>Next Step ▶</button>') +
+          ? '<button type="button" id="aic-wb-finish" class="aic-btn aic-btn-emerald" ' + (canNext ? '' : 'disabled') + '>Finish Concept</button>'
+          : '<button type="button" id="aic-wb-next" class="aic-btn aic-btn-primary" ' + (canNext ? '' : 'disabled') + '>Next Step</button>') +
         '  </div>' +
         '</div>';
 

@@ -111,6 +111,48 @@ fun windowWidthTier(screenWidthDp: Int): WindowWidthTier = when {
     else -> WindowWidthTier.COMPACT_360
 }
 
+/**
+ * Responsive Material 3 width classes for phones (<600dp), Medium tablets (600-840dp),
+ * and Expanded ARM/Snapdragon laptops (>840dp).
+ */
+enum class AdaptiveWidthClass {
+    COMPACT,
+    MEDIUM,
+    EXPANDED
+}
+
+data class AdaptiveLayoutMetrics(
+    val widthClass: AdaptiveWidthClass,
+    val horizontalPaddingDp: Int,
+    val gutterDp: Int,
+    val maxContentWidthDp: Int,
+    val gridColumns: Int
+)
+
+fun adaptiveLayoutMetrics(screenWidthDp: Int): AdaptiveLayoutMetrics = when {
+    screenWidthDp > 840 -> AdaptiveLayoutMetrics(
+        widthClass = AdaptiveWidthClass.EXPANDED,
+        horizontalPaddingDp = 28,
+        gutterDp = 20,
+        maxContentWidthDp = 960,
+        gridColumns = 4
+    )
+    screenWidthDp >= 600 -> AdaptiveLayoutMetrics(
+        widthClass = AdaptiveWidthClass.MEDIUM,
+        horizontalPaddingDp = 20,
+        gutterDp = 16,
+        maxContentWidthDp = 760,
+        gridColumns = 3
+    )
+    else -> AdaptiveLayoutMetrics(
+        widthClass = AdaptiveWidthClass.COMPACT,
+        horizontalPaddingDp = 16,
+        gutterDp = 12,
+        maxContentWidthDp = 600,
+        gridColumns = 2
+    )
+}
+
 val LocalLockedInPalette = staticCompositionLocalOf {
     paletteForTheme(AppThemeId.MIDNIGHT_OBSIDIAN)
 }
@@ -319,6 +361,7 @@ private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {
         background = surface0,
         onBackground = textPrimary,
         surface = surface1,
+        surfaceContainer = surface1,
         onSurface = textPrimary,
         surfaceVariant = surface2,
         onSurfaceVariant = textSecondary,
@@ -341,6 +384,7 @@ private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {
         background = surface0,
         onBackground = textPrimary,
         surface = surface1,
+        surfaceContainer = surface1,
         onSurface = textPrimary,
         surfaceVariant = surface2,
         onSurfaceVariant = textSecondary,

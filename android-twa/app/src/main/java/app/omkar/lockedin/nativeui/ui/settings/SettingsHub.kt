@@ -1,10 +1,15 @@
 package app.omkar.lockedin.nativeui.ui.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -15,12 +20,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -29,9 +35,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,10 +54,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.BuildConfig
+import app.omkar.lockedin.CrashLogger
+import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.AccountMigrationManager
+import app.omkar.lockedin.nativeui.data.AccountSyncManager
+import app.omkar.lockedin.nativeui.data.AccountSyncState
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.SigningSha1Helper
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
@@ -65,6 +89,8 @@ fun SettingsHub(
     onDismiss: () -> Unit = {},
 ) {
     val palette = LocalLockedInPalette.current
+    val context = LocalContext.current
+    var showDiagnosticsDialog by remember { mutableStateOf(false) }
     GlassModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -150,14 +176,18 @@ private fun SettingsCard(
 @Composable
 private fun AccountSummary(): String {
     val context = LocalContext.current
-    val prefs = remember {
-        context.getSharedPreferences("lockedin_auth_onboarding_v1", Context.MODE_PRIVATE)
+    val syncStatus by AccountSyncManager.status.collectAsStateWithLifecycle()
+    val signedInEmail = remember(context, syncStatus) {
+        AccountMigrationManager.getSignedInEmail(context).trim()
     }
-    val isGuest = prefs.getBoolean("is_guest", true)
-    return if (isGuest) {
-        stringResource(R.string.summary_guest)
+    val isGuest = remember(context, syncStatus) {
+        AccountMigrationManager.isGuestMode(context) && signedInEmail.isBlank()
+    }
+    return if (!isGuest || signedInEmail.isNotBlank() || syncStatus.state != AccountSyncState.GUEST) {
+        val label = signedInEmail.ifBlank { "Account" }
+        "${stringResource(R.string.summary_account, label)} · ${syncStatus.message}"
     } else {
-        stringResource(R.string.summary_account, prefs.getString("signed_in_email", "—") ?: "—")
+        stringResource(R.string.summary_guest)
     }
 }
 
@@ -189,7 +219,20 @@ private fun AppearanceSummary(): String {
 private fun NotificationsSummary(): String = stringResource(R.string.summary_notifications)
 
 @Composable
-private fun DataSummary(): String = stringResource(R.string.summary_data, 0)
+private fun DataSummary(): String {
+    val context = LocalContext.current
+    val count by produceState(initialValue = 0, key1 = context) {
+        value = withContext(Dispatchers.IO) {
+            val sessions = StudyHistoryStore.getAllSessionsByDate(context).values.sumOf { it.size }
+            val decks = NotesStorage.countSavedNotebooks(context)
+            val checkpoints = StudyHistoryStore.getAllLectureCheckpointsByDate(context).values.sumOf { it.size }
+            val dailyDays = StudyHistoryStore.getDailyMinutesMap(context).count { it.value > 0 }
+            val base = sessions + decks + checkpoints
+            if (base > 0) base else dailyDays
+        }
+    }
+    return stringResource(R.string.summary_data, count)
+}
 
 @Composable
 private fun AboutSummary(): String = stringResource(R.string.summary_about, BuildConfig.VERSION_NAME)
@@ -207,6 +250,8 @@ fun AboutSheet(
     onDismiss: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
+    val context = LocalContext.current
+    var showDiagnosticsDialog by remember { mutableStateOf(false) }
     GlassModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -298,6 +343,118 @@ fun AboutSheet(
                     }
                 }
             }
+
+            SettingsCard(
+                title = stringResource(R.string.settings_diagnostics),
+                summary = stringResource(R.string.about_diagnostics_desc),
+                icon = Icons.Rounded.BugReport,
+                onClick = { showDiagnosticsDialog = true },
+                palette = palette
+            )
         }
+    }
+
+    if (showDiagnosticsDialog) {
+        val signingSha1 = remember(context) { SigningSha1Helper.getAppSigningSha1(context) }
+        val lastCrashDate = remember(context) { CrashLogger.getLastCrashDateWithinDays(context, 30) }
+        val uid = remember(context) { PresenceAuth.getUid(context).ifBlank { "(none)" } }
+        val email = remember(context) { AccountMigrationManager.getSignedInEmail(context).ifBlank { "(guest)" } }
+        val summaryText = remember(appVersion, signingSha1, uid, email, lastCrashDate) {
+            buildString {
+                appendLine("App: v$appVersion (${BuildConfig.VERSION_CODE})")
+                appendLine("Signing SHA-1: $signingSha1")
+                appendLine("Firebase uid: $uid")
+                appendLine("Account: $email")
+                appendLine("Last crash: ${lastCrashDate ?: "None"}")
+            }.trim()
+        }
+        AlertDialog(
+            onDismissRequest = { showDiagnosticsDialog = false },
+            containerColor = palette.surface1,
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_diagnostics),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Version: v$appVersion (${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "Account: $email",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    Text(
+                        text = "SHA-1: $signingSha1",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
+                    if (lastCrashDate != null) {
+                        Text(
+                            text = stringResource(R.string.profile_last_crash, lastCrashDate),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.profile_no_crash_logs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Diagnostics", summaryText))
+                            Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.admin_copy_diagnostics), maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val latest = CrashLogger.getLatestCrashFile(context)
+                            if (latest == null) {
+                                Toast.makeText(context, context.getString(R.string.profile_no_crash_logs), Toast.LENGTH_SHORT).show()
+                            } else {
+                                runCatching {
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        latest
+                                    )
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.profile_crash_subject))
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, context.getString(R.string.profile_share_crash_log)))
+                                }.onFailure {
+                                    Toast.makeText(context, context.getString(R.string.profile_crash_share_failed), Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.profile_share_crash_log), maxLines = 1)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDiagnosticsDialog = false }) {
+                    Text(stringResource(R.string.nb_close))
+                }
+            }
+        )
     }
 }

@@ -127,3 +127,50 @@ test('Pillar 3 video roadmap extracts YouTube IDs, slices long lectures, and tra
   assert.equal(summary.percent, 25);
   assert.equal(summary.nextBlock.id, 'bhiW5wR6n7E_part_2');
 });
+
+test('Sprint B subject-aware whiteboard and roadmap detect Biology, Chemistry, Coding and forbid blank nodes', () => {
+  const bioDeck = whiteboard.buildTopicDeck('Breathing & Exchange of Gases (NEET)', 'Science');
+  assert.equal(bioDeck.subject, 'Biology');
+  assert.ok(bioDeck.steps.length >= 2);
+  for (const step of bioDeck.steps) {
+    assert.equal(step.diagramNodes.length, 3);
+    assert.ok(step.diagramNodes.every((n) => typeof n === 'string' && n.trim().length > 0));
+    assert.doesNotMatch(step.formula, /mg sin|conservation/i);
+    assert.doesNotMatch(step.gate.prompt, /physical system/i);
+  }
+  assert.match(bioDeck.steps[0].diagramNodes.join(' '), /Alveolar Air/);
+  assert.match(bioDeck.steps[0].diagramNodes.join(' '), /Oxyhemoglobin/);
+
+  const svg = whiteboard.renderDiagramSvg('couple', bioDeck.steps[0].diagramNodes, 'Biology');
+  assert.match(svg, /Alveolar Air/);
+  assert.match(svg, /Oxyhemoglobin/);
+
+  const validatedBlank = whiteboard.validateDiagramNodes(['', '  ', ''], 'Biology');
+  assert.equal(validatedBlank.length, 3);
+  assert.ok(validatedBlank.every((n) => n.trim().length > 0));
+
+  const cases = [
+    ['SN1 vs SN2 Reaction Mechanism', 'Organic Chemistry'],
+    ['Electrochemistry Nernst Equation', 'Physical Chemistry'],
+    ['Coordination Compounds VSEPR', 'Inorganic Chemistry'],
+    ['SQL GROUP BY & Pandas DataFrame', 'IP / Coding'],
+    ['Definite Integration Properties', 'Maths']
+  ];
+  for (const [title, expected] of cases) {
+    const d = whiteboard.buildTopicDeck(title, '');
+    assert.equal(d.subject, expected);
+    for (const s of d.steps) {
+      assert.ok(s.diagramNodes.every((n) => n.trim().length > 0), `blank node in ${title}`);
+    }
+  }
+
+  const bioPlan = roadmap.buildLectureBlocks({
+    videoId: 'bio999',
+    title: 'Human Respiration & Alveolar Exchange',
+    subject: 'Biology',
+    durationSec: 3600
+  });
+  assert.equal(bioPlan.subject, 'Biology');
+  assert.ok(bioPlan.blocks.some((b) => /NCERT/i.test(b.title) || /NCERT/i.test(b.focusHint)));
+  assert.ok(bioPlan.blocks.every((b) => !/free-body/i.test(b.focusHint)));
+});

@@ -145,9 +145,9 @@ class StudyTimerManager {
         if (window.Leaderboard && window.Leaderboard.awardPomodoroComplete) {
           const res = window.Leaderboard.awardPomodoroComplete(this.focusDurationMinutes, this.triggersInCurrentBlock === 0);
           this.sessionCoinsEarned += (res.coinsEarned || 0);
-          rewardMsg = `+${res.coinsEarned} 🪙 Coins, +${res.xpEarned} XP!`;
+          rewardMsg = `+${res.coinsEarned} Coins, +${res.xpEarned} XP!`;
           if (res.leveledUp) {
-            rewardMsg += ` 🎉 LEVELED UP TO LVL ${res.newLevel}!`;
+            rewardMsg += ` LEVELED UP TO LVL ${res.newLevel}!`;
           }
         } else if (window.Leaderboard) {
           window.Leaderboard.awardBlockVictoryBonus();
@@ -155,7 +155,7 @@ class StudyTimerManager {
         if (window.Soundboard) {
           window.Soundboard.playTrigger('FOCUS_BLOCK_VICTORY', true);
         }
-        this.showToast(`🏆 FOCUS BLOCK VICTORY! Distraction-Free (${rewardMsg})`);
+        this.showToast(`FOCUS BLOCK VICTORY! Distraction-Free (${rewardMsg})`);
       }
 
       // Record daily heatmap & settle Focus Duel
@@ -179,13 +179,13 @@ class StudyTimerManager {
         window.WebRTCRoom.muteMic(false);
       }
       if (localStorage.getItem('lockedin_brain_suggest') !== 'false') {
-        this.showToast('☕ Break time! Try a quick puzzle in Brain Gym.');
+        this.showToast('Break time! Try a quick puzzle in Brain Gym.');
       } else {
-        this.showToast('☕ Break Time! Microphones unlocked for voice lounge.');
+        this.showToast('Break Time! Microphones unlocked for voice lounge.');
       }
     } else {
       // Break Expired!
-      this.showToast('🔔 Break expired! Ready to lock back in? Click "Start Focus" within 60s.');
+      this.showToast('Break expired! Ready to lock back in? Click "Start Focus" within 60s.');
       // Monitor late return
       let lateTimer = 0;
       const lateCheck = setInterval(() => {
@@ -281,7 +281,7 @@ class StudyTimerManager {
       const circumference = 113.1; // 2 * Math.PI * 18
       ringEl.style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(2);
       const hpPct = Math.round(ratio * 100);
-      hpEl.textContent = this.mode === 'BREAK' ? '☕' : `${hpPct}%`;
+      hpEl.textContent = this.mode === 'BREAK' ? 'BRK' : `${hpPct}%`;
       ringEl.style.stroke = this.mode === 'BREAK' ? '#38bdf8' : 'var(--accent)';
     }
 

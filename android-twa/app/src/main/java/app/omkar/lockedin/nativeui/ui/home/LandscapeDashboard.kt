@@ -45,7 +45,9 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.ui.theme.tabular
 
 /** Landscape home: 32/38/30 three-column bento grid, no scrolling, one viewport. */
 @Composable
@@ -68,8 +70,9 @@ fun LandscapeDashboard(
     val haptics = rememberLockedInHaptics()
     val hasLecture = !lastVideoId.isNullOrBlank() && !lastVideoTitle.isNullOrBlank()
     val recoveryAvailable = uiState.remainingMonthlyRecoveries > 0
-    val isTablet = LocalConfiguration.current.screenWidthDp >= 900
-    val gutter = if (isTablet) Dimens.space5 else Dimens.space3
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val metrics = adaptiveLayoutMetrics(screenWidthDp)
+    val gutter = metrics.gutterDp.dp
 
     Row(
         modifier = modifier.fillMaxSize(),
@@ -261,7 +264,7 @@ private fun TodaysPlanTile(
                 )
                 Text(
                     text = "${stringResource(R.string.study_tab_pyq)} • $questionsSolved",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = TextSecondary,
                     maxLines = 1
                 )

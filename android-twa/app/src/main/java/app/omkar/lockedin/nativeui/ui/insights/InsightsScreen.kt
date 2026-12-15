@@ -1,0 +1,229 @@
+package app.omkar.lockedin.nativeui.ui.insights
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsEngine
+import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsScreen
+import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsUiState
+import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
+import app.omkar.lockedin.nativeui.ui.calendar.CalendarUiState
+import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewMode
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
+import app.omkar.lockedin.nativeui.ui.usage.AppProductivityCategory
+import app.omkar.lockedin.nativeui.ui.usage.BestTimeRange
+import app.omkar.lockedin.nativeui.ui.usage.UsageScreen
+import app.omkar.lockedin.nativeui.ui.usage.UsageUiState
+
+enum class InsightsSubTab(
+    val key: String,
+    @StringRes val labelRes: Int,
+    val icon: ImageVector
+) {
+    OVERVIEW("overview", R.string.insights_tab_overview, Icons.Rounded.QueryStats),
+    CALENDAR("calendar", R.string.insights_tab_calendar, Icons.Rounded.CalendarMonth),
+    APP_USAGE("usage", R.string.insights_tab_app_usage, Icons.Rounded.BarChart)
+}
+
+@Composable
+fun InsightsScreen(
+    selectedTab: InsightsSubTab,
+    onSelectTab: (InsightsSubTab) -> Unit,
+    analyticsState: AnalyticsUiState,
+    onSelectAnalyticsWindow: (AnalyticsEngine.TrendWindow) -> Unit,
+    onRefreshAnalytics: () -> Unit,
+    calendarState: CalendarUiState,
+    onRefreshCalendar: () -> Unit,
+    onSelectCalendarDate: (String) -> Unit,
+    onSetCalendarViewMode: (CalendarViewMode) -> Unit,
+    onShiftCalendarMonth: (Int) -> Unit,
+    onLogManualSession: (dateKey: String, minutes: Int, subject: String) -> Unit,
+    onLaunchTenMinRevision: (subjectFilter: String?) -> Unit,
+    usageState: UsageUiState,
+    onRefreshUsage: () -> Unit,
+    onSearchUsageQueryChange: (String) -> Unit,
+    onToggleAppBlocked: (String, Boolean) -> Unit,
+    onSetAppDailyLimit: (String, Int) -> Unit,
+    onSetAppCategory: (String, AppProductivityCategory) -> Unit,
+    onSetCategoryFilter: (AppProductivityCategory?) -> Unit,
+    onToggleShowAllApps: () -> Unit,
+    onSelectBestTimeRange: (BestTimeRange) -> Unit,
+    onExportCsv: () -> Unit,
+    onExportPdf: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val isLandscapeDeck =
+        windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+
+    Column(modifier = modifier.fillMaxSize()) {
+        InsightsSegmentedControl(
+            selectedTab = selectedTab,
+            onSelectTab = onSelectTab,
+            primaryColor = palette.primary,
+            surfaceColor = palette.surface,
+            borderColor = palette.border,
+            textPrimary = palette.textPrimary,
+            textSecondary = palette.textSecondary,
+            applyLandscapeStatusBarPadding = isLandscapeDeck
+        )
+
+        when (selectedTab) {
+            InsightsSubTab.OVERVIEW -> AnalyticsScreen(
+                state = analyticsState,
+                onSelectWindow = onSelectAnalyticsWindow,
+                onRefresh = onRefreshAnalytics,
+                applyLandscapeStatusBarPadding = false,
+                modifier = Modifier.weight(1f)
+            )
+            InsightsSubTab.CALENDAR -> CalendarScreen(
+                uiState = calendarState,
+                onRefresh = onRefreshCalendar,
+                onSelectDate = onSelectCalendarDate,
+                onSetViewMode = onSetCalendarViewMode,
+                onShiftMonth = onShiftCalendarMonth,
+                onLogManualSession = onLogManualSession,
+                onLaunchTenMinRevision = onLaunchTenMinRevision,
+                applyLandscapeStatusBarPadding = false,
+                modifier = Modifier.weight(1f)
+            )
+            InsightsSubTab.APP_USAGE -> UsageScreen(
+                uiState = usageState,
+                onRefresh = onRefreshUsage,
+                onSearchQueryChange = onSearchUsageQueryChange,
+                onToggleAppBlocked = onToggleAppBlocked,
+                onSetAppDailyLimit = onSetAppDailyLimit,
+                onSetAppCategory = onSetAppCategory,
+                onSetCategoryFilter = onSetCategoryFilter,
+                onToggleShowAllApps = onToggleShowAllApps,
+                onSelectBestTimeRange = onSelectBestTimeRange,
+                onExportCsv = onExportCsv,
+                onExportPdf = onExportPdf,
+                applyLandscapeStatusBarPadding = false,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun InsightsSegmentedControl(
+    selectedTab: InsightsSubTab,
+    onSelectTab: (InsightsSubTab) -> Unit,
+    primaryColor: Color,
+    surfaceColor: Color,
+    borderColor: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    applyLandscapeStatusBarPadding: Boolean,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (applyLandscapeStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .heightIn(max = 44.dp)
+            .height(44.dp)
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(surfaceColor)
+            .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
+            .padding(3.dp)
+    ) {
+        val useScroll = maxWidth < 330.dp
+        val rowModifier = if (useScroll) {
+            Modifier
+                .fillMaxSize()
+                .horizontalScroll(rememberScrollState())
+        } else {
+            Modifier.fillMaxSize()
+        }
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            InsightsSubTab.entries.forEach { seg ->
+                val selected = selectedTab == seg
+                val contentColor = if (selected) textPrimary else textSecondary
+                val itemModifier = if (useScroll) {
+                    Modifier
+                        .widthIn(min = 96.dp)
+                        .fillMaxHeight()
+                } else {
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                }
+                Row(
+                    modifier = itemModifier
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(if (selected) primaryColor else Color.Transparent)
+                        .clickable { onSelectTab(seg) }
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = seg.icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(seg.labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = contentColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}

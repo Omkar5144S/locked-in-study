@@ -241,6 +241,7 @@ object UsageInsightsCalculator {
         for ((_, sessions) in filteredDays) {
             for (session in sessions) {
                 if (session.minutes <= 0) continue
+                if (StudyHistoryStore.isAccidentalShortStopwatch(session.mode, session.minutes)) continue
                 if (session.timestampMs <= 0L) continue
                 totalSessions++
                 val startMs = (session.timestampMs - session.minutes * 60_000L).coerceAtLeast(0L)
@@ -260,7 +261,9 @@ object UsageInsightsCalculator {
             )
         }
 
-        val activeDayCount = filteredDays.values.count { day -> day.any { it.minutes > 0 && it.timestampMs > 0L } }
+        val activeDayCount = filteredDays.values.count { day ->
+            day.any { it.minutes > 0 && !StudyHistoryStore.isAccidentalShortStopwatch(it.mode, it.minutes) && it.timestampMs > 0L }
+        }
             .coerceAtLeast(1)
         val averages = hourlyTotals.map { it / activeDayCount.toFloat() }
 
@@ -316,7 +319,11 @@ object UsageInsightsCalculator {
             }
 
             val weekSessions = dateKeys.flatMap { sessionsByDate[it].orEmpty() }
-                .filter { it.minutes > 0 && !it.subject.contains("break", ignoreCase = true) }
+                .filter {
+                    it.minutes > 0 &&
+                        !it.subject.contains("break", ignoreCase = true) &&
+                        !StudyHistoryStore.isAccidentalShortStopwatch(it.mode, it.minutes)
+                }
             val weekCheckpoints = dateKeys.flatMap { checkpointsByDate[it].orEmpty() }
 
             val bySubject = weekSessions.groupBy { it.subject }
@@ -362,6 +369,9 @@ object UsageInsightsCalculator {
             if (prevWeek.totalMinutes > 0 && currWeek.totalMinutes > 0) {
                 val allSubjects = weeks.flatMap { wk -> wk.segments.map { it.subject } }.distinct()
                 for (subject in allSubjects) {
+                    if (subject.equals("All Subjects", ignoreCase = true) ||
+                        subject.equals("All", ignoreCase = true)
+                    ) continue
                     val prevFrac = prevWeek.segments.firstOrNull { it.subject == subject }?.fraction ?: 0f
                     val currFrac = currWeek.segments.firstOrNull { it.subject == subject }?.fraction ?: 0f
                     if (prevFrac < 0.10f && currFrac < 0.10f) {
@@ -397,16 +407,23 @@ object UsageInsightsCalculator {
         val matchedEventsAll = mutableListOf<DistractionEvent>()
         var totalEarlyStopped = 0
         var totalCleanSessions = 0
+        var totalFocusMinutes = 0
+        var totalCleanMinutes = 0
 
         for (dayKey in dayKeys) {
             val sessions = sessionsByDate[dayKey].orEmpty()
-                .filter { it.minutes > 0 && !it.mode.contains("break", ignoreCase = true) }
+                .filter {
+                    it.minutes > 0 &&
+                        !it.mode.contains("break", ignoreCase = true) &&
+                        !StudyHistoryStore.isAccidentalShortStopwatch(it.mode, it.minutes)
+                }
 
             val dayEventsMatched = mutableListOf<DistractionEvent>()
             var dayEarlyStopped = 0
             var dayClean = 0
 
             for (session in sessions) {
+                totalFocusMinutes += session.minutes
                 val endMs = session.timestampMs
                 val startMs = (endMs - session.minutes * 60_000L).coerceAtLeast(0L)
                 val opensInSession = if (endMs > 0L) {
@@ -416,13 +433,15 @@ object UsageInsightsCalculator {
                 }
                 dayEventsMatched.addAll(opensInSession)
 
-                val abandonedEarly = session.minutes < 13 ||
-                    session.mode.contains("early", ignoreCase = true) ||
-                    session.mode.contains("abandon", ignoreCase = true)
+                val isStopwatch = session.mode.contains("stopwatch", ignoreCase = true)
+                val abandonedEarly = session.mode.contains("early", ignoreCase = true) ||
+                    session.mode.contains("abandon", ignoreCase = true) ||
+                    (!isStopwatch && session.minutes < 13)
                 if (abandonedEarly) {
                     dayEarlyStopped++
                 } else if (opensInSession.isEmpty()) {
                     dayClean++
+                    totalCleanMinutes += session.minutes
                 }
             }
 
@@ -438,15 +457,19 @@ object UsageInsightsCalculator {
             sevenDayScores.add(dayScore)
         }
 
-        val overallScore = scoreFromCounts(
+        val rawOverallScore = scoreFromCounts(
             distractingOpens = matchedEventsAll.size,
             earlyStopped = totalEarlyStopped,
             cleanSessions = totalCleanSessions
         )
+        val highFocusRatio = totalFocusMinutes > 0 &&
+            (totalCleanMinutes.toFloat() / totalFocusMinutes.toFloat()) >= 0.65f &&
+            totalCleanSessions >= totalEarlyStopped
+        val overallScore = if (highFocusRatio) rawOverallScore.coerceAtLeast(55) else rawOverallScore
 
         val verdict = when {
             overallScore >= 80 -> "Locked in"
-            overallScore >= 50 -> "Mostly focused"
+            overallScore >= 50 || highFocusRatio -> "Mostly focused"
             else -> "Easily distracted"
         }
 

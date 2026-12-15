@@ -71,12 +71,12 @@ object AnalyticsEngine {
     private const val DATE_PATTERN = "yyyy-MM-dd"
 
     private val FALLBACK_COLORS = longArrayOf(
-        0xFF818CF8L, // indigo bright
-        0xFF34D399L, // emerald
-        0xFFFBBF24L, // amber
-        0xFFF472B6L, // pink
+        0xFF38BDF8L, // sky
+        0xFFFB7185L, // coral rose
+        0xFFA78BFAL, // violet
         0xFF22D3EEL, // cyan
-        0xFFA78BFAL  // violet
+        0xFF84CC16L, // lime
+        0xFFE879F9L  // fuchsia
     )
 
     /** Fresh formatter per call: SimpleDateFormat is not thread safe. */
@@ -143,7 +143,9 @@ object AnalyticsEngine {
         }
         for ((key, records) in sessionsByDate) {
             if (parseDate(key) == null) continue
-            val sessionMinutes = records.filter { it.minutes > 0 }.sumOf { it.minutes }
+            val sessionMinutes = records.filter {
+                it.minutes > 0 && !(it.mode.contains("stopwatch", ignoreCase = true) && it.minutes < 2)
+            }.sumOf { it.minutes }
             if (sessionMinutes > (merged[key] ?: 0)) merged[key] = sessionMinutes
         }
         return merged
@@ -157,11 +159,13 @@ object AnalyticsEngine {
             lower.contains("chem") -> 0xFF10B981L
             lower.contains("math") -> 0xFFF59E0BL
             lower.contains("bio") || lower.contains("botan") || lower.contains("zool") -> 0xFFEC4899L
-            lower.contains("comp") || lower.contains("cs") || lower.contains("cod") -> 0xFF06B6D4L
-            lower.contains("english") || lower.contains("lang") -> 0xFF8B5CF6L
-            lower.contains("reason") || lower.contains("logic") || lower.contains("aptitude") -> 0xFFF97316L
+            lower.contains("informatic") || lower.contains("comp") || lower.contains("cs") || lower.contains("cod") -> 0xFF06B6D4L
+            lower.contains("english") || lower.contains("hindi") || lower.contains("lang") -> 0xFFA855F7L
+            lower.contains("econ") || lower.contains("account") || lower.contains("bus") -> 0xFFF97316L
+            lower.contains("hist") || lower.contains("pol") || lower.contains("geo") -> 0xFFF43F5EL
+            lower.contains("reason") || lower.contains("logic") || lower.contains("aptitude") -> 0xFF0EA5E9L
             lower.contains("revision") || lower.contains("mock") || lower.contains("test") -> 0xFFFACC15L
-            else -> FALLBACK_COLORS[(label.hashCode() and 0x7FFFFFFF) % FALLBACK_COLORS.size]
+            else -> FALLBACK_COLORS[(lower.hashCode() and 0x7FFFFFFF) % FALLBACK_COLORS.size]
         }
     }
 
@@ -250,7 +254,7 @@ object AnalyticsEngine {
             .filterKeys { it <= todayKey }
             .values
             .flatten()
-            .filter { it.minutes > 0 }
+            .filter { it.minutes > 0 && !(it.mode.contains("stopwatch", ignoreCase = true) && it.minutes < 2) }
 
         val subjects = buildSlices(relevantSessions) { record ->
             record.subject.trim().ifBlank { "General" }

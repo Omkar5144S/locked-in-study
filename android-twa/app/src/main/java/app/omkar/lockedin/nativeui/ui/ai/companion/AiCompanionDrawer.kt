@@ -47,10 +47,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.StudyVideo
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.tabular
 
 private enum class CompanionSubTab(val label: String) {
     ROADMAP("Roadmap"),
@@ -87,21 +92,28 @@ fun AiCompanionDrawer(
     val palette = LocalLockedInPalette.current
     val prefs = remember(context) { CompanionRoadmapStore.prefs(context) }
 
+    val lectureTags = remember(video.chapter, video.channelName) {
+        listOfNotNull(
+            video.chapter.takeIf { it.isNotBlank() },
+            video.channelName.takeIf { it.isNotBlank() }
+        )
+    }
     var subTab by remember(video.id) { mutableStateOf(CompanionSubTab.ROADMAP) }
-    val roadmap = remember(video.id, video.durationSec) {
+    val roadmap = remember(video.id, video.title, video.subject, video.durationSec, lectureTags) {
         VideoRoadmapPlanner.buildRoadmap(
             videoId = video.id,
             title = video.title,
             subject = video.subject,
-            durationSec = if (video.durationSec > 0) video.durationSec else 3600
+            durationSec = if (video.durationSec > 0) video.durationSec else 3600,
+            tags = lectureTags
         )
     }
     var completedIds by remember(video.id) {
         mutableStateOf(CompanionRoadmapStore.loadCompleted(prefs, video.id))
     }
 
-    val deck = remember(video.id, video.title, video.subject) {
-        SocraticWhiteboardEngine.buildDeck(video.title, video.subject)
+    val deck = remember(video.id, video.title, video.subject, lectureTags) {
+        SocraticWhiteboardEngine.buildDeck(video.title, video.subject, lectureTags)
     }
     var stepIndex by remember(video.id) { mutableIntStateOf(0) }
     var stepStates by remember(video.id) {
@@ -163,15 +175,21 @@ fun AiCompanionDrawer(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Chunked Study Roadmap",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GeometricFocusOrb(size = 22.dp, active = summary.doneCount > 0)
+                        Text(
+                            text = "${roadmap.subject} Roadmap",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary
+                        )
+                    }
                     Text(
                         text = "${summary.doneCount}/${summary.totalCount} (${summary.percent}%)",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         color = Color(0xFF34D399),
                         fontWeight = FontWeight.Bold
                     )
@@ -277,12 +295,24 @@ fun AiCompanionDrawer(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
-                Text(
-                    text = "${step.badge} (${stepIndex + 1}/${deck.steps.size})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${step.badge} (${stepIndex + 1}/${deck.steps.size})",
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = Color(0xFF38BDF8),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = deck.subject,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Text(
                     text = step.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -290,9 +320,16 @@ fun AiCompanionDrawer(
                     color = palette.textPrimary
                 )
 
-                // Visual Diagram Canvas (never a wall of text)
+                // Labeled Visual Diagram Canvas (strictly non-empty nodes)
+                val detectedSubject = remember(deck.title, deck.subject, lectureTags) {
+                    SubjectDetector.detect(deck.title, deck.subject, lectureTags)
+                }
+                val validatedNodes = remember(step.diagramNodes, detectedSubject) {
+                    SocraticWhiteboardEngine.validateDiagramNodes(step.diagramNodes, detectedSubject)
+                }
                 WhiteboardDiagramCanvas(
                     kind = step.diagramKind,
+                    nodes = validatedNodes,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(104.dp)
@@ -453,55 +490,118 @@ fun AiCompanionDrawer(
 }
 
 @Composable
-private fun WhiteboardDiagramCanvas(kind: WhiteboardDiagramKind, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-        when (kind) {
-            WhiteboardDiagramKind.INCLINE -> {
-                val ramp = Path().apply {
-                    moveTo(w * 0.10f, h * 0.86f)
-                    lineTo(w * 0.88f, h * 0.86f)
-                    lineTo(w * 0.88f, h * 0.18f)
-                    close()
+private fun WhiteboardDiagramCanvas(
+    kind: WhiteboardDiagramKind,
+    nodes: List<String>,
+    modifier: Modifier = Modifier
+) {
+    if (kind == WhiteboardDiagramKind.CAUSE_EFFECT) {
+        val safeNodes = SocraticWhiteboardEngine.validateDiagramNodes(nodes)
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                drawLine(Color(0xFF34D399), Offset(w * 0.28f, h * 0.5f), Offset(w * 0.36f, h * 0.5f), strokeWidth = 3f)
+                drawLine(Color(0xFF34D399), Offset(w * 0.64f, h * 0.5f), Offset(w * 0.72f, h * 0.5f), strokeWidth = 3f)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val nodeColors = listOf(
+                    Color(0xFF38BDF8) to Color(0x2838BDF8),
+                    Color(0xFF818CF8) to Color(0x336366F1),
+                    Color(0xFF34D399) to Color(0x2834D399)
+                )
+                safeNodes.take(3).forEachIndexed { idx, label ->
+                    val (strokeColor, fillColor) = nodeColors[idx % nodeColors.size]
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(64.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(fillColor)
+                            .border(1.5.dp, strokeColor, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFF1F5F9),
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                drawPath(ramp, color = Color(0x2238BDF8))
-                drawPath(ramp, color = Color(0xFF38BDF8), style = Stroke(width = 3f))
-                drawCircle(color = Color(0x44818CF8), radius = h * 0.18f, center = Offset(w * 0.56f, h * 0.44f))
-                drawCircle(color = Color(0xFFA5B4FC), radius = h * 0.18f, center = Offset(w * 0.56f, h * 0.44f), style = Stroke(width = 3f))
-                drawLine(Color(0xFFF87171), Offset(w * 0.56f, h * 0.44f), Offset(w * 0.56f, h * 0.84f), strokeWidth = 3f, pathEffect = dash)
-                drawLine(Color(0xFF34D399), Offset(w * 0.59f, h * 0.60f), Offset(w * 0.72f, h * 0.49f), strokeWidth = 3.5f)
             }
-            WhiteboardDiagramKind.SPHERE -> {
-                drawCircle(Color(0x33FBBF24), radius = h * 0.22f, center = Offset(w * 0.5f, h * 0.5f))
-                drawCircle(Color(0xFFFBBF24), radius = h * 0.22f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(width = 3f))
-                drawCircle(Color(0xFF38BDF8), radius = h * 0.40f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(width = 3f, pathEffect = dash))
-                drawLine(Color(0xFF34D399), Offset(w * 0.5f, h * 0.5f), Offset(w * 0.78f, h * 0.5f), strokeWidth = 3f)
-                drawLine(Color(0xFF34D399), Offset(w * 0.5f, h * 0.5f), Offset(w * 0.5f, h * 0.10f), strokeWidth = 3f)
-            }
-            WhiteboardDiagramKind.GRAPH -> {
-                drawLine(Color.White.copy(alpha = 0.45f), Offset(w * 0.12f, h * 0.84f), Offset(w * 0.90f, h * 0.84f), strokeWidth = 2.5f)
-                drawLine(Color.White.copy(alpha = 0.45f), Offset(w * 0.12f, h * 0.14f), Offset(w * 0.12f, h * 0.84f), strokeWidth = 2.5f)
-                val curve = Path().apply {
-                    moveTo(w * 0.12f, h * 0.84f)
-                    lineTo(w * 0.45f, h * 0.26f)
-                    quadraticTo(w * 0.64f, h * 0.42f, w * 0.86f, h * 0.74f)
+        }
+        return
+    }
+    Box(modifier = modifier) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+            when (kind) {
+                WhiteboardDiagramKind.INCLINE -> {
+                    val ramp = Path().apply {
+                        moveTo(w * 0.10f, h * 0.84f)
+                        lineTo(w * 0.88f, h * 0.84f)
+                        lineTo(w * 0.88f, h * 0.16f)
+                        close()
+                    }
+                    drawPath(ramp, color = Color(0x2238BDF8))
+                    drawPath(ramp, color = Color(0xFF38BDF8), style = Stroke(width = 3f))
+                    drawCircle(color = Color(0x44818CF8), radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f))
+                    drawCircle(color = Color(0xFFA5B4FC), radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f), style = Stroke(width = 3f))
+                    drawLine(Color(0xFFF87171), Offset(w * 0.56f, h * 0.42f), Offset(w * 0.56f, h * 0.80f), strokeWidth = 3f, pathEffect = dash)
+                    drawLine(Color(0xFF34D399), Offset(w * 0.59f, h * 0.58f), Offset(w * 0.72f, h * 0.47f), strokeWidth = 3.5f)
                 }
-                drawPath(curve, color = Color(0xFF38BDF8), style = Stroke(width = 4f))
-                drawCircle(Color(0xFF34D399), radius = 6f, center = Offset(w * 0.45f, h * 0.26f))
+                WhiteboardDiagramKind.SPHERE -> {
+                    drawCircle(Color(0x33FBBF24), radius = h * 0.20f, center = Offset(w * 0.5f, h * 0.46f))
+                    drawCircle(Color(0xFFFBBF24), radius = h * 0.20f, center = Offset(w * 0.5f, h * 0.46f), style = Stroke(width = 3f))
+                    drawCircle(Color(0xFF38BDF8), radius = h * 0.36f, center = Offset(w * 0.5f, h * 0.46f), style = Stroke(width = 3f, pathEffect = dash))
+                    drawLine(Color(0xFF34D399), Offset(w * 0.5f, h * 0.46f), Offset(w * 0.78f, h * 0.46f), strokeWidth = 3f)
+                    drawLine(Color(0xFF34D399), Offset(w * 0.5f, h * 0.46f), Offset(w * 0.5f, h * 0.10f), strokeWidth = 3f)
+                }
+                else -> {
+                    drawLine(Color.White.copy(alpha = 0.45f), Offset(w * 0.12f, h * 0.78f), Offset(w * 0.90f, h * 0.78f), strokeWidth = 2.5f)
+                    drawLine(Color.White.copy(alpha = 0.45f), Offset(w * 0.12f, h * 0.14f), Offset(w * 0.12f, h * 0.78f), strokeWidth = 2.5f)
+                    val curve = Path().apply {
+                        moveTo(w * 0.12f, h * 0.78f)
+                        lineTo(w * 0.45f, h * 0.24f)
+                        quadraticTo(w * 0.64f, h * 0.40f, w * 0.86f, h * 0.70f)
+                    }
+                    drawPath(curve, color = Color(0xFF38BDF8), style = Stroke(width = 4f))
+                    drawCircle(Color(0xFF34D399), radius = 6f, center = Offset(w * 0.45f, h * 0.24f))
+                }
             }
-            WhiteboardDiagramKind.CAUSE_EFFECT -> {
-                val boxY = h * 0.28f
-                val boxH = h * 0.44f
-                drawRoundRect(Color(0x3338BDF8), Offset(w * 0.08f, boxY), Size(w * 0.22f, boxH), CornerRadius(14f, 14f))
-                drawRoundRect(Color(0xFF38BDF8), Offset(w * 0.08f, boxY), Size(w * 0.22f, boxH), CornerRadius(14f, 14f), style = Stroke(2.5f))
-                drawLine(Color(0xFF34D399), Offset(w * 0.31f, h * 0.5f), Offset(w * 0.39f, h * 0.5f), strokeWidth = 3.5f)
-                drawRoundRect(Color(0x446366F1), Offset(w * 0.40f, h * 0.22f), Size(w * 0.22f, h * 0.56f), CornerRadius(16f, 16f))
-                drawRoundRect(Color(0xFF818CF8), Offset(w * 0.40f, h * 0.22f), Size(w * 0.22f, h * 0.56f), CornerRadius(16f, 16f), style = Stroke(2.5f))
-                drawLine(Color(0xFF34D399), Offset(w * 0.63f, h * 0.5f), Offset(w * 0.71f, h * 0.5f), strokeWidth = 3.5f)
-                drawRoundRect(Color(0x3334D399), Offset(w * 0.72f, boxY), Size(w * 0.20f, boxH), CornerRadius(14f, 14f))
-                drawRoundRect(Color(0xFF34D399), Offset(w * 0.72f, boxY), Size(w * 0.20f, boxH), CornerRadius(14f, 14f), style = Stroke(2.5f))
+        }
+        val safeNodes = SocraticWhiteboardEngine.validateDiagramNodes(nodes)
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Color(0xCC090D16))
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            safeNodes.take(3).forEach { label ->
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFCBD5E1),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }

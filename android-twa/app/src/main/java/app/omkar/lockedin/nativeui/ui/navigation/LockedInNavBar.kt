@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,6 +81,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
+import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -268,7 +270,8 @@ fun LockedInNavBar(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .padding(horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -288,6 +291,7 @@ fun LockedInNavBar(
                         Text(
                             text = destLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = if (widthTier == WindowWidthTier.COMPACT_360) 10.sp else 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = if (selected) TextPrimary else TextMuted,
@@ -397,8 +401,9 @@ fun LockedInLandscapeRail(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(vertical = Dimens.space2, horizontal = 6.dp)
+            .clipToBounds()
             .clip(RoundedCornerShape(Dimens.radiusLg))
-            .background(palette.surface.copy(alpha = 0.90f))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(Dimens.radiusLg))
             .padding(vertical = Dimens.space2, horizontal = 4.dp)
             // Edge swipe on the collapsed strip reveals the full rail again.
@@ -455,6 +460,7 @@ fun LockedInLandscapeRail(
                 )
                 Text(
                     text = "$streakDays",
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = AmberStreak,
                     fontWeight = FontWeight.Bold
                 )

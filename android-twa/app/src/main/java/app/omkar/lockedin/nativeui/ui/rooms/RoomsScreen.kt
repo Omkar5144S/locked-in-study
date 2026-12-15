@@ -103,6 +103,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
@@ -1003,15 +1005,40 @@ internal fun DualModeWhiteboardPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = when {
-                            wbState.mode == WhiteboardMode.PERSONAL -> "🔒 Local scratchpad (private)"
-                            isOfflineMode -> "📝 Shared board (offline local mode)"
-                            else -> "🟢 Live room board (${wbState.sharedStrokes.size} strokes)"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (wbState.mode == WhiteboardMode.SHARED && !isOfflineMode) EmeraldFocus else TextMuted
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        when {
+                            wbState.mode == WhiteboardMode.PERSONAL -> Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = TextMuted,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            isOfflineMode -> Icon(
+                                imageVector = Icons.Rounded.EditNote,
+                                contentDescription = null,
+                                tint = TextMuted,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            else -> Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(EmeraldFocus)
+                            )
+                        }
+                        Text(
+                            text = when {
+                                wbState.mode == WhiteboardMode.PERSONAL -> "Local scratchpad (private)"
+                                isOfflineMode -> "Shared board (offline local mode)"
+                                else -> "Live room board (${wbState.sharedStrokes.size} strokes)"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (wbState.mode == WhiteboardMode.SHARED && !isOfflineMode) EmeraldFocus else TextMuted
+                        )
+                    }
                     if (!isFull) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                             listOf("S" to 180, "M" to 250, "L" to 360).forEach { (lbl, h) ->
@@ -1420,7 +1447,7 @@ internal fun DualModeWhiteboardPanel(
                                     textSize = 24f
                                 }
                                 val label = imageUri.substringAfterLast('/').take(12).ifBlank { "Photo" }
-                                drawContext.canvas.nativeCanvas.drawText("🖼 $label", rx + 10f, ry + 48f, tp)
+                                drawContext.canvas.nativeCanvas.drawText("IMG · $label", rx + 10f, ry + 48f, tp)
                             }
                             return
                         }
@@ -1887,80 +1914,6 @@ private fun RoomsLobbyContent(
                             )
                         }
                     }
-                }
-            }
-        }
-
-        // Hero Launch Card: Offline Subject Notebooks & Rough-Work Pad
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .tactilePressResistance()
-                    .clip(RoundedCornerShape(Dimens.radiusLg))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                EmeraldDim.copy(alpha = 0.35f),
-                                IndigoDim.copy(alpha = 0.45f)
-                            )
-                        )
-                    )
-                    .border(1.2.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusLg))
-                    .clickable(onClick = onOpenNotebook)
-                    .padding(horizontal = 14.dp, vertical = Dimens.space3),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.space3),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(EmeraldFocus.copy(alpha = 0.18f))
-                            .border(1.dp, EmeraldFocus.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusSm)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                            contentDescription = null,
-                            tint = EmeraldFocus,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = stringResource(R.string.rooms_notebook_card_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.rooms_notebook_card_sub),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(EmeraldFocus.copy(alpha = 0.2f))
-                        .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
-                ) {
-                    Text(
-                        text = stringResource(R.string.rooms_open),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = EmeraldFocus,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
             }
         }

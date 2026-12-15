@@ -315,14 +315,14 @@
         '<div class="aic-mascot-stage" role="region" aria-label="AI Hop-On Guide">' +
         '  <div class="aic-mascot-bubble" data-mood="idle">' +
         '    <span class="aic-mascot-cue"></span>' +
-        '    <button type="button" class="aic-mascot-dock-btn" title="Minimize Hop-On Guide" aria-label="Minimize Hop-On Guide">✕</button>' +
+        '    <button type="button" class="aic-mascot-dock-btn" title="Minimize Hop-On Guide" aria-label="Minimize Hop-On Guide">×</button>' +
         '  </div>' +
         '  <button type="button" class="aic-mascot-avatar-btn" title="Tap Hop-On Guide for next tip">' +
              buildMascotSvg(uid) +
         '  </button>' +
         '</div>' +
         '<button type="button" class="aic-mascot-pill" title="Summon Hop-On Guide">' +
-        '  <span class="aic-pill-dot"></span><span>🤖 Hop-On Guide</span>' +
+        '  <span class="aic-pill-dot"></span><span>Hop-On Guide</span>' +
         '</button>';
 
       hostEl.appendChild(rootEl);

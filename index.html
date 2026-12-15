@@ -52,7 +52,13 @@
   <!-- App Header -->
   <header class="app-header">
     <div class="logo-area">
-      <span class="logo-icon">🔒</span>
+      <span class="logo-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 28 28" fill="none">
+          <circle cx="14" cy="14" r="11" stroke="#818cf8" stroke-width="1.75" opacity="0.7"/>
+          <path d="M14 3 A11 11 0 0 1 25 14" stroke="#f59e0b" stroke-width="1.75" stroke-linecap="round"/>
+          <polygon points="14,8 20,14 14,20 8,14" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-width="1.75" stroke-linejoin="round"/>
+        </svg>
+      </span>
       <div>
         <h2 class="app-title"><span class="app-title-text">LOCKED<span class="title-sub">-IN</span></span></h2>
       </div>
@@ -60,8 +66,8 @@
 
     <div class="room-meta-chips">
       <span id="room-id-badge" class="chip-badge">Lobby</span>
-      <span id="room-count-badge" class="chip-badge live-active-badge">🟢 1 Active</span>
-      <span class="chip-badge privacy-chip" style="display:none;" title="Hardware kill-switches & Anti-Leak Dynamic Watermark active">🛡️ Anti-Leak Protected</span>
+      <span id="room-count-badge" class="chip-badge live-active-badge"><span class="vec-dot-live" aria-hidden="true"></span> 1 Active</span>
+      <span class="chip-badge privacy-chip" style="display:none;" title="Hardware kill-switches & Anti-Leak Dynamic Watermark active"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Anti-Leak Protected</span>
       
       <!-- Prominent Room Code & Share Bar (Always visible inside active room) -->
       <div id="room-code-share-bar" class="room-code-share-bar hidden">
@@ -69,18 +75,18 @@
           <span class="room-code-prefix">ROOM CODE: </span><span class="room-code-hash">#</span><strong id="active-room-code-text">STUDY-492</strong>
         </div>
         <button type="button" id="btn-copy-room-code" class="btn-share-action" title="Copy 6-character room code">
-          <span>📋 Copy Code</span>
+          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy Code</span>
         </button>
         <button type="button" id="btn-copy-room-link" class="btn-share-action" title="Copy full invite link">
-          <span>🔗 Copy Link</span>
+          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Copy Link</span>
         </button>
       </div>
 
       <button id="btn-copy-invite" class="btn-icon-label" style="display:none;" title="Copy shareable room link">
-        <span>🔗 Invite</span>
+        <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Invite</span>
       </button>
       <button id="btn-leave-room-header" class="btn-icon-label" style="display:none; color:var(--apple-red); border-color:rgba(239, 68, 68, 0.4);" title="Leave current study room">
-        <span>🚪 Leave</span>
+        <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Leave</span>
       </button>
     </div>
 
@@ -88,18 +94,18 @@
       <!-- User Stats Pill (Points, Level, Streak, Coins) -->
       <div class="header-stats-group">
         <span id="user-points-badge" class="user-points-badge">150 pts</span>
-        <span id="user-gamification-pill" class="chip-badge gamification-pill" title="Level, Streak &amp; Coins">⭐ Lvl 1 | 🔥 1d | 🪙 50</span>
-        <span id="user-streak-badge" class="chip-badge" style="display:none;">🔥 1 Day</span>
+        <span id="user-gamification-pill" class="chip-badge gamification-pill" title="Level, Streak &amp; Coins">Lvl 1 | 1d | 50c</span>
+        <span id="user-streak-badge" class="chip-badge" style="display:none;">1 Day</span>
       </div>
 
       <!-- Google Auth Button & Verified Profile Chip -->
       <button type="button" id="btn-google-auth" class="btn-icon-label btn-auth" title="Sign in with Google to sync stats & verified badge">
-        <span id="auth-btn-icon">🌐</span> <span id="auth-btn-label">Sign in</span>
+        <span id="auth-btn-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> <span id="auth-btn-label">Sign in</span>
       </button>
       <div id="user-profile-chip" class="user-profile-chip hidden">
         <span class="user-avatar-initial" id="header-avatar-initial">S</span>
         <span class="user-callsign" id="header-user-callsign">Scholar</span>
-        <span class="user-verified-badge" title="Verified Scholar">✓ Verified</span>
+        <span class="user-verified-badge" title="Verified Scholar">Verified</span>
       </div>
 
       <!-- Secondary Actions grouped behind More (⋯) dropdown on all breakpoints -->
@@ -109,22 +115,22 @@
         </button>
         <div id="header-more-dropdown" class="header-more-dropdown hidden" role="menu">
           <button id="btn-open-shop" class="btn-icon-label" title="Store: Themes &amp; Peaceful Desk Pets" role="menuitem">
-            <span>🛍️ Store</span>
+            <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg> Store</span>
           </button>
           <button id="btn-open-doubts" class="btn-icon-label" title="Peer Doubt Board, AI Tutor &amp; Flashcards" role="menuitem">
-            <span>💡 Doubts</span>
+            <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Doubts</span>
           </button>
           <button id="btn-open-syllabus" class="btn-icon-label" title="JEE / NEET / Boards Syllabus &amp; PYQ Tracker" role="menuitem">
-            <span>📚 Syllabus</span>
+            <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg> Syllabus</span>
           </button>
           <button id="btn-open-leaderboard" class="btn-icon-label" title="View Top Grinders &amp; Wall of Shame" role="menuitem">
-            <span>🏆 Boards</span>
+            <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg> Boards</span>
           </button>
           <button id="btn-open-noise" class="btn-icon-label" title="Audio: 12 Soundscapes, YT Music &amp; Spotify" role="menuitem">
-            <span>🎧 Audio</span>
+            <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg> Audio</span>
           </button>
           <button id="btn-open-settings" class="btn-icon-label" title="Settings" role="menuitem">
-            <span>⚙️ Settings</span>
+            <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Settings</span>
           </button>
           <button type="button" id="btn-open-cmd-palette" class="btn-icon-label cmd-k-trigger" title="Quick Command Palette (Ctrl+K / ⌘K)" aria-label="Command palette" role="menuitem">
             <span>⌘K Quick Jump</span>
@@ -132,13 +138,13 @@
         </div>
       </div>
       <button id="btn-toggle-fullscreen" class="btn-icon-label" style="display:none;" title="Immersive Fullscreen Study Mode" aria-label="Toggle immersive fullscreen">
-        <span>⛶ Immersive</span>
+        <span>Immersive</span>
       </button>
       <button id="btn-toggle-theme" class="btn-icon-label" title="Switch Theme" aria-label="Switch theme">
-        <span id="theme-icon">☀️</span> <span id="theme-label">Vibrant</span>
+        <span id="theme-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></span> <span id="theme-label">Vibrant</span>
       </button>
       <button type="button" id="btn-mobile-menu" class="btn-icon-label mobile-menu-btn" title="Open Menu" aria-label="Open menu">
-        <span>☰ Menu</span>
+        <span>Menu</span>
       </button>
     </div>
   </header>
@@ -147,16 +153,16 @@
   <div id="mobile-menu-drawer" class="mobile-menu-drawer hidden">
     <div class="mobile-menu-stats">
       <span id="mobile-menu-points" class="chip-badge">150 pts</span>
-      <span id="mobile-menu-gamification" class="chip-badge gamification-pill">⭐ Lvl 1 | 🔥 1d | 🪙 50</span>
+      <span id="mobile-menu-gamification" class="chip-badge gamification-pill">Lvl 1 | 1d | 50c</span>
     </div>
     <div class="mobile-menu-grid">
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shop">🛍️ Store</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-doubts">💡 Doubts</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-syllabus">📚 Syllabus</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-leaderboard">🏆 Boards</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme">🎨 Theme</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">🎧 Audio</button>
-      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings">⚙️ Settings</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-shop">Store</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-doubts">Doubts</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-syllabus">Syllabus</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-leaderboard">Boards</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-toggle-theme">Theme</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-noise">Audio</button>
+      <button type="button" class="btn-icon-label mobile-menu-item" data-target="btn-open-settings">Settings</button>
     </div>
   </div>
 
@@ -1077,6 +1083,26 @@
 
     <!-- Ask Gemini AI Tutor Tab (BYOK) -->
     <div class="doubt-tab-view hidden" id="doubt-tab-ai">
+      <div id="ai-byok-onboarding-card" class="ai-byok-onboarding-card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+          <strong style="font-size:0.84rem; color:#f59e0b;">3-Step Free Gemini Key Setup</strong>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="mod-btn" style="font-size:0.74rem; padding:4px 10px; text-decoration:none;">Get Free Key</a>
+        </div>
+        <ol class="ai-byok-steps">
+          <li>Open Google AI Studio (free personal tier, no card needed).</li>
+          <li>Click <strong>Create API key</strong> and copy your <code>AIza...</code> key.</li>
+          <li>Paste below and save — stored strictly on your device.</li>
+        </ol>
+        <div class="ai-sample-doubts-wrap">
+          <div style="font-size:0.74rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">1-Tap Sample Solved Doubts (Try without a key)</div>
+          <div class="sample-doubt-grid">
+            <button type="button" class="sample-doubt-btn" data-sample-doubt="physics"><strong>Physics</strong><span>Pure rolling friction work</span></button>
+            <button type="button" class="sample-doubt-btn" data-sample-doubt="biology"><strong>Biology</strong><span>Bohr effect &amp; HbO2 curve</span></button>
+            <button type="button" class="sample-doubt-btn" data-sample-doubt="coding"><strong>Coding</strong><span>SQL WHERE vs HAVING</span></button>
+          </div>
+        </div>
+      </div>
+
       <div class="ai-key-config-box">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <div>
@@ -1098,12 +1124,12 @@
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <label style="cursor:pointer; font-size:0.8rem; color:var(--apple-blue); display:inline-flex; align-items:center; gap:4px;">
-            📷 Attach Problem Photo
+            Attach Problem Photo
             <input type="file" id="ai-tutor-image-file" accept="image/*" style="display:none;">
           </label>
           <span id="ai-tutor-image-filename" style="font-size:0.75rem; color:var(--text-muted); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
-          <button type="button" id="btn-ai-session-coach" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;" title="Auto-summarize your study goal & tasks + generate 2 quiz questions">🧠 Recap &amp; Quiz</button>
-          <button type="button" id="btn-ask-gemini" class="btn-primary-action" style="padding:8px 16px; font-size:0.85rem;">⚡ Ask Gemini 3.8 Flash</button>
+          <button type="button" id="btn-ai-session-coach" class="mod-btn" style="padding:7px 12px; font-size:0.78rem;" title="Auto-summarize your study goal & tasks + generate 2 quiz questions">Recap &amp; Quiz</button>
+          <button type="button" id="btn-ask-gemini" class="btn-primary-action" style="padding:8px 16px; font-size:0.85rem;">Ask Gemini Flash</button>
         </div>
         <div id="ai-tutor-image-preview-box" class="hidden" style="margin-top:8px;">
           <img id="ai-tutor-image-preview" src="" width="120" height="100" alt="AI Tutor problem preview" style="max-height:100px; width:auto; border-radius:6px; border:1px solid rgba(255,255,255,0.15);" />
@@ -1113,10 +1139,10 @@
       <!-- AI Tutor Explanation Display -->
       <div id="ai-tutor-response-box" class="ai-response-box hidden">
         <div class="ai-response-header">
-          <span style="font-size:0.85rem; font-weight:700;">🤖 Gemini 3.8 Flash Coach</span>
+          <span style="font-size:0.85rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;"><svg width="16" height="16" viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="14" cy="14" r="11" stroke="#818cf8" stroke-width="1.75"/><polygon points="14,8 20,14 14,20 8,14" fill="rgba(245,158,11,0.25)" stroke="#f59e0b" stroke-width="1.75"/></svg> Gemini Tutor</span>
           <div style="display:flex; gap:6px;">
-            <button type="button" id="btn-save-ai-flashcard" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">🗂️ Save Card</button>
-            <button type="button" id="btn-copy-ai-response" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">📋 Copy</button>
+            <button type="button" id="btn-save-ai-flashcard" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">Save Card</button>
+            <button type="button" id="btn-copy-ai-response" class="mod-btn" style="padding:2px 8px; font-size:0.72rem;">Copy</button>
           </div>
         </div>
         <div id="ai-tutor-output" class="ai-response-content"></div>

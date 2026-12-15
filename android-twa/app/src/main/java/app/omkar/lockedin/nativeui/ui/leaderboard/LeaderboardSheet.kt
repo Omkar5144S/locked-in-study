@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.Refresh
@@ -61,11 +62,13 @@ import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.PremiumRankBadge
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.tabular
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -226,12 +229,6 @@ fun LeaderboardSheet(
 
 @Composable
 private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge: Boolean = false) {
-    val rankLabel = when (rank) {
-        1 -> "🥇"
-        2 -> "🥈"
-        3 -> "🥉"
-        else -> "#$rank"
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -246,13 +243,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = rankLabel,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (rank <= 3) AmberStreak else TextSecondary,
-            modifier = Modifier.width(34.dp)
-        )
+        PremiumRankBadge(rank = rank)
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -279,16 +270,24 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (showMaxTierBadge) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(AmberDim.copy(alpha = 0.45f))
                             .border(1.dp, AmberStreak, RoundedCornerShape(50))
-                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = AmberStreak,
+                            modifier = Modifier.size(11.dp)
+                        )
                         Text(
-                            text = "✦ Lv.30+",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Lv.30+",
+                            style = MaterialTheme.typography.labelSmall.tabular(),
                             color = AmberStreak,
                             fontWeight = FontWeight.Bold
                         )
@@ -298,7 +297,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "${entry.minutes}m • ${entry.subjectGoal}",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -326,7 +325,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
         ) {
             Text(
                 text = "${entry.points} pts",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.tabular(),
                 fontWeight = FontWeight.Bold,
                 color = AmberStreak
             )

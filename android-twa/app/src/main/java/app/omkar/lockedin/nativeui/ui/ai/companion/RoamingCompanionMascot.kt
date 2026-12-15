@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import kotlin.math.PI
@@ -81,15 +85,14 @@ fun RoamingCompanionMascot(
                 .background(palette.surface.copy(alpha = 0.94f))
                 .border(1.dp, palette.primary.copy(alpha = 0.55f), RoundedCornerShape(50))
                 .clickable { onDockToggle(false) }
-                .padding(horizontal = 11.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF34D399))
+            GeometricFocusOrb(
+                size = 28.dp,
+                active = mood != CompanionMood.IDLE,
+                reducedMotion = motionScale == 0f
             )
             Text(
                 text = "AI Guide",
@@ -165,14 +168,13 @@ fun RoamingCompanionMascot(
                 color = Color.White,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                text = "✕",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF94A3B8),
-                fontWeight = FontWeight.Bold,
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Minimize guide",
+                tint = Color(0xFF94A3B8),
                 modifier = Modifier
+                    .size(16.dp)
                     .clickable { onDockToggle(true) }
-                    .padding(horizontal = 3.dp)
             )
         }
 

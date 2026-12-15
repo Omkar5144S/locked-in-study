@@ -347,6 +347,11 @@ object NotesStorage {
         return updated
     }
 
+    fun countSavedNotebooks(context: Context): Int {
+        val dir = notebooksDir(context)
+        return dir.listFiles { f -> f.isFile && f.name.endsWith(".json.gz") && f.name != FOLDERS_META }?.size ?: 0
+    }
+
     fun loadFolderSummaries(context: Context): List<SubjectFolderSummary> {
         val dir = notebooksDir(context)
         val folders = loadFolders(context)

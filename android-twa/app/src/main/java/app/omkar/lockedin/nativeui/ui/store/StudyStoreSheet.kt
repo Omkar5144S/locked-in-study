@@ -58,6 +58,7 @@ import app.omkar.lockedin.nativeui.data.StudyPetId
 import app.omkar.lockedin.nativeui.ui.home.StudyPetPreview
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CoinVectorBadge
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -294,11 +295,11 @@ fun StudyStoreSheet(
                             color = palette.primaryBright,
                             fontWeight = FontWeight.SemiBold
                         )
-                        else -> Text(
-                            text = "${themeId.priceCoins} 🪙",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = AmberStreak,
-                            fontWeight = FontWeight.Bold
+                        else -> CoinVectorBadge(
+                            amountLabel = "${themeId.priceCoins}",
+                            tint = AmberStreak,
+                            textColor = AmberStreak,
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }
@@ -404,11 +405,11 @@ fun StudyStoreSheet(
                             color = palette.primaryBright,
                             fontWeight = FontWeight.SemiBold
                         )
-                        else -> Text(
-                            text = "${petId.priceCoins} 🪙",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = AmberStreak,
-                            fontWeight = FontWeight.Bold
+                        else -> CoinVectorBadge(
+                            amountLabel = "${petId.priceCoins}",
+                            tint = AmberStreak,
+                            textColor = AmberStreak,
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }
@@ -474,7 +475,12 @@ fun StudyStoreSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text("${EconomyAndPetStore.STREAK_FREEZE_PRICE} 🪙", fontWeight = FontWeight.Bold)
+                    CoinVectorBadge(
+                        amountLabel = "${EconomyAndPetStore.STREAK_FREEZE_PRICE}",
+                        tint = AmberStreak,
+                        textColor = TextPrimary,
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
 

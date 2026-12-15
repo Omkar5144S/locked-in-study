@@ -38,6 +38,14 @@ data class DoubtHistoryEntry(
     val modelName: String
 )
 
+data class SampleSolvedDoubt(
+    val id: String,
+    val subject: String,
+    val title: String,
+    val question: String,
+    val answer: String
+)
+
 data class AiDoubtUiState(
     val streamId: String = "",
     val streamName: String = "Science (JEE / NEET)",
@@ -61,6 +69,66 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
         private const val KEY_RESPONSE_CACHE = "response_cache_lru_json"
         private const val MAX_HISTORY = 40
         private const val MAX_CACHE_ENTRIES = 25
+
+        val SAMPLE_SOLVED_DOUBTS: List<SampleSolvedDoubt> = listOf(
+            SampleSolvedDoubt(
+                id = "sample_physics",
+                subject = "Physics",
+                title = "Pure Rolling Friction Work",
+                question = "Why does static friction do zero work during pure rolling down an incline?",
+                answer = """
+### Core Principle
+Work done by a force over an infinitesimal interval is `dW = F · ds = F · v_contact dt`.
+
+### Step-by-Step Breakdown
+1. **No-slip condition:** For pure rolling (`v_cm = ωR`), the bottom-most point touching the incline has backward tangential speed `ωR` that cancels forward translation `v_cm`.
+2. **Instantaneous rest:** Therefore `v_contact = v_cm - ωR = 0`, meaning `ds_contact = 0`.
+3. **Zero net work:** Even though `f_s != 0` provides torque `τ = f_s R` to spin the wheel, it transfers zero mechanical energy out of the system (`dW = 0`).
+
+**Exam Takeaway:** Mechanical energy stays conserved in pure rolling on a fixed incline — use `mgh = 1/2 mv^2 (1 + k^2/R^2)` directly!
+                """.trimIndent()
+            ),
+            SampleSolvedDoubt(
+                id = "sample_biology",
+                subject = "Biology",
+                title = "Bohr Effect & Oxyhemoglobin",
+                question = "How does high CO2 during exercise shift the oxygen-hemoglobin dissociation curve?",
+                answer = """
+### NCERT Physiological Pathway
+`Alveolar Air (pO2 104 mmHg)` -> `Partial Pressure Gradient` -> `Oxyhemoglobin (HbO2)` -> `Tissue Unloading`
+
+### Step-by-Step Mechanism
+1. **Metabolic CO2 rise:** Active skeletal muscles release CO2, forming `H2CO3` via carbonic anhydrase and increasing `H+` (lower pH).
+2. **Allosteric affinity drop:** Higher `pCO2`, higher `H+`, and higher temperature stabilize the tense (T) state of hemoglobin, lowering its affinity for O2.
+3. **Rightward shift (Bohr Effect):** The sigmoid dissociation curve shifts **to the right**, meaning a higher `pO2` is needed for 50% saturation (`P50` rises) and more O2 unloads into tissues.
+
+**NCERT Checkpoint:** In alveoli (high `pO2`, low `pCO2`, lower temp), the curve shifts left to favour `HbO2` formation.
+                """.trimIndent()
+            ),
+            SampleSolvedDoubt(
+                id = "sample_coding",
+                subject = "Informatics Practices",
+                title = "SQL WHERE vs HAVING Clause",
+                question = "When should I filter with WHERE before GROUP BY versus HAVING after GROUP BY in SQL?",
+                answer = """
+### SQL Logical Execution Order
+`FROM` -> `WHERE` -> `GROUP BY` -> `HAVING` -> `SELECT` -> `ORDER BY`
+
+### Step-by-Step Rule
+1. **Row-level filter (`WHERE`):** Runs *before* grouping. Use it for individual column conditions like `WHERE subject = 'Physics'` so irrelevant rows are discarded early.
+2. **Group-level filter (`HAVING`):** Runs *after* `GROUP BY` and aggregate functions (`COUNT`, `SUM`, `AVG`). Use it for aggregate conditions like `HAVING SUM(minutes) >= 120`.
+3. **Sample Query:**
+```sql
+SELECT subject, SUM(minutes) AS total_mins
+FROM study_sessions
+WHERE minutes >= 5
+GROUP BY subject
+HAVING SUM(minutes) >= 120;
+```
+**Board Trap:** Putting an aggregate like `COUNT(*) > 2` inside `WHERE` raises a syntax error!
+                """.trimIndent()
+            )
+        )
     }
 
     private val appContext = application.applicationContext
@@ -159,6 +227,30 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
                 activeEntry = entry,
                 selectedMode = entry.mode,
                 errorMessage = null
+            )
+        }
+    }
+
+    fun openSampleDoubt(sample: SampleSolvedDoubt) {
+        val sampleEntry = DoubtHistoryEntry(
+            id = sample.id,
+            timestampMs = System.currentTimeMillis(),
+            streamName = _uiState.value.streamName,
+            subject = sample.subject,
+            mode = TutorMode.STEP_BY_STEP,
+            question = sample.question,
+            answer = sample.answer,
+            providerName = "Sample Guide",
+            modelName = "Offline Preview"
+        )
+        _uiState.update { state ->
+            val matchedSubject = state.subjects.firstOrNull { it.equals(sample.subject, ignoreCase = true) }
+            state.copy(
+                selectedSubject = matchedSubject ?: state.selectedSubject,
+                questionInput = sample.question,
+                activeEntry = sampleEntry,
+                errorMessage = null,
+                statusMessage = "Sample doubt loaded — add a free Gemini key anytime for custom questions."
             )
         }
     }

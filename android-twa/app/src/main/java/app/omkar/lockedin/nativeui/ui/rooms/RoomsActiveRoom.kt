@@ -102,6 +102,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
@@ -278,6 +279,7 @@ import app.omkar.lockedin.nativeui.data.AcademicStream
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CheerVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -1608,15 +1610,23 @@ private fun ParticipantCard(
             }
         }
         if (formattedActivity.isNotBlank()) {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusXs))
                     .background(IndigoDim.copy(alpha = 0.28f))
-                    .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                    .padding(horizontal = Dimens.space2, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Headphones,
+                    contentDescription = null,
+                    tint = IndigoBright,
+                    modifier = Modifier.size(12.dp)
+                )
                 Text(
-                    text = "🎧 $formattedActivity",
+                    text = formattedActivity,
                     style = MaterialTheme.typography.labelSmall,
                     color = IndigoBright,
                     maxLines = 1,
@@ -1639,9 +1649,10 @@ private fun ParticipantCard(
                                     .background(SlateElevated)
                                     .border(1.dp, SlateBorder, RoundedCornerShape(50))
                                     .clickable { onSendSilentCheer(emoji) }
-                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(text = emoji, style = LockedInTypography.labelSmall)
+                                CheerVectorGlyph(key = emoji, size = 13.dp)
                             }
                         }
                     }
@@ -1649,14 +1660,17 @@ private fun ParticipantCard(
                     Spacer(modifier = Modifier.width(1.dp))
                 }
                 if (activeCheer != null) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(EmeraldFocus.copy(alpha = 0.22f))
                             .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(50))
-                            .padding(horizontal = Dimens.space2, vertical = 2.dp)
+                            .padding(horizontal = Dimens.space2, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(text = "${activeCheer.emoji}!", style = LockedInTypography.bodySmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                        CheerVectorGlyph(key = activeCheer.emoji, size = 13.dp)
+                        Text(text = "!", style = LockedInTypography.bodySmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                     }
                 }
             }

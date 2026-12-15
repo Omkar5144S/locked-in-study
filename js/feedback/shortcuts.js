@@ -30,7 +30,7 @@
         '<div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="fb-sheet-title" ' +
              'style="max-width:min(92vw,460px);">' +
           '<div class="modal-header">' +
-            '<h3 id="fb-sheet-title">⌨️ Keyboard Shortcuts</h3>' +
+            '<h3 id="fb-sheet-title">Keyboard Shortcuts</h3>' +
             '<button type="button" class="drawer-close-btn" data-fb-sheet-close aria-label="Close">&times;</button>' +
           '</div>' +
           '<div class="modal-body">' +

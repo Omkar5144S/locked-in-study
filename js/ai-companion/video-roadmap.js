@@ -1,8 +1,7 @@
 /**
  * video-roadmap.js
- * Pillar 3: Smart Long-Video Cutter & Study Roadmap Maker.
- * Slices long YouTube lectures into digestible concept blocks + 5-min
- * Active-Recall checkpoints, tracks completion, and jumps to exact timestamps.
+ * Pillar 3: Smart Long-Video Cutter & Study Roadmap Maker (v2.2.0).
+ * Subject-aware slicing for Biology, Chemistry, Physics, Maths, and IP/Coding lectures.
  */
 (function (root) {
   'use strict';
@@ -18,8 +17,8 @@
     },
     {
       videoId: '8p1z7xM2q9K',
-      title: 'Electrostatics & Gauss Law Deep Dive',
-      subject: 'Physics',
+      title: 'Breathing & Exchange of Gases One-Shot (NEET Biology)',
+      subject: 'Biology',
       durationSec: 3240 // 54m
     },
     {
@@ -29,6 +28,65 @@
       durationSec: 3900 // 1h 05m
     }
   ];
+
+  const PHASE_MAP = {
+    'Biology': [
+      { tag: 'NCERT Core Terms & Organelles', focus: 'Map definitions, structures & NCERT lines', q: 'Summarize this biological mechanism in 1 line without looking.' },
+      { tag: 'Physiological Pathway & Steps', focus: 'Trace substrate -> intermediate -> output flow', q: 'Which enzyme, gradient, or hormone drives this step?' },
+      { tag: 'NCERT Diagrams & Exceptions', focus: 'Label diagrams, cofactors & bold NCERT facts', q: 'Name 1 NCERT exception or regulatory site from this block.' },
+      { tag: 'NEET PYQ & Assertion-Reason', focus: 'Eliminate distractors & check NCERT wording', q: 'Which NCERT fact directly resolves the assertion trap?' }
+    ],
+    'Organic Chemistry': [
+      { tag: 'Reagents & Electronic Effects', focus: 'Track +M/-M, +I/-I & steric hindrance', q: 'Which nucleophile or electrophile drives this reaction?' },
+      { tag: 'Mechanism & Intermediates', focus: 'Follow arrow pushing & carbocation stability', q: 'What intermediate forms and can it rearrange?' },
+      { tag: 'Stereo & Regioselectivity', focus: 'Check R/S inversion, syn/anti & Markovnikov', q: 'How does stereochemistry decide the major product?' },
+      { tag: 'Named Reactions & Conversions', focus: 'Chain multi-step synthetic pathways', q: 'Which selective reagent prevents unwanted side products?' }
+    ],
+    'Physical Chemistry': [
+      { tag: 'System Setup & Sign Convention', focus: 'Verify state variables, units & standard states', q: 'State the governing equation and sign convention here.' },
+      { tag: 'Derivations & Approximations', focus: 'Track ideal limits & small-x conditions', q: 'When does the small-x approximation fail here?' },
+      { tag: 'Graphs, Units & R Constants', focus: 'Check Kelvin, J/mol & L-atm unit swaps', q: 'What unit conversion trap appears most in this topic?' },
+      { tag: 'Numerical & PYQ Sprint', focus: 'Fast ratio & log estimation drills', q: 'What ratio shortcut sped up the solved numerical?' }
+    ],
+    'Inorganic Chemistry': [
+      { tag: 'Periodic & Bonding Basics', focus: 'Track size, electronegativity & oxidation state', q: 'Explain the core periodic or hybridization rule in 1 line.' },
+      { tag: 'Coordination & CFT Split', focus: 'Count d-electrons, ligand strength & spin', q: 'How does ligand strength change pairing and magnetism?' },
+      { tag: 'NCERT Reactions & Exceptions', focus: 'Flag anomalous trends, colours & ores', q: 'Name 1 classic NCERT exception or colour test here.' },
+      { tag: 'Direct NCERT PYQ Recall', focus: 'Rapid elimination by oxidation & stability', q: 'Which trend exception settled the PYQ?' }
+    ],
+    'Maths': [
+      { tag: 'Domain & Visual Intuition', focus: 'Sketch curve, check domain & symmetry', q: 'What domain restriction or symmetry applies first?' },
+      { tag: 'Standard Forms & Identities', focus: 'Spot algebraic substitutions & transforms', q: 'Which substitution collapses the expression fastest?' },
+      { tag: 'Boundary & Extraneous Traps', focus: 'Check endpoints, division by zero & squaring', q: 'Name 1 boundary check where extraneous roots appear.' },
+      { tag: 'JEE Pattern & Shortcut Sprint', focus: 'Apply symmetry & graphical shortcuts', q: 'What pattern signaled the fastest solution method?' }
+    ],
+    'IP / Coding': [
+      { tag: 'Spec, Types & Schema', focus: 'Check input types, keys & constraints', q: 'What data structure or SQL key models this problem?' },
+      { tag: 'Core Logic, Loops & Queries', focus: 'Trace clause order, joins & state updates', q: 'Trace what changes on each loop step or query clause.' },
+      { tag: 'Edge Cases & Complexity', focus: 'Test NULLs, empty inputs & index bounds', q: 'Name 1 edge case (NULL, empty, off-by-one) that breaks naive code.' },
+      { tag: 'Dry-Run Output & Debug', focus: 'Predict exact output & Big-O complexity', q: 'What is the time complexity and exact dry-run output?' }
+    ],
+    'Physics': [
+      { tag: 'Theory & Core Intuition', focus: 'Build mental model & free-body setup', q: 'Summarize the core law from this block in 1 line.' },
+      { tag: 'Derivations & Key Formulas', focus: 'Track assumptions & boundary conditions', q: 'Which variable cancels out or stays conserved in this derivation?' },
+      { tag: 'Edge Cases & Conceptual Traps', focus: 'Spot sign flips & non-ideal cases', q: 'Name one common exam trap shown in this section.' },
+      { tag: 'PYQ Sprint & Mixed Problems', focus: 'Timed application & speed checks', q: 'What was the fastest shortcut used in the solved PYQ?' }
+    ]
+  };
+
+  function detectSubject(title, subject, tags) {
+    if (root.AiSocraticWhiteboard && typeof root.AiSocraticWhiteboard.detectSubject === 'function') {
+      return root.AiSocraticWhiteboard.detectSubject(title, subject, tags);
+    }
+    const low = (String(title || '') + ' ' + String(subject || '')).toLowerCase();
+    if (low.includes('bio') || low.includes('neet') || low.includes('alveol') || low.includes('respirat')) return 'Biology';
+    if (low.includes('organic')) return 'Organic Chemistry';
+    if (low.includes('inorganic')) return 'Inorganic Chemistry';
+    if (low.includes('chem')) return 'Physical Chemistry';
+    if (low.includes('python') || low.includes('sql') || low.includes('coding') || low.includes('informatics')) return 'IP / Coding';
+    if (low.includes('math') || low.includes('integr') || low.includes('calcul')) return 'Maths';
+    return 'Physics';
+  }
 
   function extractYouTubeId(input) {
     const raw = String(input || '').trim();
@@ -66,17 +124,12 @@
     const opts = options || {};
     const videoId = opts.videoId || DEMO_LECTURES[0].videoId;
     const title = String(opts.title || DEMO_LECTURES[0].title).trim();
-    const subject = String(opts.subject || 'Study').trim();
+    const detectedSubject = detectSubject(title, opts.subject || '', opts.tags || []);
     const durationSec = Math.max(600, Number(opts.durationSec) || 3600);
 
     // Choose 2 chunks for <25m, 3 chunks for 25-70m, 4 chunks for >70m
     const chunkCount = durationSec >= 4200 ? 4 : (durationSec >= 1500 ? 3 : 2);
-    const phaseLabels = [
-      { tag: 'Theory & Core Intuition', focus: 'Build mental model & free-body setup', q: 'Summarize the core law from this block in 1 line.' },
-      { tag: 'Derivations & Key Formulas', focus: 'Track assumptions & boundary conditions', q: 'Which variable cancels out or stays conserved in this derivation?' },
-      { tag: 'Edge Cases & Conceptual Traps', focus: 'Spot sign flips & non-ideal cases', q: 'Name one common exam trap shown in this section.' },
-      { tag: 'PYQ Sprint & Mixed Problems', focus: 'Timed application & speed checks', q: 'What was the fastest shortcut used in the solved PYQ?' }
-    ];
+    const phaseLabels = PHASE_MAP[detectedSubject] || PHASE_MAP.Physics;
 
     const blocks = [];
     const slice = Math.floor(durationSec / chunkCount);
@@ -96,7 +149,7 @@
         endSec: endSec,
         focusHint: meta.focus,
         topicTitle: title,
-        subject: subject
+        subject: detectedSubject
       });
 
       blocks.push({
@@ -109,14 +162,14 @@
         endSec: endSec,
         focusHint: meta.q,
         topicTitle: title,
-        subject: subject
+        subject: detectedSubject
       });
     }
 
     return {
       videoId: videoId,
       title: title,
-      subject: subject,
+      subject: detectedSubject,
       durationSec: durationSec,
       blocks: blocks
     };
@@ -195,6 +248,7 @@
 
   const api = {
     DEMO_LECTURES: DEMO_LECTURES,
+    detectSubject: detectSubject,
     extractYouTubeId: extractYouTubeId,
     formatTimestamp: formatTimestamp,
     buildLectureBlocks: buildLectureBlocks,

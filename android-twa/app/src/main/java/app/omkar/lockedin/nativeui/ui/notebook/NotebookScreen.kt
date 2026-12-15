@@ -1103,7 +1103,7 @@ private fun DrawScope.renderStudioStroke(
                 cornerRadius = CornerRadius(12f, 12f)
             )
             val label = imageUri.substringAfterLast('/').take(14).ifBlank { "Photo" }
-            drawContext.canvas.nativeCanvas.drawText("🖼 $label", rx + 10f, ry + 50f, textPaint)
+            drawContext.canvas.nativeCanvas.drawText("IMG · $label", rx + 10f, ry + 50f, textPaint)
         }
         return
     }
@@ -5216,22 +5216,12 @@ internal fun ProNotebookStudio(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Subject Folders • Offline GoodNotes Library",
+                                text = "Subject Notebooks",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textSecondary
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { setNotebookSettingsVisible(true) },
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.surface)
-                                    .border(1.dp, palette.border, CircleShape)
-                            ) {
-                                Icon(Icons.Rounded.Settings, contentDescription = "Notebook Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
-                            }
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
@@ -5424,7 +5414,7 @@ internal fun ProNotebookStudio(
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.textPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
@@ -5560,15 +5550,17 @@ internal fun ProNotebookStudio(
                                     Text(stringResource(R.string.nb_notebooks_title), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                                 }
                             }
-                            IconButton(
-                                onClick = { setNotebookSettingsVisible(true) },
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.surface)
-                                    .border(1.dp, palette.border, CircleShape)
-                            ) {
-                                Icon(Icons.Rounded.Settings, contentDescription = "Notebook Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                            if (isLandscape) {
+                                IconButton(
+                                    onClick = { setNotebookSettingsVisible(true) },
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.surface)
+                                        .border(1.dp, palette.border, CircleShape)
+                                ) {
+                                    Icon(Icons.Rounded.Settings, contentDescription = "Notebook Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }

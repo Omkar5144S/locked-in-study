@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
@@ -61,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,10 +71,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -103,6 +109,10 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
+import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
+import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
+import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -119,8 +129,10 @@ fun AiDoubtScreen(
     onCancelDoubt: () -> Unit = {},
     onSaveToRevision: (DoubtHistoryEntry) -> Unit = {},
     onOpenHistoryEntry: (DoubtHistoryEntry) -> Unit,
+    onOpenSampleDoubt: (SampleSolvedDoubt) -> Unit = {},
     onClearHistory: () -> Unit,
     onOpenByokSettings: () -> Unit,
+    focusInputTrigger: Int = 0,
     modifier: Modifier = Modifier
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -153,15 +165,30 @@ fun AiDoubtScreen(
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
     // of this pane. Inset the header so "AI Doubt Solver" and the BYOK chip stay clear of it.
-    val isLandscapeDeck =
-        windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val isLandscapeDeck = windowWidthTier(screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val metrics = adaptiveLayoutMetrics(screenWidthDp)
+    val uriHandler = LocalUriHandler.current
+    val inputFocusRequester = remember { FocusRequester() }
 
-    LazyColumn(
+    LaunchedEffect(focusInputTrigger) {
+        if (focusInputTrigger > 0) {
+            runCatching { inputFocusRequester.requestFocus() }
+        }
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .then(if (isLandscapeDeck) Modifier.statusBarsPadding() else Modifier),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentAlignment = Alignment.TopCenter
+    ) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = metrics.maxContentWidthDp.dp),
+        contentPadding = PaddingValues(horizontal = metrics.horizontalPaddingDp.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(metrics.gutterDp.dp)
     ) {
         // Header + Quick BYOK Key Status Badge
         item {
@@ -170,20 +197,27 @@ fun AiDoubtScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
-                    Text(
-                        text = "AI Doubt Solver",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = uiState.streamName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = Dimens.space2),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GeometricFocusOrb(size = 28.dp, active = uiState.isLoading)
+                    Column {
+                        Text(
+                            text = "AI Doubt Solver",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = uiState.streamName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 val isReady = uiState.byokConfig.isConfigured
@@ -242,26 +276,119 @@ fun AiDoubtScreen(
                     .background(AmberDim.copy(alpha = 0.22f))
                     .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
                     .padding(Dimens.space3),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "AI Provider Key Required (BYOK)",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = AmberStreak,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Supports Gemini (Google AI Studio), OpenRouter, DeepSeek, OpenAI, or any OpenAI-compatible Base URL + Model. Keys stay encrypted on-device.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
-                OutlinedButton(
-                    onClick = onOpenByokSettings,
-                    shape = RoundedCornerShape(Dimens.radiusSm)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp), tint = AmberStreak)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.ai_setup_key), color = TextPrimary)
+                    Text(
+                        text = "3-Step Free Gemini Key Setup (BYOK)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "1. Open Google AI Studio (free tier, no card needed).",
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "2. Tap \"Create API key\" and copy your AIza... key.",
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = "3. Paste below — keys stay encrypted on-device in ByokVault.",
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = TextSecondary
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { runCatching { uriHandler.openUri("https://aistudio.google.com/apikey") } },
+                        shape = RoundedCornerShape(Dimens.radiusSm),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp), tint = AmberStreak)
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Get Free Key", color = TextPrimary, maxLines = 1, softWrap = false)
+                    }
+                    Button(
+                        onClick = onOpenByokSettings,
+                        shape = RoundedCornerShape(Dimens.radiusSm),
+                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(14.dp), tint = TextPrimary)
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(stringResource(R.string.ai_setup_key), maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Try 1-Tap Sample Solved Doubts (Zero Key Needed)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AiDoubtViewModel.SAMPLE_SOLVED_DOUBTS.forEach { sample ->
+                        Column(
+                            modifier = Modifier
+                                .width(196.dp)
+                                .clip(RoundedCornerShape(Dimens.radiusMd))
+                                .background(SlateSurface)
+                                .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusMd))
+                                .clickable { onOpenSampleDoubt(sample) }
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                SubjectVectorGlyph(subject = sample.subject, tint = AmberStreak, size = 12.dp)
+                                Text(
+                                    text = sample.subject,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AmberStreak,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                text = sample.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = sample.question,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -283,7 +410,7 @@ fun AiDoubtScreen(
                 ) {
                     uiState.subjects.forEach { subject ->
                         val selected = subject == uiState.selectedSubject
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(if (selected) IndigoDim.copy(alpha = 0.65f) else SlateSurface)
@@ -293,8 +420,15 @@ fun AiDoubtScreen(
                                     RoundedCornerShape(50)
                                 )
                                 .clickable { onSelectSubject(subject) }
-                                .padding(horizontal = Dimens.space3, vertical = 7.dp)
+                                .padding(horizontal = Dimens.space3, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            SubjectVectorGlyph(
+                                subject = subject,
+                                tint = if (selected) IndigoBright else AmberStreak,
+                                size = 12.dp
+                            )
                             Text(
                                 text = subject,
                                 style = MaterialTheme.typography.labelMedium,
@@ -365,7 +499,9 @@ fun AiDoubtScreen(
                 OutlinedTextField(
                     value = uiState.questionInput,
                     onValueChange = onQuestionChange,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(inputFocusRequester),
                     minLines = 3,
                     maxLines = 6,
                     placeholder = {
@@ -665,6 +801,7 @@ fun AiDoubtScreen(
                 }
             }
         }
+    }
     }
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,13 +42,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import app.omkar.lockedin.nativeui.ui.theme.AdaptiveWidthClass
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LockedInChip
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
@@ -66,6 +70,7 @@ fun AnalyticsScreen(
     state: AnalyticsUiState,
     onSelectWindow: (AnalyticsEngine.TrendWindow) -> Unit,
     onRefresh: () -> Unit,
+    applyLandscapeStatusBarPadding: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -94,20 +99,28 @@ fun AnalyticsScreen(
         }
     }
 
-    val isLandscapeDeck =
-        windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val isLandscapeDeck = applyLandscapeStatusBarPadding &&
+        windowWidthTier(screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val metrics = adaptiveLayoutMetrics(screenWidthDp)
 
-    LazyColumn(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .then(if (isLandscapeDeck) Modifier.statusBarsPadding() else Modifier),
+        contentAlignment = Alignment.TopCenter
+    ) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = metrics.maxContentWidthDp.dp),
         contentPadding = PaddingValues(
-            start = Dimens.space4,
-            end = Dimens.space4,
+            start = metrics.horizontalPaddingDp.dp,
+            end = metrics.horizontalPaddingDp.dp,
             top = Dimens.space3,
             bottom = 148.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+        verticalArrangement = Arrangement.spacedBy(metrics.gutterDp.dp)
     ) {
         item(key = "analytics_header", contentType = "header") {
             Row(
@@ -156,7 +169,10 @@ fun AnalyticsScreen(
 
             else -> {
                 item(key = "analytics_totals", contentType = "totals") {
-                    TotalsGrid(totals = report.totals)
+                    TotalsGrid(
+                        totals = report.totals,
+                        columns = if (metrics.widthClass == AdaptiveWidthClass.COMPACT) 2 else 4
+                    )
                 }
                 item(key = "analytics_streaks", contentType = "streaks") {
                     StreakCard(streaks = report.streaks)
@@ -202,10 +218,11 @@ fun AnalyticsScreen(
             }
         }
     }
+    }
 }
 
 @Composable
-private fun TotalsGrid(totals: AnalyticsEngine.FocusTotals) {
+private fun TotalsGrid(totals: AnalyticsEngine.FocusTotals, columns: Int = 2) {
     val cells = listOf(
         "Today" to formatMinutes(totals.todayMinutes),
         "Last 7 days" to formatMinutes(totals.lastSevenDaysMinutes),
@@ -213,7 +230,7 @@ private fun TotalsGrid(totals: AnalyticsEngine.FocusTotals) {
         "Daily average" to formatMinutes(totals.averagePerActiveDayMinutes)
     )
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
-        cells.chunked(2).forEach { row ->
+        cells.chunked(columns.coerceAtLeast(2)).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
@@ -636,11 +653,7 @@ private fun AnalyticsMessageCard(
                     .background(palette.primary.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "◎",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.primaryBright
-                )
+                GeometricFocusOrb(size = 28.dp, active = false)
             }
             Text(
                 text = title,

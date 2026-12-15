@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -135,7 +137,10 @@ import app.omkar.lockedin.nativeui.data.WeeklyReport
 import app.omkar.lockedin.nativeui.data.WeeklyReportCardRenderer
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
+import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.focus.FocusReplayDialog
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
@@ -257,7 +262,9 @@ fun FocusHomeScreen(
         animationSpec = if (reducedMotion) snap() else tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
         label = "focus_ring_progress"
     )
-    val widthTier = windowWidthTier(LocalConfiguration.current.screenWidthDp)
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val widthTier = windowWidthTier(screenWidthDp)
+    val metrics = adaptiveLayoutMetrics(screenWidthDp)
     val isLandscape = widthTier == WindowWidthTier.STUDY_DECK_720
 
     if (isLandscape) {
@@ -282,12 +289,17 @@ fun FocusHomeScreen(
     val momentumState = rememberAnimatedMomentum(uiState = uiState, reducedMotion = reducedMotion)
     val momentumColor = momentumState.color.value
     val momentumGlow = momentumState.glowAlpha.value
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
+            .widthIn(max = metrics.maxContentWidthDp.dp)
             .verticalScroll(rememberScrollState())
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
-            .padding(horizontal = Dimens.space5, vertical = 10.dp),
+            .padding(horizontal = metrics.horizontalPaddingDp.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -373,7 +385,7 @@ fun FocusHomeScreen(
                 }
                 Text(
                     text = stringResource(R.string.focus_custom_minutes_label, uiState.customMinutes),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.tabular(),
                     color = TextPrimary
                 )
                 FilledTonalIconButton(
@@ -477,17 +489,27 @@ fun FocusHomeScreen(
             )
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = when {
-                        uiState.isRunning -> momentumState.momentum.label
-                        uiState.isPaused -> "PAUSED"
-                        uiState.sessionJustCompleted -> "COMPLETED"
-                        else -> momentumState.momentum.label
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (uiState.isRunning) momentumColor else TextSecondary,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    GeometricFocusOrb(
+                        size = 20.dp,
+                        active = uiState.isRunning,
+                        reducedMotion = reducedMotion
+                    )
+                    Text(
+                        text = when {
+                            uiState.isRunning -> momentumState.momentum.label
+                            uiState.isPaused -> "PAUSED"
+                            uiState.sessionJustCompleted -> "COMPLETED"
+                            else -> momentumState.momentum.label
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (uiState.isRunning) momentumColor else TextSecondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 RollingTimerDigits(
                     formattedTime = uiState.formattedTime,
@@ -517,7 +539,7 @@ fun FocusHomeScreen(
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = stringResource(R.string.focus_today_mins, uiState.todayFocusMinutes),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.tabular(),
                             color = TextSecondary
                         )
                     }
@@ -548,6 +570,82 @@ fun FocusHomeScreen(
             }
         }
 
+        // Bold, High-Contrast Primary Pill Action directly beneath the timer ring
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space3),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = {
+                    when {
+                        uiState.isRunning && !uiState.strictLockActive -> onPause()
+                        uiState.isRunning && uiState.strictLockActive -> showEmergencyExitDialog = true
+                        !uiState.isRunning && uiState.strictModeEnabled && !uiState.isPaused && uiState.mode != FocusMode.Stopwatch ->
+                            showStrictCommitmentDialog = true
+                        else -> startWithNotificationPermission()
+                    }
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp)
+                    .tactilePressResistance(),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (uiState.isRunning) SlateElevated else palette.primary,
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    imageVector = when {
+                        uiState.isRunning && uiState.strictLockActive -> Icons.Rounded.Lock
+                        uiState.isRunning -> Icons.Rounded.Pause
+                        else -> Icons.Rounded.PlayArrow
+                    },
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = when {
+                        uiState.isRunning && uiState.strictLockActive -> stringResource(R.string.focus_locked_time, uiState.formattedTime)
+                        uiState.isRunning -> stringResource(R.string.focus_pause)
+                        uiState.isPaused -> stringResource(R.string.focus_resume)
+                        else -> stringResource(R.string.focus_start_focus)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (uiState.isRunning || uiState.isPaused) {
+                OutlinedButton(
+                    onClick = {
+                        if (uiState.strictLockActive) showEmergencyExitDialog = true else onReset()
+                    },
+                    modifier = Modifier
+                        .height(54.dp)
+                        .tactilePressResistance(),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = SlateSurface,
+                        contentColor = if (uiState.strictLockActive) AmberStreak else TextSecondary
+                    )
+                ) {
+                    Icon(
+                        imageVector = if (uiState.strictLockActive) Icons.Rounded.Lock else Icons.Rounded.Refresh,
+                        contentDescription = if (uiState.strictLockActive) stringResource(R.string.focus_cd_emergency_unlock) else stringResource(R.string.focus_reset),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (uiState.strictLockActive) stringResource(R.string.focus_escape) else stringResource(R.string.focus_reset), maxLines = 1)
+                }
+            }
+        }
+
         // Tactile Phone-Down 1.5x Multiplier Badge
         AnimatedVisibility(visible = uiState.isPhoneDownActive) {
             Row(
@@ -572,65 +670,6 @@ fun FocusHomeScreen(
                     fontWeight = FontWeight.Bold,
                     color = EmeraldFocus
                 )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // Subject / Task Tag Input
-        OutlinedTextField(
-            value = uiState.subjectTag,
-            onValueChange = onSubjectChange,
-            singleLine = true,
-            placeholder = {
-                Text(stringResource(R.string.focus_subject_placeholder_long), color = TextMuted)
-            },
-            label = { Text(stringResource(R.string.focus_subject_label)) },
-            shape = RoundedCornerShape(Dimens.radiusMd),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = SlateSurface,
-                unfocusedContainerColor = SlateSurface,
-                focusedBorderColor = IndigoPrimary,
-                unfocusedBorderColor = SlateBorder,
-                focusedTextColor = TextPrimary,
-                unfocusedTextColor = TextPrimary,
-                focusedLabelColor = IndigoBright,
-                unfocusedLabelColor = TextSecondary
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        if (uiState.streamSubjects.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
-                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
-            ) {
-                uiState.streamSubjects.forEach { tag ->
-                    val selected = uiState.subjectTag.equals(tag, ignoreCase = true)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) IndigoPrimary else SlateSurface)
-                            .border(
-                                width = 1.dp,
-                                color = if (selected) IndigoBright else SlateBorder,
-                                shape = RoundedCornerShape(50)
-                            )
-                            .clickable { onSubjectChange(tag) }
-                            .padding(horizontal = Dimens.space3, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = tag,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) TextPrimary else TextSecondary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
             }
         }
 
@@ -805,7 +844,7 @@ fun FocusHomeScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.focus_question_lap_long, uiState.sessionQuestionsSolved, uiState.formattedQuestionLap),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                         color = if (uiState.questionLapOverTwoMinutes) AmberStreak else TextPrimary,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -844,79 +883,6 @@ fun FocusHomeScreen(
                 }
             }
         }
-
-        // Start / Pause / Reset Controls
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
-        ) {
-            Button(
-                onClick = {
-                    when {
-                        uiState.isRunning && !uiState.strictLockActive -> onPause()
-                        uiState.isRunning && uiState.strictLockActive -> showEmergencyExitDialog = true
-                        !uiState.isRunning && uiState.strictModeEnabled && !uiState.isPaused && uiState.mode != FocusMode.Stopwatch ->
-                            showStrictCommitmentDialog = true
-                        else -> startWithNotificationPermission()
-                    }
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp)
-                    .tactilePressResistance(),
-                shape = RoundedCornerShape(Dimens.radiusMd),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (uiState.isRunning) SlateElevated else IndigoPrimary,
-                    contentColor = TextPrimary
-                )
-            ) {
-                Icon(
-                    imageVector = when {
-                        uiState.isRunning && uiState.strictLockActive -> Icons.Rounded.Lock
-                        uiState.isRunning -> Icons.Rounded.Pause
-                        else -> Icons.Rounded.PlayArrow
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = when {
-                        uiState.isRunning && uiState.strictLockActive -> stringResource(R.string.focus_locked_time, uiState.formattedTime)
-                        uiState.isRunning -> stringResource(R.string.focus_pause)
-                        uiState.isPaused -> stringResource(R.string.focus_resume)
-                        else -> stringResource(R.string.focus_start)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            OutlinedButton(
-                onClick = {
-                    if (uiState.strictLockActive) showEmergencyExitDialog = true else onReset()
-                },
-                modifier = Modifier
-                    .height(52.dp)
-                    .tactilePressResistance(),
-                shape = RoundedCornerShape(Dimens.radiusMd),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = SlateSurface,
-                    contentColor = if (uiState.strictLockActive) AmberStreak else TextSecondary
-                )
-            ) {
-                Icon(
-                    imageVector = if (uiState.strictLockActive) Icons.Rounded.Lock else Icons.Rounded.Refresh,
-                    contentDescription = if (uiState.strictLockActive) stringResource(R.string.focus_cd_emergency_unlock) else stringResource(R.string.focus_reset),
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(if (uiState.strictLockActive) stringResource(R.string.focus_escape) else stringResource(R.string.focus_reset), maxLines = 1)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
 
         // Strict Focus Mode Card (wired to FocusAccessibilityService)
         Row(
@@ -1032,11 +998,13 @@ fun FocusHomeScreen(
                         .padding(end = Dimens.space2),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Pets,
-                        contentDescription = null,
-                        tint = palette.primaryBright,
-                        modifier = Modifier.size(18.dp)
+                    StudyPetPreview(
+                        petId = economyState.activePet,
+                        petMood = economyState.petMood,
+                        petLevel = economyState.petLevel,
+                        isStandby = uiState.isPhoneDownActive,
+                        equippedAccessories = economyState.equippedAccessories,
+                        modifier = Modifier.size(38.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
@@ -1115,6 +1083,7 @@ fun FocusHomeScreen(
         }
 
         Spacer(modifier = Modifier.height(92.dp))
+    }
     }
     }
 
@@ -1471,10 +1440,11 @@ private fun StudyAppsWhitelistCard(
         ) {
             val activeStr = stringResource(R.string.focus_state_active)
             val offStr = stringResource(R.string.focus_state_off)
+            val setupNeededStr = stringResource(R.string.focus_state_setup_needed)
             Text(
                 text = stringResource(
                     R.string.focus_perm_summary,
-                    if (uiState.accessibilityEnabled) activeStr else offStr,
+                    if (uiState.accessibilityEnabled) activeStr else setupNeededStr,
                     if (uiState.hasUsagePermission) activeStr else offStr
                 ),
                 style = MaterialTheme.typography.labelSmall,
@@ -1498,7 +1468,7 @@ private fun AllowlistChipToggle(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Box(
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(if (selected) EmeraldDim.copy(alpha = 0.55f) else SlateElevated)
@@ -1508,10 +1478,20 @@ private fun AllowlistChipToggle(
                 shape = RoundedCornerShape(50)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = EmeraldFocus,
+                modifier = Modifier.size(12.dp)
+            )
+        }
         Text(
-            text = if (selected) "✓ $label" else label,
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             color = if (selected) EmeraldFocus else TextSecondary,
@@ -1908,7 +1888,7 @@ private fun WeeklyReportCard(
             )
             Text(
                 text = deltaText,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.tabular(),
                 color = deltaColor,
                 fontWeight = FontWeight.Medium
             )
@@ -1921,13 +1901,13 @@ private fun WeeklyReportCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = RetentionLogic.formatMinutesShort(report.weekMinutes),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.tabular(),
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = stringResource(R.string.weekly_report_last_week, RetentionLogic.formatMinutesShort(report.lastWeekMinutes)),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = TextSecondary
                 )
             }
@@ -1938,7 +1918,7 @@ private fun WeeklyReportCard(
                     } else {
                         "—"
                     },
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.tabular(),
                     color = TextPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -1951,13 +1931,13 @@ private fun WeeklyReportCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.weekly_report_streak_days, report.streakDays),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.tabular(),
                     color = AmberStreak,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = stringResource(R.string.weekly_report_recoveries_left, remainingRecoveries),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = TextSecondary
                 )
             }

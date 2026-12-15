@@ -1275,7 +1275,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const mPts = document.getElementById('mobile-menu-points');
       const mGami = document.getElementById('mobile-menu-gamification');
       if (pts && mPts) mPts.textContent = pts.textContent;
-      if (gami && mGami) mGami.textContent = gami.textContent;
+      if (gami && mGami) mGami.innerHTML = gami.innerHTML;
       mobileMenuDrawer.classList.toggle('hidden');
     });
 
@@ -1857,7 +1857,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     localStorage.setItem('lockedin_last_study_date', today);
-    streakBadge.textContent = `🔥 ${streak} ${streak === 1 ? 'Day' : 'Days'}`;
+    streakBadge.textContent = `${streak} ${streak === 1 ? 'Day' : 'Days'}`;
   }
 
   // 15. Tab-Switch Blocker Toggle in Dock
@@ -2623,6 +2623,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const geminiKeyInput = document.getElementById('gemini-api-key-input');
   const saveGeminiKeyBtn = document.getElementById('btn-save-gemini-key');
   const geminiKeyStatus = document.getElementById('gemini-key-status');
+  const byokOnboardingCard = document.getElementById('ai-byok-onboarding-card');
   const askGeminiBtn = document.getElementById('btn-ask-gemini');
   const aiTutorQuestion = document.getElementById('ai-tutor-question');
   const aiTutorImageFile = document.getElementById('ai-tutor-image-file');
@@ -2633,22 +2634,60 @@ document.addEventListener('DOMContentLoaded', () => {
   const aiTutorOutput = document.getElementById('ai-tutor-output');
   const copyAiResponseBtn = document.getElementById('btn-copy-ai-response');
 
+  const WEB_SAMPLE_DOUBTS = {
+    physics: {
+      question: 'Why does static friction do zero work during pure rolling down an incline?',
+      answer: 'Core Principle: dW = F · ds = F · v_contact dt.\n\n1. In pure rolling (v_cm = wR), the bottom-most contact point is instantaneously at rest (v_contact = 0).\n2. Because ds_contact = 0, static friction transfers zero mechanical energy (dW = 0), even though it creates rotational torque tau = f_s * R.\n3. Takeaway: Mechanical energy stays conserved down a fixed incline.'
+    },
+    biology: {
+      question: 'How does high CO2 during exercise shift the oxygen-hemoglobin dissociation curve?',
+      answer: 'NCERT Pathway: Alveolar Air (pO2 104 mmHg) -> Partial Pressure Gradient -> Oxyhemoglobin (HbO2) -> Tissue Unloading.\n\n1. Active tissues release CO2 and H+ (lower pH), stabilizing hemoglobin T-state.\n2. The curve shifts RIGHT (Bohr Effect), lowering Hb affinity for O2 so tissues receive more oxygen.\n3. In alveoli (high pO2, low pCO2), the curve shifts LEFT to load O2.'
+    },
+    coding: {
+      question: 'When should I filter with WHERE before GROUP BY versus HAVING after GROUP BY in SQL?',
+      answer: 'SQL Order: FROM -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY.\n\n1. WHERE filters individual rows BEFORE grouping (e.g. WHERE minutes >= 5).\n2. HAVING filters aggregated groups AFTER GROUP BY (e.g. HAVING SUM(minutes) >= 120).\n3. Trap: Using COUNT(*) or SUM() inside WHERE throws a SQL syntax error.'
+    }
+  };
+
   let compressedAiImage = '';
 
   function checkGeminiKeyStatus() {
     const savedKey = localStorage.getItem('lockedin_gemini_api_key');
     if (savedKey && geminiKeyStatus) {
-      geminiKeyStatus.textContent = '✓ Active';
+      geminiKeyStatus.textContent = 'Active';
       geminiKeyStatus.style.borderColor = 'rgba(16, 185, 129, 0.4)';
       geminiKeyStatus.style.color = '#10b981';
       if (geminiKeyInput) geminiKeyInput.value = savedKey;
+      if (byokOnboardingCard) byokOnboardingCard.classList.add('hidden');
     } else if (geminiKeyStatus) {
       geminiKeyStatus.textContent = 'Not Set';
       geminiKeyStatus.style.borderColor = 'rgba(239, 68, 68, 0.4)';
       geminiKeyStatus.style.color = 'var(--apple-red)';
+      if (byokOnboardingCard) byokOnboardingCard.classList.remove('hidden');
     }
   }
   checkGeminiKeyStatus();
+
+  document.querySelectorAll('[data-sample-doubt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sample = WEB_SAMPLE_DOUBTS[btn.getAttribute('data-sample-doubt')];
+      if (!sample) return;
+      if (aiTutorQuestion) aiTutorQuestion.value = sample.question;
+      if (aiTutorResponseBox) aiTutorResponseBox.classList.remove('hidden');
+      if (aiTutorOutput) aiTutorOutput.textContent = sample.answer;
+    });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      const map = { '1': 'btn-open-doubts', '2': 'btn-open-syllabus', '3': 'btn-open-leaderboard', '4': 'btn-open-noise', '5': 'btn-open-settings' };
+      const targetId = map[e.key];
+      if (targetId) {
+        e.preventDefault();
+        document.getElementById(targetId)?.click();
+      }
+    }
+  });
 
   if (saveGeminiKeyBtn && geminiKeyInput) {
     saveGeminiKeyBtn.addEventListener('click', () => {
@@ -2658,7 +2697,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Gemini key removed.');
       } else {
         localStorage.setItem('lockedin_gemini_api_key', key);
-        showToast('Gemini key saved securely in browser storage! 🔑');
+        showToast('Gemini key saved securely in browser storage.');
       }
       checkGeminiKeyStatus();
     });

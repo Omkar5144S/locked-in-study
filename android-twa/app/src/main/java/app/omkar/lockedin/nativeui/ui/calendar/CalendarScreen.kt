@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -120,6 +121,7 @@ import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -141,6 +143,7 @@ fun CalendarScreen(
     onShiftMonth: (Int) -> Unit,
     onLogManualSession: (dateKey: String, minutes: Int, subject: String) -> Unit,
     onLaunchTenMinRevision: (subjectFilter: String?) -> Unit = {},
+    applyLandscapeStatusBarPadding: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -383,7 +386,7 @@ fun CalendarScreen(
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
     // of this pane. Inset the title row / Quick Log button so they never slip under it.
-    val isLandscapeDeck =
+    val isLandscapeDeck = applyLandscapeStatusBarPadding &&
         windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
 
     LazyColumn(
@@ -920,7 +923,7 @@ private fun TwelveWeekHeatmapCard(
                             Box(
                                 modifier = Modifier
                                     .size(20.dp)
-                                    .clip(RoundedCornerShape(Dimens.radiusXs))
+                                    .clip(RoundedCornerShape(4.dp))
                                     .background(heatmapColorForMinutes(mins))
                                     .border(
                                         width = if (isSelected) 1.8.dp else if (isToday) 1.dp else 0.5.dp,
@@ -929,7 +932,7 @@ private fun TwelveWeekHeatmapCard(
                                             isToday -> IndigoBright
                                             else -> SlateBorder
                                         },
-                                        shape = RoundedCornerShape(Dimens.radiusXs)
+                                        shape = RoundedCornerShape(4.dp)
                                     )
                                     .clickable { onSelectDate(cell) }
                             )
@@ -952,9 +955,9 @@ private fun TwelveWeekHeatmapCard(
                 Box(
                     modifier = Modifier
                         .size(12.dp)
-                        .clip(RoundedCornerShape(Dimens.radiusXs))
+                        .clip(RoundedCornerShape(4.dp))
                         .background(heatmapColorForMinutes(sampleMins))
-                        .border(0.5.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
+                        .border(0.5.dp, SlateBorder, RoundedCornerShape(4.dp))
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
@@ -1227,12 +1230,23 @@ private fun SessionRow(session: StudySessionRecord) {
         }
         if (session.mistakeNotes.isNotEmpty()) {
             session.mistakeNotes.forEach { note ->
-                Text(
-                    text = "⚑ $note",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AmberStreak,
-                    modifier = Modifier.padding(start = 18.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(start = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Flag,
+                        contentDescription = null,
+                        tint = AmberStreak,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak
+                    )
+                }
             }
         }
     }
@@ -1472,12 +1486,22 @@ private fun MistakeNoteRow(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val token = StudyHistoryStore.subjectVisualToken(entry.subject)
-                    Text(
-                        text = "${token.symbol} ${entry.subject}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (entry.isResolved) TextMuted else Color(token.colorHex),
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        SubjectVectorGlyph(
+                            subject = entry.subject,
+                            tint = if (entry.isResolved) TextMuted else Color(token.colorHex),
+                            size = 13.dp
+                        )
+                        Text(
+                            text = entry.subject,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (entry.isResolved) TextMuted else Color(token.colorHex),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusXs))
@@ -1498,13 +1522,24 @@ private fun MistakeNoteRow(
                     color = TextMuted
                 )
             }
-            Text(
-                text = "⚑ ${entry.note}",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    textDecoration = if (entry.isResolved) TextDecoration.LineThrough else TextDecoration.None
-                ),
-                color = if (entry.isResolved) TextMuted else AmberStreak
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Flag,
+                    contentDescription = null,
+                    tint = if (entry.isResolved) TextMuted else AmberStreak,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = entry.note,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        textDecoration = if (entry.isResolved) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    color = if (entry.isResolved) TextMuted else AmberStreak
+                )
+            }
             // Mistake Media Row: Compressed Photo Thumbnail + Camera/Gallery + .m4a Voice Note
             Row(
                 modifier = Modifier.fillMaxWidth(),

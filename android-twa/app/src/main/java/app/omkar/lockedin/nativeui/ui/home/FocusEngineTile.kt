@@ -62,8 +62,10 @@ import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.audio.UiSoundPlayer
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
+import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
@@ -137,6 +139,13 @@ fun FocusSubjectPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        if (subjectTag.isNotBlank()) {
+            SubjectVectorGlyph(
+                subject = subjectTag,
+                tint = palette.accent,
+                size = 13.dp
+            )
+        }
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
@@ -357,10 +366,21 @@ fun FocusEngineTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            FocusSubjectPill(
-                subjectTag = uiState.subjectTag,
-                onClick = { showSubjectPicker = true }
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GeometricFocusOrb(
+                    size = 24.dp,
+                    active = uiState.isRunning,
+                    reducedMotion = reducedMotion
+                )
+                FocusSubjectPill(
+                    subjectTag = uiState.subjectTag,
+                    onClick = { showSubjectPicker = true }
+                )
+            }
 
             BoxWithConstraints(
                 modifier = Modifier

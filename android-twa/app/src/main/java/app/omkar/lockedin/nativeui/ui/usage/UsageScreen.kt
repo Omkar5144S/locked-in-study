@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -97,10 +98,13 @@ import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
+import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
+import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 
 @Composable
@@ -113,11 +117,12 @@ fun UsageScreen(
     onSetAppCategory: (String, AppProductivityCategory) -> Unit = { _, _ -> },
     onSetCategoryFilter: (AppProductivityCategory?) -> Unit = {},
     onToggleShowAllApps: () -> Unit = {},
-    onToggleStrictMode: (Boolean) -> Unit,
-    onOpenAppPicker: () -> Unit,
+    onToggleStrictMode: (Boolean) -> Unit = {},
+    onOpenAppPicker: () -> Unit = {},
     onSelectBestTimeRange: (BestTimeRange) -> Unit = {},
     onExportCsv: () -> Unit = {},
     onExportPdf: () -> Unit = {},
+    applyLandscapeStatusBarPadding: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -142,15 +147,28 @@ fun UsageScreen(
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
     // of this pane. Inset the header so the title never slips under the clock/battery icons.
-    val isLandscapeDeck =
-        windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val isLandscapeDeck = applyLandscapeStatusBarPadding &&
+        windowWidthTier(screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val metrics = adaptiveLayoutMetrics(screenWidthDp)
 
-    LazyColumn(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .then(if (isLandscapeDeck) Modifier.statusBarsPadding() else Modifier),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 148.dp),
-        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+        contentAlignment = Alignment.TopCenter
+    ) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = metrics.maxContentWidthDp.dp),
+        contentPadding = PaddingValues(
+            start = metrics.horizontalPaddingDp.dp,
+            end = metrics.horizontalPaddingDp.dp,
+            top = 12.dp,
+            bottom = 148.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(metrics.gutterDp.dp)
     ) {
         item(contentType = "usage_header") {
             Row(
@@ -267,8 +285,8 @@ fun UsageScreen(
                 .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusLg)).padding(Dimens.space4),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 Text(stringResource(R.string.usage_study_rhythm), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.usage_today_7days, uiState.focusTodayMinutes / 60, uiState.focusTodayMinutes % 60, uiState.focusWeekMinutes / 60, uiState.focusWeekMinutes % 60), color = AmberStreak)
-                Text(stringResource(R.string.usage_all_time, uiState.allTimeFocusMinutes / 60, uiState.allTimeFocusMinutes % 60), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.usage_today_7days, uiState.focusTodayMinutes / 60, uiState.focusTodayMinutes % 60, uiState.focusWeekMinutes / 60, uiState.focusWeekMinutes % 60), style = MaterialTheme.typography.bodyMedium.tabular(), color = AmberStreak)
+                Text(stringResource(R.string.usage_all_time, uiState.allTimeFocusMinutes / 60, uiState.allTimeFocusMinutes % 60), color = TextSecondary, style = MaterialTheme.typography.bodySmall.tabular())
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
                     uiState.focusLastSevenDays.forEach { (day, minutes) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -278,19 +296,9 @@ fun UsageScreen(
                         }
                     }
                 }
-                if (uiState.focusBySubject.isNotEmpty()) Text(stringResource(R.string.usage_subjects_dot) + uiState.focusBySubject.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} ${it.value}m" }, color = TextSecondary)
-                if (uiState.focusByIntent.isNotEmpty()) Text(stringResource(R.string.usage_intent_dot) + uiState.focusByIntent.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} ${it.value}m" }, color = TextSecondary)
+                if (uiState.focusBySubject.isNotEmpty()) Text(stringResource(R.string.usage_subjects_dot) + uiState.focusBySubject.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} · ${it.value}m" }, color = TextSecondary)
+                if (uiState.focusByIntent.isNotEmpty()) Text(stringResource(R.string.usage_intent_dot) + uiState.focusByIntent.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} · ${it.value}m" }, color = TextSecondary)
             }
-        }
-
-        item {
-            StrictModeCard(
-                strictFocusMode = uiState.strictFocusMode,
-                blockedCount = uiState.blockedCount,
-                hasAccessibility = uiState.hasAccessibilityPermission,
-                onToggleStrictMode = onToggleStrictMode,
-                onOpenAppPicker = onOpenAppPicker
-            )
         }
 
         item {
@@ -356,6 +364,7 @@ fun UsageScreen(
                 }
             }
         }
+    }
     }
 
     limitTargetApp?.let { target ->
@@ -497,7 +506,7 @@ private fun ScreenTimeSummaryCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = formatDuration(totalMinutes),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium.tabular(),
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
                 )
@@ -545,7 +554,7 @@ private fun BreakdownStat(label: String, minutes: Int, color: Color) {
         }
         Text(
             text = formatDuration(minutes),
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.tabular(),
             color = TextPrimary,
             fontWeight = FontWeight.SemiBold
         )
@@ -956,11 +965,21 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
         ) {
             listOf("Physics", "Chemistry", "Maths", "Power Break").forEach { label ->
                 val token = StudyHistoryStore.subjectVisualToken(label)
-                Text(
-                    text = "${token.symbol} $label",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(token.colorHex)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SubjectVectorGlyph(
+                        subject = label,
+                        tint = Color(token.colorHex),
+                        size = 11.dp
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(token.colorHex)
+                    )
+                }
             }
         }
         inspected?.let { slot ->

@@ -11,12 +11,17 @@
 
   <!-- Bottom Navigation & Top Bar -->
   <string name="nav_focus">फोकस</string>
-  <string name="nav_rooms">रूम</string>
-  <string name="nav_notes">नोट्स</string>
   <string name="nav_study">स्टडी</string>
+  <string name="nav_notes">नोट्स</string>
+  <string name="nav_rooms">रूम</string>
+  <string name="nav_insights">इनसाइट्स</string>
   <string name="nav_usage">उपयोग</string>
   <string name="nav_analytics">विश्लेषण</string>
   <string name="nav_calendar">कैलेंडर</string>
+  <string name="insights_tab_overview">अवलोकन</string>
+  <string name="insights_tab_calendar">कैलेंडर</string>
+  <string name="insights_tab_app_usage">ऐप उपयोग</string>
+  <string name="focus_start_focus">फोकस शुरू करें</string>
   <string name="cd_streak">स्ट्रीक</string>
   <string name="cd_streak_coins">स्ट्रीक %1$d, कॉइन %2$d</string>
   <string name="cd_study_store_coins">स्टडी स्टोर और कॉइन</string>
@@ -254,9 +259,10 @@
   <string name="focus_chip_pw">Physics Wallah (PW)</string>
   <string name="focus_chip_block_shorts">Shorts ब्लॉक करें</string>
   <string name="focus_chip_floating_hud">फ़्लोटिंग HUD बबल</string>
-  <string name="focus_perm_summary">A11y: %1$s • Usage: %2$s</string>
+  <string name="focus_perm_summary">ऐप ब्लॉकर: %1$s • उपयोग: %2$s</string>
   <string name="focus_state_active">चालू</string>
   <string name="focus_state_off">बंद</string>
+  <string name="focus_state_setup_needed">सेटअप आवश्यक</string>
   <string name="focus_more_study_apps">और स्टडी ऐप्स</string>
   <string name="focus_guard_sheet_title">स्टडी-ऐप गार्ड और अनुमतियाँ</string>
   <string name="focus_guard_sheet_desc">ये Android अनुमतियाँ दें ताकि LOCKED-IN YouTube लेक्चर या Physics Wallah को रोके बिना ध्यान भटकाने वाले ऐप्स व Shorts ब्लॉक कर सके।</string>
@@ -285,8 +291,8 @@
   <string name="rooms_cd_refresh">रूम रिफ्रेश करें</string>
   <string name="rooms_joining">जुड़ रहे हैं…</string>
   <string name="rooms_create">बनाएं</string>
-  <string name="rooms_notebook_card_title">विषय नोटबुक और रफ़-वर्क पैड</string>
-  <string name="rooms_notebook_card_sub">ऑफ़लाइन .json.gz स्लाइड डेक • + फ़ोटो • ML Kit Ink</string>
+  <string name="rooms_notebook_card_title">विषय नोटबुक</string>
+  <string name="rooms_notebook_card_sub">ऑफ़लाइन नोटबुक • फ़ोटो और स्टाइलस इंक</string>
   <string name="rooms_open">खोलें</string>
   <string name="rooms_retry_sync">सिंक दोबारा करें</string>
   <string name="rooms_cloud_blocked_title">क्लाउड सिंक ब्लॉक है (HTTP 403: PERMISSION_DENIED)</string>
@@ -708,6 +714,7 @@
   <string name="summary_notifications">नोटिफिकेशन ON</string>
   <string name="summary_data">%1$d आइटम स्टोर</string>
   <string name="summary_about">वर्जन %1$s</string>
+  <string name="about_diagnostics_desc">ऐप वर्जन, साइनिंग जानकारी और क्रैश लॉग शेयर करें।</string>
 
   <!-- Onboarding consent -->
   <string name="onboarding_consent_unagreed">मैं गोपनीयता नीति और सेवा की शर्तों से सहमत हूं</string>

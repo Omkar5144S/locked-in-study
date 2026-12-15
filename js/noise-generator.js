@@ -600,7 +600,7 @@ class StudyNoiseManager {
         localListeningBadge.classList.add('hidden');
       } else {
         localListeningBadge.classList.remove('hidden');
-        localListeningBadge.innerHTML = `🎧 ${this.escapeHtml(trackName)}`;
+        localListeningBadge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" style="vertical-align:-1px;margin-right:4px;"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>${this.escapeHtml(trackName)}`;
         if (isStudyApproved) {
           localListeningBadge.className = 'listening-badge study-approved';
         } else {

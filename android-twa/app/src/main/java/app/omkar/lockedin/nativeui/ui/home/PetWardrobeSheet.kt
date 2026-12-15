@@ -43,6 +43,7 @@ import app.omkar.lockedin.nativeui.data.PetAccessoryCategory
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CoinVectorBadge
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
@@ -98,11 +99,11 @@ fun PetWardrobeSheet(
                         .padding(horizontal = Dimens.space3, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (economyState.isAdminUnlimited) "∞ 🪙" else "${economyState.coins} 🪙",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AmberStreak,
-                        fontWeight = FontWeight.Bold
+                    CoinVectorBadge(
+                        amountLabel = if (economyState.isAdminUnlimited) "∞" else "${economyState.coins}",
+                        tint = AmberStreak,
+                        textColor = AmberStreak,
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
             }
@@ -208,22 +209,29 @@ fun PetWardrobeSheet(
                                 )
                             }
                         }
-                        Text(
-                            text = when {
-                                equipped -> "Equipped"
-                                levelLocked -> "Lv.${accessory.minLevel}"
-                                unlocked -> "Equip"
-                                else -> "${accessory.priceCoins} 🪙"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = when {
-                                equipped -> EmeraldFocus
-                                levelLocked -> TextSecondary
-                                unlocked -> palette.primaryBright
-                                else -> AmberStreak
-                            },
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        if (!equipped && !levelLocked && !unlocked) {
+                            CoinVectorBadge(
+                                amountLabel = "${accessory.priceCoins}",
+                                tint = AmberStreak,
+                                textColor = AmberStreak,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        } else {
+                            Text(
+                                text = when {
+                                    equipped -> "Equipped"
+                                    levelLocked -> "Lv.${accessory.minLevel}"
+                                    else -> "Equip"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = when {
+                                    equipped -> EmeraldFocus
+                                    levelLocked -> TextSecondary
+                                    else -> palette.primaryBright
+                                },
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
