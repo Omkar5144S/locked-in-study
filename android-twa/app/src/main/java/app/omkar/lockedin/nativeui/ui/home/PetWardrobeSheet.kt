@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +43,9 @@ import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.PetAccessory
 import app.omkar.lockedin.nativeui.data.PetAccessoryCategory
 import app.omkar.lockedin.nativeui.data.PetMood
+import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import kotlinx.coroutines.launch
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CoinVectorBadge
@@ -63,6 +68,24 @@ fun PetWardrobeSheet(
     val context = LocalContext.current
     val palette = LocalLockedInPalette.current
     var feedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var pendingPurchase by remember { mutableStateOf<String?>(null) }
+    val purchaseScope = rememberCoroutineScope()
+    val haptics = rememberLockedInHaptics()
+
+    fun runPurchase(key: String, action: () -> Pair<Boolean, String>) {
+        if (pendingPurchase != null) return
+        pendingPurchase = key
+        purchaseScope.launch {
+            val result = action()
+            feedback = if (result.first) {
+                true to context.getString(R.string.store_purchase_unlocked)
+            } else {
+                false to context.getString(R.string.store_purchase_not_enough_coins)
+            }
+            if (result.first) haptics.confirm() else haptics.reject()
+            pendingPurchase = null
+        }
+    }
 
     GlassModalBottomSheet(
         onDismissRequest = onDismiss
@@ -157,8 +180,10 @@ fun PetWardrobeSheet(
                                 if (equipped) palette.primaryBright else palette.border,
                                 RoundedCornerShape(Dimens.radiusSm)
                             )
-                            .clickable {
-                                feedback = EconomyAndPetStore.purchaseOrSelectAccessory(context, accessory)
+                            .clickable(enabled = pendingPurchase == null) {
+                                runPurchase("accessory:${accessory.name}") {
+                                    EconomyAndPetStore.purchaseOrSelectAccessory(context, accessory)
+                                }
                             }
                             .padding(horizontal = Dimens.space3, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -209,7 +234,13 @@ fun PetWardrobeSheet(
                                 )
                             }
                         }
-                        if (!equipped && !levelLocked && !unlocked) {
+                        if (pendingPurchase == "accessory:${accessory.name}") {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = AmberStreak
+                            )
+                        } else if (!equipped && !levelLocked && !unlocked) {
                             CoinVectorBadge(
                                 amountLabel = "${accessory.priceCoins}",
                                 tint = AmberStreak,

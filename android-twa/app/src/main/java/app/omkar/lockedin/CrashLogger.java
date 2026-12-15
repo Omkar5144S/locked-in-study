@@ -2,7 +2,9 @@ package app.omkar.lockedin;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Process;
 import java.io.File;
@@ -14,6 +16,8 @@ import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
+
+import androidx.core.content.FileProvider;
 
 /**
  * Minimal, zero-cost, offline-first crash logger.
@@ -67,6 +71,31 @@ public final class CrashLogger {
         long maxAgeMs = days * 24L * 60L * 60L * 1000L;
         if (ageMs < 0 || ageMs > maxAgeMs) return null;
         return new SimpleDateFormat("MMM d, yyyy HH:mm", Locale.US).format(new Date(latest.lastModified()));
+    }
+
+    /** Shares the newest local crash log. Never uploads. Returns false when none exists or the chooser fails. */
+    public static boolean shareLatestCrash(Context context) {
+        if (context == null) return false;
+        File latest = getLatestCrashFile(context);
+        if (latest == null) return false;
+        try {
+            Uri uri = FileProvider.getUriForFile(
+                context,
+                context.getPackageName() + ".fileprovider",
+                latest
+            );
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType("text/plain");
+            share.putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.profile_crash_subject));
+            share.putExtra(Intent.EXTRA_STREAM, uri);
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            context.startActivity(
+                Intent.createChooser(share, context.getString(R.string.profile_share_crash_log))
+            );
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static void writeCrashLog(Context context, Thread thread, Throwable throwable) {

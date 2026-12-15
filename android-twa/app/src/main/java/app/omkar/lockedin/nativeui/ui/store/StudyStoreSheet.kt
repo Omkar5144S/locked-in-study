@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,8 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.paletteForTheme
+import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +82,25 @@ fun StudyStoreSheet(
     val context = LocalContext.current
     val palette = LocalLockedInPalette.current
     var feedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var pendingPurchase by remember { mutableStateOf<String?>(null) }
+    val purchaseScope = rememberCoroutineScope()
+    val haptics = rememberLockedInHaptics()
+
+    fun runPurchase(key: String, action: () -> Pair<Boolean, String>) {
+        if (pendingPurchase != null) return
+        pendingPurchase = key
+        purchaseScope.launch {
+            val result = action()
+            // A null spendCoins leaves the ledger state untouched; only feedback changes here.
+            feedback = if (result.first) {
+                true to context.getString(R.string.store_purchase_unlocked)
+            } else {
+                false to context.getString(R.string.store_purchase_not_enough_coins)
+            }
+            if (result.first) haptics.confirm() else haptics.reject()
+            pendingPurchase = null
+        }
+    }
 
     GlassModalBottomSheet(
         onDismissRequest = onDismiss
@@ -212,7 +235,10 @@ fun StudyStoreSheet(
                         color = TextMuted
                     )
                     OutlinedButton(
-                        onClick = { feedback = EconomyAndPetStore.feedOrCheerPet(context) },
+                        onClick = {
+                            runPurchase("feed") { EconomyAndPetStore.feedOrCheerPet(context) }
+                        },
+                        enabled = pendingPurchase == null,
                         shape = RoundedCornerShape(Dimens.radiusSm)
                     ) {
                         Icon(
@@ -256,7 +282,11 @@ fun StudyStoreSheet(
                             if (active) palette.primaryBright else palette.border,
                             RoundedCornerShape(Dimens.radiusSm)
                         )
-                        .clickable { feedback = EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
+                        .clickable(enabled = pendingPurchase == null) {
+                            runPurchase("theme:${themeId.name}") {
+                                EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
+                            }
+                        }
                         .padding(horizontal = Dimens.space3, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -284,6 +314,11 @@ fun StudyStoreSheet(
                         }
                     }
                     when {
+                        pendingPurchase == "theme:${themeId.name}" -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = AmberStreak
+                        )
                         active -> Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "Active",
@@ -336,7 +371,11 @@ fun StudyStoreSheet(
                             if (active) palette.primaryBright else palette.border,
                             RoundedCornerShape(Dimens.radiusSm)
                         )
-                        .clickable { feedback = EconomyAndPetStore.purchaseOrSelectPet(context, petId) }
+                        .clickable(enabled = pendingPurchase == null) {
+                            runPurchase("pet:${petId.name}") {
+                                EconomyAndPetStore.purchaseOrSelectPet(context, petId)
+                            }
+                        }
                         .padding(horizontal = Dimens.space3, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -393,6 +432,11 @@ fun StudyStoreSheet(
                         }
                     }
                     when {
+                        pendingPurchase == "pet:${petId.name}" -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = AmberStreak
+                        )
                         active -> Text(
                             text = "Equipped",
                             style = MaterialTheme.typography.labelMedium,
@@ -471,16 +515,27 @@ fun StudyStoreSheet(
                     }
                 }
                 Button(
-                    onClick = { feedback = EconomyAndPetStore.buyStreakFreeze(context) },
+                    onClick = {
+                        runPurchase("freeze") { EconomyAndPetStore.buyStreakFreeze(context) }
+                    },
+                    enabled = pendingPurchase == null,
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    CoinVectorBadge(
-                        amountLabel = "${EconomyAndPetStore.STREAK_FREEZE_PRICE}",
-                        tint = AmberStreak,
-                        textColor = TextPrimary,
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    if (pendingPurchase == "freeze") {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = TextPrimary
+                        )
+                    } else {
+                        CoinVectorBadge(
+                            amountLabel = "${EconomyAndPetStore.STREAK_FREEZE_PRICE}",
+                            tint = AmberStreak,
+                            textColor = TextPrimary,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
             }
 

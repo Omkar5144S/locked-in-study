@@ -11,6 +11,13 @@
 - `npm test` runs the Node test suite (landing page behaviour).
 - `npm run build` creates the production Vite build of the landing page.
 
+## Version Policy
+
+- Patch (2.2.x): fixes, performance, polish. No new user-facing features.
+- Minor (2.x.0): a new feature area. Requires a plan file.
+- Major (3.0.0): a redesign or a breaking change.
+- Never skip a minor. Never jump from 2.0.x to 2.2.x.
+
 ## Key files
 
 - `src/index.html` — public landing page only (the web app was retired in `v1.6.9.1`).

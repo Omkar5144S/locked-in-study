@@ -195,6 +195,10 @@
   <string name="profile_share_crash_log">क्रैश लॉग शेयर करें</string>
   <string name="profile_crash_share_failed">क्रैश लॉग शेयर नहीं हो सका।</string>
   <string name="profile_last_crash">आखिरी क्रैश: %1$s</string>
+  <string name="focus_crash_banner">पिछला सत्र अचानक बंद हो गया। लॉग शेयर करें?</string>
+  <string name="focus_crash_banner_dismiss">खारिज करें</string>
+  <string name="store_purchase_unlocked">अनलॉक हो गया</string>
+  <string name="store_purchase_not_enough_coins">पर्याप्त coins नहीं हैं</string>
   <string name="profile_save">प्रोफ़ाइल सेव करें</string>
 
   <!-- Focus Tab -->

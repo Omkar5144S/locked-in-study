@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.2.2 — Correctness (2026-12-15)
+
+- **Crash log share**: Added "Share crash log" action on Focus home screen banner and in Settings → About. Tapping shares the newest local crash log via system chooser — never uploads automatically. (CrashLogger.java)
+- **Mascot fix**: Added `Modifier.zIndex(1f)` to the 120.dp root Box and 40.dp collapsed pill so mascot never sits above modals or blocks taps. Persisted "Hide mascot" toggle added in Settings → Appearance. (ArlunaCanvasPet.kt, AppearanceScreen.kt)
+- **Store purchase UI**: Purchase buttons in Study Store and Wardrobe are disabled while a purchase is in flight, with a spinner, and clear feedback "Unlocked" / "Not enough coins". Haptic confirm on success, reject on failure. (StudyStoreSheet.kt, PetWardrobeSheet.kt)
+- **AI offline policy**: Added `AiOfflinePolicy` pure-JVM logic (`isOffline`, `messageFor`) with unit tests. All AI call flows (`AiDoubtViewModel`, `StudyCoach`, `AiCompanionDrawer`) now surface "Needs internet" on transport failure (HTTP code 0), never crash on null response, and retain last successful response per screen. (AiOfflinePolicy.kt, AiDoubtViewModel.kt, StudyCoach.kt, AiCompanionDrawer.kt)
+- **Version bump**: `2.2.2` / `versionCode 256`. `package.json`, `android-twa/app/build.gradle`, `package-lock.json` updated.
+
 ## v2.2.1 — Sprint C: Dynamic Gemini Roadmaps, Generative Socratic Whiteboard & Spatial AI Orb (2026-12-15)
 
 - **Dynamic Per-User Video Roadmap & Live Generative Whiteboard (`AiRestClient.kt`, `AiCompanionModels.kt`, `AiCompanionDrawer.kt`, `video-roadmap.js`, `socratic-whiteboard.js`, `companion-overlay.js`)**: Added `schemaVersion = 1` structured JSON generation (`responseMimeType = "application/json"`) for personalized timestamped video roadmaps (cached locally by `videoId`) and multi-step Socratic Whiteboards on doubt / **Explain This Moment**, with strict non-empty node validation (`label.isNotBlank()`) and graceful `"Offline Guide"` fallback.

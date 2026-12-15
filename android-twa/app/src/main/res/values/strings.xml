@@ -236,6 +236,10 @@
   <string name="profile_share_crash_log">Share crash log</string>
   <string name="profile_crash_share_failed">Could not share crash log.</string>
   <string name="profile_last_crash">Last crash: %1$s</string>
+  <string name="focus_crash_banner">Last session ended unexpectedly. Share the log?</string>
+  <string name="focus_crash_banner_dismiss">Dismiss</string>
+  <string name="store_purchase_unlocked">Unlocked</string>
+  <string name="store_purchase_not_enough_coins">Not enough coins</string>
   <string name="profile_save">Save Profile</string>
 
   <!-- Focus Tab -->

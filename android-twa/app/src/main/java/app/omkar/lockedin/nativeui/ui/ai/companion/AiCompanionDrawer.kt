@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.ai.AiOfflinePolicy
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.StudyVideo
@@ -78,6 +79,8 @@ import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.tabular
 import kotlin.math.roundToInt
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private enum class CompanionSubTab(val label: String) {
@@ -173,6 +176,55 @@ fun AiCompanionDrawer(
     var doubtInput by remember(video.id) { mutableStateOf("") }
     var isGeneratingBoard by remember(video.id) { mutableStateOf(false) }
     var spatialTeachingActive by remember(video.id) { mutableStateOf(false) }
+    var aiError by remember(video.id) { mutableStateOf<String?>(null) }
+    var lastSuccessfulDeck by remember(video.id) { mutableStateOf<WhiteboardDeck?>(null) }
+
+    fun generateWhiteboard() {
+        if (isGeneratingBoard) return
+        isGeneratingBoard = true
+        aiError = null
+        scope.launch {
+            try {
+                val byok = ByokVault.getConfig(context)
+                if (!byok.isConfigured) {
+                    aiError = "Add your API key in Settings"
+                    return@launch
+                }
+                val (sys, usr) = AiCompanionDynamicPrompts.whiteboardPrompt(
+                    title = video.title,
+                    channel = video.channelName,
+                    subject = video.subject,
+                    currentSec = currentSecond.roundToInt(),
+                    examTarget = "JEE / NEET",
+                    weakSubjects = emptyList(),
+                    doubtText = doubtInput
+                )
+                val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1400)
+                if (res.ok) {
+                    val parsed = SocraticWhiteboardEngine.parseDynamicWhiteboardJson(
+                        rawJson = res.text,
+                        title = video.title,
+                        subject = video.subject,
+                        tags = lectureTags
+                    )
+                    if (parsed != null) {
+                        lastSuccessfulDeck = parsed
+                        deck = parsed
+                        stepIndex = 0
+                    } else {
+                        aiError = "Request failed."
+                    }
+                } else {
+                    aiError = AiOfflinePolicy.messageFor(res, fallback = "Request failed.")
+                    lastSuccessfulDeck?.let { deck = it }
+                }
+            } catch (_: CancellationException) {
+                aiError = null
+            } finally {
+                isGeneratingBoard = false
+            }
+        }
+    }
 
     LaunchedEffect(isVideoPlaying) {
         if (isVideoPlaying) {
@@ -207,7 +259,11 @@ fun AiCompanionDrawer(
                     if (parsed != null) {
                         CompanionRoadmapStore.saveDynamicRoadmapJson(prefs, video.id, res.text)
                         roadmap = parsed
+                    } else {
+                        aiError = "Request failed."
                     }
+                } else {
+                    aiError = AiOfflinePolicy.messageFor(res, fallback = "Request failed.")
                 }
             }
         }

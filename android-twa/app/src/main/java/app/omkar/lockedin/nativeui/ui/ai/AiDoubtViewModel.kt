@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.omkar.lockedin.nativeui.ai.AiOfflinePolicy
 import app.omkar.lockedin.nativeui.ai.AiProvider
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokConfig
@@ -368,7 +369,7 @@ HAVING SUM(minutes) >= 120;
                         it.copy(
                             isLoading = false,
                             statusMessage = null,
-                            errorMessage = response.errorMessage.ifBlank { "Request failed." }
+                            errorMessage = AiOfflinePolicy.messageFor(response, fallback = "Request failed.")
                         )
                     }
                 }

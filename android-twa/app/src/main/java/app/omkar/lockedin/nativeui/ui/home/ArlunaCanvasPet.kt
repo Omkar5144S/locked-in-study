@@ -44,6 +44,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -485,6 +487,7 @@ fun ArlunaCanvasPet(
         Row(
             modifier = modifier
                 .height(40.dp)
+                .zIndex(1f)
                 .clip(RoundedCornerShape(topStart = Dimens.radiusPill, bottomStart = Dimens.radiusPill))
                 .background(LockedInColors.TranslucentBlue9007)
                 .border(
@@ -515,7 +518,7 @@ fun ArlunaCanvasPet(
         return
     }
 
-    Box(modifier = modifier.size(120.dp)) {
+    Box(modifier = modifier.size(120.dp).zIndex(1f)) {
         val maxWidthPx = with(density) { 120.dp.toPx() }.coerceAtLeast(petSizePx)
         val maxHeightPx = with(density) { 120.dp.toPx() }.coerceAtLeast(petSizePx)
         val maxX = (maxWidthPx - petSizePx).coerceAtLeast(0f)
@@ -542,14 +545,25 @@ fun ArlunaCanvasPet(
         var idleVisuals by remember { mutableStateOf(PetIdleLogic.Visuals()) }
         var idleSinceNanos by remember { mutableStateOf(0L) }
         var wasSleeping by remember { mutableStateOf(false) }
-        var happyUntilMs by remember { mutableFloatStateOf(0f) }
+        var happyUntilMs by remember { mutableLongStateOf(0L) }
+        var happyNowMs by remember { mutableLongStateOf(0L) }
         var happyPulse by remember { mutableFloatStateOf(0f) }
         val coroutineScope = rememberCoroutineScope()
         val view = LocalView.current
 
+        // Ticker keeps time-based visual state out of composition; only state reads trigger redraw.
+        LaunchedEffect(happyUntilMs) {
+            if (happyUntilMs <= 0L) return@LaunchedEffect
+            happyNowMs = System.currentTimeMillis()
+            while (happyNowMs < happyUntilMs) {
+                kotlinx.coroutines.delay(80L)
+                happyNowMs = System.currentTimeMillis()
+            }
+        }
+
         fun triggerAffection() {
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-            happyUntilMs = System.currentTimeMillis() + 1_400f
+            happyUntilMs = System.currentTimeMillis() + 1_400L
             happyPulse = 1f
             coroutineScope.launch {
                 affectionScale.snapTo(1f)
@@ -825,7 +839,7 @@ fun ArlunaCanvasPet(
         val safeOffsetX = if (posX.isFinite()) posX.roundToInt() else 0
         val safeOffsetY = if (posY.isFinite()) posY.roundToInt() else 0
         val (squashScaleX, squashScaleY) = CompanionAnimationPolicy.squashScale(squash)
-        val happy = System.currentTimeMillis() < happyUntilMs
+        val happy = happyUntilMs > 0L && happyNowMs < happyUntilMs
 
         // Dedicated collapse control: tap = affection, double-tap = store, so the pill needs its
         // own affordance instead of stealing the pet's tap.

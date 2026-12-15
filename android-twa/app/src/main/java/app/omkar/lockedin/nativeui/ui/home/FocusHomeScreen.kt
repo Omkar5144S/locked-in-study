@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.home
+import app.omkar.lockedin.CrashLogger
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -102,6 +103,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -255,6 +257,12 @@ fun FocusHomeScreen(
     val lastVideoId = remember(resumeRefreshTick) { YouTubeStudyLogic.lastWatchedId(youtubePrefs) }
     val lastVideoTitle = remember(resumeRefreshTick) { YouTubeStudyLogic.lastWatchedTitle(youtubePrefs) }
     val dailyPyqAnswered = remember(resumeRefreshTick) { PyqBankStore.isDailyAnsweredToday(context) }
+    val crashLogRecent by produceState(initialValue = false, key1 = context) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            CrashLogger.getLastCrashDateWithinDays(context, 1) != null
+        }
+    }
+    var crashLogDismissed by remember { mutableStateOf(false) }
 
     // Smooth GPU ring interpolation across 1Hz ViewModel ticks (read in Draw phase)
     val animatedProgressState = animateFloatAsState(
@@ -302,6 +310,14 @@ fun FocusHomeScreen(
             .padding(horizontal = metrics.horizontalPaddingDp.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+
+        if (crashLogRecent && !crashLogDismissed) {
+            CrashLogBanner(
+                onDismiss = { crashLogDismissed = true },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
 
         FocusPresetRow(
             uiState = uiState,
@@ -2060,6 +2076,47 @@ private fun WeeklyReportCard(
                         Text(stringResource(R.string.weekly_report_share_cancel))
                     }
                 }
+            )
+        }
+    }
+}
+
+/** Post-crash hint. Shares the local log only on tap; nothing is uploaded. */
+@Composable
+private fun CrashLogBanner(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(AmberStreak.copy(alpha = 0.14f))
+            .border(1.dp, AmberStreak.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusMd))
+            .clickable {
+                if (!CrashLogger.shareLatestCrash(context)) {
+                    android.widget.Toast.makeText(
+                        context,
+                        R.string.profile_crash_share_failed,
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.focus_crash_banner),
+            style = MaterialTheme.typography.bodySmall,
+            color = TextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onDismiss) {
+            Text(
+                text = stringResource(R.string.focus_crash_banner_dismiss),
+                style = MaterialTheme.typography.labelSmall,
+                color = AmberStreak
             )
         }
     }

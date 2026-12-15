@@ -13,11 +13,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.ui.home.MascotVisibilityPrefs
 import app.omkar.lockedin.nativeui.ui.theme.AdaptiveThemePrefs
 import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
@@ -31,7 +33,13 @@ fun AppearanceScreen(
 ) {
     val context = LocalContext.current
     val adaptiveFlow by AdaptiveThemePrefs.enabledFlow.collectAsState()
-    val adaptiveOn = adaptiveFlow ?: AdaptiveThemePrefs.isEnabled(context)
+    val adaptiveOn = remember(context, adaptiveFlow) {
+        adaptiveFlow ?: AdaptiveThemePrefs.isEnabled(context)
+    }
+    val mascotVisibleFlow by MascotVisibilityPrefs.visibleFlow.collectAsState()
+    val mascotVisible = remember(context, mascotVisibleFlow) {
+        mascotVisibleFlow ?: MascotVisibilityPrefs.isVisible(context)
+    }
 
     GlassModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -68,6 +76,31 @@ fun AppearanceScreen(
                     checked = adaptiveOn,
                     onCheckedChange = { enabled ->
                         AdaptiveThemePrefs.setEnabled(context, enabled)
+                    }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Hide mascot",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Remove the companion overlay from the Focus screen",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+                Switch(
+                    checked = !mascotVisible,
+                    onCheckedChange = { hidden ->
+                        MascotVisibilityPrefs.setVisible(context, !hidden)
                     }
                 )
             }

@@ -521,11 +521,27 @@ fun AiDoubtScreen(
                 )
 
                 if (!uiState.errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = uiState.errorMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CrimsonAlert
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = uiState.errorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CrimsonAlert,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = onSubmitDoubt,
+                            enabled = !uiState.isLoading
+                        ) {
+                            Text(
+                                text = app.omkar.lockedin.nativeui.ai.AiOfflinePolicy.RETRY,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
                 } else if (!uiState.statusMessage.isNullOrBlank()) {
                     Text(
                         text = uiState.statusMessage,

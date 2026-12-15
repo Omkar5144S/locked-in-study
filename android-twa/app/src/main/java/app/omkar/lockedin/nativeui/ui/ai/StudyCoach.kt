@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.ai.AiOfflinePolicy
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
@@ -47,6 +48,7 @@ import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.tabular
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -59,6 +61,12 @@ data class StudyCoachInput(
     val chapterAccuracies: List<PyqChapterAccuracy>,
     val streakDays: Int,
     val availableSubjects: List<String> = listOf("Physics", "Chemistry", "Maths")
+)
+
+/** AI result plus an explicit failure message; offline is surfaced instead of a silent fallback. */
+data class WeeklyCoachResult(
+    val plan: WeeklyCoachPlan,
+    val errorMessage: String? = null
 )
 
 data class CoachDayPlan(
@@ -247,21 +255,26 @@ object StudyCoachRepository {
         )
     }
 
-    suspend fun generatePlan(context: Context): WeeklyCoachPlan {
+    suspend fun generatePlanResult(context: Context): WeeklyCoachResult {
         val input = collectInput(context)
         val fallback = StudyCoachEngine.buildRuleBasedPlan(input)
         val config = ByokVault.getConfig(context)
         if (!config.isConfigured) {
-            return fallback
+            return WeeklyCoachResult(fallback, null)
         }
         val prompt = StudyCoachEngine.buildAggregatePrompt(input)
         val response = AiRestClient.generateWeeklyPlan(config, prompt)
         return if (response.ok && response.text.isNotBlank()) {
-            StudyCoachEngine.parseAiPlan(response.text, fallback)
+            WeeklyCoachResult(StudyCoachEngine.parseAiPlan(response.text, fallback), null)
         } else {
-            fallback
+            WeeklyCoachResult(
+                fallback,
+                AiOfflinePolicy.messageFor(response, fallback = "Request failed.")
+            )
         }
     }
+
+    suspend fun generatePlan(context: Context): WeeklyCoachPlan = generatePlanResult(context).plan
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -273,8 +286,33 @@ fun StudyCoachCard(
     val palette = LocalLockedInPalette.current
     val scope = rememberCoroutineScope()
     var plan by remember { mutableStateOf<WeeklyCoachPlan?>(null) }
+    var lastSuccessfulPlan by remember { mutableStateOf<WeeklyCoachPlan?>(null) }
+    var coachError by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
+
+    fun generate() {
+        if (isLoading) return
+        isLoading = true
+        coachError = null
+        scope.launch {
+            try {
+                val result = StudyCoachRepository.generatePlanResult(context)
+                if (result.errorMessage == null) {
+                    lastSuccessfulPlan = result.plan
+                    plan = result.plan
+                    showSheet = true
+                } else {
+                    plan = lastSuccessfulPlan ?: result.plan
+                    coachError = result.errorMessage
+                }
+            } catch (_: CancellationException) {
+                coachError = null
+            } finally {
+                isLoading = false
+            }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -305,15 +343,8 @@ fun StudyCoachCard(
             }
             Spacer(modifier = Modifier.width(10.dp))
             Button(
-                onClick = {
-                    if (isLoading) return@Button
-                    isLoading = true
-                    scope.launch {
-                        plan = StudyCoachRepository.generatePlan(context)
-                        isLoading = false
-                        showSheet = true
-                    }
-                },
+                onClick = { generate() },
+                enabled = !isLoading,
                 shape = RoundedCornerShape(Dimens.radiusSm),
                 colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
             ) {
@@ -332,6 +363,24 @@ fun StudyCoachCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Plan my week")
                 }
+            }
+        }
+    }
+
+    coachError?.let { message ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.error,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(onClick = { generate() }, enabled = !isLoading) {
+                Text(AiOfflinePolicy.RETRY)
             }
         }
     }

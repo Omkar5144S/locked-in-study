@@ -177,9 +177,6 @@ class NativeMainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestHighestRefreshRate()
         roomsViewModel.bindNotebook(notebookViewModel)
-        SoundscapeController.init(this)
-        EconomyAndPetStore.init(this)
-        ProgressSyncCoordinator.start(applicationContext)
         StudyHistoryStore.recordAppOpened(this)
         if (PresenceAuth.getApiKey(this).isBlank()) {
             PresenceAuth.configure(this, LeaderboardRepository.WEB_API_KEY)
@@ -201,6 +198,13 @@ class NativeMainActivity : ComponentActivity() {
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
 
         setContent {
+            // Initialize non-essential services after UI is displayed to improve cold start.
+            LaunchedEffect(Unit) {
+                SoundscapeController.init(this@NativeMainActivity)
+                EconomyAndPetStore.init(this@NativeMainActivity)
+                ProgressSyncCoordinator.start(applicationContext)
+            }
+
             val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
             LockedInTheme(activeTheme = economyState.activeTheme) {
                 val palette = LocalLockedInPalette.current
