@@ -51,7 +51,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 fun LockedInTopBar(
     initials: String,
     streakDays: Int,
-    coins: Int = 0,
+    coinsLabel: String = "0",
     onAvatarClick: () -> Unit,
     onCoinsClick: () -> Unit = {},
     onLeaderboardClick: () -> Unit = {},
@@ -166,7 +166,7 @@ fun LockedInTopBar(
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
-                        text = "$coins",
+                        text = coinsLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold

@@ -572,7 +572,15 @@ fun NativeSettingsSheet(
                 ) {
                     Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.settings_open_store, economyState.coins), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (economyState.isAdminUnlimited) {
+                            stringResource(R.string.settings_open_store_unlimited)
+                        } else {
+                            stringResource(R.string.settings_open_store, economyState.coins)
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -1104,6 +1112,61 @@ fun NativeSettingsSheet(
                     icon = Icons.Rounded.Security
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.admin_unlimited_coins),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Switch(
+                                checked = economyState.isAdminUnlimited,
+                                onCheckedChange = { enabled ->
+                                    EconomyAndPetStore.setAdminUnlimitedEnabled(context, enabled)
+                                }
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    EconomyAndPetStore.unlockEverything(context)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.admin_unlocked_toast),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            ) {
+                                Text(
+                                    stringResource(R.string.admin_unlock_everything),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    EconomyAndPetStore.resetToDefaults(context)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.admin_reset_toast),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            ) {
+                                Text(
+                                    stringResource(R.string.admin_reset_default),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 onClick = { showAdminPyqEditor = true },

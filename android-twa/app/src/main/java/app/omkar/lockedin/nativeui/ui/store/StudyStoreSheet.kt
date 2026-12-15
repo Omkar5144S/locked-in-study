@@ -122,7 +122,7 @@ fun StudyStoreSheet(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "${economyState.coins}",
+                        text = if (economyState.isAdminUnlimited) "∞" else "${economyState.coins}",
                         style = MaterialTheme.typography.labelLarge,
                         color = AmberStreak,
                         fontWeight = FontWeight.Bold

@@ -72,6 +72,7 @@ import app.omkar.lockedin.nativeui.data.ReferralRepository
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.AppThemeId
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.ProgressSyncCoordinator
 import app.omkar.lockedin.nativeui.ui.home.StudyPetPreview
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
@@ -811,6 +812,7 @@ fun ProfileSheet(
             onDismiss = { showAccountBackupSheet = false },
             onAuthSuccess = { msg ->
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                ProgressSyncCoordinator.retryNow(context)
             }
         )
     }

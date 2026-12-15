@@ -464,6 +464,25 @@ object NotesStorage {
         runCatching { NotesPowerStore.snapshotDeck(context, updated, json) }
     }
 
+    /**
+     * Deletes every local notebook (deck files, folders meta, media contents) and resets the
+     * search index. Used only by account deletion's explicit local-data tick.
+     */
+    fun clearAllNotebooks(context: Context) {
+        val dir = notebooksDir(context)
+        dir.listFiles()?.forEach { file ->
+            when {
+                file.isDirectory -> file.deleteRecursively()
+                file.isFile -> file.delete()
+            }
+        }
+        runCatching { NotesPowerStore.saveIndex(context, emptyList()) }
+        runCatching {
+            val versionsDir = File(context.filesDir, "versions")
+            if (versionsDir.exists()) versionsDir.deleteRecursively()
+        }
+    }
+
     fun deleteDeck(context: Context, deck: NoteDeck) {
         val file = File(notebooksDir(context), "${safeFileName(deck.folderName)}__${safeFileName(deck.id)}.json.gz")
         if (file.exists()) file.delete()

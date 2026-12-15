@@ -87,6 +87,7 @@ import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.AppLanguageManager
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.ProgressSyncCoordinator
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
@@ -172,6 +173,7 @@ class NativeMainActivity : ComponentActivity() {
         roomsViewModel.bindNotebook(notebookViewModel)
         SoundscapeController.init(this)
         EconomyAndPetStore.init(this)
+        ProgressSyncCoordinator.start(applicationContext)
         StudyHistoryStore.recordAppOpened(this)
         if (PresenceAuth.getApiKey(this).isBlank()) {
             PresenceAuth.configure(this, LeaderboardRepository.WEB_API_KEY)
@@ -384,7 +386,7 @@ class NativeMainActivity : ComponentActivity() {
                                 LockedInTopBar(
                                     initials = uiState.studentInitials,
                                     streakDays = uiState.streakDays,
-                                    coins = economyState.coins,
+                                    coinsLabel = if (economyState.isAdminUnlimited) "∞" else economyState.coins.toString(),
                                     onAvatarClick = openProfileAction,
                                     onCoinsClick = { showStoreSheet = true },
                                     onLeaderboardClick = { showLeaderboardSheet = true },
@@ -980,6 +982,7 @@ class NativeMainActivity : ComponentActivity() {
                             onAuthSuccess = { msg ->
                                 Toast.makeText(this@NativeMainActivity, msg, Toast.LENGTH_SHORT).show()
                                 roomsViewModel.refreshIdentity()
+                                ProgressSyncCoordinator.retryNow(this@NativeMainActivity)
                             }
                         )
                     }
@@ -1367,6 +1370,7 @@ class NativeMainActivity : ComponentActivity() {
         focusViewModel.refreshFromPrefs()
         usageViewModel.refresh()
         roomsViewModel.refreshIdentity()
+        ProgressSyncCoordinator.retryNow(this)
         aiDoubtViewModel.refreshConfigAndStream()
         calendarViewModel.refresh()
     }

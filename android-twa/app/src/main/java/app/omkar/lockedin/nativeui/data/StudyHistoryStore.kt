@@ -353,6 +353,103 @@ object StudyHistoryStore {
 
     fun getTotalFocusMinutes(ctx: Context): Int = getDailyMinutesMap(ctx).values.sum()
 
+    fun getStreakDays(ctx: Context): Int =
+        computeCurrentStreak(getDailyMinutesMap(ctx), todayKey(), getRecoveredDates(ctx))
+
+    fun getLastStudyDate(ctx: Context): String {
+        val p = prefs(ctx)
+        val stored = p.getString(KEY_LAST_STREAK_DATE, "")?.trim().orEmpty()
+        if (stored.isNotBlank()) return stored
+        val daily = getDailyMinutesMap(ctx)
+        return daily.filterValues { it > 0 }.keys.maxOrNull() ?: todayKey()
+    }
+
+    /**
+     * Pure (unit-testable) daily-minutes adjustment for a cloud progress restore: when the
+     * cloud total exceeds the current summed buckets, the difference is added to the bucket
+     * keyed by [lastStudyDate]. Never decreases any bucket. Decision: a blank [lastStudyDate]
+     * leaves the map unchanged — we do not invent a bucket date (e.g. today) for minutes that
+     * were earned on an unknown day.
+     */
+    internal fun adjustedDailyMinutes(
+        current: Map<String, Int>,
+        cloudTotal: Int,
+        lastStudyDate: String
+    ): Map<String, Int> {
+        val date = lastStudyDate.trim()
+        if (date.isBlank()) return current
+        val diff = cloudTotal - current.values.sum()
+        if (diff <= 0) return current
+        val result = current.toMutableMap()
+        result[date] = (result[date] ?: 0) + diff
+        return result
+    }
+
+    /** Pure merge helpers for [applyProgressSnapshot] (max / later-date semantics). */
+    internal fun mergedStreakDays(existing: Int, cloud: Int): Int = maxOf(existing, cloud)
+
+    /** Later of two `yyyy-MM-dd` dates wins (lexicographic == chronological); blank cloud is ignored. */
+    internal fun mergedLastStudyDate(existing: String, cloud: String): String {
+        val cleanCloud = cloud.trim()
+        if (cleanCloud.isBlank()) return existing
+        val cleanExisting = existing.trim()
+        if (cleanExisting.isBlank()) return cleanCloud
+        return maxOf(cleanExisting, cleanCloud)
+    }
+
+    /**
+     * Applies a restored cloud progress snapshot without ever shrinking local history:
+     * `streak_days` = max(existing, cloud), `last_streak_date` = later date, and the daily
+     * minutes map is topped up to the cloud total via [adjustedDailyMinutes].
+     */
+    fun applyProgressSnapshot(
+        ctx: Context,
+        streakDays: Int,
+        totalFocusMinutes: Int,
+        lastStudyDate: String
+    ) {
+        val p = prefs(ctx)
+        val adjusted = adjustedDailyMinutes(
+            current = getDailyMinutesMap(ctx),
+            cloudTotal = totalFocusMinutes.coerceAtLeast(0),
+            lastStudyDate = lastStudyDate
+        )
+        val dailyObj = JSONObject()
+        for ((k, v) in adjusted) {
+            if (v > 0) dailyObj.put(k, v)
+        }
+        p.edit()
+            .putInt(
+                KEY_STREAK_DAYS,
+                mergedStreakDays(p.getInt(KEY_STREAK_DAYS, 0).coerceAtLeast(0), streakDays.coerceAtLeast(0))
+            )
+            .putString(
+                KEY_LAST_STREAK_DATE,
+                mergedLastStudyDate(p.getString(KEY_LAST_STREAK_DATE, "") ?: "", lastStudyDate)
+            )
+            .putString(KEY_DAILY_MINUTES_JSON, dailyObj.toString())
+            .commit()
+    }
+
+    /** Removes all study-history data keys (used by account deletion's local-data tick). */
+    fun clearAllHistory(ctx: Context) {
+        prefs(ctx).edit()
+            .remove(KEY_STREAK_DAYS)
+            .remove(KEY_LAST_STREAK_DATE)
+            .remove(KEY_TODAY_MINUTES)
+            .remove(KEY_TODAY_DATE)
+            .remove(KEY_DAILY_MINUTES_JSON)
+            .remove(KEY_SESSIONS_JSON)
+            .remove(KEY_BREAK_SESSIONS_JSON)
+            .remove(KEY_LECTURE_CHECKPOINTS_JSON)
+            .remove(KEY_RESOLVED_MISTAKES)
+            .remove(KEY_MISTAKE_MEDIA_JSON)
+            .remove(KEY_RECOVERED_DATES)
+            .remove(KEY_LAST_RECOVERY_MONTH)
+            .remove(KEY_DISMISSED_RECOVERY_DATE)
+            .commit()
+    }
+
     fun analytics(ctx: Context, today: String = todayKey()): StudyAnalytics {
         val daily = getDailyMinutesMap(ctx)
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)

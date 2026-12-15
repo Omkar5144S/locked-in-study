@@ -753,7 +753,13 @@ service cloud.firestore {
           request.resource.data.inviteCode is string &&
           request.resource.data.inviteCode.size() == 6 &&
           (request.resource.data.createdAt is timestamp || request.resource.data.createdAt is number);
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      // Subcollection: Synced progress snapshot (numbers only, never notes/audio)
+      match /progress/{docId} {
+        allow read, write: if isOwner(userId);
       }
     }
 

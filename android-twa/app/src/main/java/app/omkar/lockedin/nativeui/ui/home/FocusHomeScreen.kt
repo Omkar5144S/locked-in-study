@@ -1054,7 +1054,11 @@ fun FocusHomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = stringResource(R.string.focus_companion_mood, economyState.petMood.label, economyState.coins),
+                            text = if (economyState.isAdminUnlimited) {
+                                stringResource(R.string.focus_companion_mood_unlimited, economyState.petMood.label)
+                            } else {
+                                stringResource(R.string.focus_companion_mood, economyState.petMood.label, economyState.coins)
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                             maxLines = 1,

@@ -446,6 +446,61 @@ object AccountMigrationManager {
         }
     }
 
+    sealed class DeleteAccountResult {
+        /** Cloud data deleted and the Firebase Auth account deleted (or guest: both skipped). */
+        data object Success : DeleteAccountResult()
+
+        /** Cloud data was deleted, but Auth refused: the user must sign in again and retry. */
+        data class RequiresRecentLogin(val cloudDeleted: Boolean) : DeleteAccountResult()
+
+        /** Nothing was deleted (caller keeps the session so the user can retry). */
+        data class Failure(val message: String) : DeleteAccountResult()
+    }
+
+    /**
+     * Deletes all cloud data first (while the token is valid), then the Firebase Auth account
+     * via `accounts:delete`. Guest mode skips cloud + auth entirely.
+     */
+    suspend fun deleteAccount(context: Context): DeleteAccountResult = withContext(Dispatchers.IO) {
+        val appCtx = context.applicationContext
+        if (getSignedInEmail(appCtx).isBlank() || isGuestMode(appCtx)) {
+            return@withContext DeleteAccountResult.Success
+        }
+        if (PresenceAuth.getApiKey(appCtx).isBlank()) {
+            PresenceAuth.configure(appCtx, LeaderboardRepository.WEB_API_KEY)
+        }
+        val apiKey = PresenceAuth.getApiKey(appCtx)
+        if (apiKey.isBlank()) {
+            return@withContext DeleteAccountResult.Failure("Firebase Auth is not configured.")
+        }
+        val token = PresenceAuth.getIdToken(appCtx).orEmpty()
+        val uid = PresenceAuth.getUid(appCtx)
+            .ifBlank { PresenceAuth.uidFromIdToken(token) }
+        if (token.isBlank() || uid.isBlank()) {
+            return@withContext DeleteAccountResult.Failure("No signed-in session to delete.")
+        }
+
+        val cloudDeleted = ProgressSyncRepository.deleteAllCloudData(appCtx, uid, token)
+        if (!cloudDeleted) {
+            return@withContext DeleteAccountResult.Failure("Cloud deletion failed. Please try again.")
+        }
+
+        val body = JSONObject().put("idToken", token)
+        val resp = postJson(
+            "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=$apiKey",
+            body.toString()
+        ) ?: return@withContext DeleteAccountResult.Failure("Network error contacting Firebase Auth.")
+
+        if (resp.has("error")) {
+            val rawCode = resp.optJSONObject("error")?.optString("message", "").orEmpty().uppercase()
+            if (rawCode.contains("REQUIRES_RECENT_LOGIN")) {
+                return@withContext DeleteAccountResult.RequiresRecentLogin(cloudDeleted = true)
+            }
+            return@withContext DeleteAccountResult.Failure(mapFirebaseAuthError(rawCode))
+        }
+        DeleteAccountResult.Success
+    }
+
     private fun postJson(urlStr: String, jsonBody: String): JSONObject? = runCatching {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"

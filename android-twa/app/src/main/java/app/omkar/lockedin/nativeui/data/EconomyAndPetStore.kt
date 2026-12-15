@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.omkar.lockedin.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -132,7 +133,9 @@ data class EconomyState(
     val petMoodRaw: PetMood = PetMood.IDLE,
     val petCelebratingSinceMs: Long = 0L,
     val lastFedMs: Long = 0L,
-    val petCustomName: String = ""
+    val petCustomName: String = "",
+    val isAdminUnlimited: Boolean = false,
+    val updatedAtMs: Long = 0L
 ) {
     val petLevel: Int
         get() = (1 + petXp / 100).coerceAtLeast(1)
@@ -187,19 +190,64 @@ class EconomyLedger(
         }
     }
 
-    fun update(transform: (EconomyState) -> EconomyState): EconomyState =
-        updateWithResult { current ->
-            val next = transform(current)
-            next to next
+    /** Cloud restore: persist + emit WITHOUT restamping, so [EconomyState.updatedAtMs] stays the cloud value. */
+    fun replaceFromSync(nextState: EconomyState) {
+        synchronized(lock) {
+            if (nextState != _state.value) {
+                _state.value = nextState
+                onPersist(nextState)
+            }
+        }
+    }
+
+    /**
+     * True when [rawNext] differs from [current] in any progress-relevant field. Mood-only
+     * changes (pet mood / celebrating-since, plus the stamp itself) are excluded: they persist
+     * and emit, but must NOT bump [EconomyState.updatedAtMs] — on a fresh device a mere
+     * app-open mood flip would otherwise look newer than cloud progress and block restore
+     * (v2.0.8 follow-up FIX A). Everything else, including the admin-unlimited toggle, counts
+     * as progress-relevant and stamps (harmless: the flag is excluded from the sync payload).
+     */
+    private fun isProgressRelevantChange(current: EconomyState, rawNext: EconomyState): Boolean {
+        if (rawNext == current) return false
+        fun normalized(s: EconomyState): EconomyState = s.copy(
+            petMoodRaw = PetMood.IDLE,
+            petCelebratingSinceMs = 0L,
+            updatedAtMs = 0L
+        )
+        return normalized(current) != normalized(rawNext)
+    }
+
+    private fun stampedIfProgressRelevant(current: EconomyState, rawNext: EconomyState): EconomyState =
+        if (isProgressRelevantChange(current, rawNext)) {
+            rawNext.copy(updatedAtMs = maxOf(System.currentTimeMillis(), rawNext.updatedAtMs))
+        } else {
+            rawNext
         }
 
-    fun <R> updateWithResult(transform: (EconomyState) -> Pair<EconomyState, R>): R =
+    fun update(transform: (EconomyState) -> EconomyState): EconomyState =
         synchronized(lock) {
-            val (next, result) = transform(_state.value)
+            val rawNext = transform(_state.value)
+            val next = stampedIfProgressRelevant(_state.value, rawNext)
             if (next != _state.value) {
                 _state.value = next
                 onPersist(next)
             }
+            next
+        }
+
+    fun <R> updateWithResult(transform: (EconomyState) -> Pair<EconomyState, R>): R =
+        synchronized(lock) {
+            val (rawNext, result) = transform(_state.value)
+            // Local progress-relevant mutations stamp updatedAtMs so progress sync can do
+            // last-write-wins by time; mood-only changes persist/emit without stamping.
+            val next = stampedIfProgressRelevant(_state.value, rawNext)
+            if (next != _state.value) {
+                _state.value = next
+                onPersist(next)
+            }
+            // Callers that captured `rawNext` in their result keep their field values; the
+            // stamped copy only differs in updatedAtMs, which results do not depend on.
             result
         }
 }
@@ -259,6 +307,7 @@ object EconomyLogic {
 
     fun spendCoins(state: EconomyState, priceCoins: Int): EconomyState? = when {
         priceCoins < 0 -> null
+        state.isAdminUnlimited -> state
         state.coins < priceCoins -> null
         else -> state.copy(coins = state.coins - priceCoins)
     }
@@ -291,7 +340,7 @@ object EconomyLogic {
             return state.copy(equippedAccessories = state.equippedAccessories + accessory)
         }
         val petLevel = state.petLevel
-        if (petLevel < accessory.minLevel) return null
+        if (!state.isAdminUnlimited && petLevel < accessory.minLevel) return null
         return spendCoins(state, accessory.priceCoins)?.copy(
             unlockedAccessories = state.unlockedAccessories + accessory,
             equippedAccessories = state.equippedAccessories + accessory
@@ -321,6 +370,17 @@ object EconomyLogic {
             petCelebratingSinceMs = nowMs,
             lastFedMs = nowMs
         )
+
+    /** Admin "Unlock everything": every theme/pet/accessory unlocked; active selection untouched. */
+    fun withEverythingUnlocked(state: EconomyState): EconomyState = state.copy(
+        unlockedThemes = AppThemeId.entries.toSet(),
+        unlockedPets = StudyPetId.entries.toSet(),
+        unlockedAccessories = PetAccessory.entries.toSet()
+    )
+
+    /** Admin "Reset to default": starting set, preserving only the admin-unlimited toggle. */
+    fun resetToDefaults(state: EconomyState): EconomyState =
+        EconomyState(isAdminUnlimited = state.isAdminUnlimited)
 }
 
 object EconomyAndPetStore {
@@ -339,6 +399,8 @@ object EconomyAndPetStore {
     private const val KEY_UNLOCKED_ACCESSORIES = "unlocked_accessories"
     private const val KEY_EQUIPPED_ACCESSORIES = "equipped_accessories"
     private const val KEY_LAST_EVOLVED_TIER = "last_evolved_tier"
+    private const val KEY_IS_ADMIN_UNLIMITED = "is_admin_unlimited"
+    private const val KEY_UPDATED_AT_MS = "updated_at_ms"
 
     const val STREAK_FREEZE_PRICE = 100
     const val PET_TREAT_PRICE = 15
@@ -425,6 +487,16 @@ object EconomyAndPetStore {
         }
         val lastEvolvedTier = PetEvolutionTier.fromId(p.getString(KEY_LAST_EVOLVED_TIER, PetEvolutionTier.SPARK.id))
 
+        // A persisted admin flag must not survive a sign-out to guest/other user: only an
+        // admin-signed-in session at load may restore it.
+        val persistedUnlimited = p.getBoolean(KEY_IS_ADMIN_UNLIMITED, false)
+        val effectiveUnlimited = persistedUnlimited && appContext?.let { ctx ->
+            AdminGate.isAdmin(
+                AccountMigrationManager.getSignedInEmail(ctx),
+                BuildConfig.ADMIN_EMAIL
+            )
+        } == true
+
         return EconomyState(
             coins = p.getInt(KEY_COINS, 50).coerceAtLeast(0),
             totalXp = p.getInt(KEY_TOTAL_XP, 0).coerceAtLeast(0),
@@ -440,7 +512,9 @@ object EconomyAndPetStore {
             petMoodRaw = PetMood.IDLE,
             petCelebratingSinceMs = 0L,
             lastFedMs = p.getLong(KEY_LAST_FED_MS, 0L),
-            petCustomName = p.getString(KEY_PET_CUSTOM_NAME, "") ?: ""
+            petCustomName = p.getString(KEY_PET_CUSTOM_NAME, "") ?: "",
+            isAdminUnlimited = effectiveUnlimited,
+            updatedAtMs = p.getLong(KEY_UPDATED_AT_MS, 0L).coerceAtLeast(0L)
         )
     }
 
@@ -465,6 +539,8 @@ object EconomyAndPetStore {
             .putInt(KEY_PET_XP, next.petXp)
             .putLong(KEY_LAST_FED_MS, next.lastFedMs)
             .putString(KEY_PET_CUSTOM_NAME, next.petCustomName.trim().take(24))
+            .putBoolean(KEY_IS_ADMIN_UNLIMITED, next.isAdminUnlimited)
+            .putLong(KEY_UPDATED_AT_MS, next.updatedAtMs)
             .commit()
     }
 
@@ -565,7 +641,7 @@ object EconomyAndPetStore {
             val alreadyUnlocked = accessory in cur.unlockedAccessories
             val petLevel = cur.petLevel
             when {
-                petLevel < accessory.minLevel -> cur to
+                !cur.isAdminUnlimited && petLevel < accessory.minLevel -> cur to
                     (false to "Reach level ${accessory.minLevel} to equip ${accessory.displayName}")
                 accessory in cur.equippedAccessories -> {
                     val next = EconomyLogic.unequipAccessory(cur, accessory)
@@ -629,6 +705,45 @@ object EconomyAndPetStore {
             val display = clean.ifEmpty { cur.activePet.displayName }
             next to (true to "Companion renamed to $display!")
         }
+    }
+
+    /**
+     * Admin unlimited-coins toggle. Enabling requires the signed-in email to be the admin;
+     * disabling is always allowed. Enabling as a non-admin forces the flag off.
+     */
+    fun setAdminUnlimitedEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        val effective = if (enabled) {
+            AdminGate.isAdmin(
+                AccountMigrationManager.getSignedInEmail(context.applicationContext),
+                BuildConfig.ADMIN_EMAIL
+            )
+        } else {
+            false
+        }
+        ledger.update { it.copy(isAdminUnlimited = effective) }
+    }
+
+    /** Admin "Unlock everything" (cosmetic only; does not touch history/streaks/active selection). */
+    fun unlockEverything(context: Context) {
+        init(context)
+        ledger.update { EconomyLogic.withEverythingUnlocked(it) }
+    }
+
+    /** Admin "Reset to default" (preserves the separate unlimited toggle). */
+    fun resetToDefaults(context: Context) {
+        init(context)
+        ledger.update { EconomyLogic.resetToDefaults(it) }
+    }
+
+    /** Cloud restore entry point: persists + emits without restamping [EconomyState.updatedAtMs]. */
+    fun updateFromSync(state: EconomyState) {
+        ledger.replaceFromSync(state)
+    }
+
+    /** Full account-deletion reset: defaults with the admin flag cleared, no restamping. */
+    fun resetAccountEconomyDefaults() {
+        ledger.replaceFromSync(EconomyState())
     }
 
     fun exportBackupJson(context: Context): String {

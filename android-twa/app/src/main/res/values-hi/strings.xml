@@ -97,6 +97,7 @@
   <string name="settings_unlocked_themes">अनलॉक थीम्स</string>
   <string name="settings_unlocked_companions">अनलॉक साथी</string>
   <string name="settings_open_store">स्टडी स्टोर खोलें (%1$d 🪙)</string>
+  <string name="settings_open_store_unlimited">स्टडी स्टोर खोलें (∞ 🪙)</string>
   <string name="settings_focus_title">फोकस और ब्लॉकर प्राथमिकताएं</string>
   <string name="settings_focus_subtitle">टाइमर डिफ़ॉल्ट, Strict Mode और सिस्टम अनुमतियाँ</string>
   <string name="settings_default_focus_duration">डिफ़ॉल्ट फोकस समय</string>
@@ -227,6 +228,7 @@
   <string name="focus_strict_setup_desc">वैकल्पिक: Accessibility Guard सेटअप देखने के लिए टैप करें</string>
   <string name="focus_companion_title">%1$s • Lv.%2$d (%3$s)</string>
   <string name="focus_companion_mood">मूड: %1$s • %2$d 🪙</string>
+  <string name="focus_companion_mood_unlimited">मूड: %1$s • ∞ 🪙</string>
   <string name="focus_cheer">शाबाश</string>
   <string name="focus_store">स्टोर</string>
   <string name="focus_strict_dialog_title">Strict Focus प्रतिबद्धता</string>
@@ -672,6 +674,12 @@
   <string name="admin_pyq_editor">PYQ संपादक</string>
   <string name="admin_yt_channels">YouTube चैनल</string>
   <string name="admin_study_apps">अध्ययन ऐप्स</string>
+  <string name="admin_unlimited_coins">असीमित कॉइन</string>
+  <string name="admin_unlock_everything">सब कुछ अनलॉक करें</string>
+  <string name="admin_reset_default">डिफ़ॉल्ट पर रीसेट करें</string>
+  <string name="admin_unlocked_toast">सब कुछ अनलॉक हो गया</string>
+  <string name="admin_reset_toast">डिफ़ॉल्ट पर रीसेट हो गया</string>
+  <string name="progress_restored_toast">प्रगति पुनर्स्थापित</string>
   <string name="math_function_plotter">फ़ंक्शन प्लॉटर</string>
   <string name="math_insert_slide">स्लाइड पर डालें</string>
   <string name="lb_title">फ़ोकस लीडरबोर्ड</string>
@@ -711,10 +719,13 @@
   <string name="account_confirm_label">पुष्टिकरण</string>
   <string name="account_delete_button">अकाउंट हटाएं</string>
   <string name="account_delete_confirm_title">अकाउंट स्थायी रूप से हटाएं</string>
-  <string name="account_delete_confirm_body">Firebase प्रोफ़ाइल, रूम इतिहास, लीडरबोर्ड प्रविष्टियाँ और जुड़ा हुआ डेटा हटाया जाएगा। स्थानीय नोट्स तब तक संरक्षित रहेंगे जब तक ऐप डेटा भी साफ न किया जाए。</string>
+  <string name="account_delete_confirm_body">Firebase प्रोफ़ाइल, रूम इतिहास, लीडरबोर्ड प्रविष्टियाँ और जुड़ा हुआ डेटा हटाया जाएगा। स्थानीय नोट्स और अध्ययन इतिहास तब तक संरक्षित रहेंगे जब तक "स्थानीय नोट्स भी हटाएं" टिक न किया जाए। स्थानीय अर्थव्यवस्था डिफ़ॉल्ट पर रीसेट हो जाएगी।</string>
   <string name="account_delete_cancel">रद्द करें</string>
   <string name="account_delete_confirm">हटाएं</string>
   <string name="account_deleted_toast">अकाउंट सफलतापूर्वक हटाया गया</string>
+  <string name="account_delete_local_notes">स्थानीय नोट्स भी हटाएं</string>
+  <string name="account_delete_recent_login_toast">क्लाउड डेटा हट गया। अकाउंट हटाना पूरा करने के लिए फिर साइन इन करके दोबारा प्रयास करें।</string>
+  <string name="account_delete_failed_toast">अकाउंट हटाना विफल रहा। कृपया दोबारा प्रयास करें।</string>
 
   <!-- Privacy & Terms -->
   <string name="privacy_title">निजीता नीति</string>

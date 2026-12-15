@@ -138,6 +138,7 @@
   <string name="settings_unlocked_themes">Unlocked Themes</string>
   <string name="settings_unlocked_companions">Unlocked Companions</string>
   <string name="settings_open_store">Open Study Store (%1$d 🪙)</string>
+  <string name="settings_open_store_unlimited">Open Study Store (∞ 🪙)</string>
   <string name="settings_focus_title">Focus &amp; Blocker Preferences</string>
   <string name="settings_focus_subtitle">Timer defaults, strict mode &amp; system permissions</string>
   <string name="settings_default_focus_duration">Default Focus Duration</string>
@@ -268,6 +269,7 @@
   <string name="focus_strict_setup_desc">Optional: tap switch to review Accessibility Guard setup</string>
   <string name="focus_companion_title">%1$s • Lv.%2$d (%3$s)</string>
   <string name="focus_companion_mood">Mood: %1$s • %2$d 🪙</string>
+  <string name="focus_companion_mood_unlimited">Mood: %1$s • ∞ 🪙</string>
   <string name="focus_cheer">Cheer</string>
   <string name="focus_store">Store</string>
   <string name="focus_strict_dialog_title">Strict Focus Commitment</string>
@@ -713,6 +715,12 @@
   <string name="admin_pyq_editor">PYQ Editor</string>
   <string name="admin_yt_channels">YouTube Channels</string>
   <string name="admin_study_apps">Study Apps</string>
+  <string name="admin_unlimited_coins">Unlimited coins</string>
+  <string name="admin_unlock_everything">Unlock everything</string>
+  <string name="admin_reset_default">Reset to default</string>
+  <string name="admin_unlocked_toast">Everything unlocked</string>
+  <string name="admin_reset_toast">Reset to default</string>
+  <string name="progress_restored_toast">Progress restored</string>
   <string name="math_function_plotter">Function Plotter</string>
   <string name="math_insert_slide">Insert onto Slide</string>
   <string name="lb_title">Focus Leaderboard</string>
@@ -752,10 +760,13 @@
   <string name="account_confirm_label">Confirmation</string>
   <string name="account_delete_button">Delete Account</string>
   <string name="account_delete_confirm_title">Permanently Delete Account</string>
-  <string name="account_delete_confirm_body">Are you sure you want to delete your account? This will remove: Firebase profile, room history, leaderboard entries, and linked data. Local notes will be preserved unless app data is also cleared.</string>
+  <string name="account_delete_confirm_body">Are you sure you want to delete your account? This will remove: Firebase profile, room history, leaderboard entries, and linked data. Local notes and study history will be preserved unless \"Also delete local notes\" is ticked. Your local economy will be reset to defaults.</string>
   <string name="account_delete_cancel">Cancel</string>
   <string name="account_delete_confirm">Delete</string>
   <string name="account_deleted_toast">Account deleted successfully</string>
+  <string name="account_delete_local_notes">Also delete local notes</string>
+  <string name="account_delete_recent_login_toast">Cloud data deleted. Sign in again and retry to finish deleting your account.</string>
+  <string name="account_delete_failed_toast">Account deletion failed. Please try again.</string>
 
   <!-- Privacy & Terms -->
   <string name="privacy_title">Privacy Policy</string>

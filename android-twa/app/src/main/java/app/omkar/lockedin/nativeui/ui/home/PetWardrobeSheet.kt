@@ -99,7 +99,7 @@ fun PetWardrobeSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${economyState.coins} 🪙",
+                        text = if (economyState.isAdminUnlimited) "∞ 🪙" else "${economyState.coins} 🪙",
                         style = MaterialTheme.typography.labelMedium,
                         color = AmberStreak,
                         fontWeight = FontWeight.Bold
