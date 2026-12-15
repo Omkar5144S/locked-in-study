@@ -7,6 +7,15 @@
   'use strict';
 
   const STORAGE_KEY = 'lockedin_ai_companion_roadmap_v1';
+  const CACHE_KEY = 'lockedin_ai_roadmap_cache_v1';
+  const DEFAULT_GEMINI_MODEL = (root && root.LOCKEDIN_GEMINI_MODEL) || 'gemini-2.5-flash';
+  const memoryRoadmapCache = Object.create(null);
+
+  function buildGeminiEndpoint(apiKey, model) {
+    const safeModel = encodeURIComponent(String(model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL);
+    const safeKey = encodeURIComponent(String(apiKey || '').trim());
+    return 'https://generativelanguage.googleapis.com/v1beta/models/' + safeModel + ':generateContent?key=' + safeKey;
+  }
 
   const DEMO_LECTURES = [
     {
@@ -167,12 +176,189 @@
     }
 
     return {
+      schemaVersion: 1,
+      source: 'offline',
+      summary: 'Subject-aware offline study roadmap for ' + detectedSubject,
       videoId: videoId,
       title: title,
       subject: detectedSubject,
       durationSec: durationSec,
       blocks: blocks
     };
+  }
+
+  function readRoadmapCacheStore() {
+    try {
+      if (root.StorageGuard && typeof root.StorageGuard.safeGet === 'function') {
+        const res = root.StorageGuard.safeGet(CACHE_KEY);
+        return res && res.ok && res.value ? JSON.parse(res.value) : {};
+      }
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(CACHE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      }
+    } catch (e) { /* noop */ }
+    return {};
+  }
+
+  function writeRoadmapCacheStore(data) {
+    try {
+      const serialized = JSON.stringify(data || {});
+      if (root.StorageGuard && typeof root.StorageGuard.safeSet === 'function') {
+        root.StorageGuard.safeSet(CACHE_KEY, serialized);
+        return true;
+      }
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(CACHE_KEY, serialized);
+        return true;
+      }
+    } catch (e) { /* noop */ }
+    return false;
+  }
+
+  function getCachedRoadmap(videoId) {
+    const vid = String(videoId || '').trim();
+    if (!vid) return null;
+    if (memoryRoadmapCache[vid]) return memoryRoadmapCache[vid];
+    const store = readRoadmapCacheStore();
+    if (store && store[vid] && store[vid].schemaVersion === 1 && Array.isArray(store[vid].blocks) && store[vid].blocks.length > 0) {
+      memoryRoadmapCache[vid] = store[vid];
+      return store[vid];
+    }
+    return null;
+  }
+
+  function saveCachedRoadmap(videoId, roadmap) {
+    const vid = String(videoId || '').trim();
+    if (!vid || !roadmap || !Array.isArray(roadmap.blocks) || roadmap.blocks.length === 0) return;
+    memoryRoadmapCache[vid] = roadmap;
+    const store = readRoadmapCacheStore();
+    store[vid] = roadmap;
+    writeRoadmapCacheStore(store);
+  }
+
+  function parseDynamicRoadmapJson(rawJson, meta) {
+    const opts = meta || {};
+    const title = String(opts.title || 'Lecture').trim();
+    const videoId = String(opts.videoId || extractYouTubeId(opts.url) || 'custom').trim() || 'custom';
+    const detectedSubject = detectSubject(title, opts.subject, opts.tags);
+    const durationSec = Math.max(300, Number(opts.durationSec) || 3600);
+
+    try {
+      const cleaned = typeof rawJson === 'string'
+        ? rawJson.replace(/```json|```/gi, '').trim()
+        : '';
+      const parsed = typeof rawJson === 'string' ? JSON.parse(cleaned) : rawJson;
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (Number(parsed.schemaVersion) !== 1) return null;
+      if (!Array.isArray(parsed.blocks) || parsed.blocks.length === 0) return null;
+
+      const blocks = [];
+      let validCount = 0;
+      parsed.blocks.slice(0, 6).forEach(function (item, idx) {
+        if (!item || typeof item !== 'object') return;
+        const bTitle = String(item.title || '').trim();
+        if (!bTitle) return;
+        const startSec = Math.max(0, Math.min(durationSec - 30, Math.floor(Number(item.startSec) || 0)));
+        const rawEnd = Math.floor(Number(item.endSec) || 0);
+        const endSec = rawEnd > startSec ? Math.min(durationSec, rawEnd) : Math.min(durationSec, startSec + Math.max(120, Math.floor(durationSec / parsed.blocks.length)));
+        const concept = String(item.concept || item.focusHint || 'Core concept breakdown').trim();
+        const focusPrompt = String(item.focusPrompt || 'Summarize this segment in 1 line without looking.').trim();
+        const partNum = validCount + 1;
+        validCount++;
+        const baseId = String(item.id || ('part_' + partNum)).trim() || ('part_' + partNum);
+        blocks.push({
+          id: videoId + '_' + baseId,
+          type: 'video',
+          partNumber: partNum,
+          title: 'Part ' + partNum + ': ' + bTitle,
+          rangeLabel: formatTimestamp(startSec) + ' - ' + formatTimestamp(endSec),
+          startSec: startSec,
+          endSec: endSec,
+          focusHint: concept
+        });
+        blocks.push({
+          id: videoId + '_recall_' + partNum,
+          type: 'recall',
+          partNumber: partNum,
+          title: '5-min Active Recall & Practice Check',
+          rangeLabel: 'Checkpoint #' + partNum,
+          startSec: endSec,
+          endSec: endSec,
+          focusHint: focusPrompt,
+          topicTitle: title,
+          subject: detectedSubject
+        });
+      });
+
+      if (blocks.length === 0) return null;
+      return {
+        schemaVersion: 1,
+        source: 'gemini',
+        summary: String(parsed.summary || '').trim() || ('Personalized roadmap for ' + detectedSubject),
+        videoId: videoId,
+        title: title,
+        subject: detectedSubject,
+        durationSec: durationSec,
+        blocks: blocks
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function generateDynamicRoadmap(opts) {
+    const meta = opts || {};
+    const fallback = buildLectureBlocks(meta);
+    const videoId = fallback.videoId;
+    const cached = getCachedRoadmap(videoId);
+    if (cached && cached.source === 'gemini' && !meta.forceRefresh) {
+      return cached;
+    }
+    const apiKey = String(meta.apiKey || '').trim();
+    if (!apiKey || typeof fetch !== 'function') {
+      return fallback;
+    }
+    try {
+      const weakSubjects = Array.isArray(meta.weakSubjects) && meta.weakSubjects.length
+        ? meta.weakSubjects.join(', ')
+        : 'None flagged';
+      const examTarget = String(meta.examTarget || 'JEE / NEET').trim();
+      const channel = String(meta.channel || 'YouTube Educator').trim();
+      const currentSec = Math.max(0, Math.floor(Number(meta.currentSec) || 0));
+      const prompt = [
+        'Return ONLY valid JSON matching schemaVersion 1.',
+        'Schema: {"schemaVersion":1,"videoId":"' + videoId + '","summary":"1-line overview","blocks":[{"id":"part_1","title":"short concept title","startSec":0,"endSec":900,"concept":"key idea","focusPrompt":"personalized recall question"}]}.',
+        'Lecture: "' + fallback.title + '" | Channel: "' + channel + '" | Subject: ' + fallback.subject + ' | DurationSec: ' + fallback.durationSec + ' | CurrentSec: ' + currentSec + '.',
+        'Student profile: Target=' + examTarget + ', WeakSubjects=' + weakSubjects + '.',
+        'Create 3 to 4 non-overlapping timestamped blocks covering 0 to ' + fallback.durationSec + ' seconds.'
+      ].join('\n');
+
+      const endpoint = buildGeminiEndpoint(apiKey, meta.model || DEFAULT_GEMINI_MODEL);
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.25,
+            maxOutputTokens: 1024,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      if (!res.ok) return fallback;
+      const data = await res.json();
+      const raw = data && data.candidates && data.candidates[0] &&
+        data.candidates[0].content && data.candidates[0].content.parts &&
+        data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+      const parsed = parseDynamicRoadmapJson(raw, meta);
+      if (!parsed) return fallback;
+      saveCachedRoadmap(videoId, parsed);
+      return parsed;
+    } catch (e) {
+      return fallback;
+    }
   }
 
   function safeReadStore() {
@@ -247,11 +433,17 @@
   }
 
   const api = {
+    DEFAULT_GEMINI_MODEL: DEFAULT_GEMINI_MODEL,
     DEMO_LECTURES: DEMO_LECTURES,
     detectSubject: detectSubject,
     extractYouTubeId: extractYouTubeId,
     formatTimestamp: formatTimestamp,
+    buildGeminiEndpoint: buildGeminiEndpoint,
     buildLectureBlocks: buildLectureBlocks,
+    parseDynamicRoadmapJson: parseDynamicRoadmapJson,
+    getCachedRoadmap: getCachedRoadmap,
+    saveCachedRoadmap: saveCachedRoadmap,
+    generateDynamicRoadmap: generateDynamicRoadmap,
     loadCompletedMap: loadCompletedMap,
     toggleBlockDone: toggleBlockDone,
     computeProgress: computeProgress

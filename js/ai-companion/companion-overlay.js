@@ -298,6 +298,42 @@
       font-size: 0.75rem;
       padding: 7px 9px;
       border-radius: 8px;
+    }
+    .aic-guide-pane { position: relative; }
+    .aic-source-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35); color: #94a3b8; background: rgba(15, 23, 42, 0.75);
+    }
+    .aic-source-badge.live {
+      border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; background: rgba(16, 185, 129, 0.14);
+    }
+    .aic-header-orb {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 999px;
+      transition: transform 280ms ease, opacity 220ms ease;
+    }
+    .aic-header-orb.undocked { opacity: 0.22; transform: scale(0.75); }
+    .aic-spatial-orb {
+      position: absolute; top: 0; left: 0; z-index: 25;
+      width: 36px; height: 36px; border-radius: 999px;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none; opacity: 0;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.24), rgba(15, 23, 42, 0.9));
+      border: 1.5px solid rgba(56, 189, 248, 0.75);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+      transition: transform 420ms cubic-bezier(0.22, 1.28, 0.36, 1), opacity 220ms ease;
+    }
+    .aic-spatial-orb.active { opacity: 1; }
+    .aic-spatial-orb.speaking::after {
+      content: ""; position: absolute; inset: -6px; border-radius: 999px;
+      border: 1.5px solid rgba(56, 189, 248, 0.65);
+      animation: aicAudioWave 1.2s ease-out infinite;
+    }
+    @keyframes aicAudioWave {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
       background: rgba(251, 191, 36, 0.12);
       border: 1px solid rgba(251, 191, 36, 0.32);
       color: #fde68a;
@@ -420,6 +456,62 @@
     function getWhiteboardApi() { return root.AiSocraticWhiteboard; }
     function getMascotApi() { return root.AiCompanionMascot; }
 
+    let spatialTeachingActive = false;
+
+    function getUserStudyProfile() {
+      let apiKey = '';
+      let examTarget = 'JEE / NEET';
+      let weakSubjects = [];
+      try {
+        apiKey = localStorage.getItem('lockedin_gemini_api_key') || '';
+        const examRaw = localStorage.getItem('lockedin_exam_config');
+        if (examRaw) {
+          const parsed = JSON.parse(examRaw);
+          if (parsed && parsed.name) examTarget = String(parsed.name);
+        }
+        const statsRaw = localStorage.getItem('lockedin_subject_minutes') || localStorage.getItem('lockedin_stats_v1');
+        if (statsRaw) {
+          const stats = JSON.parse(statsRaw);
+          if (stats && typeof stats === 'object') {
+            weakSubjects = Object.keys(stats)
+              .filter(function (k) { return typeof stats[k] === 'number' && stats[k] < 60; })
+              .slice(0, 3);
+          }
+        }
+      } catch (e) { /* noop */ }
+      return { apiKey: apiKey, examTarget: examTarget, weakSubjects: weakSubjects };
+    }
+
+    function updateSpatialOrb(speaking) {
+      if (!overlayEl) return;
+      const guidePane = overlayEl.querySelector('.aic-guide-pane');
+      const headerOrb = overlayEl.querySelector('#aic-header-orb');
+      const spatialOrb = overlayEl.querySelector('#aic-spatial-orb');
+      if (!guidePane || !spatialOrb) return;
+
+      const shouldFloat = spatialTeachingActive && currentTab === 'whiteboard';
+      if (headerOrb) headerOrb.classList.toggle('undocked', shouldFloat);
+      if (!shouldFloat) {
+        spatialOrb.classList.remove('active', 'speaking');
+        return;
+      }
+
+      const anchor = guidePane.querySelector('[data-wb-active-anchor]');
+      const paneRect = guidePane.getBoundingClientRect();
+      const orbSize = 36;
+      const pad = 10;
+      let targetX = Math.max(pad, paneRect.width - orbSize - pad);
+      let targetY = 56;
+      if (anchor && paneRect.width > 0 && paneRect.height > 0) {
+        const aRect = anchor.getBoundingClientRect();
+        targetX = Math.max(pad, Math.min(paneRect.width - orbSize - pad, aRect.right - paneRect.left - orbSize - 6));
+        targetY = Math.max(pad, Math.min(paneRect.height - orbSize - pad, aRect.top - paneRect.top + 6));
+      }
+      spatialOrb.style.transform = 'translate3d(' + Math.round(targetX) + 'px, ' + Math.round(targetY) + 'px, 0)';
+      spatialOrb.classList.add('active');
+      spatialOrb.classList.toggle('speaking', !!speaking);
+    }
+
     function buildOrbSvg(size) {
       const s = size || 22;
       return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 28 28" fill="none" aria-hidden="true">' +
@@ -455,7 +547,7 @@
         '<div class="aic-shell">' +
         '  <div class="aic-topbar">' +
         '    <div class="aic-brand">' +
-        buildOrbSvg(24) +
+        '      <span id="aic-header-orb" class="aic-header-orb">' + buildOrbSvg(28) + '</span>' +
         '      <span>AI Study Companion</span>' +
         '      <span class="aic-pill-tag">3-Pillar Split Guide</span>' +
         '    </div>' +
@@ -502,6 +594,7 @@
         '      </div>' +
         '      <div id="aic-panel-roadmap" class="aic-tab-panel"></div>' +
         '      <div id="aic-panel-whiteboard" class="aic-tab-panel hidden"></div>' +
+        '      <div id="aic-spatial-orb" class="aic-spatial-orb" aria-hidden="true">' + buildOrbSvg(24) + '</div>' +
         '    </section>' +
         '  </div>' +
         '</div>';
@@ -545,10 +638,12 @@
       currentLecture = {
         videoId: opts.videoId || currentLecture.videoId,
         title: opts.title || 'Study Lecture',
+        channel: opts.channel || 'YouTube Educator',
         subject: opts.subject || 'Physics',
         durationSec: Number(opts.durationSec) || 3600
       };
       currentSec = 0;
+      spatialTeachingActive = false;
       currentRoadmap = roadmapApi.buildLectureBlocks(currentLecture);
       completedMap = roadmapApi.loadCompletedMap(currentLecture.videoId);
       if (wbApi) {
@@ -558,6 +653,27 @@
       const titleEl = overlayEl.querySelector('#aic-video-title');
       if (titleEl) titleEl.textContent = currentLecture.title;
       updateTimeBadge();
+      updateSpatialOrb(false);
+
+      const profile = getUserStudyProfile();
+      if (typeof roadmapApi.generateDynamicRoadmap === 'function') {
+        roadmapApi.generateDynamicRoadmap({
+          videoId: currentLecture.videoId,
+          title: currentLecture.title,
+          channel: currentLecture.channel,
+          subject: currentLecture.subject,
+          durationSec: currentLecture.durationSec,
+          currentSec: currentSec,
+          examTarget: profile.examTarget,
+          weakSubjects: profile.weakSubjects,
+          apiKey: profile.apiKey
+        }).then(function (dynamicMap) {
+          if (dynamicMap && dynamicMap.videoId === currentLecture.videoId) {
+            currentRoadmap = dynamicMap;
+            renderRoadmapPanel();
+          }
+        }).catch(function () { /* keep offline roadmap */ });
+      }
       loadIframeAt(0);
       renderPresets();
       renderRoadmapPanel();
@@ -618,6 +734,7 @@
       });
       overlayEl.querySelector('#aic-panel-roadmap').classList.toggle('hidden', currentTab !== 'roadmap');
       overlayEl.querySelector('#aic-panel-whiteboard').classList.toggle('hidden', currentTab !== 'whiteboard');
+      updateSpatialOrb(spatialTeachingActive);
       if (mascot && !mascot.isDocked()) {
         mascot.setZone(currentTab === 'whiteboard' ? 'whiteboard-step' : 'roadmap-next', currentTab === 'whiteboard' ? 'explaining' : 'roadmap');
       }
@@ -629,11 +746,16 @@
       if (!panel || !api || !currentRoadmap) return;
       const stats = api.computeProgress(currentRoadmap, completedMap);
 
+      const isLive = currentRoadmap.source === 'gemini';
       let html =
         '<div class="aic-progress-wrap">' +
-        '  <div style="display:flex; justify-content:space-between; font-size:0.78rem; font-weight:700;">' +
+        '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem; font-weight:700;">' +
         '    <span>Chunked Lecture Roadmap</span>' +
-        '    <span>' + stats.done + ' / ' + stats.total + ' blocks (' + stats.percent + '%)</span>' +
+        '    <span class="aic-source-badge' + (isLive ? ' live' : '') + '">' + (isLive ? 'Gemini Live' : 'Offline Guide') + '</span>' +
+        '  </div>' +
+        '  <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#94a3b8; margin-top:4px;">' +
+        '    <span>' + escapeHtml(currentRoadmap.summary || '') + '</span>' +
+        '    <span style="font-variant-numeric:tabular-nums;">' + stats.done + ' / ' + stats.total + ' (' + stats.percent + '%)</span>' +
         '  </div>' +
         '  <div class="aic-progress-track"><div class="aic-progress-fill" style="width:' + stats.percent + '%;"></div></div>' +
         '</div>' +
@@ -699,13 +821,21 @@
       const canNext = wbSession.canAdvance();
       const atEnd = idx === total - 1;
 
+      const deckSource = wbSession.getDeck().source === 'gemini';
       panel.innerHTML =
         '<div class="aic-wb-card">' +
-        '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+        '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '    <span class="aic-pill-tag">' + escapeHtml(step.badge) + ' (' + (idx + 1) + '/' + total + ') · ' + escapeHtml(wbSession.getDeck().subject || 'Study') + '</span>' +
-        '    <button type="button" id="aic-wb-ai-refresh" class="aic-btn" style="font-size:0.71rem;">Refresh Board</button>' +
+        '    <div style="display:flex; align-items:center; gap:6px;">' +
+        '      <span class="aic-source-badge' + (deckSource ? ' live' : '') + '">' + (deckSource ? 'Gemini Live' : 'Offline Guide') + '</span>' +
+        '      <button type="button" id="aic-wb-ai-refresh" class="aic-btn" style="font-size:0.71rem;">Explain This Moment</button>' +
+        '    </div>' +
         '  </div>' +
-        '  <strong style="font-size:0.9rem;">' + escapeHtml(step.title) + '</strong>' +
+        '  <div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+        '    <input type="text" id="aic-wb-doubt-input" class="aic-input" placeholder="Ask a doubt on this moment (optional)...">' +
+        '    <button type="button" id="aic-wb-ask-btn" class="aic-btn aic-btn-primary">Ask AI</button>' +
+        '  </div>' +
+        '  <strong style="font-size:0.9rem;" data-wb-active-anchor="true">' + escapeHtml(step.title) + '</strong>' +
         '  <div class="aic-wb-canvas">' + wbApi.renderDiagramSvg(step.diagramKind, step.diagramNodes, wbSession.getDeck().subject) + '</div>' +
         '  <div class="aic-wb-formula">' + escapeHtml(step.formula) + '</div>' +
         '  <p style="margin:0; font-size:0.78rem; color:#cbd5e1; line-height:1.45;">' + escapeHtml(step.callout) + '</p>' +
@@ -782,7 +912,9 @@
       if (nextBtn) {
         nextBtn.addEventListener('click', function () {
           if (wbSession.nextStep()) {
+            spatialTeachingActive = true;
             renderWhiteboardPanel();
+            updateSpatialOrb(true);
             if (mascot) mascot.setZone('whiteboard-step', 'explaining');
           }
         });
@@ -790,20 +922,48 @@
       const finishBtn = panel.querySelector('#aic-wb-finish');
       if (finishBtn) {
         finishBtn.addEventListener('click', function () {
+          spatialTeachingActive = false;
+          updateSpatialOrb(false);
           if (mascot) mascot.summon('roadmap-next', 'celebrating', 'Poora whiteboard concept lock ho gaya! Back to roadmap.');
           switchTab('roadmap');
         });
       }
+      async function runDynamicWhiteboard(doubtText) {
+        const profile = getUserStudyProfile();
+        spatialTeachingActive = true;
+        updateSpatialOrb(true);
+        const nextDeck = await wbApi.maybeEnhanceDeckWithGemini(
+          currentLecture.title,
+          currentLecture.subject,
+          profile.apiKey,
+          {
+            channel: currentLecture.channel,
+            durationSec: currentLecture.durationSec,
+            currentSec: currentSec,
+            examTarget: profile.examTarget,
+            weakSubjects: profile.weakSubjects,
+            doubtText: doubtText || ''
+          }
+        );
+        wbSession = wbApi.createWhiteboardSession(nextDeck);
+        renderWhiteboardPanel();
+        updateSpatialOrb(true);
+      }
       const refreshBtn = panel.querySelector('#aic-wb-ai-refresh');
       if (refreshBtn) {
-        refreshBtn.addEventListener('click', async function () {
-          let key = '';
-          try { key = localStorage.getItem('lockedin_gemini_api_key') || ''; } catch (e) { /* noop */ }
-          const nextDeck = await wbApi.maybeEnhanceDeckWithGemini(currentLecture.title, currentLecture.subject, key);
-          wbSession = wbApi.createWhiteboardSession(nextDeck);
-          renderWhiteboardPanel();
+        refreshBtn.addEventListener('click', function () {
+          const doubtInput = panel.querySelector('#aic-wb-doubt-input');
+          runDynamicWhiteboard(doubtInput ? doubtInput.value : '');
         });
       }
+      const askBtn = panel.querySelector('#aic-wb-ask-btn');
+      if (askBtn) {
+        askBtn.addEventListener('click', function () {
+          const doubtInput = panel.querySelector('#aic-wb-doubt-input');
+          runDynamicWhiteboard(doubtInput ? doubtInput.value : '');
+        });
+      }
+      updateSpatialOrb(spatialTeachingActive);
     }
 
     function bindOverlayEvents() {
@@ -826,7 +986,9 @@
       });
 
       overlayEl.querySelector('#aic-btn-open-wb-paused').addEventListener('click', function () {
+        spatialTeachingActive = true;
         switchTab('whiteboard');
+        updateSpatialOrb(true);
         if (mascot) mascot.summon('whiteboard-step', 'thinking');
       });
 
@@ -841,7 +1003,11 @@
 
       overlayEl.querySelector('#aic-btn-resume-demo').addEventListener('click', function () {
         isPaused = !isPaused;
-        if (!isPaused) currentSec += 45;
+        if (!isPaused) {
+          currentSec += 45;
+          spatialTeachingActive = false;
+          updateSpatialOrb(false);
+        }
         updateTimeBadge();
         if (isPaused && mascot) mascot.summon('video-pause', 'paused');
       });
@@ -908,6 +1074,8 @@
             } catch (e) { /* noop */ }
           } else if (st === 1) {
             isPaused = false;
+            spatialTeachingActive = false;
+            updateSpatialOrb(false);
             if (launcherEl) launcherEl.classList.remove('aic-pulse');
           }
           lastObservedYtState = st;

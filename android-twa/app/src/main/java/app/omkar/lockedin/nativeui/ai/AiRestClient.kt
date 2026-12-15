@@ -164,6 +164,30 @@ object AiRestClient {
             }
         }
 
+    suspend fun generateStructuredJson(
+        config: ByokConfig,
+        systemPrompt: String,
+        userPrompt: String,
+        maxOutputTokens: Int = 2048
+    ): AiRestResponse = withContext(Dispatchers.IO) {
+        if (!config.isConfigured) {
+            return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
+        }
+        val model = config.model.trim().ifBlank { config.provider.defaultModel }
+        when (config.provider) {
+            AiProvider.GEMINI -> callGemini(
+                apiKey = config.apiKey.trim(),
+                model = model,
+                systemPrompt = systemPrompt,
+                userPrompt = userPrompt,
+                responseMimeType = "application/json",
+                maxOutputTokens = maxOutputTokens
+            )
+            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
+                callOpenAiCompatible(config.provider, config.apiKey.trim(), model, config.baseUrl, systemPrompt, userPrompt)
+        }
+    }
+
     private fun buildSystemPrompt(
         streamName: String,
         subject: String,
@@ -185,11 +209,20 @@ object AiRestClient {
         apiKey: String,
         model: String,
         systemPrompt: String,
-        userPrompt: String
+        userPrompt: String,
+        responseMimeType: String? = null,
+        maxOutputTokens: Int = 2048
     ): AiRestResponse {
         val encodedModel = URLEncoder.encode(model, "UTF-8")
         val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:generateContent?key=$encodedKey"
+
+        val genConfig = JSONObject()
+            .put("temperature", 0.3)
+            .put("maxOutputTokens", maxOutputTokens)
+        if (!responseMimeType.isNullOrBlank()) {
+            genConfig.put("responseMimeType", responseMimeType)
+        }
 
         val payload = JSONObject().apply {
             put(
@@ -207,12 +240,7 @@ object AiRestClient {
                         .put("parts", JSONArray().put(JSONObject().put("text", userPrompt)))
                 )
             )
-            put(
-                "generationConfig",
-                JSONObject()
-                    .put("temperature", 0.3)
-                    .put("maxOutputTokens", 2048)
-            )
+            put("generationConfig", genConfig)
         }.toString()
 
         val (code, body) = executeHttp("POST", url, emptyMap(), payload)

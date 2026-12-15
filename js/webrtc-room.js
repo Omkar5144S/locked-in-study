@@ -13,6 +13,10 @@ const VIDEO_QUALITY_PRESETS = {
 };
 const AUTO_QUALITY_TIERS = ['1080p60', '720p60', '540p', '480p', '360p'];
 
+function roomSvgIcon(pathD, color = 'currentColor') {
+  return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;">${pathD}</svg>`;
+}
+
 class WebRTCRoomManager {
   constructor() {
     this.peerId = null;
@@ -238,7 +242,7 @@ class WebRTCRoomManager {
       if (pipWrapper) pipWrapper.style.display = 'block';
       if (pipSwapBtn) pipSwapBtn.style.display = 'inline-flex';
       if (screenBtn) {
-        screenBtn.innerHTML = '<span>🛑 Stop Sharing</span>';
+        screenBtn.innerHTML = `<span>${roomSvgIcon('<rect x="6" y="6" width="12" height="12" rx="2"/>', '#f87171')}Stop Sharing</span>`;
         screenBtn.className = 'control-btn screen-active';
       }
     } else {
@@ -251,7 +255,7 @@ class WebRTCRoomManager {
       if (pipWrapper) pipWrapper.style.display = 'none';
       if (pipSwapBtn) pipSwapBtn.style.display = 'none';
       if (screenBtn) {
-        screenBtn.innerHTML = '<span>🖥️ Share Screen</span>';
+        screenBtn.innerHTML = `<span>${roomSvgIcon('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>')}Share Screen</span>`;
         screenBtn.className = 'control-btn';
       }
     }
@@ -281,7 +285,7 @@ class WebRTCRoomManager {
       ctx.font = '64px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🎓', 320, 200);
+      ctx.fillText('LOCKED-IN', 320, 200);
 
       ctx.fillStyle = '#f8fafc';
       ctx.font = 'bold 26px sans-serif';
@@ -455,7 +459,7 @@ class WebRTCRoomManager {
         const lBadge = rTile.querySelector('.listening-badge');
         if (lBadge) {
           if (p.nowPlaying) {
-            lBadge.textContent = `🎵 ${p.nowPlaying}`;
+            lBadge.innerHTML = `${roomSvgIcon('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', '#38bdf8')}${this.escapeHtml(p.nowPlaying)}`;
             lBadge.classList.remove('hidden');
           } else {
             lBadge.classList.add('hidden');
@@ -518,7 +522,7 @@ class WebRTCRoomManager {
         if (statusEl) statusEl.classList.add('hidden');
       } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
         if (statusEl) {
-          statusEl.textContent = '🔄 Reconnecting video...';
+          statusEl.innerHTML = `${roomSvgIcon('<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>', '#fbbf24')}Reconnecting video...`;
           statusEl.classList.remove('hidden');
         }
         if (pc.iceConnectionState === 'failed' && pc.restartIce) {
@@ -795,24 +799,24 @@ class WebRTCRoomManager {
       <div class="video-container">
         <video autoplay playsinline muted class="remote-video"></video>
         <audio autoplay playsinline class="remote-audio"></audio>
-        <span class="peer-conn-status" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(15,23,42,0.85); color:#e2e8f0; padding:6px 12px; border-radius:999px; font-size:0.75rem; font-weight:600; border:1px solid rgba(255,255,255,0.12); pointer-events:none; z-index:4;">🟡 Connecting video...</span>
+        <span class="peer-conn-status" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(15,23,42,0.85); color:#e2e8f0; padding:6px 12px; border-radius:999px; font-size:0.75rem; font-weight:600; border:1px solid rgba(255,255,255,0.12); pointer-events:none; z-index:4;">${roomSvgIcon('<circle cx="12" cy="12" r="5" fill="#fbbf24" stroke="none"/>')}Connecting video...</span>
         <div class="tile-avatar-card hidden">
           <div class="avatar-circle">${this.escapeHtml(callSign.slice(0, 2).toUpperCase())}</div>
           <span class="avatar-title">${this.escapeHtml(callSign)}</span>
-          <span class="avatar-status">🔒 Camera Off</span>
+          <span class="avatar-status">${roomSvgIcon('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>')}Camera Off</span>
         </div>
       </div>
       <div class="tile-hud">
         <div class="hud-top">
           <span class="user-badge">${this.escapeHtml(callSign)} ${isVerified ? '✓' : ''}</span>
-          <span class="subject-badge">${isDeskCam ? '📱 Desk Cam' : '🖥️ Dual Feed'}</span>
-          <span class="listening-badge hidden">🎧 Focus</span>
-          <button type="button" class="nudge-peer-btn" title="Send silent desk bell nudge">🔔 Nudge</button>
+          <span class="subject-badge">${isDeskCam ? `${roomSvgIcon('<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>')}Desk Cam` : `${roomSvgIcon('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>')}Dual Feed`}</span>
+          <span class="listening-badge hidden">${roomSvgIcon('<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>')}Focus</span>
+          <button type="button" class="nudge-peer-btn" title="Send silent desk bell nudge">${roomSvgIcon('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>')}Nudge</button>
         </div>
         <div class="hud-bottom">
           <div class="timer-display">25:00</div>
           <span class="status-pill status-locked">LOCKED IN</span>
-          <span class="hand-indicator hidden">✋ Hand Raised</span>
+          <span class="hand-indicator hidden">${roomSvgIcon('<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-1.46-1.46a2 2 0 0 0-2.83 2.83L7 21h9a4 4 0 0 0 4-4v-6a2 2 0 0 0-2-2z"/>')}Hand Raised</span>
         </div>
       </div>
     `;
@@ -827,7 +831,7 @@ class WebRTCRoomManager {
           targetPeerId: remotePeerId
         });
         nudgeBtn.textContent = '✓ Nudged';
-        setTimeout(() => { nudgeBtn.textContent = '🔔 Nudge'; }, 2000);
+        setTimeout(() => { nudgeBtn.innerHTML = `${roomSvgIcon('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>')}Nudge`; }, 2000);
       });
     }
     return tile;
@@ -874,7 +878,7 @@ class WebRTCRoomManager {
     const total = 1 + this.peers.size;
     const countBadge = document.getElementById('room-count-badge');
     if (countBadge) {
-      countBadge.innerHTML = `<span style="color:#10b981; font-weight:800;">🟢 ${total}</span> Active ${total === 1 ? 'Scholar' : 'Scholars'}`;
+      countBadge.innerHTML = `<span style="color:#10b981; font-weight:800;">${roomSvgIcon('<circle cx="12" cy="12" r="5" fill="#10b981" stroke="none"/>')}${total}</span> Active ${total === 1 ? 'Scholar' : 'Scholars'}`;
       countBadge.style.borderColor = 'rgba(16, 185, 129, 0.4)';
     }
   }
@@ -915,14 +919,14 @@ class WebRTCRoomManager {
 
     if (this.isCameraPrivacyActive) {
       if (camBtn) {
-        camBtn.innerHTML = '<span>📹 Cam</span>';
+        camBtn.innerHTML = `<span>${roomSvgIcon('<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>')}Cam</span>`;
         camBtn.className = 'control-btn cam-muted';
       }
       if (avatarCard) avatarCard.classList.remove('hidden');
       if (localScreenVideo && !this.isScreenSharing) localScreenVideo.style.opacity = '0';
     } else {
       if (camBtn) {
-        camBtn.innerHTML = '<span>📹 Cam</span>';
+        camBtn.innerHTML = `<span>${roomSvgIcon('<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>')}Cam</span>`;
         camBtn.className = 'control-btn cam-active';
       }
       if (avatarCard) avatarCard.classList.add('hidden');
@@ -977,7 +981,7 @@ class WebRTCRoomManager {
 
       const screenBtn = document.getElementById('toggle-screen-btn');
       if (screenBtn) {
-        screenBtn.innerHTML = '<span>🛑 Stop Sharing</span>';
+        screenBtn.innerHTML = `<span>${roomSvgIcon('<rect x="6" y="6" width="12" height="12" rx="2"/>', '#f87171')}Stop Sharing</span>`;
         screenBtn.className = 'control-btn screen-active';
       }
 
@@ -1085,10 +1089,10 @@ class WebRTCRoomManager {
     const micBtn = document.getElementById('toggle-mic-btn');
     if (micBtn) {
       if (shouldMute) {
-        micBtn.innerHTML = '<span>🎤 Mic</span>';
+        micBtn.innerHTML = `<span>${roomSvgIcon('<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>')}Mic</span>`;
         micBtn.className = 'control-btn mic-muted';
       } else {
-        micBtn.innerHTML = '<span>🎤 Mic</span>';
+        micBtn.innerHTML = `<span>${roomSvgIcon('<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>')}Mic</span>`;
         micBtn.className = 'control-btn mic-active';
       }
     }
@@ -1198,7 +1202,7 @@ class WebRTCRoomManager {
       }
     } else if (evt.type === 'SHAME_TRIGGER') {
       if (window.TriggerEngine && window.TriggerEngine.showShameToast) {
-        window.TriggerEngine.showShameToast(`🚨 ${evt.senderName || 'A peer'} was caught: ${evt.reason || 'Distracted!'}`);
+        window.TriggerEngine.showShameToast(`${evt.senderName || 'A peer'} was caught: ${evt.reason || 'Distracted!'}`);
       }
     } else if (evt.type === 'STATUS_TAG_UPDATED') {
       const tile = document.getElementById(`tile-${peerKey}`);
@@ -1213,7 +1217,7 @@ class WebRTCRoomManager {
         const label = evt.nowPlaying || (evt.trackTitle && evt.trackTitle !== 'None' ? evt.trackTitle : '');
         if (badge) {
           if (label) {
-            badge.textContent = `🎵 ${label}`;
+            badge.innerHTML = `${roomSvgIcon('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', '#38bdf8')}${this.escapeHtml(label)}`;
             badge.classList.remove('hidden');
           } else {
             badge.classList.add('hidden');
@@ -1225,7 +1229,7 @@ class WebRTCRoomManager {
         window.Soundboard.playSynthesizedTone('gentle_chime', 0.45);
       }
       if (window.TriggerEngine && window.TriggerEngine.showShameToast) {
-        window.TriggerEngine.showShameToast(`🔔 ${evt.senderName || 'Study partner'} sent you a gentle focus nudge!`);
+        window.TriggerEngine.showShameToast(`${evt.senderName || 'Study partner'} sent you a gentle focus nudge!`);
       }
     }
   }
@@ -1378,19 +1382,19 @@ class WebRTCRoomManager {
     localStorage.setItem('lockedin_video_filter', mode);
 
     const filterLabels = {
-      'none': '🎭 Filter: Off',
-      'bg-blur': '🌫️ BG Blur',
-      'bg-library': '📚 Library',
-      'bg-cafe': '☕ Cafe',
-      'bg-aurora': '🌌 Aurora',
-      'bg-minimal': '🪨 Studio',
-      'bg-custom': '🖼️ Custom BG',
-      'privacy-blur': '🫧 Soft Blur',
-      'bg-dim': '🌑 Vignette',
-      'bw': '🎬 Mono'
+      'none': 'Filter: Off',
+      'bg-blur': 'BG Blur',
+      'bg-library': 'Library',
+      'bg-cafe': 'Cafe',
+      'bg-aurora': 'Aurora',
+      'bg-minimal': 'Studio',
+      'bg-custom': 'Custom BG',
+      'privacy-blur': 'Soft Blur',
+      'bg-dim': 'Vignette',
+      'bw': 'Mono'
     };
     const cycleBtn = document.getElementById('btn-cycle-filter');
-    if (cycleBtn) cycleBtn.textContent = filterLabels[mode] || '🎭 Filter: Off';
+    if (cycleBtn) cycleBtn.textContent = filterLabels[mode] || 'Filter: Off';
     const sel = document.getElementById('video-filter-select');
     if (sel && sel.value !== mode) sel.value = mode;
 

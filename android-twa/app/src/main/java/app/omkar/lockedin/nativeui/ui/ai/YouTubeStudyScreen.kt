@@ -848,6 +848,10 @@ fun StudyPlayer(
                                                 }
                                                 PlayerConstants.PlayerState.PLAYING -> {
                                                     isPlayerPaused = false
+                                                    companionDocked = true
+                                                    companionMood = CompanionMood.IDLE
+                                                    companionZone = CompanionZone.DOCK
+                                                    companionCue = null
                                                 }
                                                 else -> Unit
                                             }
@@ -1212,6 +1216,7 @@ fun StudyPlayer(
                 companionMood = nextMood
                 companionCue = nextCue
             },
+            isVideoPlaying = !isPlayerPaused,
             modifier = Modifier
                 .width(drawerWidthDp.dp)
                 .fillMaxHeight()

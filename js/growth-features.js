@@ -84,6 +84,14 @@
     }
   }
 
+  function svgBadge(pathD, color = 'currentColor') {
+    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;">${pathD}</svg>`;
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
   function toast(msg) {
     if (window.showToast) window.showToast(msg, 3500);
     else if (window.StudyTimer && window.StudyTimer.showToast) window.StudyTimer.showToast(msg);
@@ -105,11 +113,11 @@
     const progFillEl = document.getElementById('growth-daily-fill');
     const freezeEl = document.getElementById('growth-freeze-count');
 
-    if (titleEl) titleEl.textContent = `🎯 ${cfg.name}`;
+    if (titleEl) titleEl.innerHTML = `${svgBadge('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>', '#38bdf8')}${escapeHtml(cfg.name)}`;
     if (daysEl) daysEl.textContent = daysLeft === 0 ? 'Today!' : `${daysLeft}d left`;
     if (progTextEl) progTextEl.textContent = `${todayMins}m / ${goal}m today (${pct}%)`;
     if (progFillEl) progFillEl.style.width = `${pct}%`;
-    if (freezeEl) freezeEl.textContent = `${getFreezeCount()} ❄️`;
+    if (freezeEl) freezeEl.innerHTML = `${getFreezeCount()} ${svgBadge('<path d="M12 2v20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>', '#7dd3fc')}`;
 
     const grid = document.getElementById('growth-heatmap-grid');
     if (grid) {
@@ -142,7 +150,7 @@
     if (duel && duel.wager > 0) {
       if (statusBox) statusBox.classList.remove('hidden');
       if (setupBox) setupBox.classList.add('hidden');
-      if (wagerLabel) wagerLabel.textContent = `${duel.wager} 🪙 → Win ${duel.wager * 2} 🪙`;
+      if (wagerLabel) wagerLabel.innerHTML = `${svgBadge('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 10.5c0-1.1 1.1-2 2.5-2s2.5.9 2.5 2-1.1 1.5-2.5 1.8-2.5.7-2.5 1.7 1.1 2 2.5 2 2.5-.9 2.5-2"/>', '#fbbf24')}${duel.wager} Coins -> Win ${duel.wager * 2} Coins`;
     } else {
       if (statusBox) statusBox.classList.add('hidden');
       if (setupBox) setupBox.classList.remove('hidden');
@@ -158,7 +166,7 @@
         localStorage.setItem(KEY_REF_CLAIMED, ref);
         setTimeout(() => {
           addCoins(50);
-          toast(`🎁 Referral bonus! +50 🪙 Coins awarded via ${ref}'s invite!`);
+          toast(`Referral bonus! +50 Coins awarded via ${ref}'s invite!`);
         }, 1200);
       }
     } catch (e) {}
@@ -194,7 +202,7 @@
           saveExamConfig({ name, date, dailyGoalMins });
           if (editorBox) editorBox.classList.add('hidden');
           renderExamAndHeatmap();
-          toast(`🎯 Updated goal: ${name} (${dailyGoalMins}m/day)`);
+          toast(`Updated goal: ${name} (${dailyGoalMins}m/day)`);
         });
       }
 
@@ -203,13 +211,13 @@
       if (buyFreezeBtn) {
         buyFreezeBtn.addEventListener('click', () => {
           if (getCoins() < 100) {
-            toast('⚠️ Need 100 🪙 Coins for a Streak Freeze!');
+            toast('Need 100 Coins for a Streak Freeze!');
             return;
           }
           addCoins(-100);
           setFreezeCount(getFreezeCount() + 1);
           renderExamAndHeatmap();
-          toast('❄️ Streak Freeze equipped! Protects 1 missed day.');
+          toast('Streak Freeze equipped! Protects 1 missed day.');
         });
       }
 
@@ -220,9 +228,9 @@
           const code = (localStorage.getItem('lockedin_display_name') || 'SCHOLAR').replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase() || 'SCHOLAR';
           const url = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(code)}`;
           navigator.clipboard?.writeText(url).then(() => {
-            toast('🎁 Referral link copied! Friends get +50 🪙 when they join.');
+            toast('Referral link copied! Friends get +50 Coins when they join.');
           }).catch(() => {
-            toast(`🎁 Share link: ?ref=${code}`);
+            toast(`Share link: ?ref=${code}`);
           });
         });
       }
@@ -232,7 +240,7 @@
         btn.addEventListener('click', () => {
           const wager = parseInt(btn.getAttribute('data-wager') || '25', 10);
           if (getCoins() < wager) {
-            toast(`⚠️ You need ${wager} 🪙 Coins to start this duel.`);
+            toast(`You need ${wager} Coins to start this duel.`);
             return;
           }
           addCoins(-wager);
@@ -242,10 +250,10 @@
           const chatInput = document.getElementById('room-chat-input');
           const sendBtn = document.getElementById('btn-send-room-chat');
           if (chatInput && sendBtn) {
-            chatInput.value = `⚔️ I wagered ${wager} 🪙 to finish this Pomodoro with 0 distractions! Who's joining?`;
+            chatInput.value = `[Duel] I wagered ${wager} Coins to finish this Pomodoro with 0 distractions! Who's joining?`;
             sendBtn.click();
           }
-          toast(`⚔️ ${wager} 🪙 Duel Active! Finish this Pomodoro clean to win ${wager * 2} 🪙!`);
+          toast(`${wager} Coins Duel Active! Finish this Pomodoro clean to win ${wager * 2} Coins!`);
         });
       });
 
@@ -254,7 +262,7 @@
         cancelDuelBtn.addEventListener('click', () => {
           localStorage.removeItem(KEY_DUEL);
           renderDuelUI();
-          toast('🏳️ Duel forfeited.');
+          toast('Duel forfeited.');
         });
       }
 
@@ -290,9 +298,9 @@
           if (isClean) {
             const payout = duel.wager * 2;
             addCoins(payout);
-            toast(`🏆 DUEL WON! +${payout} 🪙 Coins credited!`);
+            toast(`DUEL WON! +${payout} Coins credited!`);
           } else {
-            toast('💥 Duel lost due to distraction strike.');
+            toast('Duel lost due to distraction strike.');
           }
           renderDuelUI();
         }
@@ -305,7 +313,7 @@
         if (duel && duel.wager > 0) {
           localStorage.removeItem(KEY_DUEL);
           renderDuelUI();
-          toast(`💥 Tab Guard strike! Lost your ${duel.wager} 🪙 duel wager.`);
+          toast(`Tab Guard strike! Lost your ${duel.wager} Coins duel wager.`);
         }
       } catch (e) {}
     }

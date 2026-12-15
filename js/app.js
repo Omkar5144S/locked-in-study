@@ -2755,7 +2755,10 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const modelId = (typeof window !== 'undefined' && window.LOCKEDIN_GEMINI_MODEL) ? window.LOCKEDIN_GEMINI_MODEL : 'gemini-2.5-flash';
+        const endpoint = (typeof window !== 'undefined' && typeof window.getLockedInGeminiEndpoint === 'function')
+          ? window.getLockedInGeminiEndpoint(apiKey, modelId)
+          : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

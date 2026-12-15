@@ -273,6 +273,7 @@ fun StudySplitPane(
     companionCue: String? = null,
     onCompanionDockToggle: (Boolean) -> Unit = {},
     onCompanionSignal: (CompanionZone, CompanionMood, String?) -> Unit = { _, _, _ -> },
+    isVideoPlaying: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -335,10 +336,10 @@ fun StudySplitPane(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (!companionDocked) {
+                if (companionDocked || isVideoPlaying) {
                     GeometricFocusOrb(
                         size = 28.dp,
-                        active = companionMood != CompanionMood.IDLE,
+                        active = companionMood != CompanionMood.IDLE || isVideoPlaying,
                         reducedMotion = motionScale == 0f
                     )
                 }
@@ -408,6 +409,8 @@ fun StudySplitPane(
                     video = video,
                     onSeek = onSeek,
                     onCompanionSignal = onCompanionSignal,
+                    currentSecond = currentSecond,
+                    isVideoPlaying = isVideoPlaying,
                     modifier = Modifier.fillMaxSize()
                 )
             }

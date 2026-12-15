@@ -7,6 +7,8 @@ import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -149,5 +151,110 @@ class AiCompanionLogicTest {
         val ctrlK = HardwareShortcutLogic.resolve(isKeyK = true, isCtrlPressed = true)
         assertEquals(HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT, ctrlK?.action)
         assertNotEquals(-1, ctrlK?.destinationIndex)
+    }
+
+    @Test
+    fun sprintC_dynamicGeminiRoadmapAndWhiteboardSchema_parseAndFallbackSafely() {
+        val validRoadmapJson = """
+            {
+              "schemaVersion": 1,
+              "videoId": "bio_123",
+              "summary": "Tailored NCERT alveolar gas exchange plan",
+              "blocks": [
+                {
+                  "id": "part_1",
+                  "title": "Partial Pressure Gradient",
+                  "startSec": 0,
+                  "endSec": 1200,
+                  "concept": "pO2 104 mmHg vs 40 mmHg",
+                  "focusPrompt": "Why does O2 diffuse rapidly across alveoli?"
+                },
+                {
+                  "id": "part_2",
+                  "title": "Bohr Effect & Hb Curve",
+                  "startSec": 1200,
+                  "endSec": 2400,
+                  "concept": "High pCO2 shifts curve right",
+                  "focusPrompt": "What shifts the oxyhemoglobin curve right?"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsedRoadmap = VideoRoadmapPlanner.parseDynamicRoadmapJson(
+            rawJson = validRoadmapJson,
+            videoId = "bio_123",
+            title = "Breathing & Exchange of Gases",
+            subject = "Biology",
+            durationSec = 2400
+        )
+        assertNotNull(parsedRoadmap)
+        assertEquals("gemini", parsedRoadmap!!.source)
+        assertEquals(4, parsedRoadmap.blocks.size)
+        assertTrue(parsedRoadmap.blocks.first().title.contains("Partial Pressure Gradient"))
+
+        // Malformed / wrong schemaVersion -> null (graceful offline fallback)
+        assertNull(
+            VideoRoadmapPlanner.parseDynamicRoadmapJson(
+                rawJson = "{broken json",
+                videoId = "bio_123",
+                title = "Breathing",
+                subject = "Biology",
+                durationSec = 2400
+            )
+        )
+        assertNull(
+            VideoRoadmapPlanner.parseDynamicRoadmapJson(
+                rawJson = """{"schemaVersion":99,"blocks":[]}""",
+                videoId = "bio_123",
+                title = "Breathing",
+                subject = "Biology",
+                durationSec = 2400
+            )
+        )
+
+        val validWhiteboardJson = """
+            {
+              "schemaVersion": 1,
+              "conceptTitle": "Bohr Effect",
+              "steps": [
+                {
+                  "title": "Tissue CO2 Loading",
+                  "explanation": "Metabolic CO2 forms H+ and lowers pH.",
+                  "nodes": [
+                    {"id": "n1", "label": "High Tissue pCO2"},
+                    {"id": "n2", "label": ""},
+                    {"id": "n3", "label": "O2 Unloading"}
+                  ],
+                  "edges": [{"from": "n1", "to": "n3", "relation": "triggers"}],
+                  "keyFormulaOrPathway": "CO2 + H2O <-> H2CO3 <-> H+ + HCO3-",
+                  "examTrap": "Do not confuse Bohr shift (O2) with Haldane effect (CO2).",
+                  "recallQuestion": "Which direction does the Hb curve shift in active muscle?",
+                  "hint": "Low pH reduces Hb affinity for O2.",
+                  "expectedAnswer": "Right shift",
+                  "acceptableKeywords": ["right", "bohr", "acid"]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsedDeck = SocraticWhiteboardEngine.parseDynamicWhiteboardJson(
+            rawJson = validWhiteboardJson,
+            title = "Breathing & Exchange of Gases",
+            subject = "Biology"
+        )
+        assertNotNull(parsedDeck)
+        assertEquals("gemini", parsedDeck!!.source)
+        assertEquals(1, parsedDeck.steps.size)
+        assertTrue(SocraticWhiteboardEngine.hasAllNonEmptyNodes(parsedDeck))
+
+        // Malformed whiteboard JSON -> null -> caller uses offline buildDeck
+        assertNull(
+            SocraticWhiteboardEngine.parseDynamicWhiteboardJson(
+                rawJson = "not-json",
+                title = "Breathing",
+                subject = "Biology"
+            )
+        )
     }
 }

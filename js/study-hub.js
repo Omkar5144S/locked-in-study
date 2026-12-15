@@ -228,7 +228,10 @@
 
     if (apiKey && topic) {
       try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const modelId = (typeof window !== 'undefined' && window.LOCKEDIN_GEMINI_MODEL) ? window.LOCKEDIN_GEMINI_MODEL : 'gemini-2.5-flash';
+        const endpoint = (typeof window !== 'undefined' && typeof window.getLockedInGeminiEndpoint === 'function')
+          ? window.getLockedInGeminiEndpoint(apiKey, modelId)
+          : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const prompt = `Generate ${count} multiple-choice practice questions for ${subj} on topic "${topic}" at "${diff}" difficulty. Return ONLY valid JSON array of objects with keys: "q" (string), "opts" (array of 4 short strings), "ans" (integer 0-3), "trap" (short 1-line explanation). No markdown fences.`;
         const res = await fetch(endpoint, {
           method: 'POST',
@@ -648,7 +651,10 @@
             return;
           }
           try {
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const modelId = (typeof window !== 'undefined' && window.LOCKEDIN_GEMINI_MODEL) ? window.LOCKEDIN_GEMINI_MODEL : 'gemini-2.5-flash';
+            const endpoint = (typeof window !== 'undefined' && typeof window.getLockedInGeminiEndpoint === 'function')
+              ? window.getLockedInGeminiEndpoint(apiKey, modelId)
+              : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
             const prompt = `Extract this exam question into ONLY valid JSON object with keys: "q" (string), "opts" (array of 4 strings), "ans" (integer 0-3), "trap" (short 1-line solution/trap). No markdown fences.\n\n${raw}`;
             const res = await fetch(endpoint, {
               method: 'POST',

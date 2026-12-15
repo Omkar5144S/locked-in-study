@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.1 — Sprint C: Dynamic Gemini Roadmaps, Generative Socratic Whiteboard & Spatial AI Orb (2026-12-15)
+
+- **Dynamic Per-User Video Roadmap & Live Generative Whiteboard (`AiRestClient.kt`, `AiCompanionModels.kt`, `AiCompanionDrawer.kt`, `video-roadmap.js`, `socratic-whiteboard.js`, `companion-overlay.js`)**: Added `schemaVersion = 1` structured JSON generation (`responseMimeType = "application/json"`) for personalized timestamped video roadmaps (cached locally by `videoId`) and multi-step Socratic Whiteboards on doubt / **Explain This Moment**, with strict non-empty node validation (`label.isNotBlank()`) and graceful `"Offline Guide"` fallback.
+- **Futuristic "Comes Alive" Spatial AI Teaching Orb (`StudySplitPane.kt`, `YouTubeStudyScreen.kt`, `AiCompanionDrawer.kt`, `companion-overlay.js`)**: Upgraded `GeometricFocusOrb` into a two-state spatial teaching guide—compact `28.dp` passive header orb during video playback, undocking with spring physics (`dampingRatio = 0.78f, stiffness = 320f`) inside the `AI Guide` pane to anchor beside the active Whiteboard step with an animated audio-wave halo, advancing on `Next Step`, and docking back when playback resumes.
+- **Sprint B Hardening**: Unified Gemini default model ID (`gemini-2.5-flash`) across `app.js`, `study-hub.js`, and `socratic-whiteboard.js`; replaced remaining secondary toast/room emojis in `growth-features.js` and `webrtc-room.js` with inline SVG badges.
+- **Version alignment**: `2.2.1` / `versionCode 255`.
+
 ## v2.2.0 — Sprint B: Vector System, Subject-Aware AI Companion, BYOK Onboarding & Responsiveness (2026-12-15)
 
 - **Premium Vector Iconography & Tabular Numerals (`PremiumVectors.kt`, `LockedInTopBar.kt`, `LockedInNavBar.kt`, `FocusHomeScreen.kt`, `AnalyticsScreen.kt`, `UsageScreen.kt`, `PetWardrobeSheet.kt`, `StudyStoreSheet.kt`, `LeaderboardSheet.kt`, `RoomsActiveRoom.kt`, `RoomsScreen.kt`, `CalendarScreen.kt`, `CbtScreen.kt`, `index.html`, `js/`, `styles.css`)**: Replaced raw system emojis across primary UI headers, top bar pills, coins, leaderboard medals, room cheers, subject chips, and insights cards with crisp 2-tone Compose `Canvas`/Material Rounded & 1.75px stroke SVG glyphs. Enforced `fontFeatureSettings = "tnum"` / `tabular-nums` across timers, streaks, and analytics metrics, and added the 28.dp animated `GeometricFocusOrb` avatar for the Focus card and docked AI Guide.

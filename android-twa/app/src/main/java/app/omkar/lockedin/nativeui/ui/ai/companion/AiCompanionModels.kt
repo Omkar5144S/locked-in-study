@@ -221,6 +221,12 @@ data class SocraticGate(
     val revealAnswer: String
 )
 
+data class WhiteboardEdge(
+    val from: String,
+    val to: String,
+    val relation: String
+)
+
 data class WhiteboardStep(
     val badge: String,
     val title: String,
@@ -228,14 +234,17 @@ data class WhiteboardStep(
     val formula: String,
     val callout: String,
     val gate: SocraticGate,
-    val diagramNodes: List<String> = emptyList()
+    val diagramNodes: List<String> = emptyList(),
+    val edges: List<WhiteboardEdge> = emptyList(),
+    val examTrap: String = ""
 )
 
 data class WhiteboardDeck(
     val id: String,
     val subject: String,
     val title: String,
-    val steps: List<WhiteboardStep>
+    val steps: List<WhiteboardStep>,
+    val source: String = "offline"
 )
 
 data class SocraticStepState(
@@ -282,14 +291,16 @@ object SocraticWhiteboardEngine {
         id: String,
         subject: CompanionSubject,
         title: String,
-        steps: List<WhiteboardStep>
+        steps: List<WhiteboardStep>,
+        source: String = "offline"
     ): WhiteboardDeck = WhiteboardDeck(
         id = id,
         subject = subject.displayName,
         title = title,
         steps = steps.map { step ->
             step.copy(diagramNodes = validateDiagramNodes(step.diagramNodes, subject))
-        }
+        },
+        source = source
     )
 
     private val rotationalDeck = normalizedDeck(
@@ -790,6 +801,102 @@ object SocraticWhiteboardEngine {
         } else {
             state
         }
+
+    fun parseDynamicWhiteboardJson(
+        rawJson: String,
+        title: String,
+        subject: String,
+        tags: List<String> = emptyList()
+    ): WhiteboardDeck? {
+        val detected = SubjectDetector.detect(title, subject, tags)
+        val root = SimpleJsonParser.parseObject(rawJson) ?: return null
+        val schemaVersion = SimpleJsonParser.asInt(root["schemaVersion"]) ?: return null
+        if (schemaVersion != 1) return null
+        val rawSteps = SimpleJsonParser.asList(root["steps"]) ?: return null
+        if (rawSteps.isEmpty()) return null
+
+        val kinds = listOf(
+            WhiteboardDiagramKind.CAUSE_EFFECT,
+            WhiteboardDiagramKind.GRAPH,
+            WhiteboardDiagramKind.CAUSE_EFFECT
+        )
+        val steps = mutableListOf<WhiteboardStep>()
+        rawSteps.take(4).forEachIndexed { idx, item ->
+            val obj = SimpleJsonParser.asObject(item) ?: return@forEachIndexed
+            val stepTitle = SimpleJsonParser.asString(obj["title"]).trim()
+            if (stepTitle.isBlank()) return@forEachIndexed
+
+            val rawNodes = SimpleJsonParser.asList(obj["nodes"]).orEmpty()
+            val validNodeLabels = rawNodes.mapNotNull { n ->
+                val nObj = SimpleJsonParser.asObject(n)
+                if (nObj != null) {
+                    val nid = SimpleJsonParser.asString(nObj["id"]).trim()
+                    val nLabel = SimpleJsonParser.asString(nObj["label"]).trim()
+                    if (nid.isNotBlank() && nLabel.isNotBlank()) nLabel else null
+                } else {
+                    SimpleJsonParser.asString(n).trim().takeIf { it.isNotBlank() }
+                }
+            }
+            if (validNodeLabels.isEmpty()) return@forEachIndexed
+
+            val edges = SimpleJsonParser.asList(obj["edges"]).orEmpty().mapNotNull { e ->
+                val eObj = SimpleJsonParser.asObject(e) ?: return@mapNotNull null
+                val from = SimpleJsonParser.asString(eObj["from"]).trim()
+                val to = SimpleJsonParser.asString(eObj["to"]).trim()
+                val relation = SimpleJsonParser.asString(eObj["relation"]).trim().ifBlank { "leads to" }
+                if (from.isNotBlank() && to.isNotBlank()) WhiteboardEdge(from, to, relation) else null
+            }
+
+            val keywords = SimpleJsonParser.asList(obj["acceptableKeywords"]).orEmpty()
+                .map { SimpleJsonParser.asString(it).trim().lowercase(Locale.US) }
+                .filter { it.isNotBlank() }
+                .ifEmpty { listOf("because", "rate", "law", "equal", "change", "zero", "same", "gradient") }
+
+            val explanation = SimpleJsonParser.asString(obj["explanation"]).trim()
+            val examTrap = SimpleJsonParser.asString(obj["examTrap"]).trim()
+            val callout = listOfNotNull(
+                explanation.takeIf { it.isNotBlank() },
+                examTrap.takeIf { it.isNotBlank() }?.let { "Exam Trap: $it" }
+            ).joinToString(" ").ifBlank { "Trace the nodes and governing equation above." }
+
+            val formula = SimpleJsonParser.asString(obj["keyFormulaOrPathway"]).trim()
+                .ifBlank { "Core principle: $stepTitle" }
+
+            val recallQuestion = SimpleJsonParser.asString(obj["recallQuestion"]).trim()
+                .ifBlank { "Explain why this step holds in 1 line." }
+            val hint = SimpleJsonParser.asString(obj["hint"]).trim()
+                .ifBlank { "Focus on the governing pathway or equation above." }
+            val expectedAnswer = SimpleJsonParser.asString(obj["expectedAnswer"]).trim()
+                .ifBlank { "Step holds from the governing principle above." }
+
+            steps += WhiteboardStep(
+                badge = "Step ${steps.size + 1} · AI Live",
+                title = stepTitle,
+                diagramKind = kinds[idx % kinds.size],
+                formula = formula,
+                callout = callout,
+                gate = SocraticGate(
+                    prompt = recallQuestion,
+                    keywords = keywords,
+                    hint = hint,
+                    revealAnswer = expectedAnswer
+                ),
+                diagramNodes = validateDiagramNodes(validNodeLabels, detected),
+                edges = edges,
+                examTrap = examTrap
+            )
+        }
+
+        if (steps.isEmpty()) return null
+        val conceptTitle = SimpleJsonParser.asString(root["conceptTitle"]).trim().ifBlank { title }
+        return normalizedDeck(
+            id = "gemini-${title.hashCode()}",
+            subject = detected,
+            title = conceptTitle,
+            steps = steps,
+            source = "gemini"
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -814,7 +921,9 @@ data class StudyRoadmap(
     val title: String,
     val subject: String,
     val durationSec: Int,
-    val blocks: List<RoadmapBlock>
+    val blocks: List<RoadmapBlock>,
+    val source: String = "offline",
+    val summary: String = ""
 )
 
 data class RoadmapProgressSummary(
@@ -936,7 +1045,78 @@ object VideoRoadmapPlanner {
             title = title,
             subject = detected.displayName,
             durationSec = safeDuration,
-            blocks = blocks
+            blocks = blocks,
+            source = "offline",
+            summary = "Subject-aware offline study roadmap for ${detected.displayName}"
+        )
+    }
+
+    fun parseDynamicRoadmapJson(
+        rawJson: String,
+        videoId: String,
+        title: String,
+        subject: String,
+        durationSec: Int,
+        tags: List<String> = emptyList()
+    ): StudyRoadmap? {
+        val detected = SubjectDetector.detect(title, subject, tags)
+        val safeDuration = durationSec.coerceAtLeast(300)
+        val root = SimpleJsonParser.parseObject(rawJson) ?: return null
+        val schemaVersion = SimpleJsonParser.asInt(root["schemaVersion"]) ?: return null
+        if (schemaVersion != 1) return null
+        val rawBlocks = SimpleJsonParser.asList(root["blocks"]) ?: return null
+        if (rawBlocks.isEmpty()) return null
+
+        val blocks = mutableListOf<RoadmapBlock>()
+        var partNum = 0
+        rawBlocks.take(6).forEach { item ->
+            val obj = SimpleJsonParser.asObject(item) ?: return@forEach
+            val bTitle = SimpleJsonParser.asString(obj["title"]).trim()
+            if (bTitle.isBlank()) return@forEach
+            partNum += 1
+            val startSec = (SimpleJsonParser.asInt(obj["startSec"]) ?: 0).coerceIn(0, safeDuration - 30)
+            val rawEnd = SimpleJsonParser.asInt(obj["endSec"]) ?: 0
+            val defaultSlice = (safeDuration / rawBlocks.size.coerceAtLeast(1)).coerceAtLeast(120)
+            val endSec = if (rawEnd > startSec) rawEnd.coerceAtMost(safeDuration) else (startSec + defaultSlice).coerceAtMost(safeDuration)
+            val concept = SimpleJsonParser.asString(obj["concept"]).trim()
+                .ifBlank { "Core concept breakdown" }
+            val focusPrompt = SimpleJsonParser.asString(obj["focusPrompt"]).trim()
+                .ifBlank { "Summarize this segment in 1 line without looking." }
+            val baseId = SimpleJsonParser.asString(obj["id"]).trim().ifBlank { "part_$partNum" }
+
+            blocks += RoadmapBlock(
+                id = "${videoId}_$baseId",
+                type = RoadmapBlockType.VIDEO_CHUNK,
+                partNumber = partNum,
+                title = "Part $partNum: $bTitle",
+                rangeLabel = "${formatTimestamp(startSec)} – ${formatTimestamp(endSec)}",
+                startSec = startSec,
+                endSec = endSec,
+                focusHint = concept
+            )
+            blocks += RoadmapBlock(
+                id = "${videoId}_recall_$partNum",
+                type = RoadmapBlockType.ACTIVE_RECALL,
+                partNumber = partNum,
+                title = "5-min Active Recall & Practice Check",
+                rangeLabel = "Checkpoint #$partNum",
+                startSec = endSec,
+                endSec = endSec,
+                focusHint = focusPrompt
+            )
+        }
+
+        if (blocks.isEmpty()) return null
+        val summary = SimpleJsonParser.asString(root["summary"]).trim()
+            .ifBlank { "Personalized roadmap for ${detected.displayName}" }
+        return StudyRoadmap(
+            videoId = videoId,
+            title = title,
+            subject = detected.displayName,
+            durationSec = safeDuration,
+            blocks = blocks,
+            source = "gemini",
+            summary = summary
         )
     }
 
@@ -952,5 +1132,228 @@ object VideoRoadmapPlanner {
             percent = pct,
             nextBlock = next
         )
+    }
+}
+
+object AiCompanionDynamicPrompts {
+    fun roadmapPrompt(
+        videoId: String,
+        title: String,
+        channel: String,
+        subject: String,
+        durationSec: Int,
+        currentSec: Int,
+        examTarget: String,
+        weakSubjects: List<String>
+    ): Pair<String, String> {
+        val system = "You are LOCKED-IN Study AI Planner. Return ONLY valid JSON matching schemaVersion 1 with no markdown fences."
+        val weak = if (weakSubjects.isEmpty()) "None flagged" else weakSubjects.joinToString(", ")
+        val safeDur = durationSec.coerceAtLeast(300)
+        val user = """
+            Schema: {"schemaVersion":1,"videoId":"$videoId","summary":"1-line overview","blocks":[{"id":"part_1","title":"short concept title","startSec":0,"endSec":900,"concept":"key idea","focusPrompt":"personalized recall question"}]}
+            Lecture: "$title" | Channel: "${channel.ifBlank { "YouTube Educator" }}" | Subject: $subject | DurationSec: $safeDur | CurrentSec: ${currentSec.coerceAtLeast(0)}
+            Student profile: Target=${examTarget.ifBlank { "JEE / NEET" }}, WeakSubjects=$weak
+            Create 3 to 4 non-overlapping timestamped blocks covering 0 to $safeDur seconds.
+        """.trimIndent()
+        return system to user
+    }
+
+    fun whiteboardPrompt(
+        title: String,
+        channel: String,
+        subject: String,
+        currentSec: Int,
+        examTarget: String,
+        weakSubjects: List<String>,
+        doubtText: String
+    ): Pair<String, String> {
+        val system = "You are LOCKED-IN Study Socratic Whiteboard Tutor. Return ONLY valid JSON matching schemaVersion 1 with no markdown fences."
+        val weak = if (weakSubjects.isEmpty()) "None flagged" else weakSubjects.joinToString(", ")
+        val doubt = doubtText.trim().ifBlank { "Explain this exact lecture moment clearly with 2-3 steps." }
+        val user = """
+            Schema: {"schemaVersion":1,"conceptTitle":"string","steps":[{"title":"string","explanation":"concise 1-2 line explanation","nodes":[{"id":"n1","label":"non-empty label"},{"id":"n2","label":"non-empty label"},{"id":"n3","label":"non-empty label"}],"edges":[{"from":"n1","to":"n2","relation":"verb"}],"keyFormulaOrPathway":"formula or pathway","examTrap":"common trap","recallQuestion":"1-line check","hint":"1-line hint","expectedAnswer":"concise answer","acceptableKeywords":["kw1","kw2"]}]}
+            Topic: "$title" ($subject) | Channel: "${channel.ifBlank { "YouTube Educator" }}" | TimestampSec: ${currentSec.coerceAtLeast(0)}
+            Student profile: Target=${examTarget.ifBlank { "JEE / NEET" }}, WeakSubjects=$weak
+            Student doubt: "$doubt"
+        """.trimIndent()
+        return system to user
+    }
+}
+
+/**
+ * Lightweight pure-Kotlin JSON parser so JVM unit tests verify Gemini schema
+ * parsing without Android framework mocks or extra dependencies.
+ */
+internal object SimpleJsonParser {
+    fun parseObject(raw: String): Map<String, Any?>? {
+        val cleaned = stripMarkdownFences(raw)
+        if (cleaned.isBlank()) return null
+        val start = cleaned.indexOf('{')
+        if (start < 0) return null
+        return try {
+            val state = ParserState(cleaned, start)
+            val result = state.readValue()
+            result as? Map<String, Any?>
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun asObject(value: Any?): Map<String, Any?>? =
+        @Suppress("UNCHECKED_CAST")
+        (value as? Map<String, Any?>)
+
+    fun asList(value: Any?): List<Any?>? = value as? List<Any?>
+
+    fun asString(value: Any?): String = when (value) {
+        null -> ""
+        is String -> value
+        else -> value.toString()
+    }
+
+    fun asInt(value: Any?): Int? = when (value) {
+        is Number -> value.toInt()
+        is String -> value.trim().toIntOrNull()
+        else -> null
+    }
+
+    private fun stripMarkdownFences(raw: String): String {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("```")) return trimmed
+        val firstNewline = trimmed.indexOf('\n')
+        val withoutOpen = if (firstNewline >= 0) trimmed.substring(firstNewline + 1) else trimmed.removePrefix("```")
+        val closeIdx = withoutOpen.lastIndexOf("```")
+        return (if (closeIdx >= 0) withoutOpen.substring(0, closeIdx) else withoutOpen).trim()
+    }
+
+    private class ParserState(private val src: String, private var idx: Int = 0) {
+        fun readValue(): Any? {
+            skipWs()
+            if (idx >= src.length) throw IllegalArgumentException("Unexpected EOF")
+            return when (src[idx]) {
+                '{' -> readObject()
+                '[' -> readArray()
+                '"' -> readString()
+                't', 'f' -> readBoolean()
+                'n' -> readNull()
+                else -> readNumber()
+            }
+        }
+
+        private fun readObject(): Map<String, Any?> {
+            idx++ // '{'
+            skipWs()
+            val map = linkedMapOf<String, Any?>()
+            if (idx < src.length && src[idx] == '}') {
+                idx++
+                return map
+            }
+            while (idx < src.length) {
+                skipWs()
+                val key = readString()
+                skipWs()
+                if (idx >= src.length || src[idx] != ':') throw IllegalArgumentException("Expected ':'")
+                idx++
+                val value = readValue()
+                map[key] = value
+                skipWs()
+                if (idx < src.length && src[idx] == ',') {
+                    idx++
+                } else if (idx < src.length && src[idx] == '}') {
+                    idx++
+                    return map
+                } else {
+                    throw IllegalArgumentException("Malformed object")
+                }
+            }
+            throw IllegalArgumentException("Unterminated object")
+        }
+
+        private fun readArray(): List<Any?> {
+            idx++ // '['
+            skipWs()
+            val list = mutableListOf<Any?>()
+            if (idx < src.length && src[idx] == ']') {
+                idx++
+                return list
+            }
+            while (idx < src.length) {
+                list += readValue()
+                skipWs()
+                if (idx < src.length && src[idx] == ',') {
+                    idx++
+                } else if (idx < src.length && src[idx] == ']') {
+                    idx++
+                    return list
+                } else {
+                    throw IllegalArgumentException("Malformed array")
+                }
+            }
+            throw IllegalArgumentException("Unterminated array")
+        }
+
+        private fun readString(): String {
+            if (src[idx] != '"') throw IllegalArgumentException("Expected '\"'")
+            idx++
+            val sb = StringBuilder()
+            while (idx < src.length) {
+                val ch = src[idx++]
+                if (ch == '"') return sb.toString()
+                if (ch == '\\') {
+                    if (idx >= src.length) throw IllegalArgumentException("Bad escape")
+                    when (val esc = src[idx++]) {
+                        '"', '\\', '/' -> sb.append(esc)
+                        'b' -> sb.append('\b')
+                        'f' -> sb.append('\u000C')
+                        'n' -> sb.append('\n')
+                        'r' -> sb.append('\r')
+                        't' -> sb.append('\t')
+                        'u' -> {
+                            val hex = src.substring(idx, (idx + 4).coerceAtMost(src.length))
+                            sb.append(hex.toInt(16).toChar())
+                            idx += 4
+                        }
+                        else -> sb.append(esc)
+                    }
+                } else {
+                    sb.append(ch)
+                }
+            }
+            throw IllegalArgumentException("Unterminated string")
+        }
+
+        private fun readBoolean(): Boolean {
+            return if (src.startsWith("true", idx)) {
+                idx += 4
+                true
+            } else if (src.startsWith("false", idx)) {
+                idx += 5
+                false
+            } else {
+                throw IllegalArgumentException("Invalid boolean")
+            }
+        }
+
+        private fun readNull(): Any? {
+            if (src.startsWith("null", idx)) {
+                idx += 4
+                return null
+            }
+            throw IllegalArgumentException("Invalid null")
+        }
+
+        private fun readNumber(): Number {
+            val start = idx
+            while (idx < src.length && src[idx] in "-0123456789.eE+") {
+                idx++
+            }
+            val token = src.substring(start, idx)
+            return token.toLongOrNull() ?: token.toDoubleOrNull()
+                ?: throw IllegalArgumentException("Invalid number: $token")
+        }
+
+        private fun skipWs() {
+            while (idx < src.length && src[idx].isWhitespace()) idx++
+        }
     }
 }

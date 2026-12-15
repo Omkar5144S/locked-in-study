@@ -7,6 +7,14 @@
 (function (root) {
   'use strict';
 
+  const DEFAULT_GEMINI_MODEL = (root && root.LOCKEDIN_GEMINI_MODEL) || 'gemini-2.5-flash';
+
+  function buildGeminiEndpoint(apiKey, model) {
+    const safeModel = encodeURIComponent(String(model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL);
+    const safeKey = encodeURIComponent(String(apiKey || '').trim());
+    return 'https://generativelanguage.googleapis.com/v1beta/models/' + safeModel + ':generateContent?key=' + safeKey;
+  }
+
   const FALLBACK_NODES = {
     'Biology': ['Precursor / Stimulus', 'Physiological Pathway', 'NCERT Output'],
     'Organic Chemistry': ['Substrate + Reagent', 'Intermediate / TS', 'Major Product'],
@@ -102,12 +110,15 @@
   function normalizeDeck(deck) {
     const subj = deck.subject || 'Physics';
     return {
+      schemaVersion: 1,
+      source: deck.source || 'offline',
       id: deck.id,
       subject: subj,
       title: deck.title,
       steps: (deck.steps || []).map(function (st) {
         return Object.assign({}, st, {
-          diagramNodes: validateDiagramNodes(st.diagramNodes, subj)
+          diagramNodes: validateDiagramNodes(st.diagramNodes, subj),
+          edges: Array.isArray(st.edges) ? st.edges : []
         });
       })
     };
@@ -756,64 +767,142 @@
     };
   }
 
-  async function maybeEnhanceDeckWithGemini(topicTitle, subject, apiKey) {
-    if (!apiKey || typeof fetch !== 'function') return buildTopicDeck(topicTitle, subject);
-    const detected = detectSubject(topicTitle, subject);
+  function parseDynamicWhiteboardJson(rawJson, meta) {
+    const opts = meta || {};
+    const topicTitle = String(opts.title || 'Concept').trim();
+    const detected = detectSubject(topicTitle, opts.subject, opts.tags);
     try {
-      const prompt =
-        'Create a 3-step Socratic Feynman whiteboard plan for "' + topicTitle + '" (' + detected + '). ' +
-        'Return strict JSON array of 3 objects with keys: badge, title, diagramNodes (3 non-empty labels), formula, callout, prompt, hint, revealAnswer.';
-      const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+      const cleaned = typeof rawJson === 'string'
+        ? rawJson.replace(/```json|```/gi, '').trim()
+        : '';
+      const parsed = typeof rawJson === 'string' ? JSON.parse(cleaned) : rawJson;
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (Number(parsed.schemaVersion) !== 1) return null;
+      if (!Array.isArray(parsed.steps) || parsed.steps.length === 0) return null;
+
+      const kinds = ['couple', 'graph', 'couple'];
+      const steps = [];
+      parsed.steps.slice(0, 4).forEach(function (item, idx) {
+        if (!item || typeof item !== 'object') return;
+        const stepTitle = String(item.title || '').trim();
+        if (!stepTitle) return;
+        const rawNodes = Array.isArray(item.nodes) ? item.nodes : [];
+        const validNodeLabels = [];
+        for (let i = 0; i < rawNodes.length; i++) {
+          const n = rawNodes[i];
+          if (n && typeof n === 'object') {
+            const nid = String(n.id || '').trim();
+            const nlabel = String(n.label || '').trim();
+            if (nid && nlabel) validNodeLabels.push(nlabel);
+          } else if (typeof n === 'string' && n.trim()) {
+            validNodeLabels.push(n.trim());
+          }
+        }
+        if (validNodeLabels.length === 0) return;
+        const edges = Array.isArray(item.edges)
+          ? item.edges.filter(function (e) {
+              return e && typeof e === 'object' && String(e.from || '').trim() && String(e.to || '').trim();
+            }).map(function (e) {
+              return {
+                from: String(e.from).trim(),
+                to: String(e.to).trim(),
+                relation: String(e.relation || 'leads to').trim()
+              };
+            })
+          : [];
+        const keywords = Array.isArray(item.acceptableKeywords) && item.acceptableKeywords.length
+          ? item.acceptableKeywords.map(function (k) { return String(k || '').trim().toLowerCase(); }).filter(Boolean)
+          : ['because', 'rate', 'law', 'equal', 'change', 'zero', 'same', 'gradient', 'enzyme', 'resonance'];
+
+        steps.push({
+          badge: 'Step ' + (steps.length + 1) + ' · AI Live',
+          title: stepTitle,
+          diagramKind: kinds[idx % kinds.length],
+          diagramNodes: validateDiagramNodes(validNodeLabels, detected),
+          edges: edges,
+          formula: String(item.keyFormulaOrPathway || item.formula || '').trim() || ('Core principle: ' + stepTitle),
+          callout: [
+            String(item.explanation || item.callout || '').trim(),
+            item.examTrap ? ('Exam Trap: ' + String(item.examTrap).trim()) : ''
+          ].filter(Boolean).join(' '),
+          examTrap: String(item.examTrap || '').trim(),
+          gate: {
+            prompt: String(item.recallQuestion || item.prompt || 'Explain why this step works in 1 line.').trim(),
+            keywords: keywords,
+            hint: String(item.hint || 'Focus on the governing pathway or equation above.').trim(),
+            revealAnswer: String(item.expectedAnswer || item.revealAnswer || 'Step holds from the governing principle above.').trim()
+          }
+        });
+      });
+
+      if (steps.length === 0) return null;
+      return normalizeDeck({
+        source: 'gemini',
+        id: 'gemini-' + Date.now(),
+        subject: detected,
+        title: String(parsed.conceptTitle || topicTitle).trim() || topicTitle,
+        steps: steps
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function maybeEnhanceDeckWithGemini(topicTitle, subject, apiKey, contextMeta) {
+    const meta = Object.assign({ title: topicTitle, subject: subject }, contextMeta || {});
+    const fallback = buildTopicDeck(topicTitle, subject, meta.tags);
+    const key = String(apiKey || '').trim();
+    if (!key || typeof fetch !== 'function') return fallback;
+    const detected = detectSubject(topicTitle, subject, meta.tags);
+    try {
+      const weakSubjects = Array.isArray(meta.weakSubjects) && meta.weakSubjects.length
+        ? meta.weakSubjects.join(', ')
+        : 'None flagged';
+      const examTarget = String(meta.examTarget || 'JEE / NEET').trim();
+      const channel = String(meta.channel || 'YouTube Educator').trim();
+      const currentSec = Math.max(0, Math.floor(Number(meta.currentSec) || 0));
+      const doubtText = String(meta.doubtText || '').trim();
+      const prompt = [
+        'Return ONLY valid JSON matching schemaVersion 1.',
+        'Schema: {"schemaVersion":1,"conceptTitle":"string","steps":[{"title":"string","explanation":"concise 1-2 line explanation","nodes":[{"id":"n1","label":"non-empty label"},{"id":"n2","label":"non-empty label"},{"id":"n3","label":"non-empty label"}],"edges":[{"from":"n1","to":"n2","relation":"verb"}],"keyFormulaOrPathway":"formula or pathway","examTrap":"common trap","recallQuestion":"1-line check","hint":"1-line hint","expectedAnswer":"concise answer","acceptableKeywords":["kw1","kw2"]}]}.',
+        'Topic: "' + topicTitle + '" (' + detected + ') | Channel: "' + channel + '" | TimestampSec: ' + currentSec + '.',
+        'Student profile: Target=' + examTarget + ', WeakSubjects=' + weakSubjects + '.',
+        doubtText ? ('Specific student doubt: "' + doubtText + '"') : 'Explain this exact lecture moment clearly with 2-3 steps.'
+      ].join('\n');
+
+      const endpoint = buildGeminiEndpoint(key, meta.model || DEFAULT_GEMINI_MODEL);
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.3, maxOutputTokens: 900 }
+          generationConfig: {
+            temperature: 0.3,
+            maxOutputTokens: 1400,
+            responseMimeType: 'application/json'
+          }
         })
       });
-      if (!res.ok) return buildTopicDeck(topicTitle, subject);
+      if (!res.ok) return fallback;
       const data = await res.json();
       const raw = data && data.candidates && data.candidates[0] &&
         data.candidates[0].content && data.candidates[0].content.parts &&
         data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-      if (!raw) return buildTopicDeck(topicTitle, subject);
-      const jsonMatch = raw.match(/\[[\s\S]*\]/);
-      if (!jsonMatch) return buildTopicDeck(topicTitle, subject);
-      const parsed = JSON.parse(jsonMatch[0]);
-      if (!Array.isArray(parsed) || parsed.length === 0) return buildTopicDeck(topicTitle, subject);
-      const kinds = ['couple', 'graph', 'couple'];
-      return normalizeDeck({
-        id: 'gemini-' + Date.now(),
-        subject: detected,
-        title: topicTitle,
-        steps: parsed.slice(0, 4).map(function (item, idx) {
-          return {
-            badge: String(item.badge || ('Step ' + (idx + 1))),
-            title: String(item.title || ('Concept Step ' + (idx + 1))),
-            diagramKind: kinds[idx % kinds.length],
-            diagramNodes: validateDiagramNodes(item.diagramNodes, detected),
-            formula: String(item.formula || ''),
-            callout: String(item.callout || ''),
-            gate: {
-              prompt: String(item.prompt || 'Explain why this step works in 1 line.'),
-              keywords: ['because', 'rate', 'law', 'equal', 'change', 'zero', 'same', 'gradient', 'enzyme', 'resonance'],
-              hint: String(item.hint || 'Focus on the main domain principle above.'),
-              revealAnswer: String(item.revealAnswer || 'Step holds from the governing pathway above.')
-            }
-          };
-        })
-      });
+      const parsed = parseDynamicWhiteboardJson(raw, meta);
+      return parsed || fallback;
     } catch (e) {
-      return buildTopicDeck(topicTitle, subject);
+      return fallback;
     }
   }
 
   const api = {
+    DEFAULT_GEMINI_MODEL: DEFAULT_GEMINI_MODEL,
     DEMO_DECKS: DEMO_DECKS,
     detectSubject: detectSubject,
     validateDiagramNodes: validateDiagramNodes,
+    buildGeminiEndpoint: buildGeminiEndpoint,
     buildTopicDeck: buildTopicDeck,
+    parseDynamicWhiteboardJson: parseDynamicWhiteboardJson,
     renderDiagramSvg: renderDiagramSvg,
     evaluateRecallAttempt: evaluateRecallAttempt,
     createWhiteboardSession: createWhiteboardSession,

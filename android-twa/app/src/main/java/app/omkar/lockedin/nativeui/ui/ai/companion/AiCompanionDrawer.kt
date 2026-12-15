@@ -2,6 +2,14 @@ package app.omkar.lockedin.nativeui.ui.ai.companion
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,10 +23,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,10 +40,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,18 +57,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.ai.AiRestClient
+import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.StudyVideo
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.tabular
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private enum class CompanionSubTab(val label: String) {
     ROADMAP("Roadmap"),
@@ -74,6 +97,15 @@ private object CompanionRoadmapStore {
     fun saveCompleted(prefs: SharedPreferences, videoId: String, ids: Set<String>) {
         prefs.edit().putStringSet("done_$videoId", ids).apply()
     }
+
+    fun loadDynamicRoadmapJson(prefs: SharedPreferences, videoId: String): String? =
+        prefs.getString("dynamic_roadmap_$videoId", null)?.takeIf { it.isNotBlank() }
+
+    fun saveDynamicRoadmapJson(prefs: SharedPreferences, videoId: String, rawJson: String) {
+        if (rawJson.isNotBlank()) {
+            prefs.edit().putString("dynamic_roadmap_$videoId", rawJson).apply()
+        }
+    }
 }
 
 /**
@@ -86,11 +118,15 @@ fun AiCompanionDrawer(
     video: StudyVideo,
     onSeek: (Float) -> Unit,
     onCompanionSignal: (CompanionZone, CompanionMood, String?) -> Unit = { _, _, _ -> },
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentSecond: Float = 0f,
+    isVideoPlaying: Boolean = false
 ) {
     val context = LocalContext.current
     val palette = LocalLockedInPalette.current
     val prefs = remember(context) { CompanionRoadmapStore.prefs(context) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
 
     val lectureTags = remember(video.chapter, video.channelName) {
         listOfNotNull(
@@ -99,34 +135,99 @@ fun AiCompanionDrawer(
         )
     }
     var subTab by remember(video.id) { mutableStateOf(CompanionSubTab.ROADMAP) }
-    val roadmap = remember(video.id, video.title, video.subject, video.durationSec, lectureTags) {
-        VideoRoadmapPlanner.buildRoadmap(
-            videoId = video.id,
-            title = video.title,
-            subject = video.subject,
-            durationSec = if (video.durationSec > 0) video.durationSec else 3600,
-            tags = lectureTags
+    val safeDuration = if (video.durationSec > 0) video.durationSec else 3600
+    var roadmap by remember(video.id, video.title, video.subject, video.durationSec, lectureTags) {
+        mutableStateOf(
+            CompanionRoadmapStore.loadDynamicRoadmapJson(prefs, video.id)?.let { cachedJson ->
+                VideoRoadmapPlanner.parseDynamicRoadmapJson(
+                    rawJson = cachedJson,
+                    videoId = video.id,
+                    title = video.title,
+                    subject = video.subject,
+                    durationSec = safeDuration,
+                    tags = lectureTags
+                )
+            } ?: VideoRoadmapPlanner.buildRoadmap(
+                videoId = video.id,
+                title = video.title,
+                subject = video.subject,
+                durationSec = safeDuration,
+                tags = lectureTags
+            )
         )
     }
     var completedIds by remember(video.id) {
         mutableStateOf(CompanionRoadmapStore.loadCompleted(prefs, video.id))
     }
 
-    val deck = remember(video.id, video.title, video.subject, lectureTags) {
-        SocraticWhiteboardEngine.buildDeck(video.title, video.subject, lectureTags)
+    var deck by remember(video.id, video.title, video.subject, lectureTags) {
+        mutableStateOf(SocraticWhiteboardEngine.buildDeck(video.title, video.subject, lectureTags))
     }
     var stepIndex by remember(video.id) { mutableIntStateOf(0) }
-    var stepStates by remember(video.id) {
+    var stepStates by remember(video.id, deck.id) {
         mutableStateOf(deck.steps.map { SocraticStepState() })
     }
-    var draftAnswer by remember(video.id, stepIndex) {
+    var draftAnswer by remember(video.id, deck.id, stepIndex) {
         mutableStateOf(stepStates.getOrNull(stepIndex)?.lastAnswer.orEmpty())
     }
+    var doubtInput by remember(video.id) { mutableStateOf("") }
+    var isGeneratingBoard by remember(video.id) { mutableStateOf(false) }
+    var spatialTeachingActive by remember(video.id) { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+    LaunchedEffect(isVideoPlaying) {
+        if (isVideoPlaying) {
+            spatialTeachingActive = false
+        }
+    }
+
+    LaunchedEffect(video.id) {
+        if (roadmap.source != "gemini") {
+            val byok = ByokVault.getConfig(context)
+            if (byok.isConfigured) {
+                val (sys, usr) = AiCompanionDynamicPrompts.roadmapPrompt(
+                    videoId = video.id,
+                    title = video.title,
+                    channel = video.channelName,
+                    subject = video.subject,
+                    durationSec = safeDuration,
+                    currentSec = currentSecond.roundToInt(),
+                    examTarget = "JEE / NEET",
+                    weakSubjects = emptyList()
+                )
+                val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1200)
+                if (res.ok) {
+                    val parsed = VideoRoadmapPlanner.parseDynamicRoadmapJson(
+                        rawJson = res.text,
+                        videoId = video.id,
+                        title = video.title,
+                        subject = video.subject,
+                        durationSec = safeDuration,
+                        tags = lectureTags
+                    )
+                    if (parsed != null) {
+                        CompanionRoadmapStore.saveDynamicRoadmapJson(prefs, video.id, res.text)
+                        roadmap = parsed
+                    }
+                }
+            }
+        }
+    }
+
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var containerRootOffset by remember { mutableStateOf(Offset.Zero) }
+    var anchorOffsetInContainer by remember { mutableStateOf(Offset.Zero) }
+    var anchorSize by remember { mutableStateOf(IntSize.Zero) }
+
+    Box(
+        modifier = modifier.onGloballyPositioned { coords ->
+            containerSize = coords.size
+            containerRootOffset = coords.positionInRoot()
+        }
     ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -186,6 +287,7 @@ fun AiCompanionDrawer(
                             fontWeight = FontWeight.Bold,
                             color = palette.textPrimary
                         )
+                        SourceStatusBadge(isGeminiLive = roadmap.source == "gemini")
                     }
                     Text(
                         text = "${summary.doneCount}/${summary.totalCount} (${summary.percent}%)",
@@ -306,18 +408,79 @@ fun AiCompanionDrawer(
                         color = Color(0xFF38BDF8),
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = deck.subject,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AmberStreak,
-                        fontWeight = FontWeight.SemiBold
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SourceStatusBadge(isGeminiLive = deck.source == "gemini")
+                        Text(
+                            text = deck.subject,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AmberStreak,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = doubtInput,
+                        onValueChange = { doubtInput = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Ask a doubt on this moment...") },
+                        singleLine = true
                     )
+                    Button(
+                        enabled = !isGeneratingBoard,
+                        onClick = {
+                            spatialTeachingActive = true
+                            onCompanionSignal(CompanionZone.WHITEBOARD_STEP, CompanionMood.EXPLAINING, null)
+                            val byok = ByokVault.getConfig(context)
+                            if (byok.isConfigured) {
+                                isGeneratingBoard = true
+                                scope.launch {
+                                    val (sys, usr) = AiCompanionDynamicPrompts.whiteboardPrompt(
+                                        title = video.title,
+                                        channel = video.channelName,
+                                        subject = video.subject,
+                                        currentSec = currentSecond.roundToInt(),
+                                        examTarget = "JEE / NEET",
+                                        weakSubjects = emptyList(),
+                                        doubtText = doubtInput
+                                    )
+                                    val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1400)
+                                    if (res.ok) {
+                                        val parsed = SocraticWhiteboardEngine.parseDynamicWhiteboardJson(
+                                            rawJson = res.text,
+                                            title = video.title,
+                                            subject = video.subject,
+                                            tags = lectureTags
+                                        )
+                                        if (parsed != null) {
+                                            deck = parsed
+                                            stepIndex = 0
+                                        }
+                                    }
+                                    isGeneratingBoard = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (isGeneratingBoard) "..." else "Explain This Moment")
+                    }
                 }
                 Text(
                     text = step.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
+                    modifier = Modifier.onGloballyPositioned { coords ->
+                        anchorOffsetInContainer = coords.positionInRoot() - containerRootOffset
+                        anchorSize = coords.size
+                    }
                 )
 
                 // Labeled Visual Diagram Canvas (strictly non-empty nodes)
@@ -472,8 +635,10 @@ fun AiCompanionDrawer(
                         onClick = {
                             if (stepIndex < deck.steps.lastIndex) {
                                 stepIndex++
+                                spatialTeachingActive = true
                                 onCompanionSignal(CompanionZone.WHITEBOARD_STEP, CompanionMood.EXPLAINING, null)
                             } else {
+                                spatialTeachingActive = false
                                 subTab = CompanionSubTab.ROADMAP
                                 onCompanionSignal(CompanionZone.ROADMAP_NEXT, CompanionMood.CELEBRATING, null)
                             }
@@ -486,6 +651,114 @@ fun AiCompanionDrawer(
                 }
             }
         }
+        }
+
+        val showSpatialOrb = subTab == CompanionSubTab.WHITEBOARD && spatialTeachingActive && !isVideoPlaying && containerSize.width > 0
+        if (showSpatialOrb) {
+            val orbPx = with(density) { 36.dp.toPx() }
+            val padPx = with(density) { 8.dp.toPx() }
+            val maxX = (containerSize.width - orbPx - padPx).coerceAtLeast(padPx)
+            val maxY = (containerSize.height - orbPx - padPx).coerceAtLeast(padPx)
+            val targetX = if (anchorSize.width > 0) {
+                (anchorOffsetInContainer.x + anchorSize.width - orbPx).coerceIn(padPx, maxX)
+            } else {
+                maxX
+            }
+            val targetY = if (anchorSize.height > 0) {
+                (anchorOffsetInContainer.y).coerceIn(padPx, maxY)
+            } else {
+                padPx
+            }
+            val animatedPos by animateOffsetAsState(
+                targetValue = Offset(targetX, targetY),
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = 320f
+                ),
+                label = "spatial_teaching_orb"
+            )
+            SpatialTeachingOrb(
+                isSpeaking = isGeneratingBoard || spatialTeachingActive,
+                modifier = Modifier
+                    .offset { IntOffset(animatedPos.x.roundToInt(), animatedPos.y.roundToInt()) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourceStatusBadge(isGeminiLive: Boolean) {
+    val bg = if (isGeminiLive) Color(0x2410B981) else Color(0x1F94A3B8)
+    val border = if (isGeminiLive) Color(0x7034D399) else Color(0x4594A3B8)
+    val fg = if (isGeminiLive) Color(0xFF6EE7B7) else Color(0xFFCBD5E1)
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(50))
+            .padding(horizontal = 7.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = if (isGeminiLive) "Gemini Live" else "Offline Guide",
+            style = MaterialTheme.typography.labelSmall,
+            color = fg,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun SpatialTeachingOrb(
+    isSpeaking: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val pulse = rememberInfiniteTransition(label = "orb_audio_halo")
+    val haloScale by pulse.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orb_halo_scale"
+    )
+    val haloAlpha by pulse.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orb_halo_alpha"
+    )
+
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(Color(0xE60F172A))
+            .border(1.5.dp, Color(0xBF38BDF8), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isSpeaking) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = haloScale
+                        scaleY = haloScale
+                        alpha = haloAlpha
+                    }
+            ) {
+                drawCircle(
+                    color = Color(0xFF38BDF8),
+                    radius = size.minDimension / 2f,
+                    style = Stroke(width = 2.dp.toPx())
+                )
+            }
+        }
+        GeometricFocusOrb(size = 24.dp, active = isSpeaking)
     }
 }
 

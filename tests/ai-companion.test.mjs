@@ -174,3 +174,91 @@ test('Sprint B subject-aware whiteboard and roadmap detect Biology, Chemistry, C
   assert.ok(bioPlan.blocks.some((b) => /NCERT/i.test(b.title) || /NCERT/i.test(b.focusHint)));
   assert.ok(bioPlan.blocks.every((b) => !/free-body/i.test(b.focusHint)));
 });
+
+test('Sprint C dynamic Gemini roadmap & whiteboard schema parsing, offline fallback, zero blank nodes, and unified model endpoint', async () => {
+  assert.equal(roadmap.DEFAULT_GEMINI_MODEL, 'gemini-2.5-flash');
+  assert.equal(whiteboard.DEFAULT_GEMINI_MODEL, 'gemini-2.5-flash');
+
+  const endpointUrl = whiteboard.buildGeminiEndpoint('test_key_123');
+  const parsedUrl = new URL(endpointUrl);
+  assert.equal(parsedUrl.hostname, 'generativelanguage.googleapis.com');
+  assert.match(parsedUrl.pathname, /\/v1beta\/models\/gemini-2\.5-flash:generateContent$/);
+  assert.equal(parsedUrl.searchParams.get('key'), 'test_key_123');
+
+  // Verify no stale gemini-3.8-flash references remain in app.js or study-hub.js
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const studyHubJs = fs.readFileSync(path.join(ROOT, 'js/study-hub.js'), 'utf8');
+  assert.doesNotMatch(appJs, /gemini-3\.8-flash/);
+  assert.doesNotMatch(studyHubJs, /gemini-3\.8-flash/);
+
+  // 1. Valid Gemini JSON schema parsing for Roadmap
+  const validRoadmapJson = JSON.stringify({
+    schemaVersion: 1,
+    videoId: 'bio_123',
+    summary: 'Tailored NCERT alveolar exchange roadmap',
+    blocks: [
+      { id: 'p1', title: 'Partial Pressure Gradient', startSec: 0, endSec: 900, concept: 'pO2 104 vs 40 mmHg', focusPrompt: 'Why does O2 diffuse?' },
+      { id: 'p2', title: 'Bohr Effect', startSec: 900, endSec: 1800, concept: 'Right shift with pCO2', focusPrompt: 'Which way does Hb curve shift?' }
+    ]
+  });
+  const parsedMap = roadmap.parseDynamicRoadmapJson(validRoadmapJson, {
+    videoId: 'bio_123',
+    title: 'Breathing & Exchange of Gases',
+    subject: 'Biology',
+    durationSec: 1800
+  });
+  assert.ok(parsedMap);
+  assert.equal(parsedMap.source, 'gemini');
+  assert.equal(parsedMap.blocks.length, 4);
+
+  // 2. Valid Gemini JSON schema parsing for Whiteboard + zero blank nodes even if 1 node label is blank
+  const validWbJson = JSON.stringify({
+    schemaVersion: 1,
+    conceptTitle: 'Bohr Effect',
+    steps: [
+      {
+        title: 'CO2 & H+ Shift',
+        explanation: 'High pCO2 lowers pH and unloads O2.',
+        nodes: [
+          { id: 'n1', label: 'High Tissue pCO2' },
+          { id: 'n2', label: '   ' },
+          { id: 'n3', label: 'O2 Unloading' }
+        ],
+        edges: [{ from: 'n1', to: 'n3', relation: 'triggers' }],
+        keyFormulaOrPathway: 'CO2 + H2O <-> H+ + HCO3-',
+        examTrap: 'Bohr vs Haldane',
+        recallQuestion: 'Which way does Hb curve shift?',
+        hint: 'Check pH.',
+        expectedAnswer: 'Right shift',
+        acceptableKeywords: ['right', 'bohr']
+      }
+    ]
+  });
+  const parsedDeck = whiteboard.parseDynamicWhiteboardJson(validWbJson, {
+    title: 'Breathing & Exchange of Gases',
+    subject: 'Biology'
+  });
+  assert.ok(parsedDeck);
+  assert.equal(parsedDeck.source, 'gemini');
+  assert.equal(parsedDeck.steps.length, 1);
+  assert.equal(parsedDeck.steps[0].diagramNodes.length, 3);
+  assert.ok(parsedDeck.steps[0].diagramNodes.every((n) => typeof n === 'string' && n.trim().length > 0));
+
+  // 3. Graceful fallback on malformed JSON or missing API key
+  assert.equal(roadmap.parseDynamicRoadmapJson('{bad json', { videoId: 'x', title: 'Test', durationSec: 1200 }), null);
+  assert.equal(whiteboard.parseDynamicWhiteboardJson('{bad json', { title: 'Test', subject: 'Physics' }), null);
+
+  const offlineMap = await roadmap.generateDynamicRoadmap({
+    videoId: 'offline_v1',
+    title: 'Rotational Motion',
+    subject: 'Physics',
+    durationSec: 1800,
+    apiKey: ''
+  });
+  assert.equal(offlineMap.source, 'offline');
+  assert.ok(offlineMap.blocks.length > 0);
+
+  const offlineDeck = await whiteboard.maybeEnhanceDeckWithGemini('Rotational Motion', 'Physics', '');
+  assert.equal(offlineDeck.source, 'offline');
+  assert.ok(offlineDeck.steps.every((s) => s.diagramNodes.every((n) => n.trim().length > 0)));
+});
