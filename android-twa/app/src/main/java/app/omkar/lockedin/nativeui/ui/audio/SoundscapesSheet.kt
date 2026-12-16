@@ -70,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.audio.SoundscapeCategory
+import app.omkar.lockedin.nativeui.audio.SoundscapeMixLogic
 import app.omkar.lockedin.nativeui.audio.SoundscapeState
 import app.omkar.lockedin.nativeui.audio.SoundscapeTrack
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
@@ -98,6 +99,7 @@ fun SoundscapesSheet(
     onToggleSecondaryEnabled: (Boolean) -> Unit = {},
     onSelectSecondaryTrack: (SoundscapeTrack) -> Unit = {},
     onSecondaryVolumeChange: (Float) -> Unit = {},
+    onLayerBalanceChange: (Float) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -378,6 +380,28 @@ fun SoundscapesSheet(
                             thumbColor = EmeraldFocus,
                             activeTrackColor = EmeraldFocus,
                             inactiveTrackColor = SlateBorder
+                        )
+                    )
+                    val balance = SoundscapeMixLogic.balanceFromState(state)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Layer Balance", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text(
+                            text = "${((1f - balance) * 100f).roundToInt()} / ${(balance * 100f).roundToInt()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright
+                        )
+                    }
+                    Slider(
+                        value = balance,
+                        onValueChange = onLayerBalanceChange,
+                        valueRange = 0f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = IndigoBright,
+                            activeTrackColor = IndigoPrimary,
+                            inactiveTrackColor = EmeraldFocus.copy(alpha = 0.4f)
                         )
                     )
                 }

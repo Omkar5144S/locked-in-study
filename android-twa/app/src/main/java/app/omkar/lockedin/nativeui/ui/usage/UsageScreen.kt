@@ -85,8 +85,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.TimelineBucket
 import app.omkar.lockedin.nativeui.data.TimelineBucketKind
+import app.omkar.lockedin.nativeui.ui.insights.BentoCardPair
 import app.omkar.lockedin.nativeui.ui.navigation.PermissionRationaleDialog
 import app.omkar.lockedin.nativeui.ui.navigation.openAppDetailsSettings
+import app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -223,41 +225,100 @@ fun UsageScreen(
             }
         }
 
-        item {
-            ScreenTimeSummaryCard(
-                totalMinutes = uiState.totalMinutes,
-                productiveMinutes = uiState.displayProductiveMinutes,
-                distractingMinutes = uiState.displayDistractingMinutes
+        val bentoColumns = WorkspaceLayoutPolicy.bentoColumns(screenWidthDp)
+        val bentoGutter = metrics.gutterDp.dp
+
+        item(contentType = "usage_bento_summary_distraction") {
+            BentoCardPair(
+                columns = bentoColumns,
+                gutter = bentoGutter,
+                first = {
+                    ScreenTimeSummaryCard(
+                        totalMinutes = uiState.totalMinutes,
+                        productiveMinutes = uiState.displayProductiveMinutes,
+                        distractingMinutes = uiState.displayDistractingMinutes
+                    )
+                },
+                second = {
+                    DistractionScoreCard(
+                        report = uiState.distractionScore,
+                        hasUsagePermission = uiState.hasUsagePermission
+                    )
+                }
             )
         }
 
-        item(contentType = "usage_timeline_24h") {
+        item(contentType = "usage_bento_timeline_besttime") {
             val todayBuckets = remember(uiState.totalMinutes) {
                 StudyHistoryStore.build24HourTimeline(context)
             }
             val unifiedTodayStudyMins = remember(uiState.totalMinutes) {
                 StudyHistoryStore.getUnifiedDailyStudyMinutes(context)
             }
-            UsageTimelineBarCard(buckets = todayBuckets, totalStudyMinutes = unifiedTodayStudyMins)
-        }
-
-        item(contentType = "usage_distraction_score") {
-            DistractionScoreCard(
-                report = uiState.distractionScore,
-                hasUsagePermission = uiState.hasUsagePermission
+            BentoCardPair(
+                columns = bentoColumns,
+                gutter = bentoGutter,
+                first = {
+                    UsageTimelineBarCard(buckets = todayBuckets, totalStudyMinutes = unifiedTodayStudyMins)
+                },
+                second = {
+                    BestTimeChart(
+                        stats = uiState.bestTimeStats,
+                        selectedRange = uiState.bestTimeRange,
+                        onSelectRange = onSelectBestTimeRange
+                    )
+                }
             )
         }
 
-        item(contentType = "usage_best_time") {
-            BestTimeChart(
-                stats = uiState.bestTimeStats,
-                selectedRange = uiState.bestTimeRange,
-                onSelectRange = onSelectBestTimeRange
+        item(contentType = "usage_bento_subject_rhythm") {
+            BentoCardPair(
+                columns = bentoColumns,
+                gutter = bentoGutter,
+                first = {
+                    SubjectBalanceCard(report = uiState.subjectBalance)
+                },
+                second = {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusLg))
+                        .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+                        .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusLg)).padding(Dimens.space4),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+                        Text(stringResource(R.string.usage_study_rhythm), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.usage_today_7days, uiState.focusTodayMinutes / 60, uiState.focusTodayMinutes % 60, uiState.focusWeekMinutes / 60, uiState.focusWeekMinutes % 60), style = MaterialTheme.typography.bodyMedium.tabular(), color = AmberStreak)
+                        Text(stringResource(R.string.usage_all_time, uiState.allTimeFocusMinutes / 60, uiState.allTimeFocusMinutes % 60), color = TextSecondary, style = MaterialTheme.typography.bodySmall.tabular())
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            uiState.focusLastSevenDays.forEach { (day, minutes) ->
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .width(24.dp)
+                                            .height((12 + minutes.coerceAtMost(240) * 0.22f).dp)
+                                            .clip(RoundedCornerShape(Dimens.radiusXs))
+                                            .background(Brush.verticalGradient(listOf(EmeraldFocus, IndigoPrimary.copy(alpha = .45f))))
+                                    )
+                                    Text(
+                                        text = UsageInsightsCalculator.shortWeekdayLabel(day),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextMuted,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                        if (uiState.focusBySubject.isNotEmpty()) Text(stringResource(R.string.usage_subjects_dot) + uiState.focusBySubject.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} · ${it.value}m" }, color = TextSecondary)
+                        if (uiState.focusByIntent.isNotEmpty()) Text(stringResource(R.string.usage_intent_dot) + uiState.focusByIntent.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} · ${it.value}m" }, color = TextSecondary)
+                    }
+                }
             )
-        }
-
-        item(contentType = "usage_subject_balance") {
-            SubjectBalanceCard(report = uiState.subjectBalance)
         }
 
         item(contentType = "usage_export_reports") {
@@ -272,47 +333,6 @@ fun UsageScreen(
                 listOf(null to "All Apps", AppProductivityCategory.PRODUCTIVE to "Productive", AppProductivityCategory.DISTRACTING to "Distracting", AppProductivityCategory.NEUTRAL to "Others").forEach { (category, label) ->
                     FilterChipPill(label, uiState.categoryFilter == category) { onSetCategoryFilter(category) }
                 }
-            }
-        }
-
-        item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusLg))
-                .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-                .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusLg)).padding(Dimens.space4),
-                verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                Text(stringResource(R.string.usage_study_rhythm), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.usage_today_7days, uiState.focusTodayMinutes / 60, uiState.focusTodayMinutes % 60, uiState.focusWeekMinutes / 60, uiState.focusWeekMinutes % 60), style = MaterialTheme.typography.bodyMedium.tabular(), color = AmberStreak)
-                Text(stringResource(R.string.usage_all_time, uiState.allTimeFocusMinutes / 60, uiState.allTimeFocusMinutes % 60), color = TextSecondary, style = MaterialTheme.typography.bodySmall.tabular())
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    uiState.focusLastSevenDays.forEach { (day, minutes) ->
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Box(
-                                Modifier
-                                    .width(24.dp)
-                                    .height((12 + minutes.coerceAtMost(240) * 0.22f).dp)
-                                    .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(Brush.verticalGradient(listOf(EmeraldFocus, IndigoPrimary.copy(alpha = .45f))))
-                            )
-                            Text(
-                                text = UsageInsightsCalculator.shortWeekdayLabel(day),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextMuted,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-                if (uiState.focusBySubject.isNotEmpty()) Text(stringResource(R.string.usage_subjects_dot) + uiState.focusBySubject.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} · ${it.value}m" }, color = TextSecondary)
-                if (uiState.focusByIntent.isNotEmpty()) Text(stringResource(R.string.usage_intent_dot) + uiState.focusByIntent.entries.sortedByDescending { it.value }.take(3).joinToString("   ") { "${it.key} · ${it.value}m" }, color = TextSecondary)
             }
         }
 

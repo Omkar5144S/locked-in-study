@@ -680,6 +680,11 @@ fun StudyPlayer(
     onBack: () -> Unit,
     aiViewModel: AiDoubtViewModel? = null,
     onOpenByokSettings: () -> Unit = {},
+    selectedSplitTab: SplitTab? = null,
+    onSelectSplitTab: ((SplitTab) -> Unit)? = null,
+    videoPlayPauseToggleToken: Int = 0,
+    openTimestampNoteToken: Int = 0,
+    onTextInputFocusChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -711,6 +716,32 @@ fun StudyPlayer(
     var companionMood by remember(video.id) { mutableStateOf(CompanionMood.IDLE) }
     var companionZone by remember(video.id) { mutableStateOf(CompanionZone.DOCK) }
     var companionCue by remember(video.id) { mutableStateOf<String?>(null) }
+    var focusNoteTrigger by remember(video.id) { mutableIntStateOf(0) }
+
+    LaunchedEffect(videoPlayPauseToggleToken) {
+        if (videoPlayPauseToggleToken > 0) {
+            val player = activePlayer ?: return@LaunchedEffect
+            if (isPlayerPaused) {
+                player.play()
+                isPlayerPaused = false
+            } else {
+                player.pause()
+                isPlayerPaused = true
+            }
+        }
+    }
+
+    LaunchedEffect(openTimestampNoteToken) {
+        if (openTimestampNoteToken > 0) {
+            if (isLandscape && theaterMode != TheaterMode.SPLIT) {
+                theaterMode = TheaterMode.SPLIT
+            }
+            activePlayer?.pause()
+            isPlayerPaused = true
+            onSelectSplitTab?.invoke(SplitTab.NOTES)
+            focusNoteTrigger++
+        }
+    }
 
     LaunchedEffect(controlsVisible, controlsTimerKey, video.id) {
         if (controlsVisible) {
@@ -1249,6 +1280,14 @@ fun StudyPlayer(
                 companionCue = nextCue
             },
             isVideoPlaying = !isPlayerPaused,
+            selectedTab = selectedSplitTab,
+            onSelectTab = onSelectSplitTab,
+            onPauseVideo = {
+                activePlayer?.pause()
+                isPlayerPaused = true
+            },
+            focusNoteTrigger = focusNoteTrigger,
+            onTextInputFocusChanged = onTextInputFocusChanged,
             modifier = Modifier
                 .width(drawerWidthDp.dp)
                 .fillMaxHeight()

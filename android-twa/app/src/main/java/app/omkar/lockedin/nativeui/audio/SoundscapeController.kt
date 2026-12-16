@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.audio
 
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioAttributes as AndroidAudioAttributes
 import android.media.MediaPlayer
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -173,7 +174,7 @@ object SoundscapeController {
 
     fun setSecondaryVolume(context: Context, volume: Float) {
         init(context)
-        val clamped = volume.coerceIn(0f, 1f)
+        val clamped = SoundscapeMixLogic.clampVolume(volume)
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -183,11 +184,38 @@ object SoundscapeController {
         updateSecondaryVolume()
     }
 
+    fun setLayerBalance(context: Context, balance: Float) {
+        init(context)
+        val updated = SoundscapeMixLogic.applyBalance(_state.value, balance)
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_PRIMARY_VOLUME, updated.primaryVolume)
+            .putFloat(KEY_SECONDARY_VOLUME, updated.secondaryVolume)
+            .putBoolean(KEY_SECONDARY_ENABLED, true)
+            .apply()
+        _state.value = updated
+        mediaController?.volume = effectivePrimaryVolume()
+        updateSecondaryVolume()
+        syncSecondaryLayer(context, shouldPlay = updated.isPlaying)
+    }
+
+    fun releaseSecondaryLayer() {
+        runCatching {
+            secondaryPlayer?.stop()
+        }
+        runCatching {
+            secondaryPlayer?.release()
+        }
+        secondaryPlayer = null
+        secondaryLoadedTrack = null
+    }
+
     private fun effectivePrimaryVolume(): Float =
-        (_state.value.volume * _state.value.primaryVolume).coerceIn(0f, 1f)
+        SoundscapeMixLogic.effectivePrimaryGain(_state.value)
 
     private fun effectiveSecondaryVolume(): Float =
-        (_state.value.volume * _state.value.secondaryVolume).coerceIn(0f, 1f)
+        SoundscapeMixLogic.effectiveSecondaryGain(_state.value)
 
     private fun updateSecondaryVolume() {
         val vol = effectiveSecondaryVolume()
@@ -196,7 +224,8 @@ object SoundscapeController {
 
     private fun syncSecondaryLayer(context: Context, shouldPlay: Boolean) {
         val st = _state.value
-        if (!st.secondaryEnabled || !shouldPlay) {
+        val allowPlay = SoundscapeMixLogic.shouldSecondaryPlay(st.copy(isPlaying = shouldPlay))
+        if (!allowPlay) {
             runCatching {
                 if (secondaryPlayer?.isPlaying == true) secondaryPlayer?.pause()
             }
@@ -208,11 +237,21 @@ object SoundscapeController {
             val file = SoundscapePcmGenerator.ensureTrackFile(ctx, targetTrack)
             scope.launch(Dispatchers.Main.immediate) {
                 val latest = _state.value
-                if (!latest.secondaryEnabled || !latest.isPlaying) return@launch
+                if (!SoundscapeMixLogic.shouldSecondaryPlay(latest)) return@launch
                 if (secondaryPlayer == null || secondaryLoadedTrack != targetTrack) {
                     runCatching { secondaryPlayer?.release() }
                     secondaryPlayer = runCatching {
                         MediaPlayer().apply {
+                            setAudioAttributes(
+                                AndroidAudioAttributes.Builder()
+                                    .setUsage(AndroidAudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AndroidAudioAttributes.CONTENT_TYPE_MUSIC)
+                                    .build()
+                            )
+                            setOnErrorListener { _, _, _ ->
+                                releaseSecondaryLayer()
+                                true
+                            }
                             setDataSource(file.absolutePath)
                             isLooping = true
                             prepare()
@@ -285,7 +324,7 @@ object SoundscapeController {
                 try {
                     val controller = future.get()
                     mediaController = controller
-                    controller.volume = _state.value.volume
+                    controller.volume = effectivePrimaryVolume()
                     attachListener(controller)
                     syncFromPlayer(controller)
                     pendingAction?.invoke(controller)

@@ -54,6 +54,7 @@ import app.omkar.lockedin.nativeui.ui.theme.tabular
 fun LandscapeDashboard(
     uiState: FocusUiState,
     reducedMotion: Boolean = false,
+    microGoal: String = "",
     lastVideoId: String?,
     lastVideoTitle: String?,
     onSelectPreset: (FocusPreset) -> Unit = {},
@@ -105,7 +106,7 @@ fun LandscapeDashboard(
             TodaysPlanTile(
                 minutes = uiState.todayFocusMinutes,
                 questionsSolved = uiState.sessionQuestionsSolved,
-                subjectTag = uiState.subjectTag,
+                subjectTag = microGoal.ifBlank { uiState.subjectTag },
                 onOpenStudyTab = { haptics.confirm(); onOpenStudyTab() },
                 onOpenDailyPyq = { haptics.confirm(); onOpenDailyPyq() },
                 modifier = Modifier

@@ -196,6 +196,7 @@ fun FocusHomeScreen(
     onOpenNotebook: () -> Unit = {},
     onLaunchCbtMock: () -> Unit = {},
     onContinueLecture: (String) -> Unit = {},
+    microGoal: String = "",
     onOpenDailyPyq: () -> Unit = {},
     onOpenStudyTab: () -> Unit = {},
     onOpenUsage: () -> Unit = {},
@@ -270,15 +271,19 @@ fun FocusHomeScreen(
         animationSpec = if (reducedMotion) snap() else tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
         label = "focus_ring_progress"
     )
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val config = LocalConfiguration.current
+    val screenWidthDp = config.screenWidthDp
+    val screenHeightDp = config.screenHeightDp
     val widthTier = windowWidthTier(screenWidthDp)
     val metrics = adaptiveLayoutMetrics(screenWidthDp)
-    val isLandscape = widthTier == WindowWidthTier.STUDY_DECK_720
+    val isLandscape = app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
+        .shouldUseLandscapeCommandCenter(screenWidthDp, screenHeightDp)
 
     if (isLandscape) {
         LandscapeDashboard(
             uiState = uiState,
             reducedMotion = reducedMotion,
+            microGoal = microGoal,
             lastVideoId = lastVideoId,
             lastVideoTitle = lastVideoTitle,
             onSelectPreset = onSelectPreset,

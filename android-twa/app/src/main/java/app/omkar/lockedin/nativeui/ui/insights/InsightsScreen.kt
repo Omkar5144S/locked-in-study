@@ -68,9 +68,37 @@ enum class InsightsSubTab(
 }
 
 @Composable
+internal fun BentoCardPair(
+    columns: Int,
+    gutter: androidx.compose.ui.unit.Dp,
+    first: @Composable () -> Unit,
+    second: (@Composable () -> Unit)? = null
+) {
+    if (columns >= 2 && second != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gutter),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(modifier = Modifier.weight(1f)) { first() }
+            Box(modifier = Modifier.weight(1f)) { second() }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(gutter)
+        ) {
+            first()
+            second?.invoke()
+        }
+    }
+}
+
+@Composable
 fun InsightsScreen(
     selectedTab: InsightsSubTab,
     onSelectTab: (InsightsSubTab) -> Unit,
+    hasPinnedTopBar: Boolean = false,
     analyticsState: AnalyticsUiState,
     onSelectAnalyticsWindow: (AnalyticsEngine.TrendWindow) -> Unit,
     onRefreshAnalytics: () -> Unit,
@@ -96,7 +124,8 @@ fun InsightsScreen(
 ) {
     val palette = LocalLockedInPalette.current
     val isLandscapeDeck =
-        windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+        !hasPinnedTopBar &&
+            windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
 
     Column(modifier = modifier.fillMaxSize()) {
         InsightsSegmentedControl(

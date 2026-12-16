@@ -25,7 +25,10 @@ enum class LockedInDestination(
 
 enum class HardwareShortcutAction {
     TOGGLE_FOCUS_TIMER,
+    TOGGLE_VIDEO_PLAY_PAUSE,
     SWITCH_TAB,
+    SWITCH_SPLIT_PANE,
+    OPEN_TIMESTAMP_NOTE,
     FOCUS_AI_DOUBT_INPUT
 }
 
@@ -35,9 +38,12 @@ data class HardwareShortcutResolution(
 )
 
 /**
- * Pure JVM-testable hardware keyboard shortcut mapper for tablets & ARM laptops:
- * - Space -> Toggle Focus timer
+ * Pure JVM-testable focus-aware hardware keyboard shortcut mapper for tablets & ARM laptops:
+ * - Never fires while a text field/IME is focused or a modal/dialog is open.
+ * - Space -> Toggle video play/pause in lecture player, or Focus timer otherwise
+ * - 1..4 -> Switch Split View panes in lecture player, or 1..5 main destinations at shell level
  * - Alt+1..5 -> Switch across the 5 main destinations
+ * - N -> Open/add timestamp note (auto-pauses lecture) or jump to Notes
  * - Ctrl+K -> Jump to Study -> AI Tutor and focus doubt input
  */
 object HardwareShortcutLogic {
@@ -45,16 +51,43 @@ object HardwareShortcutLogic {
         keyDigit: Int? = null,
         isSpace: Boolean = false,
         isKeyK: Boolean = false,
+        isKeyN: Boolean = false,
         isCtrlPressed: Boolean = false,
         isAltPressed: Boolean = false,
-        isShiftPressed: Boolean = false
-    ): HardwareShortcutResolution? = when {
-        isCtrlPressed && !isAltPressed && !isShiftPressed && isKeyK ->
-            HardwareShortcutResolution(HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT, LockedInDestination.Study.ordinal)
-        isAltPressed && !isCtrlPressed && keyDigit != null && keyDigit in 1..LockedInDestination.entries.size ->
-            HardwareShortcutResolution(HardwareShortcutAction.SWITCH_TAB, keyDigit - 1)
-        !isCtrlPressed && !isAltPressed && isSpace ->
-            HardwareShortcutResolution(HardwareShortcutAction.TOGGLE_FOCUS_TIMER)
-        else -> null
+        isShiftPressed: Boolean = false,
+        isTextFieldFocused: Boolean = false,
+        isDialogOpen: Boolean = false,
+        isVideoPlayerActive: Boolean = false
+    ): HardwareShortcutResolution? {
+        if (isTextFieldFocused || isDialogOpen) return null
+        return when {
+            isCtrlPressed && !isAltPressed && !isShiftPressed && isKeyK ->
+                HardwareShortcutResolution(
+                    HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT,
+                    LockedInDestination.Study.ordinal
+                )
+            !isCtrlPressed && !isAltPressed && !isShiftPressed && isKeyN ->
+                HardwareShortcutResolution(HardwareShortcutAction.OPEN_TIMESTAMP_NOTE)
+            isAltPressed && !isCtrlPressed && keyDigit != null && keyDigit in 1..LockedInDestination.entries.size ->
+                HardwareShortcutResolution(HardwareShortcutAction.SWITCH_TAB, keyDigit - 1)
+            !isCtrlPressed && !isAltPressed && !isShiftPressed && keyDigit != null -> {
+                when {
+                    isVideoPlayerActive && keyDigit in 1..4 ->
+                        HardwareShortcutResolution(HardwareShortcutAction.SWITCH_SPLIT_PANE, keyDigit - 1)
+                    keyDigit in 1..LockedInDestination.entries.size ->
+                        HardwareShortcutResolution(HardwareShortcutAction.SWITCH_TAB, keyDigit - 1)
+                    else -> null
+                }
+            }
+            !isCtrlPressed && !isAltPressed && isSpace ->
+                HardwareShortcutResolution(
+                    if (isVideoPlayerActive) {
+                        HardwareShortcutAction.TOGGLE_VIDEO_PLAY_PAUSE
+                    } else {
+                        HardwareShortcutAction.TOGGLE_FOCUS_TIMER
+                    }
+                )
+            else -> null
+        }
     }
 }

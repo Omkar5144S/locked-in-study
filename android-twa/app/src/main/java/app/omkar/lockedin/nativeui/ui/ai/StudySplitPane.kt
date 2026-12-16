@@ -61,6 +61,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -134,14 +137,59 @@ object TheaterLayoutLogic {
     }
 }
 
+enum class NoteTag(val label: String, val wire: String) {
+    FORMULA("Formula", "FORMULA"),
+    TRAP("Trap", "TRAP"),
+    REVISE("Revise", "REVISE");
+
+    companion object {
+        fun fromWire(raw: String?): NoteTag? =
+            entries.firstOrNull { it.wire.equals(raw?.trim(), ignoreCase = true) }
+    }
+}
+
 data class TimestampedNote(
     val id: String,
     val videoId: String,
     /** Video second the note was taken at. Tapping a note seeks here. */
     val second: Float,
     val text: String,
-    val createdAtMs: Long
+    val createdAtMs: Long,
+    val tag: NoteTag? = null
 )
+
+object TimestampedNoteLogic {
+    fun shouldAutoPauseOnDraftChange(
+        previousDraft: String,
+        newDraft: String,
+        isVideoPlaying: Boolean
+    ): Boolean = isVideoPlaying && previousDraft.isEmpty() && newDraft.isNotEmpty()
+
+    fun createNote(
+        videoId: String,
+        second: Float,
+        rawText: String,
+        tag: NoteTag?,
+        nowMs: Long,
+        id: String
+    ): TimestampedNote? {
+        val clean = rawText.trim()
+        val resolvedText = when {
+            clean.isNotEmpty() -> clean
+            tag != null -> tag.label
+            else -> return null
+        }
+        val safeSecond = if (second.isFinite()) second.coerceAtLeast(0f) else 0f
+        return TimestampedNote(
+            id = id,
+            videoId = videoId,
+            second = safeSecond,
+            text = resolvedText,
+            createdAtMs = nowMs,
+            tag = tag
+        )
+    }
+}
 
 /**
  * Per-video timestamped notes in SharedPreferences. Line format:
@@ -168,7 +216,8 @@ object TimestampedNotesStore {
 
     fun encode(notes: List<TimestampedNote>): String =
         notes.joinToString(separator = "\n") { note ->
-            "${note.id}|${note.second}|${note.createdAtMs}|${escape(note.text)}"
+            val base = "${note.id}|${note.second}|${note.createdAtMs}|${escape(note.text)}"
+            if (note.tag != null) "$base|TAG:${note.tag.wire}" else base
         }
 
     fun decode(raw: String?): List<TimestampedNote> {
@@ -182,13 +231,25 @@ object TimestampedNotesStore {
                 if (id.isBlank()) continue
                 val second = parts[1].toFloatOrNull()?.takeIf { it.isFinite() } ?: continue
                 val createdAtMs = parts[2].toLongOrNull() ?: 0L
+                val lastPart = parts.last()
+                val parsedTag = if (parts.size >= 5 && lastPart.startsWith("TAG:")) {
+                    NoteTag.fromWire(lastPart.removePrefix("TAG:"))
+                } else {
+                    null
+                }
+                val textParts = if (parts.size >= 5 && lastPart.startsWith("TAG:")) {
+                    parts.subList(3, parts.size - 1)
+                } else {
+                    parts.drop(3)
+                }
                 add(
                     TimestampedNote(
                         id = id,
                         videoId = "",
                         second = second.coerceAtLeast(0f),
-                        text = parts.drop(3).joinToString("|"),
-                        createdAtMs = createdAtMs
+                        text = textParts.joinToString("|"),
+                        createdAtMs = createdAtMs,
+                        tag = parsedTag
                     )
                 )
             }
@@ -278,6 +339,11 @@ fun StudySplitPane(
     onCompanionDockToggle: (Boolean) -> Unit = {},
     onCompanionSignal: (CompanionZone, CompanionMood, String?) -> Unit = { _, _, _ -> },
     isVideoPlaying: Boolean = false,
+    selectedTab: SplitTab? = null,
+    onSelectTab: ((SplitTab) -> Unit)? = null,
+    onPauseVideo: () -> Unit = {},
+    focusNoteTrigger: Int = 0,
+    onTextInputFocusChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -286,7 +352,11 @@ fun StudySplitPane(
     val motionScale = rememberMotionDurationScale()
     val prefs = remember(context) { TimestampedNotesStore.prefs(context) }
 
-    var tab by remember(video.id) { mutableStateOf(SplitTab.NOTES) }
+    var localTab by remember(video.id) { mutableStateOf(SplitTab.NOTES) }
+    val tab = selectedTab ?: localTab
+    val setTab: (SplitTab) -> Unit = { next ->
+        if (onSelectTab != null) onSelectTab(next) else localTab = next
+    }
     var notes by remember(video.id) { mutableStateOf(TimestampedNotesStore.load(prefs, video.id)) }
 
     Column(
@@ -312,7 +382,7 @@ fun StudySplitPane(
                             .background(if (selected) palette.primary else palette.elevated)
                             .clickable {
                                 if (tab != item) {
-                                    tab = item
+                                    setTab(item)
                                     haptics.textureTick()
                                 }
                             }
@@ -349,15 +419,20 @@ fun StudySplitPane(
                 SplitTab.NOTES -> TimestampedNotesTab(
                     notes = notes,
                     currentSecond = currentSecond,
+                    isVideoPlaying = isVideoPlaying,
+                    focusNoteTrigger = focusNoteTrigger,
+                    onPauseVideo = onPauseVideo,
+                    onTextInputFocusChanged = onTextInputFocusChanged,
                     onSeek = onSeek,
-                    onAddNote = { text ->
-                        val note = TimestampedNote(
-                            id = UUID.randomUUID().toString(),
+                    onAddNote = { text, tag ->
+                        val note = TimestampedNoteLogic.createNote(
                             videoId = video.id,
-                            second = currentSecond.coerceAtLeast(0f),
-                            text = text,
-                            createdAtMs = System.currentTimeMillis()
-                        )
+                            second = currentSecond,
+                            rawText = text,
+                            tag = tag,
+                            nowMs = System.currentTimeMillis(),
+                            id = UUID.randomUUID().toString()
+                        ) ?: return@TimestampedNotesTab
                         val updated = (notes + note).sortedBy { it.second }
                         notes = updated
                         TimestampedNotesStore.save(prefs, video.id, updated)
@@ -403,39 +478,103 @@ fun StudySplitPane(
 private fun TimestampedNotesTab(
     notes: List<TimestampedNote>,
     currentSecond: Float,
+    isVideoPlaying: Boolean,
+    focusNoteTrigger: Int,
+    onPauseVideo: () -> Unit,
+    onTextInputFocusChanged: (Boolean) -> Unit,
     onSeek: (Float) -> Unit,
-    onAddNote: (String) -> Unit,
+    onAddNote: (String, NoteTag?) -> Unit,
     onDeleteNote: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
     var draft by remember { mutableStateOf("") }
+    var selectedTag by remember { mutableStateOf<NoteTag?>(null) }
     val stamp = TheaterLayoutLogic.formatTimestamp(currentSecond)
+    val noteFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(focusNoteTrigger) {
+        if (focusNoteTrigger > 0) {
+            if (isVideoPlaying) onPauseVideo()
+            runCatching { noteFocusRequester.requestFocus() }
+        }
+    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
         OutlinedTextField(
             value = draft,
-            onValueChange = { draft = it },
-            modifier = Modifier.fillMaxWidth(),
+            onValueChange = { next ->
+                if (TimestampedNoteLogic.shouldAutoPauseOnDraftChange(draft, next, isVideoPlaying)) {
+                    onPauseVideo()
+                }
+                draft = next
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(noteFocusRequester)
+                .onFocusChanged { focusState ->
+                    onTextInputFocusChanged(focusState.isFocused)
+                    if (focusState.isFocused && isVideoPlaying) {
+                        onPauseVideo()
+                    }
+                },
             placeholder = { Text(stringResource(R.string.study_note_at_placeholder, stamp)) },
             maxLines = 2
         )
+        // 1-tap tag chips (Formula / Trap / Revise) — pauses video on tap
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NoteTag.entries.forEach { tag ->
+                val active = selectedTag == tag
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (active) palette.primary else palette.elevated)
+                        .border(
+                            1.dp,
+                            if (active) palette.primaryBright else palette.border,
+                            RoundedCornerShape(50)
+                        )
+                        .clickable {
+                            if (isVideoPlaying) onPauseVideo()
+                            selectedTag = if (active) null else tag
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = tag.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = if (active) Color.White else palette.textSecondary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
         Button(
             onClick = {
+                val tagToSave = selectedTag
                 val clean = draft.trim()
-                if (clean.isNotEmpty()) {
-                    onAddNote(clean)
+                if (clean.isNotEmpty() || tagToSave != null) {
+                    onAddNote(clean, tagToSave)
                     draft = ""
+                    selectedTag = null
                 }
             },
-            enabled = draft.isNotBlank(),
+            enabled = draft.isNotBlank() || selectedTag != null,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.study_add_note_at, stamp))
         }
         if (notes.isEmpty()) {
             Text(
-                text = "No notes yet. A note stores the current video second — tap one later to seek back to it.",
+                text = "No notes yet. Typing or picking a tag auto-pauses the lecture and stamps the current second.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textSecondary
             )
@@ -469,6 +608,23 @@ private fun TimestampedNotesTab(
                                 color = palette.textPrimary,
                                 maxLines = 1
                             )
+                        }
+                        note.tag?.let { noteTag ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(palette.accent.copy(alpha = 0.22f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = noteTag.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.accent,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                         Text(
                             text = note.text,

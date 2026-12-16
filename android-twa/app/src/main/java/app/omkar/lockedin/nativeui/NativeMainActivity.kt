@@ -112,6 +112,7 @@ import app.omkar.lockedin.nativeui.ui.home.MascotVisibilityPrefs
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.insights.InsightsScreen
+import app.omkar.lockedin.nativeui.ui.ai.SplitTab
 import app.omkar.lockedin.nativeui.ui.insights.InsightsSubTab
 import app.omkar.lockedin.nativeui.ui.settings.AboutSheet
 import app.omkar.lockedin.nativeui.ui.settings.AccountScreen
@@ -127,7 +128,10 @@ import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInTopBar
 import app.omkar.lockedin.nativeui.ui.navigation.PermissionRationaleDialog
 import app.omkar.lockedin.nativeui.ui.placeholders.NativeSettingsSheet
+import app.omkar.lockedin.nativeui.ui.shell.LandscapeCommandTopBar
 import app.omkar.lockedin.nativeui.ui.shell.StatusLine
+import app.omkar.lockedin.nativeui.ui.shell.WorkspaceController
+import app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
 import app.omkar.lockedin.nativeui.ui.profile.OnboardingAuthSheet
 import app.omkar.lockedin.nativeui.ui.profile.ProfileSheet
 import app.omkar.lockedin.nativeui.ui.revision.RevisionScreen
@@ -212,13 +216,30 @@ class NativeMainActivity : ComponentActivity() {
                 val palette = LocalLockedInPalette.current
                 val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
+                val workspaceController = remember { WorkspaceController.createForContext(this@NativeMainActivity) }
+                val workspaceState by workspaceController.state.collectAsStateWithLifecycle()
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
                 var insightsSubTab by rememberSaveable { mutableStateOf(InsightsSubTab.OVERVIEW) }
                 var pendingStudySubTab by rememberSaveable { mutableStateOf<String?>(null) }
                 var pendingYouTubeVideoId by rememberSaveable { mutableStateOf<String?>(null) }
                 var focusAiInputTrigger by remember { mutableIntStateOf(0) }
                 val currentRoute = currentDestination.route
-                val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+                val config = LocalConfiguration.current
+                val isLandscape = WorkspaceLayoutPolicy.shouldUseLandscapeCommandCenter(
+                    config.screenWidthDp,
+                    config.screenHeightDp
+                )
+                val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
+                LaunchedEffect(config.screenWidthDp, config.screenHeightDp, motionScale) {
+                    workspaceController.updateViewport(
+                        widthDp = config.screenWidthDp,
+                        heightDp = config.screenHeightDp,
+                        reducedMotion = motionScale == 0f
+                    )
+                }
+                LaunchedEffect(currentDestination) {
+                    workspaceController.setDestination(currentDestination)
+                }
 
                 LaunchedEffect(pendingRouteFromIntent) {
                     val target = pendingRouteFromIntent ?: return@LaunchedEffect
@@ -317,6 +338,11 @@ class NativeMainActivity : ComponentActivity() {
                 var activeStudyVideoSeconds by remember { mutableStateOf(0f) }
                 var showCbtSimulator by remember { mutableStateOf(false) }
                 var isNotesImmersive by rememberSaveable { mutableStateOf(false) }
+                var topBarDialogOpen by remember { mutableStateOf(false) }
+                val anyModalOrDialogOpen = showOnboardingAuth || showSettings || showSettingsHub ||
+                    showAboutSheet || showAppearanceSheet || showAccountSheet || showProfileSheet ||
+                    showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
+                    showCbtSimulator || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen
 
                 LaunchedEffect(currentDestination) {
                     if (currentDestination != LockedInDestination.Notes && isNotesImmersive) {
@@ -391,9 +417,13 @@ class NativeMainActivity : ComponentActivity() {
                                         keyDigit = digit,
                                         isSpace = keyEvent.key == Key.Spacebar,
                                         isKeyK = keyEvent.key == Key.K,
+                                        isKeyN = keyEvent.key == Key.N,
                                         isCtrlPressed = keyEvent.isCtrlPressed,
                                         isAltPressed = keyEvent.isAltPressed,
-                                        isShiftPressed = keyEvent.isShiftPressed
+                                        isShiftPressed = keyEvent.isShiftPressed,
+                                        isTextFieldFocused = workspaceState.isTextInputFocused,
+                                        isDialogOpen = anyModalOrDialogOpen,
+                                        isVideoPlayerActive = activeStudyVideo != null
                                     )
                                     when (resolved?.action) {
                                         HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT -> {
@@ -405,6 +435,26 @@ class NativeMainActivity : ComponentActivity() {
                                         HardwareShortcutAction.SWITCH_TAB -> {
                                             LockedInDestination.entries.getOrNull(resolved.destinationIndex)?.let {
                                                 currentDestination = it
+                                                workspaceController.setDestination(it)
+                                            }
+                                            true
+                                        }
+                                        HardwareShortcutAction.SWITCH_SPLIT_PANE -> {
+                                            SplitTab.entries.getOrNull(resolved.destinationIndex)?.let {
+                                                workspaceController.setSplitTab(it)
+                                            }
+                                            true
+                                        }
+                                        HardwareShortcutAction.TOGGLE_VIDEO_PLAY_PAUSE -> {
+                                            workspaceController.requestVideoPlayPauseToggle()
+                                            true
+                                        }
+                                        HardwareShortcutAction.OPEN_TIMESTAMP_NOTE -> {
+                                            if (activeStudyVideo != null) {
+                                                workspaceController.requestOpenTimestampNote()
+                                            } else {
+                                                currentDestination = LockedInDestination.Notes
+                                                workspaceController.setDestination(LockedInDestination.Notes)
                                             }
                                             true
                                         }
@@ -423,6 +473,40 @@ class NativeMainActivity : ComponentActivity() {
                         topBar = {
                             if (activeStudyVideo != null) {
                                 // Full-screen player hides status line & top bar
+                            } else if (WorkspaceLayoutPolicy.pinnedTopBarVisible(
+                                    tier = workspaceState.responsiveTier,
+                                    isLandscape = isLandscape,
+                                    isNotesImmersive = isNotesImmersive,
+                                    hasActiveVideo = false
+                                ) && workspaceState.showPinnedFocusBar
+                            ) {
+                                LandscapeCommandTopBar(
+                                    isFocusRunning = uiState.isRunning,
+                                    formattedTimer = uiState.formattedTime,
+                                    microGoal = workspaceState.microGoal,
+                                    fallbackSubjectTag = uiState.subjectTag,
+                                    soundscapeState = soundscapeState,
+                                    soundscapeMiniPillExpanded = workspaceState.soundscapeMiniPillExpanded,
+                                    onToggleFocusTimer = {
+                                        if (uiState.isRunning) focusViewModel.pause() else focusViewModel.startOrResume()
+                                    },
+                                    onUpdateMicroGoal = workspaceController::setMicroGoal,
+                                    onToggleSoundscapePlayPause = {
+                                        SoundscapeController.togglePlayPause(this@NativeMainActivity)
+                                    },
+                                    onToggleSoundscapeMiniPill = workspaceController::setSoundscapeMiniPillExpanded,
+                                    onPrimaryVolumeChange = { vol ->
+                                        SoundscapeController.setPrimaryVolume(this@NativeMainActivity, vol)
+                                    },
+                                    onToggleSecondaryLayer = { enabled ->
+                                        SoundscapeController.setSecondaryEnabled(this@NativeMainActivity, enabled)
+                                    },
+                                    onSecondaryVolumeChange = { vol ->
+                                        SoundscapeController.setSecondaryVolume(this@NativeMainActivity, vol)
+                                    },
+                                    onOpenSoundscapesSheet = { showSoundscapesSheet = true },
+                                    onDialogOpenChanged = { topBarDialogOpen = it }
+                                )
                             } else if (isLandscape) {
                                 StatusLine(
                                     isFocusRunning = uiState.isRunning,
@@ -511,6 +595,7 @@ class NativeMainActivity : ComponentActivity() {
                                 FocusHomeScreen(
                                     uiState = uiState,
                                     economyState = economyState,
+                                    microGoal = workspaceState.microGoal,
                                     onSelectMode = focusViewModel::selectMode,
                                     onSelectPreset = focusViewModel::selectPreset,
                                     onAdjustCustomMinutes = focusViewModel::adjustCustomMinutes,
@@ -578,6 +663,7 @@ class NativeMainActivity : ComponentActivity() {
                                 InsightsScreen(
                                     selectedTab = insightsSubTab,
                                     onSelectTab = { insightsSubTab = it },
+                                    hasPinnedTopBar = isLandscape && !isNotesImmersive,
                                     analyticsState = analyticsState,
                                     onSelectAnalyticsWindow = analyticsViewModel::selectWindow,
                                     onRefreshAnalytics = analyticsViewModel::refresh,
@@ -1131,6 +1217,9 @@ class NativeMainActivity : ComponentActivity() {
                             onSecondaryVolumeChange = { vol ->
                                 SoundscapeController.setSecondaryVolume(this@NativeMainActivity, vol)
                             },
+                            onLayerBalanceChange = { balance ->
+                                SoundscapeController.setLayerBalance(this@NativeMainActivity, balance)
+                            },
                             onDismiss = { showSoundscapesSheet = false }
                         )
                     }
@@ -1379,6 +1468,11 @@ class NativeMainActivity : ComponentActivity() {
                                     settingsSheetTitleRes = R.string.settings_byok_title
                                     showSettings = true
                                 },
+                                selectedSplitTab = workspaceState.activeSplitTab,
+                                onSelectSplitTab = workspaceController::setSplitTab,
+                                videoPlayPauseToggleToken = workspaceState.videoPlayPauseToggleToken,
+                                openTimestampNoteToken = workspaceState.openTimestampNoteToken,
+                                onTextInputFocusChanged = workspaceController::setTextInputFocused,
                                 modifier = playerModifier
                             )
                         }

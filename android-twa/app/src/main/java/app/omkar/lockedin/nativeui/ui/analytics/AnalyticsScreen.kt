@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import app.omkar.lockedin.nativeui.ui.insights.BentoCardPair
+import app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
 import app.omkar.lockedin.nativeui.ui.theme.AdaptiveWidthClass
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -168,46 +170,66 @@ fun AnalyticsScreen(
             }
 
             else -> {
+                val bentoColumns = WorkspaceLayoutPolicy.bentoColumns(screenWidthDp)
+                val bentoGutter = metrics.gutterDp.dp
                 item(key = "analytics_totals", contentType = "totals") {
                     TotalsGrid(
                         totals = report.totals,
                         columns = if (metrics.widthClass == AdaptiveWidthClass.COMPACT) 2 else 4
                     )
                 }
-                item(key = "analytics_streaks", contentType = "streaks") {
-                    StreakCard(streaks = report.streaks)
-                }
-                item(key = "analytics_trend", contentType = "chart") {
-                    FocusTrendCard(
-                        trend = report.trend,
-                        window = report.window,
-                        windowTotal = when (report.window) {
-                            AnalyticsEngine.TrendWindow.WEEK -> {
-                                report.totals.lastSevenDaysMinutes
-                            }
-                            AnalyticsEngine.TrendWindow.MONTH -> {
-                                report.totals.lastThirtyDaysMinutes
-                            }
-                        },
-                        onSelectWindow = onSelectWindow
+                item(key = "analytics_bento_streaks_trend", contentType = "bento_pair") {
+                    BentoCardPair(
+                        columns = bentoColumns,
+                        gutter = bentoGutter,
+                        first = { StreakCard(streaks = report.streaks) },
+                        second = {
+                            FocusTrendCard(
+                                trend = report.trend,
+                                window = report.window,
+                                windowTotal = when (report.window) {
+                                    AnalyticsEngine.TrendWindow.WEEK -> report.totals.lastSevenDaysMinutes
+                                    AnalyticsEngine.TrendWindow.MONTH -> report.totals.lastThirtyDaysMinutes
+                                },
+                                onSelectWindow = onSelectWindow
+                            )
+                        }
                     )
                 }
-                if (report.subjects.isNotEmpty()) {
-                    item(key = "analytics_subjects", contentType = "breakdown") {
-                        BreakdownCard(
-                            title = "Subject Distribution",
-                            subtitle = "All-time focus split by subject",
-                            slices = report.subjects
-                        )
-                    }
-                }
-                if (report.modes.isNotEmpty()) {
-                    item(key = "analytics_modes", contentType = "breakdown") {
-                        BreakdownCard(
-                            title = "Focus Modes",
-                            subtitle = "How you spent your focus sessions",
-                            slices = report.modes
-                        )
+                if (report.subjects.isNotEmpty() || report.modes.isNotEmpty()) {
+                    item(key = "analytics_bento_breakdowns", contentType = "bento_pair") {
+                        when {
+                            report.subjects.isNotEmpty() && report.modes.isNotEmpty() -> {
+                                BentoCardPair(
+                                    columns = bentoColumns,
+                                    gutter = bentoGutter,
+                                    first = {
+                                        BreakdownCard(
+                                            title = "Subject Distribution",
+                                            subtitle = "All-time focus split by subject",
+                                            slices = report.subjects
+                                        )
+                                    },
+                                    second = {
+                                        BreakdownCard(
+                                            title = "Focus Modes",
+                                            subtitle = "How you spent your focus sessions",
+                                            slices = report.modes
+                                        )
+                                    }
+                                )
+                            }
+                            report.subjects.isNotEmpty() -> BreakdownCard(
+                                title = "Subject Distribution",
+                                subtitle = "All-time focus split by subject",
+                                slices = report.subjects
+                            )
+                            else -> BreakdownCard(
+                                title = "Focus Modes",
+                                subtitle = "How you spent your focus sessions",
+                                slices = report.modes
+                            )
+                        }
                     }
                 }
                 heatmap?.let { data ->

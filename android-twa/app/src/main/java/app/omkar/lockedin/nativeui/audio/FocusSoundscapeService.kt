@@ -151,6 +151,7 @@ class FocusSoundscapeService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        SoundscapeController.releaseSecondaryLayer()
         mediaSession?.run {
             player.release()
             release()
