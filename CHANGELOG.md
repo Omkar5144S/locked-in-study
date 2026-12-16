@@ -10,13 +10,13 @@
 - **Pure-JVM Tests (`WorkspaceControllerTest.kt`, `TimestampedNoteTagsTest.kt`, `SoundscapeMixerTest.kt`, `HardwareShortcutGuardTest.kt`)**: Added unit tests for `WorkspaceController` / `WorkspaceLayoutPolicy`, tagged note round-trip & auto-pause, dual-layer mixer math & focus-awareness, and shortcut guards.
 - **Version bump**: `2.5.0` / `versionCode 261`.
 
-## v2.4.0 — OCR + Auto-Extraction (2026-12-17)
+## v2.4.1 — OCR + Auto-Extraction (2026-12-17)
 
 - **Unified Document Import Pipeline (`DocumentImportLogic.kt`, `DocumentImportPipeline.kt`, `PendingExtractionStore.kt`, `DocumentImportSheet.kt`)**: Added camera (`FileProvider`), gallery, and PDF (`PdfRenderer`, capped at 10 pages / `1600px` with page progress and clear password/corrupt errors) capture flow. Includes in-app image rotation and vertical/preset cropping before on-device ML Kit OCR (`play-services-mlkit-text-recognition`), plus user-approved Gemini Vision fallback (`AiRestClient.generateStructuredJsonWithImage`) when ML Kit OCR is unavailable.
 - **Strict Structured Extraction & Review (`DocumentImportLogic.kt`, `DocumentImportSheet.kt`)**: Sends normalized OCR text to Gemini via `AiRestClient.generateStructuredJson` with strict JSON validation—missing options remain empty and non-`A`/`B`/`C`/`D` or missing answers stay `Unconfirmed` (never invented). Includes per-question accept/reject, inline editing, duplicate detection against `PyqBankStore` and `StudyHistoryStore` Mistake Log, and an offline/no-BYOK `PendingExtractionStore` queue so raw OCR text is preserved for retry without fake questions.
 - **PYQ Auto-Importer & Student Reference Uploader (`PyqBankScreen.kt`, `PyqBankStore.kt`, `AiDoubtScreen.kt`, `NotesPowerUi.kt`, `NotebookScreen.kt`)**: Added `"Import PYQ"` in PYQ Bank (commits validated questions to `PyqBankStore` local `imported_pyq_json`) and `"Scan Photo / PDF"` / `"Scan"` in AI Tutor and Notes (supports inline Instant Practice, Solve in AI Tutor, and Mistake Log save via `StudyHistoryStore.logNotebookMistake` + compressed photo attachment).
 - **Pure-JVM Tests (`DocumentImportH4Test.kt`)**: Added unit tests for PDF page-cap/progress state, OCR text normalization, extraction schema validation (missing options, malformed JSON, non-A/B/C/D answers), duplicate detection, review state transitions, and pending-queue serialization.
-- **Version bump**: `2.4.0` / `versionCode 260`.
+- **Version bump**: `2.4.1` / `versionCode 261`.
 
 ## v2.3.0 — Live AI Companion (2026-12-17)
 
