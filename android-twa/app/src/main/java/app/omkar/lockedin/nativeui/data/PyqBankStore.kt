@@ -324,6 +324,7 @@ object PyqBankStore {
     private const val KEY_REMINDER_HOUR = "daily_reminder_hour"
     private const val KEY_REMINDER_MINUTE = "daily_reminder_minute"
     private const val KEY_CUSTOM_JSON = "custom_pyq_json"
+    private const val KEY_IMPORTED_JSON = "imported_pyq_json"
     private const val FIRESTORE_BASE =
         "https://firestore.googleapis.com/v1/projects/my-study-project-c37cd/databases/(default)/documents"
 
@@ -335,12 +336,27 @@ object PyqBankStore {
         return PyqBankLogic.parse(json)
     }
 
-    fun loadBundled(context: Context): List<PyqQuestion> =
-        PyqBankLogic.mergeBundledAndCustom(loadBundledOnly(context), loadCachedCustom(context))
+    fun loadBundled(context: Context): List<PyqQuestion> {
+        val base = PyqBankLogic.mergeBundledAndCustom(loadBundledOnly(context), loadCachedCustom(context))
+        return PyqBankLogic.mergeBundledAndCustom(base, loadImported(context))
+    }
 
     fun bundledCount(context: Context): Int = runCatching { loadBundledOnly(context).size }.getOrDefault(0)
 
     fun customCount(context: Context): Int = loadCachedCustom(context).size
+
+    fun loadImported(context: Context): List<PyqQuestion> {
+        val raw = prefs(context).getString(KEY_IMPORTED_JSON, null) ?: return emptyList()
+        return runCatching { PyqBankLogic.parse(raw) }.getOrDefault(emptyList())
+    }
+
+    fun saveImportedQuestions(context: Context, newQuestions: List<PyqQuestion>): Int {
+        if (newQuestions.isEmpty()) return 0
+        val existing = loadImported(context)
+        val merged = PyqBankLogic.mergeBundledAndCustom(existing, newQuestions)
+        prefs(context).edit().putString(KEY_IMPORTED_JSON, PyqBankLogic.toJsonArray(merged)).apply()
+        return merged.size - existing.size
+    }
 
     fun loadCachedCustom(context: Context): List<PyqQuestion> {
         val raw = prefs(context).getString(KEY_CUSTOM_JSON, null) ?: return emptyList()

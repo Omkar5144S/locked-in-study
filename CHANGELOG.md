@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.4.0 — OCR + Auto-Extraction (2026-12-17)
+
+- **Unified Document Import Pipeline (`DocumentImportLogic.kt`, `DocumentImportPipeline.kt`, `PendingExtractionStore.kt`, `DocumentImportSheet.kt`)**: Added camera (`FileProvider`), gallery, and PDF (`PdfRenderer`, capped at 10 pages / `1600px` with page progress and clear password/corrupt errors) capture flow. Includes in-app image rotation and vertical/preset cropping before on-device ML Kit OCR (`play-services-mlkit-text-recognition`), plus user-approved Gemini Vision fallback (`AiRestClient.generateStructuredJsonWithImage`) when ML Kit OCR is unavailable.
+- **Strict Structured Extraction & Review (`DocumentImportLogic.kt`, `DocumentImportSheet.kt`)**: Sends normalized OCR text to Gemini via `AiRestClient.generateStructuredJson` with strict JSON validation—missing options remain empty and non-`A`/`B`/`C`/`D` or missing answers stay `Unconfirmed` (never invented). Includes per-question accept/reject, inline editing, duplicate detection against `PyqBankStore` and `StudyHistoryStore` Mistake Log, and an offline/no-BYOK `PendingExtractionStore` queue so raw OCR text is preserved for retry without fake questions.
+- **PYQ Auto-Importer & Student Reference Uploader (`PyqBankScreen.kt`, `PyqBankStore.kt`, `AiDoubtScreen.kt`, `NotesPowerUi.kt`, `NotebookScreen.kt`)**: Added `"Import PYQ"` in PYQ Bank (commits validated questions to `PyqBankStore` local `imported_pyq_json`) and `"Scan Photo / PDF"` / `"Scan"` in AI Tutor and Notes (supports inline Instant Practice, Solve in AI Tutor, and Mistake Log save via `StudyHistoryStore.logNotebookMistake` + compressed photo attachment).
+- **Pure-JVM Tests (`DocumentImportH4Test.kt`)**: Added unit tests for PDF page-cap/progress state, OCR text normalization, extraction schema validation (missing options, malformed JSON, non-A/B/C/D answers), duplicate detection, review state transitions, and pending-queue serialization.
+- **Version bump**: `2.4.0` / `versionCode 260`.
+
+## v2.3.0 — Live AI Companion (2026-12-17)
+
+- **Dynamic AI Artifact Cache & Honest States (`AiArtifactCache.kt`, `AiUiState.kt`, `AiCompanionDrawer.kt`)**: Added file-backed, schema-versioned, size-capped (`2 MB`), TTL-checked (`30 days`) `AiArtifactCache` keyed by content hash + feature (`ROADMAP`, `WHITEBOARD`, `MIND_MAP`). Wired sealed `AiUiState` (`Unconfigured`, `Offline`, `Generating`, `Ready`, `Error`) across Roadmap, Socratic Whiteboard, and Mind-Map with offline cache reload.
+- **Mind-Map Model & Pure Parser (`MindMapModels.kt`)**: Added `MindMapNode`, `MindMapEdge`, `MindMapGraph`, and `MindMapParser.parseDynamicMindMapJson` (nodes, edges, labels, timestamps, dangling-edge filtering) with interactive `MindMapPanel` and one-tap timestamp seek.
+- **Real Gemini SSE Streaming & Spatial AI Guide (`AiRestClient.kt`, `AiCompanionDrawer.kt`)**: Added `GeminiSseParser` and `AiRestClient.streamExplanation` (`streamGenerateContent?alt=sse` for Gemini; honest non-streaming fallback for other providers). Docked `GeometricFocusOrb` in AI Guide header, spring-animated to active Whiteboard node with waveform pulse during streaming, respecting reduced-motion accessibility.
+- **Ask AI Hidden Context & Explain This Moment (`AiDoubtViewModel.kt`, `AiDoubtScreen.kt`, `StudySplitPane.kt`)**: Replaced visible 5-line video prefill with hidden `VideoContextMetadata` injected via `PromptContextFormatter`; added 1-tap `Explain This Moment` button and optional `Attach Photo` picker (`ActivityResultContracts.GetContent`).
+- **Pure-JVM Tests (`AiH3LogicTest.kt`)**: Added unit tests for `AiArtifactCache` TTL/size-cap eviction, `AiUiState` transitions, `GeminiSseParser`, `MindMapParser`, and `PromptContextFormatter`.
+- **Version bump**: `2.3.0` / `versionCode 259`.
+
 ## v2.2.4 — Audit closure (2026-12-17)
 
 - **Leaderboard & Profile/Landscape polish (`LeaderboardSheet.kt`, `GlassSurface.kt`, `ProfileSheet.kt`, `NativeMainActivity.kt`, `LandscapeDashboard.kt`)**: Prevented `1.5x` Phone-Down bonus badge from squeezing vertically at 360dp; added `statusBarsPadding()` to `GlassModalBottomSheet` and top spacing in `ProfileSheet` so the Scholar header never clips behind the sheet handle or top inset; wired `MascotVisibilityPrefs` into `NativeMainActivity` so Hide Mascot hides Ember Fox in both portrait and landscape; fixed duplicate `"1 days"` + `"1d"` in `LandscapeDashboard` Streak tile with proper singular/plural formatting.

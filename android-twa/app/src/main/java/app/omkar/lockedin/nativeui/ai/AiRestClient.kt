@@ -4,8 +4,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -188,6 +190,48 @@ object AiRestClient {
         }
     }
 
+    /**
+     * User-approved Gemini Vision fallback when on-device ML Kit OCR is unavailable.
+     * Never called without explicit user consent in the UI.
+     */
+    suspend fun generateStructuredJsonWithImage(
+        config: ByokConfig,
+        systemPrompt: String,
+        userPrompt: String,
+        jpegBytes: ByteArray,
+        maxOutputTokens: Int = 2048
+    ): AiRestResponse = withContext(Dispatchers.IO) {
+        if (!config.isConfigured) {
+            return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
+        }
+        if (config.provider != AiProvider.GEMINI) {
+            return@withContext AiRestResponse(
+                ok = false,
+                errorMessage = "Direct image vision fallback requires a Gemini BYOK key."
+            )
+        }
+        val model = config.model.trim().ifBlank { config.provider.defaultModel }
+        val base64 = java.util.Base64.getEncoder().encodeToString(jpegBytes)
+        val userParts = JSONArray()
+            .put(
+                JSONObject().put(
+                    "inlineData",
+                    JSONObject()
+                        .put("mimeType", "image/jpeg")
+                        .put("data", base64)
+                )
+            )
+            .put(JSONObject().put("text", userPrompt))
+        callGeminiParts(
+            apiKey = config.apiKey.trim(),
+            model = model,
+            systemPrompt = systemPrompt,
+            userParts = userParts,
+            responseMimeType = "application/json",
+            maxOutputTokens = maxOutputTokens
+        )
+    }
+
     private fun buildSystemPrompt(
         streamName: String,
         subject: String,
@@ -210,6 +254,22 @@ object AiRestClient {
         model: String,
         systemPrompt: String,
         userPrompt: String,
+        responseMimeType: String? = null,
+        maxOutputTokens: Int = 2048
+    ): AiRestResponse = callGeminiParts(
+        apiKey = apiKey,
+        model = model,
+        systemPrompt = systemPrompt,
+        userParts = JSONArray().put(JSONObject().put("text", userPrompt)),
+        responseMimeType = responseMimeType,
+        maxOutputTokens = maxOutputTokens
+    )
+
+    private fun callGeminiParts(
+        apiKey: String,
+        model: String,
+        systemPrompt: String,
+        userParts: JSONArray,
         responseMimeType: String? = null,
         maxOutputTokens: Int = 2048
     ): AiRestResponse {
@@ -237,7 +297,7 @@ object AiRestClient {
                 JSONArray().put(
                     JSONObject()
                         .put("role", "user")
-                        .put("parts", JSONArray().put(JSONObject().put("text", userPrompt)))
+                        .put("parts", userParts)
                 )
             )
             put("generationConfig", genConfig)
@@ -405,5 +465,148 @@ object AiRestClient {
             rawBody
         }.trim().take(160)
         return if (detail.isNotBlank()) "HTTP $code: $detail" else "HTTP $code"
+    }
+
+    /**
+     * Streams an explanation using real Gemini SSE (`streamGenerateContent?alt=sse`).
+     * Providers without SSE streaming here use a single non-streaming request (never fake streaming).
+     */
+    suspend fun streamExplanation(
+        config: ByokConfig,
+        systemPrompt: String,
+        userPrompt: String,
+        maxOutputTokens: Int = 1024,
+        onDelta: suspend (String) -> Unit
+    ): AiRestResponse = withContext(Dispatchers.IO) {
+        if (!config.isConfigured) {
+            return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
+        }
+        val cleanKey = config.apiKey.trim()
+        val model = config.model.trim().ifBlank { config.provider.defaultModel }
+        when (config.provider) {
+            AiProvider.GEMINI -> streamGeminiSse(cleanKey, model, systemPrompt, userPrompt, maxOutputTokens, onDelta)
+            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
+                callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt)
+        }
+    }
+
+    private suspend fun streamGeminiSse(
+        apiKey: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String,
+        maxOutputTokens: Int,
+        onDelta: suspend (String) -> Unit
+    ): AiRestResponse {
+        val encodedModel = URLEncoder.encode(model, "UTF-8")
+        val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:streamGenerateContent?alt=sse&key=$encodedKey"
+
+        val genConfig = JSONObject()
+            .put("temperature", 0.3)
+            .put("maxOutputTokens", maxOutputTokens)
+        val payload = JSONObject().apply {
+            put(
+                "systemInstruction",
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt)))
+            )
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject()
+                        .put("role", "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", userPrompt)))
+                )
+            )
+            put("generationConfig", genConfig)
+        }.toString()
+
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                doOutput = true
+                setRequestProperty("Accept", "text/event-stream")
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                val bytes = payload.toByteArray(StandardCharsets.UTF_8)
+                setFixedLengthStreamingMode(bytes.size)
+                outputStream.use { it.write(bytes) }
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val errBody = readStream(conn.errorStream)
+                return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, errBody))
+            }
+            val reader = BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8))
+            val fullText = GeminiSseParser.parseStream(reader) { delta ->
+                withContext(Dispatchers.Main) { onDelta(delta) }
+            }
+            if (fullText.isBlank()) {
+                AiRestResponse(ok = false, httpCode = code, errorMessage = "Empty streaming response from Gemini.")
+            } else {
+                AiRestResponse(ok = true, text = fullText.trim(), httpCode = code)
+            }
+        } catch (e: Exception) {
+            AiRestResponse(ok = false, httpCode = 0, errorMessage = e.message ?: e.javaClass.simpleName)
+        } finally {
+            conn?.disconnect()
+        }
+    }
+}
+
+/**
+ * Pure-JVM SSE parser for Gemini `streamGenerateContent?alt=sse` responses.
+ */
+object GeminiSseParser {
+    private val TEXT_FIELD_REGEX = Regex(""""text"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+
+    fun parseSseLine(line: String): String? {
+        val trimmed = line.trim()
+        if (!trimmed.startsWith("data:")) return null
+        val jsonPart = trimmed.removePrefix("data:").trim()
+        if (jsonPart.isBlank() || jsonPart == "[DONE]") return null
+        val sb = StringBuilder()
+        for (match in TEXT_FIELD_REGEX.findAll(jsonPart)) {
+            val raw = match.groupValues[1]
+            if (raw.isNotEmpty()) sb.append(unescapeJsonString(raw))
+        }
+        return sb.toString().takeIf { it.isNotEmpty() }
+    }
+
+    private fun unescapeJsonString(raw: String): String {
+        val out = StringBuilder(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i]
+            if (c == '\\' && i + 1 < raw.length) {
+                when (val next = raw[i + 1]) {
+                    'n' -> out.append('\n')
+                    'r' -> out.append('\r')
+                    't' -> out.append('\t')
+                    '"' -> out.append('"')
+                    '\\' -> out.append('\\')
+                    '/' -> out.append('/')
+                    else -> out.append(next)
+                }
+                i += 2
+            } else {
+                out.append(c)
+                i += 1
+            }
+        }
+        return out.toString()
+    }
+
+    suspend fun parseStream(reader: BufferedReader, onDelta: suspend (String) -> Unit): String {
+        val acc = StringBuilder()
+        var line: String?
+        while (reader.readLine().also { line = it } != null) {
+            val delta = parseSseLine(line ?: continue) ?: continue
+            acc.append(delta)
+            onDelta(delta)
+        }
+        return acc.toString()
     }
 }

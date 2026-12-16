@@ -77,10 +77,23 @@ import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.StudyVideo
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ai.AiArtifactCache
+import app.omkar.lockedin.nativeui.ai.AiArtifactFeature
+import app.omkar.lockedin.nativeui.ai.AiUiState
+import app.omkar.lockedin.nativeui.ai.AiUiStateLogic
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
+import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import app.omkar.lockedin.nativeui.ui.theme.tabular
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
+import java.io.File
 import kotlin.math.roundToInt
 import androidx.compose.material3.TextButton
 import kotlinx.coroutines.CancellationException
@@ -88,7 +101,8 @@ import kotlinx.coroutines.launch
 
 private enum class CompanionSubTab(val label: String) {
     ROADMAP("Roadmap"),
-    WHITEBOARD("Whiteboard")
+    WHITEBOARD("Whiteboard"),
+    MIND_MAP("Mind-Map")
 }
 
 private object CompanionRoadmapStore {
@@ -140,8 +154,12 @@ fun AiCompanionDrawer(
     val context = LocalContext.current
     val palette = LocalLockedInPalette.current
     val prefs = remember(context) { CompanionRoadmapStore.prefs(context) }
+    val artifactCache = remember(context) { AiArtifactCache(File(context.filesDir, "ai_artifact_cache")) }
+    val contentKey = remember(video.id, video.title) { "${video.id}|${video.title}" }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val motionScale = rememberMotionDurationScale()
+    val reducedMotion = motionScale == 0f
 
     val lectureTags = remember(video.chapter, video.channelName) {
         listOfNotNull(
@@ -153,7 +171,8 @@ fun AiCompanionDrawer(
     val safeDuration = if (video.durationSec > 0) video.durationSec else 3600
     var roadmap by remember(video.id, video.title, video.subject, video.durationSec, lectureTags) {
         mutableStateOf(
-            CompanionRoadmapStore.loadDynamicRoadmapJson(prefs, video.id)?.let { cachedJson ->
+            (artifactCache.get(contentKey, AiArtifactFeature.ROADMAP)
+                ?: CompanionRoadmapStore.loadDynamicRoadmapJson(prefs, video.id))?.let { cachedJson ->
                 VideoRoadmapPlanner.parseDynamicRoadmapJson(
                     rawJson = cachedJson,
                     videoId = video.id,
@@ -171,7 +190,8 @@ fun AiCompanionDrawer(
 
     var deck by remember(video.id, video.title, video.subject, lectureTags) {
         mutableStateOf(
-            CompanionRoadmapStore.loadDynamicWhiteboardJson(prefs, video.id)?.let { cachedJson ->
+            (artifactCache.get(contentKey, AiArtifactFeature.WHITEBOARD)
+                ?: CompanionRoadmapStore.loadDynamicWhiteboardJson(prefs, video.id))?.let { cachedJson ->
                 SocraticWhiteboardEngine.parseDynamicWhiteboardJson(
                     rawJson = cachedJson,
                     title = video.title,
@@ -181,6 +201,24 @@ fun AiCompanionDrawer(
             }
         )
     }
+    var mindMap by remember(video.id, video.title, video.subject) {
+        mutableStateOf(
+            artifactCache.get(contentKey, AiArtifactFeature.MIND_MAP)?.let { cachedJson ->
+                MindMapParser.parseDynamicMindMapJson(
+                    rawJson = cachedJson,
+                    title = video.title,
+                    subject = video.subject
+                )
+            }
+        )
+    }
+    var selectedMindMapNode by remember(video.id, mindMap) {
+        mutableStateOf(mindMap?.nodes?.firstOrNull())
+    }
+    var isGeneratingMindMap by remember(video.id) { mutableStateOf(false) }
+    var mindMapError by remember(video.id) { mutableStateOf<String?>(null) }
+    var streamedExplanation by remember(video.id) { mutableStateOf("") }
+    var isStreamingExplanation by remember(video.id) { mutableStateOf(false) }
     var stepIndex by remember(video.id) { mutableIntStateOf(0) }
     var stepStates by remember(video.id, deck?.id) {
         mutableStateOf(deck?.steps?.map { SocraticStepState() }.orEmpty())
@@ -228,7 +266,7 @@ fun AiCompanionDrawer(
                         tags = lectureTags
                     )
                     if (parsed != null) {
-                        CompanionRoadmapStore.saveDynamicRoadmapJson(prefs, video.id, res.text)
+                        artifactCache.put(contentKey, AiArtifactFeature.ROADMAP, res.text)
                         roadmap = parsed
                     } else {
                         roadmapError = "Could not parse AI roadmap."
@@ -240,6 +278,68 @@ fun AiCompanionDrawer(
                 roadmapError = null
             } finally {
                 isGeneratingRoadmap = false
+            }
+        }
+    }
+
+    fun generateMindMap() {
+        if (isGeneratingMindMap) return
+        val byok = ByokVault.getConfig(context)
+        if (!byok.isConfigured) {
+            mindMapError = "Add your API key in Settings -> AI Key / BYOK to generate a Mind-Map."
+            return
+        }
+        isGeneratingMindMap = true
+        mindMapError = null
+        scope.launch {
+            try {
+                val sys = "You are a concise study architect. Return ONLY valid JSON with keys: title, subject, nodes (array of {id, label, summary, timestampSec, x, y} with x,y in 0.1..0.9), edges (array of {fromId, toId, label})."
+                val usr = "Create a 5-7 node concept mind-map for lecture \"${video.title}\" (${video.subject}). Include realistic timestampSec values within 0..$safeDuration."
+                val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1200)
+                if (res.ok) {
+                    val parsed = MindMapParser.parseDynamicMindMapJson(res.text, video.title, video.subject)
+                    if (parsed != null) {
+                        artifactCache.put(contentKey, AiArtifactFeature.MIND_MAP, res.text)
+                        mindMap = parsed
+                        selectedMindMapNode = parsed.nodes.firstOrNull()
+                    } else {
+                        mindMapError = "Could not parse AI mind-map."
+                    }
+                } else {
+                    mindMapError = AiOfflinePolicy.messageFor(res, fallback = "Request failed.")
+                }
+            } catch (_: CancellationException) {
+                mindMapError = null
+            } finally {
+                isGeneratingMindMap = false
+            }
+        }
+    }
+
+    fun streamActiveNodeExplanation(nodeLabel: String, nodeSummary: String) {
+        if (isStreamingExplanation) return
+        val byok = ByokVault.getConfig(context)
+        if (!byok.isConfigured) return
+        isStreamingExplanation = true
+        streamedExplanation = ""
+        spatialTeachingActive = true
+        scope.launch {
+            try {
+                val sys = "You are a concise Socratic tutor. Explain this single concept node in 3-4 crisp sentences with key formula/insight."
+                val usr = "Lecture: \"${video.title}\" (${video.subject}). Node: $nodeLabel. Context: $nodeSummary"
+                val res = AiRestClient.streamExplanation(byok, sys, usr, maxOutputTokens = 400) { delta ->
+                    streamedExplanation += delta
+                }
+                if (res.ok && streamedExplanation.isBlank()) {
+                    // Non-streaming provider returned full text at once
+                    streamedExplanation = res.text
+                } else if (!res.ok) {
+                    streamedExplanation = AiOfflinePolicy.messageFor(res, fallback = "Could not stream explanation.")
+                }
+            } catch (_: CancellationException) {
+                // Ignore cancellation
+            } finally {
+                isStreamingExplanation = false
             }
         }
     }
@@ -273,7 +373,7 @@ fun AiCompanionDrawer(
                         tags = lectureTags
                     )
                     if (parsed != null) {
-                        CompanionRoadmapStore.saveDynamicWhiteboardJson(prefs, video.id, res.text)
+                        artifactCache.put(contentKey, AiArtifactFeature.WHITEBOARD, res.text)
                         lastSuccessfulDeck = parsed
                         deck = parsed
                         stepIndex = 0
@@ -494,6 +594,47 @@ fun AiCompanionDrawer(
                     }
                 }
             }
+            }
+        } else if (subTab == CompanionSubTab.MIND_MAP) {
+            val currentMap = mindMap
+            val hasKey = ByokVault.getConfig(context).isConfigured
+            if (currentMap == null) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(Dimens.space3),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                ) {
+                    GeometricFocusOrb(size = 28.dp, active = isGeneratingMindMap)
+                    Text(
+                        text = if (isGeneratingMindMap) "Generating Mind-Map..." else "AI Concept Mind-Map",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = when {
+                            isGeneratingMindMap -> "Mapping key concepts, edges, and timestamps with Gemini..."
+                            !hasKey -> "Add your Gemini/AI API key in Settings -> AI Key / BYOK to generate a live Mind-Map."
+                            else -> mindMapError ?: "Tap Generate to build an interactive concept Mind-Map."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    if (hasKey && !isGeneratingMindMap) {
+                        Button(onClick = { generateMindMap() }) {
+                            Text("Generate Mind-Map")
+                        }
+                    }
+                }
+            } else {
+                MindMapPanel(
+                    graph = currentMap,
+                    selectedNode = selectedMindMapNode,
+                    onSelectNode = { selectedMindMapNode = it },
+                    onJumpToTimestamp = { sec -> onSeek(sec.toFloat()) },
+                    onRegenerate = { generateMindMap() },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
             }
         } else {
             val currentDeck = deck
@@ -779,17 +920,120 @@ fun AiCompanionDrawer(
             }
             val animatedPos by animateOffsetAsState(
                 targetValue = Offset(targetX, targetY),
-                animationSpec = spring(
+                animationSpec = if (reducedMotion) snap() else spring(
                     dampingRatio = 0.78f,
                     stiffness = 320f
                 ),
                 label = "spatial_teaching_orb"
             )
+            val pulseScale by rememberInfiniteTransition(label = "orb_wave_pulse").animateFloat(
+                initialValue = 1f,
+                targetValue = if (isStreamingExplanation && !reducedMotion) 1.18f else 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = androidx.compose.animation.core.tween(420),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "orb_scale"
+            )
             SpatialTeachingOrb(
-                isSpeaking = isGeneratingBoard || spatialTeachingActive,
+                isSpeaking = isGeneratingBoard || isStreamingExplanation || spatialTeachingActive,
                 modifier = Modifier
                     .offset { IntOffset(animatedPos.x.roundToInt(), animatedPos.y.roundToInt()) }
+                    .graphicsLayer {
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                    }
             )
+        }
+    }
+}
+
+@Composable
+private fun MindMapPanel(
+    graph: MindMapGraph,
+    selectedNode: MindMapNode?,
+    onSelectNode: (MindMapNode) -> Unit,
+    onJumpToTimestamp: (Int) -> Unit,
+    onRegenerate: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${graph.subject} Mind-Map (${graph.nodes.size} nodes)",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary
+            )
+            TextButton(onClick = onRegenerate) {
+                Text("Regenerate", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(graph.nodes.size) { idx ->
+                val node = graph.nodes[idx]
+                val isSelected = selectedNode?.id == node.id
+                val outgoing = graph.edges.filter { it.fromId == node.id }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(if (isSelected) palette.primary.copy(alpha = 0.14f) else palette.elevated)
+                        .border(
+                            1.dp,
+                            if (isSelected) palette.primary else palette.border,
+                            RoundedCornerShape(Dimens.radiusSm)
+                        )
+                        .clickable { onSelectNode(node) }
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = node.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (node.timestampSec > 0) {
+                            TextButton(onClick = { onJumpToTimestamp(node.timestampSec) }) {
+                                Text(
+                                    text = "▶ ${node.timestampSec / 60}:${(node.timestampSec % 60).toString().padStart(2, '0')}",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = node.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    if (outgoing.isNotEmpty()) {
+                        Text(
+                            text = "Links: " + outgoing.joinToString(", ") { e ->
+                                val targetLabel = graph.nodes.firstOrNull { it.id == e.toId }?.label ?: e.toId
+                                if (e.label.isNotBlank()) "${e.label} -> $targetLabel" else targetLabel
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.primary
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -662,8 +662,14 @@ private fun AskAiTab(
 ) {
     val aiState by aiViewModel.uiState.collectAsState()
     val entrySecond by rememberUpdatedState(currentSecond)
-    LaunchedEffect(video.id) {
-        aiViewModel.prefillFromVideo(video.title, video.channelName, entrySecond)
+    LaunchedEffect(video.id, currentSecond.toInt()) {
+        aiViewModel.setVideoContext(
+            videoTitle = video.title,
+            channelName = video.channelName,
+            subject = video.subject,
+            chapter = video.chapter,
+            positionSeconds = entrySecond
+        )
     }
     AiDoubtScreen(
         uiState = aiState,
@@ -672,6 +678,9 @@ private fun AskAiTab(
         onSelectMode = aiViewModel::selectMode,
         onQuestionChange = aiViewModel::updateQuestion,
         onSubmitDoubt = aiViewModel::submitDoubt,
+        onExplainThisMoment = aiViewModel::explainThisMoment,
+        onAttachImage = aiViewModel::attachImage,
+        onClearAttachment = aiViewModel::clearAttachment,
         onCancelDoubt = aiViewModel::cancelDoubt,
         onSaveToRevision = aiViewModel::saveEntryToRevisionDeck,
         onOpenHistoryEntry = aiViewModel::openHistoryEntry,

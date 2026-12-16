@@ -47,6 +47,43 @@ data class SampleSolvedDoubt(
     val answer: String
 )
 
+data class VideoContextMetadata(
+    val videoTitle: String,
+    val channelName: String = "",
+    val subject: String = "",
+    val chapter: String = "",
+    val timestampSec: Float = 0f
+)
+
+object PromptContextFormatter {
+    fun formatWithContext(
+        question: String,
+        context: VideoContextMetadata?,
+        hasAttachment: Boolean = false
+    ): String {
+        val clean = question.trim()
+        if (context == null) {
+            return if (hasAttachment) "$clean\n\n[Note: Student attached a reference image/screenshot.]" else clean
+        }
+        val stamp = TheaterLayoutLogic.formatTimestamp(context.timestampSec)
+        val metaLines = buildList {
+            add("Lecture: ${context.videoTitle.trim().take(120)}")
+            if (context.channelName.isNotBlank()) add("Channel: ${context.channelName.trim().take(60)}")
+            if (context.subject.isNotBlank()) add("Subject: ${context.subject.trim()}")
+            if (context.chapter.isNotBlank()) add("Chapter: ${context.chapter.trim()}")
+            add("Timestamp: $stamp")
+            if (hasAttachment) add("Attachment: Student attached a photo/screenshot.")
+        }.joinToString(" | ")
+        return "[Hidden Lecture Context: $metaLines]\n\nStudent Question: $clean"
+    }
+
+    fun explainMomentPrompt(context: VideoContextMetadata): String {
+        val stamp = TheaterLayoutLogic.formatTimestamp(context.timestampSec)
+        return "Explain this moment at $stamp in \"${context.videoTitle.trim().take(100)}\". " +
+            "Break down the key concept, formula, or exam trap likely being taught right here."
+    }
+}
+
 data class AiDoubtUiState(
     val streamId: String = "",
     val streamName: String = "Science (JEE / NEET)",
@@ -59,7 +96,9 @@ data class AiDoubtUiState(
     val errorMessage: String? = null,
     val statusMessage: String? = null,
     val history: List<DoubtHistoryEntry> = emptyList(),
-    val byokConfig: ByokConfig = ByokConfig()
+    val byokConfig: ByokConfig = ByokConfig(),
+    val videoContext: VideoContextMetadata? = null,
+    val attachedImageLabel: String? = null
 )
 
 class AiDoubtViewModel(application: Application) : AndroidViewModel(application) {
@@ -184,26 +223,43 @@ HAVING SUM(minutes) >= 120;
     }
 
     /**
-     * v2.0.7 Split Study: prefill the doubt box with the playing lecture and
-     * the current timestamp, so the student only adds the actual question.
-     * Uses the existing AI client/state only — no new provider.
+     * v2.3.0: Store video metadata + timestamp as hidden context instead of prefilling
+     * the visible input box.
      */
-    fun prefillFromVideo(videoTitle: String, channelName: String, positionSeconds: Float) {
-        val title = videoTitle.trim().take(120).ifBlank { "this lecture" }
-        val channel = channelName.trim().take(60)
-        val stamp = TheaterLayoutLogic.formatTimestamp(positionSeconds)
-        val prompt = if (channel.isBlank()) {
-            "I'm watching \"$title\" at $stamp. My doubt: "
-        } else {
-            "I'm watching \"$title\" by $channel at $stamp. My doubt: "
-        }
+    fun setVideoContext(
+        videoTitle: String,
+        channelName: String,
+        subject: String,
+        chapter: String,
+        positionSeconds: Float
+    ) {
         _uiState.update { state ->
             state.copy(
-                questionInput = prompt,
-                activeEntry = null,
+                videoContext = VideoContextMetadata(
+                    videoTitle = videoTitle,
+                    channelName = channelName,
+                    subject = subject,
+                    chapter = chapter,
+                    timestampSec = positionSeconds
+                ),
                 errorMessage = null
             )
         }
+    }
+
+    fun attachImage(label: String) {
+        _uiState.update { it.copy(attachedImageLabel = label.take(40).ifBlank { "Screenshot attached" }) }
+    }
+
+    fun clearAttachment() {
+        _uiState.update { it.copy(attachedImageLabel = null) }
+    }
+
+    fun explainThisMoment() {
+        val ctx = _uiState.value.videoContext ?: return
+        if (_uiState.value.isLoading) return
+        val prompt = PromptContextFormatter.explainMomentPrompt(ctx)
+        submitDoubtInternal(prompt)
     }
 
     fun selectSubject(subject: String) {
@@ -291,8 +347,13 @@ HAVING SUM(minutes) >= 120;
     }
 
     fun submitDoubt() {
+        val cleanQuestion = _uiState.value.questionInput.trim()
+        if (cleanQuestion.isEmpty()) return
+        submitDoubtInternal(cleanQuestion)
+    }
+
+    private fun submitDoubtInternal(cleanQuestion: String) {
         val state = _uiState.value
-        val cleanQuestion = state.questionInput.trim()
         if (cleanQuestion.isEmpty() || state.isLoading) return
 
         val cached = lookupCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion)
@@ -330,12 +391,17 @@ HAVING SUM(minutes) >= 120;
         activeJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null, byokConfig = config) }
             try {
+                val fullPrompt = PromptContextFormatter.formatWithContext(
+                    question = cleanQuestion,
+                    context = state.videoContext,
+                    hasAttachment = state.attachedImageLabel != null
+                )
                 val response = AiRestClient.solveDoubt(
                     config = config,
                     streamName = state.streamName,
                     subject = state.selectedSubject,
                     mode = state.selectedMode,
-                    question = cleanQuestion
+                    question = fullPrompt
                 )
                 if (response.ok) {
                     EconomyAndPetStore.awardDoubtSolved(appContext)

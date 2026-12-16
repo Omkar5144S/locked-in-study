@@ -122,6 +122,7 @@ fun PyqBankScreen(
     }
 
     var mode by remember { mutableStateOf(PyqMode.BROWSE) }
+    var showPyqImporter by remember { mutableStateOf(false) }
 
     // Browse state
     var browseStep by remember { mutableStateOf(BrowseStep.SUBJECTS) }
@@ -230,6 +231,11 @@ fun PyqBankScreen(
                     label = { Text(m.label) }
                 )
             }
+            FilterChip(
+                selected = showPyqImporter,
+                onClick = { showPyqImporter = true },
+                label = { Text("Import PYQ", maxLines = 1, softWrap = false) }
+            )
         }
 
         when (mode) {
@@ -324,6 +330,17 @@ fun PyqBankScreen(
                     onLaunchRevisionDeck(deck)
                 },
                 modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (showPyqImporter) {
+            app.omkar.lockedin.nativeui.ocr.DocumentImportSheet(
+                purpose = app.omkar.lockedin.nativeui.ocr.DocumentImportPurpose.PYQ_BANK,
+                defaultSubject = selectedSubject.ifBlank { "Physics" },
+                onDismiss = { showPyqImporter = false },
+                onPyqCommitted = {
+                    questions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(questions)
+                }
             )
         }
     }

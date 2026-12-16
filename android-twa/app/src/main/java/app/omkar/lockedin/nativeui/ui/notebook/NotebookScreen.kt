@@ -5968,6 +5968,7 @@ internal fun ProNotebookStudio(
                 var showVersionHistory by remember { mutableStateOf(false) }
                 var showAudioPanel by remember { mutableStateOf(false) }
                 var showSplitView by remember { mutableStateOf(false) }
+                var showDocScan by remember { mutableStateOf(false) }
                 val powerDeck = uiState.activeDeck
                 if (showPresentation && powerDeck != null) {
                     NotesPresentationDialog(powerDeck, onExit = { showPresentation = false })
@@ -6007,6 +6008,16 @@ internal fun ProNotebookStudio(
                             NotesSplitViewPanel(powerDeck, onDismiss = { showSplitView = false })
                         }
                     }
+                }
+                if (showDocScan && powerDeck != null) {
+                    app.omkar.lockedin.nativeui.ocr.DocumentImportSheet(
+                        purpose = app.omkar.lockedin.nativeui.ocr.DocumentImportPurpose.STUDENT_REFERENCE,
+                        defaultSubject = powerDeck.folderName.ifBlank { "Physics" },
+                        onDismiss = { showDocScan = false },
+                        onSendToAiTutor = { q, _ ->
+                            attachedVm?.setOcrExtractedText(q)
+                        }
+                    )
                 }
                 if (isImmersiveFullscreen) {
                     Column(modifier = Modifier.fillMaxSize().background(paperBgColor)) {
@@ -6407,6 +6418,7 @@ internal fun ProNotebookStudio(
                     onVersions = { showVersionHistory = true },
                     onAudio = { showAudioPanel = true },
                     onSplit = if (isLandscape) ({ showSplitView = true }) else null,
+                    onScan = { showDocScan = true },
                     modifier = Modifier.padding(horizontal = Dimens.space1)
                 )
 

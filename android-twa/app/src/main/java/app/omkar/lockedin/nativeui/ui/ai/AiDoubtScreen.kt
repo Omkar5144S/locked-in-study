@@ -117,6 +117,8 @@ import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import java.text.SimpleDateFormat
 import java.util.Date
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import java.util.Locale
 
 @Composable
@@ -127,6 +129,9 @@ fun AiDoubtScreen(
     onSelectMode: (TutorMode) -> Unit,
     onQuestionChange: (String) -> Unit,
     onSubmitDoubt: () -> Unit,
+    onExplainThisMoment: () -> Unit = {},
+    onAttachImage: (String) -> Unit = {},
+    onClearAttachment: () -> Unit = {},
     onCancelDoubt: () -> Unit = {},
     onSaveToRevision: (DoubtHistoryEntry) -> Unit = {},
     onOpenHistoryEntry: (DoubtHistoryEntry) -> Unit,
@@ -141,6 +146,13 @@ fun AiDoubtScreen(
     }
 
     val context = LocalContext.current
+    var showDocumentImporter by remember { mutableStateOf(false) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Screenshot"
+            onAttachImage(name)
+        }
+    }
     var isSpeaking by remember { mutableStateOf(false) }
     val tts = remember(context) {
         var instance: TextToSpeech? = null
@@ -531,6 +543,83 @@ fun AiDoubtScreen(
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 )
 
+                if (uiState.videoContext != null || uiState.attachedImageLabel != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (uiState.videoContext != null) {
+                            OutlinedButton(
+                                onClick = onExplainThisMoment,
+                                enabled = !uiState.isLoading,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "Explain This Moment (${TheaterLayoutLogic.formatTimestamp(uiState.videoContext.timestampSec)})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (uiState.attachedImageLabel != null) {
+                            OutlinedButton(
+                                onClick = onClearAttachment,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "${uiState.attachedImageLabel} ✕",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = { imagePicker.launch("image/*") },
+                                enabled = !uiState.isLoading,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Attach Photo",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { showDocumentImporter = true },
+                        enabled = !uiState.isLoading,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Scan Photo / PDF",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Text(
+                        text = "OCR + auto-extract DPPs & notes",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 if (!uiState.errorMessage.isNullOrBlank()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -825,6 +914,18 @@ fun AiDoubtScreen(
                 }
             }
         }
+    }
+    if (showDocumentImporter) {
+        app.omkar.lockedin.nativeui.ocr.DocumentImportSheet(
+            purpose = app.omkar.lockedin.nativeui.ocr.DocumentImportPurpose.STUDENT_REFERENCE,
+            defaultSubject = uiState.selectedSubject,
+            onDismiss = { showDocumentImporter = false },
+            onSendToAiTutor = { extractedQ, extractedSubject ->
+                val matched = uiState.subjects.firstOrNull { it.equals(extractedSubject, ignoreCase = true) }
+                if (matched != null) onSelectSubject(matched)
+                onQuestionChange(extractedQ)
+            }
+        )
     }
     }
 }

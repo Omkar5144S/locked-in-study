@@ -748,6 +748,10 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(isNotebookSettingsOpen = !it.isNotebookSettingsOpen) }
     }
 
+    fun setOcrExtractedText(text: String) {
+        _state.update { it.copy(ocrExtractedText = text.ifBlank { null }) }
+    }
+
     fun clearOcrExtractedText() {
         _state.update { it.copy(ocrExtractedText = null) }
     }

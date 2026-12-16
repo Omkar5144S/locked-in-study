@@ -709,6 +709,7 @@ fun NotesPowerBar(
     onVersions: () -> Unit,
     onAudio: () -> Unit,
     onSplit: (() -> Unit)?,
+    onScan: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -726,6 +727,11 @@ fun NotesPowerBar(
         if (onSplit != null) {
             TextButton(onClick = onSplit, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
                 Text(stringResource(R.string.notes_action_split), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+            }
+        }
+        if (onScan != null) {
+            TextButton(onClick = onScan, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
+                Text("Scan", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, maxLines = 1, softWrap = false)
             }
         }
     }
