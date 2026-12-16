@@ -57,7 +57,7 @@ fun LockedInEmptyState(
                 .background(SlateElevated),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(28.dp))
+            Icon(icon, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(28.dp)) // decorative
         }
         Spacer(Modifier.height(Dimens.space4))
         Text(

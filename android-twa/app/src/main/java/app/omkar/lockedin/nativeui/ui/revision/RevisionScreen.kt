@@ -164,7 +164,7 @@ fun RevisionScreen(
                             .border(1.dp, IndigoPrimary.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusSm)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Style, contentDescription = null, tint = IndigoBright)
+                        Icon(Icons.Rounded.Style, contentDescription = null, tint = IndigoBright) // decorative
                     }
                     Column {
                         Text(
@@ -227,7 +227,7 @@ fun RevisionScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = EmeraldFocus,
                             modifier = Modifier.size(44.dp)
                         )
@@ -381,7 +381,7 @@ fun RevisionScreen(
                             ) {
                                 Icon(
                                     Icons.Rounded.Flip,
-                                    contentDescription = null,
+                                    contentDescription = null, // decorative
                                     tint = TextMuted,
                                     modifier = Modifier.size(16.dp)
                                 )

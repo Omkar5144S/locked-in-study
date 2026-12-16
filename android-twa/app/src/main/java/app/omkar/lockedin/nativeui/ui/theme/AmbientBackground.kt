@@ -66,17 +66,17 @@ object AdaptiveThemePrefs {
 
 internal const val AMBIENT_TRANSITION_MS = 2500
 
-private val AmbientNeutralPrimary = Color(0xFF94A3B8)
-private val AmbientNeutralSecondary = Color(0xFF64748B)
-private val AmbientBluePrimary = Color(0xFF38BDF8)
-private val AmbientBlueSecondary = Color(0xFF6366F1)
-private val AmbientAmberPrimary = Color(0xFFF59E0B)
-private val AmbientAmberSecondary = Color(0xFFFB923C)
-private val AmbientVioletPrimary = Color(0xFFA855F7)
-private val AmbientVioletSecondary = Color(0xFF818CF8)
+private val AmbientNeutralPrimary = LockedInColors.TextSecondary2
+private val AmbientNeutralSecondary = LockedInColors.TextMuted
+private val AmbientBluePrimary = LockedInColors.Sky400
+private val AmbientBlueSecondary = LockedInColors.Indigo500
+private val AmbientAmberPrimary = LockedInColors.AmberStreak
+private val AmbientAmberSecondary = LockedInColors.Orange400
+private val AmbientVioletPrimary = LockedInColors.Purple500
+private val AmbientVioletSecondary = LockedInColors.IndigoBright
 
-private val AmbientDeepBluePrimary = Color(0xFF1D4ED8)
-private val AmbientDeepBlueSecondary = Color(0xFF312E81)
+private val AmbientDeepBluePrimary = LockedInColors.Blue700
+private val AmbientDeepBlueSecondary = LockedInColors.Indigo900
 
 /**
  * Maps local hour (0..23) to subtle time-of-day ambient tone:

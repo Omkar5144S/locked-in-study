@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.usage
 
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -170,7 +172,7 @@ fun DistractionScoreCard(
                         )
                     }
                     TextButton(onClick = { showBreakdown = false }) {
-                        Text("Close", color = palette.textSecondary)
+                        Text(stringResource(R.string.rooms_close), color = palette.textSecondary)
                     }
                 }
 

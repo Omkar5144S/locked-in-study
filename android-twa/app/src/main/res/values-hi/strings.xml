@@ -742,4 +742,22 @@
   <!-- Privacy & Terms -->
   <string name="privacy_title">निजीता नीति</string>
   <string name="terms_title">सेवा की शर्तें</string>
+  <string name="ai_get_free_key">मुफ़्त कुंजी प्राप्त करें</string>
+  <string name="coach_plan_my_week">मेरा सप्ताह प्लान करें</string>
+  <string name="study_note_at_placeholder">%1$s पर नोट…</string>
+  <string name="study_add_note_at">%1$s पर नोट जोड़ें</string>
+  <string name="study_undo">पूर्ववत</string>
+  <string name="companion_jump_sec">%1$s पर जाएं</string>
+  <string name="companion_open_feynman">फ़ाइनमन गेट खोलें</string>
+  <string name="companion_ask_moment_placeholder">इस पल पर प्रश्न पूछें…</string>
+  <string name="companion_explain_1line_placeholder">1 पंक्ति में समझाएं…</string>
+  <string name="companion_check">जांचें</string>
+  <string name="companion_hint">संकेत</string>
+  <string name="companion_reveal_unlock">दिखाएं और अगला खोलें</string>
+  <string name="focus_subject_chapter_label">विषय / अध्याय (जैसे ऑर्गेनिक केम · अध्याय 7)</string>
+  <string name="usage_export_csv_30d">CSV निर्यात (30 दिन)</string>
+  <string name="usage_monthly_pdf">मासिक PDF</string>
+  <string name="appearance_browse_themes">थीम देखें</string>
+  <string name="appearance_theme_preview">थीम पूर्वावलोकन</string>
+  <string name="pyq_start_practice">अभ्यास शुरू करें</string>
 </resources>

@@ -77,6 +77,7 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.NavLabelCompactStyle
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
@@ -290,8 +291,7 @@ fun LockedInNavBar(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = destLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = if (widthTier == WindowWidthTier.COMPACT_360) 10.sp else 11.sp,
+                            style = (if (widthTier == WindowWidthTier.COMPACT_360) NavLabelCompactStyle else MaterialTheme.typography.labelSmall).copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = if (selected) TextPrimary else TextMuted,

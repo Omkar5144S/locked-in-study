@@ -1860,7 +1860,7 @@ internal fun ProNotebookStudio(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                         ) {
                             if (selected) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(16.dp)) // decorative
                             }
                             Text(label, color = palette.textPrimary, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                         }
@@ -2482,21 +2482,21 @@ internal fun ProNotebookStudio(
                 }
                 if (isShape) {
                     val anchor = livePointsBuffer.firstOrNull()
-                        if (anchor != null) {
-                            val snappedEnd = if (latestSmartRefine && !latestGridSnap) {
-                                val objSnapped = WhiteboardModel.snapPointToExistingObjects(pt, latestStrokes)
-                                if (objSnapped != pt) objSnapped
-                                else if (pointerState.effectiveTool in setOf(WhiteboardTool.LINE, WhiteboardTool.DASHED_LINE, WhiteboardTool.ARROW)) {
-                                    WhiteboardModel.snapEndpointAngle(anchor, pt, unrestricted = latestIsInfiniteBoard)
-                                } else pt
-                            } else if (latestSmartRefine && latestGridSnap) {
-                                val objSnapped = WhiteboardModel.snapPointToExistingObjects(mapScreenPoint(sx, sy), latestStrokes)
-                                if (objSnapped != mapScreenPoint(sx, sy)) objSnapped else pt
+                    if (anchor != null) {
+                        val snappedEnd = if (latestSmartRefine && !latestGridSnap) {
+                            val objSnapped = WhiteboardModel.snapPointToExistingObjects(pt, latestStrokes)
+                            if (objSnapped != pt) objSnapped
+                            else if (pointerState.effectiveTool in setOf(WhiteboardTool.LINE, WhiteboardTool.DASHED_LINE, WhiteboardTool.ARROW)) {
+                                WhiteboardModel.snapEndpointAngle(anchor, pt, unrestricted = latestIsInfiniteBoard)
                             } else pt
-                            if (livePointsBuffer.size == 1) livePointsBuffer.add(snappedEnd)
-                            else if (livePointsBuffer.size >= 2) livePointsBuffer[1] = snappedEnd
-                            liveStrokeTick++
-                        }
+                        } else if (latestSmartRefine && latestGridSnap) {
+                            val objSnapped = WhiteboardModel.snapPointToExistingObjects(mapScreenPoint(sx, sy), latestStrokes)
+                            if (objSnapped != mapScreenPoint(sx, sy)) objSnapped else pt
+                        } else pt
+                        if (livePointsBuffer.size == 1) livePointsBuffer.add(snappedEnd)
+                        else if (livePointsBuffer.size >= 2) livePointsBuffer[1] = snappedEnd
+                        liveStrokeTick++
+                    }
                     return
                 }
 
@@ -5288,7 +5288,7 @@ internal fun ProNotebookStudio(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                                contentDescription = null,
+                                                contentDescription = null, // decorative
                                                 tint = accent,
                                                 modifier = Modifier.size(21.dp)
                                             )
@@ -5353,7 +5353,7 @@ internal fun ProNotebookStudio(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = null,
+                                            contentDescription = null, // decorative
                                             tint = accent,
                                             modifier = Modifier.size(15.dp)
                                         )
@@ -5396,7 +5396,7 @@ internal fun ProNotebookStudio(
                                             .background(folderAccent.copy(alpha = 0.16f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = folderAccent, modifier = Modifier.size(24.dp))
+                                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = folderAccent, modifier = Modifier.size(24.dp)) // decorative
                                     }
                                     Text(
                                         text = "${summary.notebookCount} ${if (summary.notebookCount == 1) "Book" else "Books"}",
@@ -5600,7 +5600,7 @@ internal fun ProNotebookStudio(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Add, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp)) // decorative
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.nb_new_notebook_btn), style = MaterialTheme.typography.labelMedium, color = IndigoBright, fontWeight = FontWeight.Bold)
                             }
@@ -5618,7 +5618,7 @@ internal fun ProNotebookStudio(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(18.dp)) // decorative
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.nb_import_dpp_pdf), style = MaterialTheme.typography.labelMedium, color = AmberStreak, fontWeight = FontWeight.Bold)
                             }
@@ -5731,7 +5731,7 @@ internal fun ProNotebookStudio(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.MenuBook,
-                                        contentDescription = null,
+                                        contentDescription = null, // decorative
                                         tint = IndigoBright,
                                         modifier = Modifier.size(40.dp)
                                     )
@@ -5839,7 +5839,7 @@ internal fun ProNotebookStudio(
                                                 } else {
                                                     Icon(
                                                         if (itemDeck.isInfiniteCanvas) Icons.Rounded.AllInclusive else Icons.Rounded.Book,
-                                                        contentDescription = null,
+                                                        contentDescription = null, // decorative
                                                         tint = accent,
                                                         modifier = Modifier.size(22.dp)
                                                     )
@@ -5904,7 +5904,7 @@ internal fun ProNotebookStudio(
                                             ) {
                                                 Icon(
                                                     if (itemDeck.isInfiniteCanvas) Icons.Rounded.AllInclusive else Icons.Rounded.Book,
-                                                    contentDescription = null,
+                                                    contentDescription = null, // decorative
                                                     tint = accent,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -6051,7 +6051,7 @@ internal fun ProNotebookStudio(
                                     onClick = onNavigateBackInShelf,
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = palette.primaryBright, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = palette.primaryBright, modifier = Modifier.size(16.dp)) // decorative
                                     Spacer(Modifier.width(4.dp))
                                     Text(stringResource(R.string.nb_back_to_shelf), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, fontWeight = FontWeight.Bold)
                                 }
@@ -6908,7 +6908,7 @@ internal fun ProNotebookStudio(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Icon(Icons.Rounded.PushPin, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Rounded.PushPin, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(13.dp)) // decorative
                         Text(
                             text = if (formulaStripExpanded) "Pinned Formula Strip" else stripText,
                             style = MaterialTheme.typography.labelSmall,
@@ -6931,7 +6931,7 @@ internal fun ProNotebookStudio(
                         )
                         Icon(
                             if (formulaStripExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = palette.textSecondary,
                             modifier = Modifier.size(16.dp)
                         )

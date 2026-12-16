@@ -243,7 +243,7 @@ fun StudyStoreSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -256,7 +256,7 @@ fun StudyStoreSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Rounded.Palette,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = palette.primaryBright,
                     modifier = Modifier.size(18.dp)
                 )
@@ -346,7 +346,7 @@ fun StudyStoreSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Rounded.Pets,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = palette.primaryBright,
                     modifier = Modifier.size(18.dp)
                 )
@@ -470,7 +470,7 @@ fun StudyStoreSheet(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = palette.primaryBright,
                     modifier = Modifier.size(16.dp)
                 )
@@ -496,7 +496,7 @@ fun StudyStoreSheet(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         imageVector = Icons.Rounded.AcUnit,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = palette.secondary,
                         modifier = Modifier.size(22.dp)
                     )

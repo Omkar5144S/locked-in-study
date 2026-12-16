@@ -385,7 +385,7 @@ object FormulaParser {
                         (c.isDigit() && items.lastOrNull()?.let { it is FormulaNode.Text && it.value.lastOrNull()?.let { ch -> ch.isLetter() || ch == ')' || ch == ']' } == true } == true) -> {
                         val sb = StringBuilder()
                         while (i < raw.length && raw[i].isDigit()) sb.append(raw[i++])
-                        val base = items.removeLast()
+                        val base = items.removeAt(items.lastIndex)
                         items.add(FormulaNode.Script(base = base, sub = FormulaNode.Text(sb.toString())))
                     }
                     c == '+' || c == '-' -> {

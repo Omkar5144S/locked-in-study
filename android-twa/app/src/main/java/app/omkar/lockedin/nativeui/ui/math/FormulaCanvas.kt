@@ -25,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.nativeui.ui.theme.formulaBigOpTextStyle
+import app.omkar.lockedin.nativeui.ui.theme.formulaTextStyle
 import kotlin.math.max
 
 data class MeasuredFormula(
@@ -46,11 +48,7 @@ object FormulaRenderer {
                 if (node.value.isEmpty()) return MeasuredFormula(0f, fontSizePx, fontSizePx * 0.8f)
                 val res = textMeasurer.measure(
                     text = node.value,
-                    style = TextStyle(
-                        fontSize = sp,
-                        fontFamily = FontFamily.Serif,
-                        fontStyle = if (node.italic) FontStyle.Italic else FontStyle.Normal
-                    )
+                    style = formulaTextStyle(fontSizePx, density, italic = node.italic)
                 )
                 MeasuredFormula(
                     width = res.size.width.toFloat(),
@@ -103,7 +101,7 @@ object FormulaRenderer {
             is FormulaNode.BigOp -> {
                 val symM = textMeasurer.measure(
                     text = node.symbol,
-                    style = TextStyle(fontSize = (fontSizePx * 1.35f / density).sp, fontWeight = FontWeight.Normal)
+                    style = formulaBigOpTextStyle(fontSizePx, density)
                 )
                 val limitFont = fontSizePx * 0.65f
                 val upperM = node.upper?.let { measure(it, textMeasurer, limitFont, density) }
@@ -160,11 +158,7 @@ object FormulaRenderer {
                 if (node.value.isEmpty()) return
                 val res = textMeasurer.measure(
                     text = node.value,
-                    style = TextStyle(
-                        fontSize = sp,
-                        fontFamily = FontFamily.Serif,
-                        fontStyle = if (node.italic) FontStyle.Italic else FontStyle.Normal
-                    )
+                    style = formulaTextStyle(fontSizePx, density, italic = node.italic)
                 )
                 drawScope.drawText(
                     textLayoutResult = res,
@@ -246,7 +240,7 @@ object FormulaRenderer {
             is FormulaNode.BigOp -> {
                 val symM = textMeasurer.measure(
                     text = node.symbol,
-                    style = TextStyle(fontSize = (fontSizePx * 1.35f / density).sp, fontWeight = FontWeight.Normal)
+                    style = formulaBigOpTextStyle(fontSizePx, density)
                 )
                 val limitFont = fontSizePx * 0.65f
                 val upperM = node.upper?.let { measure(it, textMeasurer, limitFont, density) }

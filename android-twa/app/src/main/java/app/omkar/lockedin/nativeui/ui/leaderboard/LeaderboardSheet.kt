@@ -110,7 +110,7 @@ fun LeaderboardSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = AmberStreak)
+                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = AmberStreak) // decorative
                     Column {
                         Text(stringResource(R.string.lb_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(
@@ -281,7 +281,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = AmberStreak,
                             modifier = Modifier.size(11.dp)
                         )
@@ -311,7 +311,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Icon(Icons.Rounded.PhonelinkLock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(10.dp))
+                        Icon(Icons.Rounded.PhonelinkLock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(10.dp)) // decorative
                         Text(stringResource(R.string.lb_phone_down_bonus, entry.phoneDownMinutes), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
                     }
                 }

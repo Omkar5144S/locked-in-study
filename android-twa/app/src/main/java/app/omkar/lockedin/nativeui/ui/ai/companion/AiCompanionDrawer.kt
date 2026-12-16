@@ -62,6 +62,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +79,7 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 import app.omkar.lockedin.nativeui.ui.theme.tabular
 import kotlin.math.roundToInt
 import androidx.compose.material3.TextButton
@@ -294,7 +297,7 @@ fun AiCompanionDrawer(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(50))
-                        .background(if (selected) Color(0xFF0284C7) else palette.elevated)
+                        .background(if (selected) LockedInColors.Sky600 else palette.elevated)
                         .clickable {
                             subTab = tab
                             if (tab == CompanionSubTab.WHITEBOARD) {
@@ -348,14 +351,14 @@ fun AiCompanionDrawer(
                     Text(
                         text = "${summary.doneCount}/${summary.totalCount} (${summary.percent}%)",
                         style = MaterialTheme.typography.labelSmall.tabular(),
-                        color = Color(0xFF34D399),
+                        color = LockedInColors.Emerald400,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 LinearProgressIndicator(
                     progress = { summary.percent / 100f },
                     modifier = Modifier.fillMaxWidth().height(5.dp),
-                    color = Color(0xFF34D399),
+                    color = LockedInColors.Emerald400,
                     trackColor = palette.border
                 )
             }
@@ -372,10 +375,10 @@ fun AiCompanionDrawer(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(if (isRecall) Color(0x22FBBF24) else palette.elevated)
+                            .background(if (isRecall) LockedInColors.Amber400.copy(alpha = 0.13f) else palette.elevated)
                             .border(
                                 1.dp,
-                                if (done) Color(0xFF34D399) else if (isRecall) Color(0x66FBBF24) else palette.border,
+                                if (done) LockedInColors.Emerald400 else if (isRecall) LockedInColors.Amber400.copy(alpha = 0.40f) else palette.border,
                                 RoundedCornerShape(Dimens.radiusSm)
                             )
                             .padding(8.dp),
@@ -425,7 +428,7 @@ fun AiCompanionDrawer(
                                         },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
-                                        Text("Jump ${VideoRoadmapPlanner.formatTimestamp(block.startSec)}", style = MaterialTheme.typography.labelSmall)
+                                        Text(stringResource(R.string.companion_jump_sec, VideoRoadmapPlanner.formatTimestamp(block.startSec)), style = MaterialTheme.typography.labelSmall)
                                     }
                                 } else {
                                     OutlinedButton(
@@ -435,7 +438,7 @@ fun AiCompanionDrawer(
                                         },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
-                                        Text("Open Feynman Gate", style = MaterialTheme.typography.labelSmall)
+                                        Text(stringResource(R.string.companion_open_feynman), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -461,7 +464,7 @@ fun AiCompanionDrawer(
                     Text(
                         text = "${step.badge} (${stepIndex + 1}/${deck.steps.size})",
                         style = MaterialTheme.typography.labelSmall.tabular(),
-                        color = Color(0xFF38BDF8),
+                        color = LockedInColors.Sky400,
                         fontWeight = FontWeight.Bold
                     )
                     Row(
@@ -486,7 +489,7 @@ fun AiCompanionDrawer(
                         value = doubtInput,
                         onValueChange = { doubtInput = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Ask a doubt on this moment...") },
+                        placeholder = { Text(stringResource(R.string.companion_ask_moment_placeholder)) },
                         singleLine = true
                     )
                     Button(
@@ -553,7 +556,7 @@ fun AiCompanionDrawer(
                         .fillMaxWidth()
                         .height(104.dp)
                         .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(Color(0xFF090D16))
+                        .background(LockedInColors.TranslucentBlue90016)
                         .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
                 )
 
@@ -562,14 +565,14 @@ fun AiCompanionDrawer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(Color(0x1F38BDF8))
-                        .border(1.dp, Color(0x4D38BDF8), RoundedCornerShape(Dimens.radiusSm))
+                        .background(LockedInColors.Sky400.copy(alpha = 0.12f))
+                        .border(1.dp, LockedInColors.Sky400.copy(alpha = 0.30f), RoundedCornerShape(Dimens.radiusSm))
                         .padding(8.dp)
                 ) {
                     Text(
                         text = step.formula,
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                        color = Color(0xFFE0F2FE)
+                        color = LockedInColors.Sky100
                     )
                 }
 
@@ -584,8 +587,8 @@ fun AiCompanionDrawer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(Color(0x1E6366F1))
-                        .border(1.dp, Color(0x55818CF8), RoundedCornerShape(Dimens.radiusSm))
+                        .background(LockedInColors.Indigo500.copy(alpha = 0.12f))
+                        .border(1.dp, LockedInColors.IndigoBright.copy(alpha = 0.33f), RoundedCornerShape(Dimens.radiusSm))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -593,7 +596,7 @@ fun AiCompanionDrawer(
                         text = "Active-Recall Gate",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFC7D2FE)
+                        color = LockedInColors.Indigo200
                     )
                     Text(
                         text = step.gate.prompt,
@@ -604,7 +607,7 @@ fun AiCompanionDrawer(
                         value = draftAnswer,
                         onValueChange = { draftAnswer = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Explain in 1 line...") },
+                        placeholder = { Text(stringResource(R.string.companion_explain_1line_placeholder)) },
                         maxLines = 2
                     )
                     Row(
@@ -623,7 +626,7 @@ fun AiCompanionDrawer(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Check")
+                            Text(stringResource(R.string.companion_check))
                         }
                         if (st.escapeHatchReady) {
                             OutlinedButton(
@@ -632,7 +635,7 @@ fun AiCompanionDrawer(
                                     stepStates = stepStates.toMutableList().apply { set(stepIndex, updated) }
                                 }
                             ) {
-                                Text("Hint")
+                                Text(stringResource(R.string.companion_hint))
                             }
                         }
                     }
@@ -641,21 +644,21 @@ fun AiCompanionDrawer(
                         Text(
                             text = st.feedback,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (st.unlocked) Color(0xFF6EE7B7) else Color(0xFFFDE68A)
+                            color = if (st.unlocked) LockedInColors.TranslucentTeal400 else LockedInColors.Amber200
                         )
                     }
                     if (st.hintShown) {
                         Text(
                             text = "Hint: ${step.gate.hint}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFFDE68A)
+                            color = LockedInColors.Amber200
                         )
                     }
                     if (st.revealed) {
                         Text(
                             text = "Answer: ${step.gate.revealAnswer}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFA7F3D0)
+                            color = LockedInColors.Emerald200
                         )
                     }
                     if (st.escapeHatchReady) {
@@ -671,7 +674,7 @@ fun AiCompanionDrawer(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Reveal & Unlock Next")
+                            Text(stringResource(R.string.companion_reveal_unlock))
                         }
                     }
                 }
@@ -685,7 +688,7 @@ fun AiCompanionDrawer(
                         enabled = stepIndex > 0,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Prev")
+                        Text(stringResource(R.string.nb_prev))
                     }
                     Button(
                         onClick = {
@@ -744,9 +747,9 @@ fun AiCompanionDrawer(
 
 @Composable
 private fun SourceStatusBadge(isGeminiLive: Boolean) {
-    val bg = if (isGeminiLive) Color(0x2410B981) else Color(0x1F94A3B8)
-    val border = if (isGeminiLive) Color(0x7034D399) else Color(0x4594A3B8)
-    val fg = if (isGeminiLive) Color(0xFF6EE7B7) else Color(0xFFCBD5E1)
+    val bg = if (isGeminiLive) LockedInColors.EmeraldFocus.copy(alpha = 0.14f) else LockedInColors.TextSecondary2.copy(alpha = 0.12f)
+    val border = if (isGeminiLive) LockedInColors.Emerald400.copy(alpha = 0.44f) else LockedInColors.TextSecondary2.copy(alpha = 0.27f)
+    val fg = if (isGeminiLive) LockedInColors.TranslucentTeal400 else LockedInColors.Slate300
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -793,8 +796,8 @@ private fun SpatialTeachingOrb(
         modifier = modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(Color(0xE60F172A))
-            .border(1.5.dp, Color(0xBF38BDF8), CircleShape),
+            .background(LockedInColors.Slate9002.copy(alpha = 0.90f))
+            .border(1.5.dp, LockedInColors.Sky400.copy(alpha = 0.75f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         if (isSpeaking) {
@@ -808,7 +811,7 @@ private fun SpatialTeachingOrb(
                     }
             ) {
                 drawCircle(
-                    color = Color(0xFF38BDF8),
+                    color = LockedInColors.Sky400,
                     radius = size.minDimension / 2f,
                     style = Stroke(width = 2.dp.toPx())
                 )
@@ -830,8 +833,8 @@ private fun WhiteboardDiagramCanvas(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
-                drawLine(Color(0xFF34D399), Offset(w * 0.28f, h * 0.5f), Offset(w * 0.36f, h * 0.5f), strokeWidth = 3f)
-                drawLine(Color(0xFF34D399), Offset(w * 0.64f, h * 0.5f), Offset(w * 0.72f, h * 0.5f), strokeWidth = 3f)
+                drawLine(LockedInColors.Emerald400, Offset(w * 0.28f, h * 0.5f), Offset(w * 0.36f, h * 0.5f), strokeWidth = 3f)
+                drawLine(LockedInColors.Emerald400, Offset(w * 0.64f, h * 0.5f), Offset(w * 0.72f, h * 0.5f), strokeWidth = 3f)
             }
             Row(
                 modifier = Modifier
@@ -841,9 +844,9 @@ private fun WhiteboardDiagramCanvas(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val nodeColors = listOf(
-                    Color(0xFF38BDF8) to Color(0x2838BDF8),
-                    Color(0xFF818CF8) to Color(0x336366F1),
-                    Color(0xFF34D399) to Color(0x2834D399)
+                    LockedInColors.Sky400 to LockedInColors.Sky400.copy(alpha = 0.16f),
+                    LockedInColors.IndigoBright to LockedInColors.IndigoPrimary,
+                    LockedInColors.Emerald400 to LockedInColors.Emerald400.copy(alpha = 0.16f)
                 )
                 safeNodes.take(3).forEachIndexed { idx, label ->
                     val (strokeColor, fillColor) = nodeColors[idx % nodeColors.size]
@@ -861,7 +864,7 @@ private fun WhiteboardDiagramCanvas(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFF1F5F9),
+                            color = LockedInColors.Slate100,
                             textAlign = TextAlign.Center,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
@@ -885,19 +888,19 @@ private fun WhiteboardDiagramCanvas(
                         lineTo(w * 0.88f, h * 0.16f)
                         close()
                     }
-                    drawPath(ramp, color = Color(0x2238BDF8))
-                    drawPath(ramp, color = Color(0xFF38BDF8), style = Stroke(width = 3f))
-                    drawCircle(color = Color(0x44818CF8), radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f))
-                    drawCircle(color = Color(0xFFA5B4FC), radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f), style = Stroke(width = 3f))
-                    drawLine(Color(0xFFF87171), Offset(w * 0.56f, h * 0.42f), Offset(w * 0.56f, h * 0.80f), strokeWidth = 3f, pathEffect = dash)
-                    drawLine(Color(0xFF34D399), Offset(w * 0.59f, h * 0.58f), Offset(w * 0.72f, h * 0.47f), strokeWidth = 3.5f)
+                    drawPath(ramp, color = LockedInColors.Sky400.copy(alpha = 0.13f))
+                    drawPath(ramp, color = LockedInColors.Sky400, style = Stroke(width = 3f))
+                    drawCircle(color = LockedInColors.IndigoBright.copy(alpha = 0.27f), radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f))
+                    drawCircle(color = LockedInColors.Indigo300, radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f), style = Stroke(width = 3f))
+                    drawLine(LockedInColors.Red400, Offset(w * 0.56f, h * 0.42f), Offset(w * 0.56f, h * 0.80f), strokeWidth = 3f, pathEffect = dash)
+                    drawLine(LockedInColors.Emerald400, Offset(w * 0.59f, h * 0.58f), Offset(w * 0.72f, h * 0.47f), strokeWidth = 3.5f)
                 }
                 WhiteboardDiagramKind.SPHERE -> {
-                    drawCircle(Color(0x33FBBF24), radius = h * 0.20f, center = Offset(w * 0.5f, h * 0.46f))
-                    drawCircle(Color(0xFFFBBF24), radius = h * 0.20f, center = Offset(w * 0.5f, h * 0.46f), style = Stroke(width = 3f))
-                    drawCircle(Color(0xFF38BDF8), radius = h * 0.36f, center = Offset(w * 0.5f, h * 0.46f), style = Stroke(width = 3f, pathEffect = dash))
-                    drawLine(Color(0xFF34D399), Offset(w * 0.5f, h * 0.46f), Offset(w * 0.78f, h * 0.46f), strokeWidth = 3f)
-                    drawLine(Color(0xFF34D399), Offset(w * 0.5f, h * 0.46f), Offset(w * 0.5f, h * 0.10f), strokeWidth = 3f)
+                    drawCircle(LockedInColors.Amber400.copy(alpha = 0.20f), radius = h * 0.20f, center = Offset(w * 0.5f, h * 0.46f))
+                    drawCircle(LockedInColors.Amber400, radius = h * 0.20f, center = Offset(w * 0.5f, h * 0.46f), style = Stroke(width = 3f))
+                    drawCircle(LockedInColors.Sky400, radius = h * 0.36f, center = Offset(w * 0.5f, h * 0.46f), style = Stroke(width = 3f, pathEffect = dash))
+                    drawLine(LockedInColors.Emerald400, Offset(w * 0.5f, h * 0.46f), Offset(w * 0.78f, h * 0.46f), strokeWidth = 3f)
+                    drawLine(LockedInColors.Emerald400, Offset(w * 0.5f, h * 0.46f), Offset(w * 0.5f, h * 0.10f), strokeWidth = 3f)
                 }
                 else -> {
                     drawLine(Color.White.copy(alpha = 0.45f), Offset(w * 0.12f, h * 0.78f), Offset(w * 0.90f, h * 0.78f), strokeWidth = 2.5f)
@@ -907,8 +910,8 @@ private fun WhiteboardDiagramCanvas(
                         lineTo(w * 0.45f, h * 0.24f)
                         quadraticTo(w * 0.64f, h * 0.40f, w * 0.86f, h * 0.70f)
                     }
-                    drawPath(curve, color = Color(0xFF38BDF8), style = Stroke(width = 4f))
-                    drawCircle(Color(0xFF34D399), radius = 6f, center = Offset(w * 0.45f, h * 0.24f))
+                    drawPath(curve, color = LockedInColors.Sky400, style = Stroke(width = 4f))
+                    drawCircle(LockedInColors.Emerald400, radius = 6f, center = Offset(w * 0.45f, h * 0.24f))
                 }
             }
         }
@@ -917,7 +920,7 @@ private fun WhiteboardDiagramCanvas(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(Color(0xCC090D16))
+                .background(LockedInColors.TranslucentBlue90016.copy(alpha = 0.80f))
                 .padding(horizontal = 6.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -925,7 +928,7 @@ private fun WhiteboardDiagramCanvas(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFCBD5E1),
+                    color = LockedInColors.Slate300,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),

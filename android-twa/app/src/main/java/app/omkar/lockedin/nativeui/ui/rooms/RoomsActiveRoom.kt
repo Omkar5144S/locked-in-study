@@ -429,7 +429,7 @@ internal fun ActiveRoomContent(
                         ) {
                             Icon(
                                 imageVector = if (room.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = IndigoBright,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -448,7 +448,7 @@ internal fun ActiveRoomContent(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -1028,7 +1028,7 @@ internal fun ActiveRoomContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(16.dp))
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(16.dp)) // decorative
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.room_open_notebook),
@@ -1621,7 +1621,7 @@ private fun ParticipantCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Headphones,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = IndigoBright,
                     modifier = Modifier.size(12.dp)
                 )

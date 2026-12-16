@@ -141,4 +141,21 @@ object LockedInColors {
     val OverlayScrim = Color(0x8F000000)
     val RaisedBorderWhite = Color(0x14FFFFFF)  // 0.08 alpha
     val OverlayBorderWhite = Color(0x26FFFFFF) // 0.15 alpha
+
+    // v2.2.3 Design system consolidation tokens
+    val Pink500 = Color(0xFFEC4899)
+    val Orange400 = Color(0xFFFB923C)
+    val Blue700 = Color(0xFF1D4ED8)
+    val Blue500 = Color(0xFF3B82F6)
+    val Blue400 = Color(0xFF60A5FA)
+    val Blue300 = Color(0xFF93C5FD)
+    val Indigo900 = Color(0xFF312E81)
+    val Indigo600 = Color(0xFF4F46E5)
+    val Indigo500 = Color(0xFF6366F1)
+    val Indigo300 = Color(0xFFA5B4FC)
+    val Indigo200 = Color(0xFFC7D2FE)
+    val Sky100 = Color(0xFFE0F2FE)
+    val Slate100 = Color(0xFFF1F5F9)
+    val Red400 = Color(0xFFF87171)
+    val Amber200 = Color(0xFFFDE68A)
 }

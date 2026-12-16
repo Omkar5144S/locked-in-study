@@ -783,4 +783,22 @@
   <!-- Privacy & Terms -->
   <string name="privacy_title">Privacy Policy</string>
   <string name="terms_title">Terms of Service</string>
+  <string name="ai_get_free_key">Get Free Key</string>
+  <string name="coach_plan_my_week">Plan my week</string>
+  <string name="study_note_at_placeholder">Note at %1$s…</string>
+  <string name="study_add_note_at">Add note at %1$s</string>
+  <string name="study_undo">Undo</string>
+  <string name="companion_jump_sec">Jump %1$s</string>
+  <string name="companion_open_feynman">Open Feynman Gate</string>
+  <string name="companion_ask_moment_placeholder">Ask a doubt on this moment…</string>
+  <string name="companion_explain_1line_placeholder">Explain in 1 line…</string>
+  <string name="companion_check">Check</string>
+  <string name="companion_hint">Hint</string>
+  <string name="companion_reveal_unlock">Reveal &amp; Unlock Next</string>
+  <string name="focus_subject_chapter_label">Subject / Chapter (e.g. Organic Chem · Ch 7)</string>
+  <string name="usage_export_csv_30d">Export CSV (30d)</string>
+  <string name="usage_monthly_pdf">Monthly PDF</string>
+  <string name="appearance_browse_themes">Browse Themes</string>
+  <string name="appearance_theme_preview">Theme Preview</string>
+  <string name="pyq_start_practice">Start Practice</string>
 </resources>

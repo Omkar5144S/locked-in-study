@@ -699,7 +699,7 @@ fun ProfileSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Share,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -789,7 +789,7 @@ private fun StatCard(
                     .background(badgeBg),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
+                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp)) // decorative
             }
             Text(
                 text = label,

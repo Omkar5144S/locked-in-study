@@ -17,6 +17,7 @@
 - Minor (2.x.0): a new feature area. Requires a plan file.
 - Major (3.0.0): a redesign or a breaking change.
 - Never skip a minor. Never jump from 2.0.x to 2.2.x.
+- **No new themes until 3.0.0.**
 
 ## Key files
 

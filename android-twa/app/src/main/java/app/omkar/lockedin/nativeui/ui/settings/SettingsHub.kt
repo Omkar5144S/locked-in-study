@@ -165,7 +165,7 @@ private fun SettingsCard(
             }
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = palette.primaryBright,
                 modifier = Modifier.size(24.dp)
             )
@@ -211,7 +211,7 @@ private fun FocusSummary(): String {
 
 @Composable
 private fun AppearanceSummary(): String {
-    val state = EconomyAndPetStore.state.value
+    val state by EconomyAndPetStore.state.collectAsStateWithLifecycle()
     return stringResource(R.string.summary_theme, state.activeTheme.displayName, state.petCustomName)
 }
 

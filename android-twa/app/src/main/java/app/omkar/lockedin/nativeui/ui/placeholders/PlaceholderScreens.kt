@@ -570,7 +570,7 @@ fun NativeSettingsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         if (economyState.isAdminUnlimited) {
@@ -698,7 +698,7 @@ fun NativeSettingsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.settings_focus_guard_guide), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -1005,7 +1005,7 @@ fun NativeSettingsSheet(
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
-                        Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.settings_export_json), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
@@ -1014,7 +1014,7 @@ fun NativeSettingsSheet(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(Dimens.radiusSm)
                     ) {
-                        Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.settings_import_json), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
@@ -1339,7 +1339,7 @@ private fun SettingsSectionCard(
             }
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = palette.primaryBright,
                 modifier = Modifier.size(20.dp)
             )

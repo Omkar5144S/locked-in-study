@@ -2,6 +2,8 @@ package app.omkar.lockedin.nativeui.ui.ai
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -436,7 +438,7 @@ private fun TimestampedNotesTab(
             value = draft,
             onValueChange = { draft = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Note at $stamp…") },
+            placeholder = { Text(stringResource(R.string.study_note_at_placeholder, stamp)) },
             maxLines = 2
         )
         Button(
@@ -450,7 +452,7 @@ private fun TimestampedNotesTab(
             enabled = draft.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Add note at $stamp")
+            Text(stringResource(R.string.study_add_note_at, stamp))
         }
         if (notes.isEmpty()) {
             Text(
@@ -565,7 +567,7 @@ private fun ScratchpadTab(videoId: String, prefs: SharedPreferences, modifier: M
                 enabled = strokes.isNotEmpty(),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f)
-            ) { Text("Undo", maxLines = 1, softWrap = false) }
+            ) { Text(stringResource(R.string.study_undo), maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = { eraser = !eraser },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
@@ -576,7 +578,7 @@ private fun ScratchpadTab(videoId: String, prefs: SharedPreferences, modifier: M
                 enabled = strokes.isNotEmpty(),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f)
-            ) { Text("Clear", maxLines = 1, softWrap = false) }
+            ) { Text(stringResource(R.string.ai_clear), maxLines = 1, softWrap = false) }
         }
 
         Box(

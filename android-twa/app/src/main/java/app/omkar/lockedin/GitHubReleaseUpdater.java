@@ -310,12 +310,17 @@ public final class GitHubReleaseUpdater {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 appCtx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
             } else {
-                appCtx.registerReceiver(receiver, filter);
+                registerReceiverPreTiramisu(appCtx, receiver, filter);
             }
         } catch (Exception e) {
             dispatchProgress(webView, version, 0, "failed");
             Toast.makeText(activity, "Could not start update download.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private static void registerReceiverPreTiramisu(Context appCtx, BroadcastReceiver receiver, IntentFilter filter) {
+        appCtx.registerReceiver(receiver, filter);
     }
 
     private static void dispatchProgress(WebView webView, String version, int percent, String status) {

@@ -263,7 +263,7 @@ fun OnboardingAuthSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
-                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp)) // decorative
                     Text(
                         text = stringResource(R.string.onboarding_welcome_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -273,7 +273,7 @@ fun OnboardingAuthSheet(
                     if (authPhase == AuthUiPhase.SUCCESS) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = EmeraldFocus,
                             modifier = Modifier
                                 .size(18.dp)

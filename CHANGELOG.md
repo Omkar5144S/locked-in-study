@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.2.3 — Design system + accessibility (2026-12-16)
+
+- **Raw colour & font size cleanup**: Migrated all remaining raw `Color(0x…)` literals in `ui/` (`AiCompanionDrawer.kt`, `RoamingCompanionMascot.kt`, `AmbientBackground.kt`, `PremiumVectors.kt`, `FocusEngineTile.kt`) to `LockedInColors` tokens, and all raw `fontSize` overrides (`LockedInNavBar.kt`, `FocusEngineTile.kt`, `FormulaCanvas.kt`) to `Type.kt` styles.
+- **String extraction & Hindi parity**: Extracted remaining hardcoded user-facing `Text("…")` strings across AI Doubt, Study Coach, Study Split, Companion Drawer, Focus Tile, Usage, Distraction Score, Focus Replay, Appearance, and PYQ Bank into `values/strings.xml` and `values-hi/strings.xml` with full key parity.
+- **Theme freeze, contrast audit & preview grid**: Added `"No new themes until 3.0.0."` to `AGENTS.md`, fixed WCAG AA contrast on `CYBER_EMERALD` and `SOLAR_AMBER` (`textMuted`), and added a 3-column live theme preview grid in Settings → Appearance (`AppearanceScreen.kt`).
+- **Accessibility & lint gate**: Annotated all 115 decorative `contentDescription = null` icons, enabled `error 'ContentDescription'` in `lintOptions`, added `lintDebug` to `.github/workflows/android-apk.yml`, and resolved all 6 existing lint errors (`FormulaParser.kt`, `StatusLine.kt`, `NotebookScreen.kt`, `GitHubReleaseUpdater.java`, `SettingsHub.kt`, `AndroidManifest.xml`).
+- **Empty states & preview gallery**: Completed icon + sentence + action empty states on `YouTubeStudyScreen.kt` and `PyqBankScreen.kt`, and added `ComponentPreviewGallery.kt` with light and dark `@Preview` coverage for core design-system components.
+- **Version bump**: `2.2.3` / `versionCode 257`. `package.json`, `android-twa/app/build.gradle`, `CHANGELOG.md` updated.
+
 ## v2.2.2 — Correctness (2026-12-15)
 
 - **Crash log share**: Added "Share crash log" action on Focus home screen banner and in Settings → About. Tapping shares the newest local crash log via system chooser — never uploads automatically. (CrashLogger.java)

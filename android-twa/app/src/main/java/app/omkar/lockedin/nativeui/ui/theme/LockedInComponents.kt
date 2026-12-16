@@ -202,7 +202,7 @@ fun LockedInChip(
         if (icon != null) {
             Icon(
                 icon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = if (selected) Color.White else palette.textSecondary,
                 modifier = Modifier.size(16.dp)
             )

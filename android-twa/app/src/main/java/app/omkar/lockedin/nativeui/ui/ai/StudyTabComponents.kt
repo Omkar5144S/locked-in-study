@@ -122,7 +122,7 @@ fun StudySegmentedControl(
                 ) {
                     Icon(
                         imageVector = seg.icon,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = contentColor,
                         modifier = Modifier.size(15.dp)
                     )
@@ -157,7 +157,7 @@ fun StudyDoubtsHistoryPane(
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(
                     imageVector = Icons.Rounded.History,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = palette.textSecondary,
                     modifier = Modifier.size(36.dp)
                 )

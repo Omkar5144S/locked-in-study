@@ -61,7 +61,7 @@ fun formatElapsed(elapsedMs: Long): String = when {
 
 /** HH:mm clock with tabular numerals. */
 fun formatStatusClock(millis: Long): String {
-    val time = LocalTime.ofInstant(java.time.Instant.ofEpochMilli(millis), ZoneId.systemDefault())
+    val time = java.time.Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalTime()
     return String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
 }
 

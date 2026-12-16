@@ -139,7 +139,7 @@ fun CbtScreen(
                     horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.Quiz, contentDescription = null, tint = IndigoBright)
+                    Icon(Icons.Rounded.Quiz, contentDescription = null, tint = IndigoBright) // decorative
                     Column {
                         Text(
                             text = "JEE CBT Mock",
@@ -176,7 +176,7 @@ fun CbtScreen(
                     ) {
                         Icon(
                             Icons.Rounded.Timer,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = if (remainingSeconds < 600) CrimsonAlert else AmberStreak,
                             modifier = Modifier.size(14.dp)
                         )
@@ -338,7 +338,7 @@ fun CbtScreen(
                             ) {
                                 Icon(
                                     Icons.Rounded.Bookmark,
-                                    contentDescription = null,
+                                    contentDescription = null, // decorative
                                     tint = AmberStreak,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -493,7 +493,7 @@ private fun CbtSummaryView(
             verticalArrangement = Arrangement.spacedBy(Dimens.space2)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldFocus)
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldFocus) // decorative
                 Text(
                     text = "Post-Test Accuracy & Pace Summary",
                     style = MaterialTheme.typography.titleMedium,

@@ -282,7 +282,7 @@ fun AiDoubtScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp), tint = AmberStreak)
+                    Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp), tint = AmberStreak) // decorative
                     Text(
                         text = "3-Step Free Gemini Key Setup (BYOK)",
                         style = MaterialTheme.typography.labelLarge,
@@ -316,9 +316,9 @@ fun AiDoubtScreen(
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp), tint = AmberStreak)
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp), tint = AmberStreak) // decorative
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Get Free Key", color = TextPrimary, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.ai_get_free_key), color = TextPrimary, maxLines = 1, softWrap = false)
                     }
                     Button(
                         onClick = onOpenByokSettings,
@@ -326,7 +326,7 @@ fun AiDoubtScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(14.dp), tint = TextPrimary)
+                        Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(14.dp), tint = TextPrimary) // decorative
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(stringResource(R.string.ai_setup_key), maxLines = 1, softWrap = false)
                     }
@@ -568,7 +568,7 @@ fun AiDoubtScreen(
                             shape = RoundedCornerShape(Dimens.radiusSm),
                             modifier = Modifier.padding(end = Dimens.space2)
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(15.dp), tint = TextSecondary)
+                            Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(15.dp), tint = TextSecondary) // decorative
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(R.string.nb_cancel), color = TextSecondary, maxLines = 1, softWrap = false)
                         }
@@ -593,7 +593,7 @@ fun AiDoubtScreen(
                         } else {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -629,7 +629,7 @@ fun AiDoubtScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = IndigoBright,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -669,7 +669,7 @@ fun AiDoubtScreen(
                             shape = RoundedCornerShape(Dimens.radiusSm),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(15.dp)) // decorative
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(stringResource(R.string.nb_save), color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                         }
@@ -695,7 +695,7 @@ fun AiDoubtScreen(
                         ) {
                             Icon(
                                 imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = IndigoBright,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -751,7 +751,7 @@ fun AiDoubtScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.History,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = TextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -765,7 +765,7 @@ fun AiDoubtScreen(
                     TextButton(onClick = onClearHistory) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = TextMuted,
                             modifier = Modifier.size(16.dp)
                         )

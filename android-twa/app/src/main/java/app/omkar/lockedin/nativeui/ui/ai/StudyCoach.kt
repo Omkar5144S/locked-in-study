@@ -1,6 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.ai
 
 import android.content.Context
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -357,11 +359,11 @@ fun StudyCoachCard(
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Plan my week")
+                    Text(stringResource(R.string.coach_plan_my_week))
                 }
             }
         }
@@ -445,7 +447,7 @@ fun StudyCoachCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text("Done")
+                    Text(stringResource(R.string.focus_done))
                 }
             }
         }

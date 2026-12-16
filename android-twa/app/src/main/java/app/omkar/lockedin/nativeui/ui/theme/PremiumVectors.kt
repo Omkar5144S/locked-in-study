@@ -70,7 +70,7 @@ fun GeometricFocusOrb(
         v
     }
 
-    val amberColor = Color(0xFFF59E0B)
+    val amberColor = LockedInColors.AmberStreak
     val indigoColor = palette.primaryBright
     val coreColor = if (active) amberColor else indigoColor
 
@@ -199,9 +199,9 @@ fun PremiumRankBadge(
     modifier: Modifier = Modifier
 ) {
     val accent = when (rank) {
-        1 -> Color(0xFFF59E0B)
-        2 -> Color(0xFFCBD5E1)
-        3 -> Color(0xFFD97706)
+        1 -> LockedInColors.AmberStreak
+        2 -> LockedInColors.Slate300
+        3 -> LockedInColors.Amber600
         else -> TextSecondary
     }
     if (rank in 1..3) {

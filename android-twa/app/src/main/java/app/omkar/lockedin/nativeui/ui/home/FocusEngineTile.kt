@@ -64,8 +64,10 @@ import app.omkar.lockedin.nativeui.audio.UiSoundPlayer
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
+import app.omkar.lockedin.nativeui.ui.theme.focusTileTimerTextStyle
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
@@ -74,10 +76,10 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-private val MomentumAmber = Color(0xFFF59E0B)
-private val MomentumCyan = Color(0xFF22D3EE)
-private val MomentumViolet = Color(0xFFA855F7)
-private val MomentumMagenta = Color(0xFFEC4899)
+private val MomentumAmber = LockedInColors.AmberStreak
+private val MomentumCyan = LockedInColors.Cyan400
+private val MomentumViolet = LockedInColors.Purple500
+private val MomentumMagenta = LockedInColors.Pink500
 
 fun momentumColorFor(state: MomentumState): Color = when (state) {
     MomentumState.WARMING_UP -> MomentumAmber
@@ -156,7 +158,7 @@ fun FocusSubjectPill(
         )
         Icon(
             imageVector = Icons.Rounded.Edit,
-            contentDescription = null,
+            contentDescription = null, // decorative
             tint = palette.textSecondary,
             modifier = Modifier.size(12.dp)
         )
@@ -206,7 +208,7 @@ fun FocusSubjectPickerDialog(
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it.take(48) },
-                    label = { Text("Subject / Chapter (e.g. Organic Chem · Ch 7)") },
+                    label = { Text(stringResource(R.string.focus_subject_chapter_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -220,12 +222,12 @@ fun FocusSubjectPickerDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
             ) {
-                Text("Save", color = TextPrimary)
+                Text(stringResource(R.string.settings_save), color = TextPrimary)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = palette.textSecondary)
+                Text(stringResource(R.string.settings_cancel), color = palette.textSecondary)
             }
         }
     )
@@ -315,7 +317,7 @@ fun FocusPrimaryActionButton(
     ) {
         Icon(
             imageVector = if (uiState.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = null,
+            contentDescription = null, // decorative
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
@@ -476,10 +478,7 @@ fun FocusEngineTile(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = uiState.formattedTime,
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = digitSp.sp,
-                                fontFeatureSettings = "tnum"
-                            ),
+                            style = focusTileTimerTextStyle(digitSp),
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1

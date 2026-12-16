@@ -3,6 +3,7 @@ package app.omkar.lockedin.nativeui.ui.theme
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.nativeui.ui.home.FocusTimerLogic
@@ -150,3 +151,31 @@ fun landscapeTimerTextStyle(formattedTime: String): TextStyle {
         fontFeatureSettings = "tnum"
     )
 }
+
+/** Compact 10 sp nav label style for 360dp compact screens. */
+val NavLabelCompactStyle = TextStyle(
+    fontFamily = LockedInFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 10.sp,
+    lineHeight = 14.sp,
+    letterSpacing = 0.2.sp
+)
+
+/** Dynamic tabular timer style for the Bento FocusEngineTile ring. */
+fun focusTileTimerTextStyle(digitSp: Float): TextStyle = LockedInTypography.displaySmall.copy(
+    fontSize = digitSp.sp,
+    fontFeatureSettings = "tnum"
+)
+
+/** Dynamic serif style for rendered math/chemical formulas on FormulaCanvas. */
+fun formulaTextStyle(fontSizePx: Float, density: Float, italic: Boolean = false): TextStyle = TextStyle(
+    fontSize = (fontSizePx / density).sp,
+    fontFamily = FontFamily.Serif,
+    fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal
+)
+
+/** Dynamic big-operator style (e.g. summation/integral) on FormulaCanvas. */
+fun formulaBigOpTextStyle(fontSizePx: Float, density: Float): TextStyle = TextStyle(
+    fontSize = (fontSizePx * 1.35f / density).sp,
+    fontWeight = FontWeight.Normal
+)

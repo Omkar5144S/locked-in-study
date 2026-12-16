@@ -363,7 +363,7 @@ private fun DailyQuestionBanner(
                         .background(AmberDim.copy(alpha = 0.45f))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
-                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(14.dp)) // decorative
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.pyq_streak_days, dailyStreak), style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
                 }
@@ -403,7 +403,7 @@ private fun DailyQuestionBanner(
                         colors = ButtonDefaults.buttonColors(containerColor = if (answeredToday) SlateElevated else IndigoPrimary),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                         Spacer(Modifier.width(4.dp))
                         Text(if (answeredToday) "Review" else "Solve Now", style = MaterialTheme.typography.labelMedium)
                     }
@@ -724,7 +724,7 @@ private fun TimedPyqView(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Rounded.Timer, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp))
+            Icon(Icons.Rounded.Timer, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp)) // decorative
             Spacer(Modifier.height(10.dp))
             Text(stringResource(R.string.pyq_timed_sprint), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
@@ -915,7 +915,7 @@ private fun PyqAnalyticsView(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Rounded.BarChart, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp))
+            Icon(Icons.Rounded.BarChart, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp)) // decorative
             Spacer(Modifier.height(10.dp))
             Text(stringResource(R.string.pyq_no_attempts), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Spacer(Modifier.height(4.dp))
@@ -924,6 +924,10 @@ private fun PyqAnalyticsView(
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = { onReviseChapters(emptyList()) }) {
+                Text(stringResource(R.string.pyq_start_practice))
+            }
         }
         return
     }
@@ -961,7 +965,7 @@ private fun PyqAnalyticsView(
                                 onClick = { onReviseChapters(weakest.map { it.chapter }) },
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
-                                Icon(Icons.Rounded.Style, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Style, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                                 Spacer(Modifier.width(4.dp))
                                 Text(stringResource(R.string.pyq_revise_these))
                             }

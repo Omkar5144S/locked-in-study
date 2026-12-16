@@ -235,7 +235,7 @@ private fun TodaysPlanTile(
             ) {
                 Icon(
                     Icons.Rounded.PlayArrow,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = palette.primaryBright,
                     modifier = Modifier.size(18.dp)
                 )
@@ -258,7 +258,7 @@ private fun TodaysPlanTile(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.List,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = TextSecondary,
                     modifier = Modifier.size(14.dp)
                 )
@@ -288,7 +288,7 @@ private fun ContinueLearningTile(
     ) {
         Icon(
             imageVector = if (hasLecture) Icons.Rounded.PlayArrow else Icons.Rounded.Place,
-            contentDescription = null,
+            contentDescription = null, // decorative
             tint = TextSecondary,
             modifier = Modifier.size(22.dp)
         )
@@ -380,7 +380,7 @@ private fun RecoveryTile(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Shield,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = if (recoveryAvailable) AmberStreak else TextSecondary,
                     modifier = Modifier.size(12.dp)
                 )

@@ -674,7 +674,7 @@ internal fun ImmersiveFloatingPenPill(
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Rounded.ZoomIn,
-                                            contentDescription = null,
+                                            contentDescription = null, // decorative
                                             tint = if (zoomWindowEnabled) palette.secondary else palette.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -695,7 +695,7 @@ internal fun ImmersiveFloatingPenPill(
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Rounded.Straighten,
-                                            contentDescription = null,
+                                            contentDescription = null, // decorative
                                             tint = if (rulerEnabled) IndigoBright else palette.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -763,7 +763,7 @@ internal fun ImmersiveFloatingPenPill(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.GridOn,
-                                            contentDescription = null,
+                                            contentDescription = null, // decorative
                                             tint = if (gridMode != WhiteboardGridMode.NONE) IndigoBright else palette.textSecondary,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -857,7 +857,7 @@ internal fun ImmersiveFloatingPenPill(
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Rounded.AutoFixHigh,
-                                            contentDescription = null,
+                                            contentDescription = null, // decorative
                                             tint = if (gridSnapEnabled) EmeraldFocus else palette.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -878,7 +878,7 @@ internal fun ImmersiveFloatingPenPill(
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Rounded.Map,
-                                            contentDescription = null,
+                                            contentDescription = null, // decorative
                                             tint = if (showMinimap) EmeraldFocus else palette.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )

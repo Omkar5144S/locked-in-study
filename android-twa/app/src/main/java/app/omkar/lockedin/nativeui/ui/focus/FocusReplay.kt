@@ -1,6 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.focus
 
 import android.app.AppOpsManager
+import androidx.compose.ui.res.stringResource
+import app.omkar.lockedin.R
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -578,7 +580,7 @@ fun FocusReplayDialog(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text("Close")
+                    Text(stringResource(R.string.rooms_close))
                 }
                 Button(
                     onClick = { FocusReplayRepository.shareReplayImage(context, summary) },
@@ -588,11 +590,11 @@ fun FocusReplayDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share")
+                    Text(stringResource(R.string.referral_share_cta))
                 }
             }
         }

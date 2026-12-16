@@ -308,7 +308,7 @@ fun UsageScreen(
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text(stringResource(R.string.usage_search_apps), color = TextMuted) },
                 leadingIcon = {
-                    Icon(Icons.Rounded.Search, contentDescription = null, tint = TextSecondary)
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = TextSecondary) // decorative
                 },
                 trailingIcon = {
                     if (uiState.searchQuery.isNotEmpty()) {
@@ -446,7 +446,7 @@ private fun PermissionCard(
                     .background(IndigoPrimary.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(imageVector = icon, contentDescription = null, tint = IndigoBright)
+                Icon(imageVector = icon, contentDescription = null, tint = IndigoBright) // decorative
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
@@ -599,7 +599,7 @@ private fun StrictModeCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = if (strictFocusMode) IndigoBright else TextSecondary
                     )
                 }
@@ -641,7 +641,7 @@ private fun StrictModeCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(Dimens.radiusSm)
         ) {
-            Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
             Spacer(modifier = Modifier.width(6.dp))
             Text(stringResource(R.string.usage_edit_allowed_apps))
         }
@@ -697,7 +697,7 @@ private fun AppUsageRowCard(
                         .background(SlateElevated),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Apps, contentDescription = null, tint = IndigoBright)
+                    Icon(Icons.Rounded.Apps, contentDescription = null, tint = IndigoBright) // decorative
                 }
             }
 
@@ -751,7 +751,7 @@ private fun AppUsageRowCard(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Rounded.Timer,
-                                    contentDescription = null,
+                                    contentDescription = null, // decorative
                                     tint = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted,
                                     modifier = Modifier.size(12.dp)
                                 )
@@ -849,7 +849,7 @@ private fun DailyLimitDialog(
         textContentColor = TextPrimary,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Block, contentDescription = null, tint = IndigoBright)
+                Icon(Icons.Rounded.Block, contentDescription = null, tint = IndigoBright) // decorative
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Daily Limit · ${app.appName}", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -1028,7 +1028,7 @@ private fun UsageExportCard(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text("Export CSV (30d)", color = IndigoBright)
+                    Text(stringResource(R.string.usage_export_csv_30d), color = IndigoBright)
                 }
                 Button(
                     onClick = onExportPdf,
@@ -1039,7 +1039,7 @@ private fun UsageExportCard(
                         contentColor = Color.White
                     )
                 ) {
-                    Text("Monthly PDF")
+                    Text(stringResource(R.string.usage_monthly_pdf))
                 }
             }
         }

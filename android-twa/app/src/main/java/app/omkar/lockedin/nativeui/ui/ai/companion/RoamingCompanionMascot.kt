@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -152,10 +153,10 @@ fun RoamingCompanionMascot(
             modifier = Modifier
                 .widthIn(max = 210.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xEE0F172A))
+                .background(LockedInColors.Slate9002.copy(alpha = 0.93f))
                 .border(
                     1.dp,
-                    if (mood == CompanionMood.CELEBRATING) Color(0xFF34D399) else Color(0xFF38BDF8).copy(alpha = 0.6f),
+                    if (mood == CompanionMood.CELEBRATING) LockedInColors.Emerald400 else LockedInColors.Sky400.copy(alpha = 0.6f),
                     RoundedCornerShape(12.dp)
                 )
                 .padding(horizontal = 9.dp, vertical = 6.dp),
@@ -171,7 +172,7 @@ fun RoamingCompanionMascot(
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = "Minimize guide",
-                tint = Color(0xFF94A3B8),
+                tint = LockedInColors.TextSecondary2,
                 modifier = Modifier
                     .size(16.dp)
                     .clickable { onDockToggle(true) }
@@ -206,13 +207,13 @@ fun RoamingCompanionMascot(
             val legW = w * 0.10f
             val legH = h * 0.18f
             drawRoundRect(
-                color = Color(0xFF3B82F6),
+                color = LockedInColors.Blue500,
                 topLeft = Offset(cx - w * 0.14f, h * 0.70f),
                 size = Size(legW, legH),
                 cornerRadius = CornerRadius(legW / 2f, legW / 2f)
             )
             drawRoundRect(
-                color = Color(0xFF3B82F6),
+                color = LockedInColors.Blue500,
                 topLeft = Offset(cx + w * 0.04f, h * 0.70f),
                 size = Size(legW, legH),
                 cornerRadius = CornerRadius(legW / 2f, legW / 2f)
@@ -221,7 +222,7 @@ fun RoamingCompanionMascot(
             // Left Articulated Arm
             rotate(degrees = angles.leftShoulderDeg * 0.35f, pivot = Offset(cx - w * 0.20f, h * 0.48f)) {
                 drawRoundRect(
-                    color = Color(0xFF93C5FD),
+                    color = LockedInColors.Blue300,
                     topLeft = Offset(cx - w * 0.29f, h * 0.46f),
                     size = Size(w * 0.09f, h * 0.22f),
                     cornerRadius = CornerRadius(8f, 8f)
@@ -236,7 +237,7 @@ fun RoamingCompanionMascot(
             // 3D-shaded Torso
             drawRoundRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF38BDF8), Color(0xFF4F46E5), Color(0xFF1E1B4B)),
+                    colors = listOf(LockedInColors.Sky400, LockedInColors.Indigo600, LockedInColors.Indigo950),
                     start = Offset(cx - w * 0.18f, h * 0.42f),
                     end = Offset(cx + w * 0.20f, h * 0.73f)
                 ),
@@ -246,7 +247,7 @@ fun RoamingCompanionMascot(
             )
             // Chest core emblem
             drawCircle(
-                color = if (mood == CompanionMood.CELEBRATING) Color(0xFFFBBF24) else Color(0xFF34D399),
+                color = if (mood == CompanionMood.CELEBRATING) LockedInColors.Amber400 else LockedInColors.Emerald400,
                 radius = w * 0.055f,
                 center = Offset(cx, h * 0.58f)
             )
@@ -254,7 +255,7 @@ fun RoamingCompanionMascot(
             // Right Articulated Arm (pointing/waving)
             rotate(degrees = angles.rightShoulderDeg * 0.35f, pivot = Offset(cx + w * 0.20f, h * 0.48f)) {
                 drawRoundRect(
-                    color = Color(0xFFBAE6FD),
+                    color = LockedInColors.Sky200,
                     topLeft = Offset(cx + w * 0.20f, h * 0.46f),
                     size = Size(w * 0.09f, h * 0.22f),
                     cornerRadius = CornerRadius(8f, 8f)
@@ -270,16 +271,16 @@ fun RoamingCompanionMascot(
             val headTilt = if (mood == CompanionMood.THINKING) -8f else sin(phase) * 4f
             rotate(degrees = headTilt, pivot = Offset(cx, h * 0.34f)) {
                 drawLine(
-                    color = Color(0xFF93C5FD),
+                    color = LockedInColors.Blue300,
                     start = Offset(cx, h * 0.13f),
                     end = Offset(cx, h * 0.04f),
                     strokeWidth = 4f,
                     cap = StrokeCap.Round
                 )
-                drawCircle(color = Color(0xFF34D399), radius = w * 0.036f, center = Offset(cx, h * 0.04f))
+                drawCircle(color = LockedInColors.Emerald400, radius = w * 0.036f, center = Offset(cx, h * 0.04f))
                 drawRoundRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFE0F2FE), Color(0xFF60A5FA), Color(0xFF1D4ED8)),
+                        colors = listOf(LockedInColors.Sky100, LockedInColors.Blue400, LockedInColors.Blue700),
                         center = Offset(cx - w * 0.06f, h * 0.20f),
                         radius = w * 0.40f
                     ),
@@ -289,14 +290,14 @@ fun RoamingCompanionMascot(
                 )
                 // Visor
                 drawRoundRect(
-                    color = Color(0xFF0F172A),
+                    color = LockedInColors.Slate9002,
                     topLeft = Offset(cx - w * 0.18f, h * 0.19f),
                     size = Size(w * 0.36f, h * 0.18f),
                     cornerRadius = CornerRadius(w * 0.09f, w * 0.09f)
                 )
                 // Eyes
-                drawCircle(color = Color(0xFF38BDF8), radius = w * 0.032f, center = Offset(cx - w * 0.08f, h * 0.26f))
-                drawCircle(color = Color(0xFF38BDF8), radius = w * 0.032f, center = Offset(cx + w * 0.08f, h * 0.26f))
+                drawCircle(color = LockedInColors.Sky400, radius = w * 0.032f, center = Offset(cx - w * 0.08f, h * 0.26f))
+                drawCircle(color = LockedInColors.Sky400, radius = w * 0.032f, center = Offset(cx + w * 0.08f, h * 0.26f))
                 // Smile / Thinking mouth
                 val mouthPath = Path().apply {
                     moveTo(cx - w * 0.055f, h * 0.32f)
@@ -308,7 +309,7 @@ fun RoamingCompanionMascot(
                 }
                 drawPath(
                     path = mouthPath,
-                    color = Color(0xFF67E8F9),
+                    color = LockedInColors.Cyan300,
                     style = Stroke(width = 2.6f, cap = StrokeCap.Round)
                 )
             }

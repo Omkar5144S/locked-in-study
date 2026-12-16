@@ -425,7 +425,7 @@ fun CalendarScreen(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Quick Log",
@@ -454,7 +454,7 @@ fun CalendarScreen(
                 shape = RoundedCornerShape(Dimens.radiusSm),
                 colors = ButtonDefaults.buttonColors(containerColor = SlateElevated, contentColor = IndigoBright)
             ) {
-                Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(17.dp))
+                Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(17.dp)) // decorative
                 Spacer(modifier = Modifier.width(7.dp))
                 Text(stringResource(R.string.cal_add_to_device), fontWeight = FontWeight.SemiBold)
             }
@@ -792,7 +792,7 @@ private fun StatTile(
             if (showFlame) {
                 Icon(
                     imageVector = Icons.Rounded.LocalFireDepartment,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = AmberStreak,
                     modifier = Modifier.size(15.dp)
                 )
@@ -1108,7 +1108,7 @@ private fun SelectedDayDetailCard(
                 )
             }
             TextButton(onClick = onOpenQuickLog) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(stringResource(R.string.cal_log_session))
             }
@@ -1215,7 +1215,7 @@ private fun SessionRow(session: StudySessionRecord) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = IndigoBright,
                     modifier = Modifier.size(14.dp)
                 )
@@ -1237,7 +1237,7 @@ private fun SessionRow(session: StudySessionRecord) {
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Flag,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = AmberStreak,
                         modifier = Modifier.size(12.dp)
                     )
@@ -1528,7 +1528,7 @@ private fun MistakeNoteRow(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Flag,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = if (entry.isResolved) TextMuted else AmberStreak,
                     modifier = Modifier.size(13.dp)
                 )

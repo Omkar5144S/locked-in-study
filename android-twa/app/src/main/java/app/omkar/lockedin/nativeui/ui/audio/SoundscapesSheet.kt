@@ -466,7 +466,7 @@ fun SoundscapesSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Timer,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = if (state.autoStopWithTimer) EmeraldFocus else IndigoBright,
                             modifier = Modifier.size(19.dp)
                         )
@@ -547,7 +547,7 @@ private fun SoundscapeTrackCard(
             ) {
                 Icon(
                     imageVector = trackIcon(track),
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = accent,
                     modifier = Modifier.size(20.dp)
                 )

@@ -548,7 +548,7 @@ fun FocusHomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = EmeraldFocus,
                             modifier = Modifier.size(13.dp)
                         )
@@ -619,7 +619,7 @@ fun FocusHomeScreen(
                         uiState.isRunning -> Icons.Rounded.Pause
                         else -> Icons.Rounded.PlayArrow
                     },
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -676,7 +676,7 @@ fun FocusHomeScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PhonelinkLock,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = EmeraldFocus,
                     modifier = Modifier.size(15.dp)
                 )
@@ -710,7 +710,7 @@ fun FocusHomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp)) // decorative
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = stringResource(R.string.focus_power_break_banner, uiState.powerBreakDurationMinutes, uiState.formattedPowerBreakTime),
@@ -729,7 +729,7 @@ fun FocusHomeScreen(
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus, contentColor = ObsidianBg)
                     ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) // decorative
                         Spacer(modifier = Modifier.width(6.dp))
                         val resumeLabel = uiState.lastCompletedSubjectTag.ifBlank { stringResource(R.string.focus_same_subject) }
                         Text(stringResource(R.string.focus_resume_same_subject, resumeLabel), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -756,7 +756,7 @@ fun FocusHomeScreen(
                     ) {
                         Icon(
                             Icons.Rounded.MenuBook,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = if (uiState.isLectureSession) IndigoBright else TextSecondary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -930,7 +930,7 @@ fun FocusHomeScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = if (uiState.strictModeEnabled) EmeraldFocus else IndigoBright,
                         modifier = Modifier.size(20.dp)
                     )
@@ -1058,7 +1058,7 @@ fun FocusHomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -1071,7 +1071,7 @@ fun FocusHomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Storefront,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -1371,7 +1371,7 @@ private fun StudyAppsWhitelistCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.School,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = EmeraldFocus,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1470,7 +1470,7 @@ private fun StudyAppsWhitelistCard(
                 onClick = onOpenAppPicker,
                 shape = RoundedCornerShape(Dimens.radiusSm)
             ) {
-                Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(14.dp))
+                Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(14.dp)) // decorative
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(stringResource(R.string.focus_more_study_apps), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -1501,7 +1501,7 @@ private fun AllowlistChipToggle(
         if (selected) {
             Icon(
                 imageVector = Icons.Rounded.Check,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = EmeraldFocus,
                 modifier = Modifier.size(12.dp)
             )
@@ -1650,7 +1650,7 @@ private fun PermissionStepRow(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = if (granted) EmeraldFocus else IndigoBright,
                 modifier = Modifier.size(18.dp)
             )
@@ -1828,7 +1828,7 @@ private fun ContinueLearningCard(
     ) {
         Icon(
             imageVector = if (hasLecture) Icons.Rounded.PlayArrow else Icons.Rounded.School,
-            contentDescription = null,
+            contentDescription = null, // decorative
             tint = IndigoBright,
             modifier = Modifier.size(22.dp)
         )
@@ -1992,7 +1992,7 @@ private fun WeeklyReportCard(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Share,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))

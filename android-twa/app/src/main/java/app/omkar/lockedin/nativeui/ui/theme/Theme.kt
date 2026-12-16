@@ -320,7 +320,8 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         primaryDim = Color(0xFF064E3B),
         secondary = Color(0xFF22D3EE),
         secondaryDim = Color(0xFF0E7490),
-        accent = Color(0xFFF59E0B)
+        accent = Color(0xFFF59E0B),
+        textMuted = TextSecondary
     )
     AppThemeId.SOLAR_AMBER -> darkPalette(
         id = AppThemeId.SOLAR_AMBER,
@@ -331,7 +332,8 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         primaryDim = Color(0xFF78350F),
         secondary = Color(0xFF10B981),
         secondaryDim = Color(0xFF064E3B),
-        accent = Color(0xFFFB923C)
+        accent = Color(0xFFFB923C),
+        textMuted = TextSecondary
     )
     AppThemeId.SAKURA_DUSK -> darkPalette(
         id = AppThemeId.SAKURA_DUSK,

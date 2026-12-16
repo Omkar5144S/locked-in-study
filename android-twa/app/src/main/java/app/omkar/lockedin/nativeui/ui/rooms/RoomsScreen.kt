@@ -1012,13 +1012,13 @@ internal fun DualModeWhiteboardPanel(
                         when {
                             wbState.mode == WhiteboardMode.PERSONAL -> Icon(
                                 imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = TextMuted,
                                 modifier = Modifier.size(13.dp)
                             )
                             isOfflineMode -> Icon(
                                 imageVector = Icons.Rounded.EditNote,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = TextMuted,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -1683,7 +1683,7 @@ private fun JoinStepsCard(
                     when {
                         done -> Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = EmeraldFocus,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1903,7 +1903,7 @@ private fun RoomsLobbyContent(
                                 softWrap = false
                             )
                         } else {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.rooms_create),
@@ -1979,7 +1979,7 @@ private fun RoomsLobbyContent(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             modifier = Modifier.size(14.dp),
                             tint = AmberStreak
                         )
@@ -2046,7 +2046,7 @@ private fun RoomsLobbyContent(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp)) // decorative
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.rooms_copy_rules), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
@@ -2056,7 +2056,7 @@ private fun RoomsLobbyContent(
                             shape = RoundedCornerShape(Dimens.radiusSm),
                             colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp)) // decorative
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.rooms_setup_guide), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
@@ -2233,7 +2233,7 @@ private fun RoomsLobbyContent(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Groups,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = IndigoBright,
                         modifier = Modifier.size(32.dp)
                     )

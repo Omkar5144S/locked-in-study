@@ -208,7 +208,7 @@ private fun InsightsSegmentedControl(
                 ) {
                     Icon(
                         imageVector = seg.icon,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = contentColor,
                         modifier = Modifier.size(14.dp)
                     )

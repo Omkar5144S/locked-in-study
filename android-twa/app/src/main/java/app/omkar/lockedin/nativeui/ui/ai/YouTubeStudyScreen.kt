@@ -328,6 +328,13 @@ fun YouTubeStudyScreen(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null, // decorative
+                        tint = palette.primaryBright,
+                        modifier = Modifier.size(40.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = "Could not load lectures",
                         style = MaterialTheme.typography.titleMedium,
@@ -365,6 +372,13 @@ fun YouTubeStudyScreen(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null, // decorative
+                        tint = palette.primaryBright,
+                        modifier = Modifier.size(40.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = if (query.isNotBlank()) "No lectures match" else "No lectures here yet",
                         style = MaterialTheme.typography.titleMedium,
@@ -545,7 +559,7 @@ private fun VideoFeedCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = palette.textMuted,
                             modifier = Modifier.size(28.dp)
                         )
@@ -561,7 +575,7 @@ private fun VideoFeedCard(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = fallbackColor,
                                 modifier = Modifier.size(30.dp)
                             )
