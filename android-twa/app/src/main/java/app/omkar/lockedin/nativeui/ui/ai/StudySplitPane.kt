@@ -18,7 +18,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,7 +73,6 @@ import app.omkar.lockedin.nativeui.data.StudyVideo
 import app.omkar.lockedin.nativeui.ui.ai.companion.AiCompanionDrawer
 import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMood
 import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionZone
-import app.omkar.lockedin.nativeui.ui.ai.companion.RoamingCompanionMascot
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardModel
@@ -294,65 +296,42 @@ fun StudySplitPane(
             .padding(Dimens.space2),
         verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            SplitTab.entries.forEach { item ->
-                val selected = tab == item
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (selected) palette.primary else palette.elevated)
-                        .clickable {
-                            if (tab != item) {
-                                tab = item
-                                haptics.textureTick()
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) Color.White else palette.textSecondary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
-
-        if (companionVisible) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(palette.surface1)
-                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isNarrowTabs = maxWidth < 340.dp
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (isNarrowTabs) 4.dp else 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (companionDocked || isVideoPlaying) {
-                    GeometricFocusOrb(
-                        size = 28.dp,
-                        active = companionMood != CompanionMood.IDLE || isVideoPlaying,
-                        reducedMotion = motionScale == 0f
-                    )
+                SplitTab.entries.forEach { item ->
+                    val selected = tab == item
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) palette.primary else palette.elevated)
+                            .clickable {
+                                if (tab != item) {
+                                    tab = item
+                                    haptics.textureTick()
+                                }
+                            }
+                            .padding(
+                                horizontal = if (isNarrowTabs) 9.dp else 12.dp,
+                                vertical = if (isNarrowTabs) 6.dp else 7.dp
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = item.label,
+                            style = if (isNarrowTabs) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) Color.White else palette.textSecondary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
-                RoamingCompanionMascot(
-                    visible = true,
-                    docked = companionDocked,
-                    mood = companionMood,
-                    zone = companionZone,
-                    customCue = companionCue,
-                    onDockToggle = onCompanionDockToggle
-                )
             }
         }
 

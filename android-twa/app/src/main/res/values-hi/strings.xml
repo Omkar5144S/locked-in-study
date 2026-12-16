@@ -144,6 +144,7 @@
   <string name="settings_check_updates">अपडेट जांचें</string>
   <string name="settings_install_apk">%1$s इंस्टॉल करें</string>
   <string name="settings_version_debug">v%1$s • लॉन्ग-प्रेस: ink latency debug</string>
+  <string name="settings_version_plain">v%1$s</string>
   <string name="settings_latency_on">Ink latency ओवरले चालू</string>
   <string name="settings_latency_off">Ink latency ओवरले बंद</string>
   <string name="settings_import_dialog_title">बैकअप JSON इम्पोर्ट करें</string>
@@ -396,11 +397,14 @@
   <string name="dashboard_last_7_days">पिछले 7 दिन</string>
   <string name="dashboard_no_lecture_yet">अभी कोई लेक्चर नहीं</string>
   <string name="dashboard_streak_days">%1$d दिन</string>
+  <string name="dashboard_streak_day_singular">1 दिन</string>
+  <string name="dashboard_streak_subtitle">वर्तमान स्ट्रीक</string>
   <string name="dashboard_recovery_available">रिकवरी उपलब्ध</string>
   <string name="study_tab_ai_tutor">AI ट्यूटर</string>
   <string name="study_tab_youtube">YouTube</string>
   <string name="study_tab_pyq">PYQ</string>
   <string name="study_tab_doubts">डाउट्स</string>
+  <string name="study_tab_mistakes">गलतियाँ</string>
   <string name="streak_recovery_title">स्ट्रीक रिकवरी</string>
   <string name="streak_recovery_message">कल आपकी पढ़ाई छूट गई थी। क्या अपनी मुफ्त रिकवरी इस्तेमाल करें? (इस महीने %1$d बाकी)</string>
   <string name="streak_recovery_confirm">हाँ, रिकवर करें</string>

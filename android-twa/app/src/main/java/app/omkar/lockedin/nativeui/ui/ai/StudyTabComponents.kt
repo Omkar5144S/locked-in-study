@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
@@ -60,6 +61,7 @@ private val STUDY_SEGMENTS = listOf(
     StudySegment("ai", R.string.study_tab_ai_tutor, Icons.Rounded.AutoAwesome),
     StudySegment("youtube", R.string.study_tab_youtube, Icons.Rounded.PlayArrow),
     StudySegment("pyq", R.string.study_tab_pyq, Icons.Rounded.Quiz),
+    StudySegment("mistakes", R.string.study_tab_mistakes, Icons.Rounded.BugReport),
     StudySegment("doubts", R.string.study_tab_doubts, Icons.Rounded.History)
 )
 
@@ -86,7 +88,7 @@ fun StudySegmentedControl(
             .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
             .padding(3.dp)
     ) {
-        val useScroll = maxWidth < 360.dp
+        val useScroll = maxWidth < 430.dp
         val rowModifier = if (useScroll) {
             Modifier
                 .fillMaxSize()
@@ -213,19 +215,19 @@ fun StudyDoubtsHistoryPane(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "${entry.subject} · ${entry.mode.name}",
+                    text = "${entry.subject} · ${MarkdownLatexParser.formatTutorModeLabel(entry.mode)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.primary
                 )
                 Text(
-                    text = entry.question,
+                    text = MarkdownLatexParser.stripMarkdownForPreview(entry.question),
                     style = MaterialTheme.typography.titleSmall,
                     color = palette.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = entry.answer,
+                    text = MarkdownLatexParser.stripMarkdownForPreview(entry.answer),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary,
                     maxLines = 3,

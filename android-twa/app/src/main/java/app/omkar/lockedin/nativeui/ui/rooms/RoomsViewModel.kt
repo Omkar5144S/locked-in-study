@@ -424,11 +424,14 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingDirectory = true) }
-            val (list, offline) = repository.fetchPublicRooms()
+            val fetched = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                repository.fetchPublicRooms()
+            }
+            val (list, offline) = fetched ?: (_uiState.value.rooms to true)
             if (!offline) {
                 lastDirectoryFetchMs = System.currentTimeMillis()
             }
-            val rawError = repository.lastSyncError
+            val rawError = if (fetched == null) "Connection timed out" else repository.lastSyncError
             val errorReason = if (offline) formatSyncError(rawError) ?: "Sync unavailable" else null
             _uiState.update {
                 it.copy(

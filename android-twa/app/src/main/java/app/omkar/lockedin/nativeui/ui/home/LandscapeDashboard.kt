@@ -301,18 +301,24 @@ private fun StreakTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val dayLabel = if (days == 1) {
+        stringResource(R.string.dashboard_streak_day_singular)
+    } else {
+        stringResource(R.string.dashboard_streak_days, days)
+    }
     DashboardTile(
         title = stringResource(R.string.cd_streak),
-        subtitle = "$days ${stringResource(R.string.dashboard_streak_days, days)}",
+        subtitle = stringResource(R.string.dashboard_streak_subtitle),
         modifier = modifier,
         onClick = onClick
     ) {
         Text(
-            text = "${days}d",
+            text = dayLabel,
             style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
             color = AmberStreak,
             fontWeight = FontWeight.Bold,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

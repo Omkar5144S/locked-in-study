@@ -90,6 +90,52 @@ object YouTubeStudyLogic {
     fun subjects(videos: List<StudyVideo>): List<String> =
         videos.map { it.subject }.filter { it.isNotBlank() }.distinct().sorted()
 
+    fun rankForExamStream(
+        videos: List<StudyVideo>,
+        examTarget: String,
+        streamId: String = AcademicStreamId.SCIENCE_JEE_NEET.id
+    ): List<StudyVideo> {
+        if (videos.size <= 1) return videos
+        val target = examTarget.trim().lowercase()
+        val isNeet = target.contains("neet") || target.contains("pcb") || target.contains("medical")
+        val isJee = !isNeet && (target.contains("jee") || target.contains("pcm") || target.contains("bitsat"))
+        val isCommerce = streamId == AcademicStreamId.COMMERCE.id || target.contains("commerce") || target.contains("ca ")
+        val isArts = streamId == AcademicStreamId.ARTS_HUMANITIES.id || target.contains("arts") || target.contains("humanities")
+        val isCoding = streamId == AcademicStreamId.CODING_CS_IP.id || target.contains("coding") || target.contains("cs")
+
+        fun score(video: StudyVideo): Int {
+            val subj = video.subject.trim().lowercase()
+            return when {
+                isNeet -> when {
+                    subj.contains("bio") || subj.contains("botany") || subj.contains("zoology") -> 3
+                    subj.contains("chem") || subj.contains("phys") -> 2
+                    subj.contains("math") -> -2
+                    else -> 0
+                }
+                isJee -> when {
+                    subj.contains("phys") || subj.contains("chem") || subj.contains("math") -> 2
+                    subj.contains("bio") || subj.contains("botany") || subj.contains("zoology") -> -2
+                    else -> 0
+                }
+                isCommerce -> when {
+                    subj.contains("account") || subj.contains("econ") || subj.contains("business") || subj.contains("math") -> 2
+                    else -> 0
+                }
+                isArts -> when {
+                    subj.contains("hist") || subj.contains("pol") || subj.contains("econ") || subj.contains("geo") -> 2
+                    else -> 0
+                }
+                isCoding -> when {
+                    subj.contains("coding") || subj.contains("ip") || subj.contains("cs") || subj.contains("python") || subj.contains("sql") -> 2
+                    else -> 0
+                }
+                else -> 0
+            }
+        }
+
+        return videos.sortedByDescending { score(it) }
+    }
+
     fun filterByCategory(
         videos: List<StudyVideo>,
         category: String,

@@ -185,6 +185,7 @@
   <string name="settings_check_updates">Check Updates</string>
   <string name="settings_install_apk">Install %1$s</string>
   <string name="settings_version_debug">v%1$s • long-press: ink latency debug</string>
+  <string name="settings_version_plain">v%1$s</string>
   <string name="settings_latency_on">Ink latency overlay ON</string>
   <string name="settings_latency_off">Ink latency overlay OFF</string>
   <string name="settings_import_dialog_title">Import Backup JSON</string>
@@ -437,11 +438,14 @@
   <string name="dashboard_last_7_days">Last 7 days</string>
   <string name="dashboard_no_lecture_yet">No lecture yet</string>
   <string name="dashboard_streak_days">%1$d days</string>
+  <string name="dashboard_streak_day_singular">1 day</string>
+  <string name="dashboard_streak_subtitle">Current streak</string>
   <string name="dashboard_recovery_available">Recovery available</string>
   <string name="study_tab_ai_tutor">AI Tutor</string>
   <string name="study_tab_youtube">YouTube</string>
   <string name="study_tab_pyq">PYQ</string>
   <string name="study_tab_doubts">Doubts</string>
+  <string name="study_tab_mistakes">Mistakes</string>
   <string name="streak_recovery_title">Streak Recovery</string>
   <string name="streak_recovery_message">You missed yesterday. Use your free recovery? (%1$d left this month)</string>
   <string name="streak_recovery_confirm">Yes, recover</string>

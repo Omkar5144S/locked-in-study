@@ -300,7 +300,8 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
                     style = MaterialTheme.typography.labelSmall.tabular(),
                     color = TextSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (entry.phoneDownMinutes > 0) {
                     Row(
@@ -312,7 +313,13 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Icon(Icons.Rounded.PhonelinkLock, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(10.dp)) // decorative
-                        Text(stringResource(R.string.lb_phone_down_bonus, entry.phoneDownMinutes), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
+                        Text(
+                            text = stringResource(R.string.lb_phone_down_bonus, entry.phoneDownMinutes),
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            color = EmeraldFocus,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }

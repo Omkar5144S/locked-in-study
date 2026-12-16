@@ -56,6 +56,7 @@ fun DistractionScoreCard(
     var showBreakdown by remember { mutableStateOf(false) }
 
     val scoreColor = when {
+        !report.hasSufficientData -> palette.textMuted
         report.score >= 80 -> EmeraldFocus
         report.score >= 50 -> IndigoBright
         else -> AmberStreak
@@ -95,7 +96,7 @@ fun DistractionScoreCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = report.score.toString(),
+                        text = if (report.hasSufficientData) report.score.toString() else "—",
                         style = DisplayTimerStyle,
                         color = scoreColor
                     )

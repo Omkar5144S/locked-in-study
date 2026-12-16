@@ -137,23 +137,28 @@ fun StudyHeatmap(
                     val monthByCol = remember(heatmap.monthLabels) { heatmap.monthLabels.toMap() }
                     val colCount = heatmap.columns.size.coerceAtLeast(1)
                     val totalGridWidth = cellSize * colCount + cellGap * (colCount - 1)
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val scrollPx = scrollState.value
                     Box(
                         modifier = Modifier
-                            .width(totalGridWidth)
+                            .width(totalGridWidth + 12.dp)
                             .height(20.dp)
                             .padding(top = 2.dp)
                     ) {
                         for (col in heatmap.columns.indices) {
                             val label = monthByCol[col] ?: continue
                             val xOffset = (cellSize + cellGap) * col
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textMuted,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.offset(x = xOffset)
-                            )
+                            val xOffsetPx = with(density) { xOffset.toPx() }
+                            if (xOffsetPx >= scrollPx - 2f) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.offset(x = xOffset)
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(4.dp))

@@ -248,10 +248,6 @@ fun UsageScreen(
             )
         }
 
-        item(contentType = "usage_heatmap") {
-            StudyHeatmap(heatmap = uiState.heatmap)
-        }
-
         item(contentType = "usage_best_time") {
             BestTimeChart(
                 stats = uiState.bestTimeStats,
@@ -287,12 +283,31 @@ fun UsageScreen(
                 Text(stringResource(R.string.usage_study_rhythm), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.usage_today_7days, uiState.focusTodayMinutes / 60, uiState.focusTodayMinutes % 60, uiState.focusWeekMinutes / 60, uiState.focusWeekMinutes % 60), style = MaterialTheme.typography.bodyMedium.tabular(), color = AmberStreak)
                 Text(stringResource(R.string.usage_all_time, uiState.allTimeFocusMinutes / 60, uiState.allTimeFocusMinutes % 60), color = TextSecondary, style = MaterialTheme.typography.bodySmall.tabular())
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
                     uiState.focusLastSevenDays.forEach { (day, minutes) ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Box(Modifier.width(28.dp).height((12 + minutes.coerceAtMost(240) * 0.22f).dp).clip(RoundedCornerShape(Dimens.radiusXs))
-                                .background(Brush.verticalGradient(listOf(EmeraldFocus, IndigoPrimary.copy(alpha = .45f)))) )
-                            Text(day.takeLast(2), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(
+                                Modifier
+                                    .width(24.dp)
+                                    .height((12 + minutes.coerceAtMost(240) * 0.22f).dp)
+                                    .clip(RoundedCornerShape(Dimens.radiusXs))
+                                    .background(Brush.verticalGradient(listOf(EmeraldFocus, IndigoPrimary.copy(alpha = .45f))))
+                            )
+                            Text(
+                                text = UsageInsightsCalculator.shortWeekdayLabel(day),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
@@ -480,8 +495,13 @@ private fun ScreenTimeSummaryCard(
     productiveMinutes: Int,
     distractingMinutes: Int
 ) {
-    val denom = (productiveMinutes + distractingMinutes).coerceAtLeast(1)
-    val prodFraction = (productiveMinutes.toFloat() / denom.toFloat()).coerceIn(0f, 1f)
+    val breakdown = remember(totalMinutes, productiveMinutes, distractingMinutes) {
+        UsageInsightsCalculator.computeScreenTimeBreakdown(totalMinutes, productiveMinutes, distractingMinutes)
+    }
+    val denom = breakdown.totalMinutes.coerceAtLeast(1).toFloat()
+    val prodFraction = (breakdown.productiveMinutes / denom).coerceIn(0f, 1f)
+    val distFraction = (breakdown.distractingMinutes / denom).coerceIn(0f, 1f)
+    val neutralFraction = (breakdown.neutralOtherMinutes / denom).coerceIn(0f, 1f)
 
     Column(
         modifier = Modifier
@@ -491,57 +511,78 @@ private fun ScreenTimeSummaryCard(
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(Dimens.space4)
     ) {
+        Text(
+            text = "TODAY'S SCREEN TIME",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextMuted,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = formatDuration(breakdown.totalMinutes),
+            style = MaterialTheme.typography.headlineMedium.tabular(),
+            color = TextPrimary,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
-                Text(
-                    text = "TODAY'S SCREEN TIME",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextMuted,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = formatDuration(totalMinutes),
-                    style = MaterialTheme.typography.headlineMedium.tabular(),
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space3)) {
-                BreakdownStat(label = "Productive", minutes = productiveMinutes, color = EmeraldFocus)
-                BreakdownStat(label = "Distracting", minutes = distractingMinutes, color = CrimsonAlert)
-            }
+            BreakdownStat(label = "Productive", minutes = breakdown.productiveMinutes, color = EmeraldFocus, alignment = Alignment.Start)
+            BreakdownStat(label = "Distracting", minutes = breakdown.distractingMinutes, color = CrimsonAlert, alignment = Alignment.CenterHorizontally)
+            BreakdownStat(label = "Neutral / Other", minutes = breakdown.neutralOtherMinutes, color = IndigoBright, alignment = Alignment.End)
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(Dimens.radiusXs))
-                .background(if (totalMinutes > 0) CrimsonAlert.copy(alpha = 0.75f) else SlateElevated)
+                .background(SlateElevated)
         ) {
-            if (totalMinutes > 0) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(prodFraction)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(Dimens.radiusXs))
-                        .background(EmeraldFocus)
-                )
+            if (breakdown.totalMinutes > 0) {
+                if (prodFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(prodFraction)
+                            .height(8.dp)
+                            .background(EmeraldFocus)
+                    )
+                }
+                if (distFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(distFraction)
+                            .height(8.dp)
+                            .background(CrimsonAlert)
+                    )
+                }
+                if (neutralFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(neutralFraction)
+                            .height(8.dp)
+                            .background(IndigoBright.copy(alpha = 0.55f))
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BreakdownStat(label: String, minutes: Int, color: Color) {
-    Column(horizontalAlignment = Alignment.End) {
+private fun BreakdownStat(
+    label: String,
+    minutes: Int,
+    color: Color,
+    alignment: Alignment.Horizontal = Alignment.End
+) {
+    Column(horizontalAlignment = alignment) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier

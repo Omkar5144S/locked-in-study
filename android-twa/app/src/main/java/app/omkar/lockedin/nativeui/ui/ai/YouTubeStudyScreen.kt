@@ -200,12 +200,20 @@ fun YouTubeStudyScreen(
             YouTubeStudyLogic.progress(prefs, id)
         }
     }
-    val recommendedVideos = remember(searchedVideos, continueWatching) {
+    val recommendedVideos = remember(searchedVideos, continueWatching, context) {
         if (selectedCategory.equals("Continue", ignoreCase = true)) {
             emptyList()
         } else {
             val continueIds = continueWatching.mapTo(HashSet()) { it.id }
-            searchedVideos.filterNot { it.id in continueIds }
+            val remaining = searchedVideos.filterNot { it.id in continueIds }
+            val profilePrefs = context.getSharedPreferences("lockedin_prefs", Context.MODE_PRIVATE)
+            val streamPrefs = context.getSharedPreferences("academic_streams_prefs", Context.MODE_PRIVATE)
+            val examTarget = profilePrefs.getString("student_target", "JEE").orEmpty()
+            val streamId = streamPrefs.getString(
+                app.omkar.lockedin.nativeui.data.AcademicStreams.KEY_ACADEMIC_STREAM,
+                app.omkar.lockedin.nativeui.data.AcademicStreamId.SCIENCE_JEE_NEET.id
+            ).orEmpty()
+            YouTubeStudyLogic.rankForExamStream(remaining, examTarget, streamId)
         }
     }
 
@@ -413,7 +421,11 @@ fun YouTubeStudyScreen(
             else -> {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val metrics = adaptiveLayoutMetrics(maxWidth.value.toInt())
-                    val columns = metrics.gridColumns
+                    val columns = if (isLandscape && maxWidth >= 480.dp) {
+                        maxOf(metrics.gridColumns, 3)
+                    } else {
+                        metrics.gridColumns
+                    }
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(columns),
@@ -590,21 +602,23 @@ private fun VideoFeedCard(
                 }
             )
 
-            // Duration badge bottom-right
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Black.copy(alpha = 0.78f))
-                    .padding(horizontal = 5.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = durationLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold
-                )
+            // Duration badge bottom-right (only when numeric duration is known; "Lecture" lives below thumbnail)
+            if (video.durationSec > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.78f))
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = durationLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
             // Watch progress bar across bottom of thumbnail
@@ -634,7 +648,11 @@ private fun VideoFeedCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${video.channelName} · ${video.chapter}",
+                text = if (video.durationSec <= 0) {
+                    "${video.channelName} · ${video.chapter} · Lecture"
+                } else {
+                    "${video.channelName} · ${video.chapter}"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.textSecondary,
                 maxLines = 1,

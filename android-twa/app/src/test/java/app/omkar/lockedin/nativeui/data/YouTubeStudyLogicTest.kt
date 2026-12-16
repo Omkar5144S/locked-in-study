@@ -72,4 +72,22 @@ class YouTubeStudyLogicTest {
             YouTubeStudyLogic.thumbnailUrl("dQw4w9WgXcQ")
         )
     }
+
+    @Test fun rankForExamStreamPrioritizesNeetPcbAndJeePcmWithoutDroppingVideos() {
+        val mixed = listOf(
+            StudyVideo("m1", "Calculus", "c1", "Ch", 600, "2026-01-01", "Maths", "Limits", "en"),
+            StudyVideo("p1", "Kinematics", "c2", "Ch", 600, "2026-01-01", "Physics", "Motion", "en"),
+            StudyVideo("b1", "Cell Cycle", "c3", "Ch", 600, "2026-01-01", "Biology", "Botany", "en")
+        )
+
+        val neetRanked = YouTubeStudyLogic.rankForExamStream(mixed, "NEET 2027")
+        assertEquals(3, neetRanked.size)
+        assertEquals("b1", neetRanked.first().id)
+        assertEquals("m1", neetRanked.last().id)
+
+        val jeeRanked = YouTubeStudyLogic.rankForExamStream(mixed, "Class 12 • JEE 2026")
+        assertEquals(3, jeeRanked.size)
+        assertEquals("m1", jeeRanked.first().id)
+        assertEquals("b1", jeeRanked.last().id)
+    }
 }

@@ -532,54 +532,6 @@ fun CalendarScreen(
                 onOpenQuickLog = { showQuickLogDialog = true }
             )
         }
-
-        item(contentType = "mistake_log") {
-            MistakeLogCard(
-                summary = mistakeLogSummary,
-                selectedSubject = selectedMistakeSubject,
-                onSelectSubject = { selectedMistakeSubject = it },
-                onToggleResolve = { entry ->
-                    StudyHistoryStore.toggleMistakeResolved(context, entry)
-                    mistakeRefreshTick++
-                },
-                onLaunchTenMinRevision = {
-                    onLaunchTenMinRevision(if (selectedMistakeSubject == "All") null else selectedMistakeSubject)
-                },
-                recordingEntryKey = recordingEntryKey,
-                playingEntryKey = playingEntryKey,
-                onPickGalleryPhoto = { entry ->
-                    pendingMediaEntry = entry
-                    galleryPhotoLauncher.launch("image/*")
-                },
-                onCaptureCameraPhoto = { entry ->
-                    pendingMediaEntry = entry
-                    val hasCam = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                    if (hasCam) {
-                        val (tempFile, uri) = StudyHistoryStore.createMistakeCameraTempUri(context)
-                        pendingCameraTempFile = tempFile
-                        pendingCameraUri = uri
-                        cameraCaptureLauncher.launch(uri)
-                    } else {
-                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                    }
-                },
-                onViewPhoto = { path -> previewPhotoPath = path },
-                onToggleRecordVoice = { entry ->
-                    if (recordingEntryKey == entry.key) {
-                        stopVoiceRecordingFor(entry)
-                    } else {
-                        val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (hasMic) {
-                            startVoiceRecordingFor(entry)
-                        } else {
-                            pendingMediaEntry = entry
-                            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    }
-                },
-                onTogglePlayVoice = { entry -> togglePlayVoiceNote(entry) }
-            )
-        }
     }
 
     if (previewPhotoPath != null) {
@@ -1107,11 +1059,6 @@ private fun SelectedDayDetailCard(
                     color = TextSecondary
                 )
             }
-            TextButton(onClick = onOpenQuickLog) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.cal_log_session))
-            }
         }
 
         if (summary.subjectMinutes.isNotEmpty()) {
@@ -1256,7 +1203,7 @@ private const val COLLAPSED_MISTAKE_LIMIT = 3
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MistakeLogCard(
+fun MistakeLogCard(
     summary: MistakeLogSummary,
     selectedSubject: String,
     onSelectSubject: (String) -> Unit,

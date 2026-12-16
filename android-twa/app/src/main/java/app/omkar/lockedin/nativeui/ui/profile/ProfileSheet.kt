@@ -174,7 +174,7 @@ fun ProfileSheet(
                 .fillMaxWidth()
                 .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Dimens.space5, vertical = 8.dp),
+                .padding(start = Dimens.space5, end = Dimens.space5, top = Dimens.space3, bottom = Dimens.space4),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Avatar + Title Header

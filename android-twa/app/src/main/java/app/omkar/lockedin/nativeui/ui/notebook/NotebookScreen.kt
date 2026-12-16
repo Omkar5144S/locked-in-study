@@ -5418,10 +5418,11 @@ internal fun ProNotebookStudio(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Edited ${formatTimestamp(summary.lastEditedMs)}",
+                                    text = NotesDateFormatter.formatEditedLabel(summary.lastEditedMs),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

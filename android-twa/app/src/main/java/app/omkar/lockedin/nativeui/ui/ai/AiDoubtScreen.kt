@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -192,75 +193,85 @@ fun AiDoubtScreen(
     ) {
         // Header + Quick BYOK Key Status Badge
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isNarrowPane = maxWidth < 340.dp
                 Row(
-                    modifier = Modifier.weight(1f).padding(end = Dimens.space2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GeometricFocusOrb(size = 28.dp, active = uiState.isLoading)
-                    Column {
-                        Text(
-                            text = "AI Doubt Solver",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = Dimens.space2),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (isNarrowPane) 8.dp else 10.dp)
+                    ) {
+                        GeometricFocusOrb(size = if (isNarrowPane) 24.dp else 28.dp, active = uiState.isLoading)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "AI Doubt Solver",
+                                style = if (isNarrowPane) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = uiState.streamName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    val isReady = uiState.byokConfig.isConfigured
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (isReady) EmeraldDim.copy(alpha = 0.35f)
+                                else AmberDim.copy(alpha = 0.32f)
+                            )
+                            .border(
+                                1.dp,
+                                if (isReady) EmeraldFocus.copy(alpha = 0.55f)
+                                else AmberStreak.copy(alpha = 0.55f),
+                                RoundedCornerShape(50)
+                            )
+                            .clickable(onClick = onOpenByokSettings)
+                            .padding(horizontal = if (isNarrowPane) 8.dp else 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (isReady) EmeraldFocus else AmberStreak)
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Key,
+                            contentDescription = "BYOK Key",
+                            tint = if (isReady) EmeraldFocus else AmberStreak,
+                            modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = uiState.streamName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
+                            text = when {
+                                isNarrowPane && isReady -> "Ready"
+                                isNarrowPane -> "Add Key"
+                                isReady -> "${uiState.byokConfig.provider.shortName} Ready"
+                                else -> "Add BYOK Key"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isReady) EmeraldFocus else AmberStreak,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
                     }
                 }
-
-                val isReady = uiState.byokConfig.isConfigured
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            if (isReady) EmeraldDim.copy(alpha = 0.35f)
-                            else AmberDim.copy(alpha = 0.32f)
-                        )
-                        .border(
-                            1.dp,
-                            if (isReady) EmeraldFocus.copy(alpha = 0.55f)
-                            else AmberStreak.copy(alpha = 0.55f),
-                            RoundedCornerShape(50)
-                        )
-                        .clickable(onClick = onOpenByokSettings)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(if (isReady) EmeraldFocus else AmberStreak)
-                    )
-                Icon(
-                    imageVector = Icons.Rounded.Key,
-                    contentDescription = "BYOK Key",
-                    tint = if (isReady) EmeraldFocus else AmberStreak,
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    text = if (isReady) "${uiState.byokConfig.provider.shortName} Ready" else "Add BYOK Key",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isReady) EmeraldFocus else AmberStreak,
-                    maxLines = 1,
-                    softWrap = false
-                )
             }
-        }
     }
 
     item {
@@ -679,12 +690,9 @@ fun AiDoubtScreen(
                                     runCatching { tts.stop() }
                                     isSpeaking = false
                                 } else {
-                                    val clean = active.answer
-                                        .replace(Regex("```[\\s\\S]*?```"), " code snippet ")
-                                        .replace(Regex("[*_`#>$\\\\]"), " ")
-                                        .replace(Regex("\\s+"), " ")
-                                        .trim()
-                                        .take(2400)
+                                    val clean = MarkdownLatexParser.stripMarkdownForPreview(
+                                        active.answer.replace(Regex("```[\\s\\S]*?```"), " code snippet ")
+                                    ).take(2400)
                                     if (clean.isNotEmpty()) {
                                         tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "ai_${active.id}")
                                     }
@@ -808,7 +816,7 @@ fun AiDoubtScreen(
                         )
                     }
                     Text(
-                        text = entry.question,
+                        text = MarkdownLatexParser.stripMarkdownForPreview(entry.question),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextPrimary,
                         maxLines = 2,
@@ -818,158 +826,6 @@ fun AiDoubtScreen(
             }
         }
     }
-    }
-}
-
-@Composable
-private fun FormattedMarkdownAnswer(markdown: String) {
-    val lines = markdown.replace("\r\n", "\n").split("\n")
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        var i = 0
-        while (i < lines.size) {
-            val line = lines[i]
-            val trimmed = line.trim()
-            if (trimmed.startsWith("```")) {
-                val codeLines = mutableListOf<String>()
-                i++
-                while (i < lines.size && !lines[i].trim().startsWith("```")) {
-                    codeLines.add(lines[i])
-                    i++
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(ObsidianBg)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                        .horizontalScroll(rememberScrollState())
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        text = codeLines.joinToString("\n"),
-                        fontFamily = FontFamily.Monospace,
-                        style = LockedInTypography.bodySmall,
-                        lineHeight = 18.sp,
-                        color = EmeraldFocus
-                    )
-                }
-            } else if (trimmed.startsWith("$$") || trimmed.startsWith("\\[")) {
-                val endMarker = if (trimmed.startsWith("$$")) "$$" else "\\]"
-                val mathLines = mutableListOf<String>()
-                val firstRemainder = trimmed.removePrefix("$$").removePrefix("\\[")
-                if (firstRemainder.endsWith(endMarker) && firstRemainder.length > endMarker.length) {
-                    mathLines.add(firstRemainder.removeSuffix(endMarker).trim())
-                } else {
-                    if (firstRemainder.isNotBlank()) mathLines.add(firstRemainder)
-                    i++
-                    while (i < lines.size) {
-                        val cur = lines[i].trim()
-                        if (cur.endsWith(endMarker)) {
-                            val before = cur.removeSuffix(endMarker).trim()
-                            if (before.isNotBlank()) mathLines.add(before)
-                            break
-                        }
-                        mathLines.add(lines[i])
-                        i++
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(ObsidianBg)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                        .padding(horizontal = Dimens.space3, vertical = 10.dp)
-                ) {
-                    FormulaCanvas(
-                        latex = mathLines.joinToString(" "),
-                        color = IndigoBright,
-                        fontSizeSp = 17f
-                    )
-                }
-            } else if (trimmed.startsWith("### ") || trimmed.startsWith("## ") || trimmed.startsWith("# ")) {
-                val heading = trimmed.dropWhile { it == '#' }.trim()
-                Text(
-                    text = parseInlineMarkdown(heading),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = IndigoBright
-                )
-            } else if (trimmed.isNotEmpty()) {
-                val segments = FormulaParser.splitTextAndFormulas(trimmed)
-                if (segments.any { it is TextOrFormulaSegment.Formula }) {
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.space1),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.space1)
-                    ) {
-                        segments.forEach { seg ->
-                            when (seg) {
-                                is TextOrFormulaSegment.Plain -> {
-                                    if (seg.text.isNotEmpty()) {
-                                        Text(
-                                            text = parseInlineMarkdown(seg.text),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = TextPrimary,
-                                            lineHeight = 21.sp
-                                        )
-                                    }
-                                }
-                                is TextOrFormulaSegment.Formula -> {
-                                    FormulaCanvas(
-                                        latex = seg.latex,
-                                        color = IndigoBright,
-                                        fontSizeSp = if (seg.isDisplay) 17f else 15f
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        text = parseInlineMarkdown(trimmed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
-                        lineHeight = 21.sp
-                    )
-                }
-            }
-            i++
-        }
-    }
-}
-
-private fun parseInlineMarkdown(text: String): AnnotatedString = buildAnnotatedString {
-    var idx = 0
-    while (idx < text.length) {
-        if (text.startsWith("**", idx)) {
-            val end = text.indexOf("**", idx + 2)
-            if (end > idx + 2) {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = TextPrimary)) {
-                    append(text.substring(idx + 2, end))
-                }
-                idx = end + 2
-                continue
-            }
-        }
-        if (text[idx] == '`') {
-            val end = text.indexOf('`', idx + 1)
-            if (end > idx + 1) {
-                withStyle(
-                    SpanStyle(
-                        fontFamily = FontFamily.Monospace,
-                        color = EmeraldFocus,
-                        background = ObsidianBg
-                    )
-                ) {
-                    append(text.substring(idx + 1, end))
-                }
-                idx = end + 1
-                continue
-            }
-        }
-        append(text[idx])
-        idx++
     }
 }
 

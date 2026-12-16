@@ -177,4 +177,46 @@ class Release203UsageInsightsTest {
         assertEquals("date,total_minutes,sessions_count,subjects,questions_solved", lines.first())
         assertEquals("2026-12-15,60,1,\"Physics, Mechanics\",12", lines.last())
     }
+
+    @Test
+    fun screenTimeBreakdownReconcilesTotalWithNeutralOther() {
+        val breakdown = UsageInsightsCalculator.computeScreenTimeBreakdown(
+            totalMinutes = 150,
+            productiveMinutes = 70,
+            distractingMinutes = 35
+        )
+        assertEquals(70, breakdown.productiveMinutes)
+        assertEquals(35, breakdown.distractingMinutes)
+        assertEquals(45, breakdown.neutralOtherMinutes)
+        assertEquals(150, breakdown.totalMinutes)
+    }
+
+    @Test
+    fun distractionScoreZeroOrLowSessionDataShowsInsufficientDataNeverEasilyDistracted() {
+        val empty = UsageInsightsCalculator.computeDistractionScore(
+            sessionsByDate = emptyMap(),
+            distractionEvents = emptyList(),
+            todayKey = "2026-12-15"
+        )
+        assertFalse(empty.hasSufficientData)
+        assertEquals("Not enough data", empty.verdict)
+
+        val low = UsageInsightsCalculator.computeDistractionScore(
+            sessionsByDate = mapOf(
+                "2026-12-15" to listOf(
+                    StudySessionRecord("1", "2026-12-15", 5, "Physics", "Pomodoro", msAt("2026-12-15", 9))
+                )
+            ),
+            distractionEvents = emptyList(),
+            todayKey = "2026-12-15"
+        )
+        assertFalse(low.hasSufficientData)
+        assertEquals("Not enough data", low.verdict)
+    }
+
+    @Test
+    fun shortWeekdayLabelFormatsMonToSun() {
+        assertEquals("Tue", UsageInsightsCalculator.shortWeekdayLabel("2026-12-15"))
+        assertEquals("Thu", UsageInsightsCalculator.shortWeekdayLabel("2026-12-17"))
+    }
 }

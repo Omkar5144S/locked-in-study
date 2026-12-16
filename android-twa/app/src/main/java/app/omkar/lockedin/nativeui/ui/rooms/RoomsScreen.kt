@@ -1749,19 +1749,28 @@ private fun JoiningRoomContent(
 
 @Composable
 private fun SkeletonRoomRow() {
-    val transition = rememberInfiniteTransition(label = "room_skeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.8f,
-        animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
-        label = "room_skeleton_alpha"
+    val transition = rememberInfiniteTransition(label = "room_skeleton_shimmer")
+    val shift by transition.animateFloat(
+        initialValue = -300f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(animation = tween(1100), repeatMode = RepeatMode.Restart),
+        label = "room_skeleton_shift"
+    )
+    val shimmerBrush = Brush.linearGradient(
+        colors = listOf(
+            SlateSurface,
+            SlateElevated.copy(alpha = 0.85f),
+            SlateSurface
+        ),
+        start = androidx.compose.ui.geometry.Offset(shift, 0f),
+        end = androidx.compose.ui.geometry.Offset(shift + 300f, 0f)
     )
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(76.dp)
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateSurface.copy(alpha = alpha))
+            .background(shimmerBrush)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
     )
 }
@@ -1787,6 +1796,16 @@ private fun RoomsLobbyContent(
     val visibleRooms = remember(uiState.rooms, selectedRoomCategory) {
         if (selectedRoomCategory == "All") uiState.rooms else uiState.rooms.filter {
             (if (it.subject == "Main Study Hall") "Main" else it.subject) == selectedRoomCategory
+        }
+    }
+    var directoryTimedOut by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isLoadingDirectory, visibleRooms.isEmpty()) {
+        if (uiState.isLoadingDirectory && visibleRooms.isEmpty()) {
+            directoryTimedOut = false
+            kotlinx.coroutines.delay(5_000L)
+            directoryTimedOut = true
+        } else {
+            directoryTimedOut = false
         }
     }
     val context = LocalContext.current
@@ -2214,8 +2233,8 @@ private fun RoomsLobbyContent(
             }
         }
 
-        if (visibleRooms.isEmpty() && uiState.isLoadingDirectory) {
-            // R2 Step 6: skeleton rows while the directory loads — never a blank screen.
+        if (visibleRooms.isEmpty() && uiState.isLoadingDirectory && !directoryTimedOut) {
+            // R2 Step 6: shimmer rows while the directory loads (5s timeout fallback).
             items(3) {
                 SkeletonRoomRow()
             }
@@ -2247,14 +2266,23 @@ private fun RoomsLobbyContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
-                    Button(
-                        onClick = { showCreateDialog = true },
-                        enabled = !uiState.isEnteringRoom,
-                        modifier = Modifier.heightIn(min = 44.dp),
-                        shape = RoundedCornerShape(Dimens.radiusSm),
-                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
-                    ) {
-                        Text(stringResource(R.string.rooms_create_cta), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+                        OutlinedButton(
+                            onClick = onRefreshDirectory,
+                            modifier = Modifier.heightIn(min = 44.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm)
+                        ) {
+                            Text("Retry", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                        Button(
+                            onClick = { showCreateDialog = true },
+                            enabled = !uiState.isEnteringRoom,
+                            modifier = Modifier.heightIn(min = 44.dp),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
+                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                        ) {
+                            Text(stringResource(R.string.rooms_create_cta), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

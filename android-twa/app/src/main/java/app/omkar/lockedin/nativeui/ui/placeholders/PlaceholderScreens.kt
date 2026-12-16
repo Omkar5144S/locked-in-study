@@ -149,6 +149,7 @@ fun NativeSettingsSheet(
     onCheckUpdates: () -> Unit,
     onInstallAvailableUpdate: () -> Unit,
     onByokSaved: () -> Unit = {},
+    titleRes: Int = R.string.settings_title,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -204,6 +205,12 @@ fun NativeSettingsSheet(
     // 7. Exam countdown widget state
     var examDateKey by remember { mutableStateOf(StudyHistoryStore.getExamDateKey(context)) }
     var examLabel by remember { mutableStateOf(StudyHistoryStore.getExamLabel(context)) }
+    val latencyPrefs = remember {
+        context.getSharedPreferences("lockedin_latency_debug", Context.MODE_PRIVATE)
+    }
+    var latencyDebugEnabled by remember { mutableStateOf(latencyPrefs.getBoolean("enabled", false)) }
+    var versionTapCount by remember { mutableIntStateOf(0) }
+    var showHiddenDiagnostics by remember { mutableStateOf(false) }
 
     GlassModalBottomSheet(
         onDismissRequest = onDismiss
@@ -217,7 +224,7 @@ fun NativeSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = stringResource(R.string.settings_title),
+                text = stringResource(titleRes),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -993,7 +1000,7 @@ fun NativeSettingsSheet(
                 subtitle = stringResource(R.string.settings_backup_subtitle),
                 icon = Icons.Rounded.Backup
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
                             val json = EconomyAndPetStore.exportBackupJson(context)
@@ -1003,19 +1010,21 @@ fun NativeSettingsSheet(
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(Dimens.radiusSm),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(stringResource(R.string.settings_export_json), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = { showImportDialog = true },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(Dimens.radiusSm)
+                        shape = RoundedCornerShape(Dimens.radiusSm),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                     ) {
                         Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(stringResource(R.string.settings_import_json), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -1080,138 +1089,127 @@ fun NativeSettingsSheet(
                     }
                 }
 
-                // R2 Step 1c: long-press version toggles the ink-latency debug overlay.
-                val latencyPrefs = remember {
-                    context.getSharedPreferences("lockedin_latency_debug", Context.MODE_PRIVATE)
-                }
                 Text(
-                    text = stringResource(R.string.settings_version_debug, appVersion),
+                    text = stringResource(R.string.settings_version_plain, appVersion),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted,
-                    modifier = Modifier.combinedClickable(
-                        onClick = {},
-                        onLongClick = {
-                            val next = !latencyPrefs.getBoolean("enabled", false)
-                            latencyPrefs.edit().putBoolean("enabled", next).apply()
-                            Toast.makeText(
-                                context,
-                                if (next) context.getString(R.string.settings_latency_on) else context.getString(R.string.settings_latency_off),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
-                )
-            }
-
-            if (isAdminUser) {
-                HorizontalDivider(color = palette.border)
-
-                SettingsSectionCard(
-                    title = "Admin",
-                    subtitle = "PYQ editor, diagnostics, YouTube channels & study apps",
-                    icon = Icons.Rounded.Security
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.admin_unlimited_coins),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Switch(
-                                checked = economyState.isAdminUnlimited,
-                                onCheckedChange = { enabled ->
-                                    EconomyAndPetStore.setAdminUnlimitedEnabled(context, enabled)
-                                }
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    EconomyAndPetStore.unlockEverything(context)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.admin_unlocked_toast),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                                shape = RoundedCornerShape(Dimens.radiusSm)
-                            ) {
-                                Text(
-                                    stringResource(R.string.admin_unlock_everything),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                    modifier = Modifier.clickable {
+                        versionTapCount++
+                        if (versionTapCount >= 7) {
+                            versionTapCount = 0
+                            if (isAdminUser) {
+                                showHiddenDiagnostics = true
+                            } else {
+                                Toast.makeText(context, "Diagnostics require admin account", Toast.LENGTH_SHORT).show()
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    EconomyAndPetStore.resetToDefaults(context)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.admin_reset_toast),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                                shape = RoundedCornerShape(Dimens.radiusSm)
-                            ) {
-                                Text(
-                                    stringResource(R.string.admin_reset_default),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { showAdminPyqEditor = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(Dimens.radiusSm),
-                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-                            ) {
-                                Text(stringResource(R.string.admin_pyq_editor), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            OutlinedButton(
-                                onClick = { showAdminDiagnostics = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(Dimens.radiusSm)
-                            ) {
-                                Text(stringResource(R.string.settings_diagnostics), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = { showAdminYouTubeChannels = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(Dimens.radiusSm)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.admin_yt_channels),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { showAdminStudyApps = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(Dimens.radiusSm)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.admin_study_apps),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
-                }
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showHiddenDiagnostics && isAdminUser) {
+        AlertDialog(
+            onDismissRequest = { showHiddenDiagnostics = false },
+            containerColor = SlateSurface,
+            title = {
+                Text(
+                    text = "Hidden Diagnostics",
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Ink latency debug", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = latencyDebugEnabled,
+                            onCheckedChange = { next ->
+                                latencyDebugEnabled = next
+                                latencyPrefs.edit().putBoolean("enabled", next).apply()
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(stringResource(R.string.admin_unlimited_coins), color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = economyState.isAdminUnlimited,
+                            onCheckedChange = { enabled ->
+                                EconomyAndPetStore.setAdminUnlimitedEnabled(context, enabled)
+                            }
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val current = ByokVault.getConfig(context)
+                            ByokVault.saveConfig(
+                                context = context,
+                                provider = AiProvider.GEMINI,
+                                apiKey = current.apiKey,
+                                model = "gemini-4-hydrogen",
+                                baseUrl = current.baseUrl
+                            )
+                            onByokSaved()
+                            Toast.makeText(context, "Diagnostic model set: gemini-4-hydrogen", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Use gemini-4-hydrogen (Debug)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                EconomyAndPetStore.unlockEverything(context)
+                                Toast.makeText(context, context.getString(R.string.admin_unlocked_toast), Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.admin_unlock_everything), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        OutlinedButton(
+                            onClick = {
+                                EconomyAndPetStore.resetToDefaults(context)
+                                Toast.makeText(context, context.getString(R.string.admin_reset_toast), Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.admin_reset_default), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { showAdminPyqEditor = true },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.admin_pyq_editor), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        OutlinedButton(
+                            onClick = { showAdminDiagnostics = true },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.settings_diagnostics), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    OutlinedButton(
+                        onClick = { showAdminYouTubeChannels = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.admin_yt_channels), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    OutlinedButton(
+                        onClick = { showAdminStudyApps = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.admin_study_apps), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHiddenDiagnostics = false }) {
+                    Text(stringResource(R.string.settings_cancel))
+                }
+            }
+        )
     }
 
     if (showAdminPyqEditor) {

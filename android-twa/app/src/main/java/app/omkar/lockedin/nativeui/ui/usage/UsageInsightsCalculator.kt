@@ -72,6 +72,13 @@ data class DistractionAppSummary(
     val timesFormatted: List<String>
 )
 
+data class ScreenTimeBreakdown(
+    val totalMinutes: Int,
+    val productiveMinutes: Int,
+    val distractingMinutes: Int,
+    val neutralOtherMinutes: Int
+)
+
 data class DistractionScoreReport(
     val score: Int,
     val verdict: String,
@@ -80,10 +87,33 @@ data class DistractionScoreReport(
     val distractingOpensCount: Int,
     val earlyStoppedCount: Int,
     val cleanSessionsCount: Int,
-    val appBreakdown: List<DistractionAppSummary>
+    val appBreakdown: List<DistractionAppSummary>,
+    val hasSufficientData: Boolean = true
 )
 
 object UsageInsightsCalculator {
+
+    fun computeScreenTimeBreakdown(
+        totalMinutes: Int,
+        productiveMinutes: Int,
+        distractingMinutes: Int
+    ): ScreenTimeBreakdown {
+        val safeProd = productiveMinutes.coerceAtLeast(0)
+        val safeDist = distractingMinutes.coerceAtLeast(0)
+        val safeTotal = totalMinutes.coerceAtLeast(safeProd + safeDist)
+        val neutral = (safeTotal - safeProd - safeDist).coerceAtLeast(0)
+        return ScreenTimeBreakdown(
+            totalMinutes = safeProd + safeDist + neutral,
+            productiveMinutes = safeProd,
+            distractingMinutes = safeDist,
+            neutralOtherMinutes = neutral
+        )
+    }
+
+    fun shortWeekdayLabel(dateKey: String): String {
+        val parsed = runCatching { newDateFmt().parse(dateKey.trim()) }.getOrNull() ?: return dateKey.takeLast(2)
+        return SimpleDateFormat("EEE", Locale.US).format(parsed)
+    }
 
     private fun newDateFmt(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private fun newMonthFmt(): SimpleDateFormat = SimpleDateFormat("MMM", Locale.US)
@@ -457,6 +487,9 @@ object UsageInsightsCalculator {
             sevenDayScores.add(dayScore)
         }
 
+        val totalSessions = totalCleanSessions + totalEarlyStopped
+        val hasSufficientData = totalSessions >= 1 && totalFocusMinutes >= 10
+
         val rawOverallScore = scoreFromCounts(
             distractingOpens = matchedEventsAll.size,
             earlyStopped = totalEarlyStopped,
@@ -465,15 +498,24 @@ object UsageInsightsCalculator {
         val highFocusRatio = totalFocusMinutes > 0 &&
             (totalCleanMinutes.toFloat() / totalFocusMinutes.toFloat()) >= 0.65f &&
             totalCleanSessions >= totalEarlyStopped
-        val overallScore = if (highFocusRatio) rawOverallScore.coerceAtLeast(55) else rawOverallScore
+        val overallScore = if (!hasSufficientData) {
+            0
+        } else if (highFocusRatio) {
+            rawOverallScore.coerceAtLeast(55)
+        } else {
+            rawOverallScore
+        }
 
         val verdict = when {
+            !hasSufficientData -> "Not enough data"
             overallScore >= 80 -> "Locked in"
             overallScore >= 50 || highFocusRatio -> "Mostly focused"
             else -> "Easily distracted"
         }
 
         val nextAction = when {
+            !hasSufficientData ->
+                "Complete at least 10 minutes of focus to calculate your distraction score."
             matchedEventsAll.isNotEmpty() -> {
                 val topApp = matchedEventsAll.groupingBy { it.appName }.eachCount().maxByOrNull { it.value }?.key
                 if (topApp != null) {
@@ -509,7 +551,8 @@ object UsageInsightsCalculator {
             distractingOpensCount = matchedEventsAll.size,
             earlyStoppedCount = totalEarlyStopped,
             cleanSessionsCount = totalCleanSessions,
-            appBreakdown = appBreakdown
+            appBreakdown = appBreakdown,
+            hasSufficientData = hasSufficientData
         )
     }
 

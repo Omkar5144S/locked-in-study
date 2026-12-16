@@ -112,6 +112,15 @@ private object CompanionRoadmapStore {
             prefs.edit().putString("dynamic_roadmap_$videoId", rawJson).apply()
         }
     }
+
+    fun loadDynamicWhiteboardJson(prefs: SharedPreferences, videoId: String): String? =
+        prefs.getString("dynamic_whiteboard_$videoId", null)?.takeIf { it.isNotBlank() }
+
+    fun saveDynamicWhiteboardJson(prefs: SharedPreferences, videoId: String, rawJson: String) {
+        if (rawJson.isNotBlank()) {
+            prefs.edit().putString("dynamic_whiteboard_$videoId", rawJson).apply()
+        }
+    }
 }
 
 /**
@@ -153,13 +162,7 @@ fun AiCompanionDrawer(
                     durationSec = safeDuration,
                     tags = lectureTags
                 )
-            } ?: VideoRoadmapPlanner.buildRoadmap(
-                videoId = video.id,
-                title = video.title,
-                subject = video.subject,
-                durationSec = safeDuration,
-                tags = lectureTags
-            )
+            }
         )
     }
     var completedIds by remember(video.id) {
@@ -167,32 +170,91 @@ fun AiCompanionDrawer(
     }
 
     var deck by remember(video.id, video.title, video.subject, lectureTags) {
-        mutableStateOf(SocraticWhiteboardEngine.buildDeck(video.title, video.subject, lectureTags))
+        mutableStateOf(
+            CompanionRoadmapStore.loadDynamicWhiteboardJson(prefs, video.id)?.let { cachedJson ->
+                SocraticWhiteboardEngine.parseDynamicWhiteboardJson(
+                    rawJson = cachedJson,
+                    title = video.title,
+                    subject = video.subject,
+                    tags = lectureTags
+                )
+            }
+        )
     }
     var stepIndex by remember(video.id) { mutableIntStateOf(0) }
-    var stepStates by remember(video.id, deck.id) {
-        mutableStateOf(deck.steps.map { SocraticStepState() })
+    var stepStates by remember(video.id, deck?.id) {
+        mutableStateOf(deck?.steps?.map { SocraticStepState() }.orEmpty())
     }
-    var draftAnswer by remember(video.id, deck.id, stepIndex) {
+    var draftAnswer by remember(video.id, deck?.id, stepIndex) {
         mutableStateOf(stepStates.getOrNull(stepIndex)?.lastAnswer.orEmpty())
     }
     var doubtInput by remember(video.id) { mutableStateOf("") }
     var isGeneratingBoard by remember(video.id) { mutableStateOf(false) }
+    var isGeneratingRoadmap by remember(video.id) { mutableStateOf(false) }
     var spatialTeachingActive by remember(video.id) { mutableStateOf(false) }
     var aiError by remember(video.id) { mutableStateOf<String?>(null) }
+    var roadmapError by remember(video.id) { mutableStateOf<String?>(null) }
     var lastSuccessfulDeck by remember(video.id) { mutableStateOf<WhiteboardDeck?>(null) }
+
+    fun generateRoadmap() {
+        if (isGeneratingRoadmap) return
+        val byok = ByokVault.getConfig(context)
+        if (!byok.isConfigured) {
+            roadmapError = "Add your API key in Settings to generate a live roadmap."
+            return
+        }
+        isGeneratingRoadmap = true
+        roadmapError = null
+        scope.launch {
+            try {
+                val (sys, usr) = AiCompanionDynamicPrompts.roadmapPrompt(
+                    videoId = video.id,
+                    title = video.title,
+                    channel = video.channelName,
+                    subject = video.subject,
+                    durationSec = safeDuration,
+                    currentSec = currentSecond.roundToInt(),
+                    examTarget = "JEE / NEET",
+                    weakSubjects = emptyList()
+                )
+                val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1200)
+                if (res.ok) {
+                    val parsed = VideoRoadmapPlanner.parseDynamicRoadmapJson(
+                        rawJson = res.text,
+                        videoId = video.id,
+                        title = video.title,
+                        subject = video.subject,
+                        durationSec = safeDuration,
+                        tags = lectureTags
+                    )
+                    if (parsed != null) {
+                        CompanionRoadmapStore.saveDynamicRoadmapJson(prefs, video.id, res.text)
+                        roadmap = parsed
+                    } else {
+                        roadmapError = "Could not parse AI roadmap."
+                    }
+                } else {
+                    roadmapError = AiOfflinePolicy.messageFor(res, fallback = "Request failed.")
+                }
+            } catch (_: CancellationException) {
+                roadmapError = null
+            } finally {
+                isGeneratingRoadmap = false
+            }
+        }
+    }
 
     fun generateWhiteboard() {
         if (isGeneratingBoard) return
+        val byok = ByokVault.getConfig(context)
+        if (!byok.isConfigured) {
+            aiError = "Add your API key in Settings"
+            return
+        }
         isGeneratingBoard = true
         aiError = null
         scope.launch {
             try {
-                val byok = ByokVault.getConfig(context)
-                if (!byok.isConfigured) {
-                    aiError = "Add your API key in Settings"
-                    return@launch
-                }
                 val (sys, usr) = AiCompanionDynamicPrompts.whiteboardPrompt(
                     title = video.title,
                     channel = video.channelName,
@@ -211,6 +273,7 @@ fun AiCompanionDrawer(
                         tags = lectureTags
                     )
                     if (parsed != null) {
+                        CompanionRoadmapStore.saveDynamicWhiteboardJson(prefs, video.id, res.text)
                         lastSuccessfulDeck = parsed
                         deck = parsed
                         stepIndex = 0
@@ -236,39 +299,8 @@ fun AiCompanionDrawer(
     }
 
     LaunchedEffect(video.id) {
-        if (roadmap.source != "gemini") {
-            val byok = ByokVault.getConfig(context)
-            if (byok.isConfigured) {
-                val (sys, usr) = AiCompanionDynamicPrompts.roadmapPrompt(
-                    videoId = video.id,
-                    title = video.title,
-                    channel = video.channelName,
-                    subject = video.subject,
-                    durationSec = safeDuration,
-                    currentSec = currentSecond.roundToInt(),
-                    examTarget = "JEE / NEET",
-                    weakSubjects = emptyList()
-                )
-                val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1200)
-                if (res.ok) {
-                    val parsed = VideoRoadmapPlanner.parseDynamicRoadmapJson(
-                        rawJson = res.text,
-                        videoId = video.id,
-                        title = video.title,
-                        subject = video.subject,
-                        durationSec = safeDuration,
-                        tags = lectureTags
-                    )
-                    if (parsed != null) {
-                        CompanionRoadmapStore.saveDynamicRoadmapJson(prefs, video.id, res.text)
-                        roadmap = parsed
-                    } else {
-                        aiError = "Request failed."
-                    }
-                } else {
-                    aiError = AiOfflinePolicy.messageFor(res, fallback = "Request failed.")
-                }
-            }
+        if (roadmap == null) {
+            generateRoadmap()
         }
     }
 
@@ -321,7 +353,23 @@ fun AiCompanionDrawer(
         }
 
         if (subTab == CompanionSubTab.ROADMAP) {
-            val summary = VideoRoadmapPlanner.summarizeProgress(roadmap, completedIds)
+            val currentRoadmap = roadmap
+            if (currentRoadmap == null) {
+                val hasKey = ByokVault.getConfig(context).isConfigured
+                HonestAiEmptyCard(
+                    title = if (isGeneratingRoadmap) "Generating AI Roadmap..." else "AI Lecture Roadmap",
+                    message = when {
+                        isGeneratingRoadmap -> "Building timestamped checkpoints with Gemini..."
+                        !hasKey -> "Add your Gemini/AI API key in Settings → AI Key / BYOK to generate a live roadmap for this lecture."
+                        else -> roadmapError ?: "Needs internet to generate AI Roadmap. Cached roadmaps stay available offline."
+                    },
+                    isLoading = isGeneratingRoadmap,
+                    showRetry = hasKey && !isGeneratingRoadmap,
+                    onRetry = { generateRoadmap() },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
+            } else {
+            val summary = VideoRoadmapPlanner.summarizeProgress(currentRoadmap, completedIds)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -341,12 +389,12 @@ fun AiCompanionDrawer(
                     ) {
                         GeometricFocusOrb(size = 22.dp, active = summary.doneCount > 0)
                         Text(
-                            text = "${roadmap.subject} Roadmap",
+                            text = "${currentRoadmap.subject} Roadmap",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = palette.textPrimary
                         )
-                        SourceStatusBadge(isGeminiLive = roadmap.source == "gemini")
+                        SourceStatusBadge(isGeminiLive = currentRoadmap.source == "gemini")
                     }
                     Text(
                         text = "${summary.doneCount}/${summary.totalCount} (${summary.percent}%)",
@@ -368,7 +416,7 @@ fun AiCompanionDrawer(
                 contentPadding = PaddingValues(vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(roadmap.blocks, key = { it.id }) { block ->
+                items(currentRoadmap.blocks, key = { it.id }) { block ->
                     val done = block.id in completedIds
                     val isRecall = block.type == RoadmapBlockType.ACTIVE_RECALL
                     Row(
@@ -446,9 +494,9 @@ fun AiCompanionDrawer(
                     }
                 }
             }
+            }
         } else {
-            val step = deck.steps[stepIndex]
-            val st = stepStates[stepIndex]
+            val currentDeck = deck
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -456,13 +504,64 @@ fun AiCompanionDrawer(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedTextField(
+                        value = doubtInput,
+                        onValueChange = { doubtInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.companion_ask_moment_placeholder),
+                                maxLines = 2
+                            )
+                        },
+                        maxLines = 2
+                    )
+                    Button(
+                        enabled = !isGeneratingBoard,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            spatialTeachingActive = true
+                            onCompanionSignal(CompanionZone.WHITEBOARD_STEP, CompanionMood.EXPLAINING, null)
+                            generateWhiteboard()
+                        }
+                    ) {
+                        Text(
+                            text = if (isGeneratingBoard) "Generating..." else "Explain This Moment",
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                if (currentDeck == null || currentDeck.steps.isEmpty()) {
+                    val hasKey = ByokVault.getConfig(context).isConfigured
+                    HonestAiEmptyCard(
+                        title = if (isGeneratingBoard) "Generating Whiteboard..." else "Socratic Whiteboard",
+                        message = when {
+                            isGeneratingBoard -> "Building a step-by-step explanation for this moment..."
+                            !hasKey -> "Add your Gemini/AI API key in Settings → AI Key / BYOK to generate a Socratic whiteboard."
+                            aiError != null -> aiError!!
+                            else -> "Enter a doubt or tap Explain This Moment to generate a live Socratic whiteboard."
+                        },
+                        isLoading = isGeneratingBoard,
+                        showRetry = hasKey && !isGeneratingBoard && aiError != null,
+                        onRetry = { generateWhiteboard() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                val safeIdx = stepIndex.coerceIn(0, currentDeck.steps.lastIndex)
+                val step = currentDeck.steps[safeIdx]
+                val st = stepStates.getOrElse(safeIdx) { SocraticStepState() }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${step.badge} (${stepIndex + 1}/${deck.steps.size})",
+                        text = "${step.badge} (${safeIdx + 1}/${currentDeck.steps.size})",
                         style = MaterialTheme.typography.labelSmall.tabular(),
                         color = LockedInColors.Sky400,
                         fontWeight = FontWeight.Bold
@@ -471,64 +570,13 @@ fun AiCompanionDrawer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        SourceStatusBadge(isGeminiLive = deck.source == "gemini")
+                        SourceStatusBadge(isGeminiLive = currentDeck.source == "gemini")
                         Text(
-                            text = deck.subject,
+                            text = currentDeck.subject,
                             style = MaterialTheme.typography.labelSmall,
                             color = AmberStreak,
                             fontWeight = FontWeight.SemiBold
                         )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = doubtInput,
-                        onValueChange = { doubtInput = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text(stringResource(R.string.companion_ask_moment_placeholder)) },
-                        singleLine = true
-                    )
-                    Button(
-                        enabled = !isGeneratingBoard,
-                        onClick = {
-                            spatialTeachingActive = true
-                            onCompanionSignal(CompanionZone.WHITEBOARD_STEP, CompanionMood.EXPLAINING, null)
-                            val byok = ByokVault.getConfig(context)
-                            if (byok.isConfigured) {
-                                isGeneratingBoard = true
-                                scope.launch {
-                                    val (sys, usr) = AiCompanionDynamicPrompts.whiteboardPrompt(
-                                        title = video.title,
-                                        channel = video.channelName,
-                                        subject = video.subject,
-                                        currentSec = currentSecond.roundToInt(),
-                                        examTarget = "JEE / NEET",
-                                        weakSubjects = emptyList(),
-                                        doubtText = doubtInput
-                                    )
-                                    val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1400)
-                                    if (res.ok) {
-                                        val parsed = SocraticWhiteboardEngine.parseDynamicWhiteboardJson(
-                                            rawJson = res.text,
-                                            title = video.title,
-                                            subject = video.subject,
-                                            tags = lectureTags
-                                        )
-                                        if (parsed != null) {
-                                            deck = parsed
-                                            stepIndex = 0
-                                        }
-                                    }
-                                    isGeneratingBoard = false
-                                }
-                            }
-                        }
-                    ) {
-                        Text(if (isGeneratingBoard) "..." else "Explain This Moment")
                     }
                 }
                 Text(
@@ -543,8 +591,8 @@ fun AiCompanionDrawer(
                 )
 
                 // Labeled Visual Diagram Canvas (strictly non-empty nodes)
-                val detectedSubject = remember(deck.title, deck.subject, lectureTags) {
-                    SubjectDetector.detect(deck.title, deck.subject, lectureTags)
+                val detectedSubject = remember(currentDeck.title, currentDeck.subject, lectureTags) {
+                    SubjectDetector.detect(currentDeck.title, currentDeck.subject, lectureTags)
                 }
                 val validatedNodes = remember(step.diagramNodes, detectedSubject) {
                     SocraticWhiteboardEngine.validateDiagramNodes(step.diagramNodes, detectedSubject)
@@ -692,7 +740,7 @@ fun AiCompanionDrawer(
                     }
                     Button(
                         onClick = {
-                            if (stepIndex < deck.steps.lastIndex) {
+                            if (safeIdx < currentDeck.steps.lastIndex) {
                                 stepIndex++
                                 spatialTeachingActive = true
                                 onCompanionSignal(CompanionZone.WHITEBOARD_STEP, CompanionMood.EXPLAINING, null)
@@ -705,8 +753,9 @@ fun AiCompanionDrawer(
                         enabled = st.unlocked,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (stepIndex < deck.steps.lastIndex) "Next Step" else "Finish")
+                        Text(if (safeIdx < currentDeck.steps.lastIndex) "Next Step" else "Finish")
                     }
+                }
                 }
             }
         }
@@ -934,6 +983,57 @@ private fun WhiteboardDiagramCanvas(
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HonestAiEmptyCard(
+    title: String,
+    message: String,
+    isLoading: Boolean,
+    showRetry: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.elevated)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+            .padding(Dimens.space4),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space2),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            GeometricFocusOrb(size = 24.dp, active = isLoading)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textSecondary
+        )
+        if (isLoading) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = LockedInColors.Sky400,
+                trackColor = palette.border
+            )
+        }
+        if (showRetry) {
+            OutlinedButton(onClick = onRetry) {
+                Text("Retry")
             }
         }
     }

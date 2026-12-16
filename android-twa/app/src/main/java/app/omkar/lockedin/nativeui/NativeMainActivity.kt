@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui
 
+import app.omkar.lockedin.R
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -107,6 +108,7 @@ import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsViewModel
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewModel
 import app.omkar.lockedin.nativeui.ui.cbt.CbtScreen
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
+import app.omkar.lockedin.nativeui.ui.home.MascotVisibilityPrefs
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.insights.InsightsScreen
@@ -279,6 +281,7 @@ class NativeMainActivity : ComponentActivity() {
                 }
 
                 var showSettings by remember { mutableStateOf(false) }
+                var settingsSheetTitleRes by remember { mutableIntStateOf(R.string.settings_title) }
                 var showSettingsHub by remember { mutableStateOf(false) }
                 var showAboutSheet by remember { mutableStateOf(false) }
                 var showAppearanceSheet by remember { mutableStateOf(false) }
@@ -778,7 +781,7 @@ class NativeMainActivity : ComponentActivity() {
                                     studySubTab = targetSubTab
                                     pendingStudySubTab = null
                                 }
-                                Column {
+                                Column(modifier = Modifier.fillMaxSize()) {
                                     StudySegmentedControl(
                                         selectedTab = studySubTab,
                                         onSelectTab = { studySubTab = it },
@@ -809,6 +812,15 @@ class NativeMainActivity : ComponentActivity() {
                                             },
                                             modifier = Modifier.weight(1f)
                                         )
+                                        "mistakes" -> app.omkar.lockedin.nativeui.ui.ai.StudyMistakeLogPane(
+                                            onLaunchTenMinRevision = { subjectFilter ->
+                                                activeRevisionDeck = RevisionDeckStore.syncMistakeRevisionDeck(
+                                                    this@NativeMainActivity,
+                                                    subjectFilter
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
                                         "doubts" -> StudyDoubtsHistoryPane(
                                             history = aiState.history,
                                             onOpenEntry = { entry ->
@@ -832,7 +844,10 @@ class NativeMainActivity : ComponentActivity() {
                                             onOpenHistoryEntry = aiDoubtViewModel::openHistoryEntry,
                                             onOpenSampleDoubt = aiDoubtViewModel::openSampleDoubt,
                                             onClearHistory = aiDoubtViewModel::clearHistory,
-                                            onOpenByokSettings = { showSettings = true },
+                                            onOpenByokSettings = {
+                                                settingsSheetTitleRes = R.string.settings_byok_title
+                                                showSettings = true
+                                            },
                                             focusInputTrigger = focusAiInputTrigger,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -890,7 +905,11 @@ class NativeMainActivity : ComponentActivity() {
                         showCbtSimulator || activeRevisionDeck != null || globalNotebookState.isNotebookOpen ||
                         showAccessibilityRationale
 
-                    val hideMascotOverlay = currentDestination != LockedInDestination.Focus ||
+                    val mascotVisiblePref by MascotVisibilityPrefs.visibleFlow.collectAsStateWithLifecycle()
+                    val isMascotVisible = mascotVisiblePref ?: MascotVisibilityPrefs.isVisible(this@NativeMainActivity)
+
+                    val hideMascotOverlay = !isMascotVisible ||
+                        currentDestination != LockedInDestination.Focus ||
                         globalNotebookState.isNotebookOpen ||
                         showCbtSimulator ||
                         activeStudyVideo != null ||
@@ -1216,10 +1235,12 @@ class NativeMainActivity : ComponentActivity() {
                             },
                             onOpenStudy = {
                                 showSettingsHub = false
+                                settingsSheetTitleRes = R.string.card_study
                                 showSettings = true
                             },
                             onOpenFocus = {
                                 showSettingsHub = false
+                                settingsSheetTitleRes = R.string.card_focus
                                 showSettings = true
                             },
                             onOpenAppearance = {
@@ -1228,10 +1249,12 @@ class NativeMainActivity : ComponentActivity() {
                             },
                             onOpenNotifications = {
                                 showSettingsHub = false
+                                settingsSheetTitleRes = R.string.card_notifications
                                 showSettings = true
                             },
                             onOpenData = {
                                 showSettingsHub = false
+                                settingsSheetTitleRes = R.string.card_data
                                 showSettings = true
                             },
                             onOpenAbout = {
@@ -1283,6 +1306,7 @@ class NativeMainActivity : ComponentActivity() {
                             onByokSaved = {
                                 aiDoubtViewModel.refreshConfigAndStream()
                             },
+                            titleRes = settingsSheetTitleRes,
                             onDismiss = { showSettings = false }
                         )
                     }
@@ -1351,7 +1375,10 @@ class NativeMainActivity : ComponentActivity() {
                                 },
                                 onBack = { activeStudyVideo = null },
                                 aiViewModel = aiDoubtViewModel,
-                                onOpenByokSettings = { showSettings = true },
+                                onOpenByokSettings = {
+                                    settingsSheetTitleRes = R.string.settings_byok_title
+                                    showSettings = true
+                                },
                                 modifier = playerModifier
                             )
                         }

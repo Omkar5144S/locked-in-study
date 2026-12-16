@@ -1399,59 +1399,54 @@ private fun StudyAppsWhitelistCard(
             }
         }
 
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            item(key = "allow_youtube") {
-                AllowlistChipToggle(
-                    label = stringResource(R.string.focus_chip_youtube_lectures),
-                    selected = uiState.allowYouTubeStudy,
-                    onClick = { onToggleAllowYouTube(!uiState.allowYouTubeStudy) }
-                )
-            }
-            item(key = "allow_pw") {
-                AllowlistChipToggle(
-                    label = stringResource(R.string.focus_chip_pw),
-                    selected = uiState.allowPhysicsWallah,
-                    onClick = { onToggleAllowPw(!uiState.allowPhysicsWallah) }
-                )
-            }
-            item(key = "block_shorts") {
-                AllowlistChipToggle(
-                    label = stringResource(R.string.focus_chip_block_shorts),
-                    selected = uiState.blockShortsInFocus,
-                    onClick = { onToggleBlockShorts(!uiState.blockShortsInFocus) }
-                )
-            }
-            item(key = "floating_hud") {
-                AllowlistChipToggle(
-                    label = stringResource(R.string.focus_chip_floating_hud),
-                    selected = uiState.floatingHudEnabled && uiState.hasOverlayPermission,
-                    onClick = {
-                        if (!uiState.hasOverlayPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        Uri.parse("package:${context.packageName}")
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
-                        } else {
-                            onToggleFloatingHud(!uiState.floatingHudEnabled)
+            AllowlistChipToggle(
+                label = stringResource(R.string.focus_chip_youtube_lectures),
+                selected = uiState.allowYouTubeStudy,
+                onClick = { onToggleAllowYouTube(!uiState.allowYouTubeStudy) }
+            )
+            AllowlistChipToggle(
+                label = stringResource(R.string.focus_chip_pw),
+                selected = uiState.allowPhysicsWallah,
+                onClick = { onToggleAllowPw(!uiState.allowPhysicsWallah) }
+            )
+            AllowlistChipToggle(
+                label = stringResource(R.string.focus_chip_block_shorts),
+                selected = uiState.blockShortsInFocus,
+                onClick = { onToggleBlockShorts(!uiState.blockShortsInFocus) }
+            )
+            AllowlistChipToggle(
+                label = stringResource(R.string.focus_chip_floating_hud),
+                selected = uiState.floatingHudEnabled && uiState.hasOverlayPermission,
+                onClick = {
+                    if (!uiState.hasOverlayPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
                         }
+                    } else {
+                        onToggleFloatingHud(!uiState.floatingHudEnabled)
                     }
-                )
-            }
+                }
+            )
         }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Dimens.space2),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val activeStr = stringResource(R.string.focus_state_active)
@@ -1464,15 +1459,22 @@ private fun StudyAppsWhitelistCard(
                     if (uiState.hasUsagePermission) activeStr else offStr
                 ),
                 style = MaterialTheme.typography.labelSmall,
-                color = TextMuted
+                color = TextMuted,
+                modifier = Modifier.weight(1f)
             )
             OutlinedButton(
                 onClick = onOpenAppPicker,
-                shape = RoundedCornerShape(Dimens.radiusSm)
+                shape = RoundedCornerShape(Dimens.radiusSm),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
             ) {
                 Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(14.dp)) // decorative
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.focus_more_study_apps), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = stringResource(R.string.focus_more_study_apps),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
