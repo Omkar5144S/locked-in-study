@@ -362,6 +362,10 @@ class NativeMainActivity : ComponentActivity() {
                 var activeStudyNextVideos by remember { mutableStateOf<List<StudyVideo>>(emptyList()) }
                 var activeStudyVideoSeconds by remember { mutableStateOf(0f) }
                 var showCbtSimulator by remember { mutableStateOf(false) }
+                var cbtInitialSubject by remember { mutableStateOf<String?>(null) }
+                var cbtInitialChapter by remember { mutableStateOf<String?>(null) }
+                var pyqInitialSubject by remember { mutableStateOf<String?>(null) }
+                var pyqInitialChapter by remember { mutableStateOf<String?>(null) }
                 var isNotesImmersive by rememberSaveable { mutableStateOf(false) }
                 var topBarDialogOpen by remember { mutableStateOf(false) }
                 val anyModalOrDialogOpen = showOnboardingAuth || showFirstWin || showCommandPalette || showCaptureSheet ||
@@ -726,7 +730,22 @@ class NativeMainActivity : ComponentActivity() {
                                     onToggleShowAllApps = usageViewModel::toggleShowAllApps,
                                     onSelectBestTimeRange = usageViewModel::setBestTimeRange,
                                     onExportCsv = { usageViewModel.exportCsv(this@NativeMainActivity) },
-                                    onExportPdf = { usageViewModel.exportMonthlyPdf(this@NativeMainActivity) }
+                                    onExportPdf = { usageViewModel.exportMonthlyPdf(this@NativeMainActivity) },
+                                    onPracticeChapter = { subj, chap ->
+                                        pyqInitialSubject = subj
+                                        pyqInitialChapter = chap
+                                        pendingStudySubTab = "pyq"
+                                        currentDestination = LockedInDestination.Study
+                                    },
+                                    onOpenNotes = {
+                                        currentDestination = LockedInDestination.Notes
+                                    },
+                                    onAskDoubt = { subj, chap ->
+                                        aiDoubtViewModel.selectSubject(subj)
+                                        aiDoubtViewModel.updateQuestion("Explain key concepts and traps in $chap ($subj)")
+                                        pendingStudySubTab = "ai"
+                                        currentDestination = LockedInDestination.Study
+                                    }
                                 )
                                 }
                                 LockedInDestination.Rooms -> {
@@ -926,6 +945,13 @@ class NativeMainActivity : ComponentActivity() {
                                         )
                                         "pyq" -> PyqBankScreen(
                                             openDailyTrigger = openPyqDailyTrigger,
+                                            initialSubject = pyqInitialSubject,
+                                            initialChapter = pyqInitialChapter,
+                                            onLaunchCbtArena = { subj, chap ->
+                                                cbtInitialSubject = subj
+                                                cbtInitialChapter = chap
+                                                showCbtSimulator = true
+                                            },
                                             onLaunchRevisionDeck = { deck ->
                                                 RevisionDeckStore.saveDeck(this@NativeMainActivity, deck)
                                                 activeRevisionDeck = deck
@@ -1346,11 +1372,20 @@ class NativeMainActivity : ComponentActivity() {
 
                     if (showCbtSimulator) {
                         CbtScreen(
-                            onDismiss = { showCbtSimulator = false },
+                            onDismiss = {
+                                showCbtSimulator = false
+                                cbtInitialSubject = null
+                                cbtInitialChapter = null
+                            },
                             onSessionLogged = {
                                 calendarViewModel.refresh()
                                 focusViewModel.refreshFromPrefs()
-                            }
+                            },
+                            onOpenMistakeRevision = {
+                                activeRevisionDeck = RevisionDeckStore.syncMistakeRevisionDeck(this@NativeMainActivity)
+                            },
+                            initialSubject = cbtInitialSubject,
+                            initialChapter = cbtInitialChapter
                         )
                     }
 

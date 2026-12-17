@@ -21,6 +21,7 @@
   <string name="insights_tab_overview">अवलोकन</string>
   <string name="insights_tab_calendar">कैलेंडर</string>
   <string name="insights_tab_app_usage">ऐप उपयोग</string>
+  <string name="insights_tab_constellation">नक्षत्र मानचित्र</string>
   <string name="focus_start_focus">फोकस शुरू करें</string>
   <string name="cd_streak">स्ट्रीक</string>
   <string name="cd_streak_coins">स्ट्रीक %1$d, कॉइन %2$d</string>

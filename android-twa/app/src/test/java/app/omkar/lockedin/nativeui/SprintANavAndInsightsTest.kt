@@ -38,7 +38,7 @@ class SprintANavAndInsightsTest {
         )
         assertTrue(LockedInDestination.entries.size <= 5)
         assertEquals(
-            listOf("overview", "calendar", "usage"),
+            listOf("overview", "calendar", "usage", "constellation"),
             InsightsSubTab.entries.map { it.key }
         )
     }

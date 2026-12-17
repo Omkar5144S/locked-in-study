@@ -1,9 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.cbt
-import androidx.compose.ui.res.stringResource
-import app.omkar.lockedin.R
-import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
-import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,33 +11,35 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,31 +48,42 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.CbtBlueprintId
+import app.omkar.lockedin.nativeui.data.CbtHistoryEntry
 import app.omkar.lockedin.nativeui.data.CbtQuestionStatus
 import app.omkar.lockedin.nativeui.data.CbtSessionState
 import app.omkar.lockedin.nativeui.data.CbtSessionStore
-import app.omkar.lockedin.nativeui.data.CbtSubject
+import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.PyqQuestion
+import app.omkar.lockedin.nativeui.ui.ai.FormattedMarkdownAnswer
+import app.omkar.lockedin.nativeui.ui.ai.InlineMarkdownLatexText
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -81,41 +91,156 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val OPTION_LETTERS = listOf("A", "B", "C", "D")
 
 @Composable
 fun CbtScreen(
     onDismiss: () -> Unit,
-    onSessionLogged: () -> Unit = {}
+    onSessionLogged: () -> Unit = {},
+    onOpenMistakeRevision: () -> Unit = {},
+    initialBlueprint: CbtBlueprintId? = null,
+    initialSubject: String? = null,
+    initialChapter: String? = null
 ) {
     val context = LocalContext.current
-    var session by remember { mutableStateOf(CbtSessionStore.startNewSession()) }
-    var remainingSeconds by remember { mutableIntStateOf(session.remainingSeconds()) }
-    var showSubmitConfirm by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(session.sessionId, session.isSubmitted) {
-        while (!session.isSubmitted) {
+    var isLoading by remember { mutableStateOf(true) }
+    var pyqBank by remember { mutableStateOf<List<PyqQuestion>>(emptyList()) }
+    var history by remember { mutableStateOf<List<CbtHistoryEntry>>(emptyList()) }
+    var resumableSession by remember { mutableStateOf<CbtSessionState?>(null) }
+    var activeSession by remember { mutableStateOf<CbtSessionState?>(null) }
+
+    var selectedBlueprint by remember { mutableStateOf(initialBlueprint ?: CbtBlueprintId.JEE_MAIN_75) }
+    var selectedSubject by remember { mutableStateOf(initialSubject ?: "All") }
+    var selectedChapter by remember { mutableStateOf(initialChapter ?: "All") }
+    var showSubmitConfirm by remember { mutableStateOf(false) }
+    var showAllPalette by remember { mutableStateOf(false) }
+
+    // Load PYQ bank, active process-death session, and history off main thread
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) {
+            val prefs = context.getSharedPreferences("lockedin_prefs", Context.MODE_PRIVATE)
+            val stream = AcademicStreams.getSelectedStream(prefs)
+            val defaultBp = initialBlueprint ?: CbtBlueprintId.defaultForStream(stream.id)
+            val questions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList())
+            val active = CbtSessionStore.loadActiveSession(context)
+            val hist = CbtSessionStore.loadHistory(context)
+            QuadData(defaultBp, questions, active, hist)
+        }
+        selectedBlueprint = loaded.defaultBlueprint
+        pyqBank = loaded.questions
+        history = loaded.history
+        val active = loaded.activeSession
+        if (active != null && !active.isSubmitted && active.isExpired()) {
+            val (submitted, _) = withContext(Dispatchers.IO) {
+                CbtSessionStore.submitSessionIdempotent(context, active)
+            }
+            history = withContext(Dispatchers.IO) { CbtSessionStore.loadHistory(context) }
+            activeSession = submitted
+            onSessionLogged()
+        } else if (initialChapter != null || initialBlueprint != null) {
+            activeSession = CbtSessionStore.buildSessionFromQuestions(
+                blueprint = selectedBlueprint,
+                questions = loaded.questions,
+                subjectFilter = initialSubject,
+                chapterFilter = initialChapter,
+                seed = System.currentTimeMillis(),
+                nowElapsedMs = SystemClock.elapsedRealtime()
+            )
+            resumableSession = active
+        } else {
+            resumableSession = active
+        }
+        isLoading = false
+    }
+
+    val currentSession = activeSession
+    var remainingSeconds by remember(currentSession?.sessionId) {
+        mutableIntStateOf(currentSession?.remainingSeconds() ?: 0)
+    }
+
+    // Countdown + per-question active timer + periodic process-death checkpoint
+    LaunchedEffect(currentSession?.sessionId, currentSession?.isSubmitted) {
+        val s0 = activeSession ?: return@LaunchedEffect
+        var ticksSinceSave = 0
+        while (true) {
+            val cur = activeSession ?: break
+            if (cur.isSubmitted) break
             delay(1000L)
             val now = SystemClock.elapsedRealtime()
-            val rem = session.remainingSeconds(now)
+            val rem = cur.remainingSeconds(now)
             remainingSeconds = rem
             if (rem <= 0) {
-                val (submitted, _) = CbtSessionStore.submitSessionIdempotent(context, session, now)
-                session = submitted
+                val (submitted, _) = withContext(Dispatchers.IO) {
+                    CbtSessionStore.submitSessionIdempotent(context, cur, now)
+                }
+                val updatedHistory = withContext(Dispatchers.IO) { CbtSessionStore.loadHistory(context) }
+                activeSession = submitted
+                history = updatedHistory
                 onSessionLogged()
                 break
             } else {
-                session = CbtSessionStore.tickActiveQuestion(session, 1)
+                val ticked = CbtSessionStore.tickActiveQuestion(cur, 1)
+                activeSession = ticked
+                ticksSinceSave++
+                if (ticksSinceSave >= 10) {
+                    ticksSinceSave = 0
+                    withContext(Dispatchers.IO) {
+                        CbtSessionStore.saveActiveSession(context, ticked, now)
+                    }
+                }
             }
         }
     }
 
-    val activeQ = session.questions.getOrElse(session.currentQuestion - 1) { session.questions.first() }
+    // Save active session on dispose if still in progress
+    DisposableEffect(currentSession?.sessionId) {
+        onDispose {
+            val cur = activeSession
+            if (cur != null && !cur.isSubmitted) {
+                val now = SystemClock.elapsedRealtime()
+                scope.launch(Dispatchers.IO) {
+                    CbtSessionStore.saveActiveSession(context, cur, now)
+                }
+            }
+        }
+    }
+
     val doSubmit: () -> Unit = {
-        val wasSubmitted = session.isSubmitted
-        val (submitted, _) = CbtSessionStore.submitSessionIdempotent(context, session)
-        session = submitted
-        if (!wasSubmitted) onSessionLogged()
+        val cur = activeSession
+        if (cur != null) {
+            val wasSubmitted = cur.isSubmitted
+            scope.launch {
+                val (submitted, _) = withContext(Dispatchers.IO) {
+                    CbtSessionStore.submitSessionIdempotent(context, cur)
+                }
+                val updatedHist = withContext(Dispatchers.IO) { CbtSessionStore.loadHistory(context) }
+                activeSession = submitted
+                history = updatedHist
+                resumableSession = null
+                if (!wasSubmitted) onSessionLogged()
+            }
+        }
+    }
+
+    val handleDismiss: () -> Unit = {
+        val cur = activeSession
+        if (cur != null && !cur.isSubmitted) {
+            val now = SystemClock.elapsedRealtime()
+            scope.launch(Dispatchers.IO) {
+                CbtSessionStore.saveActiveSession(context, cur, now)
+            }
+        }
+        onDismiss()
     }
 
     Surface(
@@ -142,15 +267,23 @@ fun CbtScreen(
                     Icon(Icons.Rounded.Quiz, contentDescription = null, tint = IndigoBright) // decorative
                     Column {
                         Text(
-                            text = "JEE CBT Mock",
+                            text = "Exam Arena • CBT 2.0",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (session.isSubmitted) "Completed & Logged" else "NTA 75Q • 180m Simulator",
+                            text = when {
+                                currentSession == null -> "Real PYQ & Blueprint Simulator"
+                                currentSession.isSubmitted -> "Autopsy & Repair Plan"
+                                else -> currentSession.blueprintId.label
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (session.isSubmitted) EmeraldFocus else TextSecondary
+                            color = if (currentSession?.isSubmitted == true) EmeraldFocus else TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -158,36 +291,36 @@ fun CbtScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
-                    val hrs = remainingSeconds / 3600
-                    val mins = (remainingSeconds % 3600) / 60
-                    val secs = remainingSeconds % 60
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(if (remainingSeconds < 600) CrimsonAlert.copy(alpha = 0.2f) else SlateElevated)
-                            .border(
-                                1.dp,
-                                if (remainingSeconds < 600) CrimsonAlert else SlateBorder,
-                                RoundedCornerShape(Dimens.radiusSm)
+                    if (currentSession != null && !currentSession.isSubmitted) {
+                        val hrs = remainingSeconds / 3600
+                        val mins = (remainingSeconds % 3600) / 60
+                        val secs = remainingSeconds % 60
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(if (remainingSeconds < 600) CrimsonAlert.copy(alpha = 0.2f) else SlateElevated)
+                                .border(
+                                    1.dp,
+                                    if (remainingSeconds < 600) CrimsonAlert else SlateBorder,
+                                    RoundedCornerShape(Dimens.radiusSm)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Timer,
+                                contentDescription = null, // decorative
+                                tint = if (remainingSeconds < 600) CrimsonAlert else AmberStreak,
+                                modifier = Modifier.size(14.dp)
                             )
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Timer,
-                            contentDescription = null, // decorative
-                            tint = if (remainingSeconds < 600) CrimsonAlert else AmberStreak,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "%02d:%02d:%02d".format(hrs, mins, secs),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (remainingSeconds < 600) CrimsonAlert else TextPrimary
-                        )
-                    }
-                    if (!session.isSubmitted) {
+                            Text(
+                                text = "%02d:%02d:%02d".format(hrs, mins, secs),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (remainingSeconds < 600) CrimsonAlert else TextPrimary
+                            )
+                        }
                         Button(
                             onClick = { showSubmitConfirm = true },
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus),
@@ -196,7 +329,7 @@ fun CbtScreen(
                             Text(stringResource(R.string.pyq_submit), color = ObsidianBg, fontWeight = FontWeight.Bold, style = LockedInTypography.bodySmall)
                         }
                     }
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = handleDismiss) {
                         Icon(Icons.Rounded.Close, contentDescription = "Close CBT", tint = TextPrimary)
                     }
                 }
@@ -204,240 +337,95 @@ fun CbtScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            if (session.isSubmitted) {
-                CbtSummaryView(
-                    session = session,
-                    onSelfGrade = { qNum, correct ->
-                        session = CbtSessionStore.setSelfGrade(session, qNum, correct)
-                    },
-                    onDone = onDismiss
-                )
-            } else {
-                // Subject section tabs
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
-                ) {
-                    CbtSubject.entries.forEach { subj ->
-                        val isActive = activeQ.subject == subj
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(if (isActive) IndigoDim else SlateElevated)
-                                .border(1.dp, if (isActive) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                                .clickable { session = CbtSessionStore.selectQuestion(session, subj.startQ) }
-                                .padding(vertical = Dimens.space2),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "${subj.label} (${subj.startQ}-${subj.endQ})",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isActive) IndigoBright else TextSecondary
-                            )
-                        }
+            when {
+                isLoading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = IndigoBright)
                     }
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.space3)
-                ) {
-                    // Active Question Card
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(Dimens.radiusLg))
-                            .background(SlateSurface)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-                            .padding(Dimens.space4),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Question ${activeQ.number} of ${CbtSessionStore.TOTAL_QUESTIONS}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                currentSession == null -> {
+                    CbtLauncherLobby(
+                        pyqBank = pyqBank,
+                        resumableSession = resumableSession,
+                        history = history,
+                        selectedBlueprint = selectedBlueprint,
+                        selectedSubject = selectedSubject,
+                        selectedChapter = selectedChapter,
+                        onSelectBlueprint = { selectedBlueprint = it },
+                        onSelectSubject = {
+                            selectedSubject = it
+                            selectedChapter = "All"
+                        },
+                        onSelectChapter = { selectedChapter = it },
+                        onResume = {
+                            resumableSession?.let { activeSession = it }
+                        },
+                        onDiscardResume = {
+                            resumableSession = null
+                            scope.launch(Dispatchers.IO) { CbtSessionStore.clearActiveSession(context) }
+                        },
+                        onStartTest = {
+                            val newSession = CbtSessionStore.buildSessionFromQuestions(
+                                blueprint = selectedBlueprint,
+                                questions = pyqBank,
+                                subjectFilter = selectedSubject,
+                                chapterFilter = selectedChapter,
+                                seed = System.currentTimeMillis(),
+                                nowElapsedMs = SystemClock.elapsedRealtime()
                             )
-                            Text(
-                                text = "${activeQ.subject.label} · ${activeQ.activeSeconds}s",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = IndigoBright
+                            activeSession = newSession
+                            resumableSession = null
+                            scope.launch(Dispatchers.IO) {
+                                CbtSessionStore.saveActiveSession(context, newSession, SystemClock.elapsedRealtime())
+                            }
+                        }
+                    )
+                }
+                currentSession.isSubmitted -> {
+                    CbtAutopsyView(
+                        session = currentSession,
+                        history = history,
+                        onSelfGrade = { qNum, correct ->
+                            activeSession = CbtSessionStore.setSelfGrade(currentSession, qNum, correct)
+                        },
+                        onToggleSillyMistake = { qNum ->
+                            activeSession = CbtSessionStore.toggleSillyMistake(currentSession, qNum)
+                        },
+                        onToggleConfident = { qNum ->
+                            activeSession = CbtSessionStore.toggleConfident(currentSession, qNum)
+                        },
+                        onLaunchRepairDrill = { bp, chapter ->
+                            val drill = CbtSessionStore.buildSessionFromQuestions(
+                                blueprint = bp,
+                                questions = pyqBank,
+                                chapterFilter = chapter,
+                                seed = System.currentTimeMillis(),
+                                nowElapsedMs = SystemClock.elapsedRealtime()
                             )
-                        }
-                        Text(
-                            text = "Select your OMR response for Q${activeQ.number} from your DPP / question paper:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            listOf("A", "B", "C", "D").forEach { opt ->
-                                val selected = activeQ.selectedOption == opt
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(Dimens.radiusSm))
-                                        .background(if (selected) EmeraldFocus.copy(alpha = 0.22f) else SlateElevated)
-                                        .border(
-                                            1.5.dp,
-                                            if (selected) EmeraldFocus else SlateBorder,
-                                            RoundedCornerShape(Dimens.radiusSm)
-                                        )
-                                        .clickable {
-                                            val next = if (selected) null else opt
-                                            session = CbtSessionStore.selectOption(session, activeQ.number, next)
-                                        }
-                                        .padding(vertical = 14.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = opt,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) EmeraldFocus else TextPrimary
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    session = CbtSessionStore.selectOption(session, activeQ.number, null)
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(Dimens.radiusSm)
-                            ) {
-                                Text(stringResource(R.string.ai_clear), color = TextSecondary, style = LockedInTypography.bodySmall)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    val toggled = CbtSessionStore.toggleMarkForReview(session, activeQ.number)
-                                    val nextQ = if (activeQ.number < CbtSessionStore.TOTAL_QUESTIONS) activeQ.number + 1 else 1
-                                    session = CbtSessionStore.selectQuestion(toggled, nextQ)
-                                },
-                                modifier = Modifier.weight(1.3f),
-                                shape = RoundedCornerShape(Dimens.radiusSm)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Bookmark,
-                                    contentDescription = null, // decorative
-                                    tint = AmberStreak,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    if (activeQ.markedForReview) "Unmark" else "Mark & Next",
-                                    color = AmberStreak,
-                                    style = LockedInTypography.bodySmall)
-                            }
-                            Button(
-                                onClick = {
-                                    val nextQ = if (activeQ.number < CbtSessionStore.TOTAL_QUESTIONS) activeQ.number + 1 else 1
-                                    session = CbtSessionStore.selectQuestion(session, nextQ)
-                                },
-                                modifier = Modifier.weight(1.2f),
-                                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
-                                shape = RoundedCornerShape(Dimens.radiusSm)
-                            ) {
-                                Text(stringResource(R.string.cbt_save_and_next), style = LockedInTypography.bodySmall, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-
-                    // 1-75 Question Palette
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(Dimens.radiusLg))
-                            .background(SlateSurface)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "Question Palette (1–75)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                        @OptIn(ExperimentalLayoutApi::class)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.space1)
-                        ) {
-                            CbtQuestionStatus.entries.forEach { st ->
-                                val c = statusColor(st)
-                                val count = session.questions.count { it.status == st }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .clip(RoundedCornerShape(Dimens.radiusXs))
-                                            .background(c)
-                                    )
-                                    Text("${st.label}: $count", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                }
-                            }
-                        }
-                        @OptIn(ExperimentalLayoutApi::class)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            session.questions.forEach { q ->
-                                val bg = statusColor(q.status)
-                                val isCur = q.number == session.currentQuestion
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(Dimens.radiusXs))
-                                        .background(bg.copy(alpha = if (q.status == CbtQuestionStatus.NOT_VISITED) 0.45f else 0.85f))
-                                        .border(
-                                            width = if (isCur) 2.dp else 1.dp,
-                                            color = if (isCur) Color.White else SlateBorder,
-                                            shape = RoundedCornerShape(Dimens.radiusXs)
-                                        )
-                                        .clickable { session = CbtSessionStore.selectQuestion(session, q.number) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${q.number}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-                    }
+                            activeSession = drill
+                        },
+                        onOpenMistakeRevision = {
+                            onDismiss()
+                            onOpenMistakeRevision()
+                        },
+                        onStartNewTest = { activeSession = null },
+                        onDone = onDismiss
+                    )
+                }
+                else -> {
+                    CbtActiveRunner(
+                        session = currentSession,
+                        showAllPalette = showAllPalette,
+                        onToggleShowAllPalette = { showAllPalette = !showAllPalette },
+                        onUpdateSession = { activeSession = it }
+                    )
                 }
             }
         }
     }
 
-    if (showSubmitConfirm) {
-        val summary = CbtSessionStore.computeSummary(session)
+    if (showSubmitConfirm && currentSession != null) {
+        val summary = CbtSessionStore.computeSummary(currentSession)
         AlertDialog(
             onDismissRequest = { showSubmitConfirm = false },
             title = { Text(stringResource(R.string.cbt_submit_mock_q)) },
@@ -445,7 +433,7 @@ fun CbtScreen(
                 Text(
                     "Attempted: ${summary.attempted} / ${summary.totalQuestions}\n" +
                         "Marked for Review: ${summary.marked}\n" +
-                        "This will log your session to Study History."
+                        "Keyed questions auto-grade (+4/-1); wrongs log to Mistake Log & Revision Deck."
                 )
             },
             confirmButton = {
@@ -468,14 +456,292 @@ fun CbtScreen(
     }
 }
 
+private data class QuadData(
+    val defaultBlueprint: CbtBlueprintId,
+    val questions: List<PyqQuestion>,
+    val activeSession: CbtSessionState?,
+    val history: List<CbtHistoryEntry>
+)
+
 @Composable
-private fun CbtSummaryView(
-    session: CbtSessionState,
-    onSelfGrade: (questionNumber: Int, isCorrect: Boolean?) -> Unit,
-    onDone: () -> Unit
+private fun CbtLauncherLobby(
+    pyqBank: List<PyqQuestion>,
+    resumableSession: CbtSessionState?,
+    history: List<CbtHistoryEntry>,
+    selectedBlueprint: CbtBlueprintId,
+    selectedSubject: String,
+    selectedChapter: String,
+    onSelectBlueprint: (CbtBlueprintId) -> Unit,
+    onSelectSubject: (String) -> Unit,
+    onSelectChapter: (String) -> Unit,
+    onResume: () -> Unit,
+    onDiscardResume: () -> Unit,
+    onStartTest: () -> Unit
 ) {
-    val summary = remember(session) { CbtSessionStore.computeSummary(session) }
-    val attemptedList = remember(session) { session.questions.filter { it.selectedOption != null } }
+    val subjects = remember(pyqBank) {
+        listOf("All") + pyqBank.map { it.subject }.distinct().sorted()
+    }
+    val chapters = remember(pyqBank, selectedSubject) {
+        val pool = if (selectedSubject == "All") pyqBank else pyqBank.filter { it.subject.equals(selectedSubject, true) }
+        listOf("All") + pool.map { it.chapter }.distinct().sorted()
+    }
+    val dateFmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = Dimens.space4),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+    ) {
+        if (resumableSession != null && !resumableSession.isSubmitted) {
+            item(key = "resume_card") {
+                val remMin = (resumableSession.remainingSeconds() / 60).coerceAtLeast(0)
+                val attempted = resumableSession.questions.count { it.selectedOption != null }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Dimens.radiusLg))
+                        .background(SlateSurface)
+                        .border(1.5.dp, AmberStreak, RoundedCornerShape(Dimens.radiusLg))
+                        .padding(Dimens.space4),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Resume In-Progress Test",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = AmberStreak
+                    )
+                    Text(
+                        text = "${resumableSession.title} • $attempted/${resumableSession.questions.size} answered • ${remMin}m left",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onResume,
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberStreak),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = ObsidianBg, modifier = Modifier.size(16.dp)) // decorative
+                            Spacer(Modifier.width(4.dp))
+                            Text("Resume", color = ObsidianBg, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = onDiscardResume) {
+                            Text("Discard", color = TextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "blueprint_picker") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
+                    .background(SlateSurface)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+                    .padding(Dimens.space4),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Select Exam Blueprint",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "${pyqBank.size} banked + imported PYQs ready offline. Missing slots fall back to OMR.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CbtBlueprintId.entries.forEach { bp ->
+                        FilterChip(
+                            selected = selectedBlueprint == bp,
+                            onClick = { onSelectBlueprint(bp) },
+                            label = { Text(bp.label, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+
+                if (selectedBlueprint in listOf(CbtBlueprintId.DRILL_15, CbtBlueprintId.DRILL_30, CbtBlueprintId.DRILL_60)) {
+                    Text(
+                        text = "Subject Filter",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        subjects.forEach { subj ->
+                            FilterChip(
+                                selected = selectedSubject == subj,
+                                onClick = { onSelectSubject(subj) },
+                                label = { Text(subj, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                    if (chapters.size > 1) {
+                        Text(
+                            text = "Chapter Filter",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            chapters.take(24).forEach { chap ->
+                                FilterChip(
+                                    selected = selectedChapter == chap,
+                                    onClick = { onSelectChapter(chap) },
+                                    label = { Text(chap, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onStartTest,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
+                    shape = RoundedCornerShape(Dimens.radiusMd)
+                ) {
+                    Text("Start ${selectedBlueprint.shortLabel}", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        if (history.isNotEmpty()) {
+            item(key = "trend_chart") {
+                CbtTrendChartCard(history = history)
+            }
+            item(key = "history_title") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Rounded.History, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp)) // decorative
+                    Text(
+                        text = "Past Mock Tests (${history.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                }
+            }
+            items(history.take(15), key = { "hist_${it.sessionId}" }) { item ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Dimens.radiusMd))
+                        .background(SlateSurface)
+                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = dateFmt.format(Date(item.timestampMs)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
+                    }
+                    val scoreText = item.score?.let { "$it/${item.maxScore ?: 0}" } ?: "Ungraded"
+                    val accText = item.accuracyPercent?.let { "$it%" } ?: "—"
+                    Text(
+                        text = "Score: $scoreText • Acc: $accText • ${item.attempted}/${item.totalQuestions} Qs • ${item.avgSecondsPerQuestion}s/Q",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EmeraldFocus
+                    )
+                    if (!item.weakestChapter.isNullOrBlank()) {
+                        Text(
+                            text = "Weakest: ${item.weakestChapter}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AmberStreak
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CbtActiveRunner(
+    session: CbtSessionState,
+    showAllPalette: Boolean,
+    onToggleShowAllPalette: () -> Unit,
+    onUpdateSession: (CbtSessionState) -> Unit
+) {
+    val activeQ = session.questions.getOrElse(session.currentQuestion - 1) { session.questions.first() }
+    val sectionBounds = remember(session.sessionId, session.questions.size) {
+        val list = mutableListOf<Triple<String, Int, Int>>()
+        var startIdx = 0
+        while (startIdx < session.questions.size) {
+            val sec = session.questions[startIdx].sectionName
+            var endIdx = startIdx
+            while (endIdx + 1 < session.questions.size && session.questions[endIdx + 1].sectionName == sec) {
+                endIdx++
+            }
+            list.add(Triple(sec, session.questions[startIdx].number, session.questions[endIdx].number))
+            startIdx = endIdx + 1
+        }
+        list
+    }
+
+    // Section tabs with section timers
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
+    ) {
+        sectionBounds.forEach { (secName, startQ, endQ) ->
+            val isActive = activeQ.sectionName == secName
+            val secTime = session.sectionActiveSeconds[secName] ?: 0
+            val secMin = secTime / 60
+            val secSec = secTime % 60
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(if (isActive) IndigoDim else SlateElevated)
+                    .border(1.dp, if (isActive) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+                    .clickable { onUpdateSession(CbtSessionStore.selectQuestion(session, startQ)) }
+                    .padding(horizontal = 10.dp, vertical = Dimens.space2),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "$secName ($startQ-$endQ) • %02d:%02d".format(secMin, secSec),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isActive) IndigoBright else TextSecondary,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
 
     Column(
         modifier = Modifier
@@ -483,107 +749,249 @@ private fun CbtSummaryView(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Dimens.space3)
     ) {
+        // Active Question Card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Dimens.radiusLg))
                 .background(SlateSurface)
-                .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
+                .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                 .padding(Dimens.space4),
-            verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+            verticalArrangement = Arrangement.spacedBy(Dimens.space3)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldFocus) // decorative
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "Post-Test Accuracy & Pace Summary",
+                    text = "Q${activeQ.number} of ${session.questions.size}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
-            }
-            Text(
-                text = "Attempted: ${summary.attempted} / ${summary.totalQuestions}  •  " +
-                    "Elapsed: ${summary.elapsedMinutes}m  •  " +
-                    "Avg Pace: ${summary.avgSecondsPerQuestion}s/Q",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
-            )
-            Text(
-                text = "Physics: ${summary.physicsAttempted}/25  •  Chemistry: ${summary.chemistryAttempted}/25  •  Maths: ${summary.mathsAttempted}/25",
-                style = MaterialTheme.typography.bodySmall,
-                color = IndigoBright
-            )
-            if (summary.estimatedScore != null && summary.accuracyPercent != null) {
                 Text(
-                    text = "Self-Graded Score: ${summary.estimatedScore} (+4/-1)  •  Accuracy: ${summary.accuracyPercent}%",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = EmeraldFocus
+                    text = "${activeQ.subjectName} • ${activeQ.chapter} · ${activeQ.activeSeconds}s",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = IndigoBright,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-        }
 
-        if (attemptedList.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusLg))
-                    .background(SlateSurface)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
-            ) {
+            if (activeQ.hasRichQuestion) {
+                FormattedMarkdownAnswer(markdown = activeQ.prompt)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    activeQ.options.forEachIndexed { idx, optText ->
+                        val letter = OPTION_LETTERS.getOrElse(idx) { "${idx + 1}" }
+                        val selected = activeQ.selectedOption == letter
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(if (selected) EmeraldFocus.copy(alpha = 0.2f) else SlateElevated)
+                                .border(
+                                    1.5.dp,
+                                    if (selected) EmeraldFocus else SlateBorder,
+                                    RoundedCornerShape(Dimens.radiusSm)
+                                )
+                                .clickable {
+                                    val next = if (selected) null else letter
+                                    onUpdateSession(CbtSessionStore.selectOption(session, activeQ.number, next))
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "$letter.",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) EmeraldFocus else IndigoBright
+                            )
+                            InlineMarkdownLatexText(
+                                text = optText,
+                                textColor = TextPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            } else {
                 Text(
-                    text = "Optional Quick Self-Check (+4 / -1)",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    text = "OMR slot for Q${activeQ.number} (no banked question for this slot):",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
                 )
-                attemptedList.forEach { q ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Q${q.number} (${q.subject.label}) · Ans: ${q.selectedOption} · ${q.activeSeconds}s",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (q.isCorrect == true) EmeraldFocus.copy(alpha = 0.25f) else SlateElevated)
-                                    .clickable { onSelfGrade(q.number, if (q.isCorrect == true) null else true) }
-                                    .padding(horizontal = Dimens.space2, vertical = 4.dp)
-                            ) {
-                                Icon(Icons.Rounded.Check, contentDescription = "Correct", tint = EmeraldFocus, modifier = Modifier.size(15.dp))
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (q.isCorrect == false) CrimsonAlert.copy(alpha = 0.25f) else SlateElevated)
-                                    .clickable { onSelfGrade(q.number, if (q.isCorrect == false) null else false) }
-                                    .padding(horizontal = Dimens.space2, vertical = 4.dp)
-                            ) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Incorrect", tint = CrimsonAlert, modifier = Modifier.size(15.dp))
-                            }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OPTION_LETTERS.forEach { opt ->
+                        val selected = activeQ.selectedOption == opt
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(if (selected) EmeraldFocus.copy(alpha = 0.22f) else SlateElevated)
+                                .border(
+                                    1.5.dp,
+                                    if (selected) EmeraldFocus else SlateBorder,
+                                    RoundedCornerShape(Dimens.radiusSm)
+                                )
+                                .clickable {
+                                    val next = if (selected) null else opt
+                                    onUpdateSession(CbtSessionStore.selectOption(session, activeQ.number, next))
+                                }
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = opt,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) EmeraldFocus else TextPrimary
+                            )
                         }
                     }
                 }
             }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onUpdateSession(CbtSessionStore.selectOption(session, activeQ.number, null))
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(Dimens.radiusSm)
+                ) {
+                    Text(stringResource(R.string.ai_clear), color = TextSecondary, style = LockedInTypography.bodySmall)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val toggled = CbtSessionStore.toggleMarkForReview(session, activeQ.number)
+                        val nextQ = if (activeQ.number < session.questions.size) activeQ.number + 1 else 1
+                        onUpdateSession(CbtSessionStore.selectQuestion(toggled, nextQ))
+                    },
+                    modifier = Modifier.weight(1.3f),
+                    shape = RoundedCornerShape(Dimens.radiusSm)
+                ) {
+                    Icon(
+                        Icons.Rounded.Bookmark,
+                        contentDescription = null, // decorative
+                        tint = AmberStreak,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        if (activeQ.markedForReview) "Unmark" else "Mark & Next",
+                        color = AmberStreak,
+                        style = LockedInTypography.bodySmall
+                    )
+                }
+                Button(
+                    onClick = {
+                        val nextQ = if (activeQ.number < session.questions.size) activeQ.number + 1 else 1
+                        onUpdateSession(CbtSessionStore.selectQuestion(session, nextQ))
+                    },
+                    modifier = Modifier.weight(1.2f),
+                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
+                    shape = RoundedCornerShape(Dimens.radiusSm)
+                ) {
+                    Text(stringResource(R.string.cbt_save_and_next), style = LockedInTypography.bodySmall, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
-        Button(
-            onClick = onDone,
+        // NTA Question Palette (section-scoped by default for 200Q NEET speed on Vivo Y33s)
+        val paletteQuestions = remember(session.questions, activeQ.sectionName, showAllPalette) {
+            if (showAllPalette || session.questions.size <= 75) {
+                session.questions
+            } else {
+                session.questions.filter { it.sectionName == activeQ.sectionName }
+            }
+        }
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
-            shape = RoundedCornerShape(Dimens.radiusMd)
+                .clip(RoundedCornerShape(Dimens.radiusLg))
+                .background(SlateSurface)
+                .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(stringResource(R.string.nb_done), fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Question Palette (1–${session.questions.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                if (session.questions.size > 75) {
+                    TextButton(onClick = onToggleShowAllPalette) {
+                        Text(if (showAllPalette) "Section Only" else "Show All", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space1)
+            ) {
+                CbtQuestionStatus.entries.forEach { st ->
+                    val c = statusColor(st)
+                    val count = session.questions.count { it.status == st }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(RoundedCornerShape(Dimens.radiusXs))
+                                .background(c)
+                        )
+                        Text("${st.label}: $count", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    }
+                }
+            }
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                paletteQuestions.forEach { q ->
+                    val bg = statusColor(q.status)
+                    val isCur = q.number == session.currentQuestion
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(Dimens.radiusXs))
+                            .background(bg.copy(alpha = if (q.status == CbtQuestionStatus.NOT_VISITED) 0.45f else 0.85f))
+                            .border(
+                                width = if (isCur) 2.dp else 1.dp,
+                                color = if (isCur) Color.White else SlateBorder,
+                                shape = RoundedCornerShape(Dimens.radiusXs)
+                            )
+                            .clickable { onUpdateSession(CbtSessionStore.selectQuestion(session, q.number)) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${q.number}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
         }
     }
 }

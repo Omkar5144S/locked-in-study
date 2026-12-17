@@ -94,4 +94,34 @@ class PyqBankLogicTest {
         assertTrue(deck.cards.all { it.front.contains("Optics") || it.front.contains("Limits") })
         assertNotNull(deck.deckId)
     }
+
+    @Test
+    fun dailyAdaptiveWeakSetPrioritizesWeakChaptersAndFilterWorksOffline() {
+        val questions = listOf(
+            PyqQuestion("1", "Physics", "Kinematics", "JEE Main 2023", "easy", "Ball thrown up", listOf("A", "B", "C", "D"), 0, "S", "sign trap", listOf("motion"), "original"),
+            PyqQuestion("2", "Physics", "Optics", "JEE Main 2024", "hard", "Lens focal length", listOf("A", "B", "C", "D"), 0, "S", "mirror sign", listOf("lens"), "original"),
+            PyqQuestion("3", "Physics", "Optics", "JEE Advanced 2024", "hard", "Prism deviation", listOf("A", "B", "C", "D"), 0, "S", "minimum deviation", listOf("prism"), "original")
+        )
+        val stats = mapOf(
+            "1" to PyqAttemptStat(attempted = 4, correct = 4), // strong
+            "2" to PyqAttemptStat(attempted = 4, correct = 1)  // weak Optics
+        )
+        val smart = PyqBankLogic.dailyAdaptiveWeakSet(questions, stats, count = 2, dayOfYear = 12)
+        assertEquals(2, smart.size)
+        assertTrue(smart.all { it.chapter == "Optics" })
+        assertEquals("3", smart.first().id) // unattempted weak-chapter question first
+
+        val filtered = PyqBankLogic.filterQuestions(
+            questions = questions,
+            bookmarks = setOf("3"),
+            query = "prism",
+            difficulty = "hard",
+            examOrYear = "2024",
+            trapTag = "prism",
+            bookmarkedOnly = true
+        )
+        assertEquals(listOf("3"), filtered.map { it.id })
+        assertTrue(PyqBankLogic.extractTrapTags(questions).contains("lens"))
+        assertTrue(PyqBankLogic.extractExams(questions).contains("JEE Main 2024"))
+    }
 }

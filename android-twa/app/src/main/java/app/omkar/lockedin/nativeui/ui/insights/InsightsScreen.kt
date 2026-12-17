@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -64,7 +65,8 @@ enum class InsightsSubTab(
 ) {
     OVERVIEW("overview", R.string.insights_tab_overview, Icons.Rounded.QueryStats),
     CALENDAR("calendar", R.string.insights_tab_calendar, Icons.Rounded.CalendarMonth),
-    APP_USAGE("usage", R.string.insights_tab_app_usage, Icons.Rounded.BarChart)
+    APP_USAGE("usage", R.string.insights_tab_app_usage, Icons.Rounded.BarChart),
+    CONSTELLATION("constellation", R.string.insights_tab_constellation, Icons.Rounded.Star)
 }
 
 @Composable
@@ -120,6 +122,9 @@ fun InsightsScreen(
     onSelectBestTimeRange: (BestTimeRange) -> Unit,
     onExportCsv: () -> Unit,
     onExportPdf: () -> Unit,
+    onPracticeChapter: (subject: String, chapter: String) -> Unit = { _, _ -> },
+    onOpenNotes: () -> Unit = {},
+    onAskDoubt: (subject: String, chapter: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -171,6 +176,12 @@ fun InsightsScreen(
                 onExportCsv = onExportCsv,
                 onExportPdf = onExportPdf,
                 applyLandscapeStatusBarPadding = false,
+                modifier = Modifier.weight(1f)
+            )
+            InsightsSubTab.CONSTELLATION -> ConstellationScreen(
+                onPracticeChapter = onPracticeChapter,
+                onOpenNotes = onOpenNotes,
+                onAskDoubt = onAskDoubt,
                 modifier = Modifier.weight(1f)
             )
         }

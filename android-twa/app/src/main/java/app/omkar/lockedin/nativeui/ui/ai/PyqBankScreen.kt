@@ -30,11 +30,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
@@ -44,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,11 +85,14 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 
 private enum class PyqMode(val label: String) {
+    SMART_10("Smart 10"),
     BROWSE("Browse"),
     PRACTICE("Practice"),
     TIMED("Timed"),
@@ -98,36 +104,84 @@ private enum class BrowseStep { SUBJECTS, CHAPTERS, QUESTIONS }
 @Composable
 fun PyqBankScreen(
     openDailyTrigger: Int = 0,
+    initialSubject: String? = null,
+    initialChapter: String? = null,
+    onLaunchCbtArena: (subject: String?, chapter: String?) -> Unit = { _, _ -> },
     onLaunchRevisionDeck: (RevisionDeck) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var questions by remember(context) {
-        mutableStateOf(runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList()))
-    }
+    var questions by remember(context) { mutableStateOf<List<PyqQuestion>>(emptyList()) }
+    var stats by remember(context) { mutableStateOf<Map<String, PyqAttemptStat>>(emptyMap()) }
+    var bookmarks by remember(context) { mutableStateOf<Set<String>>(emptySet()) }
+    var dailyStreak by remember(context) { mutableIntStateOf(0) }
+    var dailyAnsweredToday by remember(context) { mutableStateOf(false) }
+    var reminderEnabled by remember(context) { mutableStateOf(false) }
+    var reminderHour by remember(context) { mutableIntStateOf(8) }
+    var reminderMinute by remember(context) { mutableIntStateOf(0) }
+
     LaunchedEffect(Unit) {
+        val local = withContext(Dispatchers.IO) {
+            listOf(
+                runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList()),
+                PyqBankStore.getStats(context),
+                PyqBankStore.getBookmarks(context),
+                PyqBankStore.getDailyStreak(context),
+                PyqBankStore.isDailyAnsweredToday(context),
+                PyqBankStore.isDailyReminderEnabled(context),
+                PyqBankStore.getDailyReminderHour(context),
+                PyqBankStore.getDailyReminderMinute(context)
+            )
+        }
+        @Suppress("UNCHECKED_CAST")
+        questions = local[0] as List<PyqQuestion>
+        @Suppress("UNCHECKED_CAST")
+        stats = local[1] as Map<String, PyqAttemptStat>
+        @Suppress("UNCHECKED_CAST")
+        bookmarks = local[2] as Set<String>
+        dailyStreak = local[3] as Int
+        dailyAnsweredToday = local[4] as Boolean
+        reminderEnabled = local[5] as Boolean
+        reminderHour = local[6] as Int
+        reminderMinute = local[7] as Int
+
         PyqBankStore.syncCustomFromFirestore(context)
-        questions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(questions)
+        val refreshed = withContext(Dispatchers.IO) {
+            runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(questions)
+        }
+        questions = refreshed
     }
-    var stats by remember(context) { mutableStateOf(PyqBankStore.getStats(context)) }
-    var dailyStreak by remember(context) { mutableIntStateOf(PyqBankStore.getDailyStreak(context)) }
-    var dailyAnsweredToday by remember(context) { mutableStateOf(PyqBankStore.isDailyAnsweredToday(context)) }
-    var reminderEnabled by remember(context) { mutableStateOf(PyqBankStore.isDailyReminderEnabled(context)) }
-    var reminderHour by remember(context) { mutableIntStateOf(PyqBankStore.getDailyReminderHour(context)) }
-    var reminderMinute by remember(context) { mutableIntStateOf(PyqBankStore.getDailyReminderMinute(context)) }
 
     val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
     val dailyQuestion = remember(questions, dayOfYear) {
         PyqBankLogic.dailyQuestion(questions, dayOfYear)
     }
 
-    var mode by remember { mutableStateOf(PyqMode.BROWSE) }
+    var mode by remember { mutableStateOf(PyqMode.SMART_10) }
     var showPyqImporter by remember { mutableStateOf(false) }
 
-    // Browse state
+    // Browse + Smart Search state
     var browseStep by remember { mutableStateOf(BrowseStep.SUBJECTS) }
-    var selectedSubject by remember { mutableStateOf("") }
-    var selectedChapter by remember { mutableStateOf("") }
+    var selectedSubject by remember(initialSubject) { mutableStateOf(initialSubject.orEmpty()) }
+    var selectedChapter by remember(initialChapter) { mutableStateOf(initialChapter.orEmpty()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var difficultyFilter by remember { mutableStateOf("All") }
+    var examFilter by remember { mutableStateOf("All") }
+    var trapTagFilter by remember { mutableStateOf("All") }
+    var bookmarkedOnly by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialSubject, initialChapter) {
+        if (!initialChapter.isNullOrBlank()) {
+            selectedSubject = initialSubject.orEmpty()
+            selectedChapter = initialChapter
+            browseStep = BrowseStep.QUESTIONS
+            mode = PyqMode.BROWSE
+        } else if (!initialSubject.isNullOrBlank()) {
+            selectedSubject = initialSubject
+            browseStep = BrowseStep.CHAPTERS
+            mode = PyqMode.BROWSE
+        }
+    }
 
     // Practice state
     var practiceQueue by remember(questions) { mutableStateOf(questions) }
@@ -236,15 +290,66 @@ fun PyqBankScreen(
                 onClick = { showPyqImporter = true },
                 label = { Text("Import PYQ", maxLines = 1, softWrap = false) }
             )
+            FilterChip(
+                selected = false,
+                onClick = {
+                    onLaunchCbtArena(
+                        selectedSubject.ifBlank { null },
+                        selectedChapter.ifBlank { null }
+                    )
+                },
+                label = { Text("CBT Arena", maxLines = 1, softWrap = false) }
+            )
         }
 
         when (mode) {
+            PyqMode.SMART_10 -> SmartTenPyqView(
+                questions = questions,
+                stats = stats,
+                bookmarks = bookmarks,
+                dayOfYear = dayOfYear,
+                onToggleBookmark = { qId -> bookmarks = PyqBankStore.toggleBookmark(context, qId) },
+                onStartSmartDrill = { smartList ->
+                    if (smartList.isNotEmpty()) {
+                        practiceQueue = smartList
+                        practiceIndex = 0
+                        selectedOpt = null
+                        showSolution = false
+                        mode = PyqMode.PRACTICE
+                    }
+                },
+                onOpenQuestion = { q, smartList ->
+                    val idx = smartList.indexOfFirst { it.id == q.id }.coerceAtLeast(0)
+                    practiceQueue = smartList
+                    practiceIndex = idx
+                    selectedOpt = null
+                    showSolution = false
+                    mode = PyqMode.PRACTICE
+                },
+                onLaunchCbtDrill = {
+                    onLaunchCbtArena(null, null)
+                },
+                modifier = Modifier.weight(1f)
+            )
+
             PyqMode.BROWSE -> BrowsePyqView(
                 questions = questions,
                 stats = stats,
+                bookmarks = bookmarks,
                 step = browseStep,
                 selectedSubject = selectedSubject,
                 selectedChapter = selectedChapter,
+                searchQuery = searchQuery,
+                difficultyFilter = difficultyFilter,
+                examFilter = examFilter,
+                trapTagFilter = trapTagFilter,
+                bookmarkedOnly = bookmarkedOnly,
+                onSearchQueryChange = { searchQuery = it },
+                onDifficultyChange = { difficultyFilter = it },
+                onExamChange = { examFilter = it },
+                onTrapTagChange = { trapTagFilter = it },
+                onToggleBookmarkedOnly = { bookmarkedOnly = !bookmarkedOnly },
+                onToggleBookmark = { qId -> bookmarks = PyqBankStore.toggleBookmark(context, qId) },
                 onSelectSubject = { subj ->
                     selectedSubject = subj
                     browseStep = BrowseStep.CHAPTERS
@@ -283,6 +388,12 @@ fun PyqBankScreen(
                 streak = practiceStreak,
                 selectedOption = selectedOpt,
                 showSolution = showSolution,
+                isBookmarked = practiceQueue.getOrNull(practiceIndex)?.id in bookmarks,
+                onToggleBookmark = {
+                    practiceQueue.getOrNull(practiceIndex)?.let { q ->
+                        bookmarks = PyqBankStore.toggleBookmark(context, q.id)
+                    }
+                },
                 isDailyQuestion = practiceQueue.getOrNull(practiceIndex)?.id == dailyQuestion?.id,
                 onSelectOption = { optIdx ->
                     if (selectedOpt != null) return@PracticePyqView
@@ -431,19 +542,247 @@ private fun DailyQuestionBanner(
 }
 
 @Composable
+private fun SmartTenPyqView(
+    questions: List<PyqQuestion>,
+    stats: Map<String, PyqAttemptStat>,
+    bookmarks: Set<String>,
+    dayOfYear: Int,
+    onToggleBookmark: (String) -> Unit,
+    onStartSmartDrill: (List<PyqQuestion>) -> Unit,
+    onOpenQuestion: (PyqQuestion, List<PyqQuestion>) -> Unit,
+    onLaunchCbtDrill: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val smartSet = remember(questions, stats, dayOfYear) {
+        PyqBankLogic.dailyAdaptiveWeakSet(questions, stats, count = 10, dayOfYear = dayOfYear)
+    }
+    val weakCount = remember(questions, stats) {
+        PyqBankLogic.weakestChapters(PyqBankLogic.chapterAccuracy(questions, stats), limit = 3).size
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "smart_10_hero") {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = SlateSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Adaptive Daily 10Q Smart Set",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = if (weakCount > 0) {
+                            "Prioritized from your weakest chapters & unattempted PYQs (offline)."
+                        } else {
+                            "Balanced 10Q starter set across Physics, Chemistry & Maths (offline)."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onStartSmartDrill(smartSet) },
+                            enabled = smartSet.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
+                            Spacer(Modifier.width(4.dp))
+                            Text("Start 10Q Set")
+                        }
+                        OutlinedButton(onClick = onLaunchCbtDrill) {
+                            Text("CBT Drill")
+                        }
+                    }
+                }
+            }
+        }
+        items(smartSet, key = { "smart_${it.id}" }) { item ->
+            val isBookmarked = item.id in bookmarks
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = SlateSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                    .clickable { onOpenQuestion(item, smartSet) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "${item.subject} • ${item.chapter} • ${item.difficulty.uppercase(Locale.ROOT)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright
+                        )
+                        InlineMarkdownLatexText(text = item.q)
+                        if (item.tags.isNotEmpty()) {
+                            Text(
+                                text = item.tags.take(3).joinToString(" · ") { "#$it" },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted
+                            )
+                        }
+                    }
+                    IconButton(onClick = { onToggleBookmark(item.id) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bookmark,
+                            contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark question",
+                            tint = if (isBookmarked) AmberStreak else TextMuted.copy(alpha = 0.4f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BrowsePyqView(
     questions: List<PyqQuestion>,
     stats: Map<String, PyqAttemptStat>,
+    bookmarks: Set<String>,
     step: BrowseStep,
     selectedSubject: String,
     selectedChapter: String,
+    searchQuery: String,
+    difficultyFilter: String,
+    examFilter: String,
+    trapTagFilter: String,
+    bookmarkedOnly: Boolean,
+    onSearchQueryChange: (String) -> Unit,
+    onDifficultyChange: (String) -> Unit,
+    onExamChange: (String) -> Unit,
+    onTrapTagChange: (String) -> Unit,
+    onToggleBookmarkedOnly: () -> Unit,
+    onToggleBookmark: (String) -> Unit,
     onSelectSubject: (String) -> Unit,
     onSelectChapter: (String) -> Unit,
     onBack: () -> Unit,
     onOpenQuestion: (PyqQuestion, List<PyqQuestion>) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hasActiveFilter = searchQuery.isNotBlank() || difficultyFilter != "All" ||
+        examFilter != "All" || trapTagFilter != "All" || bookmarkedOnly
+    val exams = remember(questions) { listOf("All") + PyqBankLogic.extractExams(questions) }
+    val trapTags = remember(questions) { listOf("All") + PyqBankLogic.extractTrapTags(questions, limit = 12) }
+
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = TextMuted) }, // decorative
+            placeholder = { Text("Search PYQs, chapters, traps, tags...", style = MaterialTheme.typography.bodySmall) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = bookmarkedOnly,
+                onClick = onToggleBookmarkedOnly,
+                label = { Text("Bookmarks (${bookmarks.size})", style = MaterialTheme.typography.labelSmall) }
+            )
+            listOf("All", "easy", "medium", "hard").forEach { diff ->
+                FilterChip(
+                    selected = difficultyFilter == diff,
+                    onClick = { onDifficultyChange(diff) },
+                    label = { Text(diff.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+            exams.forEach { ex ->
+                if (ex != "All") {
+                    FilterChip(
+                        selected = examFilter == ex,
+                        onClick = { onExamChange(if (examFilter == ex) "All" else ex) },
+                        label = { Text(ex, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+            trapTags.forEach { tag ->
+                if (tag != "All") {
+                    FilterChip(
+                        selected = trapTagFilter == tag,
+                        onClick = { onTrapTagChange(if (trapTagFilter == tag) "All" else tag) },
+                        label = { Text("#$tag", style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+        }
+
+        if (hasActiveFilter) {
+            val filtered = remember(
+                questions, bookmarks, searchQuery, selectedSubject, selectedChapter,
+                difficultyFilter, examFilter, trapTagFilter, bookmarkedOnly
+            ) {
+                PyqBankLogic.filterQuestions(
+                    questions = questions,
+                    bookmarks = bookmarks,
+                    query = searchQuery,
+                    subject = selectedSubject.ifBlank { "All" },
+                    chapter = selectedChapter.ifBlank { "All" },
+                    difficulty = difficultyFilter,
+                    examOrYear = examFilter,
+                    trapTag = trapTagFilter,
+                    bookmarkedOnly = bookmarkedOnly
+                )
+            }
+            Text(
+                text = "${filtered.size} matching questions",
+                style = MaterialTheme.typography.labelSmall,
+                color = IndigoBright
+            )
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filtered, key = { "flt_${it.id}" }) { item ->
+                    val isBookmarked = item.id in bookmarks
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = SlateSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+                            .clickable { onOpenQuestion(item, filtered) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "${item.subject} • ${item.chapter} • ${item.exam}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = IndigoBright
+                                )
+                                InlineMarkdownLatexText(text = item.q)
+                            }
+                            IconButton(onClick = { onToggleBookmark(item.id) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bookmark,
+                                    contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark question",
+                                    tint = if (isBookmarked) AmberStreak else TextMuted.copy(alpha = 0.4f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
+
         if (step != BrowseStep.SUBJECTS) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.pyq_back), color = IndigoBright) }
@@ -548,6 +887,8 @@ private fun PracticePyqView(
     streak: Int,
     selectedOption: Int?,
     showSolution: Boolean,
+    isBookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
     isDailyQuestion: Boolean,
     onSelectOption: (Int) -> Unit,
     onToggleSolution: () -> Unit,
@@ -598,12 +939,26 @@ private fun PracticePyqView(
                 .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     "${q.exam} • ${q.difficulty.replaceFirstChar { it.uppercase() }}",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted
                 )
-                Text(q.q, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+                IconButton(onClick = onToggleBookmark, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bookmark,
+                        contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark question",
+                        tint = if (isBookmarked) AmberStreak else TextMuted.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            InlineMarkdownLatexText(text = q.q)
             }
         }
 

@@ -313,6 +313,98 @@ object PyqBankLogic {
             cards = cards
         )
     }
+
+    /**
+     * Adaptive daily 10Q set prioritizing weak chapters, then unattempted questions,
+     * deterministically ordered per [dayOfYear]. Works 100% offline.
+     */
+    fun dailyAdaptiveWeakSet(
+        questions: List<PyqQuestion>,
+        statsById: Map<String, PyqAttemptStat>,
+        count: Int = 10,
+        dayOfYear: Int = 1
+    ): List<PyqQuestion> {
+        if (questions.isEmpty() || count <= 0) return emptyList()
+        val accuracies = chapterAccuracy(questions, statsById)
+        val weakChapters = accuracies
+            .filter { it.attempted > 0 && it.accuracyPercent < 75 }
+            .map { it.chapter }
+            .toSet()
+            .ifEmpty { weakestChapters(accuracies, limit = 5).map { it.chapter }.toSet() }
+
+        val rng = java.util.Random(dayOfYear.toLong().coerceAtLeast(1L) * 7919L)
+        val shuffled = questions.shuffled(rng)
+        val scored = shuffled.sortedByDescending { q ->
+            val stat = statsById[q.id]
+            val unattempted = stat == null || stat.attempted == 0
+            val inWeak = q.chapter in weakChapters
+            when {
+                inWeak && unattempted -> 4
+                inWeak -> 3
+                unattempted -> 2
+                else -> 1
+            }
+        }
+        return scored.take(count)
+    }
+
+    fun filterQuestions(
+        questions: List<PyqQuestion>,
+        bookmarks: Set<String> = emptySet(),
+        query: String = "",
+        subject: String = "All",
+        chapter: String = "All",
+        difficulty: String = "All",
+        examOrYear: String = "All",
+        trapTag: String = "All",
+        bookmarkedOnly: Boolean = false
+    ): List<PyqQuestion> {
+        val needle = query.trim().lowercase(Locale.ROOT)
+        return questions.filter { q ->
+            if (bookmarkedOnly && q.id !in bookmarks) return@filter false
+            if (subject != "All" && !q.subject.equals(subject, ignoreCase = true)) return@filter false
+            if (chapter != "All" && !q.chapter.equals(chapter, ignoreCase = true)) return@filter false
+            if (difficulty != "All" && !q.difficulty.equals(difficulty, ignoreCase = true)) return@filter false
+            if (examOrYear != "All" && !q.exam.contains(examOrYear, ignoreCase = true)) return@filter false
+            if (trapTag != "All") {
+                val hasTag = q.tags.any { it.equals(trapTag, ignoreCase = true) }
+                val hasTrapWord = q.trap.contains(trapTag, ignoreCase = true)
+                if (!hasTag && !hasTrapWord) return@filter false
+            }
+            if (needle.isNotEmpty()) {
+                val hit = q.q.lowercase(Locale.ROOT).contains(needle) ||
+                    q.chapter.lowercase(Locale.ROOT).contains(needle) ||
+                    q.subject.lowercase(Locale.ROOT).contains(needle) ||
+                    q.exam.lowercase(Locale.ROOT).contains(needle) ||
+                    q.trap.lowercase(Locale.ROOT).contains(needle) ||
+                    q.tags.any { it.lowercase(Locale.ROOT).contains(needle) }
+                if (!hit) return@filter false
+            }
+            true
+        }
+    }
+
+    fun extractTrapTags(questions: List<PyqQuestion>, limit: Int = 24): List<String> {
+        return questions
+            .asSequence()
+            .flatMap { it.tags.asSequence() }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(limit)
+            .map { it.key }
+    }
+
+    fun extractExams(questions: List<PyqQuestion>): List<String> {
+        return questions
+            .map { it.exam.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
+    }
 }
 
 object PyqBankStore {
@@ -325,6 +417,7 @@ object PyqBankStore {
     private const val KEY_REMINDER_MINUTE = "daily_reminder_minute"
     private const val KEY_CUSTOM_JSON = "custom_pyq_json"
     private const val KEY_IMPORTED_JSON = "imported_pyq_json"
+    private const val KEY_BOOKMARKS_JSON = "bookmarks_json"
     private const val FIRESTORE_BASE =
         "https://firestore.googleapis.com/v1/projects/my-study-project-c37cd/databases/(default)/documents"
 
@@ -604,5 +697,29 @@ object PyqBankStore {
             .putInt(KEY_REMINDER_HOUR, hour.coerceIn(0, 23))
             .putInt(KEY_REMINDER_MINUTE, minute.coerceIn(0, 59))
             .apply()
+    }
+
+    fun getBookmarks(context: Context): Set<String> {
+        val raw = prefs(context).getString(KEY_BOOKMARKS_JSON, null) ?: return emptySet()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildSet {
+                for (i in 0 until arr.length()) {
+                    val id = arr.optString(i, "").trim()
+                    if (id.isNotEmpty()) add(id)
+                }
+            }
+        }.getOrDefault(emptySet())
+    }
+
+    fun toggleBookmark(context: Context, questionId: String): Set<String> {
+        val current = getBookmarks(context).toMutableSet()
+        if (!current.add(questionId)) {
+            current.remove(questionId)
+        }
+        val arr = JSONArray()
+        current.forEach { arr.put(it) }
+        prefs(context).edit().putString(KEY_BOOKMARKS_JSON, arr.toString()).apply()
+        return current
     }
 }

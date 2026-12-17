@@ -270,71 +270,105 @@ fun FormattedMarkdownAnswer(
                     color = IndigoBright
                 )
             } else if (trimmed.isNotEmpty()) {
-                val segments = remember(trimmed) { MarkdownLatexParser.splitLineSegments(trimmed) }
-                if (segments.any { it is TextOrFormulaSegment.Formula }) {
-                    val inlineContent = mutableMapOf<String, InlineTextContent>()
-                    val annotated = buildAnnotatedString {
-                        var formulaCounter = 0
-                        segments.forEach { seg ->
-                            when (seg) {
-                                is TextOrFormulaSegment.Plain -> {
-                                    if (seg.text.isNotEmpty()) {
-                                        appendInlineRuns(seg.text)
-                                    }
-                                }
-                                is TextOrFormulaSegment.Formula -> {
-                                    val id = "math_${formulaCounter++}"
-                                    val parsedNode = FormulaParser.parse(seg.latex)
-                                    val measured = FormulaRenderer.measure(
-                                        node = parsedNode,
-                                        textMeasurer = textMeasurer,
-                                        fontSizePx = inlineFontSizePx,
-                                        density = density.density
-                                    )
-                                    val widthSp = with(density) { (measured.width + 4f).toSp() }
-                                    val heightSp = with(density) {
-                                        measured.height.coerceAtLeast(inlineFontSizePx * 1.1f).toSp()
-                                    }
-                                    appendInlineContent(id, "[${seg.latex}]")
-                                    inlineContent[id] = InlineTextContent(
-                                        placeholder = Placeholder(
-                                            width = widthSp,
-                                            height = heightSp,
-                                            placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
-                                        )
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            FormulaCanvas(
-                                                latex = seg.latex,
-                                                color = IndigoBright,
-                                                fontSizeSp = inlineFontSizeSp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Text(
-                        text = annotated,
-                        inlineContent = inlineContent,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
-                        lineHeight = 22.sp
-                    )
-                } else {
-                    Text(
-                        text = parseInlineMarkdown(trimmed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
-                        lineHeight = 21.sp
-                    )
-                }
+                InlineMarkdownLatexText(text = trimmed)
             }
             i++
         }
     }
+}
+
+/**
+ * Single-block Markdown + inline LaTeX renderer with precomputed formula segments
+ * so LazyColumn items (CBT options, PYQ cards) avoid re-parsing on scroll.
+ */
+@Composable
+fun InlineMarkdownLatexText(
+    text: String,
+    modifier: Modifier = Modifier,
+    textColor: Color = TextPrimary,
+    formulaColor: Color = IndigoBright,
+    fontSizeSp: Float = 15f
+) {
+    val trimmed = remember(text) { text.trim() }
+    if (trimmed.isEmpty()) return
+    val segments = remember(trimmed) { MarkdownLatexParser.splitLineSegments(trimmed) }
+    val hasFormula = remember(segments) { segments.any { it is TextOrFormulaSegment.Formula } }
+    if (!hasFormula) {
+        Text(
+            text = remember(trimmed, textColor) { parseInlineMarkdown(trimmed, boldColor = textColor) },
+            style = MaterialTheme.typography.bodyMedium,
+            color = textColor,
+            lineHeight = 21.sp,
+            modifier = modifier
+        )
+        return
+    }
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val inlineFontSizePx = with(density) { fontSizeSp.sp.toPx() }
+    val inlineContent = remember(segments, textColor, formulaColor, fontSizeSp, density.density) {
+        val map = mutableMapOf<String, InlineTextContent>()
+        var formulaCounter = 0
+        segments.forEach { seg ->
+            if (seg is TextOrFormulaSegment.Formula) {
+                val id = "math_${formulaCounter++}"
+                val parsedNode = FormulaParser.parse(seg.latex)
+                val measured = FormulaRenderer.measure(
+                    node = parsedNode,
+                    textMeasurer = textMeasurer,
+                    fontSizePx = inlineFontSizePx,
+                    density = density.density
+                )
+                val widthSp = with(density) { (measured.width + 4f).toSp() }
+                val heightSp = with(density) {
+                    measured.height.coerceAtLeast(inlineFontSizePx * 1.1f).toSp()
+                }
+                map[id] = InlineTextContent(
+                    placeholder = Placeholder(
+                        width = widthSp,
+                        height = heightSp,
+                        placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                    )
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FormulaCanvas(
+                            latex = seg.latex,
+                            color = formulaColor,
+                            fontSizeSp = fontSizeSp
+                        )
+                    }
+                }
+            }
+        }
+        map
+    }
+    val annotated = remember(segments, textColor) {
+        buildAnnotatedString {
+            var formulaCounter = 0
+            segments.forEach { seg ->
+                when (seg) {
+                    is TextOrFormulaSegment.Plain -> {
+                        if (seg.text.isNotEmpty()) {
+                            appendInlineRuns(seg.text, boldColor = textColor)
+                        }
+                    }
+                    is TextOrFormulaSegment.Formula -> {
+                        val id = "math_${formulaCounter++}"
+                        appendInlineContent(id, "[${seg.latex}]")
+                    }
+                }
+            }
+        }
+    }
+    Text(
+        text = annotated,
+        inlineContent = inlineContent,
+        style = MaterialTheme.typography.bodyMedium,
+        color = textColor,
+        lineHeight = 22.sp,
+        modifier = modifier
+    )
 }
