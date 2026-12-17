@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.5.1 — Repair & Proof (2026-12-17)
+
+- **Release integrity repair**: Restored app version to `2.5.1` / `versionCode 262` after HEAD regressed build metadata to `2.4.1` / `261` while tag `v2.5.0` already existed on `1ae0897`. Fresh tag required: `v2.5.1` (do not delete/move existing `v2.4.1`/`v2.5.0` tags). `package.json` / `package-lock.json` aligned to `2.5.1`.
+- **Release notes correction**: H4 shipped as `v2.4.1` (not `v2.4.0`); H5 shipped as `v2.5.0`. Both previously collided on `versionCode 261`; this release clears the collision with `262`.
+- **Gates (this run)**: `npm test`, `npm run build`, and Android JVM/lint/assemble gates recorded in ROADMAP/terminal evidence (see R0 status).
+
 ## v2.5.0 — Stay-in-Flow Landscape Workspace (2026-12-17)
 
 - **Shell-Level `WorkspaceController` & Pinned Landscape Command Bar (`WorkspaceController.kt`, `StatusLine.kt`, `LandscapeDashboard.kt`, `FocusHomeScreen.kt`, `NativeMainActivity.kt`)**: Added `WorkspaceController` and `WorkspaceLayoutPolicy` as the single source of truth for active destination, study/split tabs, micro-goal persistence, soundscape mini-pill state, reduced-motion propagation, and responsive tiers (`COMPACT`, `MEDIUM`, `EXPANDED` >840dp; never crams desktop panes onto portrait or short landscape `<360dp`). Added `LandscapeCommandTopBar` pinning Focus Timer + Micro-Goal + Ambient Soundscape mini-pill (with compact dual-layer mixer popover) with display-cutout safe insets.
@@ -11,6 +17,8 @@
 - **Version bump**: `2.5.0` / `versionCode 261`.
 
 ## v2.4.1 — OCR + Auto-Extraction (2026-12-17)
+
+> Note: originally shipped with `versionCode 261`, which collided with `v2.5.0`. Collision fixed in `v2.5.1` (`versionCode 262`).
 
 - **Unified Document Import Pipeline (`DocumentImportLogic.kt`, `DocumentImportPipeline.kt`, `PendingExtractionStore.kt`, `DocumentImportSheet.kt`)**: Added camera (`FileProvider`), gallery, and PDF (`PdfRenderer`, capped at 10 pages / `1600px` with page progress and clear password/corrupt errors) capture flow. Includes in-app image rotation and vertical/preset cropping before on-device ML Kit OCR (`play-services-mlkit-text-recognition`), plus user-approved Gemini Vision fallback (`AiRestClient.generateStructuredJsonWithImage`) when ML Kit OCR is unavailable.
 - **Strict Structured Extraction & Review (`DocumentImportLogic.kt`, `DocumentImportSheet.kt`)**: Sends normalized OCR text to Gemini via `AiRestClient.generateStructuredJson` with strict JSON validation—missing options remain empty and non-`A`/`B`/`C`/`D` or missing answers stay `Unconfirmed` (never invented). Includes per-question accept/reject, inline editing, duplicate detection against `PyqBankStore` and `StudyHistoryStore` Mistake Log, and an offline/no-BYOK `PendingExtractionStore` queue so raw OCR text is preserved for retry without fake questions.
