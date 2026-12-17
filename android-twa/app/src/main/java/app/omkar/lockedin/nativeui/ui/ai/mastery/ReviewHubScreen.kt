@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.RetentionLogic
+import app.omkar.lockedin.nativeui.data.ReviewReminderScheduler
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import kotlinx.coroutines.Dispatchers
@@ -124,12 +125,26 @@ fun ReviewHubScreen(
                 }
             }
 
+            var reminderOn by remember { mutableStateOf(ReviewReminderScheduler.isEnabled(context)) }
             OutlinedButton(onClick = {
-                val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                val allowed = RetentionLogic.canSendDailyNotification(null, today, null)
-                status = if (allowed) "Due reminder allowed today (${snap.dueTotal} due). Scheduled via daily reminder flow."
-                else "Due reminder blocked by retention guard (already sent or inactive)."
-            }) { Text("Check due reminder") }
+                if (reminderOn) {
+                    ReviewReminderScheduler.cancel(context)
+                    ReviewReminderScheduler.setEnabled(context, false)
+                    reminderOn = false
+                    status = "Due reminder off."
+                } else {
+                    ReviewReminderScheduler.setEnabled(context, true)
+                    ReviewReminderScheduler.schedule(context)
+                    reminderOn = true
+                    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    val allowed = RetentionLogic.canSendDailyNotification(null, today, null)
+                    status = "Due reminder on for 19:00 (exact alarm if permitted). " +
+                        if (allowed) "Retention guard currently allows sending (${snap.dueTotal} due)."
+                        else "Retention guard currently blocks sending; alarm still scheduled, notification suppressed honestly."
+                }
+            }) {
+                Text(if (reminderOn) "Due reminder: ON (tap to turn off)" else "Due reminder: OFF (tap to enable)")
+            }
             if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium)
         }
     }

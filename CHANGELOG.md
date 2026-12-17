@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.7.1 — R2 follow-up wiring (2026-12-17)
+
+- **Lecture Digest navigation** (`StudySplitPane.kt`): "Lecture Digest" button in the split-study header opens `LectureDigestScreen` over the current video's timestamped notes; generated flashcards save into the `mastery` deck.
+- **Due-review reminder alarm** (`ReviewReminderReceiver.kt`, `AndroidManifest.xml`, `ReviewHubScreen.kt`, `NativeMainActivity.kt`): real `AlarmManager` daily alarm (19:00 default, exact when permitted) with `RetentionLogic` + quiet-hours guards and zero-due suppression; tap opens Review Hub via `EXTRA_OPEN_REVIEW_HUB`; Review Hub toggle now enables/cancels the alarm honestly. Reschedules on boot.
+- **Version bump**: `2.7.1` / `versionCode 265`, `package.json`/`package-lock.json` `2.7.1`.
+- **Gates (this run)**: `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` exit 0 (JDK 17). Device verification still pending; Notes Study Lens remains unwired because Notebook selection is ink-only (needs Digital Ink recognition of lassoed strokes first).
+
 ## v2.7.0 — Mastery Loop + Deterministic Guided Lesson Whiteboard (2026-12-17)
 
 - **R1 quick polish** (`FocusViewModel.kt`, `LockedInNavBar.kt`, `MomentumMotion.kt`): Today snapshot now refreshes on prefs edits (`KEY_STREAK_DAYS`/`KEY_TODAY_MINUTES`/…) and after each completed session, not only at `init`; compact 360dp dock raises/shrinks the center Capture FAB and adds top clearance so it no longer overlaps the center tab; unused shimmer/stagger tokens now drive `momentumSkeleton`/`MomentumSkeletonBar` (reduced-motion collapses to static).

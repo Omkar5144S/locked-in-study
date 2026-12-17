@@ -170,6 +170,7 @@ class NativeMainActivity : ComponentActivity() {
 
     private var pendingRouteFromIntent by mutableStateOf<String?>(null)
     private var openPyqDailyTrigger by mutableIntStateOf(0)
+    private var openReviewHubTrigger by mutableIntStateOf(0)
 
     private var pendingMediaAction: (() -> Unit)? = null
     private val mediaPermissionLauncher = registerForActivityResult(
@@ -200,6 +201,10 @@ class NativeMainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_TODAY, false) == true) {
             pendingRouteFromIntent = LockedInDestination.Focus.route
+        }
+        if (intent?.getBooleanExtra(app.omkar.lockedin.nativeui.data.ReviewReminderScheduler.EXTRA_OPEN_REVIEW_HUB, false) == true) {
+            pendingRouteFromIntent = LockedInDestination.Study.route
+            openReviewHubTrigger++
         }
         if (intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Study.route ||
             intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == "ai") {
@@ -237,6 +242,9 @@ class NativeMainActivity : ComponentActivity() {
                 // R2: Mastery Loop full-screen overlays (capture + review hub).
                 var showMasteryCapture by rememberSaveable { mutableStateOf(false) }
                 var showMasteryReview by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(openReviewHubTrigger) {
+                    if (openReviewHubTrigger > 0) showMasteryReview = true
+                }
                 var showFirstWin by rememberSaveable {
                     mutableStateOf(!FirstWinOnboardingStore.isComplete(this@NativeMainActivity))
                 }

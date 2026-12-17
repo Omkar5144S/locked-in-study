@@ -2,6 +2,11 @@ package app.omkar.lockedin.nativeui.ui.ai
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.widget.Toast
+import app.omkar.lockedin.nativeui.data.FlashcardItem
+import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.ui.ai.mastery.LectureDigestScreen
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import androidx.compose.animation.AnimatedContent
@@ -358,6 +363,38 @@ fun StudySplitPane(
         if (onSelectTab != null) onSelectTab(next) else localTab = next
     }
     var notes by remember(video.id) { mutableStateOf(TimestampedNotesStore.load(prefs, video.id)) }
+    // R2 follow-up: Lecture Digest over this video's timestamped notes.
+    var showLectureDigest by remember(video.id) { mutableStateOf(false) }
+
+    if (showLectureDigest) {
+        LectureDigestScreen(
+            videoId = video.id,
+            videoTitle = video.title,
+            timestampedNotes = notes.map { it.second.toInt() to it.text },
+            onBack = { showLectureDigest = false },
+            onOpenDeck = { drafts ->
+                val byId = LinkedHashMap<String, FlashcardItem>()
+                RevisionDeckStore.loadDeck(context, "mastery")?.cards?.forEach { byId[it.id] = it }
+                drafts.forEach { draft ->
+                    byId[draft.id] = FlashcardItem(
+                        id = draft.id,
+                        deckId = "mastery",
+                        subject = draft.topic.ifBlank { "General" },
+                        front = draft.front,
+                        back = draft.back,
+                        sourceTag = "Lecture Digest"
+                    )
+                }
+                RevisionDeckStore.saveDeck(
+                    context,
+                    RevisionDeck(deckId = "mastery", title = "Mastery Practice", subject = "All", cards = byId.values.toList())
+                )
+                Toast.makeText(context, "Saved ${drafts.size} card(s) to Mastery Practice", Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+        return
+    }
 
     Column(
         modifier = modifier
@@ -403,6 +440,19 @@ fun StudySplitPane(
                     }
                 }
             }
+        }
+
+        androidx.compose.material3.TextButton(
+            onClick = { showLectureDigest = true },
+            enabled = notes.isNotEmpty()
+        ) {
+            Text(
+                text = "Lecture Digest",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textSecondary,
+                maxLines = 1,
+                softWrap = false
+            )
         }
 
         val crossfadeMs = LockedInMotion.duration(TheaterLayoutLogic.TAB_CROSSFADE_MS, motionScale)
