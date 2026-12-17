@@ -41,7 +41,8 @@ fun CaptureActionSheet(
     onAskDoubt: () -> Unit,
     onStartFocus: () -> Unit,
     expanded: Boolean = false,
-    reducedMotion: Boolean = false
+    reducedMotion: Boolean = false,
+    onMasteryCapture: () -> Unit = {}
 ) {
     val palette = LocalLockedInPalette.current
     GlassSheetScaffold(
@@ -59,6 +60,21 @@ fun CaptureActionSheet(
         CaptureRow(R.string.capture_new_note, Icons.Rounded.EditNote, reducedMotion) { onNewNote(); onDismiss() }
         CaptureRow(R.string.capture_ask_doubt, Icons.Rounded.Psychology, reducedMotion) { onAskDoubt(); onDismiss() }
         CaptureRow(R.string.capture_start_focus, Icons.Rounded.Timer, reducedMotion) { onStartFocus(); onDismiss() }
+        // R2 Mastery Loop entry: universal capture hub (photo/PDF/paste/type).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dimens.radiusSm))
+                .background(SlateBorder.copy(alpha = 0.14f))
+                .momentumPress(reducedMotion = reducedMotion)
+                .clickable { onMasteryCapture(); onDismiss() }
+                .padding(horizontal = Dimens.space3, vertical = Dimens.space3),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(imageVector = Icons.Rounded.AddCircle, contentDescription = null, tint = palette.primaryBright)
+            Spacer(Modifier.padding(horizontal = Dimens.space2))
+            Text(text = "Mastery Capture", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        }
         Spacer(Modifier.height(Dimens.space2))
     }
 }

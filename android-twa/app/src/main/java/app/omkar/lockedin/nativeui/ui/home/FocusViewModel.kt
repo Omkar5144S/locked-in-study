@@ -3,6 +3,7 @@ package app.omkar.lockedin.nativeui.ui.home
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
@@ -239,6 +240,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    // R2: Today signals must follow prefs edits, not just ViewModel init.
+    private val todayPrefKeys = setOf(
+        KEY_STREAK_DAYS, KEY_TODAY_MINUTES, KEY_TODAY_DATE, KEY_LAST_STREAK_DATE,
+        KEY_CUSTOM_MINUTES, KEY_SUBJECT_TAG, KEY_STRICT_MODE, KEY_STUDENT_INITIALS,
+        KEY_STUDENT_TARGET, KEY_FLOATING_HUD_ENABLED
+    )
+    private val todayPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key in todayPrefKeys) refreshToday()
+    }
     private val phoneDownMonitor = PhoneDownSensorMonitor(application)
     val leaderboardRepository = LeaderboardRepository(application)
 
@@ -261,6 +271,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshToday()
+        prefs.registerOnSharedPreferenceChangeListener(todayPrefsListener)
         viewModelScope.launch {
             phoneDownMonitor.isPhoneDownActive.collectLatest { active ->
                 _uiState.update { state ->
@@ -1258,6 +1269,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 streakDays = streak
             )
         }
+        // R2: recompute due cards / weak chapters / exam countdown after a session lands.
+        refreshToday()
     }
 
     private fun sendMonitorServiceAction(action: String) {
@@ -1283,6 +1296,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        prefs.unregisterOnSharedPreferenceChangeListener(todayPrefsListener)
         tickerJob?.cancel()
         powerBreakJob?.cancel()
         phoneDownMonitor.stopMonitoring()

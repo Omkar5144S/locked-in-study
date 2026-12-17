@@ -234,6 +234,9 @@ class NativeMainActivity : ComponentActivity() {
                 var focusAiInputTrigger by remember { mutableIntStateOf(0) }
                 var showCommandPalette by rememberSaveable { mutableStateOf(false) }
                 var showCaptureSheet by rememberSaveable { mutableStateOf(false) }
+                // R2: Mastery Loop full-screen overlays (capture + review hub).
+                var showMasteryCapture by rememberSaveable { mutableStateOf(false) }
+                var showMasteryReview by rememberSaveable { mutableStateOf(false) }
                 var showFirstWin by rememberSaveable {
                     mutableStateOf(!FirstWinOnboardingStore.isComplete(this@NativeMainActivity))
                 }
@@ -1206,8 +1209,69 @@ class NativeMainActivity : ComponentActivity() {
                             },
                             onStartFocus = {
                                 currentDestination = LockedInDestination.Focus
+                            },
+                            onMasteryCapture = {
+                                ProductMetricsStore.record(this@NativeMainActivity, ProductMetricsStore.Event.CAPTURE)
+                                showMasteryCapture = true
                             }
                         )
+                    }
+
+                    if (showMasteryCapture) {
+                        Box(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            app.omkar.lockedin.nativeui.ui.ai.mastery.CaptureHubScreen(
+                                onBack = { showMasteryCapture = false },
+                                onOpenLesson = { _, _ ->
+                                    showMasteryCapture = false
+                                    pendingStudySubTab = "ai"
+                                    currentDestination = LockedInDestination.Study
+                                },
+                                onOpenDeck = { drafts ->
+                                    val byId = LinkedHashMap<String, app.omkar.lockedin.nativeui.data.FlashcardItem>()
+                                    app.omkar.lockedin.nativeui.data.RevisionDeckStore
+                                        .loadDeck(this@NativeMainActivity, "mastery")?.cards
+                                        ?.forEach { byId[it.id] = it }
+                                    drafts.forEach { draft ->
+                                        byId[draft.id] = app.omkar.lockedin.nativeui.data.FlashcardItem(
+                                            id = draft.id,
+                                            deckId = "mastery",
+                                            subject = draft.topic.ifBlank { "General" },
+                                            front = draft.front,
+                                            back = draft.back,
+                                            sourceTag = "Mastery Capture"
+                                        )
+                                    }
+                                    app.omkar.lockedin.nativeui.data.RevisionDeckStore.saveDeck(
+                                        this@NativeMainActivity,
+                                        app.omkar.lockedin.nativeui.data.RevisionDeck(
+                                            deckId = "mastery",
+                                            title = "Mastery Practice",
+                                            subject = "All",
+                                            cards = byId.values.toList()
+                                        )
+                                    )
+                                    showMasteryCapture = false
+                                    showMasteryReview = true
+                                }
+                            )
+                        }
+                    }
+
+                    if (showMasteryReview) {
+                        Box(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            app.omkar.lockedin.nativeui.ui.ai.mastery.ReviewHubScreen(
+                                onBack = { showMasteryReview = false },
+                                onOpenRevision = {
+                                    showMasteryReview = false
+                                    pendingStudySubTab = "revision"
+                                    currentDestination = LockedInDestination.Study
+                                }
+                            )
+                        }
                     }
 
                     if (showWardrobeSheet) {

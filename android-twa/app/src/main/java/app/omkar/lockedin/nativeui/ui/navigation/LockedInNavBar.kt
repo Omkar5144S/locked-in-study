@@ -151,13 +151,19 @@ fun LockedInNavBar(
     )
 
     val widthTier = windowWidthTier(LocalConfiguration.current.screenWidthDp)
-    val dockOuterHorizontalPadding = if (widthTier == WindowWidthTier.COMPACT_360) 6.dp else 12.dp
+    val compactDock = widthTier == WindowWidthTier.COMPACT_360
+    val dockOuterHorizontalPadding = if (compactDock) 6.dp else 12.dp
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = dockOuterHorizontalPadding, vertical = 10.dp),
+            .padding(
+                start = dockOuterHorizontalPadding,
+                end = dockOuterHorizontalPadding,
+                top = if (compactDock) 22.dp else 10.dp,
+                bottom = 10.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
         val dockShape = RoundedCornerShape(Dimens.radiusPill)
@@ -309,12 +315,14 @@ fun LockedInNavBar(
             }
         }
 
-        // R1 center Capture action: an overlay FAB, so destination count stays at 5.
+        // R2: compact 360dp docks raise + shrink the FAB so it clears the center tab label/icon.
+        val captureFabSize = if (compactDock) 42.dp else 48.dp
+        val captureFabOffsetY = if (compactDock) (-32).dp else (-20).dp
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = (-20).dp)
-                .size(48.dp)
+                .offset(y = captureFabOffsetY)
+                .size(captureFabSize)
                 .clip(RoundedCornerShape(Dimens.radiusPill))
                 .background(palette.primary)
                 .momentumPress()

@@ -115,6 +115,20 @@ import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
+import androidx.compose.runtime.rememberCoroutineScope
+import app.omkar.lockedin.nativeui.data.FlashcardItem
+import app.omkar.lockedin.nativeui.data.MistakeErrorClass
+import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.ui.ai.lesson.LessonMode
+import app.omkar.lockedin.nativeui.ui.ai.lesson.LessonScreen
+import app.omkar.lockedin.nativeui.ui.ai.mastery.DiagnosticTag
+import app.omkar.lockedin.nativeui.ui.ai.mastery.DiagnosticTagChips
+import app.omkar.lockedin.nativeui.ui.ai.mastery.FlashcardDraft
+import app.omkar.lockedin.nativeui.ui.ai.mastery.MasteryRepository
+import app.omkar.lockedin.nativeui.ui.ai.mastery.PracticeQuestion
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -174,6 +188,45 @@ fun AiDoubtScreen(
             runCatching { tts.stop() }
             runCatching { tts.shutdown() }
         }
+    }
+
+    // R2 Mastery Loop: guided lesson (deterministic whiteboard) + doubt practice.
+    var showGuidedLesson by remember { mutableStateOf(false) }
+    var doubtPractice by remember { mutableStateOf<List<PracticeQuestion>>(emptyList()) }
+    var doubtPracticeFor by remember { mutableStateOf("") }
+    val masteryScope = rememberCoroutineScope()
+
+    fun saveDraftsToMasteryDeck(drafts: List<FlashcardDraft>) {
+        val byId = LinkedHashMap<String, FlashcardItem>()
+        RevisionDeckStore.loadDeck(context, "mastery")?.cards?.forEach { byId[it.id] = it }
+        drafts.forEach { draft ->
+            byId[draft.id] = FlashcardItem(
+                id = draft.id,
+                deckId = "mastery",
+                subject = draft.topic.ifBlank { uiState.selectedSubject },
+                front = draft.front,
+                back = draft.back,
+                sourceTag = "Mastery" + if (draft.sourceNoteId.isNullOrBlank()) "" else " • note ${draft.sourceNoteId}"
+            )
+        }
+        RevisionDeckStore.saveDeck(
+            context,
+            RevisionDeck(deckId = "mastery", title = "Mastery Practice", subject = "All", cards = byId.values.toList())
+        )
+    }
+
+    if (showGuidedLesson) {
+        LessonScreen(
+            question = uiState.questionInput,
+            subject = uiState.selectedSubject,
+            mode = LessonMode.CONCEPT,
+            onBack = { showGuidedLesson = false },
+            onOpenDeck = { drafts ->
+                saveDraftsToMasteryDeck(drafts)
+                Toast.makeText(context, "Saved ${drafts.size} card(s) to Mastery Practice", Toast.LENGTH_SHORT).show()
+            }
+        )
+        return
     }
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
@@ -774,6 +827,30 @@ fun AiDoubtScreen(
                             Text(stringResource(R.string.nb_save), color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
+                            onClick = { showGuidedLesson = true },
+                            shape = RoundedCornerShape(Dimens.radiusSm),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Guided Lesson", color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                masteryScope.launch {
+                                    val source = "${active.question}\n\n${active.answer}"
+                                    MasteryRepository.practiceQuestions(context, source)
+                                        .onSuccess { qs -> doubtPractice = qs; doubtPracticeFor = active.id }
+                                        .onFailure { Toast.makeText(context, it.message ?: "Practice failed", Toast.LENGTH_LONG).show() }
+                                    MasteryRepository.makeFlashcards(context, source)
+                                        .onSuccess { drafts -> saveDraftsToMasteryDeck(drafts) }
+                                        .onFailure { /* practice questions already surfaced any setup problem */ }
+                                }
+                            },
+                            shape = RoundedCornerShape(Dimens.radiusSm),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Practice + Remember", color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
                             onClick = {
                                 if (isSpeaking) {
                                     runCatching { tts.stop() }
@@ -816,6 +893,25 @@ fun AiDoubtScreen(
                     )
 
                     FormattedMarkdownAnswer(markdown = active.answer)
+
+                    if (doubtPracticeFor == active.id && doubtPractice.isNotEmpty()) {
+                        doubtPractice.forEach { practiceQuestion ->
+                            DoubtPracticeBlock(practiceQuestion) { tag ->
+                                val errorClass = when (tag) {
+                                    DiagnosticTag.CONCEPT_GAP -> MistakeErrorClass.CONCEPT
+                                    DiagnosticTag.TRAP_MISREAD -> MistakeErrorClass.MISREAD
+                                    DiagnosticTag.CALC_SLIP -> MistakeErrorClass.ALGEBRA
+                                    DiagnosticTag.TIME_PRESSURE -> MistakeErrorClass.TIME_PRESSURE
+                                    null -> MistakeErrorClass.CONCEPT
+                                }
+                                StudyHistoryStore.logNotebookMistake(
+                                    context, active.subject, errorClass,
+                                    "Doubt practice: ${practiceQuestion.prompt.take(100)}"
+                                )
+                                RevisionDeckStore.syncMistakeRevisionDeck(context)
+                            }
+                        }
+                    }
 
                     Text(
                         text = "Answered via ${active.providerName} (${active.modelName})",
@@ -927,6 +1023,44 @@ fun AiDoubtScreen(
             }
         )
     }
+    }
+}
+
+@Composable
+private fun DoubtPracticeBlock(
+    question: PracticeQuestion,
+    onWrong: (DiagnosticTag?) -> Unit
+) {
+    var picked by remember(question.id) { mutableStateOf<Int?>(null) }
+    var tag by remember(question.id) { mutableStateOf<DiagnosticTag?>(null) }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(question.prompt, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+        question.options.forEachIndexed { index, option ->
+            val isPicked = picked == index
+            val isCorrect = index == question.answerIndex
+            OutlinedButton(
+                onClick = {
+                    picked = index
+                    if (!isCorrect) onWrong(tag)
+                },
+                shape = RoundedCornerShape(Dimens.radiusSm),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    (if (isPicked && isCorrect) "✓ " else if (isPicked) "✗ " else "") + option,
+                    color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false
+                )
+            }
+        }
+        if (picked != null && picked != question.answerIndex) {
+            DiagnosticTagChips(selected = tag, onSelect = { tag = it; onWrong(it) })
+        }
+        if (picked != null && question.explanation.isNotBlank()) {
+            Text(question.explanation, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        }
     }
 }
 
