@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,6 +55,7 @@ fun TodayCommandCenter(
     reducedMotion: Boolean = false,
     onOpenMission: (DailyMissionEngine.Mission) -> Unit,
     onOpenSearch: () -> Unit = {},
+    onOpenStudyLens: (TodaySnapshot.RecentNote) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -200,15 +202,28 @@ fun TodayCommandCenter(
             }
         }
 
-        today.recentNotes.firstOrNull()?.let { note ->
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.today_recent_note, note),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        today.recentNotes.forEach { note ->
+            OutlinedButton(
+                onClick = { onOpenStudyLens(note) },
+                shape = RoundedCornerShape(Dimens.radiusSm),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = note.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "page ${note.page + 1} • ${note.text.take(40).ifBlank { "(empty)" }}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

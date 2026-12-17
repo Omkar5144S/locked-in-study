@@ -54,6 +54,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import kotlin.collections.LinkedHashMap
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Add
@@ -140,6 +141,12 @@ import app.omkar.lockedin.nativeui.data.RetentionLogic
 import app.omkar.lockedin.nativeui.data.WeeklyReport
 import app.omkar.lockedin.nativeui.data.WeeklyReportCardRenderer
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
+import app.omkar.lockedin.nativeui.data.FlashcardItem
+import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.ui.ai.mastery.FlashcardDraft
+import app.omkar.lockedin.nativeui.ui.ai.mastery.NotesStudyLens
+import android.widget.Toast
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
 import app.omkar.lockedin.nativeui.ui.theme.tabular
@@ -243,6 +250,9 @@ fun FocusHomeScreen(
     var showStrictCommitmentDialog by remember { mutableStateOf(false) }
     var showEmergencyExitDialog by remember { mutableStateOf(false) }
     var emergencyExitInput by remember { mutableStateOf("") }
+    // R2: Study Lens over today's recent notebook pages.
+    var showStudyLens by remember { mutableStateOf(false) }
+    var currentStudyLensNote by remember { mutableStateOf<TodaySnapshot.RecentNote?>(null) }
     val reducedMotion = rememberReducedMotionFlag()
 
     LaunchedEffect(uiState.sessionJustCompleted) {
@@ -474,9 +484,54 @@ fun FocusHomeScreen(
             reducedMotion = reducedMotion,
             onOpenMission = onOpenMission,
             onOpenSearch = onOpenSearch,
+            onOpenStudyLens = { note ->
+                showStudyLens = true
+                currentStudyLensNote = note
+            },
             modifier = Modifier.padding(horizontal = 2.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
+
+        if (showStudyLens) {
+            val lensNote = currentStudyLensNote!!
+            NotesStudyLens(
+                noteId = lensNote.id,
+                noteTitle = lensNote.title,
+                page = lensNote.page,
+                selectedText = lensNote.text,
+                onBack = {
+                    showStudyLens = false
+                    currentStudyLensNote = null
+                },
+                onOpenDeck = { drafts ->
+                    val byId = LinkedHashMap<String, FlashcardItem>()
+                    RevisionDeckStore.loadDeck(context, "mastery")?.cards?.forEach { byId[it.id] = it }
+                    drafts.forEach { draft ->
+                        byId[draft.id] = FlashcardItem(
+                            id = draft.id,
+                            deckId = "mastery",
+                            subject = draft.topic.ifBlank { "General" },
+                            front = draft.front,
+                            back = draft.back,
+                            sourceTag = "Study Lens • ${lensNote.title}"
+                        )
+                    }
+                    RevisionDeckStore.saveDeck(
+                        context,
+                        RevisionDeck(
+                            deckId = "mastery",
+                            title = "Mastery Practice",
+                            subject = "All",
+                            cards = byId.values.toList()
+                        )
+                    )
+                    Toast.makeText(context, "Saved ${drafts.size} card(s) to Mastery Practice", Toast.LENGTH_SHORT).show()
+                    showStudyLens = false
+                    currentStudyLensNote = null
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         // Circular Progress Ring + Tabular Timer
         Box(

@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.7.2 — Study Lens from Today + due-review alarm wired (2026-12-17)
+
+- **Study Lens navigation** (`FocusHomeScreen.kt`, `TodayCommandCenter.kt`, `TodaySnapshot.kt`, `FocusViewModel.kt`): Today now lists up to 3 recent notebook pages (deck title, page, text snippet) as tappable chips that open `NotesStudyLens` (Explain simply, Summary, 5 MCQs, 5 flashcards, Feynman check) over that page; generated flashcards save into the `mastery` deck. `TodaySnapshot.recentNotes` is now `List<RecentNote>` (id/title/page/text) instead of bare titles; mission engine still ranks off titles. Existing `TodayEngineIntegrationTest.kt` updated.
+- **Due-review alarm** (`ReviewReminderReceiver.kt`, `AndroidManifest.xml`, `ReviewHubScreen.kt`, `NativeMainActivity.kt`): `AlarmManager` daily 19:00 (exact when permitted), boot reschedule, `RetentionLogic` + quiet-hours guards, zero-due suppression; Review Hub toggle enables/cancels honestly; tap opens Review Hub.
+- **Version bump**: `2.7.2` / `versionCode 266`, `package.json`/`package-lock.json` `2.7.2`.
+- **Gates (this run)**: `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` exit 0, 379 JVM tests pass (JDK 17). Device verification pending; Study Lens unwired from Notebook canvas (ink-only selection).
+
 ## v2.7.1 — R2 follow-up wiring (2026-12-17)
 
 - **Lecture Digest navigation** (`StudySplitPane.kt`): "Lecture Digest" button in the split-study header opens `LectureDigestScreen` over the current video's timestamped notes; generated flashcards save into the `mastery` deck.

@@ -13,6 +13,7 @@ import app.omkar.lockedin.FocusAccessibilityService
 import app.omkar.lockedin.ExamCountdownWidgetProvider
 import app.omkar.lockedin.FocusConfigStore
 import app.omkar.lockedin.FocusMonitorService
+import app.omkar.lockedin.nativeui.ui.rooms.NoteSearchEntry
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.focus.FocusRemoteAction
@@ -417,11 +418,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 val weakChapters = PyqBankLogic.weakestChapters(
                     PyqBankLogic.chapterAccuracy(questions, PyqBankStore.getStats(ctx))
                 ).map { TodaySnapshot.WeakChapter(it.chapter, it.subject, it.accuracyPercent) }
-                val recentNotes = NotesPowerStore.loadIndex(ctx)
-                    .sortedByDescending { it.updatedAtMs }
-                    .map { it.deckTitle }
-                    .filter { it.isNotBlank() }
-                    .distinct()
+                val entries = NotesPowerStore.loadIndex(ctx)
+                val recentNotes = entries.take(3).map {
+                    TodaySnapshot.RecentNote(
+                        id = "${it.deckId}_${it.pageId}",
+                        title = it.deckTitle.take(48),
+                        page = it.pageIndex,
+                        text = it.text.take(1_000)
+                    )
+                }
                 TodaySnapshot.build(
                     streakDays = prefs.getInt(KEY_STREAK_DAYS, 0),
                     minutesToday = prefs.getInt(KEY_TODAY_MINUTES, 0),

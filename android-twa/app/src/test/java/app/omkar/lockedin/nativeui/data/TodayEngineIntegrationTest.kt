@@ -18,13 +18,15 @@ class TodayEngineIntegrationTest {
             weakChapters = listOf(TodaySnapshot.WeakChapter("Thermodynamics", "Physics", 42)),
             daysToExam = 40,
             examLabel = "JEE Main",
-            recentNotes = listOf("Organic Reactions")
+            recentNotes = listOf(
+                TodaySnapshot.RecentNote("deck_1", "Organic Reactions", 0, "Gauss law notes")
+            )
         )
         assertEquals("40 days to JEE Main", snapshot.examHeadline)
         assertEquals(8, snapshot.dueCards)
         assertEquals(MissionType.REVIEW, snapshot.missions.first().type)
         assertTrue(snapshot.missions.any { it.type == MissionType.WEAK_CHAPTER })
-        assertEquals(listOf("Organic Reactions"), snapshot.recentNotes)
+        assertEquals(listOf(TodaySnapshot.RecentNote("deck_1", "Organic Reactions", 0, "Gauss law notes")), snapshot.recentNotes)
         assertEquals(listOf("Physics: Thermodynamics"), snapshot.weakChapterLabels)
     }
 
