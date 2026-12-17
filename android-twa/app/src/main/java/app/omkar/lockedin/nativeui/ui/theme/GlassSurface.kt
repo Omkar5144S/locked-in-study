@@ -116,6 +116,30 @@ fun GlassSurface(
  * ModalBottomSheet backed by [GlassSurface] so all bottom sheets share the
  * temporary glass plane and automatically fall back on low-RAM / reduced motion.
  */
+/**
+ * R1 shared sheet scaffold: one handle, one inset policy and swipe-dismiss for
+ * every new sheet. `expanded` picks the adaptive detent (skip half-expanded on
+ * roomy landscape windows, allow it on compact portrait). Reduced motion is
+ * accepted so callers can propagate the system scale without duplicating state.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlassSheetScaffold(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+    reducedMotion: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = expanded)
+    GlassModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        sheetState = sheetState,
+        content = content
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlassModalBottomSheet(

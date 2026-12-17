@@ -90,6 +90,9 @@ import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.AppLanguageManager
 import app.omkar.lockedin.nativeui.data.AccountSyncManager
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.FirstWinOnboardingStore
+import app.omkar.lockedin.nativeui.data.GlobalSearchEngine
+import app.omkar.lockedin.nativeui.data.ProductMetricsStore
 import app.omkar.lockedin.nativeui.data.ProgressSyncCoordinator
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
@@ -111,15 +114,18 @@ import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.MascotVisibilityPrefs
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
+import app.omkar.lockedin.nativeui.ui.onboarding.FirstWinOnboardingSheet
 import app.omkar.lockedin.nativeui.ui.insights.InsightsScreen
 import app.omkar.lockedin.nativeui.ui.ai.SplitTab
 import app.omkar.lockedin.nativeui.ui.insights.InsightsSubTab
+import app.omkar.lockedin.nativeui.ui.search.GlobalSearchPalette
 import app.omkar.lockedin.nativeui.ui.settings.AboutSheet
 import app.omkar.lockedin.nativeui.ui.settings.AccountScreen
 import app.omkar.lockedin.nativeui.ui.settings.SettingsHub
 import app.omkar.lockedin.nativeui.ui.home.PetWardrobeSheet
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.leaderboard.LeaderboardSheet
+import app.omkar.lockedin.nativeui.ui.navigation.CaptureActionSheet
 import app.omkar.lockedin.nativeui.ui.navigation.HardwareShortcutAction
 import app.omkar.lockedin.nativeui.ui.navigation.HardwareShortcutLogic
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
@@ -192,6 +198,9 @@ class NativeMainActivity : ComponentActivity() {
             pendingRouteFromIntent = LockedInDestination.Study.route
             openPyqDailyTrigger++
         }
+        if (intent?.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_TODAY, false) == true) {
+            pendingRouteFromIntent = LockedInDestination.Focus.route
+        }
         if (intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Study.route ||
             intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == "ai") {
             aiDoubtViewModel.prefillFromFocusCheckIn(
@@ -223,6 +232,11 @@ class NativeMainActivity : ComponentActivity() {
                 var pendingStudySubTab by rememberSaveable { mutableStateOf<String?>(null) }
                 var pendingYouTubeVideoId by rememberSaveable { mutableStateOf<String?>(null) }
                 var focusAiInputTrigger by remember { mutableIntStateOf(0) }
+                var showCommandPalette by rememberSaveable { mutableStateOf(false) }
+                var showCaptureSheet by rememberSaveable { mutableStateOf(false) }
+                var showFirstWin by rememberSaveable {
+                    mutableStateOf(!FirstWinOnboardingStore.isComplete(this@NativeMainActivity))
+                }
                 val currentRoute = currentDestination.route
                 val config = LocalConfiguration.current
                 val isLandscape = WorkspaceLayoutPolicy.shouldUseLandscapeCommandCenter(
@@ -339,7 +353,8 @@ class NativeMainActivity : ComponentActivity() {
                 var showCbtSimulator by remember { mutableStateOf(false) }
                 var isNotesImmersive by rememberSaveable { mutableStateOf(false) }
                 var topBarDialogOpen by remember { mutableStateOf(false) }
-                val anyModalOrDialogOpen = showOnboardingAuth || showSettings || showSettingsHub ||
+                val anyModalOrDialogOpen = showOnboardingAuth || showFirstWin || showCommandPalette || showCaptureSheet ||
+                    showSettings || showSettingsHub ||
                     showAboutSheet || showAppearanceSheet || showAccountSheet || showProfileSheet ||
                     showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
                     showCbtSimulator || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen
@@ -426,6 +441,10 @@ class NativeMainActivity : ComponentActivity() {
                                         isVideoPlayerActive = activeStudyVideo != null
                                     )
                                     when (resolved?.action) {
+                                        HardwareShortcutAction.OPEN_COMMAND_PALETTE -> {
+                                            showCommandPalette = true
+                                            true
+                                        }
                                         HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT -> {
                                             pendingStudySubTab = "ai"
                                             currentDestination = LockedInDestination.Study
@@ -520,6 +539,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onAvatarClick = openProfileAction,
                                     onCoinsClick = { showStoreSheet = true },
                                     onLeaderboardClick = { showLeaderboardSheet = true },
+                                    onSearchClick = { showCommandPalette = true },
                                     onSettingsClick = { showSettingsHub = true },
                                     isSoundscapePlaying = soundscapeState.isPlaying,
                                     onSoundscapesClick = { showSoundscapesSheet = true },
@@ -532,6 +552,7 @@ class NativeMainActivity : ComponentActivity() {
                             if (activeStudyVideo == null && !isLandscape && !isNotesImmersive) {
                                 LockedInNavBar(
                                     currentRoute = currentRoute,
+                                    onOpenCapture = { showCaptureSheet = true },
                                     onNavigate = { dest ->
                                         currentDestination = dest
                                     }
@@ -596,6 +617,8 @@ class NativeMainActivity : ComponentActivity() {
                                     uiState = uiState,
                                     economyState = economyState,
                                     microGoal = workspaceState.microGoal,
+                                    today = uiState.today,
+                                    onOpenSearch = { showCommandPalette = true },
                                     onSelectMode = focusViewModel::selectMode,
                                     onSelectPreset = focusViewModel::selectPreset,
                                     onAdjustCustomMinutes = focusViewModel::adjustCustomMinutes,
@@ -1111,6 +1134,82 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
+                    if (showCommandPalette) {
+                        GlobalSearchPalette(
+                            onDismiss = { showCommandPalette = false },
+                            onOpenResult = { result ->
+                                when {
+                                    result.payload == "action:focus" -> currentDestination = LockedInDestination.Focus
+                                    result.payload == "action:doubt" || result.type == GlobalSearchEngine.ResultType.DOUBT -> {
+                                        pendingStudySubTab = "ai"
+                                        currentDestination = LockedInDestination.Study
+                                        focusAiInputTrigger++
+                                    }
+                                    result.id.startsWith("pyq:") -> {
+                                        pendingStudySubTab = "pyq"
+                                        currentDestination = LockedInDestination.Study
+                                    }
+                                    result.id.startsWith("video:") -> {
+                                        pendingYouTubeVideoId = result.id.removePrefix("video:")
+                                        pendingStudySubTab = "youtube"
+                                        currentDestination = LockedInDestination.Study
+                                    }
+                                    result.id.startsWith("note:") -> {
+                                        notebookViewModel.openNotebookMode()
+                                        currentDestination = LockedInDestination.Notes
+                                    }
+                                    result.payload.startsWith("settings:") -> {
+                                        showSettings = true
+                                        showSettingsHub = true
+                                    }
+                                    else -> currentDestination = LockedInDestination.Study
+                                }
+                            }
+                        )
+                    }
+
+                    if (showFirstWin && !showOnboardingAuth) {
+                        FirstWinOnboardingSheet(
+                            reducedMotion = motionScale == 0f,
+                            onStartFocus = {
+                                showFirstWin = false
+                                currentDestination = LockedInDestination.Focus
+                            },
+                            onScan = {
+                                showFirstWin = false
+                                notebookViewModel.openNotebookMode()
+                                currentDestination = LockedInDestination.Notes
+                            }
+                        )
+                    }
+
+                    if (showCaptureSheet) {
+                        CaptureActionSheet(
+                            onDismiss = { showCaptureSheet = false },
+                            expanded = isLandscape,
+                            reducedMotion = motionScale == 0f,
+                            onScan = {
+                                ProductMetricsStore.record(this@NativeMainActivity, ProductMetricsStore.Event.CAPTURE)
+                                notebookViewModel.openNotebookMode()
+                                currentDestination = LockedInDestination.Notes
+                            },
+                            onNewNote = {
+                                ProductMetricsStore.record(this@NativeMainActivity, ProductMetricsStore.Event.CAPTURE)
+                                notebookViewModel.openNotebookMode()
+                                currentDestination = LockedInDestination.Notes
+                            },
+                            onAskDoubt = {
+                                ProductMetricsStore.record(this@NativeMainActivity, ProductMetricsStore.Event.CAPTURE)
+                                pendingStudySubTab = "ai"
+                                currentDestination = LockedInDestination.Study
+                                focusAiInputTrigger++
+                            },
+                            onStartFocus = {
+                                currentDestination = LockedInDestination.Focus
+                            }
+                        )
+                    }
+
                     if (showWardrobeSheet) {
                         PetWardrobeSheet(
                             economyState = economyState,
@@ -1510,6 +1609,9 @@ class NativeMainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_PYQ_DAILY, false)) {
             pendingRouteFromIntent = LockedInDestination.Study.route
             openPyqDailyTrigger++
+        }
+        if (intent.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_TODAY, false)) {
+            pendingRouteFromIntent = LockedInDestination.Focus.route
         }
         if (intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Study.route ||
             intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == "ai") {

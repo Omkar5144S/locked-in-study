@@ -116,6 +116,10 @@ fun RevisionScreen(
                 deck = updated
             }
             reviewedCount++
+            app.omkar.lockedin.nativeui.data.ProductMetricsStore.record(
+                context,
+                app.omkar.lockedin.nativeui.data.ProductMetricsStore.Event.REVIEW_COMPLETE
+            )
             isFlipped = false
             dragOffsetX = 0f
             if (includeAllCards) {

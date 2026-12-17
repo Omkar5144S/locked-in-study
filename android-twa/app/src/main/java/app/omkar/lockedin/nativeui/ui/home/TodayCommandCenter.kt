@@ -1,0 +1,285 @@
+package app.omkar.lockedin.nativeui.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.data.DailyMissionEngine
+import app.omkar.lockedin.nativeui.data.TodaySnapshot
+import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
+import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
+import app.omkar.lockedin.nativeui.ui.theme.TextMuted
+import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.momentumPress
+import java.util.Locale
+
+/**
+ * R1 Today command center. Additive on top of the existing Focus timer; every
+ * mission routes back into an existing Focus/Study/Notes surface. Landscape
+ * uses a two-column card row so long days never turn into a scroll fight.
+ */
+@Composable
+fun TodayCommandCenter(
+    today: TodaySnapshot,
+    isLandscape: Boolean = false,
+    reducedMotion: Boolean = false,
+    onOpenMission: (DailyMissionEngine.Mission) -> Unit,
+    onOpenSearch: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val isHindi = Locale.getDefault().language.startsWith("hi")
+    val cardShape = RoundedCornerShape(Dimens.radiusMd)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(SlateElevated.copy(alpha = 0.72f))
+            .border(1.dp, SlateBorder.copy(alpha = 0.55f), cardShape)
+            .padding(if (isLandscape) 12.dp else 14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.today_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.today_greeting),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(AmberStreak.copy(alpha = 0.16f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "${today.streakDays}d",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AmberStreak
+                )
+            }
+        }
+
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = today.examHeadline,
+            style = MaterialTheme.typography.bodyMedium,
+            color = EmeraldFocus
+        )
+
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dimens.radiusSm))
+                .background(SlateBorder.copy(alpha = 0.18f))
+                .clickable(onClick = onOpenSearch)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = stringResource(R.string.today_search),
+                tint = palette.primaryBright,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(
+                text = stringResource(R.string.today_search),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        if (today.missions.isEmpty()) {
+            Text(
+                text = stringResource(R.string.today_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
+            )
+        } else {
+            val missionRows = today.missions.chunked(if (isLandscape) 2 else 1)
+            missionRows.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    row.forEach { mission ->
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(cardShape)
+                                .background(SlateBorder.copy(alpha = 0.14f))
+                                .momentumPress(reducedMotion = reducedMotion)
+                                .clickable { onOpenMission(mission) }
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                text = if (isHindi) mission.titleHi else mission.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (isHindi) mission.reasonHi else mission.reason,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted,
+                                maxLines = if (isLandscape) 2 else 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.today_minutes, mission.estimateMinutes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = IndigoBright
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+
+        val review = today.missions.firstOrNull { it.type == DailyMissionEngine.MissionType.REVIEW }
+        val weak = today.missions.firstOrNull { it.type == DailyMissionEngine.MissionType.WEAK_CHAPTER }
+        val pyq = today.missions.firstOrNull { it.type == DailyMissionEngine.MissionType.PYQ_PRACTICE }
+        if (review != null || weak != null || pyq != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                review?.let {
+                    CtaChip(stringResource(R.string.today_reviews_due, today.dueCards)) { onOpenMission(it) }
+                }
+                weak?.let {
+                    CtaChip(stringResource(R.string.today_weak_chapter)) { onOpenMission(it) }
+                }
+                pyq?.let {
+                    CtaChip(stringResource(R.string.today_pyq)) { onOpenMission(it) }
+                }
+            }
+        }
+
+        today.recentNotes.firstOrNull()?.let { note ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.today_recent_note, note),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** Compact landscape variant: three tap targets, no scroll, one viewport row. */
+@Composable
+fun TodayMissionsStrip(
+    today: TodaySnapshot,
+    reducedMotion: Boolean = false,
+    onOpenMission: (DailyMissionEngine.Mission) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isHindi = Locale.getDefault().language.startsWith("hi")
+    val shape = RoundedCornerShape(Dimens.radiusMd)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(SlateElevated.copy(alpha = 0.72f))
+            .border(1.dp, SlateBorder.copy(alpha = 0.55f), shape)
+            .padding(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.today_three),
+            style = MaterialTheme.typography.labelMedium,
+            color = EmeraldFocus
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            today.missions.take(3).forEach { mission ->
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(SlateBorder.copy(alpha = 0.16f))
+                        .momentumPress(reducedMotion = reducedMotion)
+                        .clickable { onOpenMission(mission) }
+                        .padding(6.dp)
+                ) {
+                    Text(
+                        text = if (isHindi) mission.titleHi else mission.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.today_minutes, mission.estimateMinutes),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldFocus
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CtaChip(label: String, onClick: () -> Unit) {
+    val palette = LocalLockedInPalette.current
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = palette.primaryBright,
+        modifier = Modifier
+            .clip(RoundedCornerShape(Dimens.radiusSm))
+            .background(palette.primary.copy(alpha = 0.16f))
+            .momentumPress()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    )
+}

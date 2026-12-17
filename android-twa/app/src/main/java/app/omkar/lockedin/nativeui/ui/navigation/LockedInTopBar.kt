@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +64,7 @@ fun LockedInTopBar(
     onSoundscapesClick: () -> Unit = {},
     isNotesTabActive: Boolean = false,
     onNotebookSettingsClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -111,6 +113,24 @@ fun LockedInTopBar(
                         .clip(CircleShape)
                         .background(EmeraldFocus)
                         .border(1.5.dp, palette.bg, CircleShape)
+                )
+            }
+
+            // R1 search entry sits left of the wordmark so the right anchor keeps 3 icons.
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(SlateSurface)
+                    .border(1.dp, SlateBorder, CircleShape)
+                    .clickable(onClick = onSearchClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = stringResource(R.string.today_search),
+                    tint = IndigoBright,
+                    modifier = Modifier.size(16.dp)
                 )
             }
 

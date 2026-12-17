@@ -11,6 +11,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.NativeMainActivity
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
@@ -47,6 +50,7 @@ object DailyPyqScheduler {
     const val CHANNEL_ID = "daily_pyq_channel"
     const val NOTIFICATION_ID = 1810
     const val EXTRA_OPEN_PYQ_DAILY = "open_pyq_daily"
+    const val EXTRA_OPEN_TODAY = "open_today"
     private const val REQUEST_CODE = 1811
 
     fun scheduleDaily(context: Context, hour: Int, minute: Int) {
@@ -123,6 +127,10 @@ object DailyPyqScheduler {
         val weakestSubject = weeklyReport?.subjectSplit?.minByOrNull { it.minutes }?.subject
             ?: streamSubjects.firstOrNull()
 
+        val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val quiet = NotificationPreferences.quietHours(context)
+        if (quiet != null && TodaysThreeLogic.isQuietHour(currentHour, quiet)) return
+
         val content = RetentionLogic.buildDailyNotificationContent(
             plannedChapters = plannedChapters,
             plannedHours = plannedHours,
@@ -134,9 +142,20 @@ object DailyPyqScheduler {
             weeklyWeakestSubject = weakestSubject
         )
 
+        val todayThree = NotificationPreferences.isTodayThreeEnabled(context)
+        val (notificationTitle, notificationBody) = if (todayThree) {
+            TodaysThreeLogic.notificationText(todaySnapshot(context))
+        } else {
+            content.title to content.body
+        }
+
         val openIntent = Intent(context, NativeMainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            when (content.target) {
+            if (todayThree) {
+                putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Focus.route)
+                putExtra(EXTRA_OPEN_TODAY, true)
+            }
+            if (!todayThree) when (content.target) {
                 DailyNotificationTarget.PYQ_DAILY -> {
                     putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Study.route)
                     putExtra(EXTRA_OPEN_PYQ_DAILY, true)
@@ -159,15 +178,32 @@ object DailyPyqScheduler {
 
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(content.title)
-            .setContentText(content.body)
-            .setStyle(Notification.BigTextStyle().bigText(content.body))
+            .setContentTitle(notificationTitle)
+            .setContentText(notificationBody)
+            .setStyle(Notification.BigTextStyle().bigText(notificationBody))
             .setContentIntent(contentPi)
             .setAutoCancel(true)
             .build()
 
         nm.notify(NOTIFICATION_ID, notification)
         StudyHistoryStore.recordDailyNotificationSent(context, today)
+    }
+
+    /** R1: "Today's 3" text comes from the same deterministic engine as the UI. */
+    private fun todaySnapshot(context: Context): TodaySnapshot {
+        val focusPrefs = context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        val dueCards = RevisionDeckStore.loadAllDecks(context)
+            .sumOf { deck -> ReviewScheduler.dueCards(deck.cards).size }
+        val todayKey = StudyHistoryStore.todayKey()
+        return TodaySnapshot.build(
+            streakDays = focusPrefs.getInt("streak_days", 0),
+            minutesToday = focusPrefs.getInt("today_focus_minutes", 0),
+            dueCards = dueCards,
+            daysToExam = ExamCountdownLogic.daysUntilExam(
+                StudyHistoryStore.getExamDateKey(context), todayKey
+            ),
+            examLabel = StudyHistoryStore.getExamLabel(context)
+        )
     }
 
     private fun alarmPendingIntent(context: Context): PendingIntent {

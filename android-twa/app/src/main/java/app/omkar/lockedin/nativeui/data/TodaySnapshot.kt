@@ -1,0 +1,63 @@
+/*
+ * Pure-JVM assembly of the "Today" command center state. Combines existing
+ * countdown + mission engines without Android or Compose dependencies.
+ */
+package app.omkar.lockedin.nativeui.data
+
+data class TodaySnapshot(
+    val examHeadline: String = "Set exam date in Settings",
+    val streakDays: Int = 0,
+    val minutesToday: Int = 0,
+    val dueCards: Int = 0,
+    val weakChapterLabels: List<String> = emptyList(),
+    val recentNotes: List<String> = emptyList(),
+    val missions: List<DailyMissionEngine.Mission> = emptyList()
+) {
+    data class WeakChapter(
+        val chapter: String,
+        val subject: String,
+        val accuracyPercent: Int
+    )
+
+    companion object {
+        fun build(
+            streakDays: Int = 0,
+            minutesToday: Int = 0,
+            dueCards: Int = 0,
+            weakChapters: List<WeakChapter> = emptyList(),
+            subjectRecencyDays: Map<String, Int> = emptyMap(),
+            daysToExam: Int? = null,
+            examLabel: String = "",
+            availableMinutes: Int = DailyMissionEngine.DEFAULT_AVAILABLE_MINUTES,
+            recentNotes: List<String> = emptyList()
+        ): TodaySnapshot {
+            val engineWeak = weakChapters.map {
+                DailyMissionEngine.ChapterStrength(
+                    chapter = it.chapter,
+                    subject = it.subject,
+                    accuracy = it.accuracyPercent.coerceIn(0, 100) / 100f
+                )
+            }
+            return TodaySnapshot(
+                examHeadline = ExamCountdownLogic.formatCountdownHeadline(daysToExam, examLabel),
+                streakDays = streakDays,
+                minutesToday = minutesToday,
+                dueCards = dueCards,
+                weakChapterLabels = weakChapters.take(3).map { "${it.subject}: ${it.chapter}" },
+                recentNotes = recentNotes.take(3),
+                missions = DailyMissionEngine.rank(
+                    DailyMissionEngine.Inputs(
+                        minutesToday = minutesToday,
+                        streakDays = streakDays,
+                        dueCards = dueCards,
+                        weakChapters = engineWeak,
+                        subjectRecencyDays = subjectRecencyDays,
+                        daysToExam = daysToExam,
+                        availableMinutes = availableMinutes,
+                        recentNoteTitles = recentNotes
+                    )
+                )
+            )
+        }
+    }
+}

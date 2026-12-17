@@ -764,4 +764,26 @@
   <string name="appearance_browse_themes">थीम देखें</string>
   <string name="appearance_theme_preview">थीम पूर्वावलोकन</string>
   <string name="pyq_start_practice">अभ्यास शुरू करें</string>
+  <string name="today_title">आज</string>
+  <string name="today_greeting">अगला कदम, एक नज़र में</string>
+  <string name="today_search">नोट्स, PYQ, क्रियाएँ खोजें…</string>
+  <string name="today_reviews_due">%1$d समीक्षाएँ पूरी करें</string>
+  <string name="today_weak_chapter">कमजोर अध्याय</string>
+  <string name="today_pyq">PYQ अभ्यास</string>
+  <string name="today_minutes">~%1$d मिनट</string>
+  <string name="today_recent_note">जारी रखें: %1$s</string>
+  <string name="today_empty">शुरुआत के लिए 5 मिनट फोकस करें</string>
+  <string name="today_three">आज के 3 काम</string>
+  <string name="today_capture">कैप्चर</string>
+  <string name="capture_scan">प्रश्न स्कैन करें</string>
+  <string name="capture_new_note">नया नोट</string>
+  <string name="capture_ask_doubt">AI से प्रश्न पूछें</string>
+  <string name="capture_start_focus">फोकस शुरू करें</string>
+  <string name="onboarding_fw_title">अपनी पहली जीत तय करें</string>
+  <string name="onboarding_fw_subtitle">परीक्षा और विषय चुनें। AI कुंजी अभी छोड़ें — बाद में जोड़ सकते हैं।</string>
+  <string name="onboarding_fw_exam_year">परीक्षा वर्ष (जैसे 2027)</string>
+  <string name="onboarding_fw_exam_date">परीक्षा तिथि (YYYY-MM-DD)</string>
+  <string name="onboarding_fw_subjects">विषय</string>
+  <string name="onboarding_fw_skip_byok">अभी AI कुंजी छोड़ें</string>
+  <string name="onboarding_fw_scan">मेरा पहला प्रश्न स्कैन करें</string>
 </resources>

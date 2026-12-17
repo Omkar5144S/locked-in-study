@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.data.DailyMissionEngine
+import app.omkar.lockedin.nativeui.data.TodaySnapshot
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -55,6 +57,8 @@ fun LandscapeDashboard(
     uiState: FocusUiState,
     reducedMotion: Boolean = false,
     microGoal: String = "",
+    today: TodaySnapshot = TodaySnapshot(),
+    onOpenMission: (DailyMissionEngine.Mission) -> Unit = {},
     lastVideoId: String?,
     lastVideoTitle: String?,
     onSelectPreset: (FocusPreset) -> Unit = {},
@@ -111,8 +115,18 @@ fun LandscapeDashboard(
                 onOpenDailyPyq = { haptics.confirm(); onOpenDailyPyq() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .weight(0.9f)
             )
+            if (today.missions.isNotEmpty()) {
+                TodayMissionsStrip(
+                    today = today,
+                    reducedMotion = reducedMotion,
+                    onOpenMission = onOpenMission,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.5f)
+                )
+            }
             ContinueLearningTile(
                 hasLecture = hasLecture,
                 title = lastVideoTitle ?: "",
@@ -122,7 +136,7 @@ fun LandscapeDashboard(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.7f)
+                    .weight(0.55f)
             )
         }
 

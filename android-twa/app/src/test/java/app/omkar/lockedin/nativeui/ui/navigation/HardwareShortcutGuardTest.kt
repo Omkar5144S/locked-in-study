@@ -69,11 +69,26 @@ class HardwareShortcutGuardTest {
     }
 
     @Test
-    fun nOpensTimestampNoteAndCtrlKFocusesAiDoubt() {
+    fun nOpensTimestampNoteAndCtrlKOpensPalette() {
         val nAction = HardwareShortcutLogic.resolve(isKeyN = true)
         assertEquals(HardwareShortcutAction.OPEN_TIMESTAMP_NOTE, nAction?.action)
 
         val ctrlK = HardwareShortcutLogic.resolve(isKeyK = true, isCtrlPressed = true)
-        assertEquals(HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT, ctrlK?.action)
+        assertEquals(HardwareShortcutAction.OPEN_COMMAND_PALETTE, ctrlK?.action)
+
+        val ctrlShiftK = HardwareShortcutLogic.resolve(
+            isKeyK = true,
+            isCtrlPressed = true,
+            isShiftPressed = true
+        )
+        assertEquals(HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT, ctrlShiftK?.action)
+        assertEquals(LockedInDestination.Study.ordinal, ctrlShiftK?.destinationIndex)
+
+        val blocked = HardwareShortcutLogic.resolve(
+            isKeyK = true,
+            isCtrlPressed = true,
+            isTextFieldFocused = true
+        )
+        assertNull(blocked)
     }
 }

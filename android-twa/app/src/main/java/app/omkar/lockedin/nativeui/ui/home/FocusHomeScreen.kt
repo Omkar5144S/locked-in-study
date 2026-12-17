@@ -130,9 +130,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.material.icons.rounded.Share
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.data.DailyMissionEngine
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.TodaySnapshot
 import app.omkar.lockedin.nativeui.data.ReportCardFormat
 import app.omkar.lockedin.nativeui.data.RetentionLogic
 import app.omkar.lockedin.nativeui.data.WeeklyReport
@@ -197,6 +199,8 @@ fun FocusHomeScreen(
     onLaunchCbtMock: () -> Unit = {},
     onContinueLecture: (String) -> Unit = {},
     microGoal: String = "",
+    today: TodaySnapshot = TodaySnapshot(),
+    onOpenSearch: () -> Unit = {},
     onOpenDailyPyq: () -> Unit = {},
     onOpenStudyTab: () -> Unit = {},
     onOpenUsage: () -> Unit = {},
@@ -221,6 +225,16 @@ fun FocusHomeScreen(
             notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
         onStartOrResume()
+    }
+    val onOpenMission: (DailyMissionEngine.Mission) -> Unit = { mission ->
+        haptics.confirm()
+        when {
+            mission.target == "focus" -> startWithNotificationPermission()
+            mission.target == "review" -> onOpenStudyTab()
+            mission.target.startsWith("pyq") -> onOpenDailyPyq()
+            mission.target.startsWith("note:") -> onOpenNotebook()
+            else -> onOpenStudyTab()
+        }
     }
     var showPermissionsSheet by remember { mutableStateOf(false) }
     var showMistakeDialog by remember { mutableStateOf(false) }
@@ -284,6 +298,8 @@ fun FocusHomeScreen(
             uiState = uiState,
             reducedMotion = reducedMotion,
             microGoal = microGoal,
+            today = today,
+            onOpenMission = onOpenMission,
             lastVideoId = lastVideoId,
             lastVideoTitle = lastVideoTitle,
             onSelectPreset = onSelectPreset,
@@ -449,6 +465,17 @@ fun FocusHomeScreen(
             )
         }
 
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // R1: Today command center sits above the unchanged focus timer hero.
+        TodayCommandCenter(
+            today = today,
+            isLandscape = false,
+            reducedMotion = reducedMotion,
+            onOpenMission = onOpenMission,
+            onOpenSearch = onOpenSearch,
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
         Spacer(modifier = Modifier.height(10.dp))
 
         // Circular Progress Ring + Tabular Timer

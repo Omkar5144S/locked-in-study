@@ -20,16 +20,24 @@ import app.omkar.lockedin.nativeui.focus.FocusTimerService
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyLogic
+import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
+import app.omkar.lockedin.nativeui.data.PyqBankLogic
+import app.omkar.lockedin.nativeui.data.ReviewScheduler
+import app.omkar.lockedin.nativeui.data.TodaySnapshot
 import app.omkar.lockedin.nativeui.data.FocusSessionStore
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.PetMood
+import app.omkar.lockedin.nativeui.data.ProductMetricsStore
+import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.ReferralRepository
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.WeeklyReport
 import app.omkar.lockedin.nativeui.ui.focus.FocusReplayRepository
 import app.omkar.lockedin.nativeui.ui.focus.FocusReplaySummary
+import app.omkar.lockedin.nativeui.ui.rooms.NotesPowerStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -180,7 +189,8 @@ data class FocusUiState(
     val weeklyReport: WeeklyReport? = null,
     val showStreakRecoveryPrompt: Boolean = false,
     val remainingMonthlyRecoveries: Int = 1,
-    val lastSessionReplay: FocusReplaySummary? = null
+    val lastSessionReplay: FocusReplaySummary? = null,
+    val today: TodaySnapshot = TodaySnapshot()
 ) {
     val formattedPowerBreakTime: String
         get() {
@@ -250,6 +260,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private var sessionStartWallMs: Long = 0L
 
     init {
+        refreshToday()
         viewModelScope.launch {
             phoneDownMonitor.isPhoneDownActive.collectLatest { active ->
                 _uiState.update { state ->
@@ -377,6 +388,43 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             lectureCheckpointsCount = state.lectureCheckpointsCount,
             lastLectureCheckpointPrompt = state.lastLectureCheckpointPrompt
         )
+    }
+
+    /** R1: rebuild Today signals off the main thread from local data only. */
+    private fun refreshToday() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ctx = getApplication<Application>()
+            val snapshot = runCatching {
+                val examKey = StudyHistoryStore.getExamDateKey(ctx)
+                val examLabel = StudyHistoryStore.getExamLabel(ctx)
+                val daysToExam = ExamCountdownLogic.daysUntilExam(examKey, todayString())
+                val dueCards = RevisionDeckStore.loadAllDecks(ctx)
+                    .sumOf { deck -> ReviewScheduler.dueCards(deck.cards).size }
+                val questions = PyqBankStore.loadBundled(ctx) +
+                    PyqBankStore.loadImported(ctx) +
+                    PyqBankStore.loadCachedCustom(ctx)
+                val weakChapters = PyqBankLogic.weakestChapters(
+                    PyqBankLogic.chapterAccuracy(questions, PyqBankStore.getStats(ctx))
+                ).map { TodaySnapshot.WeakChapter(it.chapter, it.subject, it.accuracyPercent) }
+                val recentNotes = NotesPowerStore.loadIndex(ctx)
+                    .sortedByDescending { it.updatedAtMs }
+                    .map { it.deckTitle }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                TodaySnapshot.build(
+                    streakDays = prefs.getInt(KEY_STREAK_DAYS, 0),
+                    minutesToday = prefs.getInt(KEY_TODAY_MINUTES, 0),
+                    dueCards = dueCards,
+                    weakChapters = weakChapters,
+                    daysToExam = daysToExam,
+                    examLabel = examLabel,
+                    recentNotes = recentNotes
+                )
+            }.getOrDefault(TodaySnapshot())
+            withContext(Dispatchers.Main) {
+                _uiState.update { it.copy(today = snapshot) }
+            }
+        }
     }
 
     private fun loadInitialState(): FocusUiState {
@@ -562,6 +610,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val recoveredDates = StudyHistoryStore.getRecoveredDates(ctx)
         val streak = StudyHistoryStore.computeCurrentStreak(dailyMap, today, recoveredDates)
             .coerceAtLeast(prefs.getInt(KEY_STREAK_DAYS, 0))
+        if (streak > 0 && streak > _uiState.value.streakDays) {
+            ProductMetricsStore.record(ctx, ProductMetricsStore.Event.STREAK_DAY)
+        }
         val streamSubjects = AcademicStreams.getSubjectsForStream(prefs)
         val weeklyReport = StudyHistoryStore.weeklyReport(ctx, streamSubjects, today)
         val offerRecovery = StudyHistoryStore.shouldOfferStreakRecovery(ctx, today)
@@ -1146,6 +1197,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         sendMonitorServiceAction(FocusMonitorService.ACTION_STOP)
         SoundscapeController.onFocusTimerPausedOrCompleted(getApplication())
         app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTimerComplete(getApplication())
+        ProductMetricsStore.record(getApplication(), ProductMetricsStore.Event.FOCUS_COMPLETE)
 
         val resetDuration = state.totalDurationMs
         _uiState.update {

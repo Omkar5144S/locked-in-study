@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.ai.companion
 
 import app.omkar.lockedin.nativeui.ui.navigation.HardwareShortcutAction
+import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import app.omkar.lockedin.nativeui.ui.navigation.HardwareShortcutLogic
 import app.omkar.lockedin.nativeui.ui.theme.AdaptiveWidthClass
 import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
@@ -149,8 +150,14 @@ class AiCompanionLogicTest {
         assertEquals(2, tabSwitch?.destinationIndex)
 
         val ctrlK = HardwareShortcutLogic.resolve(isKeyK = true, isCtrlPressed = true)
-        assertEquals(HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT, ctrlK?.action)
-        assertNotEquals(-1, ctrlK?.destinationIndex)
+        assertEquals(HardwareShortcutAction.OPEN_COMMAND_PALETTE, ctrlK?.action)
+        val ctrlShiftK = HardwareShortcutLogic.resolve(
+            isKeyK = true,
+            isCtrlPressed = true,
+            isShiftPressed = true
+        )
+        assertEquals(HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT, ctrlShiftK?.action)
+        assertEquals(LockedInDestination.Study.ordinal, ctrlShiftK?.destinationIndex)
     }
 
     @Test

@@ -110,6 +110,23 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
         private const val MAX_HISTORY = 40
         private const val MAX_CACHE_ENTRIES = 25
 
+        /** R1: lightweight read-only doubt index for the global command palette. */
+        fun recentDoubtQuestions(context: Context): List<Pair<String, String>> {
+            val raw = context.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_ENTRIES, null) ?: return emptyList()
+            return runCatching {
+                val arr = JSONArray(raw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val question = o.optString("question", "").trim()
+                        if (question.isBlank()) continue
+                        add(o.optString("id", "d_$i") to question)
+                    }
+                }.take(10)
+            }.getOrDefault(emptyList())
+        }
+
         val SAMPLE_SOLVED_DOUBTS: List<SampleSolvedDoubt> = listOf(
             SampleSolvedDoubt(
                 id = "sample_physics",

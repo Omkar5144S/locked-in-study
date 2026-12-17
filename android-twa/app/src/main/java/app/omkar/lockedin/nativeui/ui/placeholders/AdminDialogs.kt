@@ -60,6 +60,7 @@ import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.AdminYouTubeChannel
 import app.omkar.lockedin.nativeui.data.AdminYouTubeChannelsLogic
 import app.omkar.lockedin.nativeui.data.AdminYouTubeChannelsStore
+import app.omkar.lockedin.nativeui.data.ProductMetricsStore
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.PyqQuestion
@@ -425,6 +426,7 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
     val bundledPyq = remember(context) { PyqBankStore.bundledCount(context) }
     val lastCrash = remember(context) { CrashLogger.getLastCrashDateWithinDays(context, 365) ?: "None" }
     val turnConfigured = if (BuildConfig.TURN_URLS.isNotBlank()) "yes" else "no"
+    val productMetrics = remember(context) { ProductMetricsStore.snapshot(context) }
     val firestoreLabel = when (firestoreOk) {
         true -> "yes"
         false -> "no"
@@ -442,6 +444,8 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
         appendLine("Last crash: $lastCrash")
         appendLine("TURN configured: $turnConfigured")
         appendLine("Firestore reachable: $firestoreLabel")
+        appendLine("Local product counters (never uploaded):")
+        productMetrics.counts.forEach { (event, count) -> appendLine("  ${event.label}: $count") }
     }.trim()
 
     AlertDialog(
@@ -465,6 +469,9 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
                 DiagRow("Last crash", lastCrash)
                 DiagRow("TURN configured", turnConfigured)
                 DiagRow("Firestore reachable", firestoreLabel)
+                productMetrics.counts.forEach { (event, count) ->
+                    DiagRow(event.label, "$count (local only)")
+                }
 
                 if (refreshStatus.isNotBlank()) {
                     Text(refreshStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

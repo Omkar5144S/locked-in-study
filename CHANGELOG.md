@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.6.0 — Today / Momentum OS (2026-12-17)
+
+- **Today command center** (`TodayCommandCenter.kt`, `TodaySnapshot.kt`, `FocusHomeScreen.kt`, `LandscapeDashboard.kt`, `FocusViewModel.kt`): Focus landing now opens on a Today header (streak, exam countdown, search entry), the next three ranked missions with reason + time estimate, due-review / weak-chapter / PYQ CTAs, and recent-note continuity. The existing focus timer hero and all prior Focus behaviour stay unchanged. Landscape uses a compact `TodayMissionsStrip` (three tap targets, one viewport row) and rebalanced 0.9/0.5/0.55 bento weights so short landscape windows do not turn the home screen into a scroll fight.
+- **`DailyMissionEngine` (pure JVM)** (`DailyMissionEngine.kt`, `DailyMissionEngineTest.kt`): deterministic ranking from minutes today, streak, due cards, weakest PYQ chapter, subject recency, days to exam and available minutes; clamps to a three-mission time budget, emits English + Hindi reasons, never requires BYOK. Tests cover empty data, zero budget, exam proximity, weak-chapter priority, due cards, clamping and determinism.
+- **Global search + command palette** (`GlobalSearchEngine.kt`, `CommandIndex.kt`, `GlobalSearchPalette.kt`, `NativeMainActivity.kt`, `LockedInDestinations.kt`): index notes, PYQ questions, decks, recent AI doubts, videos and settings/action commands; `Ctrl+K` opens the palette (recent items + token ranking), `Ctrl+Shift+K` still jumps straight to the AI doubt input. Added a left-anchored search icon in the mobile top bar so the right anchor keeps its three-icon limit. Pure-JVM ranking/index tests added.
+- **Navigation polish** (`LockedInNavBar.kt`, `CaptureActionSheet.kt`, `GlassSurface.kt`, `MomentumMotion.kt`): center Capture FAB with Scan / New Note / Ask Doubt / Start Focus, no sixth destination. New `GlassSheetScaffold` shares one handle, inset policy and swipe-dismiss with adaptive detents; `momentumPress` adds press scale/haptics tokens gated on reduced motion.
+- **Onboarding first win** (`FirstWinOnboardingStore.kt`, `FirstWinOnboardingSheet.kt`): first launch captures exam stream (via `AcademicStreams`), year/date and subjects, lets BYOK be skipped, and offers a 5-minute focus or Scan-first-question CTA. Fully local and offline.
+- **Local privacy-safe counters** (`ProductMetricsStore.kt`, `AdminDialogs.kt`): onboarding complete, capture, review, focus, search success and streak-day counters stored only on device; shown in Admin Diagnostics and included in its opt-in share text. No automatic upload.
+- **"Today's 3" notification** (`DailyPyqReceiver.kt`, `TodaysThreeLogic.kt`, `NotificationPreferences.kt`): daily reminder uses the same mission engine for its headline/body and opens Today with a mission; quiet hours and a per-type toggle added.
+- **Design tokens**: spring press scale, skeleton-ready shimmer/stagger constants, subject accent tint through existing palette, all reduced-motion aware. No new themes (freeze until 3.0.0).
+- **Version bump**: `2.6.0` / `versionCode 263`, `package.json` `2.6.0`.
+- **Gates (this run)**: `npm test` 32 pass/0 fail; `npm run build` pass; `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` pass. Device checks remain founder-reported (see ROADMAP).
+
 ## v2.5.1 — Repair & Proof (2026-12-17)
 
 - **Release integrity repair**: Restored app version to `2.5.1` / `versionCode 262` after HEAD regressed build metadata to `2.4.1` / `261` while tag `v2.5.0` already existed on `1ae0897`. Fresh tag required: `v2.5.1` (do not delete/move existing `v2.4.1`/`v2.5.0` tags). `package.json` / `package-lock.json` aligned to `2.5.1`.

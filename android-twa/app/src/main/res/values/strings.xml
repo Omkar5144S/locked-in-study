@@ -805,4 +805,26 @@
   <string name="appearance_browse_themes">Browse Themes</string>
   <string name="appearance_theme_preview">Theme Preview</string>
   <string name="pyq_start_practice">Start Practice</string>
+  <string name="today_title">Today</string>
+  <string name="today_greeting">Your next move, in one glance</string>
+  <string name="today_search">Search notes, PYQs, actions…</string>
+  <string name="today_reviews_due">Clear %1$d reviews</string>
+  <string name="today_weak_chapter">Weak chapter</string>
+  <string name="today_pyq">PYQ practice</string>
+  <string name="today_minutes">~%1$d min</string>
+  <string name="today_recent_note">Pick up: %1$s</string>
+  <string name="today_empty">Start a 5-minute focus to begin</string>
+  <string name="today_three">Today\'s 3</string>
+  <string name="today_capture">Capture</string>
+  <string name="capture_scan">Scan a question</string>
+  <string name="capture_new_note">New note</string>
+  <string name="capture_ask_doubt">Ask AI doubt</string>
+  <string name="capture_start_focus">Start focus</string>
+  <string name="onboarding_fw_title">Set up your first win</string>
+  <string name="onboarding_fw_subtitle">Pick your exam and subjects. Skip the AI key — you can add it later.</string>
+  <string name="onboarding_fw_exam_year">Exam year (e.g. 2027)</string>
+  <string name="onboarding_fw_exam_date">Exam date (YYYY-MM-DD)</string>
+  <string name="onboarding_fw_subjects">Subjects</string>
+  <string name="onboarding_fw_skip_byok">Skip AI key for now</string>
+  <string name="onboarding_fw_scan">Scan my first question</string>
 </resources>

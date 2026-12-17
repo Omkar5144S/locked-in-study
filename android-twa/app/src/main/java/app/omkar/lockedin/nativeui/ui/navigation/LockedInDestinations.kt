@@ -29,6 +29,7 @@ enum class HardwareShortcutAction {
     SWITCH_TAB,
     SWITCH_SPLIT_PANE,
     OPEN_TIMESTAMP_NOTE,
+    OPEN_COMMAND_PALETTE,
     FOCUS_AI_DOUBT_INPUT
 }
 
@@ -44,7 +45,8 @@ data class HardwareShortcutResolution(
  * - 1..4 -> Switch Split View panes in lecture player, or 1..5 main destinations at shell level
  * - Alt+1..5 -> Switch across the 5 main destinations
  * - N -> Open/add timestamp note (auto-pauses lecture) or jump to Notes
- * - Ctrl+K -> Jump to Study -> AI Tutor and focus doubt input
+ * - Ctrl+K -> Open the global search / command palette
+ * - Ctrl+Shift+K -> Jump to Study -> AI Tutor and focus doubt input
  */
 object HardwareShortcutLogic {
     fun resolve(
@@ -61,11 +63,13 @@ object HardwareShortcutLogic {
     ): HardwareShortcutResolution? {
         if (isTextFieldFocused || isDialogOpen) return null
         return when {
-            isCtrlPressed && !isAltPressed && !isShiftPressed && isKeyK ->
+            isCtrlPressed && !isAltPressed && isShiftPressed && isKeyK ->
                 HardwareShortcutResolution(
                     HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT,
                     LockedInDestination.Study.ordinal
                 )
+            isCtrlPressed && !isAltPressed && !isShiftPressed && isKeyK ->
+                HardwareShortcutResolution(HardwareShortcutAction.OPEN_COMMAND_PALETTE)
             !isCtrlPressed && !isAltPressed && !isShiftPressed && isKeyN ->
                 HardwareShortcutResolution(HardwareShortcutAction.OPEN_TIMESTAMP_NOTE)
             isAltPressed && !isCtrlPressed && keyDigit != null && keyDigit in 1..LockedInDestination.entries.size ->
