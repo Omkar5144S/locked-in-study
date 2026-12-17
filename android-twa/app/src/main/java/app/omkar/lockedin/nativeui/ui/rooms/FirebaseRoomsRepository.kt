@@ -39,7 +39,12 @@ data class StudyRoom(
     val updatedAtMs: Long = 0L,
     val isActive: Boolean = true,
     val isOfflineFallback: Boolean = false,
-    val maxParticipants: Int = 8
+    val maxParticipants: Int = 8,
+    val isPod: Boolean = false,
+    val podGoal: String = "",
+    val podWeeklyTargetMinutes: Int = 900,
+    val podScheduleText: String = "",
+    val podLowBandwidth: Boolean = false
 )
 
 data class RoomParticipant(
@@ -63,7 +68,8 @@ data class RoomMessage(
     val senderName: String,
     val text: String,
     val timestampMs: Long,
-    val isSelf: Boolean = false
+    val isSelf: Boolean = false,
+    val senderUid: String = ""
 )
 
 data class RoomConnectionSignal(
@@ -529,6 +535,109 @@ class FirebaseRoomsRepository(context: Context) {
         room
     }
 
+    suspend fun createPod(
+        name: String,
+        examGoal: String,
+        weeklyTargetMinutes: Int,
+        scheduleText: String,
+        hostName: String,
+        hostInitials: String,
+        isPrivate: Boolean = true,
+        lowBandwidthMode: Boolean = false
+    ): StudyRoom = withContext(Dispatchers.IO) {
+        val code = generateRoomCode()
+        val cleanName = name.trim().ifBlank { "Study Pod $code" }.take(60)
+        val cleanGoal = examGoal.trim().ifBlank { "JEE Main" }.take(120)
+        val safeTarget = weeklyTargetMinutes.coerceIn(60, 10080)
+        val cleanSchedule = scheduleText.trim().ifBlank { "Daily 7:00 PM • 50/10" }.take(200)
+        val (token, uid) = resolveAuthOrGuest()
+        val peerId = getSelfPeerId()
+        val nowMs = System.currentTimeMillis()
+        val nowIso = isoTimestampNow(nowMs)
+        val durationSec = 50 * 60
+        val timerFields = JSONObject().apply {
+            put("mode", str("FOCUS"))
+            put("duration", intVal(durationSec))
+            put("isPaused", boolVal(true))
+            put("remaining", intVal(durationSec))
+        }
+        val fields = JSONObject().apply {
+            put("roomId", str(code))
+            put("roomCode", str(code))
+            put("title", str(cleanName))
+            put("name", str(cleanName))
+            put("sector", str(cleanGoal.take(40)))
+            put("hostUid", str(uid))
+            put("hostId", str(uid))
+            put("activeCount", intVal(1))
+            put("participantCount", intVal(1))
+            put("visibility", str(if (isPrivate) "private" else "public"))
+            put("isPrivate", boolVal(isPrivate))
+            put("isPublic", boolVal(!isPrivate))
+            put("trackTag", str(cleanGoal.take(40)))
+            put("maxParticipants", intVal(12))
+            put("isPod", boolVal(true))
+            put("podGoal", str(cleanGoal))
+            put("podWeeklyTargetMinutes", intVal(safeTarget))
+            put("podScheduleText", str(cleanSchedule))
+            put("podLowBandwidth", boolVal(lowBandwidthMode))
+            put("timerState", JSONObject().put("mapValue", JSONObject().put("fields", timerFields)))
+            put("createdAt", tsVal(nowIso))
+            put("lastPing", tsVal(nowIso))
+            put("updatedAt", tsVal(nowIso))
+        }
+        val body = JSONObject().put("fields", fields).toString()
+        val url = "$BASE_URL/rooms/${urlEncode(code)}"
+        val res = request("PATCH", url, body, token)
+        val isOffline = (res == null)
+        if (!isOffline) {
+            writeParticipant(code, peerId, uid, hostName, hostInitials, cleanGoal.take(32), "LOCKED_IN", token)
+        }
+        val room = StudyRoom(
+            id = code,
+            code = code,
+            name = cleanName,
+            subject = cleanGoal,
+            isPrivate = isPrivate,
+            hostUid = uid,
+            activeCount = 1,
+            timerDurationSec = durationSec,
+            isRunning = false,
+            updatedAtMs = nowMs,
+            isOfflineFallback = isOffline,
+            maxParticipants = 12,
+            isPod = true,
+            podGoal = cleanGoal,
+            podWeeklyTargetMinutes = safeTarget,
+            podScheduleText = cleanSchedule,
+            podLowBandwidth = lowBandwidthMode
+        )
+        localRoomsCache[code] = room
+        room
+    }
+
+    suspend fun reportPeerOrPod(
+        roomId: String,
+        targetUserId: String,
+        reason: String,
+        senderName: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        val (token, uid) = resolveAuthOrSkip() ?: return@withContext false
+        if (uid.isBlank()) return@withContext false
+        val nowIso = isoTimestampNow(System.currentTimeMillis())
+        val fields = JSONObject().apply {
+            put("type", str("POD_REPORT"))
+            put("senderId", str(uid))
+            put("senderName", str(senderName.ifBlank { "Scholar" }.take(45)))
+            put("message", str(reason.trim().ifBlank { "Inappropriate behavior" }.take(400)))
+            put("targetUserId", str(targetUserId.take(120)))
+            put("timestamp", tsVal(nowIso))
+        }
+        val body = JSONObject().put("fields", fields).toString()
+        val url = "$BASE_URL/rooms/${urlEncode(roomId)}/events?key=${urlEncode(WEB_API_KEY)}"
+        request("POST", url, body, token) != null
+    }
+
     suspend fun joinRoomByCode(
         rawCode: String,
         displayName: String,
@@ -905,14 +1014,15 @@ class FirebaseRoomsRepository(context: Context) {
         senderName: String,
         text: String
     ): RoomMessage = withContext(Dispatchers.IO) {
-        val cleanText = text.trim().take(200)
+        val cleanText = text.trim().take(400)
         val nowMs = System.currentTimeMillis()
         val localMsg = RoomMessage(
             id = "local_$nowMs",
             senderName = senderName.ifBlank { "Scholar" },
             text = cleanText,
             timestampMs = nowMs,
-            isSelf = true
+            isSelf = true,
+            senderUid = getSelfPeerId()
         )
         if (cleanText.isEmpty()) return@withContext localMsg
         val (token, uid) = resolveAuthOrSkip() ?: return@withContext localMsg
@@ -1312,7 +1422,12 @@ class FirebaseRoomsRepository(context: Context) {
             updatedAtMs = updatedAtMs,
             isActive = readBool(fields, "isActive", true),
             isOfflineFallback = false,
-            maxParticipants = readInt(fields, "maxParticipants", readInt(fields, "maxCapacity", 8)).coerceIn(1, 100)
+            maxParticipants = readInt(fields, "maxParticipants", readInt(fields, "maxCapacity", 8)).coerceIn(1, 100),
+            isPod = readBool(fields, "isPod", false),
+            podGoal = readStr(fields, "podGoal"),
+            podWeeklyTargetMinutes = readInt(fields, "podWeeklyTargetMinutes", 900).coerceIn(60, 10080),
+            podScheduleText = readStr(fields, "podScheduleText"),
+            podLowBandwidth = readBool(fields, "podLowBandwidth", false)
         )
     }
 
@@ -1376,7 +1491,8 @@ class FirebaseRoomsRepository(context: Context) {
             senderName = sender,
             text = text,
             timestampMs = ts,
-            isSelf = uid.isNotBlank() && uid == selfUid
+            isSelf = uid.isNotBlank() && uid == selfUid,
+            senderUid = uid
         )
     }
 

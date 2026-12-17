@@ -206,6 +206,10 @@ class NativeMainActivity : ComponentActivity() {
             pendingRouteFromIntent = LockedInDestination.Study.route
             openReviewHubTrigger++
         }
+        app.omkar.lockedin.nativeui.ui.rooms.PodLogic.parsePodDeepLink(intent?.dataString)?.let { podCode ->
+            roomsViewModel.updateJoinCode(podCode)
+            pendingRouteFromIntent = LockedInDestination.Rooms.route
+        }
         if (intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Study.route ||
             intent?.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == "ai") {
             aiDoubtViewModel.prefillFromFocusCheckIn(
@@ -847,7 +851,21 @@ class NativeMainActivity : ComponentActivity() {
                                         }
                                         roomsViewModel.setShareLiveActivity(enabled, trackTitle)
                                     },
-                                    onSendSilentCheer = roomsViewModel::sendSilentCheer
+                                    onSendSilentCheer = roomsViewModel::sendSilentCheer,
+                                    onCreatePod = { name, goal, targetMins, schedule, isPrivate, lowBw ->
+                                        roomsViewModel.createPod(name, goal, targetMins, schedule, isPrivate, lowBw)
+                                    },
+                                    onOpenPod = roomsViewModel::openPod,
+                                    onPostPodCheckIn = { mins, note ->
+                                        val activeId = roomsState.activeRoom?.id ?: return@RoomsScreen
+                                        roomsViewModel.postPodCheckIn(activeId, mins, note)
+                                    },
+                                    onToggleLowBandwidth = roomsViewModel::setLowBandwidthMode,
+                                    onBlockOrReportPod = { targetId, reason, alsoBlock ->
+                                        val activeId = roomsState.activeRoom?.id ?: return@RoomsScreen
+                                        if (alsoBlock) roomsViewModel.blockPeer(targetId)
+                                        roomsViewModel.reportPeerOrPod(activeId, targetId, reason)
+                                    }
                                 )
                                 }
                                 LockedInDestination.Notes -> {
@@ -1719,6 +1737,10 @@ class NativeMainActivity : ComponentActivity() {
         }
         if (intent.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_TODAY, false)) {
             pendingRouteFromIntent = LockedInDestination.Focus.route
+        }
+        app.omkar.lockedin.nativeui.ui.rooms.PodLogic.parsePodDeepLink(intent.dataString)?.let { podCode ->
+            roomsViewModel.updateJoinCode(podCode)
+            pendingRouteFromIntent = LockedInDestination.Rooms.route
         }
         if (intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == LockedInDestination.Study.route ||
             intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION) == "ai") {

@@ -19,6 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -222,6 +226,90 @@ fun TodayCommandCenter(
                     color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (!isLandscape) {
+            DailyQuestsCompactStrip(streakDays = today.streakDays)
+        }
+    }
+}
+
+@Composable
+private fun DailyQuestsCompactStrip(streakDays: Int) {
+    val ctx = LocalContext.current
+    val haptics = app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics()
+    var refreshTick by remember { mutableIntStateOf(0) }
+    val progress = remember(refreshTick) {
+        app.omkar.lockedin.nativeui.data.DailyQuestStore.readProgress(ctx)
+    }
+    val quests = remember(progress) {
+        app.omkar.lockedin.nativeui.data.DailyQuestEngine.evaluateQuests(progress)
+    }
+    val nextMilestone = remember(streakDays) {
+        app.omkar.lockedin.nativeui.data.DailyQuestEngine.nextStreakMilestone(streakDays)
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Daily Quests",
+            style = MaterialTheme.typography.labelMedium,
+            color = TextPrimary,
+            fontWeight = FontWeight.SemiBold
+        )
+        nextMilestone?.let { ms ->
+            Text(
+                text = "Next milestone: ${ms}d",
+                style = MaterialTheme.typography.labelSmall,
+                color = AmberStreak
+            )
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        quests.forEach { item ->
+            val bg = when {
+                item.claimed -> EmeraldFocus.copy(alpha = 0.14f)
+                item.completed -> AmberStreak.copy(alpha = 0.18f)
+                else -> SlateBorder.copy(alpha = 0.18f)
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(bg)
+                    .clickable(enabled = item.completed && !item.claimed) {
+                        if (app.omkar.lockedin.nativeui.data.EconomyAndPetStore.claimDailyQuestReward(ctx, item.quest)) {
+                            haptics.confirm()
+                            refreshTick++
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = item.quest.title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = when {
+                        item.claimed -> "Claimed"
+                        item.completed -> "Tap +${item.quest.rewardCoins}c"
+                        else -> "${item.progress}/${item.target}"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (item.completed && !item.claimed) AmberStreak else TextMuted,
+                    maxLines = 1
                 )
             }
         }

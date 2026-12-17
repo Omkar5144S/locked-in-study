@@ -356,6 +356,9 @@ internal fun ActiveRoomContent(
     onOpenNotebook: () -> Unit = {},
     onToggleShareLiveActivity: (Boolean) -> Unit = {},
     onSendSilentCheer: (String, String) -> Unit = { _, _ -> },
+    onPostPodCheckIn: (Int, String) -> Unit = { _, _ -> },
+    onToggleLowBandwidth: (Boolean) -> Unit = {},
+    onBlockOrReportPod: (String, String, Boolean) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -908,6 +911,18 @@ internal fun ActiveRoomContent(
 
     val peersAndChatItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // Participant Grid (isolated so remoteVideoTracks & speakerLevels only recompose cards)
+        item(contentType = "active_pod_bar") {
+            ActivePodBar(
+                room = room,
+                checkIns = uiState.podCheckIns,
+                blockedUids = uiState.blockedUids,
+                lowBandwidthMode = uiState.lowBandwidthMode,
+                onPostCheckIn = onPostPodCheckIn,
+                onToggleLowBandwidth = onToggleLowBandwidth,
+                onBlockOrReport = onBlockOrReportPod
+            )
+        }
+
         item(contentType = "participant_grid") {
             val remoteVideoTracks by webRtcClient?.remoteVideoTracks?.collectAsStateWithLifecycle()
                 ?: remember { mutableStateOf(emptyMap()) }

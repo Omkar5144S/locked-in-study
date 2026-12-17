@@ -367,6 +367,7 @@ service cloud.firestore {
         'createdAt', 'lastPing', 'updatedAt', 'activeCount',
         'participantCount', 'maxCapacity', 'maxParticipants', 'timerState', 'isPrivate', 'isPublic', 'isActive', 'passcode', 'passcodeHash',
         'visibility', 'trackTag',
+        'isPod', 'podGoal', 'podWeeklyTargetMinutes', 'podScheduleText', 'podLowBandwidth',
         // Legacy fields present on long-lived room docs (e.g. MAIN-STUDY-HALL); without
         // these, isValidRoom hasOnly rejects every update to such docs with 403.
         'isRunning', 'timerEndAt', 'timerMode', 'secondsLeft'
@@ -397,6 +398,11 @@ service cloud.firestore {
         (!('passcode' in data) || (data.passcode is string && data.passcode.size() <= 50)) &&
         (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 64)) &&
         (!('visibility' in data) || (data.visibility in ['public', 'private'])) &&
+        (!('isPod' in data) || data.isPod is bool) &&
+        (!('podGoal' in data) || (data.podGoal is string && data.podGoal.size() <= 120)) &&
+        (!('podWeeklyTargetMinutes' in data) || (data.podWeeklyTargetMinutes is number && data.podWeeklyTargetMinutes >= 0 && data.podWeeklyTargetMinutes <= 10080)) &&
+        (!('podScheduleText' in data) || (data.podScheduleText is string && data.podScheduleText.size() <= 200)) &&
+        (!('podLowBandwidth' in data) || data.podLowBandwidth is bool) &&
         (!('isRunning' in data) || data.isRunning is bool) &&
         (!('timerEndAt' in data) || data.timerEndAt == null || data.timerEndAt is number || data.timerEndAt is timestamp) &&
         (!('timerMode' in data) || (data.timerMode is string && data.timerMode.size() <= 30)) &&

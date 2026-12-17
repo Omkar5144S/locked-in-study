@@ -115,7 +115,9 @@ fun ReviewHubScreen(
                     Button(onClick = {
                         scope.launch {
                             sessionDone = (sessionDone + 1).coerceAtMost(sessionIds.size)
-                            status = "Reviewed $sessionDone of ${sessionIds.size} (end summary updates as you grade in Revision)."
+                            app.omkar.lockedin.nativeui.data.EconomyAndPetStore.awardReviewProgress(context, 1)
+                            val reaction = app.omkar.lockedin.nativeui.data.DailyQuestEngine.reactionForReview(sessionDone)
+                            status = "${reaction.title} • ${reaction.subtitle}"
                         }
                     }) { Text("Mark 1 reviewed") }
                     OutlinedButton(onClick = onOpenRevision) { Text("Open Revision") }

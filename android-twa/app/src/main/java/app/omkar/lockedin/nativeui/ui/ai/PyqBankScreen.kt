@@ -1069,11 +1069,19 @@ private fun TimedPyqView(
     val submitTest: () -> Unit = {
         if (!submitted && activeTest.isNotEmpty()) {
             submitted = true
+            var answered = 0
+            var correct = 0
             activeTest.forEachIndexed { idx, q ->
                 val chosen = answers[idx]
                 if (chosen != null) {
+                    answered++
+                    if (chosen == q.ans) correct++
                     PyqBankStore.recordAttempt(context, q, chosen)
                 }
+            }
+            if (answered > 0) {
+                val acc = (correct * 100) / answered
+                app.omkar.lockedin.nativeui.data.EconomyAndPetStore.awardPyqProgress(context, answered, acc)
             }
             onFinished()
         }

@@ -95,7 +95,13 @@ data class RoomsUiState(
     val peerActivities: Map<String, String> = emptyMap(),
     val peerActivityDetails: Map<String, PeerActivityEntry> = emptyMap(),
     val activeCheers: Map<String, SilentCheerPulse> = emptyMap(),
-    val laserPulses: List<LaserPointerPulse> = emptyList()
+    val laserPulses: List<LaserPointerPulse> = emptyList(),
+    // R4 Study Pods 2.0
+    val savedPods: List<StudyPod> = emptyList(),
+    val podCheckIns: List<PodCheckIn> = emptyList(),
+    val blockedUids: Set<String> = emptySet(),
+    val lowBandwidthMode: Boolean = false,
+    val podStatusMessage: String? = null
 ) {
     val formattedRoomTimer: String
         get() = formatRoomSeconds(roomRemainingSeconds)
@@ -276,6 +282,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         }
         lastNetworkHandle = connectivityManager?.activeNetwork?.networkHandle ?: -1L
         runCatching { connectivityManager?.registerDefaultNetworkCallback(networkCallback) }
+        refreshPodsState()
     }
 
     private fun handleNetworkChange(newHandle: Long) {
@@ -620,6 +627,29 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         _roomRemainingSeconds.value = initialSeconds
         pendingSharedStrokes.clear()
         notebookVm?.resetSharedStrokes()
+        val ctx = getApplication<Application>()
+        if (room.isPod) {
+            PodStore.savePod(
+                ctx,
+                StudyPod(
+                    podId = room.code,
+                    name = room.name,
+                    examGoal = room.podGoal.ifBlank { room.subject },
+                    weeklyTargetMinutes = room.podWeeklyTargetMinutes,
+                    scheduleText = room.podScheduleText.ifBlank { "Daily 7:00 PM • 50/10" },
+                    isPrivate = room.isPrivate,
+                    lowBandwidthMode = room.podLowBandwidth || state.lowBandwidthMode,
+                    memberCount = room.activeCount.coerceAtLeast(1),
+                    hostUid = room.hostUid,
+                    createdAtMs = room.updatedAtMs
+                )
+            )
+        }
+        val cachedCheckIns = PodLogic.filterVisibleCheckIns(
+            PodStore.getCheckIns(ctx, room.id),
+            state.blockedUids
+        )
+        val savedPods = PodStore.getSavedPods(ctx)
         _uiState.update {
             it.copy(
                 // R2 Step 3: room found; stay on the Joining screen until the first
@@ -631,6 +661,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 activeRoom = room,
                 participants = listOf(localParticipant(state, room)),
                 messages = emptyList(),
+                savedPods = savedPods,
+                podCheckIns = cachedCheckIns,
                 roomRemainingSeconds = initialSeconds,
                 roomTimerRunning = room.isRunning,
                 isOfflineMode = room.isOfflineFallback,
@@ -1020,7 +1052,14 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
         _uiState.update { latest ->
             if (latest.activeRoom?.id != roomId) return@update latest
-            val mergedMessages = mergeMessages(latest.messages, messages)
+            val blocked = latest.blockedUids
+            val mergedMessages = PodLogic.filterVisibleMessages(mergeMessages(latest.messages, messages), blocked)
+            val decodedCheckIns = mergedMessages.mapNotNull { PodLogic.decodeCheckIn(it) }
+            val mergedCheckIns = if (decodedCheckIns.isNotEmpty()) {
+                PodLogic.filterVisibleCheckIns(PodStore.mergeCheckIns(getApplication(), roomId, decodedCheckIns), blocked)
+            } else {
+                PodLogic.filterVisibleCheckIns(latest.podCheckIns, blocked)
+            }
             val nextRoom = remoteRoom ?: latest.activeRoom
             val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom!!)
             val nextErr = if (nextOffline) formatSyncError(repository.lastSyncError) else null
@@ -1030,6 +1069,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             if (latest.activeRoom == nextRoom &&
                 latest.participants == nextRoster &&
                 latest.messages == mergedMessages &&
+                latest.podCheckIns == mergedCheckIns &&
                 latest.roomTimerRunning == nextRunning &&
                 latest.isOfflineMode == nextOffline &&
                 latest.syncErrorReason == nextErr &&
@@ -1043,6 +1083,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     activeRoom = nextRoom,
                     participants = nextRoster,
                     messages = mergedMessages,
+                    podCheckIns = mergedCheckIns,
                     roomRemainingSeconds = nextRemaining,
                     roomTimerRunning = nextRunning,
                     isOfflineMode = nextOffline,
@@ -1321,6 +1362,10 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleMic(): Boolean {
+        if (_uiState.value.lowBandwidthMode) {
+            _uiState.update { it.copy(podStatusMessage = "Low-bandwidth text mode is on — turn it off to enable mic.") }
+            return false
+        }
         val next = !mediaState.value.isMicEnabled
         val changed = webRtcClient.setMicEnabled(next)
         if (changed) syncMediaPresence()
@@ -1328,10 +1373,162 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleCamera(): Boolean {
+        if (_uiState.value.lowBandwidthMode) {
+            _uiState.update { it.copy(podStatusMessage = "Low-bandwidth text mode is on — turn it off to enable camera.") }
+            return false
+        }
         val next = !mediaState.value.isCameraEnabled
         val changed = webRtcClient.setCameraEnabled(next)
         if (changed) syncMediaPresence()
         return changed
+    }
+
+    // --- R4: Study Pods 2.0 ---
+
+    fun refreshPodsState() {
+        val ctx = getApplication<Application>()
+        val pods = PodStore.getSavedPods(ctx)
+        val blocked = PodStore.getBlockedUids(ctx)
+        val lowBw = PodStore.isLowBandwidthMode(ctx)
+        val activePodId = _uiState.value.activeRoom?.id
+        val checkIns = if (activePodId != null) {
+            PodLogic.filterVisibleCheckIns(PodStore.getCheckIns(ctx, activePodId), blocked)
+        } else emptyList()
+        _uiState.update {
+            it.copy(
+                savedPods = pods,
+                blockedUids = blocked,
+                lowBandwidthMode = lowBw,
+                batterySaver = lowBw || it.batterySaver,
+                podCheckIns = checkIns
+            )
+        }
+    }
+
+    fun createPod(
+        name: String,
+        examGoal: String,
+        weeklyTargetMinutes: Int,
+        scheduleText: String,
+        isPrivate: Boolean = true,
+        lowBandwidth: Boolean = _uiState.value.lowBandwidthMode
+    ) {
+        val state = _uiState.value
+        if (state.isEnteringRoom) return
+        if (lowBandwidth) setLowBandwidthMode(true)
+        lastJoinRetry = { createPod(name, examGoal, weeklyTargetMinutes, scheduleText, isPrivate, lowBandwidth) }
+        beginJoinFinding("Creating Study Pod…")
+        joinJob = viewModelScope.launch {
+            try {
+                val room = repository.createPod(
+                    name = name,
+                    examGoal = examGoal,
+                    weeklyTargetMinutes = weeklyTargetMinutes,
+                    scheduleText = scheduleText,
+                    hostName = state.studentName,
+                    hostInitials = state.studentInitials,
+                    isPrivate = isPrivate,
+                    lowBandwidthMode = lowBandwidth
+                )
+                val pod = StudyPod(
+                    podId = room.code,
+                    name = room.name,
+                    examGoal = examGoal.trim().ifBlank { "JEE Main" },
+                    weeklyTargetMinutes = weeklyTargetMinutes.coerceIn(60, 10080),
+                    scheduleText = scheduleText.trim().ifBlank { "Daily 7:00 PM • 50/10" },
+                    isPrivate = isPrivate,
+                    lowBandwidthMode = lowBandwidth,
+                    memberCount = room.activeCount.coerceAtLeast(1),
+                    hostUid = room.hostUid,
+                    createdAtMs = System.currentTimeMillis()
+                )
+                PodStore.savePod(getApplication(), pod)
+                refreshPodsState()
+                enterRoom(room)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                failJoin(error.message?.takeIf { it.isNotBlank() } ?: "Couldn't create pod. Check connection and retry.")
+            }
+        }
+    }
+
+    fun openPod(pod: StudyPod) {
+        if (pod.lowBandwidthMode) setLowBandwidthMode(true)
+        joinByCode(pod.podId)
+    }
+
+    fun postPodCheckIn(podId: String, minutesStudied: Int, note: String) {
+        val ctx = getApplication<Application>()
+        val state = _uiState.value
+        val today = app.omkar.lockedin.nativeui.data.StudyHistoryStore.todayKey()
+        val encoded = PodLogic.encodeCheckIn(minutesStudied, today, note)
+        val localCheckIn = PodCheckIn(
+            id = "local_ci_${System.currentTimeMillis()}",
+            senderUid = repository.getSelfPeerId(),
+            senderName = state.studentName,
+            minutesStudied = minutesStudied.coerceIn(1, 1440),
+            note = note.trim().take(300),
+            dayKey = today,
+            timestampMs = System.currentTimeMillis()
+        )
+        val merged = PodLogic.filterVisibleCheckIns(
+            PodStore.mergeCheckIns(ctx, podId, listOf(localCheckIn)),
+            state.blockedUids
+        )
+        _uiState.update { it.copy(podCheckIns = merged, podStatusMessage = "Check-in logged (+${localCheckIn.minutesStudied}m)") }
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playSuccess(ctx)
+        viewModelScope.launch {
+            repository.sendMessage(podId, state.studentName, encoded)
+        }
+    }
+
+    fun setLowBandwidthMode(enabled: Boolean) {
+        val ctx = getApplication<Application>()
+        PodStore.setLowBandwidthMode(ctx, enabled)
+        if (enabled) {
+            webRtcClient.setMicEnabled(false)
+            webRtcClient.setCameraEnabled(false)
+        }
+        _uiState.update {
+            it.copy(
+                lowBandwidthMode = enabled,
+                batterySaver = enabled,
+                podStatusMessage = if (enabled) "Low-bandwidth text mode on (mic & cam off)" else "Standard media mode restored"
+            )
+        }
+    }
+
+    fun blockPeer(uidOrName: String) {
+        val ctx = getApplication<Application>()
+        PodStore.blockUid(ctx, uidOrName)
+        val blocked = PodStore.getBlockedUids(ctx)
+        _uiState.update { latest ->
+            latest.copy(
+                blockedUids = blocked,
+                messages = PodLogic.filterVisibleMessages(latest.messages, blocked),
+                podCheckIns = PodLogic.filterVisibleCheckIns(latest.podCheckIns, blocked),
+                podStatusMessage = "User blocked locally"
+            )
+        }
+    }
+
+    fun reportPeerOrPod(roomId: String, targetId: String, reason: String) {
+        val ctx = getApplication<Application>()
+        val state = _uiState.value
+        PodStore.recordReportedId(ctx, targetId)
+        viewModelScope.launch {
+            val sent = repository.reportPeerOrPod(roomId, targetId, reason, state.studentName)
+            _uiState.update {
+                it.copy(
+                    podStatusMessage = if (sent) "Report submitted. Thanks for keeping pods safe." else "Report saved locally (offline)."
+                )
+            }
+        }
+    }
+
+    fun clearPodStatusMessage() {
+        _uiState.update { it.copy(podStatusMessage = null) }
     }
 
     fun toggleSpeaker() {

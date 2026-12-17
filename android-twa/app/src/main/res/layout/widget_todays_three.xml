@@ -1,0 +1,70 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_todays_three_root"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="#151923"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <TextView
+            android:text="TODAY'S 3 • LOCKED-IN"
+            android:textColor="#34D399"
+            android:textStyle="bold"
+            android:textSize="11sp"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/widget_todays_quick_focus"
+            android:text="Quick Focus"
+            android:textColor="#070B14"
+            android:backgroundTint="#34D399"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:minHeight="32dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_mission_1"
+        android:text="1. Start a 25m focus sprint"
+        android:textColor="#F8FAFC"
+        android:textSize="13sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:paddingTop="6dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/widget_mission_2"
+        android:text="2. Clear due flashcards"
+        android:textColor="#CBD5E1"
+        android:textSize="13sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:paddingTop="4dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/widget_mission_3"
+        android:text="3. Solve 10 weak-chapter PYQs"
+        android:textColor="#94A3B8"
+        android:textSize="13sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:paddingTop="4dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

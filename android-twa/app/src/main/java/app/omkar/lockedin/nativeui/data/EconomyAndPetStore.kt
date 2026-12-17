@@ -303,6 +303,55 @@ object EconomyLogic {
         petCelebratingSinceMs = nowMs
     )
 
+    fun applyReviewProgress(state: EconomyState, cardsReviewed: Int, nowMs: Long = System.currentTimeMillis()): EconomyState {
+        if (cardsReviewed <= 0) return state
+        val petGain = (cardsReviewed * 2).coerceIn(2, 40)
+        val coinGain = cardsReviewed.coerceIn(1, 20)
+        return state.copy(
+            coins = state.coins + coinGain,
+            totalXp = state.totalXp + (cardsReviewed * 3),
+            petXp = state.petXp + petGain,
+            petMoodRaw = PetMood.CELEBRATING,
+            petCelebratingSinceMs = nowMs
+        )
+    }
+
+    fun applyPyqProgress(state: EconomyState, answeredCount: Int, accuracyPercent: Int, nowMs: Long = System.currentTimeMillis()): EconomyState {
+        if (answeredCount <= 0) return state
+        val bonus = if (accuracyPercent >= 70) 10 else 0
+        val petGain = (answeredCount * 2 + bonus).coerceIn(2, 60)
+        val coinGain = (answeredCount + if (accuracyPercent >= 70) 5 else 0).coerceIn(1, 30)
+        val mood = if (accuracyPercent >= 50) PetMood.CELEBRATING else PetMood.STUDYING
+        return state.copy(
+            coins = state.coins + coinGain,
+            totalXp = state.totalXp + (answeredCount * 4),
+            petXp = state.petXp + petGain,
+            petMoodRaw = mood,
+            petCelebratingSinceMs = if (mood == PetMood.CELEBRATING) nowMs else state.petCelebratingSinceMs
+        )
+    }
+
+    fun applyQuestReward(state: EconomyState, quest: DailyQuestId, nowMs: Long = System.currentTimeMillis()): EconomyState =
+        state.copy(
+            coins = state.coins + quest.rewardCoins,
+            totalXp = state.totalXp + (quest.rewardPetXp * 2),
+            petXp = state.petXp + quest.rewardPetXp,
+            petMoodRaw = PetMood.CELEBRATING,
+            petCelebratingSinceMs = nowMs
+        )
+
+    fun applyStreakMilestoneReward(state: EconomyState, milestoneDays: Int, nowMs: Long = System.currentTimeMillis()): EconomyState {
+        val coins = DailyQuestEngine.streakMilestoneCoins(milestoneDays)
+        val petXp = DailyQuestEngine.streakMilestonePetXp(milestoneDays)
+        return state.copy(
+            coins = state.coins + coins,
+            totalXp = state.totalXp + (petXp * 2),
+            petXp = state.petXp + petXp,
+            petMoodRaw = PetMood.CELEBRATING,
+            petCelebratingSinceMs = nowMs
+        )
+    }
+
     fun isPartialSessionEligible(minutes: Int): Boolean = minutes >= MIN_PARTIAL_SESSION_MINUTES
 
     fun spendCoins(state: EconomyState, priceCoins: Int): EconomyState? = when {
@@ -551,10 +600,57 @@ object EconomyAndPetStore {
         val awarded = ledger.updateWithResult { cur ->
             EconomyLogic.applyFocusAward(cur, award) to award.coins
         }
+        DailyQuestStore.recordFocusMinutes(context, focusMinutes)
         if (awarded > 0) {
             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
         }
         return awarded
+    }
+
+    fun awardReviewProgress(context: Context, cardsReviewed: Int): Int {
+        init(context)
+        if (cardsReviewed <= 0) return 0
+        val coins = ledger.updateWithResult { cur ->
+            val next = EconomyLogic.applyReviewProgress(cur, cardsReviewed)
+            next to (next.coins - cur.coins)
+        }
+        DailyQuestStore.recordReviewCards(context, cardsReviewed)
+        if (coins > 0) {
+            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
+        }
+        return coins
+    }
+
+    fun awardPyqProgress(context: Context, answeredCount: Int, accuracyPercent: Int): Int {
+        init(context)
+        if (answeredCount <= 0) return 0
+        val coins = ledger.updateWithResult { cur ->
+            val next = EconomyLogic.applyPyqProgress(cur, answeredCount, accuracyPercent)
+            next to (next.coins - cur.coins)
+        }
+        DailyQuestStore.recordPyqSolved(context, answeredCount)
+        if (coins > 0) {
+            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
+        }
+        return coins
+    }
+
+    fun claimDailyQuestReward(context: Context, questId: DailyQuestId): Boolean {
+        init(context)
+        if (!DailyQuestStore.markQuestClaimed(context, questId)) return false
+        ledger.update { EconomyLogic.applyQuestReward(it, questId) }
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playSuccess(context)
+        return true
+    }
+
+    fun checkAndAwardStreakMilestone(context: Context, streakDays: Int): Int? {
+        init(context)
+        val claimed = DailyQuestStore.getClaimedMilestones(context)
+        val milestone = DailyQuestEngine.newlyReachedMilestone(streakDays, claimed) ?: return null
+        if (!DailyQuestStore.markMilestoneClaimed(context, milestone)) return null
+        ledger.update { EconomyLogic.applyStreakMilestoneReward(it, milestone) }
+        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playStreakMilestone(context)
+        return milestone
     }
 
     fun awardSessionCompletionBonus(context: Context) {

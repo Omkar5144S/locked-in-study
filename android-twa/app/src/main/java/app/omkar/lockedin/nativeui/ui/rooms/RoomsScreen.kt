@@ -407,6 +407,11 @@ fun RoomsScreen(
     onAddNotePage: () -> Unit = {},
     onToggleShareLiveActivity: (Boolean) -> Unit = {},
     onSendSilentCheer: (String, String) -> Unit = { _, _ -> },
+    onCreatePod: (name: String, examGoal: String, weeklyTargetMinutes: Int, scheduleText: String, isPrivate: Boolean, lowBandwidth: Boolean) -> Unit = { _, _, _, _, _, _ -> },
+    onOpenPod: (StudyPod) -> Unit = {},
+    onPostPodCheckIn: (Int, String) -> Unit = { _, _ -> },
+    onToggleLowBandwidth: (Boolean) -> Unit = {},
+    onBlockOrReportPod: (String, String, Boolean) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -445,6 +450,9 @@ fun RoomsScreen(
                 onRetryJoin = onRetryJoin,
                 onDismissJoinFailure = onDismissJoinFailure,
                 onOpenNotebook = onOpenNotebook,
+                onCreatePod = onCreatePod,
+                onOpenPod = onOpenPod,
+                onToggleLowBandwidth = onToggleLowBandwidth,
                 modifier = modifier
             )
         } else if (uiState.joinPhase == JoinPhase.CONNECTING_PEERS) {
@@ -508,6 +516,9 @@ fun RoomsScreen(
                 onOpenNotebook = onOpenNotebook,
                 onToggleShareLiveActivity = onToggleShareLiveActivity,
                 onSendSilentCheer = onSendSilentCheer,
+                onPostPodCheckIn = onPostPodCheckIn,
+                onToggleLowBandwidth = onToggleLowBandwidth,
+                onBlockOrReportPod = onBlockOrReportPod,
                 modifier = modifier
             )
         }
@@ -1787,6 +1798,9 @@ private fun RoomsLobbyContent(
     onRetryJoin: () -> Unit = {},
     onDismissJoinFailure: () -> Unit = {},
     onOpenNotebook: () -> Unit = {},
+    onCreatePod: (name: String, examGoal: String, weeklyTargetMinutes: Int, scheduleText: String, isPrivate: Boolean, lowBandwidth: Boolean) -> Unit = { _, _, _, _, _, _ -> },
+    onOpenPod: (StudyPod) -> Unit = {},
+    onToggleLowBandwidth: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -2146,6 +2160,17 @@ private fun RoomsLobbyContent(
                     }
                 }
             }
+        }
+
+        // Study Pods 2.0 (Private squads, 7-day target, low-bandwidth mode)
+        item {
+            PodsLobbySection(
+                savedPods = uiState.savedPods,
+                lowBandwidthMode = uiState.lowBandwidthMode,
+                onCreatePod = onCreatePod,
+                onOpenPod = onOpenPod,
+                onToggleLowBandwidth = onToggleLowBandwidth
+            )
         }
 
         // Join by Code Card

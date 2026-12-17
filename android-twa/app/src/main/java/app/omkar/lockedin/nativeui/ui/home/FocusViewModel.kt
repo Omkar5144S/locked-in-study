@@ -1190,10 +1190,12 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         phoneDownMonitor.stopMonitoring()
         recordCompletedFocusMinutes(completedMinutes, phoneDownMins)
         EconomyAndPetStore.awardSessionCompletionBonus(getApplication())
+        EconomyAndPetStore.checkAndAwardStreakMilestone(getApplication(), _uiState.value.streakDays)
         viewModelScope.launch {
             ReferralRepository.onFocusSessionCompleted(getApplication())
         }
         ExamCountdownWidgetProvider.updateAll(getApplication())
+        app.omkar.lockedin.TodaysThreeWidgetProvider.updateAll(getApplication())
         val endWall = System.currentTimeMillis()
         val startWall = if (sessionStartWallMs > 0L) sessionStartWallMs else endWall - (completedMinutes * 60_000L)
         val replaySummary = FocusReplayRepository.loadSessionReplay(

@@ -20,6 +20,14 @@ enum class ReportCardFormat(val width: Int, val height: Int, val label: String) 
     SQUARE(1080, 1080, "Post (1:1)")
 }
 
+data class RecapExtras(
+    val masteryDeltaText: String = "",
+    val mockTrendText: String = "",
+    val constellationNodes: List<Float> = emptyList(),
+    val constellationSummary: String = "",
+    val inviteCode: String = ""
+)
+
 data class ReportCardLayout(
     val width: Int,
     val height: Int,
@@ -38,10 +46,12 @@ data class ReportCardLayout(
     val subjectBarsTop: Float,
     val subjectRowHeight: Float,
     val maxSubjectsShown: Int,
+    val insightsBandTop: Float,
     val footerTop: Float,
     val qrSize: Float,
     val appLinkText: String,
-    val optionalName: String?
+    val optionalName: String?,
+    val extras: RecapExtras = RecapExtras()
 )
 
 /**
@@ -66,7 +76,8 @@ object ReportCardLayoutCalculator {
     fun compute(
         report: WeeklyReport,
         format: ReportCardFormat,
-        optionalName: String? = null
+        optionalName: String? = null,
+        extras: RecapExtras = RecapExtras()
     ): ReportCardLayout {
         val w = format.width.toFloat()
         val h = format.height.toFloat()
@@ -94,6 +105,8 @@ object ReportCardLayoutCalculator {
         val maxSubjects = 3
         val qrSize = if (isStory) 136f else 110f
         val footerTop = cardBottom - qrSize - 56f
+        val insightsBandTop = (subjectBarsTop + maxSubjects * subjectRowHeight + (if (isStory) 36f else 16f))
+            .coerceAtMost(footerTop - (if (isStory) 180f else 120f))
 
         return ReportCardLayout(
             width = format.width,
@@ -113,10 +126,12 @@ object ReportCardLayoutCalculator {
             subjectBarsTop = subjectBarsTop,
             subjectRowHeight = subjectRowHeight,
             maxSubjectsShown = maxSubjects,
+            insightsBandTop = insightsBandTop,
             footerTop = footerTop,
             qrSize = qrSize,
             appLinkText = APP_LINK,
-            optionalName = optionalName?.trim()?.takeIf { it.isNotBlank() }?.take(32)
+            optionalName = optionalName?.trim()?.takeIf { it.isNotBlank() }?.take(32),
+            extras = extras
         )
     }
 }
@@ -126,9 +141,10 @@ object WeeklyReportCardRenderer {
     fun renderToBitmap(
         report: WeeklyReport,
         format: ReportCardFormat,
-        optionalName: String? = null
+        optionalName: String? = null,
+        extras: RecapExtras = RecapExtras()
     ): Bitmap {
-        val layout = ReportCardLayoutCalculator.compute(report, format, optionalName)
+        val layout = ReportCardLayoutCalculator.compute(report, format, optionalName, extras)
         val bitmap = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val w = layout.width.toFloat()
@@ -307,7 +323,54 @@ object WeeklyReportCardRenderer {
             }
         }
 
-        // 7. Footer: App badge + deterministic QR-style mark + link
+        // 6b. R4 Insights band: Mastery delta, Mock trend, Mini Constellation snapshot
+        val extras = layout.extras
+        val hasInsights = extras.masteryDeltaText.isNotBlank() ||
+            extras.mockTrendText.isNotBlank() ||
+            extras.constellationNodes.isNotEmpty()
+        if (hasInsights && layout.insightsBandTop + 88f < layout.footerTop - 28f) {
+            val bandTop = layout.insightsBandTop
+            val bandBottom = (layout.footerTop - 36f).coerceAtMost(bandTop + (if (isStory) 168f else 112f))
+            val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#111C30") }
+            canvas.drawRoundRect(RectF(innerLeft, bandTop, innerRight, bandBottom), 18f, 18f, bandPaint)
+
+            val miniGraphSize = (bandBottom - bandTop - 24f).coerceIn(56f, 120f)
+            val textMaxW = innerWidth - miniGraphSize - 44f
+            var textY = bandTop + (if (isStory) 42f else 34f)
+
+            val insightHeadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#34D399")
+                textSize = if (isStory) 24f else 20f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val insightBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#E2E8F0")
+                textSize = if (isStory) 26f else 21f
+            }
+            if (extras.masteryDeltaText.isNotBlank()) {
+                canvas.drawText(trimToWidth(extras.masteryDeltaText, insightHeadPaint, textMaxW), innerLeft + 18f, textY, insightHeadPaint)
+                textY += if (isStory) 38f else 30f
+            }
+            if (extras.mockTrendText.isNotBlank() && textY < bandBottom - 14f) {
+                canvas.drawText(trimToWidth(extras.mockTrendText, insightBodyPaint, textMaxW), innerLeft + 18f, textY, insightBodyPaint)
+                textY += if (isStory) 36f else 28f
+            }
+            if (extras.constellationSummary.isNotBlank() && textY < bandBottom - 10f) {
+                canvas.drawText(trimToWidth(extras.constellationSummary, insightBodyPaint, textMaxW), innerLeft + 18f, textY, insightBodyPaint)
+            }
+
+            if (extras.constellationNodes.isNotEmpty()) {
+                drawMiniConstellation(
+                    canvas = canvas,
+                    nodes = extras.constellationNodes.take(8),
+                    left = innerRight - miniGraphSize - 16f,
+                    top = bandTop + 12f,
+                    size = miniGraphSize
+                )
+            }
+        }
+
+        // 7. Footer: App badge + deterministic QR-style mark + link + invite code
         val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#1E293B")
             strokeWidth = 2f
@@ -328,14 +391,55 @@ object WeeklyReportCardRenderer {
             textSize = if (isStory) 24f else 21f
         }
         canvas.drawText("LOCKED-IN Study", innerLeft, qrTop + 46f, footerTitlePaint)
+        val linkLine = if (layout.extras.inviteCode.isNotBlank()) {
+            "Invite code: ${layout.extras.inviteCode} • ${layout.appLinkText}"
+        } else {
+            layout.appLinkText
+        }
         canvas.drawText(
-            trimToWidth(layout.appLinkText, footerLinkPaint, innerWidth - layout.qrSize - 32f),
+            trimToWidth(linkLine, footerLinkPaint, innerWidth - layout.qrSize - 32f),
             innerLeft,
             qrTop + 88f,
             footerLinkPaint
         )
 
         return bitmap
+    }
+
+    private fun drawMiniConstellation(
+        canvas: Canvas,
+        nodes: List<Float>,
+        left: Float,
+        top: Float,
+        size: Float
+    ) {
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(90, 96, 165, 250)
+            strokeWidth = 2.5f
+        }
+        val cx = left + size / 2f
+        val cy = top + size / 2f
+        val radius = size * 0.36f
+        val pts = nodes.mapIndexed { idx, _ ->
+            val angle = (idx.toFloat() / nodes.size.coerceAtLeast(1)) * (2.0 * Math.PI) - (Math.PI / 2.0)
+            Pair(cx + (Math.cos(angle) * radius).toFloat(), cy + (Math.sin(angle) * radius).toFloat())
+        }
+        for (i in pts.indices) {
+            val next = pts[(i + 1) % pts.size]
+            canvas.drawLine(pts[i].first, pts[i].second, next.first, next.second, linePaint)
+            canvas.drawLine(cx, cy, pts[i].first, pts[i].second, linePaint)
+        }
+        val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#34D399") }
+        canvas.drawCircle(cx, cy, 6f, centerPaint)
+        pts.forEachIndexed { idx, (px, py) ->
+            val strength = nodes[idx].coerceIn(0f, 1f)
+            val nodePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (strength >= 0.7f) Color.parseColor("#10B981")
+                else if (strength >= 0.4f) Color.parseColor("#38BDF8")
+                else Color.parseColor("#F59E0B")
+            }
+            canvas.drawCircle(px, py, 4.5f + strength * 3.5f, nodePaint)
+        }
     }
 
     private fun drawMiniBadgeMatrix(canvas: Canvas, left: Float, top: Float, size: Float) {
@@ -375,6 +479,48 @@ object WeeklyReportCardRenderer {
         return text.substring(0, end) + "…"
     }
 
+    fun buildRecapExtras(context: Context): RecapExtras {
+        val inviteCode = runCatching { ReferralRepository.getMyInviteCode(context) }.getOrDefault("")
+        val statsMap = runCatching { PyqBankStore.getStats(context) }.getOrDefault(emptyMap())
+        val chapters = runCatching {
+            PyqBankLogic.chapterAccuracy(PyqBankStore.loadBundled(context), statsMap)
+        }.getOrDefault(emptyList())
+        val nodes = chapters.take(8).map { ch ->
+            if (ch.attempted > 0) (ch.correct.toFloat() / ch.attempted.toFloat()).coerceIn(0f, 1f) else 0f
+        }
+        val masteryText = if (chapters.isNotEmpty()) {
+            val strong = chapters.count { it.attempted > 0 && (it.correct * 100 / it.attempted) >= 70 }
+            "Constellation: $strong/${chapters.size} chapters strong"
+        } else {
+            "Constellation: Ready to map"
+        }
+        val totalAttempted = statsMap.values.sumOf { it.attempted }
+        val totalCorrect = statsMap.values.sumOf { it.correct }
+        val pyqAccuracy = if (totalAttempted > 0) (totalCorrect * 100) / totalAttempted else 0
+        val history = runCatching { CbtSessionStore.loadHistory(context) }.getOrDefault(emptyList())
+        val scoredHistory = history.filter { it.accuracyPercent != null }
+        val mockTrend = when {
+            scoredHistory.size >= 2 -> {
+                val latest = scoredHistory.first().accuracyPercent ?: 0
+                val prev = scoredHistory[1].accuracyPercent ?: 0
+                val delta = latest - prev
+                val sign = if (delta >= 0) "+" else ""
+                "Mock trend: $latest% ($sign$delta% vs prev)"
+            }
+            scoredHistory.size == 1 -> "Latest mock: ${scoredHistory.first().accuracyPercent ?: 0}%"
+            else -> ""
+        }
+        return RecapExtras(
+            masteryDeltaText = masteryText,
+            mockTrendText = mockTrend,
+            constellationNodes = nodes,
+            constellationSummary = if (totalAttempted > 0) {
+                "$totalAttempted PYQs • $pyqAccuracy% accuracy"
+            } else "",
+            inviteCode = inviteCode
+        )
+    }
+
     /**
      * Renders the report card to app cache and opens the Android share sheet.
      * Never uploads the image anywhere.
@@ -383,23 +529,32 @@ object WeeklyReportCardRenderer {
         context: Context,
         report: WeeklyReport,
         format: ReportCardFormat,
-        optionalName: String? = null
+        optionalName: String? = null,
+        extras: RecapExtras? = null
     ): Boolean {
         return runCatching {
-            val bitmap = renderToBitmap(report, format, optionalName)
+            val resolvedExtras = extras ?: buildRecapExtras(context)
+            val bitmap = renderToBitmap(report, format, optionalName, resolvedExtras)
             val outFile = File(context.cacheDir, "lockedin-weekly-report-${format.name.lowercase()}.png")
             FileOutputStream(outFile).use { fos ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
             }
             bitmap.recycle()
 
+            val baseText = context.getString(R.string.weekly_report_share_text)
+            val shareText = if (resolvedExtras.inviteCode.isNotBlank()) {
+                "$baseText\n${ReferralLogic.buildShareMessage(resolvedExtras.inviteCode)}"
+            } else {
+                baseText
+            }
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, context.getString(R.string.weekly_report_share_text))
+                putExtra(Intent.EXTRA_TEXT, shareText)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playSuccess(context)
             context.startActivity(
                 Intent.createChooser(shareIntent, context.getString(R.string.weekly_report_share_chooser))
             )

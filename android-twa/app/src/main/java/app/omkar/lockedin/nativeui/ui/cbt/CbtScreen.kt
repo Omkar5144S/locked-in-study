@@ -186,6 +186,11 @@ fun CbtScreen(
                 val updatedHistory = withContext(Dispatchers.IO) { CbtSessionStore.loadHistory(context) }
                 activeSession = submitted
                 history = updatedHistory
+                val cbtSummary = CbtSessionStore.computeSummary(submitted)
+                if (cbtSummary.attempted > 0) {
+                    app.omkar.lockedin.nativeui.data.EconomyAndPetStore.awardPyqProgress(context, cbtSummary.attempted, cbtSummary.accuracyPercent ?: 0)
+                    app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playSuccess(context)
+                }
                 onSessionLogged()
                 break
             } else {
@@ -227,7 +232,14 @@ fun CbtScreen(
                 activeSession = submitted
                 history = updatedHist
                 resumableSession = null
-                if (!wasSubmitted) onSessionLogged()
+                if (!wasSubmitted) {
+                    val cbtSummary = CbtSessionStore.computeSummary(submitted)
+                    if (cbtSummary.attempted > 0) {
+                        app.omkar.lockedin.nativeui.data.EconomyAndPetStore.awardPyqProgress(context, cbtSummary.attempted, cbtSummary.accuracyPercent ?: 0)
+                        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playSuccess(context)
+                    }
+                    onSessionLogged()
+                }
             }
         }
     }

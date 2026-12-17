@@ -138,6 +138,12 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lockedin" android:host="pod" />
+            </intent-filter>
         </activity>
 
         <activity
@@ -229,6 +235,15 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_exam_countdown_info" />
+        </receiver>
+        <receiver android:name=".TodaysThreeWidgetProvider" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="app.omkar.lockedin.ACTION_TODAYS_THREE_WIDGET_REFRESH" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_todays_three_info" />
         </receiver>
 
         <receiver
