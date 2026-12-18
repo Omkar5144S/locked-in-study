@@ -4,9 +4,12 @@ import app.omkar.lockedin.R
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import app.omkar.lockedin.Application
+import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,6 +90,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
@@ -189,6 +193,17 @@ fun PyqBankScreen(
     var practiceStreak by remember { mutableIntStateOf(0) }
     var selectedOpt by remember { mutableStateOf<Int?>(null) }
     var showSolution by remember { mutableStateOf(false) }
+    // Phase 2: per-question timing (in-memory only, no visible timer).
+    // null => elapsed not measured (e.g. process death); recorded as timeMs = -1.
+    var practiceQuestionShownAtMs by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(mode, practiceIndex, practiceQueue) {
+        practiceQuestionShownAtMs = if (mode == PyqMode.PRACTICE) {
+            System.currentTimeMillis()
+        } else {
+            null
+        }
+    }
 
     // Notification permission launcher for Android 13+
     val notifPermLauncher = rememberLauncherForActivityResult(
@@ -398,8 +413,23 @@ fun PyqBankScreen(
                 onSelectOption = { optIdx ->
                     if (selectedOpt != null) return@PracticePyqView
                     val q = practiceQueue.getOrNull(practiceIndex) ?: return@PracticePyqView
+                    val shownAt = practiceQuestionShownAtMs
+                    val timeMs = if (shownAt != null) {
+                        (System.currentTimeMillis() - shownAt).coerceAtLeast(0L)
+                    } else {
+                        -1L
+                    }
                     selectedOpt = optIdx
                     val correct = PyqBankStore.recordAttempt(context, q, optIdx)
+                    recordPyqAttemptToRoom(
+                        context = context,
+                        question = q,
+                        correct = correct,
+                        timeMs = timeMs,
+                        errorClass = if (correct) null else MistakeErrorClass.CONCEPT.name,
+                        sourceScreen = if (q.id == dailyQuestion?.id) "DailySet" else "PracticeMode"
+                    )
+                    practiceQuestionShownAtMs = null
                     stats = PyqBankStore.getStats(context)
                     practiceStreak = if (correct) practiceStreak + 1 else 0
                     if (q.id == dailyQuestion?.id) {
@@ -1062,9 +1092,20 @@ private fun TimedPyqView(
     var testSeed by remember { mutableStateOf(0L) }
     var activeTest by remember { mutableStateOf<List<PyqQuestion>>(emptyList()) }
     val answers = remember { mutableStateMapOf<Int, Int>() }
+    // Phase 2: per-question elapsed ms keyed by question index; -1 if unmeasured.
+    val answerTimeMs = remember { mutableStateMapOf<Int, Long>() }
+    var currentQuestionShownAtMs by remember { mutableStateOf<Long?>(null) }
     var currentIdx by remember { mutableIntStateOf(0) }
     var remainingSec by remember { mutableIntStateOf(30 * 60) }
     var submitted by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentIdx, activeTest, submitted) {
+        currentQuestionShownAtMs = if (activeTest.isNotEmpty() && !submitted) {
+            System.currentTimeMillis()
+        } else {
+            null
+        }
+    }
 
     val submitTest: () -> Unit = {
         if (!submitted && activeTest.isNotEmpty()) {
@@ -1076,7 +1117,15 @@ private fun TimedPyqView(
                 if (chosen != null) {
                     answered++
                     if (chosen == q.ans) correct++
-                    PyqBankStore.recordAttempt(context, q, chosen)
+                    val isCorrect = PyqBankStore.recordAttempt(context, q, chosen)
+                    recordPyqAttemptToRoom(
+                        context = context,
+                        question = q,
+                        correct = isCorrect,
+                        timeMs = answerTimeMs[idx] ?: -1L,
+                        errorClass = if (isCorrect) null else MistakeErrorClass.CONCEPT.name,
+                        sourceScreen = "TimedTest"
+                    )
                 }
             }
             if (answered > 0) {
@@ -1119,6 +1168,8 @@ private fun TimedPyqView(
                 testSeed = seed
                 activeTest = PyqBankLogic.timedSelection(allQuestions, count = 20, seed = seed)
                 answers.clear()
+                answerTimeMs.clear()
+                currentQuestionShownAtMs = System.currentTimeMillis()
                 currentIdx = 0
                 remainingSec = 30 * 60
                 submitted = false
@@ -1253,7 +1304,15 @@ private fun TimedPyqView(
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (isSelected) IndigoDim.copy(alpha = 0.5f) else SlateSurface)
                     .border(1.dp, if (isSelected) IndigoPrimary else SlateBorder, RoundedCornerShape(12.dp))
-                    .clickable { answers[currentIdx] = optIdx }
+                    .clickable {
+                        answers[currentIdx] = optIdx
+                        val shownAt = currentQuestionShownAtMs
+                        answerTimeMs[currentIdx] = if (shownAt != null) {
+                            (System.currentTimeMillis() - shownAt).coerceAtLeast(0L)
+                        } else {
+                            -1L
+                        }
+                    }
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1388,6 +1447,36 @@ private fun PyqAnalyticsView(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Phase 2: persists one PYQ attempt into Room (PyqAttemptEntity + ChapterStatsEntity)
+ * off the main thread. Side-effect only; legacy SP stats_json is still written by
+ * PyqBankStore.recordAttempt. [timeMs] = -1 means elapsed time was not measured.
+ */
+private fun recordPyqAttemptToRoom(
+    context: Context,
+    question: PyqQuestion,
+    correct: Boolean,
+    timeMs: Long,
+    errorClass: String?,
+    sourceScreen: String
+) {
+    val app = context.applicationContext as? Application ?: return
+    val container = app.getContainer()
+    container.applicationScope.launch(Dispatchers.IO) {
+        runCatching {
+            container.pyqAttemptRepository.recordAttempt(
+                questionId = question.id,
+                subject = question.subject,
+                chapter = question.chapter,
+                correct = correct,
+                timeMs = timeMs,
+                errorClass = errorClass,
+                sourceScreen = sourceScreen
+            )
         }
     }
 }

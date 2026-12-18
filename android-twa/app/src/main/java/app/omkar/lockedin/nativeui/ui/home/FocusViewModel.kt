@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.home
 
 import android.app.Application
+import app.omkar.lockedin.Application as LockedInApplication
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -415,9 +416,23 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 val questions = PyqBankStore.loadBundled(ctx) +
                     PyqBankStore.loadImported(ctx) +
                     PyqBankStore.loadCachedCustom(ctx)
-                val weakChapters = PyqBankLogic.weakestChapters(
+                // Phase 2: prefer Room chapter_stats; fall back to legacy stats_json
+                // when Room has no migrated or recorded attempts yet.
+                val repoAccuracies = runCatching {
+                    val container = (ctx.applicationContext as? LockedInApplication)?.getContainer()
+                    if (container == null) {
+                        emptyList()
+                    } else {
+                        PyqBankLogic.chapterAccuracyFromRepo(container.pyqAttemptRepository, questions)
+                    }
+                }.getOrDefault(emptyList())
+                val accuracies = if (repoAccuracies.isNotEmpty()) {
+                    repoAccuracies
+                } else {
                     PyqBankLogic.chapterAccuracy(questions, PyqBankStore.getStats(ctx))
-                ).map { TodaySnapshot.WeakChapter(it.chapter, it.subject, it.accuracyPercent) }
+                }
+                val weakChapters = PyqBankLogic.weakestChapters(accuracies)
+                    .map { TodaySnapshot.WeakChapter(it.chapter, it.subject, it.accuracyPercent) }
                 val entries = NotesPowerStore.loadIndex(ctx)
                 val recentNotes = entries.take(3).map {
                     TodaySnapshot.RecentNote(

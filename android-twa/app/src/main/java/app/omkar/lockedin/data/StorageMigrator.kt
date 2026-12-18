@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.room.withTransaction
 import app.omkar.lockedin.data.db.AppDatabase
+import app.omkar.lockedin.data.db.ChapterStatsEntity
 import app.omkar.lockedin.data.db.MistakeEntity
 import app.omkar.lockedin.data.db.SessionEntity
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
@@ -22,7 +23,9 @@ data class MigrationReport(
     val sessionRows: Int = 0,
     val mistakeRows: Int = 0,
     val parsedEntryCounts: Map<String, Int> = emptyMap(),
-    val rowLimitExceeded: List<String> = emptyList()
+    val rowLimitExceeded: List<String> = emptyList(),
+    val chapterStatsRows: Int = 0,
+    val skippedAlreadyDoneV2: Boolean = false
 )
 
 /**
@@ -39,6 +42,10 @@ object StorageMigrator {
     const val KEY_MIGRATION_DONE = "migration_v1_done"
     const val PER_BLOB_FLAG_PREFIX = "migration_v1_done_"
 
+    const val KEY_MIGRATION_V2_DONE = "migration_v2_done"
+    const val PER_BLOB_V2_FLAG_PREFIX = "migration_v2_done_"
+    const val BLOB_V2_STATS = "stats_json"
+
     const val BLOB_STUDY_SESSIONS = "study_sessions_json"
     const val BLOB_POWER_BREAKS = "power_break_sessions_json"
     const val BLOB_LECTURE_CHECKPOINTS = "lecture_checkpoints_json"
@@ -48,6 +55,8 @@ object StorageMigrator {
     const val MAX_ROWS_PER_BLOB = 100
 
     fun flagKey(blobName: String): String = PER_BLOB_FLAG_PREFIX + blobName
+
+    fun v2FlagKey(blobName: String): String = PER_BLOB_V2_FLAG_PREFIX + blobName
 
     /**
      * Starts the migration on an application-scoped IO coroutine. Called from
@@ -64,7 +73,11 @@ object StorageMigrator {
         }
     }
 
-    suspend fun migrate(context: Context, database: AppDatabase): MigrationReport =
+    suspend fun migrate(
+        context: Context,
+        database: AppDatabase,
+        questions: List<app.omkar.lockedin.nativeui.data.PyqQuestion>? = null
+    ): MigrationReport =
         withContext(Dispatchers.IO) {
             val appContext = context.applicationContext
             val mainPrefs = appContext.getSharedPreferences(PREFS_MAIN, Context.MODE_PRIVATE)
@@ -72,7 +85,19 @@ object StorageMigrator {
 
             if (mainPrefs.getBoolean(KEY_MIGRATION_DONE, false)) {
                 Log.i(TAG, "already migrated")
-                return@withContext MigrationReport(skippedAlreadyDone = true)
+                var v2Rows = 0
+                var v2Skipped = false
+                runCatching { migrateV2(appContext, database, questions) }
+                    .onSuccess {
+                        v2Rows = it.rows
+                        v2Skipped = it.skippedAlreadyDone
+                    }
+                    .onFailure { Log.e(TAG, "Migration v2 failed", it) }
+                return@withContext MigrationReport(
+                    skippedAlreadyDone = true,
+                    chapterStatsRows = v2Rows,
+                    skippedAlreadyDoneV2 = v2Skipped
+                )
             }
 
             val migrated = mutableListOf<String>()
@@ -153,11 +178,20 @@ object StorageMigrator {
                 mainPrefs.edit().putBoolean(KEY_MIGRATION_DONE, true).commit()
             }
 
+            var v2Rows = 0
+            var v2Skipped = false
+            runCatching { migrateV2(appContext, database, questions) }
+                .onSuccess {
+                    v2Rows = it.rows
+                    v2Skipped = it.skippedAlreadyDone
+                }
+                .onFailure { Log.e(TAG, "Migration v2 failed", it) }
+
             Log.i(
                 TAG,
                 "Migration row counts: sessions=$sessionRows, mistakes=$mistakeRows, " +
-                    "pyqAttempts=0, cards=0, syllabusSubjects=0, syllabusChapters=0, " +
-                    "syllabusTopics=0, mockTests=0, mockResults=0"
+                    "chapterStats=$v2Rows, pyqAttempts=0, cards=0, syllabusSubjects=0, " +
+                    "syllabusChapters=0, syllabusTopics=0, mockTests=0, mockResults=0"
             )
             if (!complete) {
                 Log.w(TAG, "Migration incomplete; failed blobs=$failed (will retry on next launch)")
@@ -170,9 +204,148 @@ object StorageMigrator {
                 sessionRows = sessionRows,
                 mistakeRows = mistakeRows,
                 parsedEntryCounts = parsedCounts,
-                rowLimitExceeded = overLimit
+                rowLimitExceeded = overLimit,
+                chapterStatsRows = v2Rows,
+                skippedAlreadyDoneV2 = v2Skipped
             )
         }
+
+    data class V2Report(
+        val skippedAlreadyDone: Boolean = false,
+        val rows: Int = 0,
+        val skippedQuestionIds: Int = 0,
+        val bankUnavailable: Boolean = false
+    )
+
+    /**
+     * v2: migrates legacy stats_json (per-question aggregate `{id: {a, c}}`)
+     * into ChapterStatsEntity by joining question ids against the bundled PYQ
+     * bank. Gated on `migration_v2_done` + per-blob
+     * `migration_v2_done_stats_json`; idempotent (absolute upsert); preserves
+     * stats_json. [questions] is injectable for tests; null loads bundled bank.
+     */
+    suspend fun migrateV2(
+        context: Context,
+        database: AppDatabase,
+        questions: List<app.omkar.lockedin.nativeui.data.PyqQuestion>? = null
+    ): V2Report = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val mainPrefs = appContext.getSharedPreferences(PREFS_MAIN, Context.MODE_PRIVATE)
+        val pyqPrefs = appContext.getSharedPreferences(PREFS_PYQ, Context.MODE_PRIVATE)
+
+        if (mainPrefs.getBoolean(KEY_MIGRATION_V2_DONE, false)) {
+            Log.i(TAG, "v2 already migrated")
+            return@withContext V2Report(skippedAlreadyDone = true)
+        }
+        val blobFlag = v2FlagKey(BLOB_V2_STATS)
+        if (mainPrefs.getBoolean(blobFlag, false)) {
+            markV2Done(mainPrefs, blobFlag)
+            return@withContext V2Report(skippedAlreadyDone = true)
+        }
+
+        val statsRaw = readPyqOrMain(pyqPrefs, mainPrefs, BLOB_V2_STATS)
+        if (statsRaw.isNullOrBlank()) {
+            markV2Done(mainPrefs, blobFlag)
+            Log.i(TAG, "Migrated blob $BLOB_V2_STATS (v2): entries=0, chapterRows=0")
+            return@withContext V2Report()
+        }
+
+        val root = try {
+            JSONObject(statsRaw)
+        } catch (e: Exception) {
+            Log.e(TAG, "Skipping corrupt stats_json for v2; will retry later", e)
+            return@withContext V2Report()
+        }
+
+        val parsed = parseAttemptStats(root) ?: return@withContext V2Report()
+        if (parsed.isEmpty()) {
+            markV2Done(mainPrefs, blobFlag)
+            return@withContext V2Report()
+        }
+
+        val bank = questions ?: runCatching {
+            app.omkar.lockedin.nativeui.data.PyqBankStore.loadBundled(appContext)
+        }.getOrDefault(emptyList())
+        if (bank.isEmpty()) {
+            Log.w(TAG, "Bundled PYQ bank unavailable; v2 chapter stats migration deferred")
+            return@withContext V2Report(bankUnavailable = true)
+        }
+
+        val (rows, skippedQuestionIds) =
+            chapterStatsFromStatsJson(parsed, bank, System.currentTimeMillis())
+        if (rows.isNotEmpty()) {
+            database.chapterStatsDao().upsertAll(rows)
+        }
+        markV2Done(mainPrefs, blobFlag)
+        Log.i(
+            TAG,
+            "Migrated blob $BLOB_V2_STATS (v2): entries=${parsed.size}, chapterRows=${rows.size}, " +
+                "skippedQuestionIds=$skippedQuestionIds"
+        )
+        V2Report(rows = rows.size, skippedQuestionIds = skippedQuestionIds)
+    }
+
+    /** Persists the v2 completion flags synchronously (commit, like v1). */
+    private fun markV2Done(mainPrefs: SharedPreferences, blobFlag: String) {
+        mainPrefs.edit()
+            .putBoolean(blobFlag, true)
+            .putBoolean(KEY_MIGRATION_V2_DONE, true)
+            .commit()
+    }
+
+    /** Parses stats_json into questionId -> (attempted, correct); null if corrupt. */
+    internal fun parseAttemptStats(root: JSONObject): Map<String, Pair<Int, Int>>? {
+        return try {
+            val parsed = linkedMapOf<String, Pair<Int, Int>>()
+            val ids = root.keys()
+            while (ids.hasNext()) {
+                val id = ids.next()
+                val item = root.optJSONObject(id) ?: continue
+                val attempted = item.optInt("a", 0).coerceAtLeast(0)
+                val correct = item.optInt("c", 0).coerceAtLeast(0)
+                if (attempted <= 0) continue
+                parsed[id] = attempted to correct
+            }
+            parsed
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Joins per-question stats against the bundled bank and sums per
+     * (subject, chapter). Returns (rows, skippedUnknownQuestionIds).
+     */
+    internal fun chapterStatsFromStatsJson(
+        parsed: Map<String, Pair<Int, Int>>,
+        bank: List<app.omkar.lockedin.nativeui.data.PyqQuestion>,
+        nowMs: Long
+    ): Pair<List<ChapterStatsEntity>, Int> {
+        val byId = bank.associateBy { it.id }
+        val grouped = linkedMapOf<Pair<String, String>, IntArray>()
+        var skippedQuestionIds = 0
+        for ((id, counts) in parsed) {
+            val q = byId[id]
+            if (q == null) {
+                skippedQuestionIds++
+                continue
+            }
+            val key = q.subject to q.chapter
+            val acc = grouped.getOrPut(key) { intArrayOf(0, 0) }
+            acc[0] += counts.second // correct
+            acc[1] += counts.first // attempted
+        }
+        val rows = grouped.map { (key, acc) ->
+            ChapterStatsEntity(
+                subject = key.first,
+                chapter = key.second,
+                correctCount = acc[0],
+                totalCount = acc[1],
+                lastUpdatedMs = nowMs
+            )
+        }
+        return rows to skippedQuestionIds
+    }
 
     private fun readPyqOrMain(
         prefsFor: SharedPreferences,

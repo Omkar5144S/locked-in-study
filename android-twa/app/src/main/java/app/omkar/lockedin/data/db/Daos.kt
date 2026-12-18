@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 
 @Dao
 interface SessionEntityDao {
@@ -168,4 +169,44 @@ interface MockResultDao {
 
     @Query("SELECT COUNT(*) FROM mock_results")
     suspend fun count(): Int
+}
+
+@Dao
+abstract class ChapterStatsDao {
+    @Query("SELECT * FROM chapter_stats WHERE subject = :subject AND chapter = :chapter")
+    abstract suspend fun get(subject: String, chapter: String): ChapterStatsEntity?
+
+    @Query("SELECT * FROM chapter_stats ORDER BY subject ASC, chapter ASC")
+    abstract suspend fun getAll(): List<ChapterStatsEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun upsert(entity: ChapterStatsEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun upsertAll(entities: List<ChapterStatsEntity>)
+
+    @Query("SELECT COUNT(*) FROM chapter_stats")
+    abstract suspend fun count(): Int
+
+    @Query("DELETE FROM chapter_stats")
+    abstract suspend fun clear()
+
+    @Transaction
+    open suspend fun increment(
+        subject: String,
+        chapter: String,
+        correct: Boolean,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        val existing = get(subject, chapter)
+        upsert(
+            ChapterStatsEntity(
+                subject = subject,
+                chapter = chapter,
+                correctCount = (existing?.correctCount ?: 0) + if (correct) 1 else 0,
+                totalCount = (existing?.totalCount ?: 0) + 1,
+                lastUpdatedMs = nowMs
+            )
+        )
+    }
 }

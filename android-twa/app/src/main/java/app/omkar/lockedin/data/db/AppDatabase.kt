@@ -5,12 +5,15 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
         SessionEntity::class,
         MistakeEntity::class,
         PyqAttemptEntity::class,
+        ChapterStatsEntity::class,
         SyllabusSubjectEntity::class,
         SyllabusChapterEntity::class,
         SyllabusTopicEntity::class,
@@ -18,7 +21,7 @@ import androidx.room.TypeConverters
         MockTestEntity::class,
         MockResultEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -26,6 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sessionEntityDao(): SessionEntityDao
     abstract fun mistakeEntityDao(): MistakeEntityDao
     abstract fun pyqAttemptEntityDao(): PyqAttemptEntityDao
+    abstract fun chapterStatsDao(): ChapterStatsDao
     abstract fun syllabusSubjectDao(): SyllabusSubjectDao
     abstract fun syllabusChapterDao(): SyllabusChapterDao
     abstract fun syllabusTopicDao(): SyllabusTopicDao
@@ -36,8 +40,27 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         const val DB_NAME = "lockedin.db"
 
+        /**
+         * v1 -> v2: adds the per-chapter aggregate table populated from the
+         * legacy stats_json blob by StorageMigrator v2.
+         */
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `chapter_stats` (" +
+                        "`subject` TEXT NOT NULL, " +
+                        "`chapter` TEXT NOT NULL, " +
+                        "`correctCount` INTEGER NOT NULL, " +
+                        "`totalCount` INTEGER NOT NULL, " +
+                        "`lastUpdatedMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`subject`, `chapter`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                .addMigrations(MIGRATION_1_2)
                 .build()
     }
 }

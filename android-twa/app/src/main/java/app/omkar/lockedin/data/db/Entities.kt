@@ -42,6 +42,15 @@ data class PyqAttemptEntity(
     val sourceScreen: String
 )
 
+@Entity(tableName = "chapter_stats", primaryKeys = ["subject", "chapter"])
+data class ChapterStatsEntity(
+    val subject: String,
+    val chapter: String,
+    val correctCount: Int,
+    val totalCount: Int,
+    val lastUpdatedMs: Long
+)
+
 @Entity(tableName = "syllabus_subjects")
 data class SyllabusSubjectEntity(
     @PrimaryKey val id: String,

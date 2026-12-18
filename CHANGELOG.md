@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.0.2 — Per-Question Attempt Tracking (2026-12-18)
+
+- **Room schema v2 (`data/db/Entities.kt`, `Daos.kt`, `AppDatabase.kt`)**: Added `ChapterStatsEntity` (PK `subject, chapter`; correct/total counts, lastUpdatedMs), `ChapterStatsDao` (`get`, `getAll`, `upsert`, `upsertAll`, transactional `increment`, `count`, `clear`), DB version `1 → 2`, and `MIGRATION_1_2` registered in `AppDatabase.build`; exported `app/schemas/.../2.json`.
+- **Stats migration (`data/StorageMigrator.kt`)**: Added `migrateV2` gated on `migration_v2_done` + per-blob `migration_v2_done_stats_json`; parses legacy `stats_json` (`{questionId: {a, c}}`), joins question ids against the bundled PYQ bank, upserts absolute per-chapter aggregates (idempotent), skips unknown ids, preserves `stats_json`, retries corrupt blobs safely, and runs even when `migration_v1_done` is already set.
+- **Per-attempt writes (`data/repository/Repositories.kt`, `di/AppContainer.kt`, `ui/ai/PyqBankScreen.kt`)**: `PyqAttemptRepository.recordAttempt(...)` inserts a `PyqAttemptEntity` row and increments `ChapterStatsEntity`; both PYQ answer flows (Practice and Timed submit) now record attempts with per-question elapsed time (`-1` sentinel when unmeasured), errorClass (`CONCEPT` for wrong) and sourceScreen (`DailySet`, `PracticeMode`, `TimedTest`). No UI or scoring changes; legacy `PyqBankStore.recordAttempt` still dual-writes `stats_json`.
+- **Accuracy reads (`nativeui/data/PyqBankStore.kt`, `ui/home/FocusViewModel.kt`)**: Added `PyqBankLogic.chapterAccuracyFromRepo` and `weakestChaptersFromRepo`; `FocusViewModel.refreshToday` reads Room first and falls back to legacy `stats_json` when Room has no rows. Existing `chapterAccuracy`/`weakestChapters` signatures unchanged.
+- **Tests**: 22 new tests (16 Room-backed + 6 pure logic) covering DAO, repository, repo-backed accuracy/weakest, migration seeding/idempotency/corruption/empty/v1-flag compatibility, and stats mapping. `npm test` untouched. Robolectric Room tests cannot execute in the Termux aarch64 Android environment (native SQLite `.so` is glibc; pre-existing DAO tests fail identically); 402 non-Room tests pass.
+- **Version bump**: `3.0.2` / `versionCode 271`.
+
 ## v3.0.1 — Room Foundation (2026-12-18)
 
 - **Room schema & DAOs (`data/db/Entities.kt`, `Daos.kt`, `Converters.kt`, `AppDatabase.kt`)**: Added the 9 Phase 1 entities (`SessionEntity`, `MistakeEntity`, `PyqAttemptEntity`, `SyllabusSubjectEntity`, `SyllabusChapterEntity`, `SyllabusTopicEntity`, `CardEntity`, `MockTestEntity`, `MockResultEntity`) with `List<String>` TypeConverters, version 1 exported schema (`app/schemas/.../1.json`), and DAOs for all tables.

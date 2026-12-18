@@ -2,6 +2,8 @@ package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
 import app.omkar.lockedin.PresenceAuth
+import app.omkar.lockedin.data.db.ChapterStatsEntity
+import app.omkar.lockedin.data.repository.PyqAttemptRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -251,6 +253,49 @@ object PyqBankLogic {
             .filter { it.attempted > 0 }
             .sortedWith(compareBy<PyqChapterAccuracy> { it.accuracyPercent }.thenByDescending { it.attempted })
             .take(limit)
+    }
+
+    /**
+     * Phase 2: Room-backed accuracy from ChapterStatsEntity. When [questions]
+     * is non-empty, rows are filtered to chapters present in that bank so the
+     * result matches the legacy question-driven grouping. Callers fall back to
+     * [chapterAccuracy] with stats_json when the repo is empty.
+     */
+    suspend fun chapterAccuracyFromRepo(
+        repo: PyqAttemptRepository,
+        questions: List<PyqQuestion> = emptyList()
+    ): List<PyqChapterAccuracy> = chapterAccuracyFromStats(repo.getChapterStats(), questions)
+
+    suspend fun weakestChaptersFromRepo(
+        repo: PyqAttemptRepository,
+        limit: Int = 5
+    ): List<PyqChapterAccuracy> = weakestChapters(repo.getChapterAccuracy(), limit)
+
+    internal fun chapterAccuracyFromStats(
+        rows: List<ChapterStatsEntity>,
+        questions: List<PyqQuestion>
+    ): List<PyqChapterAccuracy> {
+        if (rows.isEmpty()) return emptyList()
+        val knownPairs: Set<Pair<String, String>>? =
+            if (questions.isEmpty()) null else questions.map { it.chapter to it.subject }.toSet()
+        return rows
+            .filter { row ->
+                row.totalCount > 0 && (knownPairs == null || (row.chapter to row.subject) in knownPairs)
+            }
+            .map { row ->
+                val pct = ((row.correctCount * 100.0) / row.totalCount).toInt()
+                PyqChapterAccuracy(
+                    chapter = row.chapter,
+                    subject = row.subject,
+                    attempted = row.totalCount,
+                    correct = row.correctCount,
+                    accuracyPercent = pct
+                )
+            }
+            .sortedWith(
+                compareBy<PyqChapterAccuracy> { it.accuracyPercent }
+                    .thenByDescending { it.attempted }
+            )
     }
 
     fun timedSelection(
