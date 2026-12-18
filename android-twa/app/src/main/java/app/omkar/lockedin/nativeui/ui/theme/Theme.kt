@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.core.design.AuroraThemeTokens
 import app.omkar.lockedin.nativeui.data.AppThemeId
 import kotlin.math.max
 import kotlin.math.min
@@ -346,6 +347,58 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         secondaryDim = Color(0xFF581C87),
         accent = Color(0xFFFBBF24)
     )
+    AppThemeId.AURORA_PRISM -> AuroraThemeTokens.AuroraPrism.let { spec ->
+        darkPalette(
+            id = AppThemeId.AURORA_PRISM,
+            surface0 = spec.surface0,
+            border = spec.border,
+            primary = spec.primary,
+            primaryBright = spec.primaryBright,
+            primaryDim = spec.primaryDim,
+            secondary = spec.secondary,
+            secondaryDim = spec.secondaryDim,
+            accent = spec.accent,
+            textPrimary = spec.textPrimary,
+            textSecondary = spec.textSecondary,
+            textMuted = spec.textMuted
+        )
+    }
+    AppThemeId.PRISM_DAYLIGHT -> AuroraThemeTokens.PrismDaylight.let { spec ->
+        LockedInPalette(
+            id = AppThemeId.PRISM_DAYLIGHT,
+            surface0 = spec.surface0,
+            surface1 = Color(0xFFEDF2F8),
+            surface2 = Color(0xFFE2E9F3),
+            surface3 = Color(0xFFFFFFFF),
+            border = spec.border,
+            primary = spec.primary,
+            primaryBright = spec.primaryBright,
+            primaryDim = spec.primaryDim,
+            secondary = spec.secondary,
+            secondaryDim = spec.secondaryDim,
+            accent = spec.accent,
+            textPrimary = spec.textPrimary,
+            textSecondary = spec.textSecondary,
+            textMuted = spec.textMuted,
+            isLight = true
+        )
+    }
+    AppThemeId.DEEP_NEBULA -> AuroraThemeTokens.DeepNebula.let { spec ->
+        darkPalette(
+            id = AppThemeId.DEEP_NEBULA,
+            surface0 = spec.surface0,
+            border = spec.border,
+            primary = spec.primary,
+            primaryBright = spec.primaryBright,
+            primaryDim = spec.primaryDim,
+            secondary = spec.secondary,
+            secondaryDim = spec.secondaryDim,
+            accent = spec.accent,
+            textPrimary = spec.textPrimary,
+            textSecondary = spec.textSecondary,
+            textMuted = spec.textMuted
+        )
+    }
 }
 
 private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {

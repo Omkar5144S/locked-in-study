@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import app.omkar.lockedin.core.model.SubjectAmbientTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -111,7 +112,8 @@ internal fun resolveAmbientFocusState(
 internal fun ambientGradientColors(
     state: AmbientFocusState,
     isLight: Boolean,
-    timeOfDayTone: TimeOfDayTone? = null
+    timeOfDayTone: TimeOfDayTone? = null,
+    subject: SubjectAmbientTheme = SubjectAmbientTheme.GENERAL
 ): Pair<Color, Color> {
     val alphaPrimary = if (isLight) 0.065f else 0.08f
     val alphaSecondary = if (isLight) 0.065f else 0.065f
@@ -134,8 +136,13 @@ internal fun ambientGradientColors(
                     AmbientNeutralSecondary.copy(alpha = alphaSecondary * 0.75f)
         }
         AmbientFocusState.FOCUSING ->
-            AmbientBluePrimary.copy(alpha = alphaPrimary) to
-                AmbientBlueSecondary.copy(alpha = alphaSecondary)
+            if (subject == SubjectAmbientTheme.GENERAL) {
+                AmbientBluePrimary.copy(alpha = alphaPrimary) to
+                    AmbientBlueSecondary.copy(alpha = alphaSecondary)
+            } else {
+                Color(subject.primaryHex).copy(alpha = alphaPrimary) to
+                    Color(subject.secondaryHex).copy(alpha = alphaSecondary)
+            }
         AmbientFocusState.BREAK ->
             AmbientAmberPrimary.copy(alpha = alphaPrimary) to
                 AmbientAmberSecondary.copy(alpha = alphaSecondary)
@@ -154,6 +161,7 @@ internal fun ambientGradientColors(
 fun AmbientBackground(
     focusState: AmbientFocusState,
     modifier: Modifier = Modifier,
+    subject: SubjectAmbientTheme = SubjectAmbientTheme.GENERAL,
     content: @Composable BoxScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -173,7 +181,7 @@ fun AmbientBackground(
     val motionScale = rememberMotionDurationScale()
     val durationMs = if (motionScale <= 0f) 0 else AMBIENT_TRANSITION_MS
     val tone = if (adaptiveEnabled) resolveTimeOfDayTone(currentHour) else null
-    val (targetTop, targetBottom) = ambientGradientColors(focusState, palette.isLight, tone)
+    val (targetTop, targetBottom) = ambientGradientColors(focusState, palette.isLight, tone, subject)
 
     val topOrbColor by animateColorAsState(
         targetValue = targetTop,

@@ -40,8 +40,8 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 268
-        versionName "2.9.0"
+        versionCode 269
+        versionName "3.0.0"
         buildConfigField "String", "TURN_URLS", "\"${turnUrls.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_USERNAME", "\"${turnUsername.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_PASSWORD", "\"${turnPassword.replace('\\', '\\\\').replace('"', '\\"')}\""
@@ -125,6 +125,9 @@ repositories {
 }
 
 dependencies {
+    implementation project(':core:model')
+    implementation project(':core:design')
+    implementation project(':feature:copilot')
     implementation fileTree(include: ['*.jar'], dir: 'libs')
 
     def composeBom = platform('androidx.compose:compose-bom:2024.12.01')

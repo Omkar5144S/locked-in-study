@@ -6,8 +6,16 @@ import java.security.MessageDigest
 enum class AiArtifactFeature(val key: String) {
     ROADMAP("roadmap"),
     WHITEBOARD("whiteboard"),
-    MIND_MAP("mindmap")
+    MIND_MAP("mindmap"),
+    COPILOT("copilot")
 }
+
+data class CachedArtifactEntry(
+    val key: String,
+    val featureLabel: String,
+    val preview: String,
+    val cachedAtMs: Long
+)
 
 /**
  * File-backed, schema-versioned, size-capped cache for AI-generated study artifacts
@@ -98,6 +106,45 @@ class AiArtifactCache(
         return cacheDir.listFiles()
             ?.filter { it.isFile && it.name.endsWith(".cache") }
             ?.sumOf { it.length() } ?: 0L
+    }
+
+    @Synchronized
+    fun listCachedSummaries(limit: Int = 12, nowMs: Long = System.currentTimeMillis()): List<CachedArtifactEntry> {
+        if (!cacheDir.exists()) return emptyList()
+        return cacheDir.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".cache") }
+            ?.mapNotNull { file ->
+                try {
+                    val text = file.readText(Charsets.UTF_8)
+                    val nl = text.indexOf('\n')
+                    if (nl <= 0) return@mapNotNull null
+                    val parts = text.substring(0, nl).split('|')
+                    if (parts.size < 4 || parts[0] != HEADER_PREFIX) return@mapNotNull null
+                    val createdAt = parts[2].toLongOrNull() ?: 0L
+                    if (ttlMs > 0L && nowMs - createdAt > ttlMs) return@mapNotNull null
+                    val payload = text.substring(nl + 1).trim()
+                    if (payload.isBlank()) return@mapNotNull null
+                    val featureKey = file.name.substringBefore('_')
+                    val label = when (featureKey) {
+                        AiArtifactFeature.ROADMAP.key -> "Roadmap"
+                        AiArtifactFeature.WHITEBOARD.key -> "Whiteboard"
+                        AiArtifactFeature.MIND_MAP.key -> "Mind-Map"
+                        AiArtifactFeature.COPILOT.key -> "Copilot"
+                        else -> "Study Cache"
+                    }
+                    CachedArtifactEntry(
+                        key = file.nameWithoutExtension,
+                        featureLabel = label,
+                        preview = payload.take(400),
+                        cachedAtMs = createdAt
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            ?.sortedByDescending { it.cachedAtMs }
+            ?.take(limit.coerceAtLeast(1))
+            ?: emptyList()
     }
 
     @Synchronized

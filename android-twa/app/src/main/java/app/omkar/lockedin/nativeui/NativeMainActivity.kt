@@ -59,9 +59,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
@@ -80,6 +83,14 @@ import app.omkar.lockedin.FocusOverlayActivity
 import app.omkar.lockedin.OnboardingActivity
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.StreamingApkUpdater
+import app.omkar.lockedin.core.model.AdaptiveShellResolver
+import app.omkar.lockedin.core.model.CopilotContext
+import app.omkar.lockedin.core.model.EntitlementsProvider
+import app.omkar.lockedin.core.model.ProFeature
+import app.omkar.lockedin.core.model.resolveSubjectAmbientTheme
+import app.omkar.lockedin.feature.copilot.CopilotOverlayHost
+import app.omkar.lockedin.feature.copilot.CopilotTriggerChip
+import app.omkar.lockedin.nativeui.ai.CopilotController
 import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.ui.ai.PyqBankScreen
@@ -372,11 +383,26 @@ class NativeMainActivity : ComponentActivity() {
                 var pyqInitialChapter by remember { mutableStateOf<String?>(null) }
                 var isNotesImmersive by rememberSaveable { mutableStateOf(false) }
                 var topBarDialogOpen by remember { mutableStateOf(false) }
+                val copilotScope = rememberCoroutineScope()
+                val copilotController = remember { CopilotController(this@NativeMainActivity, copilotScope) }
+                val copilotState by copilotController.state.collectAsStateWithLifecycle()
+                val adaptiveShell = AdaptiveShellResolver.resolve(
+                    widthDp = LocalConfiguration.current.screenWidthDp,
+                    heightDp = LocalConfiguration.current.screenHeightDp
+                )
+                val currentCopilotContext = CopilotContext(
+                    destinationRoute = currentDestination.route,
+                    destinationLabel = currentDestination.label,
+                    activeSubject = uiState.subjectTag,
+                    activeTopic = workspaceState.microGoal,
+                    isFocusing = uiState.isRunning
+                )
                 val anyModalOrDialogOpen = showOnboardingAuth || showFirstWin || showCommandPalette || showCaptureSheet ||
                     showSettings || showSettingsHub ||
                     showAboutSheet || showAppearanceSheet || showAccountSheet || showProfileSheet ||
                     showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
-                    showCbtSimulator || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen
+                    showCbtSimulator || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen ||
+                    copilotState.isOpen
 
                 LaunchedEffect(currentDestination) {
                     if (currentDestination != LockedInDestination.Notes && isNotesImmersive) {
@@ -395,6 +421,9 @@ class NativeMainActivity : ComponentActivity() {
                     }
                 }
 
+                BackHandler(enabled = copilotState.isOpen) {
+                    copilotController.dismiss()
+                }
                 BackHandler(enabled = isNotesImmersive) {
                     isNotesImmersive = false
                 }
@@ -416,94 +445,48 @@ class NativeMainActivity : ComponentActivity() {
                     sessionJustCompleted = uiState.sessionJustCompleted
                 )
 
+                val subjectAmbient = resolveSubjectAmbientTheme(uiState.subjectTag)
                 AmbientBackground(
                     focusState = ambientState,
+                    subject = subjectAmbient,
                     modifier = Modifier
                         .fillMaxSize()
                         .onKeyEvent { keyEvent ->
-                            if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
-                            when {
-                                keyEvent.isCtrlPressed && keyEvent.key == Key.Z && keyEvent.isShiftPressed -> {
-                                    if (currentDestination == LockedInDestination.Notes) {
-                                        notebookViewModel.redoWhiteboardStroke(); true
-                                    } else false
-                                }
-                                keyEvent.isCtrlPressed && keyEvent.key == Key.Z -> {
-                                    if (currentDestination == LockedInDestination.Notes) {
-                                        notebookViewModel.undoWhiteboardStroke(); true
-                                    } else false
-                                }
-                                keyEvent.isCtrlPressed && keyEvent.key == Key.Y -> {
-                                    if (currentDestination == LockedInDestination.Notes) {
-                                        notebookViewModel.redoWhiteboardStroke(); true
-                                    } else false
-                                }
-                                else -> {
-                                    val digit = when (keyEvent.key) {
-                                        Key.One -> 1
-                                        Key.Two -> 2
-                                        Key.Three -> 3
-                                        Key.Four -> 4
-                                        Key.Five -> 5
-                                        else -> null
+                            AppShortcutHandler.handleKeyEvent(
+                                keyEvent = keyEvent,
+                                currentDestination = currentDestination,
+                                isTextFieldFocused = workspaceState.isTextInputFocused,
+                                isDialogOpen = anyModalOrDialogOpen,
+                                isVideoPlayerActive = activeStudyVideo != null,
+                                isCopilotOpen = copilotState.isOpen,
+                                onUndoStroke = notebookViewModel::undoWhiteboardStroke,
+                                onRedoStroke = notebookViewModel::redoWhiteboardStroke,
+                                onToggleCopilot = { copilotController.toggle(currentCopilotContext) },
+                                onDismissCopilot = copilotController::dismiss,
+                                onOpenCommandPalette = { showCommandPalette = true },
+                                onFocusAiDoubt = {
+                                    pendingStudySubTab = "ai"
+                                    currentDestination = LockedInDestination.Study
+                                    focusAiInputTrigger++
+                                },
+                                onSwitchDestination = { dest ->
+                                    currentDestination = dest
+                                    workspaceController.setDestination(dest)
+                                },
+                                onSwitchSplitTab = workspaceController::setSplitTab,
+                                onToggleVideoPlayPause = workspaceController::requestVideoPlayPauseToggle,
+                                onOpenTimestampNote = {
+                                    if (activeStudyVideo != null) {
+                                        workspaceController.requestOpenTimestampNote()
+                                    } else {
+                                        currentDestination = LockedInDestination.Notes
+                                        workspaceController.setDestination(LockedInDestination.Notes)
                                     }
-                                    val resolved = HardwareShortcutLogic.resolve(
-                                        keyDigit = digit,
-                                        isSpace = keyEvent.key == Key.Spacebar,
-                                        isKeyK = keyEvent.key == Key.K,
-                                        isKeyN = keyEvent.key == Key.N,
-                                        isCtrlPressed = keyEvent.isCtrlPressed,
-                                        isAltPressed = keyEvent.isAltPressed,
-                                        isShiftPressed = keyEvent.isShiftPressed,
-                                        isTextFieldFocused = workspaceState.isTextInputFocused,
-                                        isDialogOpen = anyModalOrDialogOpen,
-                                        isVideoPlayerActive = activeStudyVideo != null
-                                    )
-                                    when (resolved?.action) {
-                                        HardwareShortcutAction.OPEN_COMMAND_PALETTE -> {
-                                            showCommandPalette = true
-                                            true
-                                        }
-                                        HardwareShortcutAction.FOCUS_AI_DOUBT_INPUT -> {
-                                            pendingStudySubTab = "ai"
-                                            currentDestination = LockedInDestination.Study
-                                            focusAiInputTrigger++
-                                            true
-                                        }
-                                        HardwareShortcutAction.SWITCH_TAB -> {
-                                            LockedInDestination.entries.getOrNull(resolved.destinationIndex)?.let {
-                                                currentDestination = it
-                                                workspaceController.setDestination(it)
-                                            }
-                                            true
-                                        }
-                                        HardwareShortcutAction.SWITCH_SPLIT_PANE -> {
-                                            SplitTab.entries.getOrNull(resolved.destinationIndex)?.let {
-                                                workspaceController.setSplitTab(it)
-                                            }
-                                            true
-                                        }
-                                        HardwareShortcutAction.TOGGLE_VIDEO_PLAY_PAUSE -> {
-                                            workspaceController.requestVideoPlayPauseToggle()
-                                            true
-                                        }
-                                        HardwareShortcutAction.OPEN_TIMESTAMP_NOTE -> {
-                                            if (activeStudyVideo != null) {
-                                                workspaceController.requestOpenTimestampNote()
-                                            } else {
-                                                currentDestination = LockedInDestination.Notes
-                                                workspaceController.setDestination(LockedInDestination.Notes)
-                                            }
-                                            true
-                                        }
-                                        HardwareShortcutAction.TOGGLE_FOCUS_TIMER -> {
-                                            if (uiState.isRunning) focusViewModel.pause() else focusViewModel.startOrResume()
-                                            true
-                                        }
-                                        null -> false
-                                    }
+                                },
+                                onToggleFocusTimer = {
+                                    if (uiState.isRunning) focusViewModel.pause() else focusViewModel.startOrResume()
                                 }
-                            }
+                            )
                         }
                 ) {
                     Scaffold(
@@ -1721,6 +1704,37 @@ class NativeMainActivity : ComponentActivity() {
                             theaterPlayer(Modifier.fillMaxSize())
                         }
                     }
+
+                    if (!isNotesImmersive && activeStudyVideo == null && !copilotState.isOpen &&
+                        EntitlementsProvider.current.isEntitled(ProFeature.UNLIMITED_COPILOT_ARTIFACTS)
+                    ) {
+                        CopilotTriggerChip(
+                            availability = copilotState.availability,
+                            onClick = { copilotController.open(currentCopilotContext) },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(
+                                    end = 16.dp,
+                                    bottom = if (isLandscape) 16.dp else 92.dp
+                                )
+                        )
+                    }
+
+                    val copilotMotionScale = if (workspaceState.reducedMotion) 0f else 1f
+                    CopilotOverlayHost(
+                        state = copilotState,
+                        asSidePanel = adaptiveShell.copilotAsSidePanel,
+                        motionScale = copilotMotionScale,
+                        onDismiss = copilotController::dismiss,
+                        onQueryChange = copilotController::updateQuery,
+                        onSendPrompt = copilotController::sendPrompt,
+                        onSelectArtifact = copilotController::selectArtifact,
+                        onOpenByokSettings = {
+                            copilotController.dismiss()
+                            settingsSheetTitleRes = R.string.settings_byok_title
+                            showSettings = true
+                        }
+                    )
                 }
             }
         }

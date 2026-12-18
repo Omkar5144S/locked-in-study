@@ -26,7 +26,10 @@ enum class AppThemeId(
     AMOLED_BLACK("amoled_black", "AMOLED Pitch Black", 0, "True #000000 battery saver"),
     CYBER_EMERALD("cyber_emerald", "Cyber Emerald", 150, "Neon matrix green & dark carbon"),
     SOLAR_AMBER("solar_amber", "Solar Amber", 250, "Warm gold & obsidian bronze"),
-    SAKURA_DUSK("sakura_dusk", "Sakura Dusk", 400, "Rose-violet twilight glow");
+    SAKURA_DUSK("sakura_dusk", "Sakura Dusk", 400, "Rose-violet twilight glow"),
+    AURORA_PRISM("aurora_prism", "Aurora Prism (v3)", 0, "Electric aurora cyan & violet on deep space"),
+    PRISM_DAYLIGHT("prism_daylight", "Prism Daylight (v3)", 0, "Crisp daylight paper with cobalt & teal"),
+    DEEP_NEBULA("deep_nebula", "Deep Nebula (v3)", 0, "Nebula violet & rose on midnight slate");
 
     companion object {
         fun fromId(id: String?): AppThemeId = entries.firstOrNull { it.id == id } ?: MIDNIGHT_OBSIDIAN
