@@ -192,7 +192,7 @@ class StorageMigratorV2Test {
         assertTrue(report.skippedAlreadyDone)
         assertEquals(1, report.chapterStatsRows)
         assertFalse(report.skippedAlreadyDoneV2)
-        assertEquals(1, db.chapterStatsDao().get("Physics", "Kinematics")?.totalCount)
+        assertEquals(2, db.chapterStatsDao().get("Physics", "Kinematics")?.totalCount)
         assertEquals(1, db.chapterStatsDao().get("Physics", "Kinematics")?.correctCount)
         // SP blob untouched.
         assertEquals(raw, pyqPrefs.getString(StorageMigrator.BLOB_STATS, null))

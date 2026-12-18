@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.0.4 — CI Test Fixes (2026-12-18)
+
+- Fixed the two Room unit-test failures first exercised on CI (they cannot execute in the Termux aarch64 environment because the SQLite native library is glibc). Both were test bugs, not production bugs: `StorageMigratorV2Test.existingMigrationV1DoneFlagDoesNotBlockV2` asserted `totalCount = 1` for a legacy stats entry with `a = 2`, and `PyqAttemptRepositoryTest.recordAttemptWritesAttemptRowAndIncrementsChapterStats` assumed insertion order from a DAO that returns rows newest-first (`ORDER BY timestampMs DESC`).
+- No production code changed.
+- **Version bump**: `3.0.4` / `versionCode 273`.
+
 ## v3.0.3 — Syllabus Tracker and CBT Attempt Coverage (2026-12-18)
 
 - Added the JEE Main syllabus asset with 48 exact mappings to the bundled PYQ bank, syllabus import/re-import in Settings, chapter aliases, Room schema v3, completion calculations, and a compact Today coverage line. NEET is deferred until a Biology bank is available.

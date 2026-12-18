@@ -58,11 +58,14 @@ class PyqAttemptRepositoryTest {
             sourceScreen = "PracticeMode"
         )
 
+        // DAO returns attempts newest-first (ORDER BY timestampMs DESC).
         val rows = repo.getByQuestionId("q1")
         assertEquals(2, rows.size)
-        assertEquals(listOf(true, false), rows.map { it.correct })
-        assertEquals(12_000L, rows.first().timeMs)
+        assertEquals(listOf(false, true), rows.map { it.correct })
+        assertEquals(20_000L, rows.first().timeMs)
+        assertEquals(12_000L, rows.last().timeMs)
         assertEquals("CONCEPT", rows.first().errorClass)
+        assertNull(rows.last().errorClass)
         assertEquals("PracticeMode", rows.first().sourceScreen)
 
         val stat = repo.getChapterStats().single()
