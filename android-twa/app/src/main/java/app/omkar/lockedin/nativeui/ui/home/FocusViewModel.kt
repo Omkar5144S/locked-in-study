@@ -1285,7 +1285,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             mistakeNotes = state.sessionMistakeNotes
         )
         if (state.sessionMistakeNotes.isNotEmpty()) {
-            RevisionDeckStore.syncMistakeRevisionDeck(getApplication())
+            // Phase 5: GZIP deck rewrite is file IO; keep it off the main thread.
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { RevisionDeckStore.syncMistakeRevisionDeck(getApplication()) }
+            }
         }
         EconomyAndPetStore.awardFocusCoins(getApplication(), minutes, streak)
         if (streak > state.streakDays && streak in setOf(3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365)) {

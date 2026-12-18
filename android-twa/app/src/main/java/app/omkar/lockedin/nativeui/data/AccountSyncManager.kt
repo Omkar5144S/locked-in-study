@@ -148,7 +148,14 @@ object AccountSyncManager {
         loopJob = null
     }
 
-    /** Debounced sync after a local write (session saved, settings changed, ...). */
+    /**
+     * Debounced sync after a local write (session saved, settings changed, ...).
+     *
+     * Sprint 1 quarantine: sync reads SharedPreferences directly. Room is
+     * source of truth for app reads (Phases 1-4a). Multi-device merge and
+     * sync-from-Room migration are Phase 6 (Sprint 2) work. Do not modify
+     * sync behavior in Sprint 1.
+     */
     fun requestSync(context: Context) {
         val ctx = context.applicationContext
         appContext = ctx

@@ -3,6 +3,16 @@ package app.omkar.lockedin.nativeui.data
 import android.content.Context
 
 /**
+ * Call-site metadata for a wrong PYQ attempt. Card content depends only on the
+ * question, so this is carried for future use and never changes what is stored.
+ */
+data class AttemptContext(
+    val timeMs: Long = -1L,
+    val errorClass: String? = null,
+    val sourceScreen: String = ""
+)
+
+/**
  * Phase 4a: turns a wrong PYQ answer into a spaced-repetition card in the
  * `pyq_wrong` revision deck. Cards are deduped by question id, so a question
  * answered wrong several times yields one card.
@@ -44,6 +54,24 @@ object PyqWrongCardSeeder {
             context = context,
             deckId = DECK_ID,
             card = cardFor(question),
+            deckTitle = "PYQ Wrong Answers"
+        )
+    }
+
+    /**
+     * Phase 5: seeds every wrong PYQ in [wrongPairs] with one deck load and one
+     * GZIP write. Returns the number of cards actually added after dedupe.
+     */
+    suspend fun seedWrongPyqs(
+        ctx: Context,
+        wrongPairs: List<Pair<PyqQuestion, AttemptContext>>
+    ): Int {
+        if (wrongPairs.isEmpty()) return 0
+        val cards = wrongPairs.map { (question, _) -> cardFor(question) }
+        return RevisionDeckStore.addAutoCardsBatch(
+            context = ctx,
+            deckId = DECK_ID,
+            cards = cards,
             deckTitle = "PYQ Wrong Answers"
         )
     }

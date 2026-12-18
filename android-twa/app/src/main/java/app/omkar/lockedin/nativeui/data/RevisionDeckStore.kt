@@ -4,9 +4,12 @@ import android.content.Context
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -16,6 +19,12 @@ import java.util.zip.GZIPOutputStream
 object RevisionDeckStore {
     private const val DIR_NAME = "revision-decks"
     const val MISTAKE_DECK_ID = "mistakes"
+
+    /**
+     * Counts GZIP deck writes. Test instrumentation only: lets batching tests
+     * prove that a batch of cards costs one write instead of one per card.
+     */
+    internal val deckWriteCount = AtomicInteger(0)
 
     private fun decksDir(context: Context): File =
         File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
@@ -76,6 +85,38 @@ object RevisionDeckStore {
         )
         saveDeck(context, deck)
         return true
+    }
+
+    /**
+     * Adds [cards] to [deckId] with one deck load and one GZIP write, creating the
+     * deck when absent. Dedupes on [FlashcardItem.sourceId] against cards already
+     * in the deck and within the batch itself. Returns the number of cards added.
+     */
+    suspend fun addAutoCardsBatch(
+        context: Context,
+        deckId: String,
+        cards: List<FlashcardItem>,
+        deckTitle: String = "Revision Deck",
+        deckSubject: String = "All"
+    ): Int = withContext(Dispatchers.IO) {
+        if (cards.isEmpty()) return@withContext 0
+        val existing = loadDeck(context, deckId)
+        val seenSourceIds = existing?.cards.orEmpty().mapNotNull { it.sourceId }.toMutableSet()
+        val added = ArrayList<FlashcardItem>(cards.size)
+        for (card in cards) {
+            val sourceId = card.sourceId
+            if (sourceId != null && !seenSourceIds.add(sourceId)) continue
+            added += card.copy(deckId = deckId)
+        }
+        if (added.isEmpty()) return@withContext 0
+        val deck = RevisionDeck(
+            deckId = deckId,
+            title = existing?.title ?: deckTitle,
+            subject = existing?.subject ?: deckSubject,
+            cards = existing?.cards.orEmpty() + added
+        )
+        saveDeck(context, deck)
+        added.size
     }
 
     /**
@@ -280,6 +321,7 @@ object RevisionDeckStore {
     }
 
     private fun writeGzipText(file: File, text: String) {
+        deckWriteCount.incrementAndGet()
         val parent = file.parentFile
         if (parent != null && !parent.exists()) parent.mkdirs()
         val tmpFile = File(parent, "${file.name}.tmp")

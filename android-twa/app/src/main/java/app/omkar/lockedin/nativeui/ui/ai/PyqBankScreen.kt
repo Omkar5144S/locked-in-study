@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.data.AttemptContext
 import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
 import app.omkar.lockedin.nativeui.data.PyqAttemptStat
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
@@ -1122,22 +1123,34 @@ private fun TimedPyqView(
             submitted = true
             var answered = 0
             var correct = 0
+            val wrongPairs = ArrayList<Pair<PyqQuestion, AttemptContext>>()
             activeTest.forEachIndexed { idx, q ->
                 val chosen = answers[idx]
                 if (chosen != null) {
                     answered++
                     if (chosen == q.ans) correct++
                     val isCorrect = PyqBankStore.recordAttempt(context, q, chosen)
+                    val timeMs = answerTimeMs[idx] ?: -1L
+                    val errorClass = if (isCorrect) null else MistakeErrorClass.CONCEPT.name
                     recordPyqAttemptToRoom(
                         context = context,
                         question = q,
                         correct = isCorrect,
-                        timeMs = answerTimeMs[idx] ?: -1L,
-                        errorClass = if (isCorrect) null else MistakeErrorClass.CONCEPT.name,
-                        sourceScreen = "TimedTest"
+                        timeMs = timeMs,
+                        errorClass = errorClass,
+                        sourceScreen = "TimedTest",
+                        seedWrongCard = false
                     )
+                    if (!isCorrect) {
+                        wrongPairs += q to AttemptContext(
+                            timeMs = timeMs,
+                            errorClass = errorClass,
+                            sourceScreen = "TimedTest"
+                        )
+                    }
                 }
             }
+            seedWrongPyqCardsToRoom(context, wrongPairs)
             if (answered > 0) {
                 val acc = (correct * 100) / answered
                 app.omkar.lockedin.nativeui.data.EconomyAndPetStore.awardPyqProgress(context, answered, acc)
@@ -1475,7 +1488,8 @@ private fun recordPyqAttemptToRoom(
     correct: Boolean,
     timeMs: Long,
     errorClass: String?,
-    sourceScreen: String
+    sourceScreen: String,
+    seedWrongCard: Boolean = true
 ) {
     val app = context.applicationContext as? Application ?: return
     val container = app.getContainer()
@@ -1491,8 +1505,32 @@ private fun recordPyqAttemptToRoom(
                 sourceScreen = sourceScreen
             )
         }
-        runCatching {
-            PyqWrongCardSeeder.seedForAttempt(context, question, correct)
+        if (seedWrongCard && !correct) {
+            runCatching {
+                PyqWrongCardSeeder.seedWrongPyqs(
+                    ctx = context,
+                    wrongPairs = listOf(
+                        question to AttemptContext(
+                            timeMs = timeMs,
+                            errorClass = errorClass,
+                            sourceScreen = sourceScreen
+                        )
+                    )
+                )
+            }
         }
+    }
+}
+
+/** Phase 5: seeds a whole timed submit's wrong answers with one deck write. */
+private fun seedWrongPyqCardsToRoom(
+    context: Context,
+    wrongPairs: List<Pair<PyqQuestion, AttemptContext>>
+) {
+    if (wrongPairs.isEmpty()) return
+    val app = context.applicationContext as? Application ?: return
+    val container = app.getContainer()
+    container.applicationScope.launch(Dispatchers.IO) {
+        runCatching { PyqWrongCardSeeder.seedWrongPyqs(context, wrongPairs) }
     }
 }

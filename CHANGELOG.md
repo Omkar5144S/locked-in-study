@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.0.6 — Sprint 1 Optimization Pass (2026-12-18)
+
+- **Batched PYQ wrong-answer seeding (`nativeui/data/RevisionDeckStore.kt`, `PyqWrongCardSeeder.kt`, `ui/ai/PyqBankScreen.kt`)**: Added `addAutoCardsBatch`, which loads a deck once, dedupes by `sourceId` against the deck and within the batch, appends, and saves once. Timed submit now seeds all wrong answers with a single GZIP write instead of one full load/write per wrong answer; Practice keeps the same single-card result through the batch path. CBT seeding is unchanged.
+- **Threading (`ui/home/FocusViewModel.kt`)**: The mistake revision-deck GZIP rewrite after a completed focus session now runs on `Dispatchers.IO` instead of the main thread. No behavior change.
+- **Quarantine note (`nativeui/data/AccountSyncManager.kt`)**: Documented that sync still reads SharedPreferences directly while Room is the app read source of truth; sync-from-Room is Sprint 2. No sync logic changed.
+- **Sprint 1 audit**: Main-thread PYQ stats writes, mastery deck saves and widget refresh costs are reported for Sprint 2; widgets were verified unchanged. No dead code met the removal bar, so none was removed.
+- **Tests**: Added `AddAutoCardsBatchTest` (one write per batch, in-batch dedupe, dedupe against existing deck, no write when everything is a duplicate, seeder batch). Existing seeder tests unchanged.
+- **Version bump**: `3.0.6` / `versionCode 275`.
+
 ## v3.0.5 — PYQ Wrong Answer Auto-Seed (2026-12-18)
 
 - Wrong answers in the Practice and Timed PYQ flows now create a spaced-repetition card in the `pyq_wrong` revision deck. The front shows the question and options; the back shows the correct option and the solution. Both are trimmed to 500 characters.
