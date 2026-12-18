@@ -44,6 +44,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -67,6 +71,13 @@ import app.omkar.lockedin.nativeui.data.AccountSyncState
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.SigningSha1Helper
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.data.db.SyllabusSubjectEntity
+import app.omkar.lockedin.data.db.SyllabusChapterEntity
+import app.omkar.lockedin.data.db.SyllabusTopicEntity
+import app.omkar.lockedin.data.db.ChapterAliasEntity
+import app.omkar.lockedin.Application as LockedInApplication
+import app.omkar.lockedin.nativeui.data.ChapterNormalizer
+import org.json.JSONObject
 import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -91,6 +102,13 @@ fun SettingsHub(
     val palette = LocalLockedInPalette.current
     val context = LocalContext.current
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
+    var showSyllabusDialog by remember { mutableStateOf(false) }
+    var syllabusImported by remember {
+        mutableStateOf(context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean("syllabus_imported_jee_main", false))
+    }
+    var syllabusMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     GlassModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -110,6 +128,7 @@ fun SettingsHub(
 
             SettingsCard(stringResource(R.string.card_account), AccountSummary(), Icons.Rounded.Person, onOpenAccount, palette)
             SettingsCard(stringResource(R.string.card_study), StudySummary(), Icons.Rounded.Book, onOpenStudy, palette)
+            SettingsCard("Syllabus", if (syllabusImported) "JEE Main syllabus (48 chapters)" else "Import JEE Main syllabus", Icons.Rounded.Book, { showSyllabusDialog = true }, palette)
             SettingsCard(stringResource(R.string.card_focus), FocusSummary(), Icons.Rounded.Timer, onOpenFocus, palette)
             SettingsCard(stringResource(R.string.card_appearance), AppearanceSummary(), Icons.Rounded.Palette, onOpenAppearance, palette)
             SettingsCard(stringResource(R.string.card_notifications), NotificationsSummary(), Icons.Rounded.Notifications, onOpenNotifications, palette)
@@ -117,6 +136,59 @@ fun SettingsHub(
             SettingsCard(stringResource(R.string.card_about), AboutSummary(), Icons.Rounded.Info, onOpenAbout, palette)
         }
     }
+    if (showSyllabusDialog) {
+        AlertDialog(
+            onDismissRequest = { showSyllabusDialog = false },
+            title = { Text("Syllabus") },
+            text = { Text(if (syllabusImported) "Syllabus: JEE Main (48 chapters)" else "Import the bundled JEE Main syllabus.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val app = context.applicationContext as LockedInApplication
+                                val db = app.getContainer().database
+                                val root = JSONObject(context.assets.open("syllabus/jee_main.json").bufferedReader().use { it.readText() })
+                                val subjectRows = mutableListOf<SyllabusSubjectEntity>()
+                                val chapterRows = mutableListOf<SyllabusChapterEntity>()
+                                val topicRows = mutableListOf<SyllabusTopicEntity>()
+                                val aliasRows = mutableListOf<ChapterAliasEntity>()
+                                val subjects = root.getJSONArray("subjects")
+                                for (si in 0 until subjects.length()) {
+                                    val s = subjects.getJSONObject(si); val sid = s.getString("id")
+                                    subjectRows += SyllabusSubjectEntity(sid, root.getString("examId"), s.getString("name"), si)
+                                    val chapters = s.getJSONArray("chapters")
+                                    for (ci in 0 until chapters.length()) {
+                                        val c = chapters.getJSONObject(ci); val cid = c.getString("id")
+                                        chapterRows += SyllabusChapterEntity(cid, sid, c.getString("name"), cid, c.getDouble("weight").toFloat(), ci)
+                                        val topics = c.getJSONArray("topics")
+                                        for (ti in 0 until topics.length()) topicRows += SyllabusTopicEntity("${cid}_$ti", cid, topics.getString(ti), ti)
+                                        val aliases = c.getJSONArray("aliases")
+                                        for (ai in 0 until aliases.length()) aliasRows += ChapterAliasEntity(s.getString("name"), aliases.getString(ai), cid)
+                                    }
+                                }
+                                db.withTransaction {
+                                    db.syllabusTopicDao().deleteAll(); db.syllabusChapterDao().deleteAll()
+                                    db.syllabusSubjectDao().deleteAll(); db.chapterAliasDao().deleteAll()
+                                    db.syllabusSubjectDao().insertAll(subjectRows)
+                                    db.syllabusChapterDao().insertAll(chapterRows)
+                                    db.syllabusTopicDao().insertAll(topicRows)
+                                    db.chapterAliasDao().upsertAll(aliasRows)
+                                }
+                                ChapterNormalizer.replaceAliases(aliasRows)
+                                context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE).edit()
+                                    .putBoolean("syllabus_imported_jee_main", true).putString("exam_label", "JEE Main").apply()
+                            }
+                        }
+                        if (result.isSuccess) { syllabusImported = true; syllabusMessage = "JEE Main syllabus imported (48 chapters)"; showSyllabusDialog = false }
+                        else syllabusMessage = "Could not import syllabus: ${result.exceptionOrNull()?.localizedMessage ?: "unknown error"}"
+                    }
+                }) { Text(if (syllabusImported) "Re-import" else "Import JEE Main syllabus") }
+            },
+            dismissButton = { TextButton(onClick = { showSyllabusDialog = false }) { Text("Cancel") } }
+        )
+    }
+    syllabusMessage?.let { message -> AlertDialog(onDismissRequest = { syllabusMessage = null }, text = { Text(message) }, confirmButton = { TextButton(onClick = { syllabusMessage = null }) { Text("OK") } }) }
 }
 
 @Composable

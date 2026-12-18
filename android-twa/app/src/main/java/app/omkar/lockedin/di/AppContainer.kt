@@ -36,13 +36,15 @@ class AppContainer @JvmOverloads constructor(
         MistakeRepository(database.mistakeEntityDao())
     }
     val pyqAttemptRepository: PyqAttemptRepository by lazy {
-        PyqAttemptRepository(database.pyqAttemptEntityDao(), database.chapterStatsDao())
+        PyqAttemptRepository(database.pyqAttemptEntityDao(), database.chapterStatsDao(), database)
     }
     val syllabusRepository: SyllabusRepository by lazy {
         SyllabusRepository(
             database.syllabusSubjectDao(),
             database.syllabusChapterDao(),
-            database.syllabusTopicDao()
+            database.syllabusTopicDao(),
+            database.chapterAliasDao(),
+            database.chapterStatsDao()
         )
     }
     val cardRepository: CardRepository by lazy {

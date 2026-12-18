@@ -106,6 +106,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -219,6 +222,7 @@ fun FocusHomeScreen(
     val palette = LocalLockedInPalette.current
     val haptics = rememberLockedInHaptics()
     val context = LocalContext.current
+    val reportScope = rememberCoroutineScope()
     // R5: ask for notifications only when a focus session actually starts.
     val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -1964,6 +1968,7 @@ private fun WeeklyReportCard(
     report: WeeklyReport,
     remainingRecoveries: Int
 ) {
+    val reportScope = rememberCoroutineScope()
     val palette = LocalLockedInPalette.current
     val deltaPrefix = if (report.deltaMinutes >= 0) "+" else "-"
     val deltaShort = "$deltaPrefix${RetentionLogic.formatMinutesShort(kotlin.math.abs(report.deltaMinutes))}"
@@ -2130,12 +2135,14 @@ private fun WeeklyReportCard(
                         Button(
                             onClick = {
                                 showShareSheetDialog = false
-                                WeeklyReportCardRenderer.shareWeeklyReportCard(
-                                    context = shareContext,
-                                    report = report,
-                                    format = ReportCardFormat.STORY,
-                                    optionalName = if (includeNameOnCard) savedName else null
-                                )
+                                reportScope.launch(Dispatchers.IO) {
+                                    WeeklyReportCardRenderer.shareWeeklyReportCard(
+                                        context = shareContext,
+                                        report = report,
+                                        format = ReportCardFormat.STORY,
+                                        optionalName = if (includeNameOnCard) savedName else null
+                                    )
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(Dimens.radiusSm)
@@ -2145,12 +2152,14 @@ private fun WeeklyReportCard(
                         OutlinedButton(
                             onClick = {
                                 showShareSheetDialog = false
-                                WeeklyReportCardRenderer.shareWeeklyReportCard(
-                                    context = shareContext,
-                                    report = report,
-                                    format = ReportCardFormat.SQUARE,
-                                    optionalName = if (includeNameOnCard) savedName else null
-                                )
+                                reportScope.launch(Dispatchers.IO) {
+                                    WeeklyReportCardRenderer.shareWeeklyReportCard(
+                                        context = shareContext,
+                                        report = report,
+                                        format = ReportCardFormat.SQUARE,
+                                        optionalName = if (includeNameOnCard) savedName else null
+                                    )
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(Dimens.radiusSm)

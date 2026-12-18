@@ -44,6 +44,9 @@ import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.chapterAccuracyWithRepoFallback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.omkar.lockedin.nativeui.data.PyqChapterAccuracy
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -219,7 +222,7 @@ object StudyCoachEngine {
 
 object StudyCoachRepository {
 
-    fun collectInput(context: Context): StudyCoachInput {
+    suspend fun collectInput(context: Context): StudyCoachInput {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val dailyMap = StudyHistoryStore.getDailyMinutesMap(context)
         val allSessions = StudyHistoryStore.getAllSessionsByDate(context)
@@ -244,8 +247,7 @@ object StudyCoachRepository {
         }
 
         val pyqQuestions = PyqBankStore.loadBundled(context)
-        val pyqAttempts = PyqBankStore.getStats(context)
-        val accuracies = PyqBankLogic.chapterAccuracy(pyqQuestions, pyqAttempts)
+        val accuracies = withContext(Dispatchers.IO) { chapterAccuracyWithRepoFallback(context, pyqQuestions) }
         val streak = StudyHistoryStore.computeCurrentStreak(dailyMap)
 
         return StudyCoachInput(

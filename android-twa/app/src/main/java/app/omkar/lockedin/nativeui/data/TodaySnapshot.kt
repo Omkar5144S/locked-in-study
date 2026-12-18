@@ -11,7 +11,10 @@ data class TodaySnapshot(
     val dueCards: Int = 0,
     val weakChapterLabels: List<String> = emptyList(),
     val recentNotes: List<RecentNote> = emptyList(),
-    val missions: List<DailyMissionEngine.Mission> = emptyList()
+    val missions: List<DailyMissionEngine.Mission> = emptyList(),
+    val syllabusCompletionPct: Float? = null,
+    val nextUncoveredChapter: String? = null,
+    val nextUncoveredChapterSubject: String? = null
 ) {
     /** One indexed notebook page, enough to open the Study Lens. */
     data class RecentNote(
@@ -37,7 +40,10 @@ data class TodaySnapshot(
             daysToExam: Int? = null,
             examLabel: String = "",
             availableMinutes: Int = DailyMissionEngine.DEFAULT_AVAILABLE_MINUTES,
-            recentNotes: List<RecentNote> = emptyList()
+            recentNotes: List<RecentNote> = emptyList(),
+            syllabusCompletionPct: Float? = null,
+            nextUncoveredChapter: String? = null,
+            nextUncoveredChapterSubject: String? = null
         ): TodaySnapshot {
             val engineWeak = weakChapters.map {
                 DailyMissionEngine.ChapterStrength(
@@ -64,7 +70,10 @@ data class TodaySnapshot(
                         availableMinutes = availableMinutes,
                         recentNoteTitles = recentNotes.map { it.title }
                     )
-                )
+                ),
+                syllabusCompletionPct = syllabusCompletionPct,
+                nextUncoveredChapter = nextUncoveredChapter,
+                nextUncoveredChapterSubject = nextUncoveredChapterSubject
             )
         }
     }

@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.0.3 — Syllabus Tracker and CBT Attempt Coverage (2026-12-18)
+
+- Added the JEE Main syllabus asset with 48 exact mappings to the bundled PYQ bank, syllabus import/re-import in Settings, chapter aliases, Room schema v3, completion calculations, and a compact Today coverage line. NEET is deferred until a Biology bank is available.
+- Made production PYQ attempt recording transactional, migrated study/weekly/PYQ chapter accuracy readers to Room with legacy fallback, and recorded graded CBT Arena PYQs in attempt history. Widget accuracy remains on the legacy path pending device verification.
+- Added the Android unit-test and lint CI workflow. Release checks and test outcomes are recorded in the Phase 3 report.
+- **Version bump**: `3.0.3` / `versionCode 272`.
+
 ## v3.0.2 — Per-Question Attempt Tracking (2026-12-18)
 
 - **Room schema v2 (`data/db/Entities.kt`, `Daos.kt`, `AppDatabase.kt`)**: Added `ChapterStatsEntity` (PK `subject, chapter`; correct/total counts, lastUpdatedMs), `ChapterStatsDao` (`get`, `getAll`, `upsert`, `upsertAll`, transactional `increment`, `count`, `clear`), DB version `1 → 2`, and `MIGRATION_1_2` registered in `AppDatabase.build`; exported `app/schemas/.../2.json`.

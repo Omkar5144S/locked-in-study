@@ -14,6 +14,8 @@ import androidx.core.content.FileProvider
 import app.omkar.lockedin.R
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class ReportCardFormat(val width: Int, val height: Int, val label: String) {
     STORY(1080, 1920, "Story (9:16)"),
@@ -479,11 +481,11 @@ object WeeklyReportCardRenderer {
         return text.substring(0, end) + "…"
     }
 
-    fun buildRecapExtras(context: Context): RecapExtras {
+    suspend fun buildRecapExtras(context: Context): RecapExtras {
         val inviteCode = runCatching { ReferralRepository.getMyInviteCode(context) }.getOrDefault("")
         val statsMap = runCatching { PyqBankStore.getStats(context) }.getOrDefault(emptyMap())
         val chapters = runCatching {
-            PyqBankLogic.chapterAccuracy(PyqBankStore.loadBundled(context), statsMap)
+            chapterAccuracyWithRepoFallback(context, withContext(Dispatchers.IO) { PyqBankStore.loadBundled(context) })
         }.getOrDefault(emptyList())
         val nodes = chapters.take(8).map { ch ->
             if (ch.attempted > 0) (ch.correct.toFloat() / ch.attempted.toFloat()).coerceIn(0f, 1f) else 0f
@@ -525,7 +527,7 @@ object WeeklyReportCardRenderer {
      * Renders the report card to app cache and opens the Android share sheet.
      * Never uploads the image anywhere.
      */
-    fun shareWeeklyReportCard(
+    suspend fun shareWeeklyReportCard(
         context: Context,
         report: WeeklyReport,
         format: ReportCardFormat,

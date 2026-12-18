@@ -206,6 +206,21 @@ fun TodayCommandCenter(
             }
         }
 
+        today.syllabusCompletionPct?.let { pct ->
+            val next = today.nextUncoveredChapter?.let { chapter ->
+                val subject = today.nextUncoveredChapterSubject?.let { " ($it)" }.orEmpty()
+                " · next: $chapter$subject"
+            }.orEmpty()
+            Text(
+                text = "JEE Main: ${pct.toInt()}% covered$next",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+
         today.recentNotes.forEach { note ->
             OutlinedButton(
                 onClick = { onOpenStudyLens(note) },

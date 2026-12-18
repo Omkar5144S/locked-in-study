@@ -1,6 +1,9 @@
 package app.omkar.lockedin.data.repository
 
 import app.omkar.lockedin.data.db.CardEntity
+import app.omkar.lockedin.data.db.AppDatabase
+import app.omkar.lockedin.data.db.ChapterAliasDao
+import app.omkar.lockedin.data.db.ChapterAliasEntity
 import app.omkar.lockedin.data.db.CardEntityDao
 import app.omkar.lockedin.data.db.ChapterStatsDao
 import app.omkar.lockedin.data.db.ChapterStatsEntity
@@ -21,6 +24,7 @@ import app.omkar.lockedin.data.db.SyllabusSubjectEntity
 import app.omkar.lockedin.data.db.SyllabusTopicDao
 import app.omkar.lockedin.data.db.SyllabusTopicEntity
 import app.omkar.lockedin.nativeui.data.PyqChapterAccuracy
+import androidx.room.withTransaction
 
 class SessionRepository(private val dao: SessionEntityDao) {
     suspend fun insert(entity: SessionEntity) = dao.insert(entity)
@@ -40,7 +44,8 @@ class MistakeRepository(private val dao: MistakeEntityDao) {
 
 class PyqAttemptRepository(
     private val dao: PyqAttemptEntityDao,
-    private val chapterStatsDao: ChapterStatsDao
+    private val chapterStatsDao: ChapterStatsDao,
+    private val database: AppDatabase? = null
 ) {
     suspend fun insert(entity: PyqAttemptEntity) = dao.insert(entity)
     suspend fun insertAll(entities: List<PyqAttemptEntity>) = dao.insertAll(entities)
@@ -63,8 +68,7 @@ class PyqAttemptRepository(
         errorClass: String? = null,
         sourceScreen: String
     ) {
-        dao.insert(
-            PyqAttemptEntity(
+        val attempt = PyqAttemptEntity(
                 id = java.util.UUID.randomUUID().toString(),
                 questionId = questionId,
                 subject = subject,
@@ -75,8 +79,17 @@ class PyqAttemptRepository(
                 errorClass = errorClass,
                 sourceScreen = sourceScreen
             )
-        )
-        chapterStatsDao.increment(subject, chapter, correct, timestampMs)
+        val db = database
+        if (db != null) {
+            db.withTransaction {
+                dao.insert(attempt)
+                chapterStatsDao.increment(subject, chapter, correct, timestampMs)
+            }
+        } else {
+            // Compatibility for legacy test/helper construction; production DI always supplies DB.
+            dao.insert(attempt)
+            chapterStatsDao.increment(subject, chapter, correct, timestampMs)
+        }
     }
 
     suspend fun getChapterStats(): List<ChapterStatsEntity> = chapterStatsDao.getAll()
@@ -106,8 +119,16 @@ class PyqAttemptRepository(
 class SyllabusRepository(
     private val subjectDao: SyllabusSubjectDao,
     private val chapterDao: SyllabusChapterDao,
-    private val topicDao: SyllabusTopicDao
+    private val topicDao: SyllabusTopicDao,
+    private val aliasDao: ChapterAliasDao,
+    private val chapterStatsDao: ChapterStatsDao
 ) {
+    data class CompletionSummary(
+        val totalChapters: Int,
+        val coveredChapters: Int,
+        val masteryPercent: Float,
+        val uncoveredChapterIds: List<String>
+    )
     suspend fun insertSubjects(entities: List<SyllabusSubjectEntity>) = subjectDao.insertAll(entities)
     suspend fun insertChapters(entities: List<SyllabusChapterEntity>) = chapterDao.insertAll(entities)
     suspend fun insertTopics(entities: List<SyllabusTopicEntity>) = topicDao.insertAll(entities)
@@ -118,6 +139,26 @@ class SyllabusRepository(
     suspend fun subjectCount(): Int = subjectDao.count()
     suspend fun chapterCount(): Int = chapterDao.count()
     suspend fun topicCount(): Int = topicDao.count()
+
+    suspend fun getAliases(): List<ChapterAliasEntity> = aliasDao.getAll().also {
+        app.omkar.lockedin.nativeui.data.ChapterNormalizer.replaceAliases(it)
+    }
+
+    suspend fun getCompletion(subjectId: String? = null): CompletionSummary {
+        val chapters = chapterDao.getAll().filter { subjectId == null || it.subjectId == subjectId }
+        val aliases = aliasDao.getAll()
+        val stats = chapterStatsDao.getAll().filter { it.totalCount > 0 }
+        val coveredIds = aliases.filter { alias ->
+            stats.any { it.subject.equals(alias.subject, true) && it.chapter.equals(alias.freeChapter, true) }
+        }.map { it.canonicalChapterId }.toSet()
+        val covered = chapters.count { it.id in coveredIds }
+        return CompletionSummary(
+            totalChapters = chapters.size,
+            coveredChapters = covered,
+            masteryPercent = if (chapters.isEmpty()) 0f else covered * 100f / chapters.size,
+            uncoveredChapterIds = chapters.filterNot { it.id in coveredIds }.map { it.id }
+        )
+    }
 }
 
 class CardRepository(private val dao: CardEntityDao) {

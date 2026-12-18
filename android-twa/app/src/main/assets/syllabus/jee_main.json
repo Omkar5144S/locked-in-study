@@ -1,0 +1,585 @@
+{
+  "examId": "jee_main",
+  "displayName": "JEE Main",
+  "subjects": [
+    {
+      "id": "physics",
+      "name": "Physics",
+      "chapters": [
+        {
+          "id": "centre_of_mass_collisions",
+          "name": "Centre of Mass & Collisions",
+          "aliases": [
+            "Centre of Mass & Collisions"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Centre of Mass",
+            "Collisions"
+          ]
+        },
+        {
+          "id": "current_electricity",
+          "name": "Current Electricity",
+          "aliases": [
+            "Current Electricity"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Current Electricity"
+          ]
+        },
+        {
+          "id": "emi_alternating_current",
+          "name": "EMI & Alternating Current",
+          "aliases": [
+            "EMI & Alternating Current"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "EMI",
+            "Alternating Current"
+          ]
+        },
+        {
+          "id": "electrostatics_capacitance",
+          "name": "Electrostatics & Capacitance",
+          "aliases": [
+            "Electrostatics & Capacitance"
+          ],
+          "weight": 1.2,
+          "topics": [
+            "Electrostatics",
+            "Capacitance"
+          ]
+        },
+        {
+          "id": "gravitation",
+          "name": "Gravitation",
+          "aliases": [
+            "Gravitation"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Gravitation"
+          ]
+        },
+        {
+          "id": "kinematics",
+          "name": "Kinematics",
+          "aliases": [
+            "Kinematics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Kinematics"
+          ]
+        },
+        {
+          "id": "laws_of_motion",
+          "name": "Laws of Motion",
+          "aliases": [
+            "Laws of Motion"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Laws of Motion"
+          ]
+        },
+        {
+          "id": "modern_physics_semiconductors",
+          "name": "Modern Physics & Semiconductors",
+          "aliases": [
+            "Modern Physics & Semiconductors"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Modern Physics",
+            "Semiconductors"
+          ]
+        },
+        {
+          "id": "moving_charges_magnetism",
+          "name": "Moving Charges & Magnetism",
+          "aliases": [
+            "Moving Charges & Magnetism"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Moving Charges",
+            "Magnetism"
+          ]
+        },
+        {
+          "id": "oscillations_waves",
+          "name": "Oscillations & Waves",
+          "aliases": [
+            "Oscillations & Waves"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Oscillations",
+            "Waves"
+          ]
+        },
+        {
+          "id": "properties_of_matter_fluids",
+          "name": "Properties of Matter & Fluids",
+          "aliases": [
+            "Properties of Matter & Fluids"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Properties of Matter",
+            "Fluids"
+          ]
+        },
+        {
+          "id": "ray_wave_optics",
+          "name": "Ray & Wave Optics",
+          "aliases": [
+            "Ray & Wave Optics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Ray",
+            "Wave Optics"
+          ]
+        },
+        {
+          "id": "rotational_motion",
+          "name": "Rotational Motion",
+          "aliases": [
+            "Rotational Motion"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Rotational Motion"
+          ]
+        },
+        {
+          "id": "thermal_physics_thermodynamics",
+          "name": "Thermal Physics & Thermodynamics",
+          "aliases": [
+            "Thermal Physics & Thermodynamics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Thermal Physics",
+            "Thermodynamics"
+          ]
+        },
+        {
+          "id": "units_dimensions",
+          "name": "Units & Dimensions",
+          "aliases": [
+            "Units & Dimensions"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Units",
+            "Dimensions"
+          ]
+        },
+        {
+          "id": "work_energy_power",
+          "name": "Work, Energy & Power",
+          "aliases": [
+            "Work, Energy & Power"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Work, Energy",
+            "Power"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chemistry",
+      "name": "Chemistry",
+      "chapters": [
+        {
+          "id": "aldehydes_ketones_acids",
+          "name": "Aldehydes, Ketones & Acids",
+          "aliases": [
+            "Aldehydes, Ketones & Acids"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Aldehydes, Ketones",
+            "Acids"
+          ]
+        },
+        {
+          "id": "amines_biomolecules_polymers",
+          "name": "Amines, Biomolecules & Polymers",
+          "aliases": [
+            "Amines, Biomolecules & Polymers"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Amines, Biomolecules",
+            "Polymers"
+          ]
+        },
+        {
+          "id": "atomic_structure",
+          "name": "Atomic Structure",
+          "aliases": [
+            "Atomic Structure"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Atomic Structure"
+          ]
+        },
+        {
+          "id": "chemical_bonding",
+          "name": "Chemical Bonding",
+          "aliases": [
+            "Chemical Bonding"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Chemical Bonding"
+          ]
+        },
+        {
+          "id": "chemical_kinetics",
+          "name": "Chemical Kinetics",
+          "aliases": [
+            "Chemical Kinetics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Chemical Kinetics"
+          ]
+        },
+        {
+          "id": "coordination_compounds",
+          "name": "Coordination Compounds",
+          "aliases": [
+            "Coordination Compounds"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Coordination Compounds"
+          ]
+        },
+        {
+          "id": "equilibrium",
+          "name": "Equilibrium",
+          "aliases": [
+            "Equilibrium"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Equilibrium"
+          ]
+        },
+        {
+          "id": "goc_isomerism",
+          "name": "GOC & Isomerism",
+          "aliases": [
+            "GOC & Isomerism"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "GOC",
+            "Isomerism"
+          ]
+        },
+        {
+          "id": "haloalkanes_alcohols_ethers",
+          "name": "Haloalkanes, Alcohols & Ethers",
+          "aliases": [
+            "Haloalkanes, Alcohols & Ethers"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Haloalkanes, Alcohols",
+            "Ethers"
+          ]
+        },
+        {
+          "id": "hydrocarbons",
+          "name": "Hydrocarbons",
+          "aliases": [
+            "Hydrocarbons"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Hydrocarbons"
+          ]
+        },
+        {
+          "id": "mole_concept_stoichiometry",
+          "name": "Mole Concept & Stoichiometry",
+          "aliases": [
+            "Mole Concept & Stoichiometry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mole Concept",
+            "Stoichiometry"
+          ]
+        },
+        {
+          "id": "periodic_table_block_elements",
+          "name": "Periodic Table & Block Elements",
+          "aliases": [
+            "Periodic Table & Block Elements"
+          ],
+          "weight": 1.2,
+          "topics": [
+            "Periodic Table",
+            "Block Elements"
+          ]
+        },
+        {
+          "id": "redox_electrochemistry",
+          "name": "Redox & Electrochemistry",
+          "aliases": [
+            "Redox & Electrochemistry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Redox",
+            "Electrochemistry"
+          ]
+        },
+        {
+          "id": "solutions",
+          "name": "Solutions",
+          "aliases": [
+            "Solutions"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Solutions"
+          ]
+        },
+        {
+          "id": "states_of_matter",
+          "name": "States of Matter",
+          "aliases": [
+            "States of Matter"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "States of Matter"
+          ]
+        },
+        {
+          "id": "surface_chemistry_metallurgy",
+          "name": "Surface Chemistry & Metallurgy",
+          "aliases": [
+            "Surface Chemistry & Metallurgy"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Surface Chemistry",
+            "Metallurgy"
+          ]
+        },
+        {
+          "id": "thermodynamics",
+          "name": "Thermodynamics",
+          "aliases": [
+            "Thermodynamics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Thermodynamics"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maths",
+      "name": "Maths",
+      "chapters": [
+        {
+          "id": "application_of_derivatives",
+          "name": "Application of Derivatives",
+          "aliases": [
+            "Application of Derivatives"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Application of Derivatives"
+          ]
+        },
+        {
+          "id": "conic_sections",
+          "name": "Conic Sections",
+          "aliases": [
+            "Conic Sections"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Conic Sections"
+          ]
+        },
+        {
+          "id": "differential_equations_area",
+          "name": "Differential Equations & Area",
+          "aliases": [
+            "Differential Equations & Area"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Differential Equations",
+            "Area"
+          ]
+        },
+        {
+          "id": "indefinite_definite_integration",
+          "name": "Indefinite & Definite Integration",
+          "aliases": [
+            "Indefinite & Definite Integration"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Indefinite",
+            "Definite Integration"
+          ]
+        },
+        {
+          "id": "limits_continuity",
+          "name": "Limits & Continuity",
+          "aliases": [
+            "Limits & Continuity"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Limits",
+            "Continuity"
+          ]
+        },
+        {
+          "id": "mathematical_reasoning",
+          "name": "Mathematical Reasoning",
+          "aliases": [
+            "Mathematical Reasoning"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mathematical Reasoning"
+          ]
+        },
+        {
+          "id": "matrices_determinants",
+          "name": "Matrices & Determinants",
+          "aliases": [
+            "Matrices & Determinants"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Matrices",
+            "Determinants"
+          ]
+        },
+        {
+          "id": "p_c_and_binomial_theorem",
+          "name": "P&C and Binomial Theorem",
+          "aliases": [
+            "P&C and Binomial Theorem"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "P",
+            "C",
+            "Binomial Theorem"
+          ]
+        },
+        {
+          "id": "probability_statistics",
+          "name": "Probability & Statistics",
+          "aliases": [
+            "Probability & Statistics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Probability",
+            "Statistics"
+          ]
+        },
+        {
+          "id": "quadratic_complex_numbers",
+          "name": "Quadratic & Complex Numbers",
+          "aliases": [
+            "Quadratic & Complex Numbers"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Quadratic",
+            "Complex Numbers"
+          ]
+        },
+        {
+          "id": "sequences_series",
+          "name": "Sequences & Series",
+          "aliases": [
+            "Sequences & Series"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Sequences",
+            "Series"
+          ]
+        },
+        {
+          "id": "sets_relations_functions",
+          "name": "Sets, Relations & Functions",
+          "aliases": [
+            "Sets, Relations & Functions"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Sets, Relations",
+            "Functions"
+          ]
+        },
+        {
+          "id": "straight_lines_circles",
+          "name": "Straight Lines & Circles",
+          "aliases": [
+            "Straight Lines & Circles"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Straight Lines",
+            "Circles"
+          ]
+        },
+        {
+          "id": "trigonometry_inverse_trig",
+          "name": "Trigonometry & Inverse Trig",
+          "aliases": [
+            "Trigonometry & Inverse Trig"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Trigonometry",
+            "Inverse Trig"
+          ]
+        },
+        {
+          "id": "vectors_3d_geometry",
+          "name": "Vectors & 3D Geometry",
+          "aliases": [
+            "Vectors & 3D Geometry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Vectors",
+            "3D Geometry"
+          ]
+        }
+      ]
+    }
+  ],
+  "_comment": "Weights are 1.2 for bank chapters with more than 10 questions; all others use 1.0."
+}

@@ -77,6 +77,13 @@ data class SyllabusTopicEntity(
     val order: Int
 )
 
+@Entity(primaryKeys = ["subject", "freeChapter"])
+data class ChapterAliasEntity(
+    val subject: String,
+    val freeChapter: String,
+    val canonicalChapterId: String
+)
+
 @Entity(tableName = "cards")
 data class CardEntity(
     @PrimaryKey val id: String,

@@ -433,6 +433,19 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val weakChapters = PyqBankLogic.weakestChapters(accuracies)
                     .map { TodaySnapshot.WeakChapter(it.chapter, it.subject, it.accuracyPercent) }
+                val imported = ctx.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                    .getBoolean("syllabus_imported_jee_main", false)
+                val syllabusValues = if (imported) runCatching {
+                    val repo = (ctx.applicationContext as? LockedInApplication)?.getContainer()?.syllabusRepository
+                    if (repo == null) null else {
+                        val chapters = repo.getSubjects().flatMap { repo.getChapters(it.id) }
+                        val aliases = repo.getAliases()
+                        val completion = repo.getCompletion()
+                        val next = PyqBankLogic.weakestUncoveredChapters(accuracies, chapters, aliases, 1).firstOrNull()
+                        val subject = repo.getSubjects().firstOrNull { it.id == next?.subjectId }?.name
+                        Triple(completion.masteryPercent, next?.name, subject)
+                    }
+                }.getOrNull() else null
                 val entries = NotesPowerStore.loadIndex(ctx)
                 val recentNotes = entries.take(3).map {
                     TodaySnapshot.RecentNote(
@@ -449,7 +462,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     weakChapters = weakChapters,
                     daysToExam = daysToExam,
                     examLabel = examLabel,
-                    recentNotes = recentNotes
+                    recentNotes = recentNotes,
+                    syllabusCompletionPct = syllabusValues?.first,
+                    nextUncoveredChapter = syllabusValues?.second,
+                    nextUncoveredChapterSubject = syllabusValues?.third
                 )
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {

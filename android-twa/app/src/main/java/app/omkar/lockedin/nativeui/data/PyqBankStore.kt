@@ -3,7 +3,10 @@ package app.omkar.lockedin.nativeui.data
 import android.content.Context
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.data.db.ChapterStatsEntity
+import app.omkar.lockedin.data.db.ChapterAliasEntity
+import app.omkar.lockedin.data.db.SyllabusChapterEntity
 import app.omkar.lockedin.data.repository.PyqAttemptRepository
+import app.omkar.lockedin.Application as LockedInApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -44,6 +47,32 @@ data class PyqChapterAccuracy(
 )
 
 object PyqBankLogic {
+
+    fun uncoveredChapters(
+        accuracies: List<PyqChapterAccuracy>,
+        syllabusChapters: List<SyllabusChapterEntity>,
+        aliases: List<ChapterAliasEntity>
+    ): List<SyllabusChapterEntity> {
+        val attemptedIds = aliases.filter { alias ->
+            accuracies.any {
+                it.attempted > 0 && it.subject.equals(alias.subject, true) &&
+                    it.chapter.equals(alias.freeChapter, true)
+            }
+        }.map { it.canonicalChapterId }.toSet()
+        return syllabusChapters.filterNot { it.id in attemptedIds }
+    }
+
+    fun weakestUncoveredChapters(
+        accuracies: List<PyqChapterAccuracy>,
+        syllabusChapters: List<SyllabusChapterEntity>,
+        aliases: List<ChapterAliasEntity>,
+        limit: Int
+    ): List<SyllabusChapterEntity> = uncoveredChapters(accuracies, syllabusChapters, aliases)
+        .sortedWith(compareByDescending<SyllabusChapterEntity> { it.weight }.thenBy { it.order })
+        .take(limit.coerceAtLeast(0))
+
+    fun masteryPercent(coveredChapters: Int, totalChapters: Int): Float =
+        if (totalChapters <= 0) 0f else coveredChapters.coerceIn(0, totalChapters) * 100f / totalChapters
 
     fun parse(json: String): List<PyqQuestion> {
         if (json.isBlank()) return emptyList()
@@ -450,6 +479,26 @@ object PyqBankLogic {
             .distinct()
             .sorted()
     }
+}
+
+suspend fun chapterAccuracyWithRepoFallback(context: Context, questions: List<PyqQuestion>): List<PyqChapterAccuracy> {
+    val repository = (context.applicationContext as? LockedInApplication)?.getContainer()?.pyqAttemptRepository
+    val roomRows = repository?.let { runCatching { PyqBankLogic.chapterAccuracyFromRepo(it, questions) }.getOrDefault(emptyList()) }
+        .orEmpty()
+    return roomRows.ifEmpty { PyqBankLogic.chapterAccuracy(questions, PyqBankStore.getStats(context)) }
+}
+
+object ChapterNormalizer {
+    @Volatile private var aliases: Map<Pair<String, String>, String> = emptyMap()
+
+    fun replaceAliases(rows: List<ChapterAliasEntity>) {
+        aliases = rows.associate { (normalizeKey(it.subject) to normalizeKey(it.freeChapter)) to it.canonicalChapterId }
+    }
+
+    fun normalize(subject: String, chapter: String): String? =
+        aliases[normalizeKey(subject) to normalizeKey(chapter)]
+
+    private fun normalizeKey(value: String): String = value.trim().lowercase(Locale.ROOT)
 }
 
 object PyqBankStore {

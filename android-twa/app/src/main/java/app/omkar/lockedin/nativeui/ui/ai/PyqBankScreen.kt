@@ -72,6 +72,8 @@ import app.omkar.lockedin.nativeui.data.PyqAttemptStat
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.PyqQuestion
+import app.omkar.lockedin.nativeui.data.PyqChapterAccuracy
+import app.omkar.lockedin.nativeui.data.chapterAccuracyWithRepoFallback
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
@@ -117,6 +119,7 @@ fun PyqBankScreen(
     val context = LocalContext.current
     var questions by remember(context) { mutableStateOf<List<PyqQuestion>>(emptyList()) }
     var stats by remember(context) { mutableStateOf<Map<String, PyqAttemptStat>>(emptyMap()) }
+    var roomAccuracies by remember(context) { mutableStateOf<List<PyqChapterAccuracy>>(emptyList()) }
     var bookmarks by remember(context) { mutableStateOf<Set<String>>(emptySet()) }
     var dailyStreak by remember(context) { mutableIntStateOf(0) }
     var dailyAnsweredToday by remember(context) { mutableStateOf(false) }
@@ -154,6 +157,9 @@ fun PyqBankScreen(
             runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(questions)
         }
         questions = refreshed
+    }
+    LaunchedEffect(questions, stats) {
+        roomAccuracies = withContext(Dispatchers.IO) { chapterAccuracyWithRepoFallback(context, questions) }
     }
 
     val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
@@ -321,6 +327,7 @@ fun PyqBankScreen(
             PyqMode.SMART_10 -> SmartTenPyqView(
                 questions = questions,
                 stats = stats,
+                roomAccuracies = roomAccuracies,
                 bookmarks = bookmarks,
                 dayOfYear = dayOfYear,
                 onToggleBookmark = { qId -> bookmarks = PyqBankStore.toggleBookmark(context, qId) },
@@ -466,6 +473,7 @@ fun PyqBankScreen(
             PyqMode.ANALYTICS -> PyqAnalyticsView(
                 questions = questions,
                 stats = stats,
+                roomAccuracies = roomAccuracies,
                 onReviseChapters = { weakChapters ->
                     val deck = PyqBankLogic.buildRevisionDeckForChapters(questions, weakChapters)
                     onLaunchRevisionDeck(deck)
@@ -575,6 +583,7 @@ private fun DailyQuestionBanner(
 private fun SmartTenPyqView(
     questions: List<PyqQuestion>,
     stats: Map<String, PyqAttemptStat>,
+    roomAccuracies: List<PyqChapterAccuracy>,
     bookmarks: Set<String>,
     dayOfYear: Int,
     onToggleBookmark: (String) -> Unit,
@@ -587,7 +596,7 @@ private fun SmartTenPyqView(
         PyqBankLogic.dailyAdaptiveWeakSet(questions, stats, count = 10, dayOfYear = dayOfYear)
     }
     val weakCount = remember(questions, stats) {
-        PyqBankLogic.weakestChapters(PyqBankLogic.chapterAccuracy(questions, stats), limit = 3).size
+        PyqBankLogic.weakestChapters(roomAccuracies, limit = 3).size
     }
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -1339,10 +1348,11 @@ private fun TimedPyqView(
 private fun PyqAnalyticsView(
     questions: List<PyqQuestion>,
     stats: Map<String, PyqAttemptStat>,
+    roomAccuracies: List<PyqChapterAccuracy>,
     onReviseChapters: (List<String>) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accuracies = remember(questions, stats) { PyqBankLogic.chapterAccuracy(questions, stats) }
+    val accuracies = roomAccuracies
     val weakest = remember(accuracies) { PyqBankLogic.weakestChapters(accuracies, limit = 5) }
     val totalAttempted = stats.values.sumOf { it.attempted }
     val totalCorrect = stats.values.sumOf { it.correct }

@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
 import android.os.SystemClock
+import app.omkar.lockedin.Application as LockedInApplication
 import app.omkar.lockedin.nativeui.ui.ai.lesson.MiniJson
 import org.json.JSONArray
 import org.json.JSONObject
@@ -442,7 +443,7 @@ object CbtSessionStore {
      * Idempotent manual/auto-submit: auto-grades keyed questions, logs to [StudyHistoryStore],
      * records history, and logs wrong answers to Mistake Log + Revision Deck (idempotent per sessionId).
      */
-    fun submitSessionIdempotent(
+    suspend fun submitSessionIdempotent(
         context: Context,
         session: CbtSessionState,
         nowElapsedMs: Long = SystemClock.elapsedRealtime(),
@@ -452,6 +453,25 @@ object CbtSessionStore {
         val summary = computeSummary(autoGraded, nowElapsedMs)
         if (session.isSubmitted) {
             return autoGraded to summary
+        }
+        val app = context.applicationContext as? LockedInApplication
+        val attemptRepository = app?.getContainer()?.pyqAttemptRepository
+        if (attemptRepository != null) {
+            autoGraded.questions.filter { q ->
+                q.questionId != null && q.selectedOption != null && q.isCorrect != null &&
+                    !q.chapter.equals("External / OMR", true) && !q.chapter.equals("General", true)
+            }.forEach { q ->
+                attemptRepository.recordAttempt(
+                    questionId = q.questionId!!,
+                    subject = q.subjectName,
+                    chapter = q.chapter,
+                    correct = q.isCorrect == true,
+                    timeMs = if (q.activeSeconds > 0) q.activeSeconds * 1000L else -1L,
+                    timestampMs = nowWallMs,
+                    errorClass = if (q.isCorrect == false) "CONCEPT" else null,
+                    sourceScreen = "CbtArena"
+                )
+            }
         }
         val submitted = autoGraded.copy(
             isSubmitted = true,

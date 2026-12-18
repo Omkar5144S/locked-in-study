@@ -17,11 +17,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyllabusSubjectEntity::class,
         SyllabusChapterEntity::class,
         SyllabusTopicEntity::class,
+        ChapterAliasEntity::class,
         CardEntity::class,
         MockTestEntity::class,
         MockResultEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -33,6 +34,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun syllabusSubjectDao(): SyllabusSubjectDao
     abstract fun syllabusChapterDao(): SyllabusChapterDao
     abstract fun syllabusTopicDao(): SyllabusTopicDao
+    abstract fun chapterAliasDao(): ChapterAliasDao
     abstract fun cardEntityDao(): CardEntityDao
     abstract fun mockTestDao(): MockTestDao
     abstract fun mockResultDao(): MockResultDao
@@ -58,9 +60,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `ChapterAliasEntity` (" +
+                        "`subject` TEXT NOT NULL, `freeChapter` TEXT NOT NULL, " +
+                        "`canonicalChapterId` TEXT NOT NULL, PRIMARY KEY(`subject`, `freeChapter`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

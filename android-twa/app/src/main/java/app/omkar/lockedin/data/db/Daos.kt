@@ -82,6 +82,9 @@ interface SyllabusSubjectDao {
 
     @Query("SELECT COUNT(*) FROM syllabus_subjects")
     suspend fun count(): Int
+
+    @Query("DELETE FROM syllabus_subjects")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -97,6 +100,9 @@ interface SyllabusChapterDao {
 
     @Query("SELECT COUNT(*) FROM syllabus_chapters")
     suspend fun count(): Int
+
+    @Query("DELETE FROM syllabus_chapters")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -112,6 +118,27 @@ interface SyllabusTopicDao {
 
     @Query("SELECT COUNT(*) FROM syllabus_topics")
     suspend fun count(): Int
+
+    @Query("DELETE FROM syllabus_topics")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface ChapterAliasDao {
+    @Query("SELECT * FROM ChapterAliasEntity WHERE subject = :subject AND freeChapter = :freeChapter LIMIT 1")
+    suspend fun getByFreeChapter(subject: String, freeChapter: String): ChapterAliasEntity?
+
+    @Query("SELECT * FROM ChapterAliasEntity ORDER BY subject, freeChapter")
+    suspend fun getAll(): List<ChapterAliasEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<ChapterAliasEntity>)
+
+    @Query("DELETE FROM ChapterAliasEntity WHERE subject = :subject")
+    suspend fun deleteAllBySubject(subject: String)
+
+    @Query("DELETE FROM ChapterAliasEntity")
+    suspend fun deleteAll()
 }
 
 @Dao
