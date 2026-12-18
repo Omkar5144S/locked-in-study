@@ -1,0 +1,171 @@
+package app.omkar.lockedin.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+
+@Dao
+interface SessionEntityDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: SessionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SessionEntity>)
+
+    @Query("SELECT * FROM sessions WHERE dateKey = :dateKey ORDER BY timestampMs DESC")
+    suspend fun getByDateKey(dateKey: String): List<SessionEntity>
+
+    @Query("SELECT * FROM sessions ORDER BY timestampMs DESC")
+    suspend fun getAll(): List<SessionEntity>
+
+    @Query("SELECT COUNT(*) FROM sessions")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM sessions")
+    suspend fun clear()
+}
+
+@Dao
+interface MistakeEntityDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: MistakeEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<MistakeEntity>)
+
+    @Query("SELECT * FROM mistakes WHERE dateKey = :dateKey ORDER BY timestampMs DESC")
+    suspend fun getByDateKey(dateKey: String): List<MistakeEntity>
+
+    @Query("SELECT * FROM mistakes ORDER BY timestampMs DESC")
+    suspend fun getAll(): List<MistakeEntity>
+
+    @Query("SELECT COUNT(*) FROM mistakes")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM mistakes")
+    suspend fun clear()
+}
+
+@Dao
+interface PyqAttemptEntityDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: PyqAttemptEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<PyqAttemptEntity>)
+
+    @Query("SELECT * FROM pyq_attempts WHERE questionId = :questionId ORDER BY timestampMs DESC")
+    suspend fun getByQuestionId(questionId: String): List<PyqAttemptEntity>
+
+    @Query("SELECT * FROM pyq_attempts ORDER BY timestampMs DESC")
+    suspend fun getAll(): List<PyqAttemptEntity>
+
+    @Query("SELECT COUNT(*) FROM pyq_attempts")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM pyq_attempts")
+    suspend fun clear()
+}
+
+@Dao
+interface SyllabusSubjectDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SyllabusSubjectEntity>)
+
+    @Query("SELECT * FROM syllabus_subjects ORDER BY `order` ASC")
+    suspend fun getAll(): List<SyllabusSubjectEntity>
+
+    @Query("SELECT * FROM syllabus_subjects WHERE examId = :examId ORDER BY `order` ASC")
+    suspend fun getByExamId(examId: String): List<SyllabusSubjectEntity>
+
+    @Query("SELECT COUNT(*) FROM syllabus_subjects")
+    suspend fun count(): Int
+}
+
+@Dao
+interface SyllabusChapterDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SyllabusChapterEntity>)
+
+    @Query("SELECT * FROM syllabus_chapters WHERE subjectId = :subjectId ORDER BY `order` ASC")
+    suspend fun getBySubjectId(subjectId: String): List<SyllabusChapterEntity>
+
+    @Query("SELECT * FROM syllabus_chapters ORDER BY `order` ASC")
+    suspend fun getAll(): List<SyllabusChapterEntity>
+
+    @Query("SELECT COUNT(*) FROM syllabus_chapters")
+    suspend fun count(): Int
+}
+
+@Dao
+interface SyllabusTopicDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SyllabusTopicEntity>)
+
+    @Query("SELECT * FROM syllabus_topics WHERE chapterId = :chapterId ORDER BY `order` ASC")
+    suspend fun getByChapterId(chapterId: String): List<SyllabusTopicEntity>
+
+    @Query("SELECT * FROM syllabus_topics ORDER BY `order` ASC")
+    suspend fun getAll(): List<SyllabusTopicEntity>
+
+    @Query("SELECT COUNT(*) FROM syllabus_topics")
+    suspend fun count(): Int
+}
+
+@Dao
+interface CardEntityDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: CardEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<CardEntity>)
+
+    @Query("SELECT * FROM cards WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): CardEntity?
+
+    @Query("SELECT * FROM cards ORDER BY dueAt ASC")
+    suspend fun getAll(): List<CardEntity>
+
+    @Query("SELECT COUNT(*) FROM cards")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM cards")
+    suspend fun clear()
+}
+
+@Dao
+interface MockTestDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: MockTestEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<MockTestEntity>)
+
+    @Query("SELECT * FROM mock_tests WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): MockTestEntity?
+
+    @Query("SELECT * FROM mock_tests ORDER BY startedAt DESC")
+    suspend fun getAll(): List<MockTestEntity>
+
+    @Query("SELECT COUNT(*) FROM mock_tests")
+    suspend fun count(): Int
+}
+
+@Dao
+interface MockResultDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: MockResultEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<MockResultEntity>)
+
+    @Query("SELECT * FROM mock_results WHERE mockTestId = :mockTestId LIMIT 1")
+    suspend fun getByMockTestId(mockTestId: String): MockResultEntity?
+
+    @Query("SELECT * FROM mock_results ORDER BY id ASC")
+    suspend fun getAll(): List<MockResultEntity>
+
+    @Query("SELECT COUNT(*) FROM mock_results")
+    suspend fun count(): Int
+}

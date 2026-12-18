@@ -1,0 +1,57 @@
+package app.omkar.lockedin.di
+
+import android.content.Context
+import app.omkar.lockedin.data.db.AppDatabase
+import app.omkar.lockedin.data.repository.CardRepository
+import app.omkar.lockedin.data.repository.MistakeRepository
+import app.omkar.lockedin.data.repository.MockResultRepository
+import app.omkar.lockedin.data.repository.MockTestRepository
+import app.omkar.lockedin.data.repository.PyqAttemptRepository
+import app.omkar.lockedin.data.repository.SessionRepository
+import app.omkar.lockedin.data.repository.SyllabusRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Manual service locator. Existing ViewModels are intentionally not wired to it
+ * in Phase 1; new Phase 2-4 code uses these repositories.
+ */
+class AppContainer @JvmOverloads constructor(
+    context: Context,
+    databaseOverride: AppDatabase? = null
+) {
+    private val appContext = context.applicationContext
+    private val providedDatabase: AppDatabase? = databaseOverride
+
+    val applicationScope: CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val database: AppDatabase by lazy { providedDatabase ?: AppDatabase.build(appContext) }
+
+    val sessionRepository: SessionRepository by lazy {
+        SessionRepository(database.sessionEntityDao())
+    }
+    val mistakeRepository: MistakeRepository by lazy {
+        MistakeRepository(database.mistakeEntityDao())
+    }
+    val pyqAttemptRepository: PyqAttemptRepository by lazy {
+        PyqAttemptRepository(database.pyqAttemptEntityDao())
+    }
+    val syllabusRepository: SyllabusRepository by lazy {
+        SyllabusRepository(
+            database.syllabusSubjectDao(),
+            database.syllabusChapterDao(),
+            database.syllabusTopicDao()
+        )
+    }
+    val cardRepository: CardRepository by lazy {
+        CardRepository(database.cardEntityDao())
+    }
+    val mockTestRepository: MockTestRepository by lazy {
+        MockTestRepository(database.mockTestDao())
+    }
+    val mockResultRepository: MockResultRepository by lazy {
+        MockResultRepository(database.mockResultDao())
+    }
+}

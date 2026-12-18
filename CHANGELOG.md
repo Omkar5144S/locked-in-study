@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.0.1 — Room Foundation (2026-12-18)
+
+- **Room schema & DAOs (`data/db/Entities.kt`, `Daos.kt`, `Converters.kt`, `AppDatabase.kt`)**: Added the 9 Phase 1 entities (`SessionEntity`, `MistakeEntity`, `PyqAttemptEntity`, `SyllabusSubjectEntity`, `SyllabusChapterEntity`, `SyllabusTopicEntity`, `CardEntity`, `MockTestEntity`, `MockResultEntity`) with `List<String>` TypeConverters, version 1 exported schema (`app/schemas/.../1.json`), and DAOs for all tables.
+- **Manual DI (`di/AppContainer.kt`, `Application.java`)**: Added lazy `AppContainer` database and 7 repositories, exposed through `Application.getContainer()`; existing ViewModels are not wired in Phase 1.
+- **Legacy storage migration (`data/StorageMigrator.kt`)**: Application-scoped IO migration reads the five SharedPreferences blobs, writes `SessionEntity`/`MistakeEntity` rows, preserves source blobs, uses `migration_v1_done` / per-blob flags, skips/logs corrupt blobs, and guards >100-row migration blobs. Parse-only blobs with no Phase 1 destination entity are validated and logged pending later phases.
+- **Tests**: Added Robolectric JVM tests for the 4 entity DAOs, `StorageMigrator`, and `AppContainer` (15 new tests; 411 total passing, existing 396 untouched).
+- **Build**: Room 2.8.5 + KSP `2.0.21-1.0.28`; `ksp.useKSP2=true` required because Room 2.8.5's serialization API mismatch with KSP1's bundled kotlinx.serialization 1.6.3.
+- **Version bump**: `3.0.1` / `versionCode 270` (Android app only; Node package stays aligned with the existing v3.0.0 hygiene test).
+- **Gates (this run)**: `:app:testDebugUnitTest` 411/0 (exit 0); `:app:lintDebug` and `:app:assembleDebug` results recorded in Phase 1 report. Device checks not required for Phase 1.
+
 ## v3.0.0 — Ascendant (2026-12-18)
 
 - **Visual Identity v3 (`AuroraThemeTokens.kt`, `WcagContrast.kt`, `V3Illustrations.kt`, `Theme.kt`, `EconomyAndPetStore.kt`, `AmbientBackground.kt`)**: Introduced the v3 Aurora/Prism theme family (`AURORA_PRISM`, `PRISM_DAYLIGHT`, `DEEP_NEBULA`, all 0 coins), WCAG AA (`>= 4.5:1`) contrast verification, v3 typography & spring motion tokens, custom Compose vector illustrations (`AuroraPrismEmblem`, `CopilotSparkBadge`), and subject-coded ambient focus canvas (`SubjectAmbientTheme` for Physics, Chemistry, Maths, Biology, General).

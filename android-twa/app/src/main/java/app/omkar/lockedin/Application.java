@@ -15,15 +15,31 @@
  */
 package app.omkar.lockedin;
 
-
+import app.omkar.lockedin.data.StorageMigrator;
+import app.omkar.lockedin.di.AppContainer;
 
 public class Application extends android.app.Application {
 
-  
+  private volatile AppContainer container;
 
   @Override
   public void onCreate() {
       super.onCreate();
       CrashLogger.install(this);
+      StorageMigrator.start(this);
+  }
+
+  public AppContainer getContainer() {
+      AppContainer current = container;
+      if (current == null) {
+          synchronized (this) {
+              current = container;
+              if (current == null) {
+                  current = new AppContainer(this);
+                  container = current;
+              }
+          }
+      }
+      return current;
   }
 }

@@ -1,0 +1,111 @@
+package app.omkar.lockedin.data.db
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "sessions")
+data class SessionEntity(
+    @PrimaryKey val id: String,
+    val dateKey: String,
+    val minutes: Int,
+    val subject: String,
+    val mode: String,
+    val timestampMs: Long,
+    val questionsSolved: Int,
+    val mistakeNotes: List<String>
+)
+
+@Entity(tableName = "mistakes")
+data class MistakeEntity(
+    @PrimaryKey val id: String,
+    val dateKey: String,
+    val subject: String,
+    val note: String,
+    val timestampMs: Long,
+    val isResolved: Boolean,
+    val errorClass: String,
+    val photoPath: String?,
+    val audioPath: String?,
+    val pyqId: String? = null
+)
+
+@Entity(tableName = "pyq_attempts")
+data class PyqAttemptEntity(
+    @PrimaryKey val id: String,
+    val questionId: String,
+    val subject: String,
+    val chapter: String,
+    val correct: Boolean,
+    val timeMs: Long,
+    val timestampMs: Long,
+    val errorClass: String?,
+    val sourceScreen: String
+)
+
+@Entity(tableName = "syllabus_subjects")
+data class SyllabusSubjectEntity(
+    @PrimaryKey val id: String,
+    val examId: String,
+    val name: String,
+    val order: Int
+)
+
+@Entity(tableName = "syllabus_chapters")
+data class SyllabusChapterEntity(
+    @PrimaryKey val id: String,
+    val subjectId: String,
+    val name: String,
+    val normalizedName: String,
+    val weight: Float,
+    val order: Int
+)
+
+@Entity(tableName = "syllabus_topics")
+data class SyllabusTopicEntity(
+    @PrimaryKey val id: String,
+    val chapterId: String,
+    val name: String,
+    val order: Int
+)
+
+@Entity(tableName = "cards")
+data class CardEntity(
+    @PrimaryKey val id: String,
+    val sourceType: String,
+    val sourceId: String,
+    val front: String,
+    val back: String,
+    // Existing SM-2 runtime fields, preserved for compatibility.
+    val ease: Float,
+    val reps: Int,
+    val interval: Int,
+    val dueAt: Long,
+    val lapses: Int,
+    // Reserved for FSRS migration; unused in Sprint 1.
+    val stability: Float = 0f,
+    val difficulty: Float = 0f,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+@Entity(tableName = "mock_tests")
+data class MockTestEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val examType: String,
+    val durationMin: Int,
+    val questionIds: List<String>,
+    val startedAt: Long,
+    val submittedAt: Long? = null
+)
+
+@Entity(tableName = "mock_results")
+data class MockResultEntity(
+    @PrimaryKey val id: String,
+    val mockTestId: String,
+    val totalScore: Int,
+    val maxScore: Int,
+    val perChapterJson: String,
+    val wrongQuestionIds: List<String>,
+    val timePerQuestionJson: String
+)

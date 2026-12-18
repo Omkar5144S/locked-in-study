@@ -1,0 +1,376 @@
+package app.omkar.lockedin.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.util.Log
+import androidx.room.withTransaction
+import app.omkar.lockedin.data.db.AppDatabase
+import app.omkar.lockedin.data.db.MistakeEntity
+import app.omkar.lockedin.data.db.SessionEntity
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+data class MigrationReport(
+    val skippedAlreadyDone: Boolean = false,
+    val migratedBlobs: List<String> = emptyList(),
+    val failedBlobs: List<String> = emptyList(),
+    val sessionRows: Int = 0,
+    val mistakeRows: Int = 0,
+    val parsedEntryCounts: Map<String, Int> = emptyMap(),
+    val rowLimitExceeded: List<String> = emptyList()
+)
+
+/**
+ * One-shot migration of existing SharedPreferences study history into Room.
+ *
+ * SharedPreferences remains the live write path in Phase 1 (dual-write/legacy
+ * compatibility with AccountSyncManager), and no existing SP blob is deleted.
+ */
+object StorageMigrator {
+    const val TAG = "StorageMigrator"
+    const val PREFS_MAIN = "lockedin_native_prefs"
+    const val PREFS_PYQ = "pyq_bank_prefs"
+
+    const val KEY_MIGRATION_DONE = "migration_v1_done"
+    const val PER_BLOB_FLAG_PREFIX = "migration_v1_done_"
+
+    const val BLOB_STUDY_SESSIONS = "study_sessions_json"
+    const val BLOB_POWER_BREAKS = "power_break_sessions_json"
+    const val BLOB_LECTURE_CHECKPOINTS = "lecture_checkpoints_json"
+    const val BLOB_STATS = "stats_json"
+    const val BLOB_BOOKMARKS = "bookmarks_json"
+
+    const val MAX_ROWS_PER_BLOB = 100
+
+    fun flagKey(blobName: String): String = PER_BLOB_FLAG_PREFIX + blobName
+
+    /**
+     * Starts the migration on an application-scoped IO coroutine. Called from
+     * Application.onCreate after CrashLogger.install; never blocks onCreate.
+     */
+    @JvmStatic
+    fun start(context: Context) {
+        val appContext = context.applicationContext ?: return
+        val app = appContext as? app.omkar.lockedin.Application ?: return
+        val container = app.getContainer()
+        container.applicationScope.launch {
+            runCatching { migrate(appContext, container.database) }
+                .onFailure { Log.e(TAG, "Storage migration failed", it) }
+        }
+    }
+
+    suspend fun migrate(context: Context, database: AppDatabase): MigrationReport =
+        withContext(Dispatchers.IO) {
+            val appContext = context.applicationContext
+            val mainPrefs = appContext.getSharedPreferences(PREFS_MAIN, Context.MODE_PRIVATE)
+            val pyqPrefs = appContext.getSharedPreferences(PREFS_PYQ, Context.MODE_PRIVATE)
+
+            if (mainPrefs.getBoolean(KEY_MIGRATION_DONE, false)) {
+                Log.i(TAG, "already migrated")
+                return@withContext MigrationReport(skippedAlreadyDone = true)
+            }
+
+            val migrated = mutableListOf<String>()
+            val failed = mutableListOf<String>()
+            val overLimit = mutableListOf<String>()
+            val parsedCounts = linkedMapOf<String, Int>()
+            var sessionRows = 0
+            var mistakeRows = 0
+
+            suspend fun handleBlob(
+                blobName: String,
+                raw: String?,
+                action: suspend () -> BlobResult
+            ) {
+                val blobFlag = flagKey(blobName)
+                if (mainPrefs.getBoolean(blobFlag, false)) {
+                    Log.i(TAG, "Blob $blobName already migrated")
+                    return
+                }
+                if (raw.isNullOrBlank()) {
+                    mainPrefs.edit().putBoolean(blobFlag, true).commit()
+                    migrated.add(blobName)
+                    parsedCounts[blobName] = 0
+                    return
+                }
+                try {
+                    val result = action()
+                    parsedCounts[blobName] = result.entries
+                    sessionRows += result.sessions
+                    mistakeRows += result.mistakes
+                    mainPrefs.edit().putBoolean(blobFlag, true).commit()
+                    migrated.add(blobName)
+                    Log.i(
+                        TAG,
+                        "Migrated blob $blobName: entries=${result.entries}, " +
+                            "sessions=${result.sessions}, mistakes=${result.mistakes}"
+                    )
+                } catch (e: RowLimitExceededException) {
+                    overLimit.add(blobName)
+                    failed.add(blobName)
+                    Log.e(
+                        TAG,
+                        "Blob $blobName exceeds $MAX_ROWS_PER_BLOB rows; not migrating (${e.message})"
+                    )
+                } catch (e: Exception) {
+                    failed.add(blobName)
+                    Log.e(TAG, "Skipping corrupt/unparseable blob $blobName; will retry later", e)
+                }
+            }
+
+            val studyRaw = mainPrefs.getString(BLOB_STUDY_SESSIONS, null)
+            handleBlob(BLOB_STUDY_SESSIONS, studyRaw) {
+                migrateStudySessions(appContext, database, studyRaw)
+            }
+
+            val powerBreaksRaw = mainPrefs.getString(BLOB_POWER_BREAKS, null)
+            handleBlob(BLOB_POWER_BREAKS, powerBreaksRaw) {
+                migratePowerBreaks(database, powerBreaksRaw)
+            }
+
+            val checkpointsRaw = mainPrefs.getString(BLOB_LECTURE_CHECKPOINTS, null)
+            handleBlob(BLOB_LECTURE_CHECKPOINTS, checkpointsRaw) {
+                validateLectureCheckpoints(checkpointsRaw)
+            }
+
+            val statsRaw = readPyqOrMain(prefsFor = pyqPrefs, fallback = mainPrefs, key = BLOB_STATS)
+            handleBlob(BLOB_STATS, statsRaw) {
+                validateStats(statsRaw)
+            }
+
+            val bookmarksRaw = readPyqOrMain(prefsFor = pyqPrefs, fallback = mainPrefs, key = BLOB_BOOKMARKS)
+            handleBlob(BLOB_BOOKMARKS, bookmarksRaw) {
+                validateBookmarks(bookmarksRaw)
+            }
+
+            val complete = failed.isEmpty()
+            if (complete) {
+                mainPrefs.edit().putBoolean(KEY_MIGRATION_DONE, true).commit()
+            }
+
+            Log.i(
+                TAG,
+                "Migration row counts: sessions=$sessionRows, mistakes=$mistakeRows, " +
+                    "pyqAttempts=0, cards=0, syllabusSubjects=0, syllabusChapters=0, " +
+                    "syllabusTopics=0, mockTests=0, mockResults=0"
+            )
+            if (!complete) {
+                Log.w(TAG, "Migration incomplete; failed blobs=$failed (will retry on next launch)")
+            }
+
+            MigrationReport(
+                skippedAlreadyDone = false,
+                migratedBlobs = migrated,
+                failedBlobs = failed,
+                sessionRows = sessionRows,
+                mistakeRows = mistakeRows,
+                parsedEntryCounts = parsedCounts,
+                rowLimitExceeded = overLimit
+            )
+        }
+
+    private fun readPyqOrMain(
+        prefsFor: SharedPreferences,
+        fallback: SharedPreferences,
+        key: String
+    ): String? = prefsFor.getString(key, null) ?: fallback.getString(key, null)
+
+    private data class BlobResult(
+        val entries: Int,
+        val sessions: Int = 0,
+        val mistakes: Int = 0
+    )
+
+    private class RowLimitExceededException(message: String) : Exception(message)
+
+    private suspend fun migrateStudySessions(
+        context: Context,
+        database: AppDatabase,
+        raw: String?
+    ): BlobResult {
+        if (raw.isNullOrBlank()) return BlobResult(entries = 0)
+        val root = JSONObject(raw)
+        val sessions = mutableListOf<SessionEntity>()
+        val mistakes = mutableListOf<MistakeEntity>()
+        val resolvedKeys = StudyHistoryStore.getResolvedMistakeKeys(context)
+        val mediaMap = StudyHistoryStore.getMistakeMediaMap(context)
+
+        val dates = root.keys()
+        while (dates.hasNext()) {
+            val dateKey = dates.next()
+            val arr = root.optJSONArray(dateKey)
+                ?: throw JSONException("Expected session array for dateKey=$dateKey")
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i)
+                    ?: throw JSONException("Expected session object at $dateKey[$i]")
+                val timestampMs = item.optLong("timestampMs", 0L)
+                val subject = item.optString("subject", "").trim().ifBlank { "General" }
+                val notes = readNoteList(item)
+                val sessionId = item.optString("id", "").trim().ifBlank { "$dateKey-$i" }
+
+                sessions.add(
+                    SessionEntity(
+                        id = sessionId,
+                        dateKey = dateKey,
+                        minutes = item.optInt("minutes", 0).coerceAtLeast(0),
+                        subject = subject,
+                        mode = item.optString("mode", "Focus").ifBlank { "Focus" },
+                        timestampMs = timestampMs,
+                        questionsSolved = item.optInt("questionsSolved", 0).coerceAtLeast(0),
+                        mistakeNotes = notes
+                    )
+                )
+
+                for (note in notes) {
+                    val key = StudyHistoryStore.mistakeEntryKey(dateKey, timestampMs, note)
+                    val (errorClass, _) = StudyHistoryStore.parseMistakeErrorClass(note)
+                    val media = mediaMap[key]
+                    mistakes.add(
+                        MistakeEntity(
+                            id = key,
+                            dateKey = dateKey,
+                            subject = subject,
+                            note = note,
+                            timestampMs = timestampMs,
+                            isResolved = key in resolvedKeys,
+                            errorClass = errorClass.name,
+                            photoPath = media?.photoPath,
+                            audioPath = media?.audioPath,
+                            pyqId = null
+                        )
+                    )
+                }
+            }
+        }
+
+        val totalRows = sessions.size + mistakes.size
+        if (totalRows > MAX_ROWS_PER_BLOB) {
+            throw RowLimitExceededException("sessions=${sessions.size}, mistakes=${mistakes.size}")
+        }
+
+        if (sessions.isNotEmpty() || mistakes.isNotEmpty()) {
+            database.withTransaction {
+                if (sessions.isNotEmpty()) database.sessionEntityDao().insertAll(sessions)
+                if (mistakes.isNotEmpty()) database.mistakeEntityDao().insertAll(mistakes)
+            }
+        }
+        return BlobResult(
+            entries = sessions.size,
+            sessions = sessions.size,
+            mistakes = mistakes.size
+        )
+    }
+
+    private suspend fun migratePowerBreaks(
+        database: AppDatabase,
+        raw: String?
+    ): BlobResult {
+        if (raw.isNullOrBlank()) return BlobResult(entries = 0)
+        val root = JSONObject(raw)
+        val sessions = mutableListOf<SessionEntity>()
+
+        val dates = root.keys()
+        while (dates.hasNext()) {
+            val dateKey = dates.next()
+            val arr = root.optJSONArray(dateKey)
+                ?: throw JSONException("Expected power-break array for dateKey=$dateKey")
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i)
+                    ?: throw JSONException("Expected power-break object at $dateKey[$i]")
+                val sessionId = item.optString("id", "").trim().ifBlank { "brk_$dateKey-$i" }
+                sessions.add(
+                    SessionEntity(
+                        id = sessionId,
+                        dateKey = dateKey,
+                        minutes = item.optInt("minutes", 0).coerceAtLeast(0),
+                        subject = item.optString("subject", "").trim().ifBlank { "Power Break" },
+                        mode = item.optString("mode", "Power Break").ifBlank { "Power Break" },
+                        timestampMs = item.optLong("timestampMs", 0L),
+                        questionsSolved = 0,
+                        mistakeNotes = emptyList()
+                    )
+                )
+            }
+        }
+
+        if (sessions.size > MAX_ROWS_PER_BLOB) {
+            throw RowLimitExceededException("powerBreaks=${sessions.size}")
+        }
+        if (sessions.isNotEmpty()) {
+            database.withTransaction {
+                database.sessionEntityDao().insertAll(sessions)
+            }
+        }
+        return BlobResult(entries = sessions.size, sessions = sessions.size)
+    }
+
+    /**
+     * Validates lecture checkpoints so corrupt blobs are detected and retried.
+     * Phase 1 has no LectureCheckpoint entity; the SP blob stays intact for a
+     * later schema phase. No rows are written yet.
+     */
+    private fun validateLectureCheckpoints(raw: String?): BlobResult {
+        if (raw.isNullOrBlank()) return BlobResult(entries = 0)
+        val root = JSONObject(raw)
+        var count = 0
+        val dates = root.keys()
+        while (dates.hasNext()) {
+            val dateKey = dates.next()
+            val arr = root.optJSONArray(dateKey)
+                ?: throw JSONException("Expected checkpoint array for dateKey=$dateKey")
+            for (i in 0 until arr.length()) {
+                arr.getJSONObject(i)
+                count++
+            }
+        }
+        return BlobResult(entries = count)
+    }
+
+    /**
+     * Validates stats_json (per-question aggregate attempted/correct counts).
+     * PyqAttemptEntity intentionally starts empty in Phase 1 because the blob
+     * has no per-attempt timestamp/chapter/source; SP stays intact.
+     */
+    private fun validateStats(raw: String?): BlobResult {
+        if (raw.isNullOrBlank()) return BlobResult(entries = 0)
+        val root = JSONObject(raw)
+        var count = 0
+        val ids = root.keys()
+        while (ids.hasNext()) {
+            val id = ids.next()
+            root.getJSONObject(id)
+            count++
+        }
+        return BlobResult(entries = count)
+    }
+
+    /**
+     * Validates bookmarks_json. Phase 1 has no bookmark entity and CardEntity
+     * must start empty; SP stays intact.
+     */
+    private fun validateBookmarks(raw: String?): BlobResult {
+        if (raw.isNullOrBlank()) return BlobResult(entries = 0)
+        val arr = JSONArray(raw)
+        var count = 0
+        for (i in 0 until arr.length()) {
+            arr.getString(i)
+            count++
+        }
+        return BlobResult(entries = count)
+    }
+
+    private fun readNoteList(item: JSONObject): List<String> {
+        val arr = item.optJSONArray("mistakeNotes") ?: return emptyList()
+        val notes = mutableListOf<String>()
+        for (j in 0 until arr.length()) {
+            val note = arr.optString(j, "").trim()
+            if (note.isNotEmpty()) notes.add(note)
+        }
+        return notes
+    }
+}
