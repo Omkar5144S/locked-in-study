@@ -72,6 +72,7 @@ import app.omkar.lockedin.nativeui.data.PyqAttemptStat
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.PyqQuestion
+import app.omkar.lockedin.nativeui.data.PyqWrongCardSeeder
 import app.omkar.lockedin.nativeui.data.PyqChapterAccuracy
 import app.omkar.lockedin.nativeui.data.chapterAccuracyWithRepoFallback
 import app.omkar.lockedin.nativeui.data.RevisionDeck
@@ -1465,6 +1466,8 @@ private fun PyqAnalyticsView(
  * Phase 2: persists one PYQ attempt into Room (PyqAttemptEntity + ChapterStatsEntity)
  * off the main thread. Side-effect only; legacy SP stats_json is still written by
  * PyqBankStore.recordAttempt. [timeMs] = -1 means elapsed time was not measured.
+ * Phase 4a: a wrong answer is also seeded as a deduped card in the `pyq_wrong`
+ * revision deck.
  */
 private fun recordPyqAttemptToRoom(
     context: Context,
@@ -1487,6 +1490,9 @@ private fun recordPyqAttemptToRoom(
                 errorClass = errorClass,
                 sourceScreen = sourceScreen
             )
+        }
+        runCatching {
+            PyqWrongCardSeeder.seedForAttempt(context, question, correct)
         }
     }
 }

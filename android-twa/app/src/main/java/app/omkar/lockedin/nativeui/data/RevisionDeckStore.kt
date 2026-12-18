@@ -52,6 +52,33 @@ object RevisionDeckStore {
     }
 
     /**
+     * Adds one card to [deckId], creating the deck when absent. Dedupes on
+     * [FlashcardItem.sourceId]: a card whose source is already tracked is not
+     * added again. Returns true when the deck was written.
+     */
+    fun addAutoCard(
+        context: Context,
+        deckId: String,
+        card: FlashcardItem,
+        deckTitle: String = "Revision Deck",
+        deckSubject: String = "All"
+    ): Boolean {
+        val existing = loadDeck(context, deckId)
+        if (card.sourceId != null && existing?.cards?.any { it.sourceId == card.sourceId } == true) {
+            return false
+        }
+        val merged = (existing?.cards.orEmpty() + card.copy(deckId = deckId))
+        val deck = RevisionDeck(
+            deckId = deckId,
+            title = existing?.title ?: deckTitle,
+            subject = existing?.subject ?: deckSubject,
+            cards = merged
+        )
+        saveDeck(context, deck)
+        return true
+    }
+
+    /**
      * Converts unresolved mistakes from [StudyHistoryStore.getAllFlaggedMistakes] into
      * `filesDir/revision-decks/mistakes.json.gz` without altering `isResolved` in StudyHistoryStore.
      * Preserves existing SM-2 scheduling state for already-tracked mistake cards.
@@ -204,6 +231,8 @@ object RevisionDeckStore {
                 put("easeFactor", c.easeFactor)
                 put("dueAtMs", c.dueAtMs)
                 put("lastReviewedAtMs", c.lastReviewedAtMs)
+                if (c.sourceId != null) put("sourceId", c.sourceId)
+                if (c.sourceType != null) put("sourceType", c.sourceType)
             })
         }
         return JSONObject().apply {
@@ -234,7 +263,9 @@ object RevisionDeckStore {
                         intervalMinutes = c.optLong("intervalMinutes", 0L),
                         easeFactor = c.optDouble("easeFactor", 2.5),
                         dueAtMs = c.optLong("dueAtMs", 0L),
-                        lastReviewedAtMs = c.optLong("lastReviewedAtMs", 0L)
+                        lastReviewedAtMs = c.optLong("lastReviewedAtMs", 0L),
+                        sourceId = c.optString("sourceId", "").ifBlank { null },
+                        sourceType = c.optString("sourceType", "").ifBlank { null }
                     )
                 )
             }

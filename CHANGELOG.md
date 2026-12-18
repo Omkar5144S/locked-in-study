@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.0.5 — PYQ Wrong Answer Auto-Seed (2026-12-18)
+
+- Wrong answers in the Practice and Timed PYQ flows now create a spaced-repetition card in the `pyq_wrong` revision deck. The front shows the question and options; the back shows the correct option and the solution. Both are trimmed to 500 characters.
+- Cards are deduped by question id, so answering the same question wrong again does not add a duplicate. Correct answers add nothing.
+- Added optional `sourceId` / `sourceType` to `FlashcardItem`; deck JSON stays backward compatible because the deserialiser treats missing fields as `null`.
+- Seeded cards are due immediately and count toward Today's due cards automatically, because that count sums every deck in `RevisionDeckStore`.
+- CBT Arena is unchanged: it already syncs the mistakes revision deck.
+- New tests cover content shape, dedupe, the correct-answer no-op, blank-solution fallback with trimming, legacy deck JSON, and source-field roundtrip.
+- **Version bump**: `3.0.5` / `versionCode 274`.
+
 ## v3.0.4 — CI Test Fixes (2026-12-18)
 
 - Fixed the two Room unit-test failures first exercised on CI (they cannot execute in the Termux aarch64 environment because the SQLite native library is glibc). Both were test bugs, not production bugs: `StorageMigratorV2Test.existingMigrationV1DoneFlagDoesNotBlockV2` asserted `totalCount = 1` for a legacy stats entry with `a = 2`, and `PyqAttemptRepositoryTest.recordAttemptWritesAttemptRowAndIncrementsChapterStats` assumed insertion order from a DAO that returns rows newest-first (`ORDER BY timestampMs DESC`).

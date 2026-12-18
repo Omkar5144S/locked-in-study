@@ -22,7 +22,9 @@ data class FlashcardItem(
     val intervalMinutes: Long = 0L,
     val easeFactor: Double = 2.5,
     val dueAtMs: Long = 0L,
-    val lastReviewedAtMs: Long = 0L
+    val lastReviewedAtMs: Long = 0L,
+    val sourceId: String? = null,
+    val sourceType: String? = null
 )
 
 data class RevisionDeck(
