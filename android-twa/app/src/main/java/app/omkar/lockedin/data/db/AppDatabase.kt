@@ -132,17 +132,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        fun build(context: Context, name: String = DB_NAME): AppDatabase =
-            try {
+        fun build(context: Context, name: String = DB_NAME): AppDatabase {
+            // Milestone D10: Room deletes corrupt files itself, so detect a bad
+            // header first and record the recovery notice before reopening.
+            val dbFile = context.getDatabasePath(name)
+            if (DbCorruptionRecovery.isCorruptFile(dbFile)) {
+                DbCorruptionRecovery.markRecovered(context)
+                DbCorruptionRecovery.backupAndDelete(context, name)
+            }
+            return try {
                 open(context, name)
             } catch (e: Exception) {
                 if (!DbCorruptionRecovery.isCorruption(e)) throw e
-                // Milestone D10: move the corrupt file aside, recreate, flag the notice.
                 DbCorruptionRecovery.markRecovered(context)
                 runCatching { app.omkar.lockedin.CrashlyticsReporter.recordException(e) }
                 DbCorruptionRecovery.backupAndDelete(context, name)
                 open(context, name)
             }
+        }
 
         private fun open(context: Context, name: String): AppDatabase {
             val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)

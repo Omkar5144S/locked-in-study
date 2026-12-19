@@ -27,6 +27,24 @@ object DbCorruptionRecovery {
             message.contains("file is encrypted")
     }
 
+    private val SQLITE_HEADER = "SQLite format 3\u0000"
+
+    /**
+     * Room's default corruption handler deletes a corrupt file before the
+     * exception reaches us, so check the header first. An empty/absent file is
+     * a valid fresh DB.
+     */
+    fun isCorruptFile(file: File): Boolean {
+        if (!file.exists() || file.length() == 0L) return false
+        return runCatching {
+            file.inputStream().use { input ->
+                val header = ByteArray(16)
+                val read = input.read(header)
+                read < 16 || String(header, 0, 16, Charsets.US_ASCII) != SQLITE_HEADER
+            }
+        }.getOrDefault(false)
+    }
+
     /**
      * Renames the corrupt DB (best effort) and deletes the DB plus its WAL/SHM
      * sidecars so Room can recreate it. Returns the backup path when moved.
