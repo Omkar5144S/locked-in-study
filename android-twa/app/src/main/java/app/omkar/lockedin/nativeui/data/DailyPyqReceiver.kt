@@ -193,7 +193,11 @@ object DailyPyqScheduler {
         val dueCards = runCatching {
             RevisionDeckStore.loadAllDecks(context).sumOf { deck -> ReviewScheduler.dueCards(deck.cards).size }
         }.getOrDefault(0)
-        val (notificationTitle, notificationBody) = AdaptiveNotificationLogic.contextAwareCopy(
+        val daysOff = if (!lastOpened.isNullOrBlank()) {
+            RetentionLogic.daysBetween(lastOpened, today)
+        } else 0
+        val reengage = RetentionLogic.reengagementCopy(daysOff)
+        val (notificationTitle, notificationBody) = reengage ?: AdaptiveNotificationLogic.contextAwareCopy(
             dueCards = dueCards,
             weakChapter = weakestSubject,
             defaultTitle = baseTitle,

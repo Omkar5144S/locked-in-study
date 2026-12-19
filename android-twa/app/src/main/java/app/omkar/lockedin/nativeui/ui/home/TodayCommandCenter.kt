@@ -39,6 +39,7 @@ import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
 import app.omkar.lockedin.nativeui.data.RecallBeforeTodayLogic
+import app.omkar.lockedin.nativeui.data.RetentionLogic
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.TodaySnapshot
@@ -216,6 +217,16 @@ fun TodayCommandCenter(
             style = MaterialTheme.typography.bodyMedium,
             color = EmeraldFocus
         )
+        RetentionLogic.streakVisibilityLine(today.streakDays)?.let { line ->
+            Text(
+                text = line,
+                style = MaterialTheme.typography.labelSmall,
+                color = AmberStreak,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
 
         Spacer(Modifier.height(8.dp))
         Row(

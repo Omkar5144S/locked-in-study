@@ -141,6 +141,20 @@ object RetentionLogic {
         )
     }
 
+    /** Milestone B7: subtle Today streak reinforcement text (no rewards/XP). */
+    fun streakVisibilityLine(streakDays: Int): String? = when {
+        streakDays >= 30 -> "${streakDays}-day streak · on fire"
+        streakDays >= 14 -> "${streakDays}-day streak · lose it today?"
+        else -> null
+    }
+
+    /** Milestone B7: two re-engagement tiers only (3 days off, 7 days off). */
+    fun reengagementCopy(daysOff: Int): Pair<String, String>? = when {
+        daysOff >= 7 -> "We saved your streak" to "We saved your streak. Start today →"
+        daysOff >= 3 -> "Your streak is waiting" to "Your streak is waiting — 1 session restores it"
+        else -> null
+    }
+
     fun remainingRecoveriesThisMonth(lastRecoveryMonth: String?, today: String): Int =
         if (lastRecoveryMonth == monthKey(today)) 0 else 1
 
