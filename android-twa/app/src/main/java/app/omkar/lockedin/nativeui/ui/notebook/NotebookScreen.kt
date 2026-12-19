@@ -263,6 +263,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.LassoCardLogic
+import app.omkar.lockedin.nativeui.data.NoteToQuestionLogic
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.ui.math.FormulaParser
 import app.omkar.lockedin.nativeui.ui.math.FormulaRenderer
@@ -580,6 +581,7 @@ internal fun ProNotebookStudio(
     var lassoCardDraftFront by remember { mutableStateOf("") }
     var lassoCardDraftBack by remember { mutableStateOf("") }
     var lassoCardDraftStrokeIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var lassoCardIsTextNote by remember { mutableStateOf(false) }
     var gridSnapEnabled by rememberSaveable { mutableStateOf(false) }
     var showTabStrip by rememberSaveable { mutableStateOf(true) }
     var showTabPickerMenu by remember { mutableStateOf(false) }
@@ -3519,12 +3521,14 @@ internal fun ProNotebookStudio(
                                         lassoCardDraftStrokeIds = ids
                                         lassoCardDraftFront = inlineText
                                         lassoCardDraftBack = ""
+                                        lassoCardIsTextNote = true
                                         showLassoCardDialog = true
                                         lassoSelectedIds = emptySet()
                                     } else {
                                         lassoCardDraftStrokeIds = ids
                                         lassoCardDraftFront = LassoCardLogic.fallbackFrontText(ids.size)
                                         lassoCardDraftBack = ""
+                                        lassoCardIsTextNote = false
                                         gestureToastText = "Reading ink…"
                                         DigitalInkAndShapeHelper.recognizeInkWithMetadata(
                                             strokes = targets,
@@ -3594,14 +3598,25 @@ internal fun ProNotebookStudio(
                             val noteId = "${uiState.activeDeck?.id ?: "board"}_p${uiState.activeDeck?.safePageIndex ?: 0}"
                             val noteTitle = uiState.activeDeck?.title ?: "Notebook"
                             val subject = uiState.selectedFolder.ifBlank { "General" }
-                            val card = LassoCardLogic.buildDraftCard(
-                                noteId = noteId,
-                                subject = subject,
-                                extractedText = lassoCardDraftFront,
-                                backText = lassoCardDraftBack,
-                                strokeIds = lassoCardDraftStrokeIds,
-                                noteTitle = noteTitle
-                            )
+                            val card = if (lassoCardIsTextNote) {
+                                NoteToQuestionLogic.buildCard(
+                                    noteId = noteId,
+                                    subject = subject,
+                                    selectedText = lassoCardDraftFront,
+                                    backText = lassoCardDraftBack,
+                                    strokeIds = lassoCardDraftStrokeIds,
+                                    noteTitle = noteTitle
+                                )
+                            } else {
+                                LassoCardLogic.buildDraftCard(
+                                    noteId = noteId,
+                                    subject = subject,
+                                    extractedText = lassoCardDraftFront,
+                                    backText = lassoCardDraftBack,
+                                    strokeIds = lassoCardDraftStrokeIds,
+                                    noteTitle = noteTitle
+                                )
+                            }
                             showLassoCardDialog = false
                             ioScope.launch(Dispatchers.IO) {
                                 val added = RevisionDeckStore.addAutoCard(
