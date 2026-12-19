@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.0.7 — Milestone A: Instrumentation, Performance, Landscape & Reliability (2026-12-20)
+
+- **Instrumentation (`e2afefc`)**: Added Firebase Crashlytics (via `firebase-bom:33.7.0` + `firebase-crashlytics-ktx`, fail-safe `CrashlyticsReporter` wrapper initialized after `CrashLogger`, 6 custom study-context keys, `FIREBASE_GOOGLE_SERVICES_JSON` env-var materialization, git-ignored `app/google-services.json`, `mappingFileUploadEnabled true` for release) and debug-only LeakCanary (`2.14`, excluded from release classpath). Added `docs/observability.md`.
+- **Performance & Room v4 (`d29f565`)**: Added Room `MIGRATION_3_4` with 5 additive query indices (`pyq_attempts.questionId`, `pyq_attempts(subject, chapter)`, `pyq_attempts.timestampMs`, `sessions.dateKey`, `sessions.timestampMs`) and exported schema `4.json`. Added thread-safe in-memory chapter accuracy cache in `PyqAttemptRepository` invalidated on `recordAttempt`/`insert`/`insertAll` and consumed by `PyqBankLogic.chapterAccuracyFromRepo`. Added `docs/baseline-profile.md` (generation deferred — no emulator/device attached) and `docs/sp-blob-audit.md` (no SP blob >500 KB for heavy user profile).
+- **Main-thread IO offload (`c8b634a`)**: Moved 4 hot-path IO writes off the main thread without changing store semantics: `PyqBankStore.recordAttempt` callers (`PyqBankScreen`), `StudyHistoryStore.recordSession` callers (`CalendarViewModel`, `RoomsViewModel`, `FocusViewModel.recordCompletedFocusMinutes`), 6 `RevisionDeckStore.saveDeck` click handlers, and `TodaysThreeWidgetProvider` / `ScreenBalanceWidgetProvider` via `goAsync()`.
+- **Landscape, Zen toggle & ambient glow (`ddcfe5f`)**: Fixed landscape detection in `NativeMainActivity` and `FocusHomeScreen` to also honor `Configuration.ORIENTATION_LANDSCAPE` (resolving Vivo Y33s / short-viewport landscape fallback when `screenHeightDp < 360dp` without changing `WorkspaceLayoutPolicy`). Added persistent `Zen Landscape` toggle (`zen_landscape_enabled` SP key) and GPU-composited radial-gradient ambient glow timer border (`WARMING_UP` 0–5m, `DEEP_FOCUS` 5–20m, `RECOVERY` 20m+).
+- **Reliability suite (`e1813d3`)**: Added `docs/reliability-checklist.md` (force-kill survivability + >100-row SP skip notes), `TimezoneAndRolloverTest`, `BackupRoundTripTest`, `DbCorruptionRecoveryTest`, and `MigrationPathTest`.
+- **CI housekeeping & tags**: Bumped Pages deploy workflow Node version `20 → 22`. Added missing retroactive annotated tags `v3.0.4`, `v3.0.5`, `v3.0.6` (`v3.0.2` and `v3.0.3` already existed).
+- **Version bump**: `3.0.7` / `versionCode 276`.
+
 ## v3.0.6 — Sprint 1 Optimization Pass (2026-12-18)
 
 - **Batched PYQ wrong-answer seeding (`nativeui/data/RevisionDeckStore.kt`, `PyqWrongCardSeeder.kt`, `ui/ai/PyqBankScreen.kt`)**: Added `addAutoCardsBatch`, which loads a deck once, dedupes by `sourceId` against the deck and within the batch, appends, and saves once. Timed submit now seeds all wrong answers with a single GZIP write instead of one full load/write per wrong answer; Practice keeps the same single-card result through the batch path. CBT seeding is unchanged.
