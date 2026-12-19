@@ -101,6 +101,7 @@ import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
+import app.omkar.lockedin.nativeui.data.RecallBeforeTodayLogic
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
@@ -358,6 +359,27 @@ fun NativeSettingsSheet(
                             } else {
                                 DailyPyqScheduler.cancelDaily(context)
                             }
+                        }
+                    )
+                }
+                var recallBeforeTodayEnabled by remember {
+                    mutableStateOf(RecallBeforeTodayLogic.isEnabled(context))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Recall before Today",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Switch(
+                        checked = recallBeforeTodayEnabled,
+                        onCheckedChange = { enabled ->
+                            recallBeforeTodayEnabled = enabled
+                            RecallBeforeTodayLogic.setEnabled(context, enabled)
                         }
                     )
                 }

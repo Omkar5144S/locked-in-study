@@ -14,13 +14,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,8 +38,13 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
+import app.omkar.lockedin.nativeui.data.RecallBeforeTodayLogic
+import app.omkar.lockedin.nativeui.data.ReviewScheduler
+import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.TodaySnapshot
 import app.omkar.lockedin.nativeui.ui.insights.readinessColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -65,9 +74,33 @@ fun TodayCommandCenter(
     onOpenInsights: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val ctx = LocalContext.current
     val palette = LocalLockedInPalette.current
     val isHindi = Locale.getDefault().language.startsWith("hi")
     val cardShape = RoundedCornerShape(Dimens.radiusMd)
+    var recallState by remember { mutableStateOf(RecallBeforeTodayLogic.PromptState()) }
+    var recallDismissed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(today.dueCards, recallDismissed) {
+        if (recallDismissed || today.dueCards <= 0) {
+            recallState = RecallBeforeTodayLogic.dismiss(recallState)
+            return@LaunchedEffect
+        }
+        val enabled = RecallBeforeTodayLogic.isEnabled(ctx)
+        if (!enabled) {
+            recallState = RecallBeforeTodayLogic.dismiss(recallState)
+            return@LaunchedEffect
+        }
+        val firstDue = withContext(Dispatchers.IO) {
+            runCatching {
+                RevisionDeckStore.loadAllDecks(ctx)
+                    .asSequence()
+                    .flatMap { deck -> ReviewScheduler.dueCards(deck.cards).asSequence() }
+                    .firstOrNull()
+            }.getOrNull()
+        }
+        recallState = RecallBeforeTodayLogic.initialState(enabled, today.dueCards, firstDue)
+    }
 
     Column(
         modifier = modifier
@@ -77,6 +110,76 @@ fun TodayCommandCenter(
             .border(1.dp, SlateBorder.copy(alpha = 0.55f), cardShape)
             .padding(if (isLandscape) 12.dp else 14.dp)
     ) {
+        val promptCard = recallState.card
+        if (recallState.visible && promptCard != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(palette.primary.copy(alpha = 0.12f))
+                    .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Quick Recall · ${promptCard.subject}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.primaryBright,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(onClick = {
+                        recallDismissed = true
+                        recallState = RecallBeforeTodayLogic.dismiss(recallState)
+                    }) {
+                        Text("Skip", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Text(
+                    text = promptCard.front,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (recallState.revealed) {
+                    Text(
+                        text = promptCard.back.ifBlank { "(No answer saved yet)" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EmeraldFocus,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            recallDismissed = true
+                            recallState = RecallBeforeTodayLogic.dismiss(recallState)
+                        }) { Text("Got it") }
+                        OutlinedButton(onClick = {
+                            recallDismissed = true
+                            recallState = RecallBeforeTodayLogic.dismiss(recallState)
+                            val reviewMission = today.missions.firstOrNull {
+                                it.type == DailyMissionEngine.MissionType.REVIEW
+                            }
+                            if (reviewMission != null) {
+                                onOpenMission(reviewMission)
+                            } else {
+                                onOpenInsights()
+                            }
+                        }) { Text("Missed") }
+                    }
+                } else {
+                    OutlinedButton(onClick = {
+                        recallState = RecallBeforeTodayLogic.reveal(recallState)
+                    }) { Text("Reveal") }
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.today_title),
