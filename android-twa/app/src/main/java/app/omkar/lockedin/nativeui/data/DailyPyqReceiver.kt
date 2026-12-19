@@ -18,6 +18,10 @@ import app.omkar.lockedin.nativeui.NativeMainActivity
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 
 class DailyPyqReceiver : BroadcastReceiver() {
@@ -35,13 +39,21 @@ class DailyPyqReceiver : BroadcastReceiver() {
         }
 
         if (PyqBankStore.isDailyReminderEnabled(context)) {
-            DailyPyqScheduler.showDailyNotification(context)
-            // Schedule tomorrow's reminder
-            DailyPyqScheduler.scheduleDaily(
-                context,
-                PyqBankStore.getDailyReminderHour(context),
-                PyqBankStore.getDailyReminderMinute(context)
-            )
+            // H1: never runBlocking on the main thread; finish the broadcast when done.
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    DailyPyqScheduler.showDailyNotification(context)
+                    // Schedule tomorrow's reminder
+                    DailyPyqScheduler.scheduleDaily(
+                        context,
+                        PyqBankStore.getDailyReminderHour(context),
+                        PyqBankStore.getDailyReminderMinute(context)
+                    )
+                } finally {
+                    pendingResult.finish()
+                }
+            }
         }
     }
 }
@@ -123,7 +135,7 @@ object DailyPyqScheduler {
         }
     }
 
-    fun showDailyNotification(context: Context) {
+    suspend fun showDailyNotification(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
@@ -251,14 +263,12 @@ object DailyPyqScheduler {
      * SP stats as fallback. Returns null when no chapter has attempts (so callers use
      * the default body instead of mislabelling a subject as a chapter).
      */
-    private fun weakestChapterName(context: Context): String? {
+    private suspend fun weakestChapterName(context: Context): String? {
         val repoChapter = runCatching {
             val container = (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()
                 ?: return@runCatching null
-            kotlinx.coroutines.runBlocking {
-                kotlinx.coroutines.withTimeoutOrNull(1_500L) {
-                    container.pyqAttemptRepository.getWeakestChapters(limit = 1).firstOrNull()?.chapter
-                }
+            withTimeoutOrNull(1_500L) {
+                container.pyqAttemptRepository.getWeakestChapters(limit = 1).firstOrNull()?.chapter
             }
         }.getOrNull()
         if (!repoChapter.isNullOrBlank()) return repoChapter
