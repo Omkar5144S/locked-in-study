@@ -410,6 +410,28 @@ class NativeMainActivity : ComponentActivity() {
                     }
                 }
 
+                LaunchedEffect(
+                    currentDestination,
+                    uiState.subjectTag,
+                    activeRevisionDeck?.deckId,
+                    uiState.streakDays,
+                    uiState.isRunning
+                ) {
+                    val examKey = StudyHistoryStore.getExamDateKey(this@NativeMainActivity)
+                    val daysToExam = app.omkar.lockedin.nativeui.data.ExamCountdownLogic.daysUntilExam(
+                        examKey,
+                        StudyHistoryStore.todayKey()
+                    )
+                    app.omkar.lockedin.CrashlyticsReporter.updateStudyContext(
+                        currentScreen = currentDestination.route,
+                        sessionSubject = uiState.subjectTag,
+                        activeDeck = activeRevisionDeck?.deckId.orEmpty(),
+                        streakDays = uiState.streakDays,
+                        daysToExam = daysToExam,
+                        isFocusing = uiState.isRunning
+                    )
+                }
+
                 LaunchedEffect(isLandscape, isNotesImmersive) {
                     val controller = WindowInsetsControllerCompat(window, window.decorView)
                     if (isLandscape || isNotesImmersive) {

@@ -21,6 +21,28 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
+// Materialize google-services.json from FIREBASE_GOOGLE_SERVICES_JSON env var when absent.
+def googleServicesFile = file("google-services.json")
+def googleServicesEnv = System.getenv("FIREBASE_GOOGLE_SERVICES_JSON")
+if (!googleServicesFile.exists() && googleServicesEnv != null && !googleServicesEnv.trim().isEmpty()) {
+    googleServicesFile.text = googleServicesEnv
+}
+def hasGoogleServices = googleServicesFile.exists()
+if (hasGoogleServices) {
+    apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.crashlytics'
+}
+
+tasks.register('materializeGoogleServicesJson') {
+    description = 'Writes FIREBASE_GOOGLE_SERVICES_JSON env var to app/google-services.json if missing.'
+    doLast {
+        def envJson = System.getenv("FIREBASE_GOOGLE_SERVICES_JSON")
+        if (!googleServicesFile.exists() && envJson != null && !envJson.trim().isEmpty()) {
+            googleServicesFile.text = envJson
+        }
+    }
+}
+
 // R2 Step 2: TURN credentials arrive via environment (CI secrets) or the
 // git-ignored local.properties — never hardcoded in source. Empty = STUN-only.
 def turnLocalProps = new Properties()
@@ -89,6 +111,11 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasGoogleServices) {
+                firebaseCrashlytics {
+                    mappingFileUploadEnabled true
+                }
+            }
             def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
             def ksPass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
             def ksAlias = System.getenv("ANDROID_KEY_ALIAS")
@@ -169,7 +196,11 @@ dependencies {
     implementation 'androidx.room:room-ktx:2.8.5'
     ksp 'androidx.room:room-compiler:2.8.5'
 
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-crashlytics-ktx'
+
     debugImplementation 'androidx.compose.ui:ui-tooling'
+    debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.14'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.18.1'
 }

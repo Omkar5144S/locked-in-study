@@ -26,6 +26,7 @@ public class Application extends android.app.Application {
   public void onCreate() {
       super.onCreate();
       CrashLogger.install(this);
+      CrashlyticsReporter.init(this);
       StorageMigrator.start(this);
   }
 
