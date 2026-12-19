@@ -156,6 +156,7 @@ fun InsightsScreen(
                 footerContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PredictionBreakdownSection(onStartMock = onStartMock)
+                        StudyJournalSection()
                         MockHistorySection(
                             onStartMock = onStartMock,
                             onOpenResult = onOpenMockResult
