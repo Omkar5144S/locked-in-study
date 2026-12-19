@@ -25,11 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ai.AiKeyStore
 import app.omkar.lockedin.nativeui.ai.ByokClient
 import app.omkar.lockedin.nativeui.ai.ByokFailure
@@ -66,12 +68,12 @@ fun ByokOnboardingScreen(
     ) {
         if (!editing && activeProvider != null) {
             Text(
-                text = "Connected to ${activeProvider!!.displayName}",
+                text = stringResource(R.string.byok_connected_to, activeProvider!!.displayName),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Your key is encrypted on this device.",
+                text = stringResource(R.string.byok_key_encrypted),
                 style = MaterialTheme.typography.bodySmall
             )
             Row(
@@ -84,20 +86,20 @@ fun ByokOnboardingScreen(
                     keyInput = ""
                     status = null
                     editing = true
-                }) { Text("Change") }
+                }) { Text(stringResource(R.string.byok_change)) }
                 OutlinedButton(onClick = {
                     keyStore.removeKey(activeProvider ?: ByokProvider.GEMINI)
                     activeProvider = keyStore.activeProvider()
                     editing = activeProvider == null
                     keyInput = ""
-                    status = "Key removed"
+                    status = context.getString(R.string.byok_key_removed)
                     isError = false
                     onChanged()
-                }) { Text("Remove") }
+                }) { Text(stringResource(R.string.byok_remove)) }
             }
         } else {
             Text(
-                text = "Your API key stays on your device, encrypted. We never see it.",
+                text = stringResource(R.string.byok_privacy),
                 style = MaterialTheme.typography.bodySmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,7 +115,7 @@ fun ByokOnboardingScreen(
             OutlinedTextField(
                 value = keyInput,
                 onValueChange = { keyInput = it; status = null },
-                label = { Text("${provider.displayName} API key") },
+                label = { Text(stringResource(R.string.settings_byok_api_key, provider.displayName)) },
                 singleLine = true,
                 visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -121,14 +123,18 @@ fun ByokOnboardingScreen(
                 shape = RoundedCornerShape(10.dp)
             )
             TextButton(onClick = { showKey = !showKey }) {
-                Text(if (showKey) "Hide API Key" else "Show API Key")
+                Text(
+                    stringResource(
+                        if (showKey) R.string.settings_byok_hide_key else R.string.settings_byok_show_key
+                    )
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     enabled = !validating && keyInput.isNotBlank(),
                     onClick = {
                         validating = true
-                        status = "Checking key…"
+                        status = context.getString(R.string.byok_checking)
                         isError = false
                         val candidate = keyInput
                         val chosen = provider
@@ -142,20 +148,27 @@ fun ByokOnboardingScreen(
                                         activeProvider = chosen
                                         editing = false
                                         keyInput = ""
-                                        status = "Connected to ${chosen.displayName}"
+                                        status = context.getString(
+                                            R.string.byok_connected_to,
+                                            chosen.displayName
+                                        )
                                         isError = false
                                         onChanged()
                                     } else {
-                                        status = "Couldn't store key securely on this device"
+                                        status = context.getString(R.string.byok_store_failed)
                                         isError = true
                                     }
                                 },
                                 onFailure = { err ->
                                     status = when (err) {
-                                        is ByokFailure.InvalidKey -> "Key invalid"
-                                        is ByokFailure.NetworkError -> "Couldn't reach provider"
-                                        is ByokFailure.CircuitOpen -> err.message
-                                        else -> err.message ?: "Couldn't reach provider"
+                                        is ByokFailure.InvalidKey -> context.getString(R.string.byok_invalid_key)
+                                        is ByokFailure.NetworkError -> context.getString(R.string.byok_unreachable)
+                                        is ByokFailure.CircuitOpen -> context.getString(R.string.byok_circuit_open)
+                                        is ByokFailure.ProviderError -> context.getString(
+                                            R.string.byok_provider_error_code,
+                                            err.code
+                                        )
+                                        else -> context.getString(R.string.byok_unreachable)
                                     }
                                     isError = true
                                 }
@@ -163,14 +176,14 @@ fun ByokOnboardingScreen(
                             validating = false
                         }
                     }
-                ) { Text(if (validating) "Validating…" else "Validate") }
+                ) { Text(stringResource(if (validating) R.string.byok_validating else R.string.byok_validate)) }
                 OutlinedButton(
                     enabled = !validating,
                     onClick = {
                         provider = ByokProvider.entries.firstOrNull { it != provider } ?: ByokProvider.OPENAI
                         status = null
                     }
-                ) { Text("Switch provider") }
+                ) { Text(stringResource(R.string.byok_switch_provider)) }
             }
         }
         status?.let { msg ->
@@ -194,12 +207,12 @@ fun ByokOnboardingDialog(
     val connected = remember(context) { AiKeyStore(context).activeProvider() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("AI Assistant") },
+        title = { Text(stringResource(R.string.byok_dialog_title)) },
         text = {
             ByokOnboardingScreen(onChanged = onChanged, modifier = Modifier.padding(vertical = 4.dp))
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.byok_done)) }
         }
     )
 }

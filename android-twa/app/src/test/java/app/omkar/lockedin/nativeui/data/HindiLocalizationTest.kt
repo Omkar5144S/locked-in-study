@@ -60,7 +60,8 @@ class HindiLocalizationTest {
             "profile/OnboardingAuthSheet.kt",
             "profile/ProfileSheet.kt",
             "home/FocusHomeScreen.kt",
-            "rooms/RoomsActiveRoom.kt"
+            "rooms/RoomsActiveRoom.kt",
+            "settings/ByokOnboardingScreen.kt"
         )
         // Allowed punctuation-only literals (e.g. "+", "-", "•", ":")
         val hardcodedPattern = Regex("""\bText\(\s*"([^"]+)"|\btext\s*=\s*"([^"]+)"""")
