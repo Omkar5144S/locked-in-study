@@ -84,6 +84,7 @@ fun TodayCommandCenter(
     onOpenStudyLens: (TodaySnapshot.RecentNote) -> Unit = {},
     onOpenInsights: () -> Unit = {},
     onOpenMock: () -> Unit = {},
+    onOpenRevisitChapter: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -264,6 +265,55 @@ fun TodayCommandCenter(
                         color = vivid.error,
                         fontWeight = FontWeight.Bold
                     )
+                }
+            }
+        }
+        // Milestone D2: chapter revisit nudge (top 3, oldest first).
+        if (today.revisitSuggestions.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(IndigoBright.copy(alpha = 0.10f))
+                    .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.today_revisit_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                today.revisitSuggestions.forEach { suggestion ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenRevisitChapter(suggestion.subject, suggestion.chapter) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.today_revisit_row,
+                                suggestion.chapter,
+                                suggestion.daysAgo
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.today_revisit_action),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

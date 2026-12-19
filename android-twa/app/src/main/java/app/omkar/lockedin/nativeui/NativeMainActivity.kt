@@ -731,6 +731,12 @@ class NativeMainActivity : ComponentActivity() {
                                         pendingStudySubTab = "pyq"
                                         currentDestination = LockedInDestination.Study
                                     },
+                                    onOpenRevisitChapter = { subj, chap ->
+                                        pyqInitialSubject = subj
+                                        pyqInitialChapter = chap
+                                        pendingStudySubTab = "pyq"
+                                        currentDestination = LockedInDestination.Study
+                                    },
                                     onOpenStudyTab = {
                                         currentDestination = LockedInDestination.Study
                                     },

@@ -22,7 +22,9 @@ data class TodaySnapshot(
     // Milestone D1: Exam Mode / mock reminder signals.
     val daysToExam: Int? = null,
     val examLabel: String = "",
-    val showMockReminder: Boolean = false
+    val showMockReminder: Boolean = false,
+    // Milestone D2: chapters untouched for 7+ days.
+    val revisitSuggestions: List<RevisitSuggestion> = emptyList()
 ) {
     data class WeakChapterStat(
         val chapter: String,

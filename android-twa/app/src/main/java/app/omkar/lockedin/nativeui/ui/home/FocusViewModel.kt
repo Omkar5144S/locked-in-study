@@ -21,6 +21,7 @@ import app.omkar.lockedin.nativeui.focus.FocusRemoteAction
 import app.omkar.lockedin.nativeui.focus.FocusSessionBridge
 import app.omkar.lockedin.nativeui.focus.FocusTimerService
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.ChapterRevisitLogic
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyLogic
 import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
@@ -505,6 +506,13 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                             attempted = it.attempted
                         )
                     }
+                // Milestone D2: chapters untouched for 7+ days (Room attempts are the chapter source).
+                val revisitSuggestions = runCatching {
+                    val container = (ctx.applicationContext as? LockedInApplication)?.getContainer()
+                    container?.pyqAttemptRepository?.getAll()?.let {
+                        ChapterRevisitLogic.computeRevisitSuggestions(it, System.currentTimeMillis())
+                    }
+                }.getOrNull() ?: emptyList()
                 val imported = ctx.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
                     .getBoolean("syllabus_imported_jee_main", false)
                 val syllabusValues = if (imported) runCatching {
@@ -548,7 +556,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     nextUncoveredChapterSubject = syllabusValues?.getOrNull(2) as? String,
                     readinessPct = syllabusValues?.getOrNull(3) as? Int,
                     readinessHint = syllabusValues?.getOrNull(4) as? String
-                ).copy(weakChapterStats = weakChapterStats, showMockReminder = showMockReminder)
+                ).copy(
+                    weakChapterStats = weakChapterStats,
+                    showMockReminder = showMockReminder,
+                    revisitSuggestions = revisitSuggestions
+                )
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {
                 _uiState.update { it.copy(today = snapshot) }
