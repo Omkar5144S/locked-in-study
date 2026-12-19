@@ -232,6 +232,8 @@ fun FocusHomeScreen(
     onOpenStudyTab: () -> Unit = {},
     onOpenUsage: () -> Unit = {},
     onOpenRevisitChapter: (String, String) -> Unit = { _, _ -> },
+    onDrillPattern: (String, String) -> Unit = { _, _ -> },
+    onDismissPattern: () -> Unit = {},
     onAcceptStreakRecovery: () -> Unit = {},
     onDismissStreakRecovery: () -> Unit = {},
     onDismissReplay: () -> Unit = {},
@@ -675,6 +677,8 @@ fun FocusHomeScreen(
             onOpenInsights = onOpenUsage,
             onOpenMock = onLaunchCbtMock,
             onOpenRevisitChapter = onOpenRevisitChapter,
+            onDrillPattern = onDrillPattern,
+            onDismissPattern = onDismissPattern,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
         // Milestone B8: compact, dismissable AI Mentor Check-in card (local v1 default).

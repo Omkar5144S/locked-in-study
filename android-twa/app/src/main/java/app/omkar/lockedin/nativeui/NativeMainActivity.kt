@@ -752,6 +752,13 @@ class NativeMainActivity : ComponentActivity() {
                                         pendingStudySubTab = "pyq"
                                         currentDestination = LockedInDestination.Study
                                     },
+                                    onDrillPattern = { subject, chapter ->
+                                        pyqInitialSubject = subject
+                                        pyqInitialChapter = chapter.ifBlank { null }
+                                        pendingStudySubTab = "pyq"
+                                        currentDestination = LockedInDestination.Study
+                                    },
+                                    onDismissPattern = focusViewModel::dismissPatternSpotter,
                                     onOpenStudyTab = {
                                         currentDestination = LockedInDestination.Study
                                     },

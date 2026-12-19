@@ -85,6 +85,8 @@ fun TodayCommandCenter(
     onOpenInsights: () -> Unit = {},
     onOpenMock: () -> Unit = {},
     onOpenRevisitChapter: (String, String) -> Unit = { _, _ -> },
+    onDrillPattern: (String, String) -> Unit = { _, _ -> },
+    onDismissPattern: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -314,6 +316,51 @@ fun TodayCommandCenter(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                }
+            }
+        }
+        // Milestone D5: weekly mistake-pattern drill card.
+        today.patternSuggestion?.let { pattern ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(AmberStreak.copy(alpha = 0.10f))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.40f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.pattern_spotter_summary,
+                        pattern.count,
+                        pattern.subject
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextPrimary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = stringResource(R.string.pattern_spotter_later),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted,
+                        modifier = Modifier
+                            .clickable(onClick = onDismissPattern)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.pattern_spotter_drill),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clickable { onDrillPattern(pattern.subject, pattern.chapter) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
             }
         }

@@ -27,6 +27,7 @@ import app.omkar.lockedin.nativeui.data.EconomyLogic
 import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
 import app.omkar.lockedin.nativeui.data.ExamModeLogic
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
+import app.omkar.lockedin.nativeui.data.PatternSpotterLogic
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.TodaySnapshot
@@ -466,6 +467,13 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    /** D5: hide this week's pattern card (weekly cache flag). */
+    fun dismissPatternSpotter() {
+        val weekKey = PatternSpotterLogic.cacheKey(System.currentTimeMillis())
+        prefs.edit().putBoolean(weekKey, true).apply()
+        refreshToday()
+    }
+
     /** R1: rebuild Today signals off the main thread from local data only. */
     private fun refreshToday() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -513,6 +521,18 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                         ChapterRevisitLogic.computeRevisitSuggestions(it, System.currentTimeMillis())
                     }
                 }.getOrNull() ?: emptyList()
+                // Milestone D5: strongest 7-day mistake pattern, hidden once dismissed this week.
+                val nowMs = System.currentTimeMillis()
+                val patternSuggestion = runCatching {
+                    val focusPrefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    val weekKey = PatternSpotterLogic.cacheKey(nowMs)
+                    val dismissed = if (focusPrefs.getBoolean(weekKey, false)) setOf(weekKey) else emptySet()
+                    PatternSpotterLogic.shouldShow(
+                        StudyHistoryStore.getAllFlaggedMistakes(ctx).mistakes,
+                        nowMs,
+                        dismissed
+                    )
+                }.getOrNull()
                 val imported = ctx.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
                     .getBoolean("syllabus_imported_jee_main", false)
                 val syllabusValues = if (imported) runCatching {
@@ -559,7 +579,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 ).copy(
                     weakChapterStats = weakChapterStats,
                     showMockReminder = showMockReminder,
-                    revisitSuggestions = revisitSuggestions
+                    revisitSuggestions = revisitSuggestions,
+                    patternSuggestion = patternSuggestion
                 )
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {

@@ -786,6 +786,9 @@
   <string name="formula_bank_count">%1$d फ़ॉर्मूले</string>
   <string name="formula_bank_open">फ़ॉर्मूला बैंक</string>
   <string name="formula_bank_open_hint">Forgot Formula टैग से अपने आप जमा</string>
+  <string name="pattern_spotter_summary">%1$d मिलते-जुलते %2$s प्रश्न 7 दिनों में गलत। 5 मिनट ड्रिल?</string>
+  <string name="pattern_spotter_drill">ड्रिल</string>
+  <string name="pattern_spotter_later">बाद में</string>
   <string name="capture_scan">प्रश्न स्कैन करें</string>
   <string name="capture_new_note">नया नोट</string>
   <string name="capture_ask_doubt">AI से प्रश्न पूछें</string>
