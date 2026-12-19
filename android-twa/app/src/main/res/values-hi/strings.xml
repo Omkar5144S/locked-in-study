@@ -779,6 +779,13 @@
   <string name="today_revisit_title">ये फिर से देखें</string>
   <string name="today_revisit_row">%1$s · %2$d दिन पहले</string>
   <string name="today_revisit_action">दोहराएँ?</string>
+  <string name="formula_bank_title">फ़ॉर्मूला बैंक</string>
+  <string name="formula_bank_back">वापस</string>
+  <string name="formula_bank_search">फ़ॉर्मूले खोजें</string>
+  <string name="formula_bank_empty">गलत PYQ को Forgot Formula टैग करें, यहाँ अपने आप जमा होगा</string>
+  <string name="formula_bank_count">%1$d फ़ॉर्मूले</string>
+  <string name="formula_bank_open">फ़ॉर्मूला बैंक</string>
+  <string name="formula_bank_open_hint">Forgot Formula टैग से अपने आप जमा</string>
   <string name="capture_scan">प्रश्न स्कैन करें</string>
   <string name="capture_new_note">नया नोट</string>
   <string name="capture_ask_doubt">AI से प्रश्न पूछें</string>

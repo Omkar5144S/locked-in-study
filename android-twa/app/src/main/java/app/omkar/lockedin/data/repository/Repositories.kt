@@ -7,6 +7,8 @@ import app.omkar.lockedin.data.db.ChapterAliasEntity
 import app.omkar.lockedin.data.db.CardEntityDao
 import app.omkar.lockedin.data.db.ChapterStatsDao
 import app.omkar.lockedin.data.db.ChapterStatsEntity
+import app.omkar.lockedin.data.db.FormulaBankDao
+import app.omkar.lockedin.data.db.FormulaBankEntryEntity
 import app.omkar.lockedin.data.db.MistakeEntity
 import app.omkar.lockedin.data.db.MistakeEntityDao
 import app.omkar.lockedin.data.db.MockResultDao
@@ -228,5 +230,13 @@ class MockResultRepository(private val dao: MockResultDao) {
     suspend fun insertAll(entities: List<MockResultEntity>) = dao.insertAll(entities)
     suspend fun getByMockTestId(mockTestId: String): MockResultEntity? = dao.getByMockTestId(mockTestId)
     suspend fun getAll(): List<MockResultEntity> = dao.getAll()
+    suspend fun count(): Int = dao.count()
+}
+
+/** Milestone D3: per-subject formula bank. `id` derives from sourceId, insert IGNORE dedups. */
+class FormulaBankRepository(private val dao: FormulaBankDao) {
+    suspend fun addIfMissing(entity: FormulaBankEntryEntity) = dao.insertIgnore(entity)
+    suspend fun getBySubject(subject: String): List<FormulaBankEntryEntity> = dao.getBySubject(subject)
+    suspend fun getAll(): List<FormulaBankEntryEntity> = dao.getAll()
     suspend fun count(): Int = dao.count()
 }

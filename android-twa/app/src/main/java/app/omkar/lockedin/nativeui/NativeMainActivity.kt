@@ -371,6 +371,21 @@ class NativeMainActivity : ComponentActivity() {
                 var showSettings by remember { mutableStateOf(false) }
                 var settingsSheetTitleRes by remember { mutableIntStateOf(R.string.settings_title) }
                 var showSettingsHub by remember { mutableStateOf(false) }
+                var showFormulaBank by remember { mutableStateOf(false) }
+                var formulaBankEntries by remember {
+                    mutableStateOf<List<app.omkar.lockedin.data.db.FormulaBankEntryEntity>>(emptyList())
+                }
+                // Milestone D3: load banked formulas when the Insights entry opens.
+                LaunchedEffect(showFormulaBank) {
+                    if (showFormulaBank) {
+                        formulaBankEntries = withContext(Dispatchers.IO) {
+                            runCatching {
+                                (this@NativeMainActivity.application as? app.omkar.lockedin.Application)
+                                    ?.getContainer()?.formulaBankRepository?.getAll()
+                            }.getOrNull()
+                        }.orEmpty()
+                    }
+                }
                 var showAboutSheet by remember { mutableStateOf(false) }
                 var showAppearanceSheet by remember { mutableStateOf(false) }
                 var showAccessibilityRationale by remember { mutableStateOf(false) }
@@ -427,7 +442,7 @@ class NativeMainActivity : ComponentActivity() {
                     isFocusing = uiState.isRunning
                 )
                 val anyModalOrDialogOpen = showOnboardingAuth || showFirstWin || showCommandPalette || showCaptureSheet ||
-                    showSettings || showSettingsHub ||
+                    showSettings || showSettingsHub || showFormulaBank ||
                     showAboutSheet || showAppearanceSheet || showAccountSheet || showProfileSheet ||
                     showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
                     showCbtSimulator || showMockTest || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen ||
@@ -806,6 +821,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onOpenNotes = {
                                         currentDestination = LockedInDestination.Notes
                                     },
+                                    onOpenFormulaBank = { showFormulaBank = true },
                                     onAskDoubt = { subj, chap ->
                                         aiDoubtViewModel.selectSubject(subj)
                                         aiDoubtViewModel.updateQuestion("Explain key concepts and traps in $chap ($subj)")
@@ -1232,6 +1248,7 @@ class NativeMainActivity : ComponentActivity() {
                             showAppearanceSheet -> showAppearanceSheet = false
                             showAccountSheet -> showAccountSheet = false
                             showSettingsHub -> showSettingsHub = false
+                            showFormulaBank -> showFormulaBank = false
                             showSettings -> showSettings = false
                             showProfileSheet -> showProfileSheet = false
                             showSoundscapesSheet -> showSoundscapesSheet = false
@@ -1629,6 +1646,13 @@ class NativeMainActivity : ComponentActivity() {
 
                     if (showAccountSheet) {
                         AccountScreen(onBack = { showAccountSheet = false })
+                    }
+
+                    if (showFormulaBank) {
+                        app.omkar.lockedin.nativeui.ui.insights.FormulaBankScreen(
+                            entries = formulaBankEntries,
+                            onBack = { showFormulaBank = false }
+                        )
                     }
 
                     if (showSettingsHub) {

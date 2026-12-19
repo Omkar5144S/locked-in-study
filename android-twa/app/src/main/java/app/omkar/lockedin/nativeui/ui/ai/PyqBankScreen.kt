@@ -76,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.AttemptContext
 import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
+import app.omkar.lockedin.nativeui.data.FormulaBankLogic
 import app.omkar.lockedin.nativeui.data.HintLadderLogic
 import app.omkar.lockedin.nativeui.data.SpeedAccuracyDotLogic
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
@@ -481,6 +482,13 @@ fun PyqBankScreen(
                                         q.subject,
                                         targets.flaggedErrorClass
                                     )
+                                }
+                                // Milestone D3: bank the formula for FORGOT_FORMULA tags.
+                                runCatching {
+                                    FormulaBankLogic.draftFor(q, chip, System.currentTimeMillis())
+                                        ?.let { draft ->
+                                            appContainer?.formulaBankRepository?.addIfMissing(draft)
+                                        }
                                 }
                             }
                         }

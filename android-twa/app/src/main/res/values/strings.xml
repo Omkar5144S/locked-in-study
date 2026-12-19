@@ -820,6 +820,13 @@
   <string name="today_revisit_title">Revisit these</string>
   <string name="today_revisit_row">%1$s · %2$d days ago</string>
   <string name="today_revisit_action">review?</string>
+  <string name="formula_bank_title">Formula Bank</string>
+  <string name="formula_bank_back">Back</string>
+  <string name="formula_bank_search">Search formulas</string>
+  <string name="formula_bank_empty">Tag a wrong PYQ as Forgot Formula to bank it here</string>
+  <string name="formula_bank_count">%1$d formulas</string>
+  <string name="formula_bank_open">Formula Bank</string>
+  <string name="formula_bank_open_hint">Auto-banked from Forgot Formula tags</string>
   <string name="capture_scan">Scan a question</string>
   <string name="capture_new_note">New note</string>
   <string name="capture_ask_doubt">Ask AI doubt</string>

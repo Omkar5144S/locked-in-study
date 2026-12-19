@@ -251,3 +251,22 @@ interface StudentContextDao {
     @Query("DELETE FROM student_context")
     suspend fun clear()
 }
+
+/** Milestone D3: formula bank. Primary key is derived from sourceId, so IGNORE dedups. */
+@Dao
+interface FormulaBankDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(entity: FormulaBankEntryEntity)
+
+    @Query("SELECT * FROM formula_bank ORDER BY subject ASC, createdAt DESC")
+    suspend fun getAll(): List<FormulaBankEntryEntity>
+
+    @Query("SELECT * FROM formula_bank WHERE subject = :subject ORDER BY createdAt DESC")
+    suspend fun getBySubject(subject: String): List<FormulaBankEntryEntity>
+
+    @Query("SELECT COUNT(*) FROM formula_bank")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM formula_bank")
+    suspend fun clear()
+}

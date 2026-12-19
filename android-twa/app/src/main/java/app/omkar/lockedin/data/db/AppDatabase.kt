@@ -21,9 +21,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CardEntity::class,
         MockTestEntity::class,
         MockResultEntity::class,
-        StudentContextEntity::class
+        StudentContextEntity::class,
+        FormulaBankEntryEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -40,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mockTestDao(): MockTestDao
     abstract fun mockResultDao(): MockResultDao
     abstract fun studentContextDao(): StudentContextDao
+    abstract fun formulaBankDao(): FormulaBankDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -114,9 +116,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Milestone D3: formula bank table (additive only). */
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `formula_bank` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`subject` TEXT NOT NULL, " +
+                        "`chapter` TEXT NOT NULL, " +
+                        "`formulaText` TEXT NOT NULL, " +
+                        "`sourceId` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

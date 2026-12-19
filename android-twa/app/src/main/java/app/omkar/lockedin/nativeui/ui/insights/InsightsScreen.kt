@@ -125,6 +125,7 @@ fun InsightsScreen(
     onExportPdf: () -> Unit,
     onPracticeChapter: (subject: String, chapter: String) -> Unit = { _, _ -> },
     onOpenNotes: () -> Unit = {},
+    onOpenFormulaBank: () -> Unit = {},
     onAskDoubt: (subject: String, chapter: String) -> Unit = { _, _ -> },
     onStartMock: () -> Unit = {},
     onOpenMockResult: (mockTestId: String) -> Unit = {},
@@ -155,6 +156,7 @@ fun InsightsScreen(
                 applyLandscapeStatusBarPadding = false,
                 footerContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FormulaBankEntryCard(onClick = onOpenFormulaBank)
                         PredictionBreakdownSection(onStartMock = onStartMock)
                         StudyJournalSection()
                         MockHistorySection(

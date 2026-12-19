@@ -148,3 +148,14 @@ data class StudentContextEntity(
     val json: String,
     val refreshedAtMs: Long
 )
+
+/** Milestone D3: auto-banked formula cards from "Forgot Formula" PYQ tags. */
+@Entity(tableName = "formula_bank")
+data class FormulaBankEntryEntity(
+    @PrimaryKey val id: String,
+    val subject: String,
+    val chapter: String,
+    val formulaText: String,
+    val sourceId: String,
+    val createdAt: Long
+)

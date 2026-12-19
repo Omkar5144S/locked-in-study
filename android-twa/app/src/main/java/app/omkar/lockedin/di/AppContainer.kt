@@ -3,6 +3,7 @@ package app.omkar.lockedin.di
 import android.content.Context
 import app.omkar.lockedin.data.db.AppDatabase
 import app.omkar.lockedin.data.repository.CardRepository
+import app.omkar.lockedin.data.repository.FormulaBankRepository
 import app.omkar.lockedin.data.repository.MistakeRepository
 import app.omkar.lockedin.data.repository.MockResultRepository
 import app.omkar.lockedin.data.repository.MockTestRepository
@@ -55,6 +56,10 @@ class AppContainer @JvmOverloads constructor(
     }
     val mockResultRepository: MockResultRepository by lazy {
         MockResultRepository(database.mockResultDao())
+    }
+    /** Milestone D3: auto-banked formula cards. */
+    val formulaBankRepository: FormulaBankRepository by lazy {
+        FormulaBankRepository(database.formulaBankDao())
     }
     /** Milestone C5: cached student context aggregate. */
     val studentContextRepository: app.omkar.lockedin.nativeui.data.StudentContextRepository by lazy {
