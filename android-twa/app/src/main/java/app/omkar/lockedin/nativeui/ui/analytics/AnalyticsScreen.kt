@@ -73,6 +73,7 @@ fun AnalyticsScreen(
     onSelectWindow: (AnalyticsEngine.TrendWindow) -> Unit,
     onRefresh: () -> Unit,
     applyLandscapeStatusBarPadding: Boolean = true,
+    footerContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -235,6 +236,11 @@ fun AnalyticsScreen(
                 heatmap?.let { data ->
                     item(key = "analytics_heatmap", contentType = "heatmap") {
                         StudyHeatmap(heatmap = data)
+                    }
+                }
+                footerContent?.let { footer ->
+                    item(key = "analytics_footer", contentType = "footer") {
+                        footer()
                     }
                 }
             }

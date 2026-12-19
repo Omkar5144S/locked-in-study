@@ -125,6 +125,7 @@ import app.omkar.lockedin.nativeui.ui.cbt.CbtScreen
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.home.MascotVisibilityPrefs
 import app.omkar.lockedin.nativeui.ui.home.FocusHomeScreen
+import app.omkar.lockedin.nativeui.ui.mock.MockTestScreen
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.onboarding.FirstWinOnboardingSheet
 import app.omkar.lockedin.nativeui.ui.insights.InsightsScreen
@@ -380,6 +381,8 @@ class NativeMainActivity : ComponentActivity() {
                 var activeStudyNextVideos by remember { mutableStateOf<List<StudyVideo>>(emptyList()) }
                 var activeStudyVideoSeconds by remember { mutableStateOf(0f) }
                 var showCbtSimulator by remember { mutableStateOf(false) }
+                var showMockTest by remember { mutableStateOf(false) }
+                var mockResultTestId by remember { mutableStateOf<String?>(null) }
                 var cbtInitialSubject by remember { mutableStateOf<String?>(null) }
                 var cbtInitialChapter by remember { mutableStateOf<String?>(null) }
                 var pyqInitialSubject by remember { mutableStateOf<String?>(null) }
@@ -404,7 +407,7 @@ class NativeMainActivity : ComponentActivity() {
                     showSettings || showSettingsHub ||
                     showAboutSheet || showAppearanceSheet || showAccountSheet || showProfileSheet ||
                     showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
-                    showCbtSimulator || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen ||
+                    showCbtSimulator || showMockTest || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen ||
                     copilotState.isOpen
 
                 LaunchedEffect(currentDestination) {
@@ -743,6 +746,14 @@ class NativeMainActivity : ComponentActivity() {
                                     onSelectBestTimeRange = usageViewModel::setBestTimeRange,
                                     onExportCsv = { usageViewModel.exportCsv(this@NativeMainActivity) },
                                     onExportPdf = { usageViewModel.exportMonthlyPdf(this@NativeMainActivity) },
+                                    onStartMock = {
+                                        mockResultTestId = null
+                                        showMockTest = true
+                                    },
+                                    onOpenMockResult = { testId ->
+                                        mockResultTestId = testId
+                                        showMockTest = true
+                                    },
                                     onPracticeChapter = { subj, chap ->
                                         pyqInitialSubject = subj
                                         pyqInitialChapter = chap
@@ -1184,6 +1195,10 @@ class NativeMainActivity : ComponentActivity() {
                             showStoreSheet -> showStoreSheet = false
                             showLeaderboardSheet -> showLeaderboardSheet = false
                             showCbtSimulator -> showCbtSimulator = false
+                            showMockTest -> {
+                                showMockTest = false
+                                mockResultTestId = null
+                            }
                             activeRevisionDeck != null -> activeRevisionDeck = null
                             globalNotebookState.isNotebookOpen -> notebookViewModel.closeNotebookMode()
                         }
@@ -1419,6 +1434,23 @@ class NativeMainActivity : ComponentActivity() {
                             },
                             initialSubject = cbtInitialSubject,
                             initialChapter = cbtInitialChapter
+                        )
+                    }
+
+                    if (showMockTest) {
+                        MockTestScreen(
+                            initialResultTestId = mockResultTestId,
+                            onClose = {
+                                showMockTest = false
+                                mockResultTestId = null
+                                focusViewModel.refreshFromPrefs()
+                            },
+                            onReviseWeakChapters = { weakChapters ->
+                                showMockTest = false
+                                mockResultTestId = null
+                                pyqInitialChapter = weakChapters.firstOrNull()
+                                currentDestination = LockedInDestination.Study
+                            }
                         )
                     }
 

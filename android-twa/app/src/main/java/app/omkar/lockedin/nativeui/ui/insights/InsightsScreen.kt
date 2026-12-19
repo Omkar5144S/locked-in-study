@@ -49,6 +49,7 @@ import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsUiState
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarUiState
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewMode
+import app.omkar.lockedin.nativeui.ui.mock.MockHistorySection
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
@@ -125,6 +126,8 @@ fun InsightsScreen(
     onPracticeChapter: (subject: String, chapter: String) -> Unit = { _, _ -> },
     onOpenNotes: () -> Unit = {},
     onAskDoubt: (subject: String, chapter: String) -> Unit = { _, _ -> },
+    onStartMock: () -> Unit = {},
+    onOpenMockResult: (mockTestId: String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -150,6 +153,12 @@ fun InsightsScreen(
                 onSelectWindow = onSelectAnalyticsWindow,
                 onRefresh = onRefreshAnalytics,
                 applyLandscapeStatusBarPadding = false,
+                footerContent = {
+                    MockHistorySection(
+                        onStartMock = onStartMock,
+                        onOpenResult = onOpenMockResult
+                    )
+                },
                 modifier = Modifier.weight(1f)
             )
             InsightsSubTab.CALENDAR -> CalendarScreen(
