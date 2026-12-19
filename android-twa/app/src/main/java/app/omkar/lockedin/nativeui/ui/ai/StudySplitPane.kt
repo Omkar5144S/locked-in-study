@@ -1,11 +1,15 @@
 package app.omkar.lockedin.nativeui.ui.ai
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
 import android.widget.Toast
 import app.omkar.lockedin.nativeui.data.FlashcardItem
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.data.YouTubeResumeEntry
+import app.omkar.lockedin.nativeui.data.YouTubeResumeStorage
 import app.omkar.lockedin.nativeui.ui.ai.mastery.LectureDigestScreen
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
@@ -21,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +47,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +79,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -102,7 +109,8 @@ enum class SplitTab(val label: String) {
     NOTES("Notes"),
     SCRATCHPAD("Scratchpad"),
     ASK_AI("Ask AI"),
-    COMPANION("AI Guide")
+    COMPANION("AI Guide"),
+    RESUME("Resume")
 }
 
 /**
@@ -521,6 +529,15 @@ fun StudySplitPane(
                     isVideoPlaying = isVideoPlaying,
                     modifier = Modifier.fillMaxSize()
                 )
+
+                SplitTab.RESUME -> ResumeTab(
+                    video = video,
+                    currentSecond = currentSecond,
+                    aiViewModel = aiViewModel,
+                    onSeek = onSeek,
+                    onOpenAskTab = { setTab(SplitTab.ASK_AI) },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
@@ -896,4 +913,151 @@ private fun AskAiTab(
         onOpenByokSettings = onOpenByokSettings,
         modifier = modifier
     )
+}
+
+/**
+ * Milestone D13: saved YouTube positions with 1-tap Resume / Ask / Clip.
+ * Persisted by [YouTubeResumeStorage] so it survives app switches.
+ */
+@Composable
+private fun ResumeTab(
+    video: StudyVideo,
+    currentSecond: Float,
+    aiViewModel: AiDoubtViewModel,
+    onSeek: (Float) -> Unit,
+    onOpenAskTab: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    val clipboard = LocalClipboardManager.current
+    var entries by remember { mutableStateOf(YouTubeResumeStorage.list(context)) }
+    val refresh: () -> Unit = { entries = YouTubeResumeStorage.list(context) }
+
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(Dimens.space2),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+    ) {
+        Button(
+            onClick = {
+                val now = System.currentTimeMillis()
+                YouTubeResumeStorage.save(
+                    context,
+                    YouTubeResumeEntry(
+                        url = YouTubeResumeStorage.watchUrl(video.id, currentSecond.toInt()),
+                        title = video.title,
+                        chapter = video.chapter,
+                        subject = video.subject,
+                        savedAtMs = now,
+                        lastPlayedMs = now
+                    )
+                )
+                refresh()
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Save & Resume @ ${YouTubeResumeStorage.formatTimestamp(currentSecond.toInt())}")
+        }
+        TextButton(onClick = {
+            val raw = clipboard.getText()?.text?.trim().orEmpty()
+            if (raw.contains("youtube.com") || raw.contains("youtu.be")) {
+                val now = System.currentTimeMillis()
+                YouTubeResumeStorage.save(
+                    context,
+                    YouTubeResumeEntry(
+                        url = raw,
+                        title = "Pasted lecture",
+                        chapter = video.chapter,
+                        subject = video.subject,
+                        savedAtMs = now,
+                        lastPlayedMs = now
+                    )
+                )
+                refresh()
+            } else {
+                Toast.makeText(context, "No YouTube link in clipboard", Toast.LENGTH_SHORT).show()
+            }
+        }) { Text("Paste YouTube link") }
+        Text(
+            text = "Saved lectures",
+            style = MaterialTheme.typography.titleSmall,
+            color = palette.textPrimary,
+            fontWeight = FontWeight.Bold
+        )
+        if (entries.isEmpty()) {
+            Text(
+                text = "Nothing saved yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary
+            )
+        }
+        entries.forEach { entry ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(palette.elevated)
+                    .padding(Dimens.space2),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = entry.title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${entry.chapter} · ${YouTubeResumeStorage.formatTimestamp(entry.timestampSec)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.url)))
+                            YouTubeResumeStorage.markPlayed(context, entry.url)
+                            refresh()
+                        }
+                    }) { Text("Resume") }
+                    TextButton(onClick = {
+                        onSeek(entry.timestampSec.toFloat())
+                        aiViewModel.selectSubject(entry.subject)
+                        aiViewModel.updateQuestion(
+                            "Explain from ${YouTubeResumeStorage.formatTimestamp(entry.timestampSec)} " +
+                                "of \"${entry.title}\" (${entry.chapter}). I got lost at this point."
+                        )
+                        onOpenAskTab()
+                    }) { Text("Ask") }
+                    TextButton(onClick = {
+                        val card = FlashcardItem(
+                            id = "yt_${video.id}_${entry.timestampSec}",
+                            deckId = "video_notes",
+                            subject = entry.subject.ifBlank { "General" },
+                            front = "${entry.title} @ ${YouTubeResumeStorage.formatTimestamp(entry.timestampSec)}",
+                            back = "${entry.chapter}\n${entry.url}",
+                            sourceTag = "YouTube Resume",
+                            sourceId = "yt_${video.id}_${entry.timestampSec}",
+                            sourceType = "VIDEO_NOTE"
+                        )
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            RevisionDeckStore.addAutoCard(
+                                context = context,
+                                deckId = "video_notes",
+                                card = card,
+                                deckTitle = "Video Notes"
+                            )
+                        }
+                        Toast.makeText(context, "Clipped to Video Notes", Toast.LENGTH_SHORT).show()
+                    }) { Text("Clip") }
+                    TextButton(onClick = {
+                        YouTubeResumeStorage.remove(context, entry.url)
+                        refresh()
+                    }) { Text("Delete") }
+                }
+            }
+        }
+    }
 }
