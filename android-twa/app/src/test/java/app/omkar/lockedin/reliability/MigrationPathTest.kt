@@ -26,6 +26,11 @@ class MigrationPathTest {
         val sp = ctx.getSharedPreferences(StorageMigrator.PREFS_MAIN, Context.MODE_PRIVATE)
         sp.edit().clear().commit()
         ctx.getSharedPreferences(StorageMigrator.PREFS_PYQ, Context.MODE_PRIVATE).edit().clear().commit()
+        // H3: force a clean migration state even if another test shared this prefs file.
+        sp.edit()
+            .putBoolean(StorageMigrator.KEY_MIGRATION_DONE, false)
+            .putBoolean(StorageMigrator.flagKey(StorageMigrator.BLOB_STUDY_SESSIONS), false)
+            .commit()
 
         val sessions = JSONArray().put(
             JSONObject().apply {
@@ -43,11 +48,18 @@ class MigrationPathTest {
         val db = AppDatabase.build(ctx, "migration_path_small.db")
         try {
             val report = StorageMigrator.migrate(ctx, db, emptyList())
-            assertTrue(report.migratedBlobs.contains(StorageMigrator.BLOB_STUDY_SESSIONS))
+            assertTrue(
+                "migration skipped or blob not migrated: skipped=${report.skippedAlreadyDone} " +
+                    "migrated=${report.migratedBlobs} failed=${report.failedBlobs}",
+                report.migratedBlobs.contains(StorageMigrator.BLOB_STUDY_SESSIONS)
+            )
             assertEquals(1, db.sessionEntityDao().count())
         } finally {
             db.close()
             ctx.deleteDatabase("migration_path_small.db")
+            sp.edit().clear().commit()
+            ctx.getSharedPreferences(StorageMigrator.PREFS_PYQ, Context.MODE_PRIVATE)
+                .edit().clear().commit()
         }
     }
 
