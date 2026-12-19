@@ -22,7 +22,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MockTestEntity::class,
         MockResultEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -70,9 +70,38 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v3 -> v4: adds query indices on hot lookup columns for pyq_attempts and sessions.
+         * Additive only — no table rewrites, no data loss.
+         */
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pyq_attempts_questionId` " +
+                        "ON `pyq_attempts` (`questionId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pyq_attempts_subject_chapter` " +
+                        "ON `pyq_attempts` (`subject`, `chapter`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pyq_attempts_timestampMs` " +
+                        "ON `pyq_attempts` (`timestampMs`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sessions_dateKey` " +
+                        "ON `sessions` (`dateKey`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sessions_timestampMs` " +
+                        "ON `sessions` (`timestampMs`)"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

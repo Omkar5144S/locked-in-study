@@ -1,9 +1,16 @@
 package app.omkar.lockedin.data.db
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "sessions")
+@Entity(
+    tableName = "sessions",
+    indices = [
+        Index(value = ["dateKey"]),
+        Index(value = ["timestampMs"])
+    ]
+)
 data class SessionEntity(
     @PrimaryKey val id: String,
     val dateKey: String,
@@ -29,7 +36,14 @@ data class MistakeEntity(
     val pyqId: String? = null
 )
 
-@Entity(tableName = "pyq_attempts")
+@Entity(
+    tableName = "pyq_attempts",
+    indices = [
+        Index(value = ["questionId"]),
+        Index(value = ["subject", "chapter"]),
+        Index(value = ["timestampMs"])
+    ]
+)
 data class PyqAttemptEntity(
     @PrimaryKey val id: String,
     val questionId: String,

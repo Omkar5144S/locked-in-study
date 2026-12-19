@@ -47,8 +47,25 @@ class PyqAttemptRepository(
     private val chapterStatsDao: ChapterStatsDao,
     private val database: AppDatabase? = null
 ) {
-    suspend fun insert(entity: PyqAttemptEntity) = dao.insert(entity)
-    suspend fun insertAll(entities: List<PyqAttemptEntity>) = dao.insertAll(entities)
+    private val cacheLock = Any()
+    @Volatile
+    private var chapterAccuracyCache: HashMap<Pair<String, String>, PyqChapterAccuracy>? = null
+
+    fun invalidateChapterAccuracyCache() {
+        synchronized(cacheLock) {
+            chapterAccuracyCache = null
+        }
+    }
+
+    suspend fun insert(entity: PyqAttemptEntity) {
+        dao.insert(entity)
+        invalidateChapterAccuracyCache()
+    }
+
+    suspend fun insertAll(entities: List<PyqAttemptEntity>) {
+        dao.insertAll(entities)
+        invalidateChapterAccuracyCache()
+    }
     suspend fun getByQuestionId(questionId: String): List<PyqAttemptEntity> = dao.getByQuestionId(questionId)
     suspend fun getAll(): List<PyqAttemptEntity> = dao.getAll()
     suspend fun count(): Int = dao.count()
@@ -90,23 +107,41 @@ class PyqAttemptRepository(
             dao.insert(attempt)
             chapterStatsDao.increment(subject, chapter, correct, timestampMs)
         }
+        invalidateChapterAccuracyCache()
     }
 
     suspend fun getChapterStats(): List<ChapterStatsEntity> = chapterStatsDao.getAll()
 
+    /**
+     * Thread-safe in-memory cache of per-(subject, chapter) accuracy computed from Room.
+     * Avoids re-querying `chapter_stats` on every TodaySnapshot build.
+     * Invalidated automatically after [recordAttempt], [insert], or [insertAll].
+     */
+    suspend fun getCachedChapterAccuracyMap(): Map<Pair<String, String>, PyqChapterAccuracy> {
+        synchronized(cacheLock) {
+            val cached = chapterAccuracyCache
+            if (cached != null) return cached
+        }
+        val fresh = HashMap<Pair<String, String>, PyqChapterAccuracy>()
+        for (row in chapterStatsDao.getAll()) {
+            if (row.totalCount <= 0) continue
+            val pct = ((row.correctCount * 100.0) / row.totalCount).toInt()
+            fresh[row.subject to row.chapter] = PyqChapterAccuracy(
+                chapter = row.chapter,
+                subject = row.subject,
+                attempted = row.totalCount,
+                correct = row.correctCount,
+                accuracyPercent = pct
+            )
+        }
+        synchronized(cacheLock) {
+            chapterAccuracyCache = fresh
+            return fresh
+        }
+    }
+
     suspend fun getChapterAccuracy(): List<PyqChapterAccuracy> =
-        getChapterStats()
-            .filter { it.totalCount > 0 }
-            .map { row ->
-                val pct = ((row.correctCount * 100.0) / row.totalCount).toInt()
-                PyqChapterAccuracy(
-                    chapter = row.chapter,
-                    subject = row.subject,
-                    attempted = row.totalCount,
-                    correct = row.correctCount,
-                    accuracyPercent = pct
-                )
-            }
+        getCachedChapterAccuracyMap().values
             .sortedWith(
                 compareBy<PyqChapterAccuracy> { it.accuracyPercent }
                     .thenByDescending { it.attempted }

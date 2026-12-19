@@ -293,7 +293,18 @@ object PyqBankLogic {
     suspend fun chapterAccuracyFromRepo(
         repo: PyqAttemptRepository,
         questions: List<PyqQuestion> = emptyList()
-    ): List<PyqChapterAccuracy> = chapterAccuracyFromStats(repo.getChapterStats(), questions)
+    ): List<PyqChapterAccuracy> {
+        val map = repo.getCachedChapterAccuracyMap()
+        if (map.isEmpty()) return emptyList()
+        val knownPairs: Set<Pair<String, String>>? =
+            if (questions.isEmpty()) null else questions.map { it.chapter to it.subject }.toSet()
+        return map.values
+            .filter { knownPairs == null || (it.chapter to it.subject) in knownPairs }
+            .sortedWith(
+                compareBy<PyqChapterAccuracy> { it.accuracyPercent }
+                    .thenByDescending { it.attempted }
+            )
+    }
 
     suspend fun weakestChaptersFromRepo(
         repo: PyqAttemptRepository,
