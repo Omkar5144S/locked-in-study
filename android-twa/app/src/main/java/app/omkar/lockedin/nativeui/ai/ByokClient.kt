@@ -86,6 +86,22 @@ class ByokClient(
         )
     }
 
+    /** Milestone D7: AI check of lassoed rough work; garbled OCR is rejected before any call. */
+    fun callCheckStep(
+        extractedText: String,
+        studentContext: String = ""
+    ): Result<String> {
+        if (!app.omkar.lockedin.nativeui.data.CheckStepLogic.isUsableOcr(extractedText)) {
+            return Result.failure(ByokFailure.EmptyResponse())
+        }
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.CheckStepLogic.prompt(extractedText),
+            app.omkar.lockedin.nativeui.data.CheckStepLogic.systemContext(studentContext)
+        )
+    }
+
     fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)

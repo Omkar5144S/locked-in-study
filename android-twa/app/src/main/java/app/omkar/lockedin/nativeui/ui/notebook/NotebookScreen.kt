@@ -264,6 +264,7 @@ import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.LassoCardLogic
 import app.omkar.lockedin.nativeui.data.NoteToQuestionLogic
+import app.omkar.lockedin.nativeui.data.CheckStepLogic
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.ui.math.FormulaParser
 import app.omkar.lockedin.nativeui.ui.math.FormulaRenderer
@@ -582,6 +583,9 @@ internal fun ProNotebookStudio(
     var lassoCardDraftBack by remember { mutableStateOf("") }
     var lassoCardDraftStrokeIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var lassoCardIsTextNote by remember { mutableStateOf(false) }
+    var checkStepTitle by remember { mutableStateOf<String?>(null) }
+    var checkStepBody by remember { mutableStateOf<String?>(null) }
+    var checkStepLoading by remember { mutableStateOf(false) }
     var gridSnapEnabled by rememberSaveable { mutableStateOf(false) }
     var showTabStrip by rememberSaveable { mutableStateOf(true) }
     var showTabPickerMenu by remember { mutableStateOf(false) }
@@ -771,6 +775,40 @@ internal fun ProNotebookStudio(
     }
 
     val ioScope = rememberCoroutineScope()
+
+    // D7: OCR-gated AI check of lassoed rough work. Garbled text never reaches the AI.
+    val runCheckStep: (String) -> Unit = { rough ->
+        val clean = rough.trim()
+        checkStepTitle = "Check Step"
+        if (!CheckStepLogic.isUsableOcr(clean)) {
+            checkStepBody = CheckStepLogic.FALLBACK_OCR
+            checkStepLoading = false
+        } else {
+            checkStepBody = null
+            checkStepLoading = true
+            val appCtx = context.applicationContext
+            ioScope.launch(Dispatchers.IO) {
+                val text = runCatching {
+                    val container = (appCtx as? app.omkar.lockedin.Application)?.getContainer()
+                    val keyStore = container?.aiKeyStore
+                    val client = container?.byokClient
+                    if (container == null || keyStore?.activeProvider() == null || client == null) {
+                        "Save a BYOK key in Settings → AI Assistant first."
+                    } else {
+                        val systemCtx = container.studentContextRepository.asSystemContext()
+                        val response = client.callCheckStep(clean, systemCtx)
+                        response.getOrNull()?.trim().orEmpty().ifBlank {
+                            response.exceptionOrNull()?.message ?: "AI unavailable. Try again."
+                        }
+                    }
+                }.getOrDefault("AI unavailable. Try again.")
+                withContext(Dispatchers.Main) {
+                    checkStepBody = text
+                    checkStepLoading = false
+                }
+            }
+        }
+    }
     val photoBitmaps = remember { mutableStateMapOf<String, ImageBitmap?>() }
     val paletteColors = if (isLightPaper) {
         WhiteboardModel.lightPaperInkPalette
@@ -3553,6 +3591,40 @@ internal fun ProNotebookStudio(
                                 color = EmeraldFocus,
                                 fontWeight = FontWeight.Bold)
                         }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(AmberStreak.copy(alpha = 0.18f))
+                                .border(1.dp, AmberStreak.copy(alpha = 0.7f), RoundedCornerShape(50))
+                                .clickable {
+                                    commitLassoOverlayToModel(true)
+                                    val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
+                                    val inlineText = targets
+                                        .mapNotNull { it.text.trim().takeIf(String::isNotBlank) }
+                                        .joinToString(" ")
+                                    if (inlineText.isNotBlank()) {
+                                        runCheckStep(inlineText)
+                                    } else {
+                                        DigitalInkAndShapeHelper.recognizeInkWithMetadata(
+                                            strokes = targets,
+                                            canvasWidthPx = canvasSize.width.toFloat().coerceAtLeast(1f),
+                                            canvasHeightPx = canvasSize.height.toFloat().coerceAtLeast(1f),
+                                            onStatus = { },
+                                            onRecognized = { recognized, _, _ ->
+                                                runCheckStep(recognized)
+                                            }
+                                        )
+                                    }
+                                    lassoSelectedIds = emptySet()
+                                }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "Check Step",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AmberStreak,
+                                fontWeight = FontWeight.Bold)
+                        }
                         Text(
                             text = "Done",
                             style = MaterialTheme.typography.labelSmall,
@@ -3637,6 +3709,37 @@ internal fun ProNotebookStudio(
                     },
                     dismissButton = {
                         TextButton(onClick = { showLassoCardDialog = false }) { Text("Cancel") }
+                    }
+                )
+            }
+
+            if (checkStepTitle != null) {
+                AlertDialog(
+                    onDismissRequest = {
+                        checkStepTitle = null
+                        checkStepBody = null
+                        checkStepLoading = false
+                    },
+                    title = { Text(checkStepTitle!!) },
+                    text = {
+                        if (checkStepLoading) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("Checking your step…")
+                            }
+                        } else {
+                            Text(checkStepBody.orEmpty())
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            checkStepTitle = null
+                            checkStepBody = null
+                            checkStepLoading = false
+                        }) { Text("Close") }
                     }
                 )
             }
