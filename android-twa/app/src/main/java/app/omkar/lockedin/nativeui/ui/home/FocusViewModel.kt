@@ -27,6 +27,7 @@ import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyLogic
 import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
 import app.omkar.lockedin.nativeui.data.ExamModeLogic
+import app.omkar.lockedin.nativeui.data.FocusGoalLogic
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.PatternSpotterLogic
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
@@ -555,6 +556,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 }.getOrDefault(emptyList())
+                // Milestone D12: weekly focus goal (adaptive target from exam proximity).
+                val weeklyGoal = runCatching {
+                    val focusPrefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    val base = FocusGoalLogic.sanitizeTarget(
+                        focusPrefs.getInt(FocusGoalLogic.PREFS_KEY_MINUTES, FocusGoalLogic.DEFAULT_MINUTES)
+                    )
+                    val target = FocusGoalLogic.effectiveTarget(base, daysToExam)
+                    FocusGoalLogic.minutesThisWeek(StudyHistoryStore.getDailyMinutesMap(ctx), nowMs) to target
+                }.getOrDefault(0 to 0)
                 val imported = ctx.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
                     .getBoolean("syllabus_imported_jee_main", false)
                 val syllabusValues = if (imported) runCatching {
@@ -603,7 +613,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     showMockReminder = showMockReminder,
                     revisitSuggestions = revisitSuggestions,
                     patternSuggestion = patternSuggestion,
-                    backlogBusterChapters = backlogBusterChapters
+                    backlogBusterChapters = backlogBusterChapters,
+                    weeklyGoalStudiedMinutes = weeklyGoal.first,
+                    weeklyGoalTargetMinutes = weeklyGoal.second
                 )
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {

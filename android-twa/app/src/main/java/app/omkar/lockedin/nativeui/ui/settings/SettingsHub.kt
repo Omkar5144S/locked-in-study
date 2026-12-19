@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +70,7 @@ import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.AccountSyncManager
 import app.omkar.lockedin.nativeui.data.AccountSyncState
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.FocusGoalLogic
 import app.omkar.lockedin.nativeui.data.SigningSha1Helper
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.data.db.SyllabusSubjectEntity
@@ -77,6 +79,7 @@ import app.omkar.lockedin.data.db.SyllabusTopicEntity
 import app.omkar.lockedin.data.db.ChapterAliasEntity
 import app.omkar.lockedin.Application as LockedInApplication
 import app.omkar.lockedin.nativeui.data.ChapterNormalizer
+import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import org.json.JSONObject
 import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -105,6 +108,14 @@ fun SettingsHub(
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
     var showSyllabusDialog by remember { mutableStateOf(false) }
     var showAiAssistant by remember { mutableStateOf(false) }
+    var showGoalDialog by remember { mutableStateOf(false) }
+    var goalMinutes by remember {
+        mutableStateOf(
+            context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+                .getInt(FocusGoalLogic.PREFS_KEY_MINUTES, FocusGoalLogic.DEFAULT_MINUTES)
+        )
+    }
+    var goalHoursText by remember { mutableStateOf((goalMinutes / 60).toString()) }
     val aiKeyConnected = remember(context) {
         app.omkar.lockedin.nativeui.ai.AiKeyStore(context).activeProvider() != null
     }
@@ -135,6 +146,17 @@ fun SettingsHub(
             SettingsCard(stringResource(R.string.card_study), StudySummary(), Icons.Rounded.Book, onOpenStudy, palette)
             SettingsCard("Syllabus", if (syllabusImported) "JEE Main syllabus (48 chapters)" else "Import JEE Main syllabus", Icons.Rounded.Book, { showSyllabusDialog = true }, palette)
             SettingsCard(stringResource(R.string.card_focus), FocusSummary(), Icons.Rounded.Timer, onOpenFocus, palette)
+            // Milestone D12: weekly goal target (5-40h, adaptive with exam proximity).
+            SettingsCard(
+                "Weekly focus goal",
+                "${FocusGoalLogic.formatHours(goalMinutes)} · adaptive with exam proximity",
+                Icons.Rounded.Timer,
+                {
+                    goalHoursText = (goalMinutes / 60).toString()
+                    showGoalDialog = true
+                },
+                palette
+            )
             // Milestone C4: BYOK onboarding entry.
             SettingsCard(
                 "AI Assistant",
@@ -153,6 +175,40 @@ fun SettingsHub(
         ByokOnboardingDialog(
             onDismiss = { showAiAssistant = false },
             onChanged = onAiAssistantChanged
+        )
+    }
+    // Milestone D12: weekly goal editor.
+    if (showGoalDialog) {
+        AlertDialog(
+            onDismissRequest = { showGoalDialog = false },
+            title = { Text("Weekly focus goal") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Target hours per week (5-40). Auto-scales with exam proximity.")
+                    OutlinedTextField(
+                        value = goalHoursText,
+                        onValueChange = { goalHoursText = it.filter { c -> c.isDigit() }.take(2) },
+                        label = { Text("Hours") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val hours = goalHoursText.toIntOrNull() ?: (FocusGoalLogic.DEFAULT_MINUTES / 60)
+                    goalMinutes = FocusGoalLogic.sanitizeTarget(hours * 60)
+                    context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .putInt(FocusGoalLogic.PREFS_KEY_MINUTES, goalMinutes)
+                        .putString(FocusGoalLogic.PREFS_KEY_MODE, FocusGoalLogic.MODE_ADAPTIVE)
+                        .apply()
+                    showGoalDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGoalDialog = false }) { Text("Cancel") }
+            }
         )
     }
     if (showSyllabusDialog) {

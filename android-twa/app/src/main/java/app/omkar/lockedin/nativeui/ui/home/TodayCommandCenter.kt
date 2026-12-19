@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
 import app.omkar.lockedin.nativeui.data.ExamModeLogic
+import app.omkar.lockedin.nativeui.data.FocusGoalLogic
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
 import app.omkar.lockedin.nativeui.data.RecallBeforeTodayLogic
 import app.omkar.lockedin.nativeui.data.RetentionLogic
@@ -419,6 +421,53 @@ fun TodayCommandCenter(
                             .padding(horizontal = 4.dp, vertical = 4.dp)
                     )
                 }
+            }
+        }
+        // Milestone D12: weekly focus goal progress (adaptive target).
+        if (today.weeklyGoalTargetMinutes > 0) {
+            val pct = FocusGoalLogic.progressPercent(
+                today.weeklyGoalStudiedMinutes,
+                today.weeklyGoalTargetMinutes
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(SlateElevated.copy(alpha = 0.6f))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.focus_goal_week_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.focus_goal_progress,
+                            FocusGoalLogic.formatHours(today.weeklyGoalStudiedMinutes),
+                            FocusGoalLogic.formatHours(today.weeklyGoalTargetMinutes),
+                            pct
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldFocus,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { pct / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = EmeraldFocus,
+                    trackColor = SlateBorder.copy(alpha = 0.3f)
+                )
             }
         }
         RetentionLogic.streakVisibilityLine(today.streakDays)?.let { line ->
