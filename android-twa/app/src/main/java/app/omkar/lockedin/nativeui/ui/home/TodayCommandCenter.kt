@@ -87,6 +87,8 @@ fun TodayCommandCenter(
     onOpenRevisitChapter: (String, String) -> Unit = { _, _ -> },
     onDrillPattern: (String, String) -> Unit = { _, _ -> },
     onDismissPattern: () -> Unit = {},
+    hasByokKey: Boolean = false,
+    onExplainChapter: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -475,6 +477,18 @@ fun TodayCommandCenter(
                                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                                         )
                                     }
+                                }
+                                // Milestone D6: chapter-level AI explain, only with a BYOK key.
+                                if (weakStat != null && hasByokKey) {
+                                    Text(
+                                        text = stringResource(R.string.today_explain_chapter),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = IndigoBright,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .clickable { onExplainChapter(weakStat.subject, weakStat.chapter) }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(2.dp))

@@ -90,6 +90,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -144,6 +145,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.material.icons.rounded.Share
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
+import app.omkar.lockedin.nativeui.data.ChapterExplainStore
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.AiMentorLogic
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
@@ -310,6 +312,9 @@ fun FocusHomeScreen(
     var pillResultText by remember { mutableStateOf<String?>(null) }
     var pillLoading by remember { mutableStateOf(false) }
     var pillHasByok by remember { mutableStateOf(false) }
+    var explainChapterTitle by remember { mutableStateOf<String?>(null) }
+    var explainChapterBody by remember { mutableStateOf<String?>(null) }
+    var explainChapterLoading by remember { mutableStateOf(false) }
     var pillDumpDraft by remember { mutableStateOf("") }
     var showPillDumpDialog by remember { mutableStateOf(false) }
     val pillScope = rememberCoroutineScope()
@@ -325,6 +330,38 @@ fun FocusHomeScreen(
 
     LaunchedEffect(uiState.sessionJustCompleted) {
         if (uiState.sessionJustCompleted) haptics.timerComplete()
+    }
+
+    // D6: chapter-level AI explain with a 24h cache; hidden without a BYOK key.
+    val onExplainChapter: (String, String) -> Unit = { subject, chapter ->
+        explainChapterTitle = "$subject · $chapter"
+        val cached = ChapterExplainStore.get(context, subject, chapter)
+        if (cached != null) {
+            explainChapterBody = cached
+            explainChapterLoading = false
+        } else {
+            explainChapterBody = null
+            explainChapterLoading = true
+            pillScope.launch {
+                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val container = pillContainer
+                            ?: return@runCatching "AI unavailable. Try again."
+                        val contextText = container.studentContextRepository.asSystemContext()
+                        val response = container.byokClient.callExplainChapter(chapter, subject, contextText)
+                        val body = response.getOrNull()?.trim().orEmpty()
+                        if (body.isNotBlank()) {
+                            ChapterExplainStore.put(context, subject, chapter, body)
+                            body
+                        } else {
+                            response.exceptionOrNull()?.message ?: "AI unavailable. Try again."
+                        }
+                    }.getOrDefault("AI unavailable. Try again.")
+                }
+                explainChapterBody = text
+                explainChapterLoading = false
+            }
+        }
     }
 
     val replaySummary = uiState.lastSessionReplay
@@ -679,6 +716,8 @@ fun FocusHomeScreen(
             onOpenRevisitChapter = onOpenRevisitChapter,
             onDrillPattern = onDrillPattern,
             onDismissPattern = onDismissPattern,
+            hasByokKey = pillHasByok,
+            onExplainChapter = onExplainChapter,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
         // Milestone B8: compact, dismissable AI Mentor Check-in card (local v1 default).
@@ -1733,6 +1772,45 @@ fun FocusHomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = { onDismissGraceResume() }) { Text(stringResource(R.string.focus_c_not_now), color = TextMuted) }
+            }
+        )
+    }
+
+    // Milestone D6: chapter explain result.
+    if (explainChapterTitle != null) {
+        AlertDialog(
+            onDismissRequest = {
+                explainChapterTitle = null
+                explainChapterBody = null
+                explainChapterLoading = false
+            },
+            containerColor = SlateSurface,
+            title = {
+                Text(
+                    text = stringResource(R.string.explain_chapter_title, explainChapterTitle!!),
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                if (explainChapterLoading) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.explain_chapter_loading), color = TextSecondary)
+                    }
+                } else {
+                    Text(explainChapterBody.orEmpty(), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    explainChapterTitle = null
+                    explainChapterBody = null
+                    explainChapterLoading = false
+                }) { Text(stringResource(R.string.explain_chapter_close)) }
             }
         )
     }

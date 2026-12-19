@@ -72,6 +72,20 @@ class ByokClient(
     fun callOpenAi(prompt: String, systemContext: String = ""): Result<String> =
         call(ByokProvider.OPENAI, prompt, systemContext)
 
+    /** Milestone D6: chapter-level explanation using the student's weak-concept context. */
+    fun callExplainChapter(
+        chapter: String,
+        subject: String,
+        studentContext: String = ""
+    ): Result<String> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.ExplainChapterLogic.prompt(chapter, subject),
+            app.omkar.lockedin.nativeui.data.ExplainChapterLogic.systemContext(studentContext)
+        )
+    }
+
     fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)
