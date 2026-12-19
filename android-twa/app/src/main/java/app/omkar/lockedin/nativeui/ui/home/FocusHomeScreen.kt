@@ -538,6 +538,7 @@ fun FocusHomeScreen(
                 showStudyLens = true
                 currentStudyLensNote = note
             },
+            onOpenInsights = onOpenUsage,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))

@@ -154,10 +154,13 @@ fun InsightsScreen(
                 onRefresh = onRefreshAnalytics,
                 applyLandscapeStatusBarPadding = false,
                 footerContent = {
-                    MockHistorySection(
-                        onStartMock = onStartMock,
-                        onOpenResult = onOpenMockResult
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PredictionBreakdownSection(onStartMock = onStartMock)
+                        MockHistorySection(
+                            onStartMock = onStartMock,
+                            onOpenResult = onOpenMockResult
+                        )
+                    }
                 },
                 modifier = Modifier.weight(1f)
             )

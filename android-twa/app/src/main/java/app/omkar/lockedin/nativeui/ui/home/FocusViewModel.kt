@@ -25,6 +25,7 @@ import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyLogic
 import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
+import app.omkar.lockedin.nativeui.data.ReadinessPredictor
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.TodaySnapshot
 import app.omkar.lockedin.nativeui.data.FocusSessionStore
@@ -438,12 +439,14 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 val syllabusValues = if (imported) runCatching {
                     val repo = (ctx.applicationContext as? LockedInApplication)?.getContainer()?.syllabusRepository
                     if (repo == null) null else {
-                        val chapters = repo.getSubjects().flatMap { repo.getChapters(it.id) }
+                        val subjects = repo.getSubjects()
+                        val chapters = subjects.flatMap { repo.getChapters(it.id) }
                         val aliases = repo.getAliases()
                         val completion = repo.getCompletion()
                         val next = PyqBankLogic.weakestUncoveredChapters(accuracies, chapters, aliases, 1).firstOrNull()
-                        val subject = repo.getSubjects().firstOrNull { it.id == next?.subjectId }?.name
-                        Triple(completion.masteryPercent, next?.name, subject)
+                        val subject = subjects.firstOrNull { it.id == next?.subjectId }?.name
+                        val readiness = ReadinessPredictor.compute(subjects, chapters, aliases, accuracies)
+                        listOf(completion.masteryPercent, next?.name, subject, readiness?.readinessPct, readiness?.hint)
                     }
                 }.getOrNull() else null
                 val entries = NotesPowerStore.loadIndex(ctx)
@@ -463,9 +466,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     daysToExam = daysToExam,
                     examLabel = examLabel,
                     recentNotes = recentNotes,
-                    syllabusCompletionPct = syllabusValues?.first,
-                    nextUncoveredChapter = syllabusValues?.second,
-                    nextUncoveredChapterSubject = syllabusValues?.third
+                    syllabusCompletionPct = syllabusValues?.getOrNull(0) as? Float,
+                    nextUncoveredChapter = syllabusValues?.getOrNull(1) as? String,
+                    nextUncoveredChapterSubject = syllabusValues?.getOrNull(2) as? String,
+                    readinessPct = syllabusValues?.getOrNull(3) as? Int,
+                    readinessHint = syllabusValues?.getOrNull(4) as? String
                 )
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {

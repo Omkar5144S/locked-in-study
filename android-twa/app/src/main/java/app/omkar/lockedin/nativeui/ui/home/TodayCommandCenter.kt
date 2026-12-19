@@ -33,7 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
+import app.omkar.lockedin.nativeui.data.ReadinessPredictor
 import app.omkar.lockedin.nativeui.data.TodaySnapshot
+import app.omkar.lockedin.nativeui.ui.insights.readinessColor
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -60,6 +62,7 @@ fun TodayCommandCenter(
     onOpenMission: (DailyMissionEngine.Mission) -> Unit,
     onOpenSearch: () -> Unit = {},
     onOpenStudyLens: (TodaySnapshot.RecentNote) -> Unit = {},
+    onOpenInsights: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -219,6 +222,27 @@ fun TodayCommandCenter(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp)
             )
+        }
+
+        today.readinessPct?.let { rPct ->
+            val hint = today.readinessHint?.let { " · $it" }.orEmpty()
+            val tierColor = readinessColor(ReadinessPredictor.tierFor(rPct))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenInsights)
+                    .padding(top = 4.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Am I ready? $rPct%$hint",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tierColor,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         today.recentNotes.forEach { note ->

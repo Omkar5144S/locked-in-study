@@ -14,7 +14,9 @@ data class TodaySnapshot(
     val missions: List<DailyMissionEngine.Mission> = emptyList(),
     val syllabusCompletionPct: Float? = null,
     val nextUncoveredChapter: String? = null,
-    val nextUncoveredChapterSubject: String? = null
+    val nextUncoveredChapterSubject: String? = null,
+    val readinessPct: Int? = null,
+    val readinessHint: String? = null
 ) {
     /** One indexed notebook page, enough to open the Study Lens. */
     data class RecentNote(
@@ -43,7 +45,9 @@ data class TodaySnapshot(
             recentNotes: List<RecentNote> = emptyList(),
             syllabusCompletionPct: Float? = null,
             nextUncoveredChapter: String? = null,
-            nextUncoveredChapterSubject: String? = null
+            nextUncoveredChapterSubject: String? = null,
+            readinessPct: Int? = null,
+            readinessHint: String? = null
         ): TodaySnapshot {
             val engineWeak = weakChapters.map {
                 DailyMissionEngine.ChapterStrength(
@@ -73,7 +77,9 @@ data class TodaySnapshot(
                 ),
                 syllabusCompletionPct = syllabusCompletionPct,
                 nextUncoveredChapter = nextUncoveredChapter,
-                nextUncoveredChapterSubject = nextUncoveredChapterSubject
+                nextUncoveredChapterSubject = nextUncoveredChapterSubject,
+                readinessPct = readinessPct,
+                readinessHint = readinessHint
             )
         }
     }
