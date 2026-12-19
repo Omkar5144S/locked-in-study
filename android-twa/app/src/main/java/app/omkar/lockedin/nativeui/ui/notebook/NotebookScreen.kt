@@ -262,6 +262,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.RevisionDeck
+import app.omkar.lockedin.nativeui.data.LassoCardLogic
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.ui.math.FormulaParser
 import app.omkar.lockedin.nativeui.ui.math.FormulaRenderer
@@ -575,6 +576,10 @@ internal fun ProNotebookStudio(
     var dockStrokeTick by remember { mutableIntStateOf(0) }
     var lassoSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showLassoMistakePicker by remember { mutableStateOf(false) }
+    var showLassoCardDialog by remember { mutableStateOf(false) }
+    var lassoCardDraftFront by remember { mutableStateOf("") }
+    var lassoCardDraftBack by remember { mutableStateOf("") }
+    var lassoCardDraftStrokeIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var gridSnapEnabled by rememberSaveable { mutableStateOf(false) }
     var showTabStrip by rememberSaveable { mutableStateOf(true) }
     var showTabPickerMenu by remember { mutableStateOf(false) }
@@ -3498,6 +3503,52 @@ internal fun ProNotebookStudio(
                                 color = AmberStreak,
                                 fontWeight = FontWeight.Bold)
                         }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(EmeraldFocus.copy(alpha = 0.18f))
+                                .border(1.dp, EmeraldFocus.copy(alpha = 0.7f), RoundedCornerShape(50))
+                                .clickable {
+                                    commitLassoOverlayToModel(true)
+                                    val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
+                                    val ids = targets.map { it.id }
+                                    val inlineText = targets
+                                        .mapNotNull { it.text.trim().takeIf(String::isNotBlank) }
+                                        .joinToString(" ")
+                                    if (inlineText.isNotBlank()) {
+                                        lassoCardDraftStrokeIds = ids
+                                        lassoCardDraftFront = inlineText
+                                        lassoCardDraftBack = ""
+                                        showLassoCardDialog = true
+                                        lassoSelectedIds = emptySet()
+                                    } else {
+                                        lassoCardDraftStrokeIds = ids
+                                        lassoCardDraftFront = LassoCardLogic.fallbackFrontText(ids.size)
+                                        lassoCardDraftBack = ""
+                                        gestureToastText = "Reading ink…"
+                                        DigitalInkAndShapeHelper.recognizeInkWithMetadata(
+                                            strokes = targets,
+                                            canvasWidthPx = canvasSize.width.toFloat().coerceAtLeast(1f),
+                                            canvasHeightPx = canvasSize.height.toFloat().coerceAtLeast(1f),
+                                            onStatus = { },
+                                            onRecognized = { recognized, _, _ ->
+                                                lassoCardDraftFront = recognized.trim()
+                                                    .ifBlank { LassoCardLogic.fallbackFrontText(ids.size) }
+                                                showLassoCardDialog = true
+                                            }
+                                        )
+                                        showLassoCardDialog = true
+                                        lassoSelectedIds = emptySet()
+                                    }
+                                }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "Flashcard",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldFocus,
+                                fontWeight = FontWeight.Bold)
+                        }
                         Text(
                             text = "Done",
                             style = MaterialTheme.typography.labelSmall,
@@ -3513,6 +3564,66 @@ internal fun ProNotebookStudio(
                         )
                     }
                 }
+            }
+
+            if (showLassoCardDialog) {
+                AlertDialog(
+                    onDismissRequest = { showLassoCardDialog = false },
+                    title = { Text("Make Flashcard") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = lassoCardDraftFront,
+                                onValueChange = { lassoCardDraftFront = it },
+                                label = { Text("Front") },
+                                maxLines = 4,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = lassoCardDraftBack,
+                                onValueChange = { lassoCardDraftBack = it },
+                                label = { Text("Back (optional)") },
+                                placeholder = { Text(LassoCardLogic.BACK_PLACEHOLDER) },
+                                maxLines = 4,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            val noteId = "${uiState.activeDeck?.id ?: "board"}_p${uiState.activeDeck?.safePageIndex ?: 0}"
+                            val noteTitle = uiState.activeDeck?.title ?: "Notebook"
+                            val subject = uiState.selectedFolder.ifBlank { "General" }
+                            val card = LassoCardLogic.buildDraftCard(
+                                noteId = noteId,
+                                subject = subject,
+                                extractedText = lassoCardDraftFront,
+                                backText = lassoCardDraftBack,
+                                strokeIds = lassoCardDraftStrokeIds,
+                                noteTitle = noteTitle
+                            )
+                            showLassoCardDialog = false
+                            ioScope.launch(Dispatchers.IO) {
+                                val added = RevisionDeckStore.addAutoCard(
+                                    context = context,
+                                    deckId = LassoCardLogic.LASSO_DECK_ID,
+                                    card = card,
+                                    deckTitle = LassoCardLogic.LASSO_DECK_TITLE
+                                )
+                                withContext(Dispatchers.Main) {
+                                    gestureToastText = if (added) {
+                                        "Saved to ${LassoCardLogic.LASSO_DECK_TITLE}"
+                                    } else {
+                                        "Already saved as flashcard"
+                                    }
+                                }
+                            }
+                        }) { Text("Save") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showLassoCardDialog = false }) { Text("Cancel") }
+                    }
+                )
             }
         }
     }
