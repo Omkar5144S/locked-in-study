@@ -37,7 +37,8 @@ class MigrationPathTest {
                 put("timestampMs", 1_700_000_000_000L)
             }
         )
-        sp.edit().putString(StorageMigrator.BLOB_STUDY_SESSIONS, sessions.toString()).commit()
+        val legacyBlob = JSONObject().put("2026-12-19", sessions)
+        sp.edit().putString(StorageMigrator.BLOB_STUDY_SESSIONS, legacyBlob.toString()).commit()
 
         val db = AppDatabase.build(ctx, "migration_path_small.db")
         try {
@@ -70,7 +71,8 @@ class MigrationPathTest {
                 }
             )
         }
-        sp.edit().putString(StorageMigrator.BLOB_STUDY_SESSIONS, big.toString()).commit()
+        val legacyBlob = JSONObject().put("2026-12-19", big)
+        sp.edit().putString(StorageMigrator.BLOB_STUDY_SESSIONS, legacyBlob.toString()).commit()
 
         val db = AppDatabase.build(ctx, "migration_path_large.db")
         try {

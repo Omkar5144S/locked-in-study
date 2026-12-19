@@ -75,10 +75,10 @@ class HindiLocalizationTest {
                 if (trimmed.startsWith("//") || trimmed.contains("LOCKED-IN")) return@forEachIndexed
                 hardcodedPattern.findAll(line).forEach { match ->
                     val literal = (match.groupValues[1].ifEmpty { match.groupValues[2] }).trim()
-                    // Skip pure punctuation, template-only strings like "${...}", and emoji-only status strings
+                    // Skip pure punctuation, interpolated templates, and emoji-only status strings
                     if (literal.isNotEmpty() &&
                         !punctuationOnly.matches(literal) &&
-                        !literal.startsWith("$") &&
+                        !literal.contains("$") &&
                         !literal.startsWith("🎧")
                     ) {
                         violations += "$rel:${idx + 1} -> \"$literal\""

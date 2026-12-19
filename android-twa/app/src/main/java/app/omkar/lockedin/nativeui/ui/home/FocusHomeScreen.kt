@@ -585,7 +585,7 @@ fun FocusHomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Strategy: $strategyLine",
+                    text = stringResource(R.string.mentor_strategy, strategyLine),
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.textPrimary,
                     maxLines = 1,
@@ -594,7 +594,7 @@ fun FocusHomeScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Dismiss",
+                    text = stringResource(R.string.mentor_dismiss),
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textMuted,
                     modifier = Modifier.clickable {

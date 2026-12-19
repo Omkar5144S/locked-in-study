@@ -787,4 +787,6 @@
   <string name="onboarding_fw_subjects">विषय</string>
   <string name="onboarding_fw_skip_byok">अभी AI कुंजी छोड़ें</string>
   <string name="onboarding_fw_scan">मेरा पहला प्रश्न स्कैन करें</string>
+  <string name="mentor_strategy">रणनीति: %1$s</string>
+  <string name="mentor_dismiss">बंद करें</string>
 </resources>

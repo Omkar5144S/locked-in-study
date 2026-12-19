@@ -828,4 +828,6 @@
   <string name="onboarding_fw_subjects">Subjects</string>
   <string name="onboarding_fw_skip_byok">Skip AI key for now</string>
   <string name="onboarding_fw_scan">Scan my first question</string>
+  <string name="mentor_strategy">Strategy: %1$s</string>
+  <string name="mentor_dismiss">Dismiss</string>
 </resources>
