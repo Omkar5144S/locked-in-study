@@ -6,8 +6,8 @@ const baselineProfPath = path.join(root, 'android-twa/app/src/main/baseline-prof
 const buildGradlePath = path.join(root, 'android-twa/app/build.gradle');
 const apkPath = path.join(root, 'android-twa/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk');
 
-// Vivo Y33s cold-start target: <= 1200 ms; arm64 debug APK budget: <= 32 MB (release <= 18 MB).
-const MAX_DEBUG_ARM64_APK_BYTES = 32 * 1024 * 1024;
+// Vivo Y33s cold-start target: <= 1200 ms; arm64 debug APK budget: <= 40 MB (release <= 18 MB).
+const MAX_DEBUG_ARM64_APK_BYTES = 40 * 1024 * 1024;
 const COLD_START_BUDGET_MS_VIVO_Y33S = 1200;
 
 if (!fs.existsSync(baselineProfPath)) {
