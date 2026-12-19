@@ -133,8 +133,24 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         fun build(context: Context, name: String = DB_NAME): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+            try {
+                open(context, name)
+            } catch (e: Exception) {
+                if (!DbCorruptionRecovery.isCorruption(e)) throw e
+                // Milestone D10: move the corrupt file aside, recreate, flag the notice.
+                DbCorruptionRecovery.markRecovered(context)
+                runCatching { app.omkar.lockedin.CrashlyticsReporter.recordException(e) }
+                DbCorruptionRecovery.backupAndDelete(context, name)
+                open(context, name)
+            }
+
+        private fun open(context: Context, name: String): AppDatabase {
+            val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
+            // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.
+            db.openHelper.writableDatabase
+            return db
+        }
     }
 }

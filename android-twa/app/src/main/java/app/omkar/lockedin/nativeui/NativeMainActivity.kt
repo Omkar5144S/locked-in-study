@@ -207,6 +207,14 @@ class NativeMainActivity : ComponentActivity() {
         requestHighestRefreshRate()
         roomsViewModel.bindNotebook(notebookViewModel)
         StudyHistoryStore.recordAppOpened(this)
+        // Milestone D10: one-time notice after a corrupted DB was rebuilt.
+        if (app.omkar.lockedin.data.db.DbCorruptionRecovery.consumeNotice(this)) {
+            android.widget.Toast.makeText(
+                this,
+                "Storage issue detected — app rebuilt. Some recent data may be lost.",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
         if (PresenceAuth.getApiKey(this).isBlank()) {
             PresenceAuth.configure(this, LeaderboardRepository.WEB_API_KEY)
         }
