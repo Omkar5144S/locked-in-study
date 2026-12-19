@@ -19,7 +19,15 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -304,29 +312,67 @@ fun FocusHomeScreen(
     val screenHeightDp = config.screenHeightDp
     val widthTier = windowWidthTier(screenWidthDp)
     val metrics = adaptiveLayoutMetrics(screenWidthDp)
-    val isLandscape = app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
-        .shouldUseLandscapeCommandCenter(screenWidthDp, screenHeightDp)
+    val isLandscape =
+        config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
+            app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
+                .shouldUseLandscapeCommandCenter(screenWidthDp, screenHeightDp)
+    val activity = remember(context) { context as? android.app.Activity }
+    var zenLandscapeEnabled by remember {
+        mutableStateOf(ZenLandscapePolicy.isEnabled(context))
+    }
+    LaunchedEffect(zenLandscapeEnabled) {
+        activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(zenLandscapeEnabled)
+    }
 
     if (isLandscape) {
-        LandscapeDashboard(
-            uiState = uiState,
-            reducedMotion = reducedMotion,
-            microGoal = microGoal,
-            today = today,
-            onOpenMission = onOpenMission,
-            lastVideoId = lastVideoId,
-            lastVideoTitle = lastVideoTitle,
-            onSelectPreset = onSelectPreset,
-            onUpdateSubjectTag = onSubjectChange,
-            onStartOrResume = { startWithNotificationPermission() },
-            onPause = onPause,
-            onAcceptStreakRecovery = onAcceptStreakRecovery,
-            onOpenDailyPyq = onOpenDailyPyq,
-            onOpenStudyTab = onOpenStudyTab,
-            onContinueLecture = onContinueLecture,
-            onOpenUsage = onOpenUsage,
-            modifier = modifier
-        )
+        Box(modifier = modifier.fillMaxSize()) {
+            LandscapeDashboard(
+                uiState = uiState,
+                reducedMotion = reducedMotion,
+                microGoal = microGoal,
+                today = today,
+                onOpenMission = onOpenMission,
+                lastVideoId = lastVideoId,
+                lastVideoTitle = lastVideoTitle,
+                onSelectPreset = onSelectPreset,
+                onUpdateSubjectTag = onSubjectChange,
+                onStartOrResume = { startWithNotificationPermission() },
+                onPause = onPause,
+                onAcceptStreakRecovery = onAcceptStreakRecovery,
+                onOpenDailyPyq = onOpenDailyPyq,
+                onOpenStudyTab = onOpenStudyTab,
+                onContinueLecture = onContinueLecture,
+                onOpenUsage = onOpenUsage,
+                modifier = Modifier.fillMaxSize()
+            )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 12.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (zenLandscapeEnabled) IndigoPrimary.copy(alpha = 0.25f) else SlateSurface.copy(alpha = 0.9f))
+                    .border(
+                        1.dp,
+                        if (zenLandscapeEnabled) IndigoBright.copy(alpha = 0.7f) else SlateElevated,
+                        RoundedCornerShape(50)
+                    )
+                    .clickable {
+                        val next = ZenLandscapePolicy.toggle(zenLandscapeEnabled)
+                        zenLandscapeEnabled = next
+                        ZenLandscapePolicy.setEnabled(context, next)
+                        activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(next)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (zenLandscapeEnabled) "Zen: On" else "Zen Landscape",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (zenLandscapeEnabled) IndigoBright else TextSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
     } else {
     var showPortraitSubjectPicker by remember { mutableStateOf(false) }
     val momentumState = rememberAnimatedMomentum(uiState = uiState, reducedMotion = reducedMotion)
@@ -539,12 +585,71 @@ fun FocusHomeScreen(
         }
 
         // Circular Progress Ring + Tabular Timer
+        val glowPhase = ZenLandscapePolicy.resolveGlowPhase(
+            elapsedMs = uiState.elapsedMs,
+            isPowerBreak = uiState.isPowerBreak
+        )
+        val glowPhaseColor by animateColorAsState(
+            targetValue = when (glowPhase) {
+                ZenLandscapePolicy.GlowPhase.WARMING_UP -> AmberStreak
+                ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> IndigoPrimary
+                ZenLandscapePolicy.GlowPhase.RECOVERY -> EmeraldFocus
+            },
+            animationSpec = if (reducedMotion) snap() else tween(durationMillis = 800),
+            label = "ambient_glow_phase_color"
+        )
+        val glowPulseAlpha = if (reducedMotion || !uiState.isRunning) {
+            animateFloatAsState(
+                targetValue = if (uiState.isRunning) 0.28f else 0.12f,
+                animationSpec = if (reducedMotion) snap() else tween(durationMillis = 500),
+                label = "ambient_glow_static_alpha"
+            )
+        } else {
+            val infiniteTransition = rememberInfiniteTransition(label = "ambient_glow_pulse")
+            infiniteTransition.animateFloat(
+                initialValue = 0.18f,
+                targetValue = 0.40f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "ambient_glow_pulse_alpha"
+            )
+        }
+        val glowScale = animateFloatAsState(
+            targetValue = if (uiState.isRunning) 1.04f else 0.98f,
+            animationSpec = if (reducedMotion) snap() else tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            label = "ambient_glow_scale"
+        )
+
         Box(
             modifier = Modifier.size(252.dp),
             contentAlignment = Alignment.Center
         ) {
             val activeAccent = momentumColor
             val activeGlow = momentumColor.copy(alpha = momentumGlow)
+
+            // Decorative GPU-composited ambient glow layer (transform + alpha only; no blur).
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        scaleX = glowScale.value
+                        scaleY = glowScale.value
+                        alpha = glowPulseAlpha.value
+                    }
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(glowPhaseColor.copy(alpha = 0.55f), Color.Transparent),
+                                center = center,
+                                radius = size.minDimension * 0.54f
+                            ),
+                            radius = size.minDimension * 0.54f,
+                            center = center
+                        )
+                    }
+            )
 
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val strokeWidth = 14.dp.toPx()
@@ -679,7 +784,33 @@ fun FocusHomeScreen(
         }
 
         // Bold, High-Contrast Primary Pill Action directly beneath the timer ring
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (zenLandscapeEnabled) IndigoPrimary.copy(alpha = 0.2f) else SlateSurface)
+                .border(
+                    1.dp,
+                    if (zenLandscapeEnabled) IndigoBright.copy(alpha = 0.7f) else SlateElevated,
+                    RoundedCornerShape(50)
+                )
+                .clickable {
+                    val next = ZenLandscapePolicy.toggle(zenLandscapeEnabled)
+                    zenLandscapeEnabled = next
+                    ZenLandscapePolicy.setEnabled(context, next)
+                    activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(next)
+                }
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (zenLandscapeEnabled) "Zen Landscape: On" else "Zen Landscape",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (zenLandscapeEnabled) IndigoBright else TextSecondary,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.space3),

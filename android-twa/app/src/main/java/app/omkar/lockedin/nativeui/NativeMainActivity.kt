@@ -266,10 +266,12 @@ class NativeMainActivity : ComponentActivity() {
                 }
                 val currentRoute = currentDestination.route
                 val config = LocalConfiguration.current
-                val isLandscape = WorkspaceLayoutPolicy.shouldUseLandscapeCommandCenter(
-                    config.screenWidthDp,
-                    config.screenHeightDp
-                )
+                val isLandscape =
+                    config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
+                        WorkspaceLayoutPolicy.shouldUseLandscapeCommandCenter(
+                            config.screenWidthDp,
+                            config.screenHeightDp
+                        )
                 val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
                 LaunchedEffect(config.screenWidthDp, config.screenHeightDp, motionScale) {
                     workspaceController.updateViewport(
