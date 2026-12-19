@@ -81,6 +81,48 @@ object DailyPyqScheduler {
         am.cancel(alarmPendingIntent(context))
     }
 
+    /**
+     * Milestone B6: updates stored adaptive notification hour and reschedules daily AlarmManager.
+     */
+    fun setNotificationTime(context: Context, hour: Int) {
+        val safeHour = hour.coerceIn(0, 23)
+        context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(AdaptiveNotificationLogic.PREF_KEY_ADAPTIVE_HOUR, safeHour)
+            .apply()
+        if (PyqBankStore.isDailyReminderEnabled(context)) {
+            scheduleDaily(context, safeHour, 0)
+        }
+    }
+
+    /**
+     * Milestone B6: recomputes peak study hour from last 14 days of sessions.
+     * Reschedules only when shifted by more than 1 hour from stored adaptive hour.
+     */
+    fun refreshAdaptiveScheduleIfNeeded(context: Context) {
+        if (!PyqBankStore.isDailyReminderEnabled(context)) return
+        val today = StudyHistoryStore.todayKey()
+        val samples = ArrayList<AdaptiveNotificationLogic.SessionHourSample>()
+        val cal = Calendar.getInstance()
+        for (offset in 0 until 14) {
+            val key = RetentionLogic.addDays(today, -offset)
+            for (session in StudyHistoryStore.getSessionsForDate(context, key)) {
+                cal.timeInMillis = session.timestampMs
+                samples += AdaptiveNotificationLogic.SessionHourSample(
+                    hourOfDay = cal.get(Calendar.HOUR_OF_DAY),
+                    durationMinutes = session.minutes
+                )
+            }
+        }
+        val defaultHour = PyqBankStore.getDailyReminderHour(context)
+        val peakHour = AdaptiveNotificationLogic.computePeakHour(samples, defaultHour)
+        val prefs = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val storedHour = prefs.getInt(AdaptiveNotificationLogic.PREF_KEY_ADAPTIVE_HOUR, -1)
+        if (AdaptiveNotificationLogic.shouldReschedule(storedHour, peakHour)) {
+            setNotificationTime(context, peakHour)
+        }
+    }
+
     fun showDailyNotification(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
@@ -143,11 +185,20 @@ object DailyPyqScheduler {
         )
 
         val todayThree = NotificationPreferences.isTodayThreeEnabled(context)
-        val (notificationTitle, notificationBody) = if (todayThree) {
+        val (baseTitle, baseBody) = if (todayThree) {
             TodaysThreeLogic.notificationText(todaySnapshot(context))
         } else {
             content.title to content.body
         }
+        val dueCards = runCatching {
+            RevisionDeckStore.loadAllDecks(context).sumOf { deck -> ReviewScheduler.dueCards(deck.cards).size }
+        }.getOrDefault(0)
+        val (notificationTitle, notificationBody) = AdaptiveNotificationLogic.contextAwareCopy(
+            dueCards = dueCards,
+            weakChapter = weakestSubject,
+            defaultTitle = baseTitle,
+            defaultBody = baseBody
+        )
 
         val openIntent = Intent(context, NativeMainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

@@ -92,6 +92,8 @@ import app.omkar.lockedin.core.model.resolveSubjectAmbientTheme
 import app.omkar.lockedin.feature.copilot.CopilotOverlayHost
 import app.omkar.lockedin.feature.copilot.CopilotTriggerChip
 import app.omkar.lockedin.nativeui.ai.CopilotController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.ui.ai.PyqBankScreen
@@ -409,6 +411,12 @@ class NativeMainActivity : ComponentActivity() {
                     showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
                     showCbtSimulator || showMockTest || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen ||
                     copilotState.isOpen
+
+                LaunchedEffect(Unit) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { DailyPyqScheduler.refreshAdaptiveScheduleIfNeeded(this@NativeMainActivity) }
+                    }
+                }
 
                 LaunchedEffect(currentDestination) {
                     if (currentDestination != LockedInDestination.Notes && isNotesImmersive) {
