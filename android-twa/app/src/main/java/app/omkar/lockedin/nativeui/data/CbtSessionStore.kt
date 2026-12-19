@@ -473,6 +473,18 @@ object CbtSessionStore {
                 )
             }
         }
+        // Milestone D9: CBT wrong answers also seed the pyq_wrong deck (batched, deduped).
+        runCatching {
+            val bankById = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                (PyqBankStore.loadBundled(context) +
+                    PyqBankStore.loadImported(context) +
+                    PyqBankStore.loadCachedCustom(context)).associateBy { it.id }
+            }
+            val wrongPairs = CbtPyqSeedLogic.wrongPairs(autoGraded.questions, bankById)
+            if (wrongPairs.isNotEmpty()) {
+                PyqWrongCardSeeder.seedWrongPyqs(context, wrongPairs)
+            }
+        }
         val submitted = autoGraded.copy(
             isSubmitted = true,
             submittedAtMs = nowWallMs
