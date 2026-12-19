@@ -144,7 +144,9 @@ import androidx.compose.material.icons.rounded.Share
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
 import app.omkar.lockedin.nativeui.data.EconomyState
+import app.omkar.lockedin.nativeui.data.AiMentorLogic
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.TodaySnapshot
 import app.omkar.lockedin.nativeui.data.ReportCardFormat
@@ -541,6 +543,67 @@ fun FocusHomeScreen(
             onOpenInsights = onOpenUsage,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
+        // Milestone B8: compact, dismissable AI Mentor Check-in card (local v1 default).
+        val todayDateKey = remember { StudyHistoryStore.todayKey() }
+        var mentorDismissed by remember(todayDateKey) {
+            mutableStateOf(AiMentorLogic.isDismissedToday(context, todayDateKey))
+        }
+        if (!mentorDismissed) {
+            val weakLabel = today.weakChapterLabels.firstOrNull()?.substringAfter(": ")
+            val weakAcc = if (weakLabel != null && today.readinessPct != null && today.readinessPct < 50) {
+                today.readinessPct
+            } else null
+            val strategyLine = remember(
+                today.dueCards,
+                weakLabel,
+                weakAcc,
+                today.nextUncoveredChapter,
+                today.streakDays,
+                today.minutesToday
+            ) {
+                AiMentorLogic.localStrategy(
+                    AiMentorLogic.Inputs(
+                        dueCards = today.dueCards,
+                        weakChapterName = weakLabel,
+                        weakChapterAccuracyPct = weakAcc,
+                        nextSyllabusChapter = today.nextUncoveredChapter,
+                        streakDays = today.streakDays,
+                        minutesToday = today.minutesToday,
+                        dailyTargetMinutes = 60
+                    )
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(palette.surface1)
+                    .border(1.dp, palette.border.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Strategy: $strategyLine",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Dismiss",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textMuted,
+                    modifier = Modifier.clickable {
+                        AiMentorLogic.dismissToday(context, todayDateKey)
+                        mentorDismissed = true
+                    }
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(10.dp))
 
         if (showStudyLens) {
