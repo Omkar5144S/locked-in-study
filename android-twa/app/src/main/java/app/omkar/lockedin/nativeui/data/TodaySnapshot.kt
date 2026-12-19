@@ -26,7 +26,9 @@ data class TodaySnapshot(
     // Milestone D2: chapters untouched for 7+ days.
     val revisitSuggestions: List<RevisitSuggestion> = emptyList(),
     // Milestone D5: weekly mistake-pattern drill card.
-    val patternSuggestion: PatternSuggestion? = null
+    val patternSuggestion: PatternSuggestion? = null,
+    // Milestone D8: subject recency for the local session-starter fallback.
+    val subjectRecencyDays: Map<String, Int> = emptyMap()
 ) {
     data class WeakChapterStat(
         val chapter: String,
@@ -79,6 +81,7 @@ data class TodaySnapshot(
                 dueCards = dueCards,
                 weakChapterLabels = weakChapters.take(3).map { "${it.subject}: ${it.chapter}" },
                 recentNotes = recentNotes.take(3),
+                subjectRecencyDays = subjectRecencyDays,
                 missions = DailyMissionEngine.rank(
                     DailyMissionEngine.Inputs(
                         minutesToday = minutesToday,

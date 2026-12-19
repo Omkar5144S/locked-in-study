@@ -793,6 +793,12 @@
   <string name="explain_chapter_title">समझाएँ: %1$s</string>
   <string name="explain_chapter_loading">AI से पूछ रहे हैं…</string>
   <string name="explain_chapter_close">बंद करें</string>
+  <string name="what_now_chip">अब क्या?</string>
+  <string name="what_now_title">अब क्या पढ़ूँ?</string>
+  <string name="what_now_thinking">सोच रहे हैं…</string>
+  <string name="what_now_focus">फोकस: %1$s · %2$s</string>
+  <string name="what_now_avoid">बचें: %1$s</string>
+  <string name="what_now_start">%1$s पर 25 मिनट शुरू करें</string>
   <string name="capture_scan">प्रश्न स्कैन करें</string>
   <string name="capture_new_note">नया नोट</string>
   <string name="capture_ask_doubt">AI से प्रश्न पूछें</string>

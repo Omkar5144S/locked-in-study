@@ -102,6 +102,19 @@ class ByokClient(
         )
     }
 
+    /** Milestone D8: focus/avoid suggestion from the AI, parsed into a typed result. */
+    fun callSessionStarter(studentContext: String = ""): Result<app.omkar.lockedin.nativeui.data.StarterSuggestion> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.SessionStarterLogic.prompt(),
+            app.omkar.lockedin.nativeui.data.SessionStarterLogic.systemContext(studentContext)
+        ).mapCatching { text ->
+            app.omkar.lockedin.nativeui.data.SessionStarterLogic.parse(text)
+                ?: throw ByokFailure.EmptyResponse()
+        }
+    }
+
     fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)

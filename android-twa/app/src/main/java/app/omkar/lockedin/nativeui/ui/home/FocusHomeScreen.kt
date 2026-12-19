@@ -146,6 +146,9 @@ import androidx.compose.material.icons.rounded.Share
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
 import app.omkar.lockedin.nativeui.data.ChapterExplainStore
+import app.omkar.lockedin.nativeui.data.ChapterWeakness
+import app.omkar.lockedin.nativeui.data.SessionStarterLogic
+import app.omkar.lockedin.nativeui.data.StarterSuggestion
 import app.omkar.lockedin.nativeui.data.EconomyState
 import app.omkar.lockedin.nativeui.data.AiMentorLogic
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
@@ -193,7 +196,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun FocusHomeScreen(
     uiState: FocusUiState,
@@ -315,6 +318,9 @@ fun FocusHomeScreen(
     var explainChapterTitle by remember { mutableStateOf<String?>(null) }
     var explainChapterBody by remember { mutableStateOf<String?>(null) }
     var explainChapterLoading by remember { mutableStateOf(false) }
+    var showWhatNowSheet by remember { mutableStateOf(false) }
+    var whatNowLoading by remember { mutableStateOf(false) }
+    var whatNowSuggestion by remember { mutableStateOf<StarterSuggestion?>(null) }
     var pillDumpDraft by remember { mutableStateOf("") }
     var showPillDumpDialog by remember { mutableStateOf(false) }
     val pillScope = rememberCoroutineScope()
@@ -360,6 +366,36 @@ fun FocusHomeScreen(
                 }
                 explainChapterBody = text
                 explainChapterLoading = false
+            }
+        }
+    }
+
+    // D8: AI starter when a key exists, deterministic local fallback otherwise.
+    val openWhatNow: () -> Unit = {
+        showWhatNowSheet = true
+        val local = SessionStarterLogic.localFallback(
+            weakChapters = today.weakChapterStats.map {
+                ChapterWeakness(it.chapter, it.subject, it.accuracyPercent)
+            },
+            subjectRecencyDays = today.subjectRecencyDays
+        )
+        if (!pillHasByok) {
+            whatNowSuggestion = local
+            whatNowLoading = false
+        } else {
+            whatNowSuggestion = null
+            whatNowLoading = true
+            pillScope.launch {
+                val ai = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val container = pillContainer ?: return@runCatching null
+                        container.byokClient
+                            .callSessionStarter(container.studentContextRepository.asSystemContext())
+                            .getOrNull()
+                    }.getOrNull()
+                }
+                whatNowSuggestion = ai ?: local
+                whatNowLoading = false
             }
         }
     }
@@ -1051,6 +1087,29 @@ fun FocusHomeScreen(
                 color = if (zenLandscapeEnabled) IndigoBright else TextSecondary,
                 fontWeight = FontWeight.SemiBold
             )
+        }
+        if (!uiState.isRunning && !uiState.isPaused) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(IndigoDim.copy(alpha = 0.6f))
+                        .border(1.dp, IndigoBright.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .clickable(onClick = openWhatNow)
+                        .padding(horizontal = Dimens.space3, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.what_now_chip),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = IndigoBright,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(
@@ -1758,6 +1817,76 @@ fun FocusHomeScreen(
     }
 
     }
+    }
+
+    // Milestone D8: "What now?" starter sheet.
+    if (showWhatNowSheet) {
+        GlassModalBottomSheet(onDismissRequest = { showWhatNowSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.space5, vertical = Dimens.space2),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+            ) {
+                Text(
+                    text = stringResource(R.string.what_now_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                if (whatNowLoading) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.what_now_thinking), color = TextSecondary)
+                    }
+                } else {
+                    whatNowSuggestion?.let { suggestion ->
+                        if (suggestion.focusChapter.isNotBlank()) {
+                            Text(
+                                text = stringResource(
+                                    R.string.what_now_focus,
+                                    suggestion.focusSubject,
+                                    suggestion.focusChapter
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (suggestion.avoidChapter.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.what_now_avoid, suggestion.avoidChapter),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AmberStreak
+                            )
+                        }
+                        Text(
+                            text = suggestion.reasoning,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Button(
+                            onClick = {
+                                onSelectPreset(FocusPreset.P25)
+                                if (suggestion.focusSubject.isNotBlank()) {
+                                    onSubjectChange(suggestion.focusSubject)
+                                }
+                                showWhatNowSheet = false
+                                startWithNotificationPermission()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(stringResource(R.string.what_now_start, suggestion.focusSubject))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Dimens.space2))
+            }
+        }
     }
 
     // Milestone C7: 10s+ background grace prompt.
