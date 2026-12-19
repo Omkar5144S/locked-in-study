@@ -247,7 +247,8 @@ class NativeMainActivity : ComponentActivity() {
             val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
             LockedInTheme(activeTheme = economyState.activeTheme) {
                 val palette = LocalLockedInPalette.current
-                val uiState by focusViewModel.uiState.collectAsStateWithLifecycle()
+                // Milestone C2: root collects a non-ticking projection; timer consumers isolate ticks.
+                val uiState by focusViewModel.rootUiState.collectAsStateWithLifecycle()
                 val soundscapeState by SoundscapeController.state.collectAsStateWithLifecycle()
                 val workspaceController = remember { WorkspaceController.createForContext(this@NativeMainActivity) }
                 val workspaceState by workspaceController.state.collectAsStateWithLifecycle()
@@ -537,38 +538,42 @@ class NativeMainActivity : ComponentActivity() {
                                     hasActiveVideo = false
                                 ) && workspaceState.showPinnedFocusBar
                             ) {
-                                LandscapeCommandTopBar(
-                                    isFocusRunning = uiState.isRunning,
-                                    formattedTimer = uiState.formattedTime,
-                                    microGoal = workspaceState.microGoal,
-                                    fallbackSubjectTag = uiState.subjectTag,
-                                    soundscapeState = soundscapeState,
-                                    soundscapeMiniPillExpanded = workspaceState.soundscapeMiniPillExpanded,
-                                    onToggleFocusTimer = {
-                                        if (uiState.isRunning) focusViewModel.pause() else focusViewModel.startOrResume()
-                                    },
-                                    onUpdateMicroGoal = workspaceController::setMicroGoal,
-                                    onToggleSoundscapePlayPause = {
-                                        SoundscapeController.togglePlayPause(this@NativeMainActivity)
-                                    },
-                                    onToggleSoundscapeMiniPill = workspaceController::setSoundscapeMiniPillExpanded,
-                                    onPrimaryVolumeChange = { vol ->
-                                        SoundscapeController.setPrimaryVolume(this@NativeMainActivity, vol)
-                                    },
-                                    onToggleSecondaryLayer = { enabled ->
-                                        SoundscapeController.setSecondaryEnabled(this@NativeMainActivity, enabled)
-                                    },
-                                    onSecondaryVolumeChange = { vol ->
-                                        SoundscapeController.setSecondaryVolume(this@NativeMainActivity, vol)
-                                    },
-                                    onOpenSoundscapesSheet = { showSoundscapesSheet = true },
-                                    onDialogOpenChanged = { topBarDialogOpen = it }
-                                )
+                                TimerTickContent(focusViewModel.timerTick) { tick ->
+                                    LandscapeCommandTopBar(
+                                        isFocusRunning = uiState.isRunning,
+                                        formattedTimer = tick.formattedTime,
+                                        microGoal = workspaceState.microGoal,
+                                        fallbackSubjectTag = uiState.subjectTag,
+                                        soundscapeState = soundscapeState,
+                                        soundscapeMiniPillExpanded = workspaceState.soundscapeMiniPillExpanded,
+                                        onToggleFocusTimer = {
+                                            if (uiState.isRunning) focusViewModel.pause() else focusViewModel.startOrResume()
+                                        },
+                                        onUpdateMicroGoal = workspaceController::setMicroGoal,
+                                        onToggleSoundscapePlayPause = {
+                                            SoundscapeController.togglePlayPause(this@NativeMainActivity)
+                                        },
+                                        onToggleSoundscapeMiniPill = workspaceController::setSoundscapeMiniPillExpanded,
+                                        onPrimaryVolumeChange = { vol ->
+                                            SoundscapeController.setPrimaryVolume(this@NativeMainActivity, vol)
+                                        },
+                                        onToggleSecondaryLayer = { enabled ->
+                                            SoundscapeController.setSecondaryEnabled(this@NativeMainActivity, enabled)
+                                        },
+                                        onSecondaryVolumeChange = { vol ->
+                                            SoundscapeController.setSecondaryVolume(this@NativeMainActivity, vol)
+                                        },
+                                        onOpenSoundscapesSheet = { showSoundscapesSheet = true },
+                                        onDialogOpenChanged = { topBarDialogOpen = it }
+                                    )
+                                }
                             } else if (isLandscape) {
-                                StatusLine(
-                                    isFocusRunning = uiState.isRunning,
-                                    elapsedMs = uiState.elapsedMs
-                                )
+                                TimerTickContent(focusViewModel.timerTick) { tick ->
+                                    StatusLine(
+                                        isFocusRunning = uiState.isRunning,
+                                        elapsedMs = tick.elapsedMs
+                                    )
+                                }
                             } else if (!isNotesImmersive) {
                                 LockedInTopBar(
                                     initials = uiState.studentInitials,
@@ -651,11 +656,13 @@ class NativeMainActivity : ComponentActivity() {
                             saveableStateHolder.SaveableStateProvider(dest.route) {
                                 when (dest) {
                                 LockedInDestination.Focus -> {
+                                // Milestone C2: full ticking state is collected only inside Focus destination.
+                                val focusUiState by focusViewModel.uiState.collectAsStateWithLifecycle()
                                 FocusHomeScreen(
-                                    uiState = uiState,
+                                    uiState = focusUiState,
                                     economyState = economyState,
                                     microGoal = workspaceState.microGoal,
-                                    today = uiState.today,
+                                    today = focusUiState.today,
                                     onOpenSearch = { showCommandPalette = true },
                                     onSelectMode = focusViewModel::selectMode,
                                     onSelectPreset = focusViewModel::selectPreset,
@@ -714,7 +721,10 @@ class NativeMainActivity : ComponentActivity() {
                                     },
                                     onAcceptStreakRecovery = focusViewModel::acceptStreakRecovery,
                                     onDismissStreakRecovery = focusViewModel::dismissStreakRecovery,
-                                    onDismissReplay = focusViewModel::dismissFocusReplay
+                                    onDismissReplay = focusViewModel::dismissFocusReplay,
+                                    onResumeFromChip = focusViewModel::resumeFromChip,
+                                    onAcceptGraceResume = focusViewModel::acceptGraceResume,
+                                    onDismissGraceResume = focusViewModel::dismissGraceResume
                                 )
                                 }
                                 LockedInDestination.Insights -> {
@@ -1841,6 +1851,7 @@ class NativeMainActivity : ComponentActivity() {
         super.onResume()
         StudyHistoryStore.recordAppOpened(this)
         focusViewModel.setAppForeground(true)
+        focusViewModel.onAppForegrounded()
         roomsViewModel.setAppForeground(true)
         focusViewModel.refreshFromPrefs()
         usageViewModel.refresh()
@@ -1860,6 +1871,7 @@ class NativeMainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         focusViewModel.setAppForeground(false)
+        focusViewModel.onAppBackgrounded()
         notebookViewModel.flushPendingNotebookWrites()
         roomsViewModel.setAppForeground(false)
         AccountSyncManager.stop()
@@ -1882,4 +1894,14 @@ class NativeMainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/** Milestone C2: narrow recomposition scope that collects only ticking timer fields. */
+@androidx.compose.runtime.Composable
+private fun TimerTickContent(
+    timerTick: kotlinx.coroutines.flow.StateFlow<app.omkar.lockedin.nativeui.ui.home.FocusTimerTick>,
+    content: @androidx.compose.runtime.Composable (app.omkar.lockedin.nativeui.ui.home.FocusTimerTick) -> Unit
+) {
+    val tick by timerTick.collectAsStateWithLifecycle()
+    content(tick)
 }

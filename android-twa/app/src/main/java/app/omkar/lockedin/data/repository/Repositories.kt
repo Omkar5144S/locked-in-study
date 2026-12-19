@@ -113,6 +113,17 @@ class PyqAttemptRepository(
     suspend fun getChapterStats(): List<ChapterStatsEntity> = chapterStatsDao.getAll()
 
     /**
+     * Milestone C9: 1-tap "Why wrong?" chip updates latest wrong attempt's errorClass.
+     * Uses getByQuestionId + REPLACE insert so DAO fakes in existing tests stay compatible.
+     */
+    suspend fun updateLatestWrongErrorClass(questionId: String, errorClass: String): Int {
+        val latestWrong = dao.getByQuestionId(questionId).firstOrNull { !it.correct } ?: return 0
+        dao.insert(latestWrong.copy(errorClass = errorClass))
+        invalidateChapterAccuracyCache()
+        return 1
+    }
+
+    /**
      * Thread-safe in-memory cache of per-(subject, chapter) accuracy computed from Room.
      * Avoids re-querying `chapter_stats` on every TodaySnapshot build.
      * Invalidated automatically after [recordAttempt], [insert], or [insertAll].

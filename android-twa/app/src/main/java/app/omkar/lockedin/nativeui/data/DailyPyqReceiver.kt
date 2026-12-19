@@ -168,6 +168,8 @@ object DailyPyqScheduler {
         }
         val weakestSubject = weeklyReport?.subjectSplit?.minByOrNull { it.minutes }?.subject
             ?: streamSubjects.firstOrNull()
+        // H2: resolve a real weakest chapter name for notification copy, never a subject stand-in.
+        val weakestChapter = weakestChapterName(context)
 
         val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val quiet = NotificationPreferences.quietHours(context)
@@ -199,7 +201,7 @@ object DailyPyqScheduler {
         val reengage = RetentionLogic.reengagementCopy(daysOff)
         val (notificationTitle, notificationBody) = reengage ?: AdaptiveNotificationLogic.contextAwareCopy(
             dueCards = dueCards,
-            weakChapter = weakestSubject,
+            weakChapter = weakestChapter,
             defaultTitle = baseTitle,
             defaultBody = baseBody
         )
@@ -242,6 +244,29 @@ object DailyPyqScheduler {
 
         nm.notify(NOTIFICATION_ID, notification)
         StudyHistoryStore.recordDailyNotificationSent(context, today)
+    }
+
+    /**
+     * H2: computes the weakest chapter name from Room chapter stats with the legacy
+     * SP stats as fallback. Returns null when no chapter has attempts (so callers use
+     * the default body instead of mislabelling a subject as a chapter).
+     */
+    private fun weakestChapterName(context: Context): String? {
+        val repoChapter = runCatching {
+            val container = (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()
+                ?: return@runCatching null
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(1_500L) {
+                    container.pyqAttemptRepository.getWeakestChapters(limit = 1).firstOrNull()?.chapter
+                }
+            }
+        }.getOrNull()
+        if (!repoChapter.isNullOrBlank()) return repoChapter
+        return runCatching {
+            val questions = PyqBankStore.loadBundled(context)
+            val accuracies = PyqBankLogic.chapterAccuracy(questions, PyqBankStore.getStats(context))
+            PyqBankLogic.weakestChapters(accuracies, limit = 1).firstOrNull()?.chapter
+        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     /** R1: "Today's 3" text comes from the same deterministic engine as the UI. */

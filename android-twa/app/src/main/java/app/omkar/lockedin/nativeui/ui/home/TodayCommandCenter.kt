@@ -18,7 +18,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +48,9 @@ import app.omkar.lockedin.nativeui.data.RetentionLogic
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.TodaySnapshot
+import app.omkar.lockedin.nativeui.data.StreakFreezeLogic
+import app.omkar.lockedin.nativeui.data.WeakChapterNudgeLogic
+import app.omkar.lockedin.core.design.VividTokens
 import app.omkar.lockedin.nativeui.ui.insights.readinessColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,6 +72,7 @@ import java.util.Locale
  * mission routes back into an existing Focus/Study/Notes surface. Landscape
  * uses a two-column card row so long days never turn into a scroll fight.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayCommandCenter(
     today: TodaySnapshot,
@@ -77,6 +86,8 @@ fun TodayCommandCenter(
 ) {
     val ctx = LocalContext.current
     val palette = LocalLockedInPalette.current
+    // C3: Vivid token overlay for Today accents (dark-first, WCAG AA checked).
+    val vivid = VividTokens.Dark
     val isHindi = Locale.getDefault().language.startsWith("hi")
     val cardShape = RoundedCornerShape(Dimens.radiusMd)
     var recallState by remember { mutableStateOf(RecallBeforeTodayLogic.PromptState()) }
@@ -200,13 +211,13 @@ fun TodayCommandCenter(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(AmberStreak.copy(alpha = 0.16f))
+                    .background(vivid.warmingStreak.copy(alpha = 0.16f))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = "${today.streakDays}d",
                     style = MaterialTheme.typography.labelMedium,
-                    color = AmberStreak
+                    color = vivid.warmingStreak
                 )
             }
         }
@@ -221,10 +232,21 @@ fun TodayCommandCenter(
             Text(
                 text = line,
                 style = MaterialTheme.typography.labelSmall,
-                color = AmberStreak,
+                color = vivid.warmingStreak,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+        // C15: subtle shield copy when streak freezes are banked.
+        StreakFreezeLogic.shieldLine(StreakFreezeLogic.load(ctx).available)?.let { shield ->
+            Text(
+                text = "Streak shield: $shield",
+                style = MaterialTheme.typography.labelSmall,
+                color = vivid.recovery,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 1.dp)
             )
         }
 
@@ -277,14 +299,48 @@ fun TodayCommandCenter(
                                 .clickable { onOpenMission(mission) }
                                 .padding(10.dp)
                         ) {
-                            Text(
-                                text = if (isHindi) mission.titleHi else mission.title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = if (isHindi) mission.titleHi else mission.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                // C11: weak-chapter auto-nudge badge + tooltip.
+                                val weakStat = if (mission.type == DailyMissionEngine.MissionType.WEAK_CHAPTER) {
+                                    today.weakChapterStats.firstOrNull {
+                                        it.chapter.isNotBlank() && (mission.title.contains(it.chapter) || mission.titleHi.contains(it.chapter))
+                                    } ?: today.weakChapterStats.firstOrNull()
+                                } else null
+                                if (weakStat != null && WeakChapterNudgeLogic.shouldShow(weakStat.accuracyPercent, weakStat.attempted)) {
+                                    TooltipBox(
+                                        tooltip = {
+                                            PlainTooltip {
+                                                Text(WeakChapterNudgeLogic.tooltip(weakStat.accuracyPercent, weakStat.attempted))
+                                            }
+                                        },
+                                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                        state = rememberTooltipState()
+                                    ) {
+                                        Text(
+                                            text = WeakChapterNudgeLogic.BADGE,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = vivid.error,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(vivid.error.copy(alpha = 0.16f))
+                                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = if (isHindi) mission.reasonHi else mission.reason,
@@ -533,7 +589,7 @@ private fun CtaChip(label: String, onClick: () -> Unit) {
         color = palette.primaryBright,
         modifier = Modifier
             .clip(RoundedCornerShape(Dimens.radiusSm))
-            .background(palette.primary.copy(alpha = 0.16f))
+            .background(VividTokens.Dark.deepFocus.copy(alpha = 0.14f))
             .momentumPress()
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)

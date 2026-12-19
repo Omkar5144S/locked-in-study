@@ -97,12 +97,17 @@ fun SettingsHub(
     onOpenNotifications: () -> Unit,
     onOpenData: () -> Unit,
     onOpenAbout: () -> Unit,
+    onAiAssistantChanged: () -> Unit = {},
     onDismiss: () -> Unit = {},
 ) {
     val palette = LocalLockedInPalette.current
     val context = LocalContext.current
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
     var showSyllabusDialog by remember { mutableStateOf(false) }
+    var showAiAssistant by remember { mutableStateOf(false) }
+    val aiKeyConnected = remember(context) {
+        app.omkar.lockedin.nativeui.ai.AiKeyStore(context).activeProvider() != null
+    }
     var syllabusImported by remember {
         mutableStateOf(context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean("syllabus_imported_jee_main", false))
@@ -130,11 +135,25 @@ fun SettingsHub(
             SettingsCard(stringResource(R.string.card_study), StudySummary(), Icons.Rounded.Book, onOpenStudy, palette)
             SettingsCard("Syllabus", if (syllabusImported) "JEE Main syllabus (48 chapters)" else "Import JEE Main syllabus", Icons.Rounded.Book, { showSyllabusDialog = true }, palette)
             SettingsCard(stringResource(R.string.card_focus), FocusSummary(), Icons.Rounded.Timer, onOpenFocus, palette)
+            // Milestone C4: BYOK onboarding entry.
+            SettingsCard(
+                "AI Assistant",
+                if (aiKeyConnected) "Connected · encrypted on-device key" else "No key · stays encrypted on your device",
+                Icons.Rounded.Info,
+                { showAiAssistant = true },
+                palette
+            )
             SettingsCard(stringResource(R.string.card_appearance), AppearanceSummary(), Icons.Rounded.Palette, onOpenAppearance, palette)
             SettingsCard(stringResource(R.string.card_notifications), NotificationsSummary(), Icons.Rounded.Notifications, onOpenNotifications, palette)
             SettingsCard(stringResource(R.string.card_data), DataSummary(), Icons.Rounded.Info, onOpenData, palette)
             SettingsCard(stringResource(R.string.card_about), AboutSummary(), Icons.Rounded.Info, onOpenAbout, palette)
         }
+    }
+    if (showAiAssistant) {
+        ByokOnboardingDialog(
+            onDismiss = { showAiAssistant = false },
+            onChanged = onAiAssistantChanged
+        )
     }
     if (showSyllabusDialog) {
         AlertDialog(
@@ -178,6 +197,8 @@ fun SettingsHub(
                                 ChapterNormalizer.replaceAliases(aliasRows)
                                 context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE).edit()
                                     .putBoolean("syllabus_imported_jee_main", true).putString("exam_label", "JEE Main").apply()
+                                // C5 trigger: syllabus import -> refresh cached student context.
+                                runCatching { app.getContainer().studentContextRepository.refresh(force = true) }
                             }
                         }
                         if (result.isSuccess) { syllabusImported = true; syllabusMessage = "JEE Main syllabus imported (48 chapters)"; showSyllabusDialog = false }

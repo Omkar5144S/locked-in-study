@@ -111,6 +111,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -149,6 +150,12 @@ import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.TodaySnapshot
+import app.omkar.lockedin.nativeui.data.LastSessionResumeLogic
+import app.omkar.lockedin.nativeui.data.ParkingLotLogic
+import app.omkar.lockedin.nativeui.data.AdaptiveBreakLogic
+import app.omkar.lockedin.nativeui.data.FloatingPillLogic
+import app.omkar.lockedin.nativeui.data.StudentContextRepository
+import app.omkar.lockedin.core.design.VividTokens
 import app.omkar.lockedin.nativeui.data.ReportCardFormat
 import app.omkar.lockedin.nativeui.data.RetentionLogic
 import app.omkar.lockedin.nativeui.data.WeeklyReport
@@ -227,6 +234,10 @@ fun FocusHomeScreen(
     onAcceptStreakRecovery: () -> Unit = {},
     onDismissStreakRecovery: () -> Unit = {},
     onDismissReplay: () -> Unit = {},
+    // Milestone C6/C7 callbacks.
+    onResumeFromChip: (String, Int) -> Unit = { _, _ -> },
+    onAcceptGraceResume: () -> Unit = {},
+    onDismissGraceResume: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -269,6 +280,46 @@ fun FocusHomeScreen(
     var currentStudyLensNote by remember { mutableStateOf<TodaySnapshot.RecentNote?>(null) }
     val reducedMotion = rememberReducedMotionFlag()
 
+    // ---- Milestone C6: last-session resume chip ----
+    val resumeTodayKey = remember { StudyHistoryStore.todayKey() }
+    var lastSessionSnapshot by remember { mutableStateOf<LastSessionResumeLogic.LastSession?>(null) }
+    var resumeChipDismissed by remember(resumeTodayKey) { mutableStateOf(false) }
+    var resumeRefreshTickState by remember { mutableIntStateOf(0) }
+    LaunchedEffect(uiState.sessionJustCompleted, uiState.todayFocusMinutes, resumeRefreshTickState) {
+        lastSessionSnapshot = runCatching { LastSessionResumeLogic.readLast(context) }.getOrNull()
+        resumeChipDismissed = LastSessionResumeLogic.isDismissedToday(context, resumeTodayKey)
+    }
+
+    // ---- Milestone C8: session-scoped distraction parking lot ----
+    val parkingSessionId = uiState.sessionId.ifBlank { "draft" }
+    var parkingThoughts by remember(parkingSessionId, uiState.sessionJustCompleted) {
+        mutableStateOf(runCatching { ParkingLotLogic.load(context, parkingSessionId) }.getOrDefault(emptyList()))
+    }
+    var showParkingSheet by remember { mutableStateOf(false) }
+    var parkingDraft by remember { mutableStateOf("") }
+    var showParkingReview by remember { mutableStateOf(false) }
+    var parkingSummaryDismissed by remember(parkingSessionId, uiState.sessionJustCompleted) { mutableStateOf(false) }
+    var adaptiveBreakDismissed by remember(parkingSessionId, uiState.sessionJustCompleted) { mutableStateOf(false) }
+
+    // ---- Milestone C14: 1-tap floating action pill ----
+    var pillExpanded by remember { mutableStateOf(false) }
+    var pillDialogTitle by remember { mutableStateOf<String?>(null) }
+    var pillResultText by remember { mutableStateOf<String?>(null) }
+    var pillLoading by remember { mutableStateOf(false) }
+    var pillHasByok by remember { mutableStateOf(false) }
+    var pillDumpDraft by remember { mutableStateOf("") }
+    var showPillDumpDialog by remember { mutableStateOf(false) }
+    val pillScope = rememberCoroutineScope()
+    val pillContainer = remember(context) {
+        (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()
+    }
+
+    LaunchedEffect(uiState.sessionId, uiState.isRunning) {
+        pillHasByok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { pillContainer?.aiKeyStore?.hasAnyKey() == true }.getOrDefault(false)
+        }
+    }
+
     LaunchedEffect(uiState.sessionJustCompleted) {
         if (uiState.sessionJustCompleted) haptics.timerComplete()
     }
@@ -290,7 +341,13 @@ fun FocusHomeScreen(
     var resumeRefreshTick by remember { mutableStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         resumeRefreshTick++
+        resumeRefreshTickState++
         onRefreshPermissions()
+    }
+    // Milestone C7: background grace-period prompt on foreground return.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        // ViewModel PO uses HostLifecycle; onPause path in NativeMainActivity records timestamp.
+        resumeRefreshTickState++
     }
     val youtubePrefs = remember(context) { context.getSharedPreferences("youtube_study", android.content.Context.MODE_PRIVATE) }
     val lastVideoId = remember(resumeRefreshTick) { YouTubeStudyLogic.lastWatchedId(youtubePrefs) }
@@ -529,6 +586,80 @@ fun FocusHomeScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Milestone C6: smart resume chip from the last session.
+        val resumeChip = LastSessionResumeLogic.chipFor(
+            last = lastSessionSnapshot,
+            inProgress = false,
+            dismissedToday = resumeChipDismissed
+        )
+        if (resumeChip != null && !uiState.isRunning && !uiState.isPaused) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(VividTokens.Dark.deepFocus.copy(alpha = 0.12f))
+                    .border(1.dp, VividTokens.Dark.deepFocus.copy(alpha = 0.4f), RoundedCornerShape(50))
+                    .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = resumeChip.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = VividTokens.Dark.deepFocus,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            val prefill = LastSessionResumeLogic.prefill(resumeChip)
+                            onResumeFromChip(prefill.subject, prefill.minutes)
+                        }
+                        .padding(vertical = 6.dp)
+                )
+                TextButton(
+                    onClick = {
+                        runCatching { LastSessionResumeLogic.dismissForToday(context, resumeTodayKey) }
+                        resumeChipDismissed = true
+                    }
+                ) {
+                    Text(stringResource(R.string.focus_c_dismiss), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
+            }
+        }
+
+        // Milestone C8: parking-lot summary card at session end.
+        val parkingSummary = ParkingLotLogic.summaryCard(parkingThoughts)
+        if (uiState.sessionJustCompleted && parkingSummary != null && !parkingSummaryDismissed) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(VividTokens.Dark.elevation)
+                    .border(1.dp, VividTokens.Dark.elevationBorder, RoundedCornerShape(Dimens.radiusSm))
+                    .clickable { showParkingReview = true }
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = parkingSummary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { parkingSummaryDismissed = true }) {
+                    Text(stringResource(R.string.focus_c_ok), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
+            }
+        }
+
         // R1: Today command center sits above the unchanged focus timer hero.
         TodayCommandCenter(
             today = today,
@@ -550,9 +681,10 @@ fun FocusHomeScreen(
         }
         if (!mentorDismissed) {
             val weakLabel = today.weakChapterLabels.firstOrNull()?.substringAfter(": ")
-            val weakAcc = if (weakLabel != null && today.readinessPct != null && today.readinessPct < 50) {
-                today.readinessPct
-            } else null
+            // H1: use the real weakest chapter accuracy, never readiness as a stand-in.
+            val weakAcc = weakLabel?.let { label ->
+                today.weakChapterStats.firstOrNull { it.chapter.equals(label, ignoreCase = true) }?.accuracyPercent
+            }
             val strategyLine = remember(
                 today.dueCards,
                 weakLabel,
@@ -655,9 +787,9 @@ fun FocusHomeScreen(
         )
         val glowPhaseColor by animateColorAsState(
             targetValue = when (glowPhase) {
-                ZenLandscapePolicy.GlowPhase.WARMING_UP -> AmberStreak
-                ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> IndigoPrimary
-                ZenLandscapePolicy.GlowPhase.RECOVERY -> EmeraldFocus
+                ZenLandscapePolicy.GlowPhase.WARMING_UP -> VividTokens.Dark.warmingStreak
+                ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> VividTokens.Dark.deepFocus
+                ZenLandscapePolicy.GlowPhase.RECOVERY -> VividTokens.Dark.recovery
             },
             animationSpec = if (reducedMotion) snap() else tween(durationMillis = 800),
             label = "ambient_glow_phase_color"
@@ -949,6 +1081,40 @@ fun FocusHomeScreen(
             }
         }
 
+        // Milestone C12: adaptive break suggestion after a completed session.
+        val completedSessionMinutes = (uiState.totalDurationMs / 60_000L).toInt()
+        val adaptiveBreakMin = AdaptiveBreakLogic.suggestBreakMinutes(completedSessionMinutes)
+        if (uiState.sessionJustCompleted && !uiState.isPowerBreak && !adaptiveBreakDismissed && adaptiveBreakMin != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(VividTokens.Dark.recovery.copy(alpha = 0.14f))
+                    .border(1.dp, VividTokens.Dark.recovery.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = AdaptiveBreakLogic.suggestionText(completedSessionMinutes) ?: stringResource(R.string.focus_c_nice_work),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = VividTokens.Dark.recovery,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = {
+                    adaptiveBreakDismissed = true
+                    onStartPowerBreak(adaptiveBreakMin)
+                }) { Text(stringResource(R.string.focus_c_take_break), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus) }
+                TextButton(onClick = { adaptiveBreakDismissed = true }) {
+                    Text(stringResource(R.string.focus_c_skip), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
+            }
+        }
+
         // Tactile Phone-Down 1.5x Multiplier Badge
         AnimatedVisibility(visible = uiState.isPhoneDownActive) {
             Row(
@@ -1187,6 +1353,32 @@ fun FocusHomeScreen(
             }
         }
 
+        // Milestone C8: parking-lot entry point while a session is active.
+        if (uiState.isRunning || uiState.isPaused) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                    .clickable {
+                        parkingDraft = ""
+                        showParkingSheet = true
+                    }
+                    .padding(horizontal = Dimens.space3, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = if (parkingThoughts.isEmpty()) stringResource(R.string.focus_c_parking_entry) else "Parking lot · ${parkingThoughts.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
         // Strict Focus Mode Card (wired to FocusAccessibilityService)
         Row(
             modifier = Modifier
@@ -1387,7 +1579,229 @@ fun FocusHomeScreen(
 
         Spacer(modifier = Modifier.height(92.dp))
     }
+    // Milestone C14: 1-tap floating action pill (collapsed button -> action pills).
+    val pillChapter = uiState.subjectTag.takeIf { it.isNotBlank() && it != "General" }
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 12.dp, bottom = 14.dp)
+    ) {
+        if (pillExpanded) {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                    .background(SlateSurface.copy(alpha = 0.97f))
+                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+                    .padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                FloatingPillLogic.actionsFor(pillHasByok, FloatingPillLogic.PillScreen.FOCUS).reversed().forEach { action ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SlateElevated)
+                            .border(1.dp, IndigoPrimary.copy(alpha = 0.4f), RoundedCornerShape(50))
+                            .clickable {
+                                pillExpanded = false
+                                when (action) {
+                                    FloatingPillLogic.PillAction.DUMP_THOUGHT -> {
+                                        pillDumpDraft = ""
+                                        showPillDumpDialog = true
+                                    }
+                                    FloatingPillLogic.PillAction.EXPLAIN_STEP,
+                                    FloatingPillLogic.PillAction.MAKE_CARD,
+                                    FloatingPillLogic.PillAction.QUIZ_ME -> {
+                                        pillDialogTitle = when (action) {
+                                            FloatingPillLogic.PillAction.EXPLAIN_STEP -> "Explain Step"
+                                            FloatingPillLogic.PillAction.MAKE_CARD -> "Make Card"
+                                            else -> "Quiz Me"
+                                        }
+                                        pillResultText = null
+                                        pillLoading = true
+                                        pillScope.launch {
+                                            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                runCatching {
+                                                    val container = pillContainer
+                                                    val keyStore = container?.aiKeyStore
+                                                    val client = container?.byokClient
+                                                    val provider = keyStore?.activeProvider()
+                                                    if (container == null || client == null || provider == null) {
+                                                        return@runCatching "Save a BYOK key in Settings -> AI Assistant first."
+                                                    }
+                                                    val systemCtx = container.studentContextRepository.asSystemContext()
+                                                    val prompt = when (action) {
+                                                        FloatingPillLogic.PillAction.EXPLAIN_STEP ->
+                                                            FloatingPillLogic.explainPrompt(pillChapter, systemCtx, FloatingPillLogic.PillScreen.FOCUS)
+                                                        FloatingPillLogic.PillAction.MAKE_CARD ->
+                                                            FloatingPillLogic.makeCardPrompt(null, pillChapter)
+                                                        else ->
+                                                            FloatingPillLogic.quizPrompt(pillChapter, systemCtx)
+                                                    }
+                                                    val response = client.call(provider, prompt, systemCtx)
+                                                    val text = response.getOrNull()?.trim().orEmpty()
+                                                    if (text.isBlank()) {
+                                                        response.exceptionOrNull()?.message ?: "AI unavailable. Try again."
+                                                    } else if (action == FloatingPillLogic.PillAction.MAKE_CARD) {
+                                                        val (front, back) = if (text.contains("Front:", ignoreCase = true) && text.contains("Back:", ignoreCase = true)) {
+                                                            val f = text.substringAfter("Front:").substringBefore("Back:").trim()
+                                                            val b = text.substringAfter("Back:").trim()
+                                                            f to b
+                                                        } else {
+                                                            val parts = text.split("\n\n", limit = 2)
+                                                            parts.first().trim() to parts.getOrElse(1) { text }.trim()
+                                                        }
+                                                        val now = System.currentTimeMillis()
+                                                        val subject = pillChapter ?: "General"
+                                                        RevisionDeckStore.addAutoCard(
+                                                            context = context,
+                                                            deckId = "ai_pills",
+                                                            card = FlashcardItem(
+                                                                id = "ai_pill_$now",
+                                                                deckId = "ai_pills",
+                                                                subject = subject,
+                                                                front = front.take(500),
+                                                                back = back.take(500),
+                                                                sourceTag = "AI Pill",
+                                                                dueAtMs = now,
+                                                                sourceType = "ai_pill"
+                                                            ),
+                                                            deckTitle = "AI Pills",
+                                                            deckSubject = subject
+                                                        )
+                                                        "Card saved to AI Pills deck.\n\n$text"
+                                                    } else {
+                                                        text
+                                                    }
+                                                }.getOrElse { "AI unavailable: ${it.message ?: "unknown error"}" }
+                                            }
+                                            pillResultText = result
+                                            pillLoading = false
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = action.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .padding(top = if (pillExpanded) 4.dp else 0.dp)
+                .clip(RoundedCornerShape(50))
+                .background(VividTokens.Dark.deepFocus.copy(alpha = 0.92f))
+                .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .clickable { pillExpanded = !pillExpanded }
+                .padding(horizontal = 14.dp, vertical = 9.dp)
+        ) {
+            Text(
+                text = if (pillExpanded) stringResource(R.string.focus_c_close) else stringResource(R.string.focus_c_actions),
+                style = MaterialTheme.typography.labelMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
+
+    }
+    }
+
+    // Milestone C7: 10s+ background grace prompt.
+    if (uiState.showGraceResumePrompt) {
+        AlertDialog(
+            onDismissRequest = { onDismissGraceResume() },
+            containerColor = SlateSurface,
+            title = { Text(stringResource(R.string.focus_c_resume_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
+            text = { Text(stringResource(R.string.focus_c_resume_desc), color = TextSecondary, style = MaterialTheme.typography.bodySmall) },
+            confirmButton = {
+                Button(onClick = { onAcceptGraceResume() }) { Text(stringResource(R.string.focus_c_resume)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { onDismissGraceResume() }) { Text(stringResource(R.string.focus_c_not_now), color = TextMuted) }
+            }
+        )
+    }
+
+    // Milestone C8: auto-saving parking-lot brain dump.
+    if (showParkingSheet) {
+        AlertDialog(
+            onDismissRequest = {
+                val updated = if (parkingDraft.isNotBlank()) {
+                    runCatching { ParkingLotLogic.appendAndSave(context, parkingSessionId, parkingDraft) }
+                        .getOrDefault(parkingThoughts)
+                } else parkingThoughts
+                parkingThoughts = updated
+                parkingDraft = ""
+                showParkingSheet = false
+            },
+            containerColor = SlateSurface,
+            title = { Text(stringResource(R.string.focus_c_park_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.focus_c_park_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    OutlinedTextField(
+                        value = parkingDraft,
+                        onValueChange = { parkingDraft = it.take(160) },
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.focus_c_park_placeholder), color = TextMuted) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedBorderColor = IndigoPrimary,
+                            unfocusedBorderColor = SlateBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (parkingDraft.isNotBlank()) {
+                        parkingThoughts = runCatching {
+                            ParkingLotLogic.appendAndSave(context, parkingSessionId, parkingDraft)
+                        }.getOrDefault(parkingThoughts)
+                    }
+                    parkingDraft = ""
+                    showParkingSheet = false
+                }) { Text(stringResource(R.string.focus_c_close), color = EmeraldFocus, fontWeight = FontWeight.SemiBold) }
+            }
+        )
+    }
+
+    if (showParkingReview) {
+        AlertDialog(
+            onDismissRequest = { showParkingReview = false },
+            containerColor = SlateSurface,
+            title = { Text(stringResource(R.string.focus_c_parked_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    parkingThoughts.forEach { thought ->
+                        Text("• $thought", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showParkingReview = false }) { Text(stringResource(R.string.focus_c_close), color = EmeraldFocus) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    parkingThoughts = runCatching { ParkingLotLogic.discard(context, parkingSessionId) }.getOrDefault(emptyList())
+                    showParkingReview = false
+                }) { Text(stringResource(R.string.focus_c_discard), color = TextMuted) }
+            }
+        )
     }
 
     if (uiState.showStreakRecoveryPrompt) {
@@ -1537,6 +1951,80 @@ fun FocusHomeScreen(
                 }) {
                     Text(stringResource(R.string.focus_stay_locked), color = EmeraldFocus)
                 }
+            }
+        )
+    }
+
+    if (pillDialogTitle != null) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!pillLoading) {
+                    pillDialogTitle = null
+                    pillResultText = null
+                }
+            },
+            containerColor = SlateSurface,
+            title = { Text(pillDialogTitle ?: "", color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Text(
+                    text = when {
+                        pillLoading -> "Thinking..."
+                        else -> pillResultText ?: ""
+                    },
+                    color = if (pillLoading) TextSecondary else TextPrimary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !pillLoading,
+                    onClick = {
+                        pillDialogTitle = null
+                        pillResultText = null
+                    }
+                ) { Text(stringResource(R.string.focus_c_close), color = EmeraldFocus) }
+            }
+        )
+    }
+
+    if (showPillDumpDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showPillDumpDialog = false
+                pillDumpDraft = ""
+            },
+            containerColor = SlateSurface,
+            title = { Text(stringResource(R.string.focus_c_dump_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
+            text = {
+                OutlinedTextField(
+                    value = pillDumpDraft,
+                    onValueChange = { pillDumpDraft = it.take(160) },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.focus_c_dump_placeholder), color = TextMuted) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = IndigoPrimary,
+                        unfocusedBorderColor = SlateBorder
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val text = pillDumpDraft.trim()
+                    if (text.isNotEmpty()) {
+                        runCatching { ParkingLotLogic.appendAndSave(context, "pill_dump", text) }
+                    }
+                    showPillDumpDialog = false
+                    pillDumpDraft = ""
+                }) { Text(stringResource(R.string.focus_c_save), color = EmeraldFocus, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPillDumpDialog = false
+                    pillDumpDraft = ""
+                }) { Text(stringResource(R.string.focus_c_cancel), color = TextSecondary) }
             }
         )
     }

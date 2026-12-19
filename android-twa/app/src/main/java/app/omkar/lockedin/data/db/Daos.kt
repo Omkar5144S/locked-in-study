@@ -237,3 +237,17 @@ abstract class ChapterStatsDao {
         )
     }
 }
+
+
+/** Milestone C5: student context cache table. */
+@Dao
+interface StudentContextDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: StudentContextEntity)
+
+    @Query("SELECT * FROM student_context WHERE id = 'singleton' LIMIT 1")
+    suspend fun get(): StudentContextEntity?
+
+    @Query("DELETE FROM student_context")
+    suspend fun clear()
+}

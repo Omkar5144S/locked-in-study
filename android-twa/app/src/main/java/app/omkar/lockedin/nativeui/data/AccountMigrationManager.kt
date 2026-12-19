@@ -71,6 +71,8 @@ object AccountMigrationManager {
 
     fun signOutToGuest(context: Context) {
         AccountSyncManager.onSignedOut()
+        // Milestone C4: BYOK keys are per-account secrets; wipe on sign-out.
+        runCatching { app.omkar.lockedin.nativeui.ai.AiKeyStore(context).clearAll() }
         PresenceAuth.invalidateToken(context)
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
             .remove(KEY_SIGNED_IN_EMAIL)

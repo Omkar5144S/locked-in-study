@@ -20,9 +20,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ChapterAliasEntity::class,
         CardEntity::class,
         MockTestEntity::class,
-        MockResultEntity::class
+        MockResultEntity::class,
+        StudentContextEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -38,6 +39,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun cardEntityDao(): CardEntityDao
     abstract fun mockTestDao(): MockTestDao
     abstract fun mockResultDao(): MockResultDao
+    abstract fun studentContextDao(): StudentContextDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -99,9 +101,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4 -> v5: Milestone C5 cached student context table (additive only). */
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `student_context` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`json` TEXT NOT NULL, " +
+                        "`refreshedAtMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

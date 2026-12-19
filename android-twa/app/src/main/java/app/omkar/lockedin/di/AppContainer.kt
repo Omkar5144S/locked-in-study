@@ -56,4 +56,16 @@ class AppContainer @JvmOverloads constructor(
     val mockResultRepository: MockResultRepository by lazy {
         MockResultRepository(database.mockResultDao())
     }
+    /** Milestone C5: cached student context aggregate. */
+    val studentContextRepository: app.omkar.lockedin.nativeui.data.StudentContextRepository by lazy {
+        app.omkar.lockedin.nativeui.data.StudentContextRepository(appContext, database)
+    }
+
+    /** Milestone C4: encrypted BYOK key store + shared client (LRU cache + circuit breaker). */
+    val aiKeyStore: app.omkar.lockedin.nativeui.ai.AiKeyStore by lazy {
+        app.omkar.lockedin.nativeui.ai.AiKeyStore(appContext)
+    }
+    val byokClient: app.omkar.lockedin.nativeui.ai.ByokClient by lazy {
+        app.omkar.lockedin.nativeui.ai.ByokClient(aiKeyStore)
+    }
 }

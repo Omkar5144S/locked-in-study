@@ -16,8 +16,16 @@ data class TodaySnapshot(
     val nextUncoveredChapter: String? = null,
     val nextUncoveredChapterSubject: String? = null,
     val readinessPct: Int? = null,
-    val readinessHint: String? = null
+    val readinessHint: String? = null,
+    // Milestone C11: weak chapter stats for auto-nudge badge.
+    val weakChapterStats: List<WeakChapterStat> = emptyList()
 ) {
+    data class WeakChapterStat(
+        val chapter: String,
+        val subject: String,
+        val accuracyPercent: Int,
+        val attempted: Int
+    )
     /** One indexed notebook page, enough to open the Study Lens. */
     data class RecentNote(
         val id: String,

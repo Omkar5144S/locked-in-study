@@ -830,4 +830,25 @@
   <string name="onboarding_fw_scan">Scan my first question</string>
   <string name="mentor_strategy">Strategy: %1$s</string>
   <string name="mentor_dismiss">Dismiss</string>
+  <string name="focus_c_dismiss">Dismiss</string>
+  <string name="focus_c_ok">OK</string>
+  <string name="focus_c_take_break">Take break</string>
+  <string name="focus_c_skip">Skip</string>
+  <string name="focus_c_resume_title">Resume session?</string>
+  <string name="focus_c_resume_desc">You stepped away for a moment. Continue where you left off?</string>
+  <string name="focus_c_resume">Resume</string>
+  <string name="focus_c_not_now">Not now</string>
+  <string name="focus_c_park_title">Park a thought</string>
+  <string name="focus_c_park_desc">Dump the distraction here — it saves automatically when you close.</string>
+  <string name="focus_c_park_placeholder">e.g. Check message later</string>
+  <string name="focus_c_close">Close</string>
+  <string name="focus_c_parked_title">Parked thoughts</string>
+  <string name="focus_c_discard">Discard</string>
+  <string name="focus_c_dump_title">Dump Thought</string>
+  <string name="focus_c_dump_placeholder">Park it here — no AI needed</string>
+  <string name="focus_c_save">Save</string>
+  <string name="focus_c_cancel">Cancel</string>
+  <string name="focus_c_actions">✦ Actions</string>
+  <string name="focus_c_parking_entry">Park a distracting thought</string>
+  <string name="focus_c_nice_work">Nice work!</string>
 </resources>

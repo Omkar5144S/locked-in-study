@@ -789,4 +789,25 @@
   <string name="onboarding_fw_scan">मेरा पहला प्रश्न स्कैन करें</string>
   <string name="mentor_strategy">रणनीति: %1$s</string>
   <string name="mentor_dismiss">बंद करें</string>
+  <string name="focus_c_dismiss">बंद करें</string>
+  <string name="focus_c_ok">ठीक है</string>
+  <string name="focus_c_take_break">ब्रेक लें</string>
+  <string name="focus_c_skip">छोड़ें</string>
+  <string name="focus_c_resume_title">सत्र फिर शुरू करें?</string>
+  <string name="focus_c_resume_desc">आप एक पल के लिए दूर गए थे। जहाँ छोड़ा था वहीं से जारी रखें?</string>
+  <string name="focus_c_resume">फिर शुरू करें</string>
+  <string name="focus_c_not_now">अभी नहीं</string>
+  <string name="focus_c_park_title">विचार पार्क करें</string>
+  <string name="focus_c_park_desc">व्याकुलता यहाँ डालें — बंद करने पर अपने आप सेव होगी।</string>
+  <string name="focus_c_park_placeholder">जैसे: संदेश बाद में देखना</string>
+  <string name="focus_c_close">बंद करें</string>
+  <string name="focus_c_parked_title">पार्क किए विचार</string>
+  <string name="focus_c_discard">हटाएँ</string>
+  <string name="focus_c_dump_title">विचार डालें</string>
+  <string name="focus_c_dump_placeholder">यहाँ पार्क करें — AI की ज़रूरत नहीं</string>
+  <string name="focus_c_save">सेव करें</string>
+  <string name="focus_c_cancel">रद्द करें</string>
+  <string name="focus_c_actions">✦ क्रियाएँ</string>
+  <string name="focus_c_parking_entry">व्याकुल करने वाला विचार पार्क करें</string>
+  <string name="focus_c_nice_work">बहुत बढ़िया!</string>
 </resources>

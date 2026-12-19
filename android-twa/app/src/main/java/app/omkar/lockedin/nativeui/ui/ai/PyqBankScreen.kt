@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -69,10 +70,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.data.AttemptContext
 import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
+import app.omkar.lockedin.nativeui.data.HintLadderLogic
+import app.omkar.lockedin.nativeui.data.SpeedAccuracyDotLogic
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.WhyWrongLogic
 import app.omkar.lockedin.nativeui.data.PyqAttemptStat
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.PyqBankStore
@@ -97,6 +104,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -132,6 +140,10 @@ fun PyqBankScreen(
     var reminderEnabled by remember(context) { mutableStateOf(false) }
     var reminderHour by remember(context) { mutableIntStateOf(8) }
     var reminderMinute by remember(context) { mutableIntStateOf(0) }
+    var roomChapterTimes by remember(context) { mutableStateOf<List<Pair<Pair<String, String>, Long>>>(emptyList()) }
+    val appContainer = remember(context) {
+        (context.applicationContext as? Application)?.getContainer()
+    }
 
     LaunchedEffect(Unit) {
         val local = withContext(Dispatchers.IO) {
@@ -166,6 +178,13 @@ fun PyqBankScreen(
     }
     LaunchedEffect(questions, stats) {
         roomAccuracies = withContext(Dispatchers.IO) { chapterAccuracyWithRepoFallback(context, questions) }
+        roomChapterTimes = withContext(Dispatchers.IO) {
+            runCatching {
+                appContainer?.pyqAttemptRepository?.getAll().orEmpty().map { attempt ->
+                    (attempt.subject to attempt.chapter) to attempt.timeMs
+                }
+            }.getOrDefault(emptyList())
+        }
     }
 
     val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
@@ -208,12 +227,25 @@ fun PyqBankScreen(
     // Phase 2: per-question timing (in-memory only, no visible timer).
     // null => elapsed not measured (e.g. process death); recorded as timeMs = -1.
     var practiceQuestionShownAtMs by remember { mutableStateOf<Long?>(null) }
+    // Milestone C9/C10/C13 state.
+    var practiceAnswerTimeMs by remember { mutableStateOf<Long?>(null) }
+    var practiceTaggedClass by remember { mutableStateOf<MistakeErrorClass?>(null) }
+    var practiceAttemptJob by remember { mutableStateOf<Job?>(null) }
+    val practiceScope = rememberCoroutineScope()
+    val hintCache = remember { mutableStateMapOf<String, String>() }
+    var hasByokKey by remember { mutableStateOf(false) }
 
     LaunchedEffect(mode, practiceIndex, practiceQueue) {
         practiceQuestionShownAtMs = if (mode == PyqMode.PRACTICE) {
             System.currentTimeMillis()
         } else {
             null
+        }
+        practiceAnswerTimeMs = null
+        practiceTaggedClass = null
+        practiceAttemptJob = null
+        hasByokKey = withContext(Dispatchers.IO) {
+            runCatching { appContainer?.aiKeyStore?.hasAnyKey() == true }.getOrDefault(false)
         }
     }
 
@@ -423,6 +455,37 @@ fun PyqBankScreen(
                     }
                 },
                 isDailyQuestion = practiceQueue.getOrNull(practiceIndex)?.id == dailyQuestion?.id,
+                answerTimeMs = practiceAnswerTimeMs,
+                taggedErrorClass = practiceTaggedClass,
+                hasByokKey = hasByokKey,
+                hintCache = hintCache,
+                onTagWrong = { chip ->
+                    val q = practiceQueue.getOrNull(practiceIndex)
+                    if (q != null) {
+                        practiceTaggedClass = chip
+                        val attemptJob = practiceAttemptJob
+                        practiceScope.launch {
+                            attemptJob?.join()
+                            withContext(Dispatchers.IO) {
+                                val targets = WhyWrongLogic.targetsFor(chip)
+                                val appCtx = context.applicationContext
+                                runCatching {
+                                    appContainer?.pyqAttemptRepository?.updateLatestWrongErrorClass(
+                                        q.id,
+                                        targets.roomErrorClass
+                                    )
+                                }
+                                runCatching {
+                                    StudyHistoryStore.updateLatestMistakeErrorClass(
+                                        appCtx,
+                                        q.subject,
+                                        targets.flaggedErrorClass
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
                 onSelectOption = { optIdx ->
                     if (selectedOpt != null) return@PracticePyqView
                     val q = practiceQueue.getOrNull(practiceIndex) ?: return@PracticePyqView
@@ -433,13 +496,15 @@ fun PyqBankScreen(
                         -1L
                     }
                     selectedOpt = optIdx
+                    practiceAnswerTimeMs = timeMs
+                    practiceTaggedClass = null
                     val isCorrect = optIdx == q.ans
                     val isDaily = q.id == dailyQuestion?.id
                     practiceQuestionShownAtMs = null
                     practiceStreak = if (isCorrect) practiceStreak + 1 else 0
                     if (isDaily) dailyAnsweredToday = true
                     val appCtx = context.applicationContext
-                    CoroutineScope(Dispatchers.IO).launch {
+                    practiceAttemptJob = CoroutineScope(Dispatchers.IO).launch {
                         val correct = PyqBankStore.recordAttempt(appCtx, q, optIdx)
                         val updatedStats = PyqBankStore.getStats(appCtx)
                         val updatedDailyStreak = if (isDaily) PyqBankStore.recordDailyAnswered(appCtx) else null
@@ -487,6 +552,7 @@ fun PyqBankScreen(
                 questions = questions,
                 stats = stats,
                 roomAccuracies = roomAccuracies,
+                roomChapterTimes = roomChapterTimes,
                 onReviseChapters = { weakChapters ->
                     val deck = PyqBankLogic.buildRevisionDeckForChapters(questions, weakChapters)
                     onLaunchRevisionDeck(deck)
@@ -942,6 +1008,11 @@ private fun PracticePyqView(
     isBookmarked: Boolean,
     onToggleBookmark: () -> Unit,
     isDailyQuestion: Boolean,
+    answerTimeMs: Long?,
+    taggedErrorClass: MistakeErrorClass?,
+    hasByokKey: Boolean,
+    hintCache: MutableMap<String, String>,
+    onTagWrong: (MistakeErrorClass) -> Unit,
     onSelectOption: (Int) -> Unit,
     onToggleSolution: () -> Unit,
     onNext: () -> Unit,
@@ -955,6 +1026,17 @@ private fun PracticePyqView(
         }
         return
     }
+    val context = LocalContext.current
+    val container = remember(context) { (context.applicationContext as? Application)?.getContainer() }
+    val hintScope = rememberCoroutineScope()
+    // Milestone C13: explicit, per-question hint ladder state.
+    var hintVisible by remember(q.id) { mutableStateOf(false) }
+    var hintLevel by remember(q.id) { mutableStateOf(HintLadderLogic.Level.L1) }
+    var hintText by remember(q.id) { mutableStateOf<String?>(null) }
+    var hintLoading by remember(q.id) { mutableStateOf(false) }
+
+    val speedTier = SpeedAccuracyDotLogic.tierFor(answerTimeMs ?: -1L)
+    val speedColor = SpeedAccuracyDotLogic.colorFor(speedTier)
 
     Column(
         modifier = modifier
@@ -968,12 +1050,30 @@ private fun PracticePyqView(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                "${q.subject} • ${q.chapter}",
-                style = MaterialTheme.typography.labelMedium,
-                color = IndigoBright,
-                modifier = Modifier.weight(1f)
-            )
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "${q.subject} • ${q.chapter}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = IndigoBright,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                // C10: speed-vs-accuracy dot (<10s green, 10-30s amber, >30s red).
+                if (speedColor != null && speedTier != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(speedColor)
+                            .semantics { contentDescription = "Answer speed: ${speedTier.label}" }
+                    )
+                }
+            }
             Text(
                 if (isDailyQuestion) "DAILY • ${index + 1}/${queue.size}" else "${index + 1}/${queue.size} • Streak $streak",
                 style = MaterialTheme.typography.labelSmall,
@@ -1011,6 +1111,89 @@ private fun PracticePyqView(
                 }
             }
             InlineMarkdownLatexText(text = q.q)
+            }
+        }
+
+        // Milestone C13: adaptive hint ladder (BYOK only; hidden when no key saved).
+        if (hasByokKey) {
+            val currentHint = hintText
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    enabled = !hintLoading,
+                    onClick = {
+                        if (hintVisible && hintLevel == HintLadderLogic.Level.L3) {
+                            hintVisible = false
+                        } else {
+                            val target = if (!hintVisible) {
+                                HintLadderLogic.Level.L1
+                            } else {
+                                HintLadderLogic.escalate(
+                                    HintLadderLogic.LadderState(q.id, hintLevel, revealed = true)
+                                ).level
+                            }
+                            hintLevel = target
+                            hintVisible = true
+                            val cached = HintLadderLogic.parseCached(hintCache, q.id, target)
+                            if (cached != null) {
+                                hintText = cached
+                            } else {
+                                hintLoading = true
+                                hintScope.launch {
+                                    val aiText = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val keyStore = container?.aiKeyStore
+                                            val provider = keyStore?.activeProvider()
+                                            val client = container?.byokClient
+                                            if (provider == null || client == null) return@runCatching null
+                                            val systemCtx = container.studentContextRepository
+                                                .asSystemContext()
+                                            val prompt = HintLadderLogic.userPrompt(q.q, q.opts, target)
+                                            client.call(
+                                                provider = provider,
+                                                prompt = prompt,
+                                                systemContext = HintLadderLogic.systemPrompt(systemCtx)
+                                            ).getOrNull()
+                                        }.getOrNull()
+                                    }
+                                    if (!aiText.isNullOrBlank()) {
+                                        HintLadderLogic.storeCache(hintCache, q.id, target, aiText)
+                                        hintText = aiText
+                                    } else {
+                                        hintText = HintLadderLogic.fallback(target, q.solution)
+                                    }
+                                    hintLoading = false
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        when {
+                            !hintVisible -> "Hint"
+                            hintLevel == HintLadderLogic.Level.L3 -> "Hide hints"
+                            else -> "Next hint"
+                        }
+                    )
+                }
+                if (hintVisible && currentHint != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = SlateElevated,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, IndigoDim.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "Hint ${hintLevel.tag}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = IndigoBright,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(currentHint, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                        }
+                    }
+                }
             }
         }
 
@@ -1062,6 +1245,32 @@ private fun PracticePyqView(
                     color = CrimsonAlert,
                     fontWeight = FontWeight.SemiBold
                 )
+                // Milestone C9: 1-tap "Why wrong?" chips update Room + flagged mistake class.
+                Text(
+                    "Why wrong?",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WhyWrongLogic.chips.forEach { chip ->
+                        FilterChip(
+                            selected = taggedErrorClass == chip,
+                            onClick = { onTagWrong(chip) },
+                            label = {
+                                Text(
+                                    chip.label,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        )
+                    }
+                }
             }
             if (q.trap.isNotBlank()) {
                 Surface(
@@ -1379,11 +1588,16 @@ private fun PyqAnalyticsView(
     questions: List<PyqQuestion>,
     stats: Map<String, PyqAttemptStat>,
     roomAccuracies: List<PyqChapterAccuracy>,
+    roomChapterTimes: List<Pair<Pair<String, String>, Long>>,
     onReviseChapters: (List<String>) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accuracies = roomAccuracies
     val weakest = remember(accuracies) { PyqBankLogic.weakestChapters(accuracies, limit = 5) }
+    // C10: chapter-average speed dot from Room attempt times.
+    val chapterAvgTimes = remember(roomChapterTimes) {
+        SpeedAccuracyDotLogic.averageTimeByChapter(roomChapterTimes)
+    }
     val totalAttempted = stats.values.sumOf { it.attempted }
     val totalCorrect = stats.values.sumOf { it.correct }
     val overallPct = if (totalAttempted > 0) (totalCorrect * 100) / totalAttempted else 0
@@ -1479,12 +1693,36 @@ private fun PyqAnalyticsView(
                         Text(item.chapter, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, fontWeight = FontWeight.Medium)
                         Text(item.subject, style = MaterialTheme.typography.labelSmall, color = TextMuted)
                     }
-                    Text(
-                        "${item.accuracyPercent}% (${item.correct}/${item.attempted})",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (item.accuracyPercent >= 70) EmeraldFocus else if (item.accuracyPercent >= 40) AmberStreak else CrimsonAlert,
-                        fontWeight = FontWeight.Bold
-                    )
+                    val avgTimeMs = chapterAvgTimes[item.subject to item.chapter]
+                    val avgTier = avgTimeMs?.let { SpeedAccuracyDotLogic.tierFor(it) }
+                    val avgColor = SpeedAccuracyDotLogic.colorFor(avgTier)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (avgColor != null && avgTimeMs != null && avgTier != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(avgColor)
+                                    .semantics {
+                                        contentDescription = "Chapter speed: ${avgTier.label} (${avgTimeMs / 1000}s avg)"
+                                    }
+                            )
+                            Text(
+                                "${avgTimeMs / 1000}s",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = avgColor
+                            )
+                        }
+                        Text(
+                            "${item.accuracyPercent}% (${item.correct}/${item.attempted})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (item.accuracyPercent >= 70) EmeraldFocus else if (item.accuracyPercent >= 40) AmberStreak else CrimsonAlert,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -1520,6 +1758,8 @@ private fun recordPyqAttemptToRoom(
                 errorClass = errorClass,
                 sourceScreen = sourceScreen
             )
+            // C5 trigger: attempt recorded -> refresh cached student context.
+            runCatching { container.studentContextRepository.refresh() }
         }
         if (seedWrongCard && !correct) {
             runCatching {

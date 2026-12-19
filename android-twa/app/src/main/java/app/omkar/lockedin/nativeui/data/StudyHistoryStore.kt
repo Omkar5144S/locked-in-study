@@ -20,7 +20,10 @@ enum class MistakeErrorClass(val label: String) {
     ALGEBRA("Algebra"),
     UNITS("Units"),
     MISREAD("Misread"),
-    TIME_PRESSURE("Time Pressure");
+    TIME_PRESSURE("Time Pressure"),
+    // Milestone C9 "Why wrong?" additions.
+    FORGOT_FORMULA("Forgot Formula"),
+    SILLY_MISTAKE("Silly Mistake");
 
     companion object {
         fun fromTag(raw: String?): MistakeErrorClass {
@@ -778,6 +781,58 @@ object StudyHistoryStore {
             isResolved = false,
             errorClass = errorClass
         )
+    }
+
+    /**
+     * Milestone C9: rewrites the tag of the most recent flagged mistake for [subject]
+     * so a "Why wrong?" chip updates FlaggedMistakeEntry.errorClass. The original note
+     * text is preserved; only the `[Class]` prefix changes.
+     */
+    fun updateLatestMistakeErrorClass(
+        ctx: Context,
+        subject: String,
+        errorClass: MistakeErrorClass
+    ): Boolean {
+        val p = prefs(ctx)
+        val cleanSubject = subject.trim().ifBlank { "General" }.take(48)
+        return runCatching {
+            val raw = p.getString(KEY_SESSIONS_JSON, null) ?: return false
+            val root = JSONObject(raw)
+            var bestDateKey: String? = null
+            var bestIdx = -1
+            var bestTs = Long.MIN_VALUE
+            val dateKeys = root.keys()
+            while (dateKeys.hasNext()) {
+                val dk = dateKeys.next()
+                val arr = root.optJSONArray(dk) ?: continue
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val subj = obj.optString("subject")
+                    if (!subj.equals(cleanSubject, ignoreCase = true)) continue
+                    val notes = obj.optJSONArray("mistakeNotes") ?: continue
+                    if (notes.length() == 0) continue
+                    val ts = obj.optLong("timestampMs", 0L)
+                    if (ts >= bestTs) {
+                        bestTs = ts
+                        bestDateKey = dk
+                        bestIdx = i
+                    }
+                }
+            }
+            val dk = bestDateKey ?: return false
+            val arr = root.optJSONArray(dk) ?: return false
+            val obj = arr.optJSONObject(bestIdx) ?: return false
+            val notes = obj.optJSONArray("mistakeNotes") ?: return false
+            val lastIdx = notes.length() - 1
+            val (_, cleanNote) = parseMistakeErrorClass(notes.optString(lastIdx))
+            notes.put(lastIdx, formatMistakeWithClass(errorClass, cleanNote))
+            obj.put("mistakeNotes", notes)
+            arr.put(bestIdx, obj)
+            root.put(dk, arr)
+            p.edit().putString(KEY_SESSIONS_JSON, root.toString()).apply()
+            notifyCloudSync(ctx)
+            true
+        }.getOrDefault(false)
     }
 
     @JvmOverloads

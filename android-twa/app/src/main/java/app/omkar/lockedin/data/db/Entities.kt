@@ -139,3 +139,12 @@ data class MockResultEntity(
     val wrongQuestionIds: List<String>,
     val timePerQuestionJson: String
 )
+
+
+/** Milestone C5: cached student context aggregate (single row id = "singleton"). */
+@Entity(tableName = "student_context")
+data class StudentContextEntity(
+    @PrimaryKey val id: String = "singleton",
+    val json: String,
+    val refreshedAtMs: Long
+)

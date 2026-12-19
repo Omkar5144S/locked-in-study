@@ -38,6 +38,10 @@ import app.omkar.lockedin.nativeui.data.ReferralRepository
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.WeeklyReport
+import app.omkar.lockedin.nativeui.data.GracePeriodLogic
+import app.omkar.lockedin.nativeui.data.StreakFreezeLogic
+import app.omkar.lockedin.nativeui.data.LastSessionResumeLogic
+import app.omkar.lockedin.nativeui.data.RetentionLogic
 import app.omkar.lockedin.nativeui.ui.focus.FocusReplayRepository
 import app.omkar.lockedin.nativeui.ui.focus.FocusReplaySummary
 import app.omkar.lockedin.nativeui.ui.rooms.NotesPowerStore
@@ -46,8 +50,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -152,6 +160,27 @@ object FocusEngineLogic {
     }
 }
 
+/** Milestone C2: ticking timer projection for narrow recomposition scopes. */
+data class FocusTimerTick(
+    val formattedTime: String,
+    val elapsedMs: Long,
+    val remainingMs: Long,
+    val progress: Float,
+    val formattedPowerBreakTime: String = "00:00",
+    val formattedQuestionLap: String = "0:00"
+) {
+    companion object {
+        fun from(state: FocusUiState): FocusTimerTick = FocusTimerTick(
+            formattedTime = state.formattedTime,
+            elapsedMs = state.elapsedMs,
+            remainingMs = state.remainingMs,
+            progress = state.progress,
+            formattedPowerBreakTime = state.formattedPowerBreakTime,
+            formattedQuestionLap = state.formattedQuestionLap
+        )
+    }
+}
+
 data class FocusUiState(
     val mode: FocusMode = FocusMode.Pomodoro,
     val customMinutes: Int = 35,
@@ -194,8 +223,22 @@ data class FocusUiState(
     val showStreakRecoveryPrompt: Boolean = false,
     val remainingMonthlyRecoveries: Int = 1,
     val lastSessionReplay: FocusReplaySummary? = null,
-    val today: TodaySnapshot = TodaySnapshot()
+    val today: TodaySnapshot = TodaySnapshot(),
+    // Milestone C6/C7/C8 state.
+    val sessionId: String = "",
+    val showGraceResumePrompt: Boolean = false
 ) {
+    /**
+     * Milestone C2: copy without per-tick timer fields so the activity root only
+     * recomposes on meaningful state changes (seconds isolated to timer consumers).
+     */
+    fun withoutTimerTicks(): FocusUiState = copy(
+        remainingMs = 0L,
+        elapsedMs = 0L,
+        powerBreakRemainingMs = 0L,
+        questionLapElapsedMs = 0L
+    )
+
     val formattedPowerBreakTime: String
         get() {
             val totalSeconds = ((powerBreakRemainingMs.coerceAtLeast(0L) + 999L) / 1000L)
@@ -258,6 +301,21 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(loadInitialState())
     val uiState: StateFlow<FocusUiState> = _uiState.asStateFlow()
 
+    /**
+     * Milestone C2: projection without ticking fields, collected at the activity root so
+     * per-second timer updates do not recompose the whole shell/navigation.
+     */
+    val rootUiState: StateFlow<FocusUiState> = uiState
+        .map { it.withoutTimerTicks() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, uiState.value.withoutTimerTicks())
+
+    /** Milestone C2: ticking fields for isolated timer composables. */
+    val timerTick: StateFlow<FocusTimerTick> = uiState
+        .map { FocusTimerTick.from(it) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, FocusTimerTick.from(uiState.value))
+
     private var tickerJob: Job? = null
     private var anchorElapsedRealtimeMs: Long = 0L
     private var anchorRemainingMs: Long = 0L
@@ -268,12 +326,14 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private var questionLapCuedForCurrentLap: Boolean = false
     private var lastTickWallMs: Long = 0L
     private var powerBreakJob: Job? = null
+    private var graceJob: Job? = null
     private var powerBreakAnchorElapsedMs: Long = 0L
     private var powerBreakAnchorRemainingMs: Long = 10 * 60 * 1000L
     private var sessionStartWallMs: Long = 0L
 
     init {
         refreshToday()
+        viewModelScope.launch(Dispatchers.Main) { applyStreakFreezeMissedDay() }
         prefs.registerOnSharedPreferenceChangeListener(todayPrefsListener)
         viewModelScope.launch {
             phoneDownMonitor.isPhoneDownActive.collectLatest { active ->
@@ -432,8 +492,18 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     PyqBankLogic.chapterAccuracy(questions, PyqBankStore.getStats(ctx))
                 }
-                val weakChapters = PyqBankLogic.weakestChapters(accuracies)
+                val weakChapterAccuracies = PyqBankLogic.weakestChapters(accuracies)
+                val weakChapters = weakChapterAccuracies
                     .map { TodaySnapshot.WeakChapter(it.chapter, it.subject, it.accuracyPercent) }
+                val weakChapterStats = weakChapterAccuracies
+                    .map {
+                        TodaySnapshot.WeakChapterStat(
+                            chapter = it.chapter,
+                            subject = it.subject,
+                            accuracyPercent = it.accuracyPercent,
+                            attempted = it.attempted
+                        )
+                    }
                 val imported = ctx.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
                     .getBoolean("syllabus_imported_jee_main", false)
                 val syllabusValues = if (imported) runCatching {
@@ -471,7 +541,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     nextUncoveredChapterSubject = syllabusValues?.getOrNull(2) as? String,
                     readinessPct = syllabusValues?.getOrNull(3) as? Int,
                     readinessHint = syllabusValues?.getOrNull(4) as? String
-                )
+                ).copy(weakChapterStats = weakChapterStats)
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {
                 _uiState.update { it.copy(today = snapshot) }
@@ -991,6 +1061,31 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         reset()
     }
 
+    /** Milestone C6: prefill subject + duration from the resume chip, then start. */
+    fun resumeFromChip(subject: String, minutes: Int) {
+        val state = _uiState.value
+        if (state.isRunning) return
+        val safeMinutes = minutes.coerceIn(5, 180)
+        val totalMs = safeMinutes * 60_000L
+        val subjectTag = subject.trim().ifBlank { "General" }
+        prefs.edit().putString(KEY_SUBJECT_TAG, subjectTag).apply()
+        _uiState.update {
+            it.copy(
+                mode = FocusMode.Custom,
+                customMinutes = safeMinutes,
+                totalDurationMs = totalMs,
+                remainingMs = if (it.isPaused) it.remainingMs else totalMs,
+                elapsedMs = if (it.isPaused) it.elapsedMs else 0L,
+                subjectTag = subjectTag
+            )
+        }
+        if (_uiState.value.isPaused) {
+            startOrResume()
+        } else {
+            startOrResume()
+        }
+    }
+
     fun startOrResume() {
         val state = _uiState.value
         if (state.isRunning) return
@@ -1012,6 +1107,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val mins = if (state.mode == FocusMode.Stopwatch) 240 else ((state.remainingMs / 60_000L).toInt().coerceAtLeast(1))
         val secs = if (state.mode == FocusMode.Stopwatch) 0 else ((state.remainingMs / 1000L).toInt().coerceAtLeast(60))
         FocusConfigStore.startSession(ctx, mins, secs, null)
+        val newSessionId = if (!state.isPaused || state.sessionId.isBlank()) {
+            "ses_${System.currentTimeMillis()}"
+        } else state.sessionId
         val strictLock = state.strictModeEnabled && state.mode != FocusMode.Stopwatch
         val deadlineMs = if (strictLock) now + state.remainingMs.coerceAtLeast(60_000L) else 0L
         if (strictLock) {
@@ -1034,7 +1132,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 sessionJustCompleted = false,
                 strictLockActive = strictLock,
                 strictDeadlineElapsedMs = deadlineMs,
-                phoneDownMinutesSession = (phoneDownAccumulatedMs / 60_000L).toInt()
+                phoneDownMinutesSession = (phoneDownAccumulatedMs / 60_000L).toInt(),
+                sessionId = newSessionId,
+                showGraceResumePrompt = false
             )
         }
         // R4: persist the anchor so the session survives process death / reboot.
@@ -1084,6 +1184,106 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         FocusTimerService.sync(getApplication(), isActiveSession = true)
         FocusOverlayService.sync(getApplication())
         app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playTap(getApplication())
+    }
+
+    /**
+     * Milestone C7: app backgrounded. Record lastBackgroundMs in SP and start a 10s
+     * grace job; if still backgrounded and running after 10s, pause the session.
+     */
+    fun onAppBackgrounded() {
+        val state = _uiState.value
+        if (!state.isRunning) return
+        val app = getApplication<Application>()
+        val now = System.currentTimeMillis()
+        val sp = app.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+        sp.edit()
+            .putLong(GracePeriodLogic.KEY_LAST_BACKGROUND_MS, now)
+            .putLong(GracePeriodLogic.KEY_PAUSED_AT_MS, 0L)
+            .putBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, false)
+            .apply()
+        graceJob?.cancel()
+        graceJob = viewModelScope.launch {
+            delay(GracePeriodLogic.GRACE_THRESHOLD_MS)
+            if (!_uiState.value.isRunning) return@launch
+            pause()
+            if (!_uiState.value.isRunning && _uiState.value.isPaused) {
+                app.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    .putLong(GracePeriodLogic.KEY_PAUSED_AT_MS, System.currentTimeMillis())
+                    .putBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, true)
+                    .apply()
+            }
+        }
+    }
+
+    /**
+     * Milestone C7: app returned to foreground.
+     * <10s away: no-op. 10-30s: auto-resume if paused by grace. >30s: prompt "Resume?".
+     */
+    fun onAppForegrounded() {
+        graceJob?.cancel()
+        val app = getApplication<Application>()
+        val sp = app.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val lastBg = sp.getLong(GracePeriodLogic.KEY_LAST_BACKGROUND_MS, 0L)
+        if (lastBg <= 0L) return
+        val pausedByGrace = sp.getBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, false)
+        sp.edit()
+            .putLong(GracePeriodLogic.KEY_LAST_BACKGROUND_MS, 0L)
+            .putLong(GracePeriodLogic.KEY_PAUSED_AT_MS, 0L)
+            .putBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, false)
+            .apply()
+        val gap = System.currentTimeMillis() - lastBg
+        val state = _uiState.value
+        val crossedGrace = gap >= GracePeriodLogic.GRACE_THRESHOLD_MS
+        // Process-death fallback: if the grace job never got to pause the session,
+        // pause it now when the user returns after the grace window.
+        if (state.isRunning && crossedGrace) {
+            pause()
+        }
+        val pausedNow = pausedByGrace || crossedGrace
+        val nowState = _uiState.value
+        when (GracePeriodLogic.classifyGap(gap)) {
+            GracePeriodLogic.ForegroundAction.NO_OP -> Unit
+            GracePeriodLogic.ForegroundAction.AUTO_RESUME -> {
+                if (pausedNow && nowState.isPaused && !nowState.isRunning) startOrResume()
+            }
+            GracePeriodLogic.ForegroundAction.PROMPT_RESUME -> {
+                if (pausedNow && nowState.isPaused && !nowState.isRunning) {
+                    _uiState.update { it.copy(showGraceResumePrompt = true) }
+                }
+            }
+        }
+    }
+
+    fun acceptGraceResume() {
+        _uiState.update { it.copy(showGraceResumePrompt = false) }
+        if (_uiState.value.isPaused && !_uiState.value.isRunning) startOrResume()
+    }
+
+    fun dismissGraceResume() {
+        _uiState.update { it.copy(showGraceResumePrompt = false) }
+    }
+
+    /**
+     * Milestone C15: on launch, if yesterday was missed and a freeze is banked,
+     * auto-consume it and toast "Your shield saved your streak.".
+     */
+    private fun applyStreakFreezeMissedDay() {
+        val app = getApplication<Application>()
+        val today = StudyHistoryStore.todayKey()
+        val state = StreakFreezeLogic.load(app)
+        if (state.lastEvaluatedDate == today) return
+        val yesterday = RetentionLogic.addDays(today, -1)
+        val dailyMap = StudyHistoryStore.getDailyMinutesMap(app)
+        val recovered = StudyHistoryStore.getRecoveredDates(app)
+        val missedYesterday = (dailyMap[yesterday] ?: 0) <= 0 && yesterday !in recovered
+        val result = if (missedYesterday && state.available > 0 && yesterday !in state.frozenDates) {
+            StreakFreezeLogic.recordMissedDay(app, yesterday)
+        } else {
+            null
+        }
+        result?.toast?.let { msg ->
+            runCatching { android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_SHORT).show() }
+        }
     }
 
     fun reset() {
@@ -1141,7 +1341,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 sessionMistakeNotes = emptyList(),
                 strictLockActive = false,
                 strictDeadlineElapsedMs = 0L,
-                lastSessionReplay = replaySummary
+                lastSessionReplay = replaySummary,
+                sessionId = "",
+                showGraceResumePrompt = false
             )
         }
         // R4: session ended by the user — drop the saved anchor.
@@ -1293,6 +1495,26 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             )
             if (state.sessionMistakeNotes.isNotEmpty()) {
                 runCatching { RevisionDeckStore.syncMistakeRevisionDeck(appCtx) }
+            }
+            // C6: remember last session for the resume chip.
+            runCatching {
+                LastSessionResumeLogic.saveLast(
+                    appCtx,
+                    LastSessionResumeLogic.LastSession(
+                        subject = state.subjectTag.trim().ifBlank { "General" },
+                        minutes = minutes,
+                        mode = state.mode.label,
+                        timestampMs = System.currentTimeMillis()
+                    )
+                )
+            }
+            // C15: clean day (studied minutes, zero flagged mistakes) advances freeze progress.
+            if (state.sessionMistakeNotes.isEmpty() && minutes > 0) {
+                runCatching { StreakFreezeLogic.recordCleanDay(appCtx, StudyHistoryStore.todayKey()) }
+            }
+            // C5 trigger: session recorded -> refresh cached student context.
+            runCatching {
+                (appCtx as? app.omkar.lockedin.Application)?.getContainer()?.studentContextRepository?.refresh()
             }
             EconomyAndPetStore.awardFocusCoins(appCtx, minutes, streak)
             if (streak > state.streakDays && streak in setOf(3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365)) {
