@@ -1262,15 +1262,20 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             ((System.currentTimeMillis() - roomSessionStartMs).coerceAtLeast(0L) / 60_000L).toInt()
         if (durationMinutes <= 0) { savedRoomSessions.remove(sessionKey); return }
         val cleanSubj = subject.ifBlank { _uiState.value.activeRoom?.subject ?: "General" }
-        val (_, streak) = StudyHistoryStore.recordSession(
-            getApplication(), minutes = durationMinutes, subject = cleanSubj, mode = intent
-        )
-        EconomyAndPetStore.awardFocusCoins(getApplication(), durationMinutes, streak)
-        leaderboardRepo.recordFocusSession(durationMinutes, 0, cleanSubj, streak)
-        viewModelScope.launch { runCatching { leaderboardRepo.syncAndFetch(LeaderboardPeriod.DAILY) } }
-        _uiState.update { it.copy(studyIntent = intent, statusBanner = "Session saved • $durationMinutes min") }
-        refreshIdentity()
-        refreshDirectory()
+        val appCtx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val (_, streak) = StudyHistoryStore.recordSession(
+                appCtx, minutes = durationMinutes, subject = cleanSubj, mode = intent
+            )
+            EconomyAndPetStore.awardFocusCoins(appCtx, durationMinutes, streak)
+            leaderboardRepo.recordFocusSession(durationMinutes, 0, cleanSubj, streak)
+            runCatching { leaderboardRepo.syncAndFetch(LeaderboardPeriod.DAILY) }
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                _uiState.update { it.copy(studyIntent = intent, statusBanner = "Session saved • $durationMinutes min") }
+                refreshIdentity()
+                refreshDirectory()
+            }
+        }
         roomSessionStartMs = System.currentTimeMillis()
     }
 

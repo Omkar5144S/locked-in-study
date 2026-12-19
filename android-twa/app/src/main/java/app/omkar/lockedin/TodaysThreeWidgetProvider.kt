@@ -16,6 +16,10 @@ import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class TodaysThreeWidgetProvider : AppWidgetProvider() {
 
@@ -26,18 +30,36 @@ class TodaysThreeWidgetProvider : AppWidgetProvider() {
             action == Intent.ACTION_BOOT_COMPLETED ||
             action == "android.intent.action.QUICKBOOT_POWERON"
         ) {
-            updateAll(context)
+            val pendingResult = goAsync()
+            val appCtx = context.applicationContext
+            widgetScope.launch {
+                try {
+                    updateAll(appCtx)
+                } finally {
+                    pendingResult.finish()
+                }
+            }
         }
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        updateWidgets(context, appWidgetManager, appWidgetIds)
+        val pendingResult = goAsync()
+        val appCtx = context.applicationContext
+        val idsCopy = appWidgetIds.copyOf()
+        widgetScope.launch {
+            try {
+                updateWidgets(appCtx, appWidgetManager, idsCopy)
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 
     companion object {
         const val ACTION_REFRESH = "app.omkar.lockedin.ACTION_TODAYS_THREE_WIDGET_REFRESH"
         private const val REQUEST_CODE_OPEN_TODAY = 7110
         private const val REQUEST_CODE_QUICK_FOCUS = 7111
+        private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun formatMissionLines(missions: List<DailyMissionEngine.Mission>): List<String> {
             if (missions.isEmpty()) {

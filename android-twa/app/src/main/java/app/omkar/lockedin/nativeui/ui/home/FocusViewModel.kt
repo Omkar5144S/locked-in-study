@@ -1276,42 +1276,42 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private fun recordCompletedFocusMinutes(minutes: Int, phoneDownMinutes: Int = 0) {
         if (minutes <= 0) return
         val state = _uiState.value
-        val (newTodayMins, streak) = StudyHistoryStore.recordSession(
-            ctx = getApplication(),
-            minutes = minutes,
-            subject = state.subjectTag,
-            mode = state.mode.label,
-            questionsSolved = state.sessionQuestionsSolved,
-            mistakeNotes = state.sessionMistakeNotes
-        )
-        if (state.sessionMistakeNotes.isNotEmpty()) {
-            // Phase 5: GZIP deck rewrite is file IO; keep it off the main thread.
-            viewModelScope.launch(Dispatchers.IO) {
-                runCatching { RevisionDeckStore.syncMistakeRevisionDeck(getApplication()) }
+        val appCtx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val (newTodayMins, streak) = StudyHistoryStore.recordSession(
+                ctx = appCtx,
+                minutes = minutes,
+                subject = state.subjectTag,
+                mode = state.mode.label,
+                questionsSolved = state.sessionQuestionsSolved,
+                mistakeNotes = state.sessionMistakeNotes
+            )
+            if (state.sessionMistakeNotes.isNotEmpty()) {
+                runCatching { RevisionDeckStore.syncMistakeRevisionDeck(appCtx) }
+            }
+            EconomyAndPetStore.awardFocusCoins(appCtx, minutes, streak)
+            if (streak > state.streakDays && streak in setOf(3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365)) {
+                app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playStreakMilestone(appCtx)
+            }
+            leaderboardRepository.recordFocusSession(
+                totalMinutes = minutes,
+                phoneDownMinutes = phoneDownMinutes,
+                subjectGoal = state.subjectTag,
+                streak = streak
+            )
+            runCatching { leaderboardRepository.syncAndFetch(app.omkar.lockedin.nativeui.data.LeaderboardPeriod.DAILY) }
+
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                _uiState.update {
+                    it.copy(
+                        todayFocusMinutes = newTodayMins,
+                        streakDays = streak
+                    )
+                }
+                // R2: recompute due cards / weak chapters / exam countdown after a session lands.
+                refreshToday()
             }
         }
-        EconomyAndPetStore.awardFocusCoins(getApplication(), minutes, streak)
-        if (streak > state.streakDays && streak in setOf(3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365)) {
-            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playStreakMilestone(getApplication())
-        }
-        leaderboardRepository.recordFocusSession(
-            totalMinutes = minutes,
-            phoneDownMinutes = phoneDownMinutes,
-            subjectGoal = state.subjectTag,
-            streak = streak
-        )
-        viewModelScope.launch {
-            runCatching { leaderboardRepository.syncAndFetch(app.omkar.lockedin.nativeui.data.LeaderboardPeriod.DAILY) }
-        }
-
-        _uiState.update {
-            it.copy(
-                todayFocusMinutes = newTodayMins,
-                streakDays = streak
-            )
-        }
-        // R2: recompute due cards / weak chapters / exam countdown after a session lands.
-        refreshToday()
     }
 
     private fun sendMonitorServiceAction(action: String) {

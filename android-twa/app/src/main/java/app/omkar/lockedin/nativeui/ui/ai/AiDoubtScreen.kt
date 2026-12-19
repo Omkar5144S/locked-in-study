@@ -209,10 +209,11 @@ fun AiDoubtScreen(
                 sourceTag = "Mastery" + if (draft.sourceNoteId.isNullOrBlank()) "" else " • note ${draft.sourceNoteId}"
             )
         }
-        RevisionDeckStore.saveDeck(
-            context,
-            RevisionDeck(deckId = "mastery", title = "Mastery Practice", subject = "All", cards = byId.values.toList())
-        )
+        val masteryDeck = RevisionDeck(deckId = "mastery", title = "Mastery Practice", subject = "All", cards = byId.values.toList())
+        val appCtx = context.applicationContext
+        masteryScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            RevisionDeckStore.saveDeck(appCtx, masteryDeck)
+        }
     }
 
     if (showGuidedLesson) {

@@ -359,7 +359,10 @@ HAVING SUM(minutes) >= 120;
             sourceTag = "AI Tutor"
         )
         val deduped = existing.cards.filterNot { it.id == card.id } + card
-        RevisionDeckStore.saveDeck(appContext, existing.copy(cards = deduped))
+        val updatedDeck = existing.copy(cards = deduped)
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            RevisionDeckStore.saveDeck(appContext, updatedDeck)
+        }
         _uiState.update { it.copy(statusMessage = "Saved to Revision Deck (AI Tutor).") }
     }
 

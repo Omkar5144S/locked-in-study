@@ -3,6 +3,8 @@ package app.omkar.lockedin.nativeui.ui.calendar
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.DayStudySummary
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
@@ -122,13 +124,18 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     fun logManualSession(dateKey: String, minutes: Int, subject: String) {
         if (minutes <= 0) return
-        StudyHistoryStore.recordSession(
-            ctx = getApplication(),
-            dateKey = dateKey,
-            minutes = minutes,
-            subject = subject,
-            mode = "Quick Log"
-        )
-        refresh()
+        val appCtx = getApplication<Application>()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            StudyHistoryStore.recordSession(
+                ctx = appCtx,
+                dateKey = dateKey,
+                minutes = minutes,
+                subject = subject,
+                mode = "Quick Log"
+            )
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                refresh()
+            }
+        }
     }
 }

@@ -77,6 +77,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.AppPickerActivity
 import app.omkar.lockedin.FocusOverlayActivity
@@ -976,7 +977,10 @@ class NativeMainActivity : ComponentActivity() {
                                                 showCbtSimulator = true
                                             },
                                             onLaunchRevisionDeck = { deck ->
-                                                RevisionDeckStore.saveDeck(this@NativeMainActivity, deck)
+                                                val appCtx = this@NativeMainActivity.applicationContext
+                                                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                                    RevisionDeckStore.saveDeck(appCtx, deck)
+                                                }
                                                 activeRevisionDeck = deck
                                             },
                                             modifier = Modifier.weight(1f)
@@ -1300,15 +1304,19 @@ class NativeMainActivity : ComponentActivity() {
                                             sourceTag = "Mastery Capture"
                                         )
                                     }
-                                    app.omkar.lockedin.nativeui.data.RevisionDeckStore.saveDeck(
-                                        this@NativeMainActivity,
-                                        app.omkar.lockedin.nativeui.data.RevisionDeck(
-                                            deckId = "mastery",
-                                            title = "Mastery Practice",
-                                            subject = "All",
-                                            cards = byId.values.toList()
-                                        )
+                                    val masteryDeck = app.omkar.lockedin.nativeui.data.RevisionDeck(
+                                        deckId = "mastery",
+                                        title = "Mastery Practice",
+                                        subject = "All",
+                                        cards = byId.values.toList()
                                     )
+                                    val appCtx = this@NativeMainActivity.applicationContext
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                        app.omkar.lockedin.nativeui.data.RevisionDeckStore.saveDeck(
+                                            appCtx,
+                                            masteryDeck
+                                        )
+                                    }
                                     showMasteryCapture = false
                                     showMasteryReview = true
                                 }

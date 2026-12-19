@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -385,10 +386,11 @@ fun StudySplitPane(
                         sourceTag = "Lecture Digest"
                     )
                 }
-                RevisionDeckStore.saveDeck(
-                    context,
-                    RevisionDeck(deckId = "mastery", title = "Mastery Practice", subject = "All", cards = byId.values.toList())
-                )
+                val masteryDeck = RevisionDeck(deckId = "mastery", title = "Mastery Practice", subject = "All", cards = byId.values.toList())
+                val appCtx = context.applicationContext
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    RevisionDeckStore.saveDeck(appCtx, masteryDeck)
+                }
                 Toast.makeText(context, "Saved ${drafts.size} card(s) to Mastery Practice", Toast.LENGTH_SHORT).show()
             },
             modifier = Modifier.fillMaxSize()

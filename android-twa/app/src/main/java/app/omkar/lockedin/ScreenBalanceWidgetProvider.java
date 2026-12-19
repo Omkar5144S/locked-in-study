@@ -11,18 +11,31 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore;
 
 public class ScreenBalanceWidgetProvider extends AppWidgetProvider {
+    private static final ExecutorService IO_EXECUTOR = Executors.newSingleThreadExecutor();
+
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-        int studied = StudyHistoryStore.INSTANCE.getDailyMinutesMap(context).getOrDefault(today, 0);
-        int screenMinutes = getScreenMinutes(context);
-        for (int id : ids) {
-            RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.widget_screen_balance);
-            view.setTextViewText(R.id.widget_balance_stats, "Study " + studied + "m  •  Screen " + screenMinutes / 60 + "h " + screenMinutes % 60 + "m");
-            manager.updateAppWidget(id, view);
-        }
+        final PendingResult pendingResult = goAsync();
+        final Context appCtx = context.getApplicationContext();
+        final int[] idsCopy = ids.clone();
+        IO_EXECUTOR.execute(() -> {
+            try {
+                String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+                int studied = StudyHistoryStore.INSTANCE.getDailyMinutesMap(appCtx).getOrDefault(today, 0);
+                int screenMinutes = getScreenMinutes(appCtx);
+                for (int id : idsCopy) {
+                    RemoteViews view = new RemoteViews(appCtx.getPackageName(), R.layout.widget_screen_balance);
+                    view.setTextViewText(R.id.widget_balance_stats, "Study " + studied + "m  •  Screen " + screenMinutes / 60 + "h " + screenMinutes % 60 + "m");
+                    manager.updateAppWidget(id, view);
+                }
+            } finally {
+                pendingResult.finish();
+            }
+        });
     }
 
     private int getScreenMinutes(Context context) {

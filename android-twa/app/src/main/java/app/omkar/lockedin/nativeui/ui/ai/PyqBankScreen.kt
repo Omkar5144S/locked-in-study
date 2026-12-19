@@ -60,7 +60,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -429,21 +433,28 @@ fun PyqBankScreen(
                         -1L
                     }
                     selectedOpt = optIdx
-                    val correct = PyqBankStore.recordAttempt(context, q, optIdx)
-                    recordPyqAttemptToRoom(
-                        context = context,
-                        question = q,
-                        correct = correct,
-                        timeMs = timeMs,
-                        errorClass = if (correct) null else MistakeErrorClass.CONCEPT.name,
-                        sourceScreen = if (q.id == dailyQuestion?.id) "DailySet" else "PracticeMode"
-                    )
+                    val isCorrect = optIdx == q.ans
+                    val isDaily = q.id == dailyQuestion?.id
                     practiceQuestionShownAtMs = null
-                    stats = PyqBankStore.getStats(context)
-                    practiceStreak = if (correct) practiceStreak + 1 else 0
-                    if (q.id == dailyQuestion?.id) {
-                        dailyStreak = PyqBankStore.recordDailyAnswered(context)
-                        dailyAnsweredToday = true
+                    practiceStreak = if (isCorrect) practiceStreak + 1 else 0
+                    if (isDaily) dailyAnsweredToday = true
+                    val appCtx = context.applicationContext
+                    CoroutineScope(Dispatchers.IO).launch {
+                        val correct = PyqBankStore.recordAttempt(appCtx, q, optIdx)
+                        val updatedStats = PyqBankStore.getStats(appCtx)
+                        val updatedDailyStreak = if (isDaily) PyqBankStore.recordDailyAnswered(appCtx) else null
+                        withContext(Dispatchers.Main) {
+                            stats = updatedStats
+                            if (updatedDailyStreak != null) dailyStreak = updatedDailyStreak
+                        }
+                        recordPyqAttemptToRoom(
+                            context = appCtx,
+                            question = q,
+                            correct = correct,
+                            timeMs = timeMs,
+                            errorClass = if (correct) null else MistakeErrorClass.CONCEPT.name,
+                            sourceScreen = if (isDaily) "DailySet" else "PracticeMode"
+                        )
                     }
                 },
                 onToggleSolution = { showSolution = !showSolution },
@@ -1124,30 +1135,35 @@ private fun TimedPyqView(
             var answered = 0
             var correct = 0
             val wrongPairs = ArrayList<Pair<PyqQuestion, AttemptContext>>()
-            activeTest.forEachIndexed { idx, q ->
-                val chosen = answers[idx]
-                if (chosen != null) {
-                    answered++
-                    if (chosen == q.ans) correct++
-                    val isCorrect = PyqBankStore.recordAttempt(context, q, chosen)
-                    val timeMs = answerTimeMs[idx] ?: -1L
-                    val errorClass = if (isCorrect) null else MistakeErrorClass.CONCEPT.name
-                    recordPyqAttemptToRoom(
-                        context = context,
-                        question = q,
-                        correct = isCorrect,
+            val appCtx = context.applicationContext
+            val selectedItems = activeTest.mapIndexedNotNull { idx, q ->
+                val chosen = answers[idx] ?: return@mapIndexedNotNull null
+                val isCorrect = chosen == q.ans
+                answered++
+                if (isCorrect) correct++
+                val timeMs = answerTimeMs[idx] ?: -1L
+                val errorClass = if (isCorrect) null else MistakeErrorClass.CONCEPT.name
+                if (!isCorrect) {
+                    wrongPairs += q to AttemptContext(
                         timeMs = timeMs,
                         errorClass = errorClass,
+                        sourceScreen = "TimedTest"
+                    )
+                }
+                Triple(q, chosen, timeMs to errorClass)
+            }
+            CoroutineScope(Dispatchers.IO).launch {
+                selectedItems.forEach { (q, chosen, meta) ->
+                    val isCorrect = PyqBankStore.recordAttempt(appCtx, q, chosen)
+                    recordPyqAttemptToRoom(
+                        context = appCtx,
+                        question = q,
+                        correct = isCorrect,
+                        timeMs = meta.first,
+                        errorClass = meta.second,
                         sourceScreen = "TimedTest",
                         seedWrongCard = false
                     )
-                    if (!isCorrect) {
-                        wrongPairs += q to AttemptContext(
-                            timeMs = timeMs,
-                            errorClass = errorClass,
-                            sourceScreen = "TimedTest"
-                        )
-                    }
                 }
             }
             seedWrongPyqCardsToRoom(context, wrongPairs)

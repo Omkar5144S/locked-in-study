@@ -520,15 +520,16 @@ fun FocusHomeScreen(
                             sourceTag = "Study Lens • ${lensNote.title}"
                         )
                     }
-                    RevisionDeckStore.saveDeck(
-                        context,
-                        RevisionDeck(
-                            deckId = "mastery",
-                            title = "Mastery Practice",
-                            subject = "All",
-                            cards = byId.values.toList()
-                        )
+                    val masteryDeck = RevisionDeck(
+                        deckId = "mastery",
+                        title = "Mastery Practice",
+                        subject = "All",
+                        cards = byId.values.toList()
                     )
+                    val appCtx = context.applicationContext
+                    reportScope.launch(Dispatchers.IO) {
+                        RevisionDeckStore.saveDeck(appCtx, masteryDeck)
+                    }
                     Toast.makeText(context, "Saved ${drafts.size} card(s) to Mastery Practice", Toast.LENGTH_SHORT).show()
                     showStudyLens = false
                     currentStudyLensNote = null
