@@ -57,6 +57,11 @@ class MigrationPathTest {
         val sp = ctx.getSharedPreferences(StorageMigrator.PREFS_MAIN, Context.MODE_PRIVATE)
         sp.edit().clear().commit()
         ctx.getSharedPreferences(StorageMigrator.PREFS_PYQ, Context.MODE_PRIVATE).edit().clear().commit()
+        // H3: force a clean migration state even if another test shared this prefs file.
+        sp.edit()
+            .putBoolean(StorageMigrator.KEY_MIGRATION_DONE, false)
+            .putBoolean(StorageMigrator.flagKey(StorageMigrator.BLOB_STUDY_SESSIONS), false)
+            .commit()
 
         val big = JSONArray()
         repeat(StorageMigrator.MAX_ROWS_PER_BLOB + 5) { idx ->
@@ -73,16 +78,28 @@ class MigrationPathTest {
         }
         val legacyBlob = JSONObject().put("2026-12-19", big)
         sp.edit().putString(StorageMigrator.BLOB_STUDY_SESSIONS, legacyBlob.toString()).commit()
+        assertEquals(legacyBlob.toString(), sp.getString(StorageMigrator.BLOB_STUDY_SESSIONS, null))
 
         val db = AppDatabase.build(ctx, "migration_path_large.db")
         try {
+            val preDone = sp.getBoolean(StorageMigrator.KEY_MIGRATION_DONE, false)
+            val preBlobFlag =
+                sp.getBoolean(StorageMigrator.flagKey(StorageMigrator.BLOB_STUDY_SESSIONS), false)
             val report = StorageMigrator.migrate(ctx, db, emptyList())
-            assertTrue(report.rowLimitExceeded.contains(StorageMigrator.BLOB_STUDY_SESSIONS))
+            assertTrue(
+                "expected row-limit skip; done=$preDone blobFlag=$preBlobFlag " +
+                    "skipped=${report.skippedAlreadyDone} migrated=${report.migratedBlobs} " +
+                    "failed=${report.failedBlobs} overLimit=${report.rowLimitExceeded}",
+                report.rowLimitExceeded.contains(StorageMigrator.BLOB_STUDY_SESSIONS)
+            )
             // SP data remains intact.
             assertTrue(sp.getString(StorageMigrator.BLOB_STUDY_SESSIONS, null) != null)
         } finally {
             db.close()
             ctx.deleteDatabase("migration_path_large.db")
+            sp.edit().clear().commit()
+            ctx.getSharedPreferences(StorageMigrator.PREFS_PYQ, Context.MODE_PRIVATE)
+                .edit().clear().commit()
         }
     }
 }
