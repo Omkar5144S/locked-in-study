@@ -24,6 +24,7 @@ import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyLogic
 import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
+import app.omkar.lockedin.nativeui.data.ExamModeLogic
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
@@ -528,6 +529,12 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                         text = it.text.take(1_000)
                     )
                 }
+                val lastMockAtMs = runCatching {
+                    val container = (ctx.applicationContext as? LockedInApplication)?.getContainer()
+                    container?.mockTestRepository?.getAll()?.maxOfOrNull { it.submittedAt ?: it.startedAt }
+                }.getOrNull()
+                val showMockReminder = ExamModeLogic.isExamModeActive(daysToExam) &&
+                    ExamModeLogic.shouldShowMockReminder(lastMockAtMs, System.currentTimeMillis())
                 TodaySnapshot.build(
                     streakDays = prefs.getInt(KEY_STREAK_DAYS, 0),
                     minutesToday = prefs.getInt(KEY_TODAY_MINUTES, 0),
@@ -541,7 +548,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     nextUncoveredChapterSubject = syllabusValues?.getOrNull(2) as? String,
                     readinessPct = syllabusValues?.getOrNull(3) as? Int,
                     readinessHint = syllabusValues?.getOrNull(4) as? String
-                ).copy(weakChapterStats = weakChapterStats)
+                ).copy(weakChapterStats = weakChapterStats, showMockReminder = showMockReminder)
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {
                 _uiState.update { it.copy(today = snapshot) }

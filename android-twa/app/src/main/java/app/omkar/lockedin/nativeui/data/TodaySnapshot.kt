@@ -18,7 +18,11 @@ data class TodaySnapshot(
     val readinessPct: Int? = null,
     val readinessHint: String? = null,
     // Milestone C11: weak chapter stats for auto-nudge badge.
-    val weakChapterStats: List<WeakChapterStat> = emptyList()
+    val weakChapterStats: List<WeakChapterStat> = emptyList(),
+    // Milestone D1: Exam Mode / mock reminder signals.
+    val daysToExam: Int? = null,
+    val examLabel: String = "",
+    val showMockReminder: Boolean = false
 ) {
     data class WeakChapterStat(
         val chapter: String,
@@ -87,7 +91,9 @@ data class TodaySnapshot(
                 nextUncoveredChapter = nextUncoveredChapter,
                 nextUncoveredChapterSubject = nextUncoveredChapterSubject,
                 readinessPct = readinessPct,
-                readinessHint = readinessHint
+                readinessHint = readinessHint,
+                daysToExam = daysToExam,
+                examLabel = examLabel
             )
         }
     }

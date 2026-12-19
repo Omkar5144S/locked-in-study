@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
+import app.omkar.lockedin.nativeui.data.ExamModeLogic
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
 import app.omkar.lockedin.nativeui.data.RecallBeforeTodayLogic
 import app.omkar.lockedin.nativeui.data.RetentionLogic
@@ -82,6 +83,7 @@ fun TodayCommandCenter(
     onOpenSearch: () -> Unit = {},
     onOpenStudyLens: (TodaySnapshot.RecentNote) -> Unit = {},
     onOpenInsights: () -> Unit = {},
+    onOpenMock: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -228,6 +230,43 @@ fun TodayCommandCenter(
             style = MaterialTheme.typography.bodyMedium,
             color = EmeraldFocus
         )
+        // Milestone D1: Exam Mode auto-degrade countdown + daily mock reminder.
+        if (ExamModeLogic.isExamModeActive(today.daysToExam)) {
+            Text(
+                text = ExamModeLogic.countdownHeadline(today.daysToExam, today.examLabel),
+                style = MaterialTheme.typography.labelMedium,
+                color = vivid.error,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            if (today.showMockReminder) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(vivid.error.copy(alpha = 0.12f))
+                        .border(1.dp, vivid.error.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
+                        .clickable(onClick = onOpenMock)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Mock test today?",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Start",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = vivid.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
         RetentionLogic.streakVisibilityLine(today.streakDays)?.let { line ->
             Text(
                 text = line,

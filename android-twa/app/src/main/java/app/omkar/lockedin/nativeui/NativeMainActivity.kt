@@ -112,6 +112,7 @@ import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.ExamModeLogic
 import app.omkar.lockedin.nativeui.data.StudyVideo
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
 import app.omkar.lockedin.nativeui.ui.ai.AiDoubtScreen
@@ -269,6 +270,25 @@ class NativeMainActivity : ComponentActivity() {
                     mutableStateOf(!FirstWinOnboardingStore.isComplete(this@NativeMainActivity))
                 }
                 val currentRoute = currentDestination.route
+                // Milestone D1: compute-on-render exam mode (auto-reverts at 14+ days or no exam).
+                val examModeActive = ExamModeLogic.isExamModeActive(
+                    app.omkar.lockedin.nativeui.data.ExamCountdownLogic.daysUntilExam(
+                        StudyHistoryStore.getExamDateKey(this@NativeMainActivity),
+                        StudyHistoryStore.todayKey()
+                    )
+                )
+                val hiddenDestinations: Set<LockedInDestination> =
+                    if (examModeActive) setOf(LockedInDestination.Rooms) else emptySet()
+                val navigateTo: (LockedInDestination) -> Unit = { dest ->
+                    if (!ExamModeLogic.isRouteHidden(dest.route, examModeActive)) {
+                        currentDestination = dest
+                    }
+                }
+                LaunchedEffect(examModeActive, currentDestination) {
+                    if (ExamModeLogic.isRouteHidden(currentDestination.route, examModeActive)) {
+                        currentDestination = LockedInDestination.Focus
+                    }
+                }
                 val config = LocalConfiguration.current
                 val isLandscape =
                     config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
@@ -596,9 +616,8 @@ class NativeMainActivity : ComponentActivity() {
                                 LockedInNavBar(
                                     currentRoute = currentRoute,
                                     onOpenCapture = { showCaptureSheet = true },
-                                    onNavigate = { dest ->
-                                        currentDestination = dest
-                                    }
+                                    hiddenDestinations = hiddenDestinations,
+                                    onNavigate = navigateTo
                                 )
                             }
                         }
@@ -1077,11 +1096,12 @@ class NativeMainActivity : ComponentActivity() {
                                         coins = economyState.coins,
                                         currentRoute = currentRoute,
                                         isSoundscapePlaying = soundscapeState.isPlaying,
-                                        onNavigate = { dest -> currentDestination = dest },
+                                        onNavigate = navigateTo,
                                         onAvatarClick = openProfileAction,
                                         onCoinsClick = { showStoreSheet = true },
                                         onSoundscapesClick = { showSoundscapesSheet = true },
-                                        onSettingsClick = { showSettings = true }
+                                        onSettingsClick = { showSettings = true },
+                                        hiddenDestinations = hiddenDestinations
                                     )
                                 }
                                 contentPane(Modifier.weight(1f).fillMaxHeight())
@@ -1774,11 +1794,12 @@ class NativeMainActivity : ComponentActivity() {
                                     currentRoute = currentRoute,
                                     isSoundscapePlaying = soundscapeState.isPlaying,
                                     isVideoPlaying = true,
-                                    onNavigate = { dest -> currentDestination = dest },
+                                    onNavigate = navigateTo,
                                     onAvatarClick = openProfileAction,
                                     onCoinsClick = { showStoreSheet = true },
                                     onSoundscapesClick = { showSoundscapesSheet = true },
-                                    onSettingsClick = { showSettings = true }
+                                    onSettingsClick = { showSettings = true },
+                                    hiddenDestinations = hiddenDestinations
                                 )
                                 theaterPlayer(Modifier.weight(1f).fillMaxHeight())
                             }

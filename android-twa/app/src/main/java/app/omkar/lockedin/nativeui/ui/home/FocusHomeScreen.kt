@@ -672,6 +672,7 @@ fun FocusHomeScreen(
                 currentStudyLensNote = note
             },
             onOpenInsights = onOpenUsage,
+            onOpenMock = onLaunchCbtMock,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
         // Milestone B8: compact, dismissable AI Mentor Check-in card (local v1 default).

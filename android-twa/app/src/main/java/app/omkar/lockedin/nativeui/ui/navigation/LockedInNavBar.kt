@@ -116,13 +116,14 @@ fun LockedInNavBar(
     currentRoute: String?,
     onNavigate: (LockedInDestination) -> Unit,
     onOpenCapture: () -> Unit = {},
+    hiddenDestinations: Set<LockedInDestination> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
     val context = LocalContext.current
     val haptics = rememberLockedInHaptics()
     val density = LocalDensity.current
-    val destinations = LockedInDestination.entries
+    val destinations = LockedInDestination.entries.filterNot { it in hiddenDestinations }
     val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val latestOnNavigate by rememberUpdatedState(onNavigate)
     val latestCurrentRoute by rememberUpdatedState(currentRoute)
@@ -355,13 +356,14 @@ fun LockedInLandscapeRail(
     onCoinsClick: () -> Unit,
     onSoundscapesClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    hiddenDestinations: Set<LockedInDestination> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
     val context = LocalContext.current
     val haptics = rememberLockedInHaptics()
     val density = LocalDensity.current
-    val destinations = LockedInDestination.entries
+    val destinations = LockedInDestination.entries.filterNot { it in hiddenDestinations }
     val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val latestOnNavigate by rememberUpdatedState(onNavigate)
     val latestCurrentRoute by rememberUpdatedState(currentRoute)
