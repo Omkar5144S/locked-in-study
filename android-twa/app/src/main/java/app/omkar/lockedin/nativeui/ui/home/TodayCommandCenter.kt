@@ -87,6 +87,8 @@ fun TodayCommandCenter(
     onOpenRevisitChapter: (String, String) -> Unit = { _, _ -> },
     onDrillPattern: (String, String) -> Unit = { _, _ -> },
     onDismissPattern: () -> Unit = {},
+    onStartBacklogChapter: (String, String) -> Unit = { _, _ -> },
+    onDismissBacklog: () -> Unit = {},
     hasByokKey: Boolean = false,
     onExplainChapter: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
@@ -362,6 +364,59 @@ fun TodayCommandCenter(
                         modifier = Modifier
                             .clickable { onDrillPattern(pattern.subject, pattern.chapter) }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+        // Milestone D11: Sunday Backlog Buster card.
+        if (today.backlogBusterChapters.isNotEmpty()) {
+            val weakest = today.backlogBusterChapters.first()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(IndigoBright.copy(alpha = 0.10f))
+                    .border(1.dp, IndigoBright.copy(alpha = 0.40f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.backlog_buster_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = today.backlogBusterChapters.joinToString(", ") { it.chapter },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.backlog_buster_later),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted,
+                        modifier = Modifier
+                            .clickable(onClick = onDismissBacklog)
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.backlog_buster_start,
+                            weakest.chapter
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = IndigoBright,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clickable { onStartBacklogChapter(weakest.subject, weakest.chapter) }
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
                     )
                 }
             }

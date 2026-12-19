@@ -239,6 +239,8 @@ fun FocusHomeScreen(
     onOpenRevisitChapter: (String, String) -> Unit = { _, _ -> },
     onDrillPattern: (String, String) -> Unit = { _, _ -> },
     onDismissPattern: () -> Unit = {},
+    onStartBacklogChapter: (String, String) -> Unit = { _, _ -> },
+    onDismissBacklog: () -> Unit = {},
     onAcceptStreakRecovery: () -> Unit = {},
     onDismissStreakRecovery: () -> Unit = {},
     onDismissReplay: () -> Unit = {},
@@ -752,6 +754,8 @@ fun FocusHomeScreen(
             onOpenRevisitChapter = onOpenRevisitChapter,
             onDrillPattern = onDrillPattern,
             onDismissPattern = onDismissPattern,
+            onStartBacklogChapter = onStartBacklogChapter,
+            onDismissBacklog = onDismissBacklog,
             hasByokKey = pillHasByok,
             onExplainChapter = onExplainChapter,
             modifier = Modifier.padding(horizontal = 2.dp)

@@ -28,7 +28,9 @@ data class TodaySnapshot(
     // Milestone D5: weekly mistake-pattern drill card.
     val patternSuggestion: PatternSuggestion? = null,
     // Milestone D8: subject recency for the local session-starter fallback.
-    val subjectRecencyDays: Map<String, Int> = emptyMap()
+    val subjectRecencyDays: Map<String, Int> = emptyMap(),
+    // Milestone D11: Sunday Backlog Buster chapters (weakest 3).
+    val backlogBusterChapters: List<WeakChapterStat> = emptyList()
 ) {
     data class WeakChapterStat(
         val chapter: String,

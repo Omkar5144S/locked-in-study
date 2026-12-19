@@ -21,6 +21,7 @@ import app.omkar.lockedin.nativeui.focus.FocusRemoteAction
 import app.omkar.lockedin.nativeui.focus.FocusSessionBridge
 import app.omkar.lockedin.nativeui.focus.FocusTimerService
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.BacklogBusterLogic
 import app.omkar.lockedin.nativeui.data.ChapterRevisitLogic
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.EconomyLogic
@@ -474,6 +475,13 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         refreshToday()
     }
 
+    /** D11: hide the Sunday Backlog Buster for this ISO week. */
+    fun dismissBacklogBuster() {
+        val key = BacklogBusterLogic.dismissKey(System.currentTimeMillis())
+        prefs.edit().putBoolean(key, true).apply()
+        refreshToday()
+    }
+
     /** R1: rebuild Today signals off the main thread from local data only. */
     private fun refreshToday() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -533,6 +541,20 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                         dismissed
                     )
                 }.getOrNull()
+                // Milestone D11: Sunday Backlog Buster, hidden once dismissed this ISO week.
+                val backlogBusterChapters = runCatching {
+                    val focusPrefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    val key = BacklogBusterLogic.dismissKey(nowMs)
+                    val dismissed = if (focusPrefs.getBoolean(key, false)) setOf(key) else emptySet()
+                    BacklogBusterLogic.shouldShow(nowMs, accuracies, dismissed).map {
+                        TodaySnapshot.WeakChapterStat(
+                            chapter = it.chapter,
+                            subject = it.subject,
+                            accuracyPercent = it.accuracyPercent,
+                            attempted = it.attempted
+                        )
+                    }
+                }.getOrDefault(emptyList())
                 val imported = ctx.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
                     .getBoolean("syllabus_imported_jee_main", false)
                 val syllabusValues = if (imported) runCatching {
@@ -580,7 +602,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     weakChapterStats = weakChapterStats,
                     showMockReminder = showMockReminder,
                     revisitSuggestions = revisitSuggestions,
-                    patternSuggestion = patternSuggestion
+                    patternSuggestion = patternSuggestion,
+                    backlogBusterChapters = backlogBusterChapters
                 )
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {

@@ -767,6 +767,13 @@ class NativeMainActivity : ComponentActivity() {
                                         currentDestination = LockedInDestination.Study
                                     },
                                     onDismissPattern = focusViewModel::dismissPatternSpotter,
+                                    onStartBacklogChapter = { subject, chapter ->
+                                        pyqInitialSubject = subject
+                                        pyqInitialChapter = chapter
+                                        pendingStudySubTab = "pyq"
+                                        currentDestination = LockedInDestination.Study
+                                    },
+                                    onDismissBacklog = focusViewModel::dismissBacklogBuster,
                                     onOpenStudyTab = {
                                         currentDestination = LockedInDestination.Study
                                     },
