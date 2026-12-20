@@ -157,6 +157,7 @@ fun InsightsScreen(
                 footerContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         FormulaBankEntryCard(onClick = onOpenFormulaBank)
+                        ConceptGraphSection()
                         PredictionBreakdownSection(onStartMock = onStartMock)
                         StudyJournalSection()
                         MockHistorySection(
