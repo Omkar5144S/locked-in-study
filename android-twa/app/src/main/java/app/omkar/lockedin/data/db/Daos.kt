@@ -374,3 +374,19 @@ interface DoubtThreadDao {
     @Query("SELECT * FROM doubt_messages WHERE threadId = :threadId ORDER BY timestampMs ASC")
     suspend fun getMessages(threadId: String): List<DoubtMessageEntity>
 }
+
+/** Milestone G1: Rough-Work History DAO. */
+@Dao
+interface NotebookPageDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(page: NotebookPageEntity)
+
+    @Query("SELECT * FROM notebook_pages ORDER BY savedAtMs DESC")
+    suspend fun listAll(): List<NotebookPageEntity>
+
+    @Query("SELECT * FROM notebook_pages WHERE pageText LIKE '%' || :query || '%' OR subject LIKE '%' || :query || '%' ORDER BY savedAtMs DESC")
+    suspend fun search(query: String): List<NotebookPageEntity>
+
+    @Query("DELETE FROM notebook_pages WHERE id = :id")
+    suspend fun deleteById(id: String)
+}

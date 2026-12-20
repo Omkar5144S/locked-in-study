@@ -240,3 +240,14 @@ data class DoubtMessageEntity(
     val content: String,
     val timestampMs: Long
 )
+
+/** Milestone G1: Rough-Work History archived notebook pages. */
+@Entity(tableName = "notebook_pages")
+data class NotebookPageEntity(
+    @PrimaryKey val id: String,
+    val subject: String,
+    val chapter: String?,
+    val pageText: String,
+    val savedAtMs: Long,
+    val sourceNoteId: String?
+)

@@ -158,6 +158,7 @@ fun InsightsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         FormulaBankEntryCard(onClick = onOpenFormulaBank)
                         ConceptGraphSection()
+                        RoughWorkHistorySection()
                         PredictionBreakdownSection(onStartMock = onStartMock)
                         StudyJournalSection()
                         MockHistorySection(

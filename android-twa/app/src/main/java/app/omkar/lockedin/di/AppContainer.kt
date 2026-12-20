@@ -83,4 +83,9 @@ class AppContainer @JvmOverloads constructor(
     val doubtThreadRepository: app.omkar.lockedin.nativeui.data.DoubtThreadRepository by lazy {
         app.omkar.lockedin.nativeui.data.DoubtThreadRepository(database.doubtThreadDao())
     }
+
+    /** Milestone G1: Rough-Work History repository. */
+    val notebookPageRepository: app.omkar.lockedin.nativeui.data.NotebookPageRepository by lazy {
+        app.omkar.lockedin.nativeui.data.NotebookPageRepository(database.notebookPageDao())
+    }
 }
