@@ -538,6 +538,7 @@ internal fun ProNotebookStudio(
     }
     var toolsMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var landscapeToolsMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var showStructureNoteDialog by remember { mutableStateOf(false) }
     var shapesMenuExpanded by remember { mutableStateOf(false) }
     var penStyleMenuExpanded by remember { mutableStateOf(false) }
     var eraserModeMenuExpanded by remember { mutableStateOf(false) }
@@ -927,6 +928,11 @@ internal fun ProNotebookStudio(
     val exportAndSharePdf: () -> Unit = { showExportDialog = true }
 
     // R2 Step 3: export options (scope, title page, ruled background, page numbers).
+    if (showStructureNoteDialog) {
+        StructureNoteDialog(
+            onDismiss = { showStructureNoteDialog = false }
+        )
+    }
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
@@ -5533,6 +5539,11 @@ internal fun ProNotebookStudio(
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text(stringResource(R.string.nb_share_pdf), color = EmeraldFocus) },
                                             onClick = { landscapeToolsMenuExpanded = false; exportAndSharePdf() }
+                                        )
+                                        // Milestone H8: Note Structuring (F8)
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Structure note") },
+                                            onClick = { landscapeToolsMenuExpanded = false; showStructureNoteDialog = true }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text(stringResource(R.string.nb_paper_grid, wbState.gridMode.label)) },
