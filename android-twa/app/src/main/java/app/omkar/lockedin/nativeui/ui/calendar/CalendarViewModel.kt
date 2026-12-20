@@ -74,17 +74,18 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         val prefs = ctx.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
         val subjects = AcademicStreams.getSubjectsForStream(prefs)
 
+        val streakState = app.omkar.lockedin.nativeui.data.StreakStateProvider.load(
+            ctx = ctx,
+            dailyMap = dailyMap,
+            today = today
+        )
         _uiState.update {
             it.copy(
                 dailyMinutes = dailyMap,
                 selectedDateKey = selectedKey,
                 selectedDaySummary = summary,
-                currentStreak = StudyHistoryStore.computeCurrentStreak(
-                    dailyMap,
-                    today,
-                    StudyHistoryStore.getRecoveredDates(ctx)
-                ),
-                longestStreak = StudyHistoryStore.computeLongestStreak(dailyMap),
+                currentStreak = streakState.current,
+                longestStreak = streakState.longest,
                 total12WeekMinutes = total12W,
                 activeDays12Weeks = active12W,
                 streamSubjects = subjects

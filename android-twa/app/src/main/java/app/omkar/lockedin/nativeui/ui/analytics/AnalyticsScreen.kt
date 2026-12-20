@@ -346,7 +346,11 @@ private fun StreakCard(streaks: AnalyticsEngine.StreakSummary) {
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = if (streaks.studiedToday) "Studied today" else "Study today to extend",
+                        text = when {
+                            streaks.studiedToday -> "Studied today"
+                            streaks.currentDays > 0 -> "Study today to extend"
+                            else -> "Study today to restart"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (streaks.studiedToday) EmeraldFocus else palette.textSecondary,
                         fontWeight = FontWeight.SemiBold

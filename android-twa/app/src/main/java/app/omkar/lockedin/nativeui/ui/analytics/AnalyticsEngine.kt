@@ -216,13 +216,18 @@ object AnalyticsEngine {
         todayKey: String,
         recoveredDates: Set<String> = emptySet()
     ): StreakSummary {
+        val state = app.omkar.lockedin.nativeui.data.StreakStateProvider.compute(
+            dailyMap = dailyMinutes,
+            today = todayKey,
+            recoveredDates = recoveredDates
+        )
         val activeDates = dailyMinutes.filter { it.value > 0 && it.key <= todayKey }.keys
         val effective = activeDates + recoveredDates.filter { it <= todayKey }
         return StreakSummary(
-            currentDays = computeCurrentStreak(activeDates, todayKey, recoveredDates),
-            longestDays = computeLongestStreak(effective),
+            currentDays = state.current,
+            longestDays = state.longest,
             lastStudyDateKey = effective.maxOrNull(),
-            studiedToday = todayKey in effective
+            studiedToday = state.studiedToday
         )
     }
 

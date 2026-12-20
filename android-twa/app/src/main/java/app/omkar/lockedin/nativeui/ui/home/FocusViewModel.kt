@@ -609,8 +609,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 }.getOrNull()
                 val showMockReminder = ExamModeLogic.isExamModeActive(daysToExam) &&
                     ExamModeLogic.shouldShowMockReminder(lastMockAtMs, System.currentTimeMillis())
+                val streakState = app.omkar.lockedin.nativeui.data.StreakStateProvider.load(ctx)
                 TodaySnapshot.build(
-                    streakDays = prefs.getInt(KEY_STREAK_DAYS, 0),
+                    streakDays = streakState.current,
                     minutesToday = prefs.getInt(KEY_TODAY_MINUTES, 0),
                     dueCards = dueCards,
                     weakChapters = weakChapters,
@@ -653,7 +654,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val customMins = prefs.getInt(KEY_CUSTOM_MINUTES, 35).coerceIn(5, 180)
         val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
         val strictPref = prefs.getBoolean(KEY_STRICT_MODE, false) && a11yEnabled
-        val streak = prefs.getInt(KEY_STREAK_DAYS, 0)
+        val streak = app.omkar.lockedin.nativeui.data.StreakStateProvider.load(ctx, today = today).current
 
         var state = FocusUiState(
             mode = FocusMode.Pomodoro,
@@ -821,9 +822,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val today = todayString()
         val dailyMap = StudyHistoryStore.getDailyMinutesMap(ctx)
         val todayMins = dailyMap[today] ?: prefs.getInt(KEY_TODAY_MINUTES, 0)
-        val recoveredDates = StudyHistoryStore.getRecoveredDates(ctx)
-        val streak = StudyHistoryStore.computeCurrentStreak(dailyMap, today, recoveredDates)
-            .coerceAtLeast(prefs.getInt(KEY_STREAK_DAYS, 0))
+        val streakState = app.omkar.lockedin.nativeui.data.StreakStateProvider.load(ctx, dailyMap = dailyMap, today = today)
+        val streak = streakState.current
         if (streak > 0 && streak > _uiState.value.streakDays) {
             ProductMetricsStore.record(ctx, ProductMetricsStore.Event.STREAK_DAY)
         }

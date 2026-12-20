@@ -842,29 +842,10 @@ object StudyHistoryStore {
         dailyMap: Map<String, Int>,
         today: String = todayKey(),
         recoveredDates: Set<String> = emptySet()
-    ): Int = RetentionLogic.computeStreakWithRecovery(dailyMap, recoveredDates, today)
+    ): Int = StreakStateProvider.compute(dailyMap, today, recoveredDates = recoveredDates).current
 
-    fun computeLongestStreak(dailyMap: Map<String, Int>): Int {
-        val activeDates = dailyMap.filterValues { it > 0 }.keys.sorted()
-        if (activeDates.isEmpty()) return 0
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        var longest = 1
-        var current = 1
-        for (i in 1 until activeDates.size) {
-            val prev = fmt.parse(activeDates[i - 1])
-            val curr = fmt.parse(activeDates[i])
-            if (prev != null && curr != null) {
-                val diffDays = ((curr.time - prev.time) / (24L * 60L * 60L * 1000L)).toInt()
-                if (diffDays == 1) {
-                    current++
-                    if (current > longest) longest = current
-                } else if (diffDays > 1) {
-                    current = 1
-                }
-            }
-        }
-        return longest
-    }
+    fun computeLongestStreak(dailyMap: Map<String, Int>): Int =
+        StreakStateProvider.compute(dailyMap, todayKey()).longest
 
     /**
      * Records a 10-minute Power Break separately from study minutes so focus totals stay pure.
