@@ -10,6 +10,8 @@ import androidx.credentials.GetCredentialRequest
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
@@ -27,6 +29,7 @@ object AccountMigrationManager {
     private const val PREFS_AUTH = "lockedin_auth_onboarding_v1"
     private const val KEY_ONBOARDING_DISMISSED = "onboarding_auth_dismissed"
     private const val KEY_SIGNED_IN_EMAIL = "signed_in_email"
+    const val KEY_FIREBASE_UID = "firebase_uid"
     private const val KEY_IS_GUEST = "is_guest_mode"
     private const val KEY_DRIVE_ACCESS_TOKEN = "drive_oauth_access_token"
     private const val DRIVE_BACKUP_NAME = "lockedin_backup.json"
@@ -44,6 +47,16 @@ object AccountMigrationManager {
     fun getSignedInEmail(context: Context): String =
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE)
             .getString(KEY_SIGNED_IN_EMAIL, "") ?: ""
+
+    fun getFirebaseUid(context: Context): String =
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE)
+            .getString(KEY_FIREBASE_UID, "") ?: ""
+
+    fun setFirebaseUid(context: Context, uid: String) {
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit {
+            putString(KEY_FIREBASE_UID, uid.trim())
+        }
+    }
 
     fun isGuestMode(context: Context): Boolean =
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE)
@@ -68,10 +81,16 @@ object AccountMigrationManager {
     fun signOutToGuest(context: Context) {
         AccountSyncManager.onSignedOut()
         SyncRepository.clearSyncStateOnSignOut(context)
+        runCatching { FirebaseAuth.getInstance().signOut() }
         // Milestone C4: BYOK keys are per-account secrets; wipe on sign-out.
         runCatching { app.omkar.lockedin.nativeui.ai.AiKeyStore(context).clearAll() }
         PresenceAuth.invalidateToken(context)
-        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit { remove(KEY_SIGNED_IN_EMAIL); remove(KEY_DRIVE_ACCESS_TOKEN); putBoolean(KEY_IS_GUEST, true) }
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit {
+            remove(KEY_SIGNED_IN_EMAIL)
+            remove(KEY_FIREBASE_UID)
+            remove(KEY_DRIVE_ACCESS_TOKEN)
+            putBoolean(KEY_IS_GUEST, true)
+        }
     }
 
     /**
@@ -212,8 +231,27 @@ object AccountMigrationManager {
             return@withContext Result.failure(IllegalStateException(mapFirebaseAuthError(rawCode)))
         }
         PresenceAuth.storeSession(context, response)
+        val localId = response.optString("localId", "").trim()
+        var firebaseUid = localId
+        if (isIdToken) {
+            // Wire Firebase SDK auth session for Firestore security rules (`request.auth.uid`).
+            val sdkUid = runCatching {
+                suspendCancellableCoroutine<String> { cont ->
+                    FirebaseAuth.getInstance()
+                        .signInWithCredential(GoogleAuthProvider.getCredential(token.trim(), null))
+                        .addOnSuccessListener { res ->
+                            cont.resume(res.user?.uid.orEmpty())
+                        }
+                        .addOnFailureListener {
+                            cont.resume("")
+                        }
+                }
+            }.getOrDefault("")
+            if (sdkUid.isNotBlank()) firebaseUid = sdkUid
+        }
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
             .putString(KEY_SIGNED_IN_EMAIL, response.optString("email", ""))
+            .putString(KEY_FIREBASE_UID, firebaseUid)
             .putBoolean(KEY_IS_GUEST, false).putBoolean(KEY_ONBOARDING_DISMISSED, true).apply()
         // Guest-to-Google migration: merge whatever this device accumulated as a guest into
         // the account document, then keep pushing changes to it.

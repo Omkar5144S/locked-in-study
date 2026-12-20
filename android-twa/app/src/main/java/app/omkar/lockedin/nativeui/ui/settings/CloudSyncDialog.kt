@@ -32,9 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
-import app.omkar.lockedin.nativeui.data.ConflictResolutionChoice
 import app.omkar.lockedin.nativeui.data.DriveSyncStatusKind
-import app.omkar.lockedin.nativeui.data.SyncRepository
+import app.omkar.lockedin.nativeui.data.FirestoreSyncManager
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.LockedInPalette
 import kotlinx.coroutines.launch
@@ -47,11 +46,12 @@ fun CloudSyncDialog(
     val context = LocalContext.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
-    val state by SyncRepository.uiState.collectAsStateWithLifecycle()
+    val state by FirestoreSyncManager.uiState.collectAsStateWithLifecycle()
     var showConfirmRedownload by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        SyncRepository.refreshUiState(context)
+        FirestoreSyncManager.refreshUiState(context)
+        FirestoreSyncManager.startMetaListener(context)
     }
 
     val driveAuthLauncher = rememberLauncherForActivityResult(
@@ -59,12 +59,12 @@ fun CloudSyncDialog(
     ) { result ->
         if (activity != null && result.resultCode == Activity.RESULT_OK) {
             AccountMigrationManager.handleDriveAuthorizationResult(activity, result.data)
-                .onSuccess {
+                .onSuccess { token ->
                     scope.launch {
-                        val res = SyncRepository.syncNow(context, userInitiated = true)
+                        val res = AccountMigrationManager.uploadBackupToGoogleDriveAppData(context, token)
                         Toast.makeText(
                             context,
-                            res.getOrElse { it.message ?: "Sync failed" },
+                            res.getOrElse { it.message ?: "Backup failed" },
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -75,50 +75,12 @@ fun CloudSyncDialog(
         }
     }
 
-    val activeConflict = state.conflict
-    if (activeConflict != null) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("Sync conflict", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "Both this device and Google Drive changed since the last sync.\n" +
-                        "Local updated: ${SyncRepository.formatRelativeAgo(activeConflict.localModifiedAtMs)}\n" +
-                        "Cloud updated: ${SyncRepository.formatRelativeAgo(activeConflict.cloudUpdatedAtMs)}"
-                )
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        scope.launch {
-                            val res = SyncRepository.resolveConflict(context, ConflictResolutionChoice.USE_CLOUD)
-                            Toast.makeText(context, res.getOrElse { it.message ?: "Failed" }, Toast.LENGTH_SHORT).show()
-                        }
-                    }) { Text("Use cloud") }
-                    TextButton(onClick = {
-                        scope.launch {
-                            val res = SyncRepository.resolveConflict(context, ConflictResolutionChoice.USE_LOCAL)
-                            Toast.makeText(context, res.getOrElse { it.message ?: "Failed" }, Toast.LENGTH_SHORT).show()
-                        }
-                    }) { Text("Use local") }
-                    Button(onClick = {
-                        scope.launch {
-                            val res = SyncRepository.resolveConflict(context, ConflictResolutionChoice.MERGE)
-                            Toast.makeText(context, res.getOrElse { it.message ?: "Failed" }, Toast.LENGTH_SHORT).show()
-                        }
-                    }) { Text("Merge") }
-                }
-            }
-        )
-        return
-    }
-
     if (showConfirmRedownload) {
         AlertDialog(
             onDismissRequest = { showConfirmRedownload = false },
-            title = { Text("Force re-download from cloud?", fontWeight = FontWeight.Bold) },
+            title = { Text("Force redownload from Firestore?", fontWeight = FontWeight.Bold) },
             text = {
-                Text("This replaces local synced preferences with the latest Google Drive backup. Local data not in cloud sync is untouched.")
+                Text("This clears local synced tables and pulls the latest backup from Cloud Firestore. Unsynced local settings remain untouched.")
             },
             confirmButton = {
                 Button(
@@ -126,11 +88,11 @@ fun CloudSyncDialog(
                     onClick = {
                         showConfirmRedownload = false
                         scope.launch {
-                            val res = SyncRepository.forceRedownloadFromCloud(context)
+                            val res = FirestoreSyncManager.forceRedownloadFromCloud(context)
                             Toast.makeText(context, res.getOrElse { it.message ?: "Download failed" }, Toast.LENGTH_SHORT).show()
                         }
                     }
-                ) { Text("Re-download") }
+                ) { Text("Redownload") }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmRedownload = false }) { Text("Cancel") }
@@ -141,7 +103,7 @@ fun CloudSyncDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Cloud Sync (Google Drive)", fontWeight = FontWeight.Bold) },
+        title = { Text("Cloud Sync (Firestore)", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -154,7 +116,7 @@ fun CloudSyncDialog(
                     }
                 )
                 Text(
-                    text = "Last sync: ${SyncRepository.formatRelativeAgo(state.lastSyncAtMs)}",
+                    text = "Last sync: ${FirestoreSyncManager.formatRelativeAgo(state.lastSyncAtMs)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )
@@ -163,28 +125,6 @@ fun CloudSyncDialog(
                         text = "Signed in as ${state.signedInEmail}",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
-                    )
-                }
-                if (state.pendingQueueSize > 0) {
-                    Text(
-                        text = "Pending offline writes: ${state.pendingQueueSize}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                }
-                if (state.lastPayloadBytes > 0L) {
-                    val kb = (state.lastPayloadBytes / 1024L).coerceAtLeast(1L)
-                    Text(
-                        text = "Payload size: $kb KB",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                }
-                if (state.queueOverflowed) {
-                    Text(
-                        text = "Some older offline changes may not have synced.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CrimsonAlert
                     )
                 }
 
@@ -196,7 +136,7 @@ fun CloudSyncDialog(
                     Text("Auto-sync", style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = state.autoSyncEnabled,
-                        onCheckedChange = { SyncRepository.setAutoSyncEnabled(context, it) }
+                        onCheckedChange = { FirestoreSyncManager.setAutoSyncEnabled(context, it) }
                     )
                 }
 
@@ -206,21 +146,8 @@ fun CloudSyncDialog(
                     enabled = state.kind != DriveSyncStatusKind.SYNCING && state.kind != DriveSyncStatusKind.NOT_SIGNED_IN,
                     onClick = {
                         scope.launch {
-                            val token = AccountMigrationManager.getCachedDriveAccessToken(context)
-                            if (token.isBlank() && activity != null) {
-                                val auth = AccountMigrationManager.requestDriveAppDataAuthorization(activity) { req ->
-                                    driveAuthLauncher.launch(req)
-                                }
-                                if (auth.isSuccess && !auth.getOrNull().isNullOrBlank()) {
-                                    val res = SyncRepository.syncNow(context, userInitiated = true)
-                                    Toast.makeText(context, res.getOrElse { it.message ?: "Sync failed" }, Toast.LENGTH_SHORT).show()
-                                } else if (auth.isFailure) {
-                                    Toast.makeText(context, auth.exceptionOrNull()?.message ?: "Drive auth failed", Toast.LENGTH_SHORT).show()
-                                }
-                            } else {
-                                val res = SyncRepository.syncNow(context, userInitiated = true)
-                                Toast.makeText(context, res.getOrElse { it.message ?: "Sync failed" }, Toast.LENGTH_SHORT).show()
-                            }
+                            val res = FirestoreSyncManager.syncNow(context, userInitiated = true)
+                            Toast.makeText(context, res.getOrElse { it.message ?: "Sync failed" }, Toast.LENGTH_SHORT).show()
                         }
                     }
                 ) {
@@ -232,7 +159,45 @@ fun CloudSyncDialog(
                     enabled = state.kind != DriveSyncStatusKind.SYNCING && state.kind != DriveSyncStatusKind.NOT_SIGNED_IN,
                     onClick = { showConfirmRedownload = true }
                 ) {
-                    Text("Force re-download from cloud", color = CrimsonAlert)
+                    Text("Force redownload", color = CrimsonAlert)
+                }
+
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        scope.launch {
+                            val token = AccountMigrationManager.getCachedDriveAccessToken(context)
+                            if (token.isBlank() && activity != null) {
+                                val auth = AccountMigrationManager.requestDriveAppDataAuthorization(activity) { req ->
+                                    driveAuthLauncher.launch(req)
+                                }
+                                if (auth.isSuccess && !auth.getOrNull().isNullOrBlank()) {
+                                    val res = AccountMigrationManager.uploadBackupToGoogleDriveAppData(context, auth.getOrNull()!!)
+                                    Toast.makeText(context, res.getOrElse { it.message ?: "Backup failed" }, Toast.LENGTH_SHORT).show()
+                                }
+                            } else if (token.isNotBlank()) {
+                                val res = AccountMigrationManager.uploadBackupToGoogleDriveAppData(context, token)
+                                Toast.makeText(context, res.getOrElse { it.message ?: "Backup failed" }, Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Sign in with Google first", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                ) {
+                    Text("Backup to Drive (manual)")
+                }
+
+                if (state.kind != DriveSyncStatusKind.NOT_SIGNED_IN) {
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            AccountMigrationManager.signOutToGuest(context)
+                            Toast.makeText(context, "Signed out", Toast.LENGTH_SHORT).show()
+                            onDismiss()
+                        }
+                    ) {
+                        Text("Sign out", color = CrimsonAlert)
+                    }
                 }
             }
         },
