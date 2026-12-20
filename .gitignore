@@ -6,6 +6,9 @@ dist/
 android-twa/.gradle/
 android-twa/app/build/
 android-twa/build/
+**/build/
+*.iml
+.gradle/
 android-twa/local.properties
 android-twa/*.apk
 android-twa/app/google-services.json

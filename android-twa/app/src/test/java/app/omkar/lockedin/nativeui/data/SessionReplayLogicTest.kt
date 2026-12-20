@@ -15,7 +15,9 @@ class SessionReplayLogicTest {
             minutes = 30,
             subject = "Physics",
             mode = "Pomodoro",
-            timestampMs = 1_800_000L
+            timestampMs = 1_800_000L,
+            questionsSolved = 0,
+            mistakeNotes = emptyList()
         )
         val attempts = listOf(
             PyqAttemptEntity("a1", "q1", "Physics", "Kinematics", true, 30_000L, 600_000L, null, "practice"),
