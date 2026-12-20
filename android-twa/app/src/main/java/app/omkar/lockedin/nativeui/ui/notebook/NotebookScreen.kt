@@ -583,10 +583,12 @@ internal fun ProNotebookStudio(
     var showLassoMistakePicker by remember { mutableStateOf(false) }
     var showLassoCardDialog by remember { mutableStateOf(false) }
     var showDiagramBrowser by remember { mutableStateOf(false) }
-    var insertedDiagramAssetPath by remember(activeNoteId) {
+    val diagramCtx = androidx.compose.ui.platform.LocalContext.current
+    val diagramKey = "${uiState.activeDeck?.id ?: "board"}_p${uiState.activeDeck?.safePageIndex ?: 0}"
+    var insertedDiagramAssetPath by remember(diagramKey) {
         mutableStateOf(
-            context.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
-                .getString("diag_${activeNoteId}", null)
+            diagramCtx.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
+                .getString("diag_$diagramKey", null)
         )
     }
     var lassoCardDraftFront by remember { mutableStateOf("") }
@@ -3780,8 +3782,8 @@ internal fun ProNotebookStudio(
                         onSelectDiagram = { diagram ->
                             showDiagramBrowser = false
                             insertedDiagramAssetPath = diagram.assetPath
-                            context.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
-                                .edit().putString("diag_${activeNoteId}", diagram.assetPath).apply()
+                            diagramCtx.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("diag_$diagramKey", diagram.assetPath).apply()
                             android.widget.Toast.makeText(
                                 context,
                                 "Inserted diagram: ${diagram.title}",
@@ -3819,8 +3821,8 @@ internal fun ProNotebookStudio(
                             .padding(4.dp)
                             .clickable {
                                 insertedDiagramAssetPath = null
-                                context.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
-                                    .edit().remove("diag_${activeNoteId}").apply()
+                                diagramCtx.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
+                                    .edit().remove("diag_$diagramKey").apply()
                             }
                     )
                 }

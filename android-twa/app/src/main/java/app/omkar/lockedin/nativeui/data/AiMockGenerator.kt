@@ -54,12 +54,15 @@ object AiMockGenerator {
                         id = obj.optString("id").ifBlank { "ai_mock_${UUID.randomUUID().toString().take(8)}_$i" },
                         subject = obj.optString("subject").ifBlank { "Physics" },
                         chapter = obj.optString("chapter").ifBlank { "Mixed" },
-                        year = 2026,
+                        exam = obj.optString("exam").ifBlank { "NEET/JEE" },
                         difficulty = obj.optString("difficulty").ifBlank { "Medium" },
-                        question = stem,
-                        options = opts.take(4),
-                        correctIndex = ans,
-                        explanation = obj.optString("solution").ifBlank { obj.optString("explanation") }
+                        q = stem,
+                        opts = opts.take(4),
+                        ans = ans,
+                        solution = obj.optString("solution").ifBlank { obj.optString("explanation") },
+                        trap = obj.optString("trap"),
+                        tags = listOf(SOURCE_AI_GENERATED),
+                        source = SOURCE_AI_GENERATED
                     )
                 )
             }
@@ -70,19 +73,14 @@ object AiMockGenerator {
         request: AiMockRequest,
         questions: List<PyqQuestion>,
         nowMs: Long = System.currentTimeMillis()
-    ): MockTestEntity {
-        val idsJson = JSONArray().apply { questions.forEach { put(it.id) } }.toString()
-        return MockTestEntity(
-            id = "aimock_${UUID.randomUUID().toString().take(8)}",
-            title = "AI ${request.subject} Mock (${questions.size}Q)",
-            examType = "${request.examLabel} • $SOURCE_AI_GENERATED",
-            durationMin = request.durationMin,
-            questionCount = questions.size,
-            questionIdsJson = idsJson,
-            subjectFilter = request.subject.takeUnless { it.equals("All", ignoreCase = true) },
-            startedAtMs = nowMs
-        )
-    }
+    ): MockTestEntity = MockTestEntity(
+        id = "aimock_${UUID.randomUUID().toString().take(8)}",
+        name = "AI ${request.subject} Mock (${questions.size}Q)",
+        examType = "${request.examLabel} • $SOURCE_AI_GENERATED",
+        durationMin = request.durationMin,
+        questionIds = questions.map { it.id },
+        startedAt = nowMs
+    )
 
     fun toCustomPyqJsonArray(questions: List<PyqQuestion>): JSONArray = JSONArray().apply {
         for (q in questions) {
@@ -92,10 +90,10 @@ object AiMockGenerator {
                     .put("subject", q.subject)
                     .put("chapter", q.chapter)
                     .put("difficulty", q.difficulty)
-                    .put("q", q.question)
-                    .put("opts", JSONArray(q.options))
-                    .put("ans", q.correctIndex)
-                    .put("solution", q.explanation)
+                    .put("q", q.q)
+                    .put("opts", JSONArray(q.opts))
+                    .put("ans", q.ans)
+                    .put("solution", q.solution)
                     .put("aiGenerated", true)
             )
         }

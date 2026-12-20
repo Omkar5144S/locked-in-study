@@ -22,7 +22,7 @@ class MilestoneOFeaturesTest {
         val parsed = AiMockGenerator.parseGeneratedQuestions(raw)
         assertEquals(1, parsed.size)
         assertEquals("Biology", parsed[0].subject)
-        assertEquals(1, parsed[0].correctIndex)
+        assertEquals(1, parsed[0].ans)
 
         val entity = AiMockGenerator.toMockTestEntity(
             AiMockRequest(subject = "Biology", questionCount = 1, examLabel = "NEET"),
