@@ -13,11 +13,15 @@ class PyqMistakeTruncationTest {
             id = "q1",
             subject = "Physics",
             chapter = "Kinematics",
-            year = 2024,
+            exam = "JEE Main 2024",
+            difficulty = "Medium",
             q = qText,
             opts = listOf("10", "20", "30", "40"),
             ans = 1,
-            solution = "sol"
+            solution = "sol",
+            trap = "",
+            tags = emptyList(),
+            source = "test"
         )
         val note = PyqBankStore.formatMistakeNote(q)
         assertTrue(note.contains("A".repeat(200)))
