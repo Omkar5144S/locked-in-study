@@ -117,14 +117,10 @@ object PodLogic {
             .map { it.dayKey }
             .toSet()
         if (activeDays.isEmpty()) return 0
-        val today = runCatching { LocalDate.parse(todayKey, dayFmt) }.getOrNull() ?: return 0
-        var cursor = if (todayKey in activeDays) today else today.minusDays(1)
-        var streak = 0
-        while (cursor.format(dayFmt) in activeDays && streak < 365) {
-            streak++
-            cursor = cursor.minusDays(1)
-        }
-        return streak
+        return app.omkar.lockedin.nativeui.data.StreakStateProvider.compute(
+            dailyMap = activeDays.associateWith { 1 },
+            today = todayKey
+        ).current.coerceAtMost(365)
     }
 
     fun filterVisibleCheckIns(checkIns: List<PodCheckIn>, blockedUids: Set<String>): List<PodCheckIn> =

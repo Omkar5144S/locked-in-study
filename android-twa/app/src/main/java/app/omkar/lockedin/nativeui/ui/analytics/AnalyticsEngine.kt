@@ -180,36 +180,19 @@ object AnalyticsEngine {
         activeDates: Set<String>,
         todayKey: String,
         recoveredDates: Set<String> = emptySet()
-    ): Int {
-        val studied = activeDates + recoveredDates.filter { it <= todayKey }
-        if (studied.isEmpty()) return 0
-        var cursor = if (todayKey in studied) todayKey else (shiftDateKey(todayKey, -1) ?: return 0)
-        if (cursor !in studied) return 0
-        var streak = 0
-        while (cursor in studied) {
-            streak++
-            cursor = shiftDateKey(cursor, -1) ?: break
-        }
-        return streak
-    }
+    ): Int = app.omkar.lockedin.nativeui.data.StreakStateProvider.compute(
+        dailyMap = activeDates.associateWith { 1 },
+        today = todayKey,
+        recoveredDates = recoveredDates
+    ).current
 
     /** Longest run of consecutive study days across all saved history. */
-    fun computeLongestStreak(activeDates: Set<String>): Int {
-        if (activeDates.isEmpty()) return 0
-        val sorted = activeDates.sorted()
-        var longest = 1
-        var run = 1
-        for (index in 1 until sorted.size) {
-            val expected = shiftDateKey(sorted[index - 1], 1)
-            if (expected != null && expected == sorted[index]) {
-                run++
-                if (run > longest) longest = run
-            } else {
-                run = 1
-            }
-        }
-        return longest
-    }
+    fun computeLongestStreak(activeDates: Set<String>): Int =
+        if (activeDates.isEmpty()) 0
+        else app.omkar.lockedin.nativeui.data.StreakStateProvider.compute(
+            dailyMap = activeDates.associateWith { 1 },
+            today = activeDates.maxOrNull().orEmpty()
+        ).longest
 
     fun analyzeStreaks(
         dailyMinutes: Map<String, Int>,

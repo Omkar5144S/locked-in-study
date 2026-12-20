@@ -203,27 +203,11 @@ object RetentionLogic {
         dailyMap: Map<String, Int>,
         recoveredDates: Set<String>,
         today: String
-    ): Int {
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val cal = Calendar.getInstance().apply {
-            time = fmt.parse(today) ?: return 0
-        }
-        val todayActive = (dailyMap[today] ?: 0) > 0 || today in recoveredDates
-        if (!todayActive) {
-            cal.add(Calendar.DAY_OF_YEAR, -1)
-        }
-        var streak = 0
-        while (true) {
-            val key = fmt.format(cal.time)
-            if ((dailyMap[key] ?: 0) > 0 || key in recoveredDates) {
-                streak++
-                cal.add(Calendar.DAY_OF_YEAR, -1)
-            } else {
-                break
-            }
-        }
-        return streak
-    }
+    ): Int = StreakStateProvider.compute(
+        dailyMap = dailyMap,
+        today = today,
+        recoveredDates = recoveredDates
+    ).current
 
     fun computeWeeklyReport(
         dailyMap: Map<String, Int>,

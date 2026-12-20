@@ -392,8 +392,7 @@ object StudyHistoryStore {
 
     fun getTotalFocusMinutes(ctx: Context): Int = getDailyMinutesMap(ctx).values.sum()
 
-    fun getStreakDays(ctx: Context): Int =
-        computeCurrentStreak(getDailyMinutesMap(ctx), todayKey(), getRecoveredDates(ctx))
+    fun getStreakDays(ctx: Context): Int = StreakStateProvider.load(ctx).current
 
     fun getLastStudyDate(ctx: Context): String {
         val p = prefs(ctx)

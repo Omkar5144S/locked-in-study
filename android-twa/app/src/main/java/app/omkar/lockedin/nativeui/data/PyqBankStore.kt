@@ -771,7 +771,7 @@ object PyqBankStore {
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
     }
 
-    fun getDailyStreak(context: Context): Int = prefs(context).getInt(KEY_DAILY_STREAK, 0)
+    fun getDailyStreak(context: Context): Int = StreakStateProvider.load(context).current
 
     fun isDailyAnsweredToday(context: Context): Boolean =
         prefs(context).getString(KEY_LAST_DAILY_KEY, null) == todayKey()

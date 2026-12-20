@@ -145,7 +145,11 @@ object UsageInsightsCalculator {
             set(Calendar.MILLISECOND, 0)
         }
 
-        val currentStreak = StudyHistoryStore.computeCurrentStreak(dailyMinutes, todayKey, recoveredDates)
+        val currentStreak = app.omkar.lockedin.nativeui.data.StreakStateProvider.compute(
+            dailyMap = dailyMinutes,
+            today = todayKey,
+            recoveredDates = recoveredDates
+        ).current
         val streakDates = computeStreakDateSet(dailyMinutes, recoveredDates, todayKey, currentStreak)
 
         // End at the end of today's week (Saturday) so the 53x7 grid aligns cleanly by Sunday..Saturday.
