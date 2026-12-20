@@ -185,8 +185,11 @@ fun ConstellationScreen(
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
+                        val touchedCount = remember(graph) {
+                            graph.subjects.sumOf { s -> s.chapters.count { it.attempted > 0 } }
+                        }
                         Text(
-                            text = "${graph.masteredChapters}/${graph.totalChapters} chapters mastered • Tap a star to inspect",
+                            text = "${touchedCount}/${graph.totalChapters} touched · ${graph.masteredChapters}/${graph.totalChapters} mastered • Tap a star to inspect",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -528,10 +531,11 @@ fun ConstellationScreen(
                         )
                     }
                     Text(
-                        text = "${(chap.masteryScore * 100).toInt()}%",
+                        text = if (chap.attempted > 0) "${(chap.masteryScore * 100).toInt()}%" else "—",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = when {
+                            chap.attempted == 0 -> TextMuted
                             chap.masteryScore >= 0.7f -> EmeraldFocus
                             chap.masteryScore >= 0.4f -> AmberStreak
                             else -> TextMuted
