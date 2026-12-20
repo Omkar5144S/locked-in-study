@@ -33,6 +33,7 @@ object OfflineStateManager {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     _isOffline.value = false
+                    SyncRepository.onConnectivityRestored(context)
                 }
                 override fun onLost(network: Network) {
                     _isOffline.value = !hasActiveInternet(cm)

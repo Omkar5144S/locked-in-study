@@ -110,7 +110,9 @@ fun SettingsHub(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
+    var showCloudSyncDialog by remember { mutableStateOf(false) }
     var showSyllabusDialog by remember { mutableStateOf(false) }
+    val driveSyncState by app.omkar.lockedin.nativeui.data.SyncRepository.uiState.collectAsStateWithLifecycle()
     var showAiAssistant by remember { mutableStateOf(false) }
     var showStudyPods by remember { mutableStateOf(false) }
     var showSyllabusGapDialog by remember { mutableStateOf(false) }
@@ -168,6 +170,13 @@ fun SettingsHub(
             )
 
             SettingsCard(stringResource(R.string.card_account), AccountSummary(), Icons.Rounded.Person, onOpenAccount, palette)
+            SettingsCard(
+                "Cloud Sync",
+                driveSyncState.message,
+                Icons.Rounded.Notifications,
+                { showCloudSyncDialog = true },
+                palette
+            )
             SettingsCard(stringResource(R.string.card_study), StudySummary(), Icons.Rounded.Book, onOpenStudy, palette)
             SettingsCard("Syllabus", if (syllabusImported) "JEE Main syllabus (48 chapters)" else "Import JEE Main syllabus", Icons.Rounded.Book, { showSyllabusDialog = true }, palette)
             // Milestone H7: Syllabus Gap Finder (F7) entry.
@@ -235,6 +244,12 @@ fun SettingsHub(
             SettingsCard(stringResource(R.string.card_data), DataSummary(), Icons.Rounded.Info, onOpenData, palette)
             SettingsCard(stringResource(R.string.card_about), AboutSummary(), Icons.Rounded.Info, onOpenAbout, palette)
         }
+    }
+    if (showCloudSyncDialog) {
+        CloudSyncDialog(
+            palette = palette,
+            onDismiss = { showCloudSyncDialog = false }
+        )
     }
     if (showAiAssistant) {
         ByokOnboardingDialog(
