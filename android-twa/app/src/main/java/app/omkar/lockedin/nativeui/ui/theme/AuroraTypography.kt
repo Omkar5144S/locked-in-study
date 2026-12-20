@@ -39,14 +39,23 @@ object AuroraTypographyTokens {
         Font(R.font.jetbrains_mono, weight = FontWeight.Bold)
     )
 
-    /** Timer / counter override style: JetBrains Mono + tabular numerals. */
+    /** Timer / counter override style: 64sp JetBrains Mono + tabular numerals (H-D3). */
     val TimerStyle: TextStyle = TextStyle(
         fontFamily = JetBrainsMono,
         fontWeight = FontWeight.Bold,
-        fontSize = 56.sp,
-        lineHeight = 62.sp,
+        fontSize = 64.sp,
+        lineHeight = 70.sp,
         letterSpacing = (-1.5).sp,
         fontFeatureSettings = "tnum"
+    )
+
+    /** Overline style: 11sp Inter Medium uppercase tracking 1.2sp (H-D3). */
+    val OverlineStyle: TextStyle = TextStyle(
+        fontFamily = Inter,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 1.2.sp
     )
 }
 
@@ -81,16 +90,16 @@ val AuroraTypography: Typography = Typography(
     ),
     headlineMedium = TextStyle(
         fontFamily = AuroraTypographyTokens.SpaceGrotesk,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 36.sp,
         letterSpacing = 0.sp
     ),
     headlineSmall = TextStyle(
         fontFamily = AuroraTypographyTokens.SpaceGrotesk,
-        fontWeight = FontWeight.Medium,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
         letterSpacing = 0.sp
     ),
     titleLarge = TextStyle(
