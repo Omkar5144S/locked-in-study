@@ -907,13 +907,38 @@ fun NativeSettingsSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         defaultModels.forEach { preset ->
-                            FilterPill(
-                                label = preset,
-                                selected = modelInput.trim() == preset,
-                                onClick = { modelInput = preset }
-                            )
+                            val isSelected = modelInput.trim() == preset
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (isSelected) app.omkar.lockedin.core.design.VividTokens.Dark.deepFocus.copy(alpha = 0.14f)
+                                        else palette.surface2
+                                    )
+                                    .border(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) app.omkar.lockedin.core.design.VividTokens.Dark.deepFocus else palette.border,
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .clickable { modelInput = preset }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = preset,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSelected) app.omkar.lockedin.core.design.VividTokens.Dark.deepFocus else palette.textSecondary,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
+                    Text(
+                        text = "flash = fast/cheap · pro = smart/slow",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
                 }
 
                 TextButton(
