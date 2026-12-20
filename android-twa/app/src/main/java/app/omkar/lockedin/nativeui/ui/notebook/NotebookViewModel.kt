@@ -1376,7 +1376,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                         )
                     )
                 }
-                NotesStorage.saveDeck(ctx, _state.value.activeDeck!!)
+                _state.value.activeDeck?.let { NotesStorage.saveDeck(ctx, it) }
             } else {
                 _state.update {
                     it.copy(syncStatus = NotesSyncStatus(NotesSyncState.OFFLINE, message = result.exceptionOrNull()?.message ?: "Merge failed"))

@@ -89,8 +89,9 @@ object AccountMigrationManager {
             .addOnSuccessListener { result ->
                 if (!cont.isActive) return@addOnSuccessListener
                 val token = result.accessToken
-                if (result.hasResolution() && result.pendingIntent != null) {
-                    val intentSenderReq = IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build()
+                val pending = result.pendingIntent
+                if (result.hasResolution() && pending != null) {
+                    val intentSenderReq = IntentSenderRequest.Builder(pending.intentSender).build()
                     onResolutionRequired(intentSenderReq)
                     cont.resume(Result.success(""))
                 } else if (!token.isNullOrBlank()) {
@@ -129,8 +130,9 @@ object AccountMigrationManager {
             .addOnSuccessListener { result ->
                 if (!cont.isActive) return@addOnSuccessListener
                 val token = result.accessToken
-                if (result.hasResolution() && result.pendingIntent != null) {
-                    val intentSenderReq = IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build()
+                val pending = result.pendingIntent
+                if (result.hasResolution() && pending != null) {
+                    val intentSenderReq = IntentSenderRequest.Builder(pending.intentSender).build()
                     onResolutionRequired(intentSenderReq)
                     cont.resume(Result.success(""))
                 } else if (!token.isNullOrBlank()) {

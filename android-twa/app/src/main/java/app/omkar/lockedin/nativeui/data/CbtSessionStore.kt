@@ -461,8 +461,9 @@ object CbtSessionStore {
                 q.questionId != null && q.selectedOption != null && q.isCorrect != null &&
                     !q.chapter.equals("External / OMR", true) && !q.chapter.equals("General", true)
             }.forEach { q ->
+                val qId = q.questionId ?: return@forEach
                 attemptRepository.recordAttempt(
-                    questionId = q.questionId!!,
+                    questionId = qId,
                     subject = q.subjectName,
                     chapter = q.chapter,
                     correct = q.isCorrect == true,

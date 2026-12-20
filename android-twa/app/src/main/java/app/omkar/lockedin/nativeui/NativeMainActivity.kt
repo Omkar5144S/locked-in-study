@@ -1214,7 +1214,11 @@ class NativeMainActivity : ComponentActivity() {
                         repeat(3) { pulse ->
                             this@NativeMainActivity.window?.decorView?.performHapticFeedback(
                                 if (pulse % 2 == 0) {
-                                    android.view.HapticFeedbackConstants.CONFIRM
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                                        android.view.HapticFeedbackConstants.CONFIRM
+                                    } else {
+                                        android.view.HapticFeedbackConstants.CLOCK_TICK
+                                    }
                                 } else {
                                     android.view.HapticFeedbackConstants.LONG_PRESS
                                 }

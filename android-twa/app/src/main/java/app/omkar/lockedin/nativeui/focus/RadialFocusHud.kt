@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
@@ -515,11 +516,10 @@ fun FloatingQuickControlCard(
                     .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(HudObsidian.copy(alpha = 0.96f))
                     .border(1.2.dp, subjectColor.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusLg))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {}
-                    )
+                    .pointerInput(Unit) {
+                        // Consume taps on the HUD card so they do not dismiss via the scrim beneath.
+                        detectTapGestures { }
+                    }
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {

@@ -1996,7 +1996,8 @@ internal fun ProNotebookStudio(
 
                         val cw = latestCanvasSize.width.toFloat().coerceAtLeast(1f)
                         val ch = latestCanvasSize.height.toFloat().coerceAtLeast(1f)
-                        val isFlagCanceled = (event.flags and MotionEvent.FLAG_CANCELED) != 0
+                        val isFlagCanceled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            (event.flags and MotionEvent.FLAG_CANCELED) != 0
 
                         when (action) {
                             MotionEvent.ACTION_CANCEL -> {
@@ -4035,7 +4036,8 @@ internal fun ProNotebookStudio(
                         }
                         val dw = latestZoomDockSize.width.toFloat().coerceAtLeast(1f)
                         val dh = latestZoomDockSize.height.toFloat().coerceAtLeast(1f)
-                        val isFlagCanceled = (event.flags and MotionEvent.FLAG_CANCELED) != 0
+                        val isFlagCanceled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            (event.flags and MotionEvent.FLAG_CANCELED) != 0
 
                         fun isDockPalm(ev: MotionEvent, pIdx: Int): Boolean {
                             val tt = ev.getToolType(pIdx)

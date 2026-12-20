@@ -17,6 +17,10 @@ interface SessionEntityDao {
     @Query("SELECT * FROM sessions WHERE dateKey = :dateKey ORDER BY timestampMs DESC")
     suspend fun getByDateKey(dateKey: String): List<SessionEntity>
 
+    /** Bounded recent query for UI timelines; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM sessions ORDER BY timestampMs DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 500): List<SessionEntity>
+
     @Query("SELECT * FROM sessions ORDER BY timestampMs DESC")
     suspend fun getAll(): List<SessionEntity>
 
@@ -38,6 +42,10 @@ interface MistakeEntityDao {
     @Query("SELECT * FROM mistakes WHERE dateKey = :dateKey ORDER BY timestampMs DESC")
     suspend fun getByDateKey(dateKey: String): List<MistakeEntity>
 
+    /** Bounded recent query for UI lists; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM mistakes ORDER BY timestampMs DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 500): List<MistakeEntity>
+
     @Query("SELECT * FROM mistakes ORDER BY timestampMs DESC")
     suspend fun getAll(): List<MistakeEntity>
 
@@ -58,6 +66,10 @@ interface PyqAttemptEntityDao {
 
     @Query("SELECT * FROM pyq_attempts WHERE questionId = :questionId ORDER BY timestampMs DESC")
     suspend fun getByQuestionId(questionId: String): List<PyqAttemptEntity>
+
+    /** Bounded recent query for analytics/UI; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM pyq_attempts ORDER BY timestampMs DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 1000): List<PyqAttemptEntity>
 
     @Query("SELECT * FROM pyq_attempts ORDER BY timestampMs DESC")
     suspend fun getAll(): List<PyqAttemptEntity>
@@ -152,6 +164,10 @@ interface CardEntityDao {
     @Query("SELECT * FROM cards WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): CardEntity?
 
+    /** Bounded due-card query for review queues; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM cards ORDER BY dueAt ASC LIMIT :limit")
+    suspend fun getDueLimited(limit: Int = 200): List<CardEntity>
+
     @Query("SELECT * FROM cards ORDER BY dueAt ASC")
     suspend fun getAll(): List<CardEntity>
 
@@ -173,6 +189,10 @@ interface MockTestDao {
     @Query("SELECT * FROM mock_tests WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): MockTestEntity?
 
+    /** Bounded recent query for mock history UI; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM mock_tests ORDER BY startedAt DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 100): List<MockTestEntity>
+
     @Query("SELECT * FROM mock_tests ORDER BY startedAt DESC")
     suspend fun getAll(): List<MockTestEntity>
 
@@ -190,6 +210,10 @@ interface MockResultDao {
 
     @Query("SELECT * FROM mock_results WHERE mockTestId = :mockTestId LIMIT 1")
     suspend fun getByMockTestId(mockTestId: String): MockResultEntity?
+
+    /** Bounded query for recent mock results; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM mock_results ORDER BY id DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 100): List<MockResultEntity>
 
     @Query("SELECT * FROM mock_results ORDER BY id ASC")
     suspend fun getAll(): List<MockResultEntity>
@@ -258,6 +282,10 @@ interface FormulaBankDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(entity: FormulaBankEntryEntity)
 
+    /** Bounded query for formula bank UI; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM formula_bank ORDER BY subject ASC, createdAt DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 500): List<FormulaBankEntryEntity>
+
     @Query("SELECT * FROM formula_bank ORDER BY subject ASC, createdAt DESC")
     suspend fun getAll(): List<FormulaBankEntryEntity>
 
@@ -276,6 +304,10 @@ interface FormulaBankDao {
 interface SessionTemplateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: SessionTemplateEntity)
+
+    /** Bounded query for template picker UI; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM session_templates ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 100): List<SessionTemplateEntity>
 
     @Query("SELECT * FROM session_templates ORDER BY createdAt DESC")
     suspend fun getAll(): List<SessionTemplateEntity>
@@ -299,6 +331,10 @@ interface BookmarkDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entities: List<BookmarkEntity>)
 
+    /** Bounded query for bookmarks UI; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM bookmarks ORDER BY createdAtMs DESC, questionId ASC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 500): List<BookmarkEntity>
+
     @Query("SELECT * FROM bookmarks ORDER BY createdAtMs DESC, questionId ASC")
     suspend fun getAll(): List<BookmarkEntity>
 
@@ -311,6 +347,10 @@ interface BookmarkDao {
 interface LectureCheckpointDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entities: List<LectureCheckpointEntity>)
+
+    /** Bounded query for lecture checkpoints UI; use [getAll] only for migrations/exports. */
+    @Query("SELECT * FROM lecture_checkpoints ORDER BY timestampMs DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 500): List<LectureCheckpointEntity>
 
     @Query("SELECT * FROM lecture_checkpoints ORDER BY timestampMs DESC")
     suspend fun getAll(): List<LectureCheckpointEntity>

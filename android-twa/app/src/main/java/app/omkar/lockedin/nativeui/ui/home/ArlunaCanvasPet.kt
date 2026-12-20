@@ -563,7 +563,13 @@ fun ArlunaCanvasPet(
         }
 
         fun triggerAffection() {
-            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            view.performHapticFeedback(
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    HapticFeedbackConstants.CONFIRM
+                } else {
+                    HapticFeedbackConstants.CLOCK_TICK
+                }
+            )
             happyUntilMs = System.currentTimeMillis() + 1_400L
             happyPulse = 1f
             coroutineScope.launch {

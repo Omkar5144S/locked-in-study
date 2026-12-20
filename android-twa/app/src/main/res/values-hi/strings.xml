@@ -157,7 +157,7 @@
   <string name="settings_backup_copied">बैकअप JSON क्लिपबोर्ड पर कॉपी हो गया</string>
   <string name="settings_export_json">JSON एक्सपोर्ट</string>
   <string name="settings_import_json">JSON इम्पोर्ट</string>
-  <string name="settings_updates_title">ऐप अपडेट (v%1$s)</string>
+  <string name="settings_updates_title">ऐप अपडेट</string>
   <string name="settings_updates_subtitle">सीधा इन-ऐप GitHub रिलीज़ अपडेटर</string>
   <string name="settings_check_updates">अपडेट जांचें</string>
   <string name="settings_install_apk">%1$s इंस्टॉल करें</string>

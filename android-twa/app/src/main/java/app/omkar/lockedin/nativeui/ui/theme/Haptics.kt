@@ -33,8 +33,15 @@ class LockedInHaptics(private val view: View) {
         if (isEnabled()) view.performHapticFeedback(constant)
     }
 
+    private fun confirmConstant(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.CONFIRM
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+
     /** Button tap and generic success. */
-    fun confirm() = perform(HapticFeedbackConstants.CONFIRM)
+    fun confirm() = perform(confirmConstant())
 
     /** Validation failure / rejected action. */
     fun reject() = perform(
@@ -49,7 +56,7 @@ class LockedInHaptics(private val view: View) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HapticFeedbackConstants.TOGGLE_ON
         } else {
-            HapticFeedbackConstants.CONFIRM
+            HapticFeedbackConstants.CLOCK_TICK
         }
     )
 
@@ -88,10 +95,10 @@ class LockedInHaptics(private val view: View) {
                     vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
                 }
             }.onFailure {
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                view.performHapticFeedback(confirmConstant())
             }
         } else {
-            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            view.performHapticFeedback(confirmConstant())
         }
     }
 

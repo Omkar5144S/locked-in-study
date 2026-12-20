@@ -1060,8 +1060,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 PodLogic.filterVisibleCheckIns(latest.podCheckIns, blocked)
             }
-            val nextRoom = remoteRoom ?: latest.activeRoom
-            val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom!!)
+            val nextRoom = remoteRoom ?: latest.activeRoom ?: return@update latest
+            val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom)
             val nextErr = if (nextOffline) formatSyncError(repository.lastSyncError) else null
             val activePeerIds = nextRoster.map { it.peerId }.toSet()
             val prunedActivities = latest.peerActivities.filterKeys { it in activePeerIds }

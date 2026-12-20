@@ -162,13 +162,15 @@ class WebRtcRoomClient(context: Context) {
             val current = peerConnections[remoteUid] ?: continue
             if (current.offerer) {
                 if (!signal?.answerSdp.isNullOrBlank() && current.appliedRemoteAnswer != signal?.answerSdp) {
+                    val answerSdp = signal?.answerSdp ?: continue
                     applyRemoteDescription(remoteUid, current,
-                        SessionDescription(SessionDescription.Type.ANSWER, signal!!.answerSdp), publish)
+                        SessionDescription(SessionDescription.Type.ANSWER, answerSdp), publish)
                 }
                 signal?.offerIceCandidates?.forEach { candidate -> addRemoteCandidate(current, candidate) }
             } else if (!signal?.offerSdp.isNullOrBlank() && current.appliedRemoteOffer != signal?.offerSdp) {
+                val offerSdp = signal?.offerSdp ?: continue
                 applyRemoteDescription(remoteUid, current,
-                    SessionDescription(SessionDescription.Type.OFFER, signal!!.offerSdp), publish)
+                    SessionDescription(SessionDescription.Type.OFFER, offerSdp), publish)
             }
             signal?.answerIceCandidates?.forEach { candidate -> addRemoteCandidate(current, candidate) }
         }
@@ -675,11 +677,16 @@ class WebRtcRoomClient(context: Context) {
                     }
                     isFrontCamera = enumerator.isFrontFacing(frontCam)
                     videoCapturer = enumerator.createCapturer(frontCam, null)
+                    val capturer = videoCapturer ?: run {
+                        _mediaState.update { it.copy(mediaStatus = "Camera capturer unavailable") }
+                        return false
+                    }
                     surfaceTextureHelper = SurfaceTextureHelper.create("LockedInCamThread", egl)
-                    videoSource = f.createVideoSource(videoCapturer!!.isScreencast)
-                    videoCapturer!!.initialize(surfaceTextureHelper, appContext, videoSource!!.capturerObserver)
-                    videoCapturer!!.startCapture(if (_mediaState.value.batterySaver) 640 else 1280, if (_mediaState.value.batterySaver) 360 else 720, if (_mediaState.value.batterySaver) 15 else 24)
-                    localVideoTrack = f.createVideoTrack("LOCKEDIN_VIDEO_0", videoSource)
+                    val newVideoSource = f.createVideoSource(capturer.isScreencast)
+                    videoSource = newVideoSource
+                    capturer.initialize(surfaceTextureHelper, appContext, newVideoSource.capturerObserver)
+                    capturer.startCapture(if (_mediaState.value.batterySaver) 640 else 1280, if (_mediaState.value.batterySaver) 360 else 720, if (_mediaState.value.batterySaver) 15 else 24)
+                    localVideoTrack = f.createVideoTrack("LOCKEDIN_VIDEO_0", newVideoSource)
                 } else {
                     videoCapturer?.startCapture(if (_mediaState.value.batterySaver) 640 else 1280, if (_mediaState.value.batterySaver) 360 else 720, if (_mediaState.value.batterySaver) 15 else 24)
                 }

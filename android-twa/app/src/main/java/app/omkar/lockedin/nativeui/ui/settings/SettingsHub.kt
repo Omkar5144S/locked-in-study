@@ -562,7 +562,7 @@ fun AboutSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.settings_updates_title, appVersion),
+                        text = "${stringResource(R.string.settings_updates_title)} (v$appVersion)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.textPrimary,

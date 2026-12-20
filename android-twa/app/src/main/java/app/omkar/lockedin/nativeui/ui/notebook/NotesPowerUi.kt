@@ -250,8 +250,7 @@ fun PageAudioStrip(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) return@rememberLauncherForActivityResult
+    fun startRecording() {
         val now = System.currentTimeMillis()
         val file = File(NotesStorage.mediaDir(context), NotesPowerStore.pageAudioFileName(pageId, now))
         try {
@@ -276,6 +275,11 @@ fun PageAudioStrip(
             recording = false
             if (file.exists()) file.delete()
         }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) return@rememberLauncherForActivityResult
+        startRecording()
     }
 
     fun stopRecording() {
@@ -354,32 +358,32 @@ fun PageAudioStrip(
             Text(stringResource(R.string.notes_page_audio_title), style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
             Spacer(Modifier.weight(1f))
             if (recording) {
-                IconButton(onClick = { stopRecording() }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { stopRecording() }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Stop, "Stop recording", tint = LockedInColors.Rose400Alt)
                 }
             } else {
                 IconButton(
                     onClick = {
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            startRecording()
                         } else {
                             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(Icons.Rounded.Mic, "Record page audio", tint = palette.textPrimary)
                 }
             }
             if (currentPath.isNotBlank()) {
-                IconButton(onClick = { togglePlayback() }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { togglePlayback() }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         if (playing) "Pause" else "Play",
                         tint = palette.textPrimary
                     )
                 }
-                IconButton(onClick = { onClear(); currentPath = "" }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { onClear(); currentPath = "" }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.DeleteOutline, "Delete audio", tint = palette.textSecondary)
                 }
             }

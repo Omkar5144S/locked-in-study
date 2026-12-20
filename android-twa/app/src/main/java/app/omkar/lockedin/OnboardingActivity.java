@@ -163,11 +163,7 @@ public class OnboardingActivity extends Activity {
     private void openBatteryExemption() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:" + getPackageName())));
-                return;
-            } catch (Exception ignored) {}
-            try {
+                // Play policy safe: open standard battery optimization settings list instead of direct exemption prompt.
                 startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             } catch (Exception ignored) {}
         }
