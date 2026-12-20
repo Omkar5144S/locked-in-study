@@ -86,6 +86,18 @@ object StreakFreezeLogic {
         return if (safe == 1) "1 shield" else "$safe shields"
     }
 
+    /** Milestone E4: visible shield progress line for TodayCommandCenter. */
+    fun shieldProgressLine(available: Int, cleanDays: Int): String? {
+        val safeAvail = available.coerceIn(0, MAX_FREEZES)
+        val safeClean = cleanDays.coerceAtLeast(0)
+        return when {
+            safeAvail >= MAX_FREEZES -> "Max shields"
+            safeAvail >= 1 -> "1 shield"
+            safeClean in 1 until CLEAN_DAYS_TO_EARN -> "$safeClean/$CLEAN_DAYS_TO_EARN to shield"
+            else -> null
+        }
+    }
+
     fun load(context: Context): State {
         val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val frozen = p.getStringSet(KEY_FROZEN_DATES, emptySet()).orEmpty()

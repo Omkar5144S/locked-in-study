@@ -480,11 +480,12 @@ fun TodayCommandCenter(
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
-        // C15: subtle shield copy when streak freezes are banked.
-        StreakFreezeLogic.shieldLine(StreakFreezeLogic.load(ctx).available)?.let { shield ->
+        // E4: visible streak-freeze shield progress (no icon, no progress bar, 12sp).
+        val freezeState = StreakFreezeLogic.load(ctx)
+        StreakFreezeLogic.shieldProgressLine(freezeState.available, freezeState.cleanDays)?.let { shield ->
             Text(
-                text = "Streak shield: $shield",
-                style = MaterialTheme.typography.labelSmall,
+                text = shield,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                 color = vivid.recovery,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
