@@ -590,7 +590,7 @@
   <string name="nb_auto_solve_math">Auto-Solve Math (=)</string>
   <string name="nb_auto_solve_hint">Show a tappable answer when a handwritten equation ends with =</string>
   <string name="nb_default_palm_guard">Default Palm Guard</string>
-  <string name="nb_hands_scroll_only">Hands = Scroll / Pan Only</string>
+  <string name="nb_hands_scroll_only">Fingers scroll / pan · stylus draws</string>
   <string name="nb_hands_scroll_hint">Finger touches pan/zoom while stylus draws ink</string>
   <string name="nb_stylus_primary">Stylus Barrel Primary Button</string>
   <string name="nb_stylus_hold">Stylus Hold Action</string>
