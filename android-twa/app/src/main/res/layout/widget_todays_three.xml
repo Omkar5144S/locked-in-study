@@ -1,8 +1,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_todays_three_root"
     android:orientation="vertical"
     android:padding="14dp"
     android:background="#151923"
+    tools:ignore="Overdraw"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -13,7 +15,7 @@
         android:layout_height="wrap_content">
 
         <TextView
-            android:text="TODAY'S 3 • LOCKED-IN"
+            android:text="@string/widget_todays_three_header"
             android:textColor="#34D399"
             android:textStyle="bold"
             android:textSize="11sp"
@@ -23,7 +25,7 @@
 
         <Button
             android:id="@+id/widget_todays_log_25m"
-            android:text="+25m"
+            android:text="@string/widget_todays_log_25m"
             android:textColor="#F8FAFC"
             android:backgroundTint="#334155"
             android:textSize="11sp"
@@ -37,7 +39,7 @@
 
         <Button
             android:id="@+id/widget_todays_quick_focus"
-            android:text="Start"
+            android:text="@string/widget_todays_start"
             android:textColor="#070B14"
             android:backgroundTint="#34D399"
             android:textSize="11sp"
@@ -51,7 +53,7 @@
 
     <TextView
         android:id="@+id/widget_mission_1"
-        android:text="1. Start a 25m focus sprint"
+        android:text="@string/widget_mission_default_1"
         android:textColor="#F8FAFC"
         android:textSize="13sp"
         android:maxLines="1"
@@ -62,7 +64,7 @@
 
     <TextView
         android:id="@+id/widget_mission_2"
-        android:text="2. Clear due flashcards"
+        android:text="@string/widget_mission_default_2"
         android:textColor="#CBD5E1"
         android:textSize="13sp"
         android:maxLines="1"
@@ -73,7 +75,7 @@
 
     <TextView
         android:id="@+id/widget_mission_3"
-        android:text="3. Solve 10 weak-chapter PYQs"
+        android:text="@string/widget_mission_default_3"
         android:textColor="#94A3B8"
         android:textSize="13sp"
         android:maxLines="1"

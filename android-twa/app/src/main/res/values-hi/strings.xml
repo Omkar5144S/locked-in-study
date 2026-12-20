@@ -4,7 +4,6 @@
   <string name="device_admin_description">सक्रिय LOCKED-IN फोकस ब्लॉक के दौरान वैकल्पिक एंटी-अनइंस्टॉल लॉक। फोकस सेशन खत्म होते ही अपने-आप बंद हो जाता है।</string>
 
   <!-- Language Switcher -->
-  <string name="settings_language_label">ऐप की भाषा</string>
   <string name="lang_system">सिस्टम डिफ़ॉल्ट</string>
   <string name="lang_english">English</string>
   <string name="lang_hindi">हिन्दी</string>
@@ -15,9 +14,6 @@
   <string name="nav_notes">नोट्स</string>
   <string name="nav_rooms">रूम</string>
   <string name="nav_insights">इनसाइट्स</string>
-  <string name="nav_usage">उपयोग</string>
-  <string name="nav_analytics">विश्लेषण</string>
-  <string name="nav_calendar">कैलेंडर</string>
   <string name="insights_tab_overview">अवलोकन</string>
   <string name="insights_tab_calendar">कैलेंडर</string>
   <string name="insights_tab_app_usage">ऐप उपयोग</string>
@@ -25,18 +21,15 @@
   <string name="focus_start_focus">फोकस शुरू करें</string>
   <string name="cd_streak">स्ट्रीक</string>
   <string name="cd_streak_coins">स्ट्रीक %1$d, कॉइन %2$d</string>
-  <string name="cd_study_store_coins">स्टडी स्टोर और कॉइन</string>
   <string name="cd_leaderboard">लीडरबोर्ड</string>
   <string name="cd_soundscapes">फोकस साउंडस्केप</string>
   <string name="cd_settings">सेटिंग्स</string>
-  <string name="cd_profile">प्रोफ़ाइल</string>
   <string name="action_not_now">अभी नहीं</string>
 
   <!-- Onboarding & Auth -->
   <string name="onboarding_welcome_title">LOCKED-IN में स्वागत है</string>
   <string name="onboarding_dismiss">बंद करें</string>
   <string name="onboarding_intro_body">आपके स्टडी लॉग, नोटबुक (.json.gz) और फोकस टाइमर डिवाइस पर 100% ऑफ़लाइन काम करते हैं। अपने Guest प्रोफ़ाइल को लिंक करने और Google Drive appDataFolder में बैकअप रखने के लिए Sign In करें या नया अकाउंट बनाएं।</string>
-  <string name="onboarding_connecting_google">Google से जुड़ रहा है…</string>
   <string name="onboarding_continue_google">Google के साथ जारी रखें</string>
   <string name="onboarding_sign_in_email">Sign In (ईमेल)</string>
   <string name="onboarding_create_account_email">नया अकाउंट बनाएं (ईमेल)</string>
@@ -49,7 +42,6 @@
   <string name="onboarding_forgot_password">पासवर्ड भूल गए?</string>
   <string name="onboarding_drive_authorized">Drive appDataFolder अधिकृत है ✓</string>
   <string name="onboarding_drive_authorize_cta">एक टैप में Google Drive अधिकृत करें</string>
-  <string name="onboarding_working">प्रोसेस हो रहा है…</string>
   <string name="onboarding_link_save_account">अकाउंट लिंक और सेव करें</string>
   <string name="onboarding_backup_drive">Drive बैकअप</string>
   <string name="onboarding_restore_drive">Drive रीस्टोर</string>
@@ -161,10 +153,7 @@
   <string name="settings_updates_subtitle">सीधा इन-ऐप GitHub रिलीज़ अपडेटर</string>
   <string name="settings_check_updates">अपडेट जांचें</string>
   <string name="settings_install_apk">%1$s इंस्टॉल करें</string>
-  <string name="settings_version_debug">v%1$s • लॉन्ग-प्रेस: ink latency debug</string>
   <string name="settings_version_plain">v%1$s</string>
-  <string name="settings_latency_on">Ink latency ओवरले चालू</string>
-  <string name="settings_latency_off">Ink latency ओवरले बंद</string>
   <string name="settings_import_dialog_title">बैकअप JSON इम्पोर्ट करें</string>
   <string name="settings_import_dialog_label">यहाँ एक्सपोर्ट किया गया JSON पेस्ट करें</string>
   <string name="settings_restore">रीस्टोर करें</string>
@@ -177,7 +166,6 @@
   <string name="profile_pet_level_title">%1$s • Lv.%2$d (%3$s)</string>
   <string name="profile_rename">नाम बदलें</string>
   <string name="profile_stat_total_focus">कुल फोकस</string>
-  <string name="profile_stat_mins_logged">%1$d मिनट दर्ज</string>
   <string name="profile_stat_current_streak">मौजूदा स्ट्रीक</string>
   <string name="profile_streak_day">%1$d दिन</string>
   <string name="profile_streak_days">%1$d दिन</string>
@@ -203,8 +191,6 @@
   <string name="settings_sound_effects_desc">टैप, फ़ोकस पूरा होने और रिवॉर्ड पर हल्की आवाज़</string>
   <string name="settings_haptics_title">हैप्टिक्स</string>
   <string name="settings_haptics_desc">बटन, टाइमर और साइन-इन पर हल्का वाइब्रेशन</string>
-  <string name="profile_drive_connected">Google Drive appDataFolder जुड़ा है • बैकअप/रीस्टोर के लिए टैप करें</string>
-  <string name="profile_drive_tap_sync">एक-टैप Google Drive appDataFolder बैकअप और सिंक</string>
   <string name="profile_sign_out">Sign out</string>
   <string name="profile_signed_out_toast">Sign out हो गया — Guest मोड चालू है</string>
   <string name="profile_sign_out_desc">Sign-in पहचान और Drive टोकन हटाता है; ऑफ़लाइन Guest मोड में लौटता है।</string>
@@ -224,19 +210,13 @@
   <string name="focus_mode_custom">कस्टम (%1$dm)</string>
   <string name="focus_cbt_pill">CBT 180m</string>
   <string name="focus_today_mins">आज %1$dm</string>
-  <string name="focus_subject_placeholder">आप क्या पढ़ रहे हैं?</string>
-  <string name="focus_subject_placeholder_long">आप क्या पढ़ रहे हैं? (जैसे Rotational Motion)</string>
-  <string name="focus_subject_label">विषय / टास्क टैग</string>
   <string name="focus_cd_log_question">सवाल लैप दर्ज करें</string>
-  <string name="focus_question_lap_short">+1 Q • %1$d (%2$s)</string>
   <string name="focus_question_lap_long">+1 Q (2:00 लैप) • %1$d (%2$s)</string>
   <string name="focus_cd_flag_mistake">गलती फ्लैग करें</string>
   <string name="focus_locked_time">लॉक्ड (%1$s)</string>
   <string name="focus_pause">रोकें</string>
   <string name="focus_resume">जारी रखें</string>
-  <string name="focus_start">फोकस शुरू करें</string>
   <string name="focus_reset">रीसेट</string>
-  <string name="focus_locked">लॉक्ड</string>
   <string name="focus_escape">बाहर निकलें</string>
   <string name="focus_cd_emergency_unlock">इमरजेंसी अनलॉक</string>
   <string name="focus_cd_decrease_5m">5 मिनट घटाएं</string>
@@ -314,9 +294,6 @@
   <string name="rooms_cd_refresh">रूम रिफ्रेश करें</string>
   <string name="rooms_joining">जुड़ रहे हैं…</string>
   <string name="rooms_create">बनाएं</string>
-  <string name="rooms_notebook_card_title">विषय नोटबुक</string>
-  <string name="rooms_notebook_card_sub">ऑफ़लाइन नोटबुक • फ़ोटो और स्टाइलस इंक</string>
-  <string name="rooms_open">खोलें</string>
   <string name="rooms_retry_sync">सिंक दोबारा करें</string>
   <string name="rooms_cloud_blocked_title">क्लाउड सिंक ब्लॉक है (HTTP 403: PERMISSION_DENIED)</string>
   <string name="rooms_cloud_blocked_body">ऑफ़लाइन/लोकल रूम मोड चालू है ताकि आपका टाइमर और चैट चलता रहे। लाइव क्लाउड सिंक के लिए firestore.rules डिप्लॉय करें या Firebase Console में Anonymous Sign-In चालू करें।</string>
@@ -600,7 +577,6 @@
   <string name="nb_page">पेज</string>
   <string name="nb_next">अगला</string>
   <string name="nb_import_page">पेज आयात करें</string>
-  <string name="pyq_streak_days">%1$d दिन</string>
   <string name="pyq_back">← वापस</string>
   <string name="pyq_no_questions">कोई प्रश्न उपलब्ध नहीं है।</string>
   <string name="pyq_common_trap">सामान्य गलती</string>
@@ -657,7 +633,6 @@
   <string name="cal_device_optional">डिवाइस कैलेंडर (वैकल्पिक)</string>
   <string name="cal_less">कम</string>
   <string name="cal_more">अधिक</string>
-  <string name="cal_log_session">सत्र दर्ज करें</string>
   <string name="cal_cam">कैमरा</string>
   <string name="cal_photo">फ़ोटो</string>
   <string name="cal_quick_log_title">त्वरित अध्ययन सत्र लॉग</string>
@@ -795,13 +770,11 @@
   <string name="appearance_theme_preview">थीम पूर्वावलोकन</string>
   <string name="pyq_start_practice">अभ्यास शुरू करें</string>
   <string name="today_title">आज</string>
-  <string name="today_greeting">अगला कदम, एक नज़र में</string>
   <string name="today_search">नोट्स, PYQ, क्रियाएँ खोजें…</string>
   <string name="today_reviews_due">%1$d समीक्षाएँ पूरी करें</string>
   <string name="today_weak_chapter">कमजोर अध्याय</string>
   <string name="today_pyq">PYQ अभ्यास</string>
   <string name="today_minutes">~%1$d मिनट</string>
-  <string name="today_recent_note">जारी रखें: %1$s</string>
   <string name="today_empty">शुरुआत के लिए 5 मिनट फोकस करें</string>
   <string name="today_three">आज के 3 काम</string>
   <string name="today_capture">कैप्चर</string>
@@ -867,4 +840,18 @@
   <string name="focus_c_actions">✦ क्रियाएँ</string>
   <string name="focus_c_parking_entry">व्याकुल करने वाला विचार पार्क करें</string>
   <string name="focus_c_nice_work">बहुत बढ़िया!</string>
+  <string name="widget_exam_header">LOCKED-IN • काउंटडाउन</string>
+  <string name="widget_exam_default_title">सेटिंग्स में परीक्षा तिथि सेट करें</string>
+  <string name="widget_exam_default_today">आज 0 मिनट पढ़ाई</string>
+  <string name="widget_focus_header">LOCKED-IN • फ़ोकस</string>
+  <string name="widget_focus_default_stats">पढ़ाई समय • स्ट्रीक</string>
+  <string name="widget_focus_start">फ़ोकस शुरू करें</string>
+  <string name="widget_balance_header">स्क्रीन समय और पढ़ाई</string>
+  <string name="widget_balance_default_stats">आज की पढ़ाई और स्क्रीन समय</string>
+  <string name="widget_todays_three_header">आज के 3 • LOCKED-IN</string>
+  <string name="widget_todays_log_25m">+25मि</string>
+  <string name="widget_todays_start">शुरू</string>
+  <string name="widget_mission_default_1">1. 25 मिनट का फ़ोकस स्प्रिंट शुरू करें</string>
+  <string name="widget_mission_default_2">2. बकाया फ़्लैशकार्ड पूरा करें</string>
+  <string name="widget_mission_default_3">3. कमज़ोर अध्याय के 10 PYQ हल करें</string>
 </resources>

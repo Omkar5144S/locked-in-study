@@ -630,7 +630,7 @@ internal fun ProNotebookStudio(
     var isExportingPdf by remember { mutableStateOf(false) }
     // R2 Step 3: export options dialog state.
     var showExportDialog by remember { mutableStateOf(false) }
-    var exportScope by remember { mutableStateOf(0) } // 0 whole notebook, 1 current page, 2 range
+    var exportScope by remember { androidx.compose.runtime.mutableIntStateOf(0) } // 0 whole notebook, 1 current page, 2 range
     var exportRangeFrom by remember { mutableStateOf("1") }
     var exportRangeTo by remember { mutableStateOf("") }
     var exportIncludeTitle by remember { mutableStateOf(true) }

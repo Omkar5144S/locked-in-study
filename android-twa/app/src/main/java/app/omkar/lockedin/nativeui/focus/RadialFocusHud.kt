@@ -118,6 +118,7 @@ private fun rememberReducedMotionFlag(): Boolean {
 }
 
 // Cyberpunk Tactical HUD palette
+// K11: Intentional per-feature Radial Focus HUD high-contrast dark palette.
 val HudObsidian = Color(0xFF070911)
 val HudGlassNode = Color(0xFF0B0E1A)
 val HudBezel = Color(0xFF1E293B)

@@ -522,7 +522,7 @@ class WebRtcRoomClient(context: Context) {
                 )
             }
             entry.connection.let {
-            try { it.close(); it.dispose() } catch (_: Throwable) { }
+            try { it.close(); it.dispose() } catch (_: Throwable) { /* best-effort PeerConnection teardown */ }
             }
         }
         clearRemoteTrack(remoteUid)
@@ -538,7 +538,7 @@ class WebRtcRoomClient(context: Context) {
                         else -> Unit
                     }
                 }
-            } catch (_: Throwable) { }
+            } catch (_: Throwable) { /* best-effort WebRTC cleanup */ }
         }
     }
 
@@ -639,8 +639,8 @@ class WebRtcRoomClient(context: Context) {
             localAudioTrack = null
             audioSource = null
             updatePeerLocalTracks()
-            try { trackToDispose?.dispose() } catch (_: Throwable) {}
-            try { sourceToDispose?.dispose() } catch (_: Throwable) {}
+            try { trackToDispose?.dispose() } catch (_: Throwable) { /* best-effort track disposal */ }
+            try { sourceToDispose?.dispose() } catch (_: Throwable) { /* best-effort source disposal */ }
             applyAudioRouting(isMicEnabled = false, route = _mediaState.value.audioRoute)
             _mediaState.update {
                 it.copy(
@@ -706,6 +706,7 @@ class WebRtcRoomClient(context: Context) {
             try {
                 videoCapturer?.stopCapture()
             } catch (_: Throwable) {
+                // Intentional: best-effort camera stop before disabling track.
             }
             localVideoTrack?.setEnabled(false)
             updatePeerLocalTracks()
@@ -745,8 +746,8 @@ class WebRtcRoomClient(context: Context) {
     fun setBatterySaver(enabled: Boolean) {
         _mediaState.update { it.copy(batterySaver = enabled) }
         if (_mediaState.value.isCameraEnabled) {
-            try { videoCapturer?.stopCapture() } catch (_: Throwable) { }
-            try { videoCapturer?.startCapture(if (enabled) 640 else 1280, if (enabled) 360 else 720, if (enabled) 15 else 24) } catch (_: Throwable) { }
+            try { videoCapturer?.stopCapture() } catch (_: Throwable) { /* best-effort capturer stop */ }
+            try { videoCapturer?.startCapture(if (enabled) 640 else 1280, if (enabled) 360 else 720, if (enabled) 15 else 24) } catch (_: Throwable) { /* best-effort capturer restart */ }
         }
     }
 
@@ -810,6 +811,7 @@ class WebRtcRoomClient(context: Context) {
                 audioFocusRequest?.let(am::requestAudioFocus)
             }
         } catch (_: Throwable) {
+            // Intentional: best-effort WebRTC resource teardown.
         }
     }
 
@@ -822,6 +824,7 @@ class WebRtcRoomClient(context: Context) {
             rendererMirrors[renderer] = mirror
             track?.addSink(renderer)
         } catch (_: Throwable) {
+            // Intentional: best-effort WebRTC resource teardown.
         }
     }
 
@@ -831,6 +834,7 @@ class WebRtcRoomClient(context: Context) {
             rendererMirrors.remove(renderer)
             renderer.release()
         } catch (_: Throwable) {
+            // Intentional: best-effort WebRTC resource teardown.
         }
     }
 
@@ -838,10 +842,12 @@ class WebRtcRoomClient(context: Context) {
         try {
             videoCapturer?.stopCapture()
         } catch (_: Throwable) {
+            // Intentional: best-effort WebRTC resource teardown.
         }
         try {
             videoCapturer?.dispose()
         } catch (_: Throwable) {
+            // Intentional: best-effort WebRTC resource teardown.
         }
         videoCapturer = null
         try {
@@ -869,6 +875,7 @@ class WebRtcRoomClient(context: Context) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.clearCommunicationDevice()
             }
         } catch (_: Throwable) {
+            // Intentional: best-effort WebRTC resource teardown.
         }
         localVideoTrack = null
         videoSource = null

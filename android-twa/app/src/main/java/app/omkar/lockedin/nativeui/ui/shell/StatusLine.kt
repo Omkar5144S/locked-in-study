@@ -107,9 +107,9 @@ fun StatusLine(
         }
     }
 
-    var battery = remember { mutableStateOf(readBatteryPercent(context)) }
+    var battery = remember { androidx.compose.runtime.mutableIntStateOf(readBatteryPercent(context)) }
     var charging = remember { mutableStateOf(readBatteryCharging(context)) }
-    var lastFifth = remember { mutableStateOf(batteryFifth(battery.value)) }
+    var lastFifth = remember { androidx.compose.runtime.mutableIntStateOf(batteryFifth(battery.value)) }
 
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
@@ -236,7 +236,7 @@ fun LandscapeCommandTopBar(
         }
     }
 
-    var battery by remember { mutableStateOf(readBatteryPercent(context)) }
+    var battery by remember { androidx.compose.runtime.mutableIntStateOf(readBatteryPercent(context)) }
     var charging by remember { mutableStateOf(readBatteryCharging(context)) }
 
     DisposableEffect(context) {

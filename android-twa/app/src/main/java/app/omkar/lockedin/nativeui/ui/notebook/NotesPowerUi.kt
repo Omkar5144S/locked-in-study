@@ -287,8 +287,9 @@ fun PageAudioStrip(
         try {
             rec.stop()
         } catch (_: Throwable) {
+            // Intentional: stop() throws if recorder captured too little data.
         }
-        try { rec.release() } catch (_: Throwable) {}
+        try { rec.release() } catch (_: Throwable) { /* best-effort MediaRecorder cleanup */ }
         recorder = null
         recording = false
         val file = outFile
@@ -312,7 +313,7 @@ fun PageAudioStrip(
 
     fun togglePlayback() {
         if (playing) {
-            try { player?.pause() } catch (_: Throwable) {}
+            try { player?.pause() } catch (_: Throwable) { /* best-effort pause on teardown */ }
             playing = false
             return
         }
@@ -322,7 +323,7 @@ fun PageAudioStrip(
             val mp = MediaPlayer()
             mp.setDataSource(path)
             mp.setOnCompletionListener {
-                try { it.release() } catch (_: Throwable) {}
+                try { it.release() } catch (_: Throwable) { /* best-effort MediaPlayer release */ }
                 player = null
                 playing = false
                 progress = 0f
@@ -340,9 +341,9 @@ fun PageAudioStrip(
 
     DisposableEffect(Unit) {
         onDispose {
-            try { recorder?.stop() } catch (_: Throwable) {}
-            try { recorder?.release() } catch (_: Throwable) {}
-            try { player?.release() } catch (_: Throwable) {}
+            try { recorder?.stop() } catch (_: Throwable) { /* may already be stopped */ }
+            try { recorder?.release() } catch (_: Throwable) { /* best-effort release */ }
+            try { player?.release() } catch (_: Throwable) { /* best-effort release */ }
         }
     }
 
@@ -393,7 +394,7 @@ fun PageAudioStrip(
                 value = progress,
                 onValueChange = {
                     progress = it
-                    try { player?.seekTo((it * recordedMs).roundToInt()) } catch (_: Throwable) {}
+                    try { player?.seekTo((it * recordedMs).roundToInt()) } catch (_: Throwable) { /* player not prepared */ }
                 },
                 valueRange = 0f..1f,
                 modifier = Modifier.fillMaxWidth()
@@ -632,7 +633,7 @@ fun NotesSplitViewPanel(
     val palette = LocalLockedInPalette.current
     var pdfPaths by remember { mutableStateOf<List<String>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
-    var pdfPage by remember { mutableStateOf(0) }
+    var pdfPage by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         loading = true

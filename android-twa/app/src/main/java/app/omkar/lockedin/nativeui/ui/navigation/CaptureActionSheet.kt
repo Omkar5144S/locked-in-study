@@ -71,7 +71,7 @@ fun CaptureActionSheet(
                 .padding(horizontal = Dimens.space3, vertical = Dimens.space3),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(imageVector = Icons.Rounded.AddCircle, contentDescription = null, tint = palette.primaryBright)
+            Icon(imageVector = Icons.Rounded.AddCircle, contentDescription = null, tint = palette.primaryBright) // decorative
             Spacer(Modifier.padding(horizontal = Dimens.space2))
             Text(text = "Mastery Capture", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         }
@@ -97,7 +97,7 @@ private fun CaptureRow(
             .padding(horizontal = Dimens.space3, vertical = Dimens.space3),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = palette.primaryBright)
+        Icon(imageVector = icon, contentDescription = null, tint = palette.primaryBright) // decorative
         Spacer(Modifier.padding(horizontal = Dimens.space2))
         Text(text = stringResource(labelRes), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
     }

@@ -1463,7 +1463,7 @@ private fun TimedPyqView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var testSeed by remember { mutableStateOf(0L) }
+    var testSeed by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var activeTest by remember { mutableStateOf<List<PyqQuestion>>(emptyList()) }
     val answers = remember { mutableStateMapOf<Int, Int>() }
     // Phase 2: per-question elapsed ms keyed by question index; -1 if unmeasured.
@@ -1946,7 +1946,7 @@ private fun ChallengePyqView(
     var secondsLeft by remember(idx) {
         mutableIntStateOf(app.omkar.lockedin.nativeui.data.ChallengeModeLogic.DEFAULT_SECONDS_PER_QUESTION)
     }
-    var startedAtMs by remember(idx) { mutableStateOf(System.currentTimeMillis()) }
+    var startedAtMs by remember(idx) { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
     var result by remember(idx) {
         mutableStateOf<app.omkar.lockedin.nativeui.data.ChallengeModeLogic.ChallengeResult?>(null)
     }

@@ -41,6 +41,7 @@ object CrashlyticsReporter {
         try {
             FirebaseCrashlytics.getInstance().setCustomKey(key, value)
         } catch (_: Throwable) {
+            // Intentional: telemetry metadata write must never crash the app.
         }
     }
 
@@ -50,6 +51,7 @@ object CrashlyticsReporter {
         try {
             FirebaseCrashlytics.getInstance().setCustomKey(key, value)
         } catch (_: Throwable) {
+            // Intentional: telemetry metadata write must never crash the app.
         }
     }
 
@@ -59,6 +61,7 @@ object CrashlyticsReporter {
         try {
             FirebaseCrashlytics.getInstance().setCustomKey(key, value)
         } catch (_: Throwable) {
+            // Intentional: telemetry metadata write must never crash the app.
         }
     }
 
@@ -68,6 +71,7 @@ object CrashlyticsReporter {
         try {
             FirebaseCrashlytics.getInstance().recordException(throwable)
         } catch (_: Throwable) {
+            // Intentional: telemetry metadata write must never crash the app.
         }
     }
 

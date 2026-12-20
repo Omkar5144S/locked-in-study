@@ -451,7 +451,7 @@ private fun FocusTrendCard(
     val palette = LocalLockedInPalette.current
     val haptics = rememberLockedInHaptics()
     var selectedIndex by remember(trend, window) {
-        mutableStateOf(trend.indexOfLast { it.minutes > 0 }.takeIf { it >= 0 } ?: trend.lastIndex)
+        androidx.compose.runtime.mutableIntStateOf(trend.indexOfLast { it.minutes > 0 }.takeIf { it >= 0 } ?: trend.lastIndex)
     }
     val maxMinutes = (trend.maxOfOrNull { it.minutes } ?: 0).coerceAtLeast(1)
     val selectedPoint = trend.getOrNull(selectedIndex)

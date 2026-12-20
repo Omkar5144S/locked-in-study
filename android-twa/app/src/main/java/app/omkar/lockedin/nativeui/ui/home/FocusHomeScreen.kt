@@ -469,7 +469,7 @@ fun FocusHomeScreen(
         }
     }
 
-    var resumeRefreshTick by remember { mutableStateOf(0) }
+    var resumeRefreshTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         resumeRefreshTick++
         resumeRefreshTickState++
@@ -3036,7 +3036,7 @@ private fun MilestoneStreakParticles(
         }
     }
     val progress = remember { Animatable(0f) }
-    var lastTriggeredToken by remember { mutableStateOf(-1) }
+    var lastTriggeredToken by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
     LaunchedEffect(completed, sessionToken) {
         if (completed && sessionToken != lastTriggeredToken) {
             lastTriggeredToken = sessionToken

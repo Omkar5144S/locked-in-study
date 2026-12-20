@@ -1,13 +1,15 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_exam_root"
     android:orientation="vertical"
     android:padding="14dp"
     android:background="#151923"
+    tools:ignore="Overdraw"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
     <TextView
-        android:text="LOCKED-IN • COUNTDOWN"
+        android:text="@string/widget_exam_header"
         android:textColor="#34D399"
         android:textStyle="bold"
         android:textSize="11sp"
@@ -16,7 +18,7 @@
 
     <TextView
         android:id="@+id/widget_exam_countdown_title"
-        android:text="Set exam date in Settings"
+        android:text="@string/widget_exam_default_title"
         android:textColor="#F8FAFC"
         android:textStyle="bold"
         android:textSize="17sp"
@@ -27,7 +29,7 @@
 
     <TextView
         android:id="@+id/widget_exam_today_minutes"
-        android:text="0m studied today"
+        android:text="@string/widget_exam_default_today"
         android:textColor="#94A3B8"
         android:textSize="13sp"
         android:paddingTop="4dp"

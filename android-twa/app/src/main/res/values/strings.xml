@@ -43,7 +43,6 @@
   <string name="device_admin_description">Optional anti-uninstall lock during active LOCKED-IN focus blocks. Automatically turns off when your focus session ends.</string>
 
   <!-- Language Switcher -->
-  <string name="settings_language_label">App Language</string>
   <string name="lang_system">System default</string>
   <string name="lang_english">English</string>
   <string name="lang_hindi">हिन्दी</string>
@@ -54,9 +53,6 @@
   <string name="nav_notes">Notes</string>
   <string name="nav_rooms">Rooms</string>
   <string name="nav_insights">Insights</string>
-  <string name="nav_usage">Usage</string>
-  <string name="nav_analytics">Analytics</string>
-  <string name="nav_calendar">Calendar</string>
   <string name="insights_tab_overview">Overview</string>
   <string name="insights_tab_calendar">Calendar</string>
   <string name="insights_tab_app_usage">Usage</string>
@@ -64,18 +60,15 @@
   <string name="focus_start_focus">Start Focus</string>
   <string name="cd_streak">Streak</string>
   <string name="cd_streak_coins">Streak %1$d, Coins %2$d</string>
-  <string name="cd_study_store_coins">Study Store &amp; Coins</string>
   <string name="cd_leaderboard">Leaderboard</string>
   <string name="cd_soundscapes">Focus Soundscapes</string>
   <string name="cd_settings">Settings</string>
-  <string name="cd_profile">Profile</string>
   <string name="action_not_now">Not now</string>
 
   <!-- Onboarding & Auth -->
   <string name="onboarding_welcome_title">Welcome to LOCKED-IN</string>
   <string name="onboarding_dismiss">Dismiss</string>
   <string name="onboarding_intro_body">Your study logs, notebooks (.json.gz), and focus timer work 100% offline on your device. Sign in or create an account to link your Guest profile and back up to your hidden Google Drive appDataFolder.</string>
-  <string name="onboarding_connecting_google">Connecting Google…</string>
   <string name="onboarding_continue_google">Continue with Google</string>
   <string name="onboarding_sign_in_email">Sign In (Email)</string>
   <string name="onboarding_create_account_email">Create Account (Email)</string>
@@ -88,7 +81,6 @@
   <string name="onboarding_forgot_password">Forgot password?</string>
   <string name="onboarding_drive_authorized">Drive appDataFolder Authorized ✓</string>
   <string name="onboarding_drive_authorize_cta">One-Tap Authorize Google Drive</string>
-  <string name="onboarding_working">Working…</string>
   <string name="onboarding_link_save_account">Link &amp; Save Account</string>
   <string name="onboarding_backup_drive">Backup Drive</string>
   <string name="onboarding_restore_drive">Restore Drive</string>
@@ -202,10 +194,7 @@
   <string name="settings_updates_subtitle">Direct in-app GitHub release updater</string>
   <string name="settings_check_updates">Check Updates</string>
   <string name="settings_install_apk">Install %1$s</string>
-  <string name="settings_version_debug">v%1$s • long-press: ink latency debug</string>
   <string name="settings_version_plain">v%1$s</string>
-  <string name="settings_latency_on">Ink latency overlay ON</string>
-  <string name="settings_latency_off">Ink latency overlay OFF</string>
   <string name="settings_import_dialog_title">Import Backup JSON</string>
   <string name="settings_import_dialog_label">Paste exported JSON here</string>
   <string name="settings_restore">Restore</string>
@@ -218,7 +207,6 @@
   <string name="profile_pet_level_title">%1$s • Lv.%2$d (%3$s)</string>
   <string name="profile_rename">Rename</string>
   <string name="profile_stat_total_focus">Total Focus</string>
-  <string name="profile_stat_mins_logged">%1$d mins logged</string>
   <string name="profile_stat_current_streak">Current Streak</string>
   <string name="profile_streak_day">%1$d day</string>
   <string name="profile_streak_days">%1$d days</string>
@@ -244,8 +232,6 @@
   <string name="settings_sound_effects_desc">Subtle chimes for taps, focus completion, and rewards</string>
   <string name="settings_haptics_title">Haptics</string>
   <string name="settings_haptics_desc">Tactile feedback on buttons, timer, and auth</string>
-  <string name="profile_drive_connected">Google Drive appDataFolder connected • Tap to backup/restore</string>
-  <string name="profile_drive_tap_sync">One-tap Google Drive appDataFolder backup &amp; sync</string>
   <string name="profile_sign_out">Sign out</string>
   <string name="profile_signed_out_toast">Signed out — guest mode active</string>
   <string name="profile_sign_out_desc">Clears sign-in identity and Drive token; returns to offline guest mode.</string>
@@ -265,19 +251,13 @@
   <string name="focus_mode_custom">Custom (%1$dm)</string>
   <string name="focus_cbt_pill">CBT 180m</string>
   <string name="focus_today_mins">%1$dm today</string>
-  <string name="focus_subject_placeholder">What are you studying?</string>
-  <string name="focus_subject_placeholder_long">What are you studying? (e.g., Rotational Motion)</string>
-  <string name="focus_subject_label">Subject / Task Tag</string>
   <string name="focus_cd_log_question">Log question lap</string>
-  <string name="focus_question_lap_short">+1 Q • %1$d (%2$s)</string>
   <string name="focus_question_lap_long">Q: +1 lap (2:00) · %1$d laps · %2$s to next</string>
   <string name="focus_cd_flag_mistake">Flag mistake</string>
   <string name="focus_locked_time">Locked (%1$s)</string>
   <string name="focus_pause">Pause</string>
   <string name="focus_resume">Resume</string>
-  <string name="focus_start">Start Focus</string>
   <string name="focus_reset">Reset</string>
-  <string name="focus_locked">Locked</string>
   <string name="focus_escape">Escape</string>
   <string name="focus_cd_emergency_unlock">Emergency Unlock</string>
   <string name="focus_cd_decrease_5m">Decrease 5 minutes</string>
@@ -355,9 +335,6 @@
   <string name="rooms_cd_refresh">Refresh rooms</string>
   <string name="rooms_joining">Joining…</string>
   <string name="rooms_create">Create</string>
-  <string name="rooms_notebook_card_title">Subject Notebooks</string>
-  <string name="rooms_notebook_card_sub">Offline notebooks • Photo &amp; stylus ink</string>
-  <string name="rooms_open">Open</string>
   <string name="rooms_retry_sync">Retry Sync</string>
   <string name="rooms_cloud_blocked_title">Cloud Sync Blocked (HTTP 403: PERMISSION_DENIED)</string>
   <string name="rooms_cloud_blocked_body">Offline/local room mode is active so your timer and chat still work. To enable live cloud sync, deploy firestore.rules or enable Anonymous Sign-In in Firebase Console.</string>
@@ -641,7 +618,6 @@
   <string name="nb_page">Page</string>
   <string name="nb_next">Next</string>
   <string name="nb_import_page">Import Page</string>
-  <string name="pyq_streak_days">%1$d d</string>
   <string name="pyq_back">← Back</string>
   <string name="pyq_no_questions">No questions available.</string>
   <string name="pyq_common_trap">Common Trap</string>
@@ -698,7 +674,6 @@
   <string name="cal_device_optional">Device Calendar (Optional)</string>
   <string name="cal_less">Less</string>
   <string name="cal_more">More</string>
-  <string name="cal_log_session">Log Session</string>
   <string name="cal_cam">Cam</string>
   <string name="cal_photo">Photo</string>
   <string name="cal_quick_log_title">Quick-Log Study Session</string>
@@ -836,13 +811,11 @@
   <string name="appearance_theme_preview">Theme Preview</string>
   <string name="pyq_start_practice">Start Practice</string>
   <string name="today_title">Today</string>
-  <string name="today_greeting">Your next move, in one glance</string>
   <string name="today_search">Search notes, PYQs, actions…</string>
   <string name="today_reviews_due">Clear %1$d reviews</string>
   <string name="today_weak_chapter">Weak chapter</string>
   <string name="today_pyq">Start PYQ practice</string>
   <string name="today_minutes">~%1$d min</string>
-  <string name="today_recent_note">Pick up: %1$s</string>
   <string name="today_empty">Start a 5-minute focus to begin</string>
   <string name="today_three">Today\'s 3</string>
   <string name="today_capture">Capture</string>
@@ -908,4 +881,18 @@
   <string name="focus_c_actions">✦ Actions</string>
   <string name="focus_c_parking_entry">Park a distracting thought</string>
   <string name="focus_c_nice_work">Nice work!</string>
+  <string name="widget_exam_header">LOCKED-IN • COUNTDOWN</string>
+  <string name="widget_exam_default_title">Set exam date in Settings</string>
+  <string name="widget_exam_default_today">0m studied today</string>
+  <string name="widget_focus_header">LOCKED-IN • FOCUS</string>
+  <string name="widget_focus_default_stats">Study time • streak</string>
+  <string name="widget_focus_start">Start Focus</string>
+  <string name="widget_balance_header">SCREEN TIME &amp; STUDY</string>
+  <string name="widget_balance_default_stats">Today\'s study and screen time</string>
+  <string name="widget_todays_three_header">TODAY\'S 3 • LOCKED-IN</string>
+  <string name="widget_todays_log_25m">+25m</string>
+  <string name="widget_todays_start">Start</string>
+  <string name="widget_mission_default_1">1. Start a 25m focus sprint</string>
+  <string name="widget_mission_default_2">2. Clear due flashcards</string>
+  <string name="widget_mission_default_3">3. Solve 10 weak-chapter PYQs</string>
 </resources>

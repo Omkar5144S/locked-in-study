@@ -50,7 +50,7 @@ fun ReviewHubScreen(
     val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf<ReviewHubSnapshot?>(null) }
     var sessionIds by remember { mutableStateOf<List<String>>(emptyList()) }
-    var sessionDone by remember { mutableStateOf(0) }
+    var sessionDone by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var status by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
 

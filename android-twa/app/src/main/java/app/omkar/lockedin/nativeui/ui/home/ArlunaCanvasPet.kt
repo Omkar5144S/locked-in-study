@@ -530,7 +530,7 @@ fun ArlunaCanvasPet(
         var velX by remember { mutableFloatStateOf(0f) }
         var velY by remember { mutableFloatStateOf(0f) }
         var isDragging by remember { mutableStateOf(false) }
-        var lastMoveNanos by remember { mutableStateOf(0L) }
+        var lastMoveNanos by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
 
         // Squash/stretch: >0 compressed (wide + short) on impact, negative stretch on recoil.
         var squash by remember { mutableFloatStateOf(0f) }
@@ -544,7 +544,7 @@ fun ArlunaCanvasPet(
         val tierReveal = remember { Animatable(1f) }
         var idleState by remember { mutableStateOf(PetIdleLogic.State()) }
         var idleVisuals by remember { mutableStateOf(PetIdleLogic.Visuals()) }
-        var idleSinceNanos by remember { mutableStateOf(0L) }
+        var idleSinceNanos by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
         var wasSleeping by remember { mutableStateOf(false) }
         var happyUntilMs by remember { mutableLongStateOf(0L) }
         var happyNowMs by remember { mutableLongStateOf(0L) }

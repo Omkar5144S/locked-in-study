@@ -237,7 +237,7 @@ fun LockedInTopBar(
                         leadingIcon = {
                             Icon(
                                 Icons.Rounded.Headphones,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = if (isSoundscapePlaying) EmeraldFocus else IndigoBright
                             )
                         },

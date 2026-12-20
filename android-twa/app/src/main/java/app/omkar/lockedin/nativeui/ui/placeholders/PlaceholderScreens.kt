@@ -72,6 +72,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -206,13 +207,25 @@ fun NativeSettingsSheet(
         AdminGate.isAdmin(AccountMigrationManager.getSignedInEmail(context), BuildConfig.ADMIN_EMAIL)
     }
 
-    // 7. Exam countdown widget state
-    var examDateKey by remember { mutableStateOf(StudyHistoryStore.getExamDateKey(context)) }
-    var examLabel by remember { mutableStateOf(StudyHistoryStore.getExamLabel(context)) }
+    // 7. Exam countdown widget state (loaded off main thread)
+    var examDateKey by remember { mutableStateOf("") }
+    var examLabel by remember { mutableStateOf("") }
     val latencyPrefs = remember {
         context.getSharedPreferences("lockedin_latency_debug", Context.MODE_PRIVATE)
     }
-    var latencyDebugEnabled by remember { mutableStateOf(latencyPrefs.getBoolean("enabled", false)) }
+    var latencyDebugEnabled by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            Triple(
+                StudyHistoryStore.getExamDateKey(context),
+                StudyHistoryStore.getExamLabel(context),
+                latencyPrefs.getBoolean("enabled", false)
+            )
+        }
+        examDateKey = loaded.first
+        examLabel = loaded.second
+        latencyDebugEnabled = loaded.third
+    }
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showHiddenDiagnostics by remember { mutableStateOf(false) }
 

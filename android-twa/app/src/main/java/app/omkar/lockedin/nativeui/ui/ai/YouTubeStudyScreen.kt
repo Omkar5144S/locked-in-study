@@ -151,7 +151,7 @@ fun YouTubeStudyScreen(
     var searchExpanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<StudyVideo?>(null) }
-    var watchedSeconds by remember { mutableStateOf(0f) }
+    var watchedSeconds by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var progressVersion by remember { mutableIntStateOf(0) }
 
     val gridState = rememberLazyGridState()
