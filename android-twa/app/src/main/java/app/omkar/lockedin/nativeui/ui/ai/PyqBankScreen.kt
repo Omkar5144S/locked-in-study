@@ -1230,7 +1230,7 @@ private fun PracticePyqView(
                     }
                 }
                 if (showGradeDialog) {
-                    AlertDialog(
+                    androidx.compose.material3.AlertDialog(
                         onDismissRequest = { showGradeDialog = false },
                         title = { Text("Grade my answer") },
                         text = {

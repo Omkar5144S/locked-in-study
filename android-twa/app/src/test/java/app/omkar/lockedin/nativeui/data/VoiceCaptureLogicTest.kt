@@ -17,7 +17,7 @@ class VoiceCaptureLogicTest {
         assertTrue(outcome.saved)
         assertEquals("Forgot formula for torque", outcome.note)
         assertEquals("/files/voice_notes/1.m4a", outcome.audioPath)
-        assertEquals(MistakeErrorClass.FORMULA, outcome.errorClass)
+        assertEquals(MistakeErrorClass.FORGOT_FORMULA, outcome.errorClass)
         assertEquals(VoiceCaptureLogic.TOAST_SAVED, outcome.message)
     }
 

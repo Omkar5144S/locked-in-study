@@ -45,9 +45,9 @@ object VoiceCaptureLogic {
     fun inferErrorClass(text: String): MistakeErrorClass {
         val lower = text.lowercase()
         return when {
-            lower.contains("sign") || lower.contains("silly") || lower.contains("typo") || lower.contains("arithmetic") -> MistakeErrorClass.SILLY
-            lower.contains("formula") || lower.contains("equation") -> MistakeErrorClass.FORMULA
-            lower.contains("time") || lower.contains("slow") -> MistakeErrorClass.TIME
+            lower.contains("sign") || lower.contains("silly") || lower.contains("typo") || lower.contains("arithmetic") -> MistakeErrorClass.SILLY_MISTAKE
+            lower.contains("formula") || lower.contains("equation") -> MistakeErrorClass.FORGOT_FORMULA
+            lower.contains("time") || lower.contains("slow") -> MistakeErrorClass.TIME_PRESSURE
             else -> MistakeErrorClass.CONCEPT
         }
     }

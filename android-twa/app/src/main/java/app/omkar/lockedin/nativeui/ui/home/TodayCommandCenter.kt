@@ -496,7 +496,7 @@ fun TodayCommandCenter(
                     .fillMaxWidth()
                     .padding(top = 8.dp)
                     .clip(cardShape)
-                    .background(palette.surfaceVariant.copy(alpha = 0.55f))
+                    .background(SlateElevated.copy(alpha = 0.7f))
                     .border(1.dp, SlateBorder, cardShape)
                     .clickable {
                         val firstWeak = today.weakChapterStats.first()
