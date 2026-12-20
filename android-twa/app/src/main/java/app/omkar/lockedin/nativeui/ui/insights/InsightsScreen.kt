@@ -159,6 +159,7 @@ fun InsightsScreen(
                         FormulaBankEntryCard(onClick = onOpenFormulaBank)
                         ConceptGraphSection()
                         RoughWorkHistorySection()
+                        SessionReplaySection()
                         PredictionBreakdownSection(onStartMock = onStartMock)
                         StudyJournalSection()
                         MockHistorySection(
