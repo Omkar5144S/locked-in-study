@@ -1,13 +1,16 @@
 package app.omkar.lockedin.reliability
 
 import android.content.Context
+import android.content.SharedPreferences
 import app.omkar.lockedin.data.StorageMigrator
 import app.omkar.lockedin.data.db.AppDatabase
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,18 +23,22 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class MigrationPathTest {
 
+    private lateinit var ctx: Context
+    private lateinit var sp: SharedPreferences
+
+    @Before
+    fun setUp() {
+        ctx = RuntimeEnvironment.getApplication()
+        sp = MigrationTestHelper.resetSpFlags(ctx)
+    }
+
+    @After
+    fun tearDown() {
+        MigrationTestHelper.resetSpFlags(ctx)
+    }
+
     @Test
     fun freshV300SpStateMigratesIntoRoom() = runBlocking {
-        val ctx: Context = RuntimeEnvironment.getApplication()
-        val sp = ctx.getSharedPreferences(StorageMigrator.PREFS_MAIN, Context.MODE_PRIVATE)
-        sp.edit().clear().commit()
-        ctx.getSharedPreferences(StorageMigrator.PREFS_PYQ, Context.MODE_PRIVATE).edit().clear().commit()
-        // H3: force a clean migration state even if another test shared this prefs file.
-        sp.edit()
-            .putBoolean(StorageMigrator.KEY_MIGRATION_DONE, false)
-            .putBoolean(StorageMigrator.flagKey(StorageMigrator.BLOB_STUDY_SESSIONS), false)
-            .commit()
-
         val sessions = JSONArray().put(
             JSONObject().apply {
                 put("id", "m1")
@@ -57,24 +64,11 @@ class MigrationPathTest {
         } finally {
             db.close()
             ctx.deleteDatabase("migration_path_small.db")
-            sp.edit().clear().commit()
-            ctx.getSharedPreferences(StorageMigrator.PREFS_PYQ, Context.MODE_PRIVATE)
-                .edit().clear().commit()
         }
     }
 
     @Test
     fun over100SessionBlobIsSkippedAndReportedWithoutDeletingSp() = runBlocking {
-        val ctx: Context = RuntimeEnvironment.getApplication()
-        val sp = ctx.getSharedPreferences(StorageMigrator.PREFS_MAIN, Context.MODE_PRIVATE)
-        sp.edit().clear().commit()
-        ctx.getSharedPreferences(StorageMigrator.PREFS_PYQ, Context.MODE_PRIVATE).edit().clear().commit()
-        // H3: force a clean migration state even if another test shared this prefs file.
-        sp.edit()
-            .putBoolean(StorageMigrator.KEY_MIGRATION_DONE, false)
-            .putBoolean(StorageMigrator.flagKey(StorageMigrator.BLOB_STUDY_SESSIONS), false)
-            .commit()
-
         val big = JSONArray()
         repeat(StorageMigrator.MAX_ROWS_PER_BLOB + 5) { idx ->
             big.put(
@@ -109,9 +103,6 @@ class MigrationPathTest {
         } finally {
             db.close()
             ctx.deleteDatabase("migration_path_large.db")
-            sp.edit().clear().commit()
-            ctx.getSharedPreferences(StorageMigrator.PREFS_PYQ, Context.MODE_PRIVATE)
-                .edit().clear().commit()
         }
     }
 }
