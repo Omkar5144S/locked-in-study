@@ -941,7 +941,7 @@ private fun BrowsePyqView(
                     }
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(subjects) { subj ->
+                    items(subjects, key = { it }) { subj ->
                         val list = questions.filter { it.subject == subj }
                         val attempted = list.count { (stats[it.id]?.attempted ?: 0) > 0 }
                         BrowseCardRow(
@@ -959,7 +959,7 @@ private fun BrowsePyqView(
                 }
                 val chapters = remember(subjList) { subjList.map { it.chapter }.distinct().sorted() }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(chapters) { chap ->
+                    items(chapters, key = { "${selectedSubject}_$it" }) { chap ->
                         val cList = subjList.filter { it.chapter == chap }
                         val attempted = cList.count { (stats[it.id]?.attempted ?: 0) > 0 }
                         BrowseCardRow(
@@ -976,7 +976,7 @@ private fun BrowsePyqView(
                     questions.filter { it.subject == selectedSubject && it.chapter == selectedChapter }
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(qList) { item ->
+                    items(qList, key = { it.id }) { item ->
                         val st = stats[item.id]
                         val statusText = when {
                             st == null || st.attempted == 0 -> item.difficulty.uppercase(Locale.ROOT)
@@ -1597,7 +1597,7 @@ private fun TimedPyqView(
                     }
                 }
             }
-            items(activeTest.size) { idx ->
+            items(count = activeTest.size, key = { idx -> activeTest[idx].id }) { idx ->
                 val q = activeTest[idx]
                 val chosen = answers[idx]
                 val isCorrect = chosen == q.ans
@@ -1821,7 +1821,7 @@ private fun PyqAnalyticsView(
             Text(stringResource(R.string.pyq_accuracy_by_chapter), style = MaterialTheme.typography.titleSmall, color = TextSecondary, fontWeight = FontWeight.SemiBold)
         }
 
-        items(accuracies) { item ->
+        items(accuracies, key = { "${it.subject}_${it.chapter}" }) { item ->
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = SlateSurface,

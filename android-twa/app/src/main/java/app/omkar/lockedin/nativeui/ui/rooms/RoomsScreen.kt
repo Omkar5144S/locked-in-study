@@ -1897,7 +1897,7 @@ private fun RoomsLobbyContent(
 
         if (visibleRooms.isEmpty() && uiState.isLoadingDirectory && !directoryTimedOut) {
             // R2 Step 6: shimmer rows while the directory loads (5s timeout fallback).
-            items(3) {
+            items(count = 3, key = { idx -> "skeleton_room_$idx" }) {
                 SkeletonRoomRow()
             }
         } else if (visibleRooms.isEmpty()) {

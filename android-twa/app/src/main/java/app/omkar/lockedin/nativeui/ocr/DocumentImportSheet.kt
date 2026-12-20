@@ -651,7 +651,15 @@ fun DocumentImportSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val bmp = remember(pendingProcessedImageFile?.absolutePath) {
-                            pendingProcessedImageFile?.let { BitmapFactory.decodeFile(it.absolutePath) }
+                            pendingProcessedImageFile?.let { f ->
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeFile(f.absolutePath, bounds)
+                                var sample = 1
+                                while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) {
+                                    sample *= 2
+                                }
+                                BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+                            }
                         }
                         if (bmp != null) {
                             Image(

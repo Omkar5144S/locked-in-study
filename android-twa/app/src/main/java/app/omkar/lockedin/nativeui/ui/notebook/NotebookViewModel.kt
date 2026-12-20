@@ -1270,7 +1270,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val deckToWrite = snapshotActiveDeckFromPersonalBoard()
         val strokesJson = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
         viewModelScope.launch(Dispatchers.IO) {
-            wbPrefs.edit().putString(KEY_PERSONAL_STROKES, strokesJson).commit()
+            wbPrefs.edit().putString(KEY_PERSONAL_STROKES, strokesJson).apply()
             if (deckToWrite != null) {
                 NotesStorage.saveDeck(getApplication(), deckToWrite)
             }
@@ -1289,7 +1289,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val deckToWrite = snapshotActiveDeckFromPersonalBoard()
         val strokesJson = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
         viewModelScope.launch(Dispatchers.IO) {
-            wbPrefs.edit().putString(KEY_PERSONAL_STROKES, strokesJson).commit()
+            wbPrefs.edit().putString(KEY_PERSONAL_STROKES, strokesJson).apply()
             if (deckToWrite != null) {
                 NotesStorage.saveDeck(getApplication(), deckToWrite)
             }

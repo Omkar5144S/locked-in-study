@@ -537,7 +537,15 @@ fun CalendarScreen(
 
     if (previewPhotoPath != null) {
         val bmp = remember(previewPhotoPath) {
-            runCatching { BitmapFactory.decodeFile(previewPhotoPath)?.asImageBitmap() }.getOrNull()
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(previewPhotoPath, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) {
+                    sample *= 2
+                }
+                BitmapFactory.decodeFile(previewPhotoPath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+            }.getOrNull()
         }
         AlertDialog(
             onDismissRequest = { previewPhotoPath = null },
