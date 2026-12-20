@@ -13,6 +13,7 @@ import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
 import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
 import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.chapterAccuracyWithRepoFallback
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
@@ -106,11 +107,11 @@ class TodaysThreeWidgetProvider : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(appCtx)
             val ids = manager.getAppWidgetIds(ComponentName(appCtx, TodaysThreeWidgetProvider::class.java))
             if (ids.isNotEmpty()) {
-                updateWidgets(appCtx, manager, ids)
+                widgetScope.launch { updateWidgets(appCtx, manager, ids) }
             }
         }
 
-        private fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        private suspend fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val today = StudyHistoryStore.todayKey()
             val dailyMap = StudyHistoryStore.getDailyMinutesMap(context)
             val minutesToday = dailyMap[today] ?: 0
@@ -122,7 +123,7 @@ class TodaysThreeWidgetProvider : AppWidgetProvider() {
             val daysToExam = ExamCountdownLogic.daysUntilExam(examDateKey, today)?.toInt()
             val weakChapters = runCatching {
                 val qs = PyqBankStore.loadBundled(context)
-                PyqBankLogic.chapterAccuracy(qs, PyqBankStore.getStats(context))
+                chapterAccuracyWithRepoFallback(context, qs)
                     .filter { it.attempted >= 3 }
                     .map { ch ->
                         DailyMissionEngine.ChapterStrength(
