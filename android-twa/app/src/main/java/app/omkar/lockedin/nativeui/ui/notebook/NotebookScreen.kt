@@ -539,6 +539,7 @@ internal fun ProNotebookStudio(
     var toolsMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var landscapeToolsMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var showStructureNoteDialog by remember { mutableStateOf(false) }
+    var showConceptMapDialog by remember { mutableStateOf(false) }
     var shapesMenuExpanded by remember { mutableStateOf(false) }
     var penStyleMenuExpanded by remember { mutableStateOf(false) }
     var eraserModeMenuExpanded by remember { mutableStateOf(false) }
@@ -931,6 +932,11 @@ internal fun ProNotebookStudio(
     if (showStructureNoteDialog) {
         StructureNoteDialog(
             onDismiss = { showStructureNoteDialog = false }
+        )
+    }
+    if (showConceptMapDialog) {
+        ConceptMapDialog(
+            onDismiss = { showConceptMapDialog = false }
         )
     }
     if (showExportDialog) {
@@ -5544,6 +5550,11 @@ internal fun ProNotebookStudio(
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text("Structure note") },
                                             onClick = { landscapeToolsMenuExpanded = false; showStructureNoteDialog = true }
+                                        )
+                                        // Milestone H10: Concept Map Builder (F10)
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Generate concept map") },
+                                            onClick = { landscapeToolsMenuExpanded = false; showConceptMapDialog = true }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text(stringResource(R.string.nb_paper_grid, wbState.gridMode.label)) },
