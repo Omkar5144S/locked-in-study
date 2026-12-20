@@ -300,6 +300,13 @@ fun ProfileSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val activeDayCount = remember(totalFocusMinutes) {
+                    runCatching {
+                        app.omkar.lockedin.nativeui.data.StudyHistoryStore
+                            .getDailyMinutesMap(context)
+                            .count { it.value > 0 }
+                    }.getOrDefault(0)
+                }
                 StatCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.Timer,
@@ -307,7 +314,11 @@ fun ProfileSheet(
                     badgeBg = IndigoDim.copy(alpha = 0.4f),
                     label = stringResource(R.string.profile_stat_total_focus),
                     value = formatMinutes(totalFocusMinutes),
-                    sublabel = stringResource(R.string.profile_stat_mins_logged, totalFocusMinutes)
+                    sublabel = if (activeDayCount > 0) {
+                        "across $activeDayCount ${if (activeDayCount == 1) "day" else "days"}"
+                    } else {
+                        "≈ ${(totalFocusMinutes / 25).coerceAtLeast(0)} sessions"
+                    }
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
