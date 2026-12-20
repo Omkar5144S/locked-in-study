@@ -41,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
 import app.omkar.lockedin.nativeui.data.ExamModeLogic
@@ -211,8 +212,16 @@ fun TodayCommandCenter(
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.width(8.dp))
+            val dynamicGreeting = remember(today.streakDays, today.daysToExam, today.minutesToday) {
+                app.omkar.lockedin.nativeui.data.DynamicGreetingLogic.computeGreeting(
+                    hourOfDay = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+                    streakDays = today.streakDays,
+                    daysToExam = today.daysToExam,
+                    minutesToday = today.minutesToday
+                )
+            }
             Text(
-                text = stringResource(R.string.today_greeting),
+                text = dynamicGreeting,
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextMuted,
                 maxLines = 1,
