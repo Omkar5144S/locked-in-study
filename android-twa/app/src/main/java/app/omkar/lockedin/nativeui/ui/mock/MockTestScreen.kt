@@ -729,6 +729,20 @@ private fun MockResultContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
+            val calibration = remember(result.accuracyPct) {
+                app.omkar.lockedin.nativeui.data.MockCalibrationLogic.calibrate(
+                    accuracyPct = result.accuracyPct,
+                    elapsedSeconds = 0,
+                    allowedSeconds = 3600
+                )
+            }
+            Text(
+                text = calibration.headline,
+                style = MaterialTheme.typography.labelMedium,
+                color = app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.StepByStepCyan,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
 
         if (result.perSubject.isNotEmpty()) {

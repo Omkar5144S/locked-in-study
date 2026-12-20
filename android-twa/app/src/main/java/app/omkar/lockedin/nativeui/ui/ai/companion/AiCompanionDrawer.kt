@@ -568,18 +568,30 @@ fun AiCompanionDrawer(
             val currentRoadmap = roadmap
             if (currentRoadmap == null) {
                 val hasKey = ByokVault.getConfig(context).isConfigured
-                HonestAiEmptyCard(
-                    title = if (isGeneratingRoadmap) "Generating AI Roadmap..." else "AI Lecture Roadmap",
-                    message = when {
-                        isGeneratingRoadmap -> "Building timestamped checkpoints with Gemini..."
-                        !hasKey -> "Add your Gemini/AI API key in Settings → AI Key / BYOK to generate a live roadmap for this lecture."
-                        else -> roadmapError ?: "Needs internet to generate AI Roadmap. Cached roadmaps stay available offline."
-                    },
-                    isLoading = isGeneratingRoadmap,
-                    showRetry = hasKey && !isGeneratingRoadmap,
-                    onRetry = { generateRoadmap() },
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                )
+                Column(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    HonestAiEmptyCard(
+                        title = if (isGeneratingRoadmap) "Generating AI Roadmap..." else "AI Lecture Roadmap",
+                        message = when {
+                            isGeneratingRoadmap -> roadmapProgressText ?: "Building timestamped checkpoints with Gemini..."
+                            !hasKey -> "Add your Gemini/AI API key in Settings → AI Key / BYOK to generate a live roadmap for this lecture."
+                            else -> roadmapError ?: "Needs internet to generate AI Roadmap. Cached roadmaps stay available offline."
+                        },
+                        isLoading = isGeneratingRoadmap,
+                        showRetry = hasKey && !isGeneratingRoadmap,
+                        onRetry = { generateRoadmap() },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    )
+                    if (isGeneratingRoadmap) {
+                        TextButton(onClick = {
+                            roadmapJob?.cancel()
+                            roadmapJob = null
+                            isGeneratingRoadmap = false
+                            roadmapProgressText = null
+                        }) {
+                            Text("Cancel", color = palette.textSecondary)
+                        }
+                    }
+                }
             } else {
             val summary = VideoRoadmapPlanner.summarizeProgress(currentRoadmap, completedIds)
             Column(
@@ -732,7 +744,15 @@ fun AiCompanionDrawer(
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
                     )
-                    if (hasKey && !isGeneratingMindMap) {
+                    if (isGeneratingMindMap) {
+                        TextButton(onClick = {
+                            mindMapJob?.cancel()
+                            mindMapJob = null
+                            isGeneratingMindMap = false
+                        }) {
+                            Text("Cancel", color = palette.textSecondary)
+                        }
+                    } else if (hasKey) {
                         Button(onClick = { generateMindMap() }) {
                             Text("Generate Mind-Map")
                         }

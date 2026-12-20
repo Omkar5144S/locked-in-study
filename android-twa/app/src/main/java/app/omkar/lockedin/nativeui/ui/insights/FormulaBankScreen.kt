@@ -133,6 +133,31 @@ fun FormulaBankScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textSecondary
                             )
+                            val expansionPrompt = remember(entry.id) {
+                                app.omkar.lockedin.nativeui.data.FormulaExpansionLogic.prompt(
+                                    formulaText = entry.formulaText,
+                                    chapter = entry.chapter,
+                                    subject = entry.subject
+                                )
+                            }
+                            var showExpansionHint by remember(entry.id) { mutableStateOf(false) }
+                            TextButton(
+                                onClick = { showExpansionHint = !showExpansionHint },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Text(
+                                    text = if (showExpansionHint) "Hide related formulas prompt" else "Add related formulas",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.StepByStepCyan
+                                )
+                            }
+                            if (showExpansionHint) {
+                                Text(
+                                    text = expansionPrompt,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                            }
                         }
                     }
                 }

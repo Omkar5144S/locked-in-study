@@ -24,7 +24,8 @@ object DailyMissionEngine {
         val subjectRecencyDays: Map<String, Int> = emptyMap(),
         val daysToExam: Int? = null,
         val availableMinutes: Int = DEFAULT_AVAILABLE_MINUTES,
-        val recentNoteTitles: List<String> = emptyList()
+        val recentNoteTitles: List<String> = emptyList(),
+        val weakTopicTodayMission: String? = null
     )
 
     data class Mission(
@@ -69,6 +70,22 @@ object DailyMissionEngine {
         val examNear = i.daysToExam != null && i.daysToExam <= EXAM_NEAR_DAYS
         val examMid = i.daysToExam != null && i.daysToExam in (EXAM_NEAR_DAYS + 1)..EXAM_MID_DAYS
         val neglected = i.subjectRecencyDays.values.maxOrNull() ?: 0
+
+        if (!i.weakTopicTodayMission.isNullOrBlank()) {
+            out.add(
+                Mission(
+                    id = "weak_topic_path_today",
+                    type = MissionType.WEAK_CHAPTER,
+                    title = i.weakTopicTodayMission,
+                    titleHi = i.weakTopicTodayMission,
+                    reason = "Scheduled step from your 7-day weak-topic study path.",
+                    reasonHi = "आपके 7-दिवसीय कमजोर-टॉपिक प्लान का आज का चरण।",
+                    estimateMinutes = 25,
+                    score = 72,
+                    target = "pyq"
+                )
+            )
+        }
 
         if (i.dueCards > 0) {
             val estimate = (5 + i.dueCards).coerceIn(5, 25)

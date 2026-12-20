@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Close
@@ -726,6 +727,38 @@ fun AiDoubtScreen(
                         modifier = Modifier.weight(1f).padding(end = Dimens.space2),
                         maxLines = 2
                     )
+                    val micContext = LocalContext.current
+                    val speechAvailable = remember {
+                        app.omkar.lockedin.nativeui.ai.VoiceTutorHelper.isSpeechRecognitionAvailable(micContext)
+                    }
+                    val voiceLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        val spoken = result.data
+                            ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+                            ?.firstOrNull()
+                            ?.trim()
+                        if (!spoken.isNullOrEmpty()) {
+                            val next = if (uiState.questionInput.isBlank()) spoken else "${uiState.questionInput.trim()} $spoken"
+                            onQuestionChange(next)
+                        }
+                    }
+                    if (speechAvailable) {
+                        IconButton(
+                            onClick = {
+                                runCatching {
+                                    voiceLauncher.launch(app.omkar.lockedin.nativeui.ai.VoiceTutorHelper.buildRecognizerIntent())
+                                }
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = "Voice input",
+                                tint = app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.StepByStepCyan
+                            )
+                        }
+                    }
                     if (uiState.isLoading) {
                         OutlinedButton(
                             onClick = onCancelDoubt,
