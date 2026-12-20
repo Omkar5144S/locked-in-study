@@ -946,14 +946,18 @@ private fun DailyQuestsCompactStrip(streakDays: Int) {
     val nextMilestone = remember(streakDays) {
         app.omkar.lockedin.nativeui.data.DailyQuestEngine.nextStreakMilestone(streakDays)
     }
+    var questsExpanded by remember { mutableStateOf(false) }
     Spacer(Modifier.height(8.dp))
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { questsExpanded = !questsExpanded }
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Daily Quests",
+            text = if (questsExpanded) "Daily Quests ▾" else "Daily Quests ▸",
             style = MaterialTheme.typography.labelMedium,
             color = TextPrimary,
             fontWeight = FontWeight.SemiBold
@@ -966,6 +970,7 @@ private fun DailyQuestsCompactStrip(streakDays: Int) {
             )
         }
     }
+    if (questsExpanded) {
     Spacer(Modifier.height(4.dp))
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1009,6 +1014,7 @@ private fun DailyQuestsCompactStrip(streakDays: Int) {
                 )
             }
         }
+    }
     }
 }
 
