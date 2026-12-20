@@ -1,5 +1,9 @@
 # Baseline Profiles
 
+## Status (Milestone E / v3.1.3)
+
+**Blocked locally (Option B)**: Baseline Profile generation blocked on coder env (no emulator in Termux). CUJs ready below. Needs a physical device or CI emulator runner to execute `./gradlew :app:generateBaselineProfile`.
+
 ## Status (Milestone A / v3.0.7)
 
 **Skipped locally**: Generating a Baseline Profile (`:app:generateBaselineProfile`) requires a connected Android device or emulator (or Gradle Managed Device) running `androidx.benchmark.macro.junit4.BaselineProfileRule`. This Termux build environment has no emulator or managed device attached, so profile generation was deferred to a device/host runner with Android Emulator or physical test hardware.
