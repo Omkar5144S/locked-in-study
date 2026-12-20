@@ -220,3 +220,23 @@ data class PodCheckInEntity(
     val questionsCount: Int,
     val timestampMs: Long
 )
+
+/** Milestone F9: Persistent AI Doubt Threads with follow-up context. */
+@Entity(tableName = "doubt_threads")
+data class DoubtThreadEntity(
+    @PrimaryKey val id: String,
+    val subject: String,
+    val chapter: String,
+    val title: String,
+    val createdAt: Long,
+    val lastMessageAt: Long
+)
+
+@Entity(tableName = "doubt_messages")
+data class DoubtMessageEntity(
+    @PrimaryKey val id: String,
+    val threadId: String,
+    val role: String,
+    val content: String,
+    val timestampMs: Long
+)

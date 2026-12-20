@@ -28,9 +28,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LectureCheckpointEntity::class,
         PeerPodEntity::class,
         PodMembershipEntity::class,
-        PodCheckInEntity::class
+        PodCheckInEntity::class,
+        DoubtThreadEntity::class,
+        DoubtMessageEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -52,6 +54,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun lectureCheckpointDao(): LectureCheckpointDao
     abstract fun peerPodDao(): PeerPodDao
+    abstract fun doubtThreadDao(): DoubtThreadDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -217,6 +220,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Milestone F9: Persistent AI Doubt Threads (additive only). */
+        val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `doubt_threads` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`subject` TEXT NOT NULL, " +
+                        "`chapter` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`lastMessageAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `doubt_messages` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`threadId` TEXT NOT NULL, " +
+                        "`role` TEXT NOT NULL, " +
+                        "`content` TEXT NOT NULL, " +
+                        "`timestampMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -246,7 +274,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_5_6,
                     MIGRATION_6_7,
                     MIGRATION_7_8,
-                    MIGRATION_8_9
+                    MIGRATION_8_9,
+                    MIGRATION_9_10
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.

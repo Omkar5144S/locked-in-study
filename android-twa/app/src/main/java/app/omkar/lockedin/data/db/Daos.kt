@@ -355,3 +355,22 @@ interface PeerPodDao {
     @Query("SELECT * FROM pod_checkins WHERE podId = :podId AND userId = :userId AND dateKey = :dateKey LIMIT 1")
     suspend fun findCheckIn(podId: String, userId: String, dateKey: String): PodCheckInEntity?
 }
+
+/** Milestone F9: Doubt Threads DAOs. */
+@Dao
+interface DoubtThreadDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertThread(thread: DoubtThreadEntity)
+
+    @Query("SELECT * FROM doubt_threads ORDER BY lastMessageAt DESC")
+    suspend fun listThreads(): List<DoubtThreadEntity>
+
+    @Query("SELECT * FROM doubt_threads WHERE id = :id LIMIT 1")
+    suspend fun getThread(id: String): DoubtThreadEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMessage(message: DoubtMessageEntity)
+
+    @Query("SELECT * FROM doubt_messages WHERE threadId = :threadId ORDER BY timestampMs ASC")
+    suspend fun getMessages(threadId: String): List<DoubtMessageEntity>
+}

@@ -78,4 +78,9 @@ class AppContainer @JvmOverloads constructor(
     val podRepository: app.omkar.lockedin.nativeui.data.PodRepository by lazy {
         app.omkar.lockedin.nativeui.data.PodRepository(database.peerPodDao())
     }
+
+    /** Milestone F9: persistent AI doubt threads repository. */
+    val doubtThreadRepository: app.omkar.lockedin.nativeui.data.DoubtThreadRepository by lazy {
+        app.omkar.lockedin.nativeui.data.DoubtThreadRepository(database.doubtThreadDao())
+    }
 }

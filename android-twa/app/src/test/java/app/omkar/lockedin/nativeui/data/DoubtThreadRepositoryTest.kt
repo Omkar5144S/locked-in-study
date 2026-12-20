@@ -1,0 +1,51 @@
+package app.omkar.lockedin.nativeui.data
+
+import app.omkar.lockedin.data.db.DoubtMessageEntity
+import app.omkar.lockedin.data.db.DoubtThreadDao
+import app.omkar.lockedin.data.db.DoubtThreadEntity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DoubtThreadRepositoryTest {
+
+    private class FakeDoubtDao : DoubtThreadDao {
+        val threads = linkedMapOf<String, DoubtThreadEntity>()
+        val messages = mutableListOf<DoubtMessageEntity>()
+
+        override suspend fun upsertThread(thread: DoubtThreadEntity) {
+            threads[thread.id] = thread
+        }
+
+        override suspend fun listThreads(): List<DoubtThreadEntity> =
+            threads.values.sortedByDescending { it.lastMessageAt }
+
+        override suspend fun getThread(id: String): DoubtThreadEntity? = threads[id]
+
+        override suspend fun insertMessage(message: DoubtMessageEntity) {
+            messages.add(message)
+        }
+
+        override suspend fun getMessages(threadId: String): List<DoubtMessageEntity> =
+            messages.filter { it.threadId == threadId }.sortedBy { it.timestampMs }
+    }
+
+    @Test
+    fun crudAndFollowUpContextWork() = runBlocking {
+        var clock = 1_000_000L
+        val repo = DoubtThreadRepository(FakeDoubtDao()) { clock }
+        val t = repo.createThread("Physics", "Optics", "Snell's law sign")
+        clock += 1000L
+        repo.addMessage(t.id, "user", "Why sin i / sin r?")
+        clock += 1000L
+        repo.addMessage(t.id, "assistant", "Follows Fermat's principle.")
+
+        val loaded = repo.getThread(t.id)!!
+        assertEquals(2, loaded.messages.size)
+        val prompt = repo.buildFollowUpPrompt(loaded.messages, "What about TIR?")
+        assertTrue(prompt.contains("Fermat's principle"))
+        assertTrue(prompt.contains("What about TIR?"))
+        assertEquals("3 weeks ago you asked about this", repo.formatRevisitCallout(0L, 21L * 24 * 60 * 60 * 1000))
+    }
+}
