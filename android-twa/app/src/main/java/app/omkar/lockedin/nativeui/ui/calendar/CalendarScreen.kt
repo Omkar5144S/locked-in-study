@@ -1832,7 +1832,8 @@ private fun formatCompactDuration(minutes: Int): String {
 private fun Timeline24HourCard(
     dateKey: String,
     buckets: List<TimelineBucket>,
-    totalStudyMinutes: Int
+    totalStudyMinutes: Int,
+    onStartFocus: (() -> Unit)? = null
 ) {
     var inspectedBucket by remember(dateKey) { mutableStateOf<TimelineBucket?>(null) }
     val breakBucketsCount = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.POWER_BREAK } }
@@ -1864,11 +1865,30 @@ private fun Timeline24HourCard(
                     color = TextSecondary
                 )
             }
+            if (totalStudyMinutes > 0 || breakBucketsCount > 0) {
+                Text(
+                    text = "Tap slot",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = IndigoBright
+                )
+            }
+        }
+
+        if (totalStudyMinutes <= 0 && breakBucketsCount == 0) {
             Text(
-                text = "Tap slot",
-                style = MaterialTheme.typography.labelSmall,
-                color = IndigoBright
+                text = "No sessions today. Start one to see your timeline.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
             )
+            if (onStartFocus != null) {
+                OutlinedButton(
+                    onClick = onStartFocus,
+                    shape = RoundedCornerShape(Dimens.radiusSm)
+                ) {
+                    Text("Start")
+                }
+            }
+            return@Column
         }
 
         // 144-slot bar (6 rows x 24 buckets = 144 x 10-min slots, or 4-hour blocks)
