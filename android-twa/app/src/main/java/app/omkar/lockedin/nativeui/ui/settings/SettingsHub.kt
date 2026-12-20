@@ -110,6 +110,7 @@ fun SettingsHub(
     var showSyllabusDialog by remember { mutableStateOf(false) }
     var showAiAssistant by remember { mutableStateOf(false) }
     var showStudyPods by remember { mutableStateOf(false) }
+    var showSyllabusGapDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var goalMinutes by remember {
         mutableStateOf(
@@ -147,6 +148,14 @@ fun SettingsHub(
             SettingsCard(stringResource(R.string.card_account), AccountSummary(), Icons.Rounded.Person, onOpenAccount, palette)
             SettingsCard(stringResource(R.string.card_study), StudySummary(), Icons.Rounded.Book, onOpenStudy, palette)
             SettingsCard("Syllabus", if (syllabusImported) "JEE Main syllabus (48 chapters)" else "Import JEE Main syllabus", Icons.Rounded.Book, { showSyllabusDialog = true }, palette)
+            // Milestone H7: Syllabus Gap Finder (F7) entry.
+            SettingsCard(
+                "Find gaps in syllabus",
+                "Compare syllabus text/PDF against your tracked chapters",
+                Icons.Rounded.Book,
+                { showSyllabusGapDialog = true },
+                palette
+            )
             SettingsCard(stringResource(R.string.card_focus), FocusSummary(), Icons.Rounded.Timer, onOpenFocus, palette)
             // Milestone D12: weekly goal target (5-40h, adaptive with exam proximity).
             SettingsCard(
@@ -193,6 +202,9 @@ fun SettingsHub(
                 onDismiss = { showStudyPods = false }
             )
         }
+    }
+    if (showSyllabusGapDialog) {
+        SyllabusGapDialog(onDismiss = { showSyllabusGapDialog = false })
     }
     // Milestone D12: weekly goal editor.
     if (showGoalDialog) {
@@ -279,6 +291,112 @@ fun SettingsHub(
         )
     }
     syllabusMessage?.let { message -> AlertDialog(onDismissRequest = { syllabusMessage = null }, text = { Text(message) }, confirmButton = { TextButton(onClick = { syllabusMessage = null }) { Text("OK") } }) }
+}
+
+/** Milestone H7: Syllabus Gap Finder dialog (F7). */
+@Composable
+private fun SyllabusGapDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var inputText by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var gaps by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.data.SyllabusGapLogic.GapItem>>(emptyList()) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+
+    val filePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    }.getOrDefault("")
+                }
+                if (text.isNotBlank()) inputText = text.take(6000)
+                else statusText = "Could not extract text from file. Paste text below instead."
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Syllabus Gap Finder") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { filePicker.launch(arrayOf("text/*", "application/pdf")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Pick syllabus file (.txt / .pdf)") }
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    label = { Text("Or paste syllabus text") },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    enabled = inputText.isNotBlank() && !isLoading,
+                    onClick = {
+                        isLoading = true
+                        statusText = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                val app = context.applicationContext as LockedInApplication
+                                val chapters = app.getContainer().database.syllabusChapterDao().getAll().map { it.name }
+                                val client = app.omkar.lockedin.nativeui.ai.ByokClient(
+                                    app.omkar.lockedin.nativeui.ai.AiKeyStore(context)
+                                )
+                                val aiRes = client.callSyllabusGap(inputText, chapters)
+                                aiRes.getOrElse {
+                                    app.omkar.lockedin.nativeui.data.SyllabusGapLogic.keywordFallback(inputText, chapters)
+                                }
+                            }
+                            gaps = result
+                            statusText = if (result.isEmpty()) "No missing topics detected." else "Found ${result.size} suggested topics."
+                            isLoading = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (isLoading) "Analyzing..." else "Find gaps") }
+                statusText?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                gaps.forEach { gap ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(gap.topic, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            Text("${gap.subject} · ${gap.chapter}", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (gaps.isNotEmpty()) {
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            val prefs = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                            val existing = prefs.getString("approved_syllabus_gaps", "").orEmpty()
+                            val combined = (existing.lines() + gaps.map { "${it.subject}: ${it.topic}" })
+                                .filter { it.isNotBlank() }
+                                .distinct()
+                                .joinToString("\n")
+                            prefs.edit { putString("approved_syllabus_gaps", combined) }
+                        }
+                        Toast.makeText(context, "Saved ${gaps.size} approved topics", Toast.LENGTH_SHORT).show()
+                        onDismiss()
+                    }
+                }) { Text("Approve All") }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
 }
 
 @Composable
