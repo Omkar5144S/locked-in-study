@@ -152,7 +152,7 @@
   <string name="settings_break_duration">Break Duration</string>
   <string name="settings_duration_mins">%1$dm</string>
   <string name="settings_strict_mode_title">Strict Mode Hard-Lock</string>
-  <string name="settings_strict_mode_desc">Blocks Shorts/Reels &amp; non-study apps</string>
+  <string name="settings_strict_mode_desc">Not enabled · tap switch to set up</string>
   <string name="settings_floating_hud_title">Floating HUD Bubble</string>
   <string name="settings_floating_hud_granted">Radial timer orb while watching lectures</string>
   <string name="settings_floating_hud_grant">Tap to grant Display Over Other Apps</string>
