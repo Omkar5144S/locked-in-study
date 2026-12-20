@@ -192,6 +192,24 @@ class ByokClient(
         }
     }
 
+    /** Milestone G7: Weak-Topic 7-Day Path generator with offline ConceptGraph fallback. */
+    fun callWeakTopicPath(
+        chapter: String,
+        subject: String,
+        studentContextJson: String,
+        prerequisites: List<String> = emptyList()
+    ): Result<app.omkar.lockedin.nativeui.data.WeakTopicPathLogic.PathPlan> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.WeakTopicPathLogic.prompt(chapter, subject, studentContextJson),
+            ""
+        ).map { text ->
+            app.omkar.lockedin.nativeui.data.WeakTopicPathLogic.parseAiResponse(text, chapter, subject)
+                ?: app.omkar.lockedin.nativeui.data.WeakTopicPathLogic.fallbackPlan(chapter, subject, prerequisites)
+        }
+    }
+
     fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)
