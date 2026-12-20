@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,10 +44,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Job
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +61,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -230,6 +234,10 @@ fun AiCompanionDrawer(
     var doubtInput by remember(video.id) { mutableStateOf("") }
     var isGeneratingBoard by remember(video.id) { mutableStateOf(false) }
     var isGeneratingRoadmap by remember(video.id) { mutableStateOf(false) }
+    var roadmapJob by remember(video.id) { mutableStateOf<Job?>(null) }
+    var mindMapJob by remember(video.id) { mutableStateOf<Job?>(null) }
+    var roadmapProgressText by remember(video.id) { mutableStateOf<String?>(null) }
+    var expandedBlockIds by remember(video.id) { mutableStateOf<Set<String>>(emptySet()) }
     var spatialTeachingActive by remember(video.id) { mutableStateOf(false) }
     var aiError by remember(video.id) { mutableStateOf<String?>(null) }
     var roadmapError by remember(video.id) { mutableStateOf<String?>(null) }
@@ -239,82 +247,185 @@ fun AiCompanionDrawer(
         if (isGeneratingRoadmap) return
         val byok = ByokVault.getConfig(context)
         if (!byok.isConfigured) {
-            roadmapError = "Add your API key in Settings to generate a live roadmap."
+            // I-1: Instant offline/timestamp fallback when no API key is configured.
+            roadmap = VideoRoadmapPlanner.parseChaptersFromText(
+                text = video.title,
+                videoId = video.id,
+                title = video.title,
+                subject = video.subject,
+                durationSec = safeDuration,
+                tags = lectureTags
+            ) ?: VideoRoadmapPlanner.buildRoadmap(
+                videoId = video.id,
+                title = video.title,
+                subject = video.subject,
+                durationSec = safeDuration,
+                tags = lectureTags
+            )
+            roadmapError = "Offline roadmap shown. Add API key in Settings for AI chapters."
             return
         }
         isGeneratingRoadmap = true
         roadmapError = null
-        scope.launch {
+        roadmapProgressText = null
+        val job = scope.launch {
             try {
-                val (sys, usr) = AiCompanionDynamicPrompts.roadmapPrompt(
-                    videoId = video.id,
-                    title = video.title,
-                    channel = video.channelName,
-                    subject = video.subject,
-                    durationSec = safeDuration,
-                    currentSec = currentSecond.roundToInt(),
-                    examTarget = "JEE / NEET",
-                    weakSubjects = emptyList()
-                )
-                val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1200)
-                if (res.ok) {
-                    val parsed = VideoRoadmapPlanner.parseDynamicRoadmapJson(
-                        rawJson = res.text,
-                        videoId = video.id,
-                        title = video.title,
-                        subject = video.subject,
-                        durationSec = safeDuration,
-                        tags = lectureTags
-                    )
-                    if (parsed != null) {
-                        artifactCache.put(contentKey, AiArtifactFeature.ROADMAP, res.text)
-                        roadmap = parsed
+                // I-1: For long videos (>90 min), progressively load 30-min chunks (maxOutputTokens=300).
+                if (safeDuration > 5400) {
+                    val ranges = VideoRoadmapPlanner.segmentRanges(safeDuration, chunkMinutes = 30)
+                    val initialBatches = ranges.take(6) // 2-3h immediate progressive load, cap API calls
+                    val accumulated = mutableListOf<RoadmapBlock>()
+                    var lastSummary = ""
+                    var anyAiOk = false
+                    for ((idx, range) in initialBatches.withIndex()) {
+                        roadmapProgressText = "Chunk ${idx + 1}/${initialBatches.size} (${VideoRoadmapPlanner.formatTimestamp(range.first)})..."
+                        val (sys, usr) = AiCompanionDynamicPrompts.roadmapChunkPrompt(
+                            videoId = video.id,
+                            title = video.title,
+                            subject = video.subject,
+                            rangeStartSec = range.first,
+                            rangeEndSec = range.second,
+                            partOffset = accumulated.size
+                        )
+                        val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 300)
+                        if (res.ok) {
+                            val parsed = VideoRoadmapPlanner.parseDynamicRoadmapJson(
+                                rawJson = res.text,
+                                videoId = video.id,
+                                title = video.title,
+                                subject = video.subject,
+                                durationSec = safeDuration,
+                                tags = lectureTags
+                            )
+                            if (parsed != null && parsed.blocks.isNotEmpty()) {
+                                anyAiOk = true
+                                lastSummary = parsed.summary
+                                accumulated += parsed.blocks
+                                roadmap = StudyRoadmap(
+                                    videoId = video.id,
+                                    title = video.title,
+                                    subject = parsed.subject,
+                                    durationSec = safeDuration,
+                                    blocks = accumulated.toList(),
+                                    source = "gemini",
+                                    summary = lastSummary.ifBlank { "Progressive AI roadmap" }
+                                )
+                            }
+                        }
+                    }
+                    // Append remaining offline slots for ultra-long 4h-14h videos so timeline is 100% covered.
+                    if (ranges.size > initialBatches.size) {
+                        val rest = ranges.drop(initialBatches.size)
+                        rest.forEachIndexed { rIdx, (start, end) ->
+                            val part = initialBatches.size + rIdx + 1
+                            accumulated += RoadmapBlock(
+                                id = "${video.id}_slot_$part",
+                                type = RoadmapBlockType.VIDEO_CHUNK,
+                                partNumber = part,
+                                title = "Part $part: ${VideoRoadmapPlanner.formatTimestamp(start)} segment",
+                                rangeLabel = "${VideoRoadmapPlanner.formatTimestamp(start)} – ${VideoRoadmapPlanner.formatTimestamp(end)}",
+                                startSec = start,
+                                endSec = end,
+                                focusHint = "Jump to ${VideoRoadmapPlanner.formatTimestamp(start)} to continue."
+                            )
+                        }
+                    }
+                    if (anyAiOk && accumulated.isNotEmpty()) {
+                        roadmap = StudyRoadmap(
+                            videoId = video.id,
+                            title = video.title,
+                            subject = video.subject,
+                            durationSec = safeDuration,
+                            blocks = accumulated.toList(),
+                            source = "gemini",
+                            summary = lastSummary.ifBlank { "Long-video roadmap (${accumulated.size} blocks)" }
+                        )
                     } else {
-                        roadmapError = "Could not parse AI roadmap."
+                        roadmap = VideoRoadmapPlanner.buildRoadmap(video.id, video.title, video.subject, safeDuration, lectureTags)
+                        roadmapError = "AI unavailable — showing segmented offline roadmap."
                     }
                 } else {
-                    roadmapError = AiOfflinePolicy.messageFor(res, fallback = "Request failed.")
+                    val (sys, usr) = AiCompanionDynamicPrompts.roadmapPrompt(
+                        videoId = video.id,
+                        title = video.title,
+                        channel = video.channelName,
+                        subject = video.subject,
+                        durationSec = safeDuration,
+                        currentSec = currentSecond.roundToInt(),
+                        examTarget = "JEE / NEET",
+                        weakSubjects = emptyList()
+                    )
+                    val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 350)
+                    if (res.ok) {
+                        val parsed = VideoRoadmapPlanner.parseDynamicRoadmapJson(
+                            rawJson = res.text,
+                            videoId = video.id,
+                            title = video.title,
+                            subject = video.subject,
+                            durationSec = safeDuration,
+                            tags = lectureTags
+                        )
+                        if (parsed != null) {
+                            artifactCache.put(contentKey, AiArtifactFeature.ROADMAP, res.text)
+                            CompanionRoadmapStore.saveDynamicRoadmapJson(prefs, video.id, res.text)
+                            roadmap = parsed
+                        } else {
+                            roadmap = VideoRoadmapPlanner.buildRoadmap(video.id, video.title, video.subject, safeDuration, lectureTags)
+                            roadmapError = "Could not parse AI roadmap — offline fallback shown."
+                        }
+                    } else {
+                        roadmap = VideoRoadmapPlanner.buildRoadmap(video.id, video.title, video.subject, safeDuration, lectureTags)
+                        roadmapError = AiOfflinePolicy.messageFor(res, fallback = "Request failed — offline roadmap shown.")
+                    }
                 }
             } catch (_: CancellationException) {
                 roadmapError = null
             } finally {
                 isGeneratingRoadmap = false
+                roadmapProgressText = null
+                roadmapJob = null
             }
         }
+        roadmapJob = job
     }
 
     fun generateMindMap() {
         if (isGeneratingMindMap) return
         val byok = ByokVault.getConfig(context)
         if (!byok.isConfigured) {
-            mindMapError = "Add your API key in Settings -> AI Key / BYOK to generate a Mind-Map."
+            mindMap = MindMapParser.fallbackOutline("", video.title, video.subject)
+            mindMapError = "Offline outline shown. Add API key in Settings for AI Mind-Map."
             return
         }
         isGeneratingMindMap = true
         mindMapError = null
-        scope.launch {
+        val job = scope.launch {
             try {
                 val sys = "You are a concise study architect. Return ONLY valid JSON with keys: title, subject, nodes (array of {id, label, summary, timestampSec, x, y} with x,y in 0.1..0.9), edges (array of {fromId, toId, label})."
                 val usr = "Create a 5-7 node concept mind-map for lecture \"${video.title}\" (${video.subject}). Include realistic timestampSec values within 0..$safeDuration."
-                val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 1200)
+                val res = AiRestClient.generateStructuredJson(byok, sys, usr, maxOutputTokens = 450)
                 if (res.ok) {
                     val parsed = MindMapParser.parseDynamicMindMapJson(res.text, video.title, video.subject)
-                    if (parsed != null) {
+                        ?: MindMapParser.fallbackOutline(res.text, video.title, video.subject)
+                    if (parsed.source == "gemini") {
                         artifactCache.put(contentKey, AiArtifactFeature.MIND_MAP, res.text)
-                        mindMap = parsed
-                        selectedMindMapNode = parsed.nodes.firstOrNull()
                     } else {
-                        mindMapError = "Could not parse AI mind-map."
+                        mindMapError = "AI returned malformed JSON — outline fallback shown."
                     }
+                    mindMap = parsed
+                    selectedMindMapNode = parsed.nodes.firstOrNull()
                 } else {
-                    mindMapError = AiOfflinePolicy.messageFor(res, fallback = "Request failed.")
+                    mindMap = MindMapParser.fallbackOutline("", video.title, video.subject)
+                    mindMapError = AiOfflinePolicy.messageFor(res, fallback = "Request failed — outline fallback shown.")
                 }
             } catch (_: CancellationException) {
                 mindMapError = null
             } finally {
                 isGeneratingMindMap = false
+                mindMapJob = null
             }
         }
+        mindMapJob = job
     }
 
     fun streamActiveNodeExplanation(nodeLabel: String, nodeSummary: String) {
@@ -959,6 +1070,17 @@ private fun MindMapPanel(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    var zoom by remember(graph.title) { mutableFloatStateOf(1f) }
+    var panOffset by remember(graph.title) { mutableStateOf(Offset.Zero) }
+    var expandedIds by remember(graph.title) { mutableStateOf(graph.nodes.firstOrNull()?.let { setOf(it.id) } ?: emptySet()) }
+    val nodeAccent = remember(graph.subject) {
+        when {
+            graph.subject.contains("Chem", ignoreCase = true) -> Color(0xFF10B981)
+            graph.subject.contains("Math", ignoreCase = true) -> Color(0xFFF59E0B)
+            graph.subject.contains("Bio", ignoreCase = true) -> Color(0xFF2DD4BF)
+            else -> Color(0xFF6366F1)
+        }
+    }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -971,29 +1093,88 @@ private fun MindMapPanel(
                 fontWeight = FontWeight.Bold,
                 color = palette.textPrimary
             )
-            TextButton(onClick = onRegenerate) {
-                Text("Regenerate", style = MaterialTheme.typography.labelSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (zoom != 1f || panOffset != Offset.Zero) {
+                    TextButton(onClick = { zoom = 1f; panOffset = Offset.Zero }) {
+                        Text("Reset", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                TextButton(onClick = onRegenerate) {
+                    Text("Regenerate", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        // I-3: Radial zoom/pan interactive graph canvas
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .clip(RoundedCornerShape(Dimens.radiusSm))
+                .background(palette.elevated)
+                .border(1.dp, nodeAccent.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                .pointerInput(graph.title) {
+                    detectTransformGestures { _, pan, gestureZoom, _ ->
+                        zoom = (zoom * gestureZoom).coerceIn(0.7f, 2.5f)
+                        panOffset += pan
+                    }
+                }
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = panOffset.x
+                        translationY = panOffset.y
+                    }
+            ) {
+                val w = size.width
+                val h = size.height
+                val posMap = graph.nodes.associate { it.id to Offset(it.xFraction * w, it.yFraction * h) }
+                graph.edges.forEach { edge ->
+                    val from = posMap[edge.fromId] ?: return@forEach
+                    val to = posMap[edge.toId] ?: return@forEach
+                    drawLine(
+                        color = nodeAccent.copy(alpha = 0.5f),
+                        start = from,
+                        end = to,
+                        strokeWidth = 2.dp.toPx()
+                    )
+                }
+                graph.nodes.forEach { node ->
+                    val p = posMap[node.id] ?: return@forEach
+                    val selected = selectedNode?.id == node.id
+                    drawCircle(
+                        color = if (selected) nodeAccent else nodeAccent.copy(alpha = 0.35f),
+                        radius = if (selected) 10.dp.toPx() else 7.dp.toPx(),
+                        center = p
+                    )
+                }
             }
         }
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(graph.nodes.size) { idx ->
-                val node = graph.nodes[idx]
+            items(graph.nodes, key = { it.id }) { node ->
                 val isSelected = selectedNode?.id == node.id
+                val isExpanded = node.id in expandedIds
                 val outgoing = graph.edges.filter { it.fromId == node.id }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(if (isSelected) palette.primary.copy(alpha = 0.14f) else palette.elevated)
+                        .background(if (isSelected) nodeAccent.copy(alpha = 0.14f) else palette.elevated)
                         .border(
                             1.dp,
-                            if (isSelected) palette.primary else palette.border,
+                            if (isSelected) nodeAccent else palette.border,
                             RoundedCornerShape(Dimens.radiusSm)
                         )
-                        .clickable { onSelectNode(node) }
+                        .clickable {
+                            onSelectNode(node)
+                            expandedIds = if (isExpanded) expandedIds - node.id else expandedIds + node.id
+                        }
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -1003,7 +1184,7 @@ private fun MindMapPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = node.label,
+                            text = "${if (isExpanded) "▾" else "▸"} ${node.label}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = palette.textPrimary,
@@ -1012,26 +1193,28 @@ private fun MindMapPanel(
                         if (node.timestampSec > 0) {
                             TextButton(onClick = { onJumpToTimestamp(node.timestampSec) }) {
                                 Text(
-                                    text = "▶ ${node.timestampSec / 60}:${(node.timestampSec % 60).toString().padStart(2, '0')}",
+                                    text = "▶ ${VideoRoadmapPlanner.formatTimestamp(node.timestampSec)}",
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
                         }
                     }
-                    Text(
-                        text = node.summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                    if (outgoing.isNotEmpty()) {
+                    if (isExpanded || isSelected) {
                         Text(
-                            text = "Links: " + outgoing.joinToString(", ") { e ->
-                                val targetLabel = graph.nodes.firstOrNull { it.id == e.toId }?.label ?: e.toId
-                                if (e.label.isNotBlank()) "${e.label} -> $targetLabel" else targetLabel
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.primary
+                            text = node.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
                         )
+                        if (outgoing.isNotEmpty()) {
+                            Text(
+                                text = "Links: " + outgoing.joinToString(", ") { e ->
+                                    val targetLabel = graph.nodes.firstOrNull { it.id == e.toId }?.label ?: e.toId
+                                    if (e.label.isNotBlank()) "${e.label} -> $targetLabel" else targetLabel
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = nodeAccent
+                            )
+                        }
                     }
                 }
             }

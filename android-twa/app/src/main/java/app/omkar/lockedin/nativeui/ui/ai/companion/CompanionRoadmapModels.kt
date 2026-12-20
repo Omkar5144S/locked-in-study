@@ -103,8 +103,10 @@ object VideoRoadmapPlanner {
         val detected = SubjectDetector.detect(title, subject, tags)
         val phases = phasesFor(detected)
         val safeDuration = durationSec.coerceAtLeast(600)
+        // I-1: Scale chunks for 4h+ and 12h–14h one-shots (15–30 min slices) instead of capping at 4.
         val chunkCount = when {
-            safeDuration >= 4200 -> 4
+            safeDuration >= 4 * 3600 -> (safeDuration / 1800).coerceIn(8, 28)
+            safeDuration >= 4200 -> (safeDuration / 1500).coerceIn(4, 10)
             safeDuration >= 1500 -> 3
             else -> 2
         }
@@ -152,6 +154,81 @@ object VideoRoadmapPlanner {
         )
     }
 
+    /**
+     * I-1: Parse YouTube description/transcript timestamp lines (e.g. "0:00 Intro", "1:23:45 Optics")
+     * into a plain chapter roadmap fallback when AI fails or before progressive AI chunks load.
+     */
+    fun parseChaptersFromText(
+        text: String,
+        videoId: String,
+        title: String,
+        subject: String,
+        durationSec: Int,
+        tags: List<String> = emptyList()
+    ): StudyRoadmap? {
+        if (text.isBlank()) return null
+        val tsRegex = Regex("""(?:^|\s)(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:\s*[-–:|]\s*|\s+)(.+)""")
+        val entries = mutableListOf<Pair<Int, String>>()
+        for (line in text.lineSequence()) {
+            val m = tsRegex.find(line.trim()) ?: continue
+            val h = m.groupValues[1].toIntOrNull() ?: 0
+            val min = m.groupValues[2].toIntOrNull() ?: continue
+            val sec = m.groupValues[3].toIntOrNull() ?: continue
+            val total = h * 3600 + min * 60 + sec
+            val label = m.groupValues[4].trim().take(80)
+            if (label.isNotBlank()) entries += total to label
+        }
+        if (entries.size < 2) return null
+        val sorted = entries.distinctBy { it.first }.sortedBy { it.first }
+        val safeDuration = maxOf(durationSec, sorted.last().first + 60)
+        val detected = SubjectDetector.detect(title, subject, tags)
+        val blocks = sorted.mapIndexed { idx, (start, label) ->
+            val end = if (idx < sorted.lastIndex) sorted[idx + 1].first else safeDuration
+            RoadmapBlock(
+                id = "${videoId}_ts_${idx + 1}",
+                type = RoadmapBlockType.VIDEO_CHUNK,
+                partNumber = idx + 1,
+                title = label,
+                rangeLabel = "${formatTimestamp(start)} – ${formatTimestamp(end)}",
+                startSec = start,
+                endSec = end.coerceAtLeast(start + 10),
+                focusHint = "Chapter from timestamps — jump to ${formatTimestamp(start)}"
+            )
+        }
+        return StudyRoadmap(
+            videoId = videoId,
+            title = title,
+            subject = detected.displayName,
+            durationSec = safeDuration,
+            blocks = blocks,
+            source = "timestamps",
+            summary = "Parsed ${blocks.size} chapters from video timestamps"
+        )
+    }
+
+    /**
+     * I-1: Segment a video into progressive chunk ranges (startSec..endSec).
+     * Uses 15 min chunks for <2h, 30 min chunks for 2h–14h+.
+     */
+    fun segmentRanges(durationSec: Int, chunkMinutes: Int = 30): List<Pair<Int, Int>> {
+        val safeDur = durationSec.coerceAtLeast(300)
+        val chunkSec = (chunkMinutes.coerceIn(10, 60)) * 60
+        if (safeDur <= chunkSec) return listOf(0 to safeDur)
+        val ranges = mutableListOf<Pair<Int, Int>>()
+        var cursor = 0
+        while (cursor < safeDur) {
+            val end = (cursor + chunkSec).coerceAtMost(safeDur)
+            if (end - cursor < 120 && ranges.isNotEmpty()) {
+                val prev = ranges.removeAt(ranges.lastIndex)
+                ranges += prev.first to end
+            } else {
+                ranges += cursor to end
+            }
+            cursor = end
+        }
+        return ranges
+    }
+
     fun parseDynamicRoadmapJson(
         rawJson: String,
         videoId: String,
@@ -170,7 +247,7 @@ object VideoRoadmapPlanner {
 
         val blocks = mutableListOf<RoadmapBlock>()
         var partNum = 0
-        rawBlocks.take(6).forEach { item ->
+        rawBlocks.take(48).forEach { item ->
             val obj = SimpleJsonParser.asObject(item) ?: return@forEach
             val bTitle = SimpleJsonParser.asString(obj["title"]).trim()
             if (bTitle.isBlank()) return@forEach
@@ -255,6 +332,28 @@ object AiCompanionDynamicPrompts {
             Lecture: "$title" | Channel: "${channel.ifBlank { "YouTube Educator" }}" | Subject: $subject | DurationSec: $safeDur | CurrentSec: ${currentSec.coerceAtLeast(0)}
             Student profile: Target=${examTarget.ifBlank { "JEE / NEET" }}, WeakSubjects=$weak
             Create 3 to 4 non-overlapping timestamped blocks covering 0 to $safeDur seconds.
+        """.trimIndent()
+        return system to user
+    }
+
+    /**
+     * I-1: Progressive chunk prompt for 4h+ / 12h–14h one-shots (capped to ~300 output tokens per batch).
+     */
+    fun roadmapChunkPrompt(
+        videoId: String,
+        title: String,
+        subject: String,
+        rangeStartSec: Int,
+        rangeEndSec: Int,
+        partOffset: Int
+    ): Pair<String, String> {
+        val system = "You are LOCKED-IN Study AI Planner. Return ONLY valid JSON matching schemaVersion 1 with no markdown fences."
+        val startLbl = VideoRoadmapPlanner.formatTimestamp(rangeStartSec)
+        val endLbl = VideoRoadmapPlanner.formatTimestamp(rangeEndSec)
+        val user = """
+            Schema: {"schemaVersion":1,"videoId":"$videoId","summary":"short batch summary","blocks":[{"id":"part_${partOffset + 1}","title":"short title","startSec":$rangeStartSec,"endSec":$rangeEndSec,"concept":"1-line idea","focusPrompt":"1-line recall check"}]}
+            Lecture: "$title" ($subject) | Window: $startLbl to $endLbl ($rangeStartSec..$rangeEndSec sec)
+            Create 1 to 2 non-overlapping blocks covering ONLY $rangeStartSec..$rangeEndSec sec. Keep text concise.
         """.trimIndent()
         return system to user
     }

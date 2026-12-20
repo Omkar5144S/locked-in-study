@@ -737,11 +737,14 @@ private fun ScratchpadTab(videoId: String, prefs: SharedPreferences, modifier: M
         )
     }
     var eraser by remember(videoId) { mutableStateOf(false) }
+    var lassoMode by remember(videoId) { mutableStateOf(false) }
     var activePoints by remember(videoId) { mutableStateOf<List<NormalizedPoint>>(emptyList()) }
+    var lassoPoints by remember(videoId) { mutableStateOf<List<NormalizedPoint>>(emptyList()) }
     var canvasSize by remember(videoId) { mutableStateOf(IntSize.Zero) }
 
     val latestStrokes by rememberUpdatedState(strokes)
     val latestEraser by rememberUpdatedState(eraser)
+    val latestLasso by rememberUpdatedState(lassoMode)
     val penColorArgb = remember(palette.textPrimary) {
         palette.textPrimary.toArgb().toLong() and 0xFFFFFFFFL
     }
@@ -751,6 +754,18 @@ private fun ScratchpadTab(videoId: String, prefs: SharedPreferences, modifier: M
         prefs.edit()
             .putString(TimestampedNotesStore.scratchKey(videoId), WhiteboardModel.serializePersonalStrokes(updated))
             .apply()
+    }
+
+    fun eraseStrokesInsideLasso(polygon: List<NormalizedPoint>) {
+        if (polygon.size < 3) return
+        val minX = polygon.minOf { it.x }
+        val maxX = polygon.maxOf { it.x }
+        val minY = polygon.minOf { it.y }
+        val maxY = polygon.maxOf { it.y }
+        val kept = latestStrokes.filterNot { stroke ->
+            stroke.points.any { pt -> pt.x in minX..maxX && pt.y in minY..maxY }
+        }
+        if (kept.size != latestStrokes.size) persist(kept)
     }
 
     fun toNormalized(offset: Offset): NormalizedPoint {
@@ -763,27 +778,32 @@ private fun ScratchpadTab(videoId: String, prefs: SharedPreferences, modifier: M
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+        // I-2: Minimal toolbar (Pen / Eraser / Lasso / Undo) isolated from video gesture layer.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            OutlinedButton(
+                onClick = { eraser = false; lassoMode = false },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f)
+            ) { Text(if (!eraser && !lassoMode) "● Pen" else "Pen", maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = { eraser = !eraser; if (eraser) lassoMode = false },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f)
+            ) { Text(if (eraser) "● Eraser" else "Eraser", maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = { lassoMode = !lassoMode; if (lassoMode) eraser = false },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f)
+            ) { Text(if (lassoMode) "● Lasso" else "Lasso", maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = { persist(latestStrokes.dropLast(1)) },
                 enabled = strokes.isNotEmpty(),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.study_undo), maxLines = 1, softWrap = false) }
-            OutlinedButton(
-                onClick = { eraser = !eraser },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                modifier = Modifier.weight(1f)
-            ) { Text(if (eraser) "Pen" else "Eraser", maxLines = 1, softWrap = false) }
-            OutlinedButton(
-                onClick = { persist(emptyList()) },
-                enabled = strokes.isNotEmpty(),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                modifier = Modifier.weight(1f)
-            ) { Text(stringResource(R.string.ai_clear), maxLines = 1, softWrap = false) }
         }
 
         Box(
@@ -798,39 +818,54 @@ private fun ScratchpadTab(videoId: String, prefs: SharedPreferences, modifier: M
             detectDragGestures(
                 onDragStart = { offset ->
                     val pt = toNormalized(offset)
-                    if (latestEraser) {
-                        persist(WhiteboardModel.erasePartialStrokes(latestStrokes, pt))
-                    } else {
-                        activePoints = listOf(pt)
+                    when {
+                        latestLasso -> lassoPoints = listOf(pt)
+                        latestEraser -> persist(WhiteboardModel.erasePartialStrokes(latestStrokes, pt))
+                        else -> activePoints = listOf(pt)
                     }
                 },
                 onDrag = { change, _ ->
                     change.consume()
                     val pt = toNormalized(change.position)
-                    if (latestEraser) {
-                        persist(WhiteboardModel.erasePartialStrokes(latestStrokes, pt))
-                    } else {
-                        val last = activePoints.lastOrNull()
-                        if (last == null ||
-                            hypot((pt.x - last.x).toDouble(), (pt.y - last.y).toDouble()) >= 0.003
-                        ) {
-                            activePoints = activePoints + pt
+                    when {
+                        latestLasso -> {
+                            val last = lassoPoints.lastOrNull()
+                            if (last == null || hypot((pt.x - last.x).toDouble(), (pt.y - last.y).toDouble()) >= 0.008) {
+                                lassoPoints = lassoPoints + pt
+                            }
+                        }
+                        latestEraser -> persist(WhiteboardModel.erasePartialStrokes(latestStrokes, pt))
+                        else -> {
+                            val last = activePoints.lastOrNull()
+                            if (last == null ||
+                                hypot((pt.x - last.x).toDouble(), (pt.y - last.y).toDouble()) >= 0.003
+                            ) {
+                                activePoints = activePoints + pt
+                            }
                         }
                     }
                 },
                 onDragEnd = {
-                    val points = activePoints
-                    if (points.isNotEmpty()) {
-                        val stroke = WhiteboardModel.newStroke(
-                            colorArgb = penColorArgb,
-                            thickness = 6f,
-                            points = points
-                        )
-                        persist(latestStrokes + stroke)
+                    if (latestLasso) {
+                        eraseStrokesInsideLasso(lassoPoints)
+                        lassoPoints = emptyList()
+                    } else {
+                        val points = activePoints
+                        if (points.isNotEmpty()) {
+                            val stroke = WhiteboardModel.newStroke(
+                                colorArgb = penColorArgb,
+                                thickness = 6f,
+                                points = points
+                            )
+                            persist(latestStrokes + stroke)
+                        }
+                        activePoints = emptyList()
                     }
-                    activePoints = emptyList()
                 },
-                onDragCancel = { activePoints = emptyList() }
+                onDragCancel = {
+                    activePoints = emptyList()
+                    lassoPoints = emptyList()
+                }
             )
         }
         ) {
@@ -865,6 +900,13 @@ private fun ScratchpadTab(videoId: String, prefs: SharedPreferences, modifier: M
                     if (!stroke.isEraser) drawStroke(stroke.points, stroke.colorArgb, stroke.thickness)
                 }
                 drawStroke(activePoints, penColorArgb, 6f)
+                if (lassoPoints.size > 1) {
+                    val lp = Path().apply {
+                        moveTo(lassoPoints[0].x * w, lassoPoints[0].y * h)
+                        for (i in 1 until lassoPoints.size) lineTo(lassoPoints[i].x * w, lassoPoints[i].y * h)
+                    }
+                    drawPath(lp, color = Color(0xFF6366F1), style = Stroke(width = 2.dp.toPx()))
+                }
             }
             if (strokes.isEmpty() && activePoints.isEmpty()) {
                 Text(
