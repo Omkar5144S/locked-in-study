@@ -1009,7 +1009,7 @@ fun NativeSettingsSheet(
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(Dimens.radiusSm),
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                        colors = ButtonDefaults.buttonColors(containerColor = app.omkar.lockedin.core.design.VividTokens.Dark.deepFocus, contentColor = ObsidianBg)
                     ) {
                         Text(stringResource(R.string.settings_byok_save_key), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
@@ -1067,7 +1067,7 @@ fun NativeSettingsSheet(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                        colors = ButtonDefaults.buttonColors(containerColor = app.omkar.lockedin.core.design.VividTokens.Dark.deepFocus, contentColor = ObsidianBg)
                     ) {
                         Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                         Spacer(modifier = Modifier.width(4.dp))
