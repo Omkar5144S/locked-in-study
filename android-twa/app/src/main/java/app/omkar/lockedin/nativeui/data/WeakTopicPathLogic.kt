@@ -96,6 +96,14 @@ object WeakTopicPathLogic {
             .toString()
     }
 
+    /** I-19: Return today's mission summary line for injection into Today missions. */
+    fun todayMission(plan: PathPlan, dayIndex: Int): String? {
+        val clampedDay = dayIndex.coerceIn(1, 7)
+        val day = plan.days.firstOrNull { it.day == clampedDay } ?: return null
+        val focus = day.subTopics.joinToString(", ")
+        return "${plan.chapter} (Day $clampedDay/7): $focus · ${day.practiceCount}Q · ${day.estimatedMinutes}m"
+    }
+
     fun save(context: Context, plan: PathPlan) {
         context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(prefKey(plan.chapter), serialize(plan)).apply()
