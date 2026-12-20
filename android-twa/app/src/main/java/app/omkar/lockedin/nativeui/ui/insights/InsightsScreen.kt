@@ -164,6 +164,7 @@ fun InsightsScreen(
                             onStartMock = onStartMock,
                             onOpenResult = onOpenMockResult
                         )
+                        CrashFreeSection()
                     }
                 },
                 modifier = Modifier.weight(1f)
