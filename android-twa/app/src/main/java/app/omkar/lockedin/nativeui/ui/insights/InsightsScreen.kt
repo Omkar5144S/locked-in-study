@@ -285,5 +285,18 @@ private fun InsightsSegmentedControl(
                 }
             }
         }
+        if (useScroll) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(24.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, surfaceColor)
+                        )
+                    )
+            )
+        }
     }
 }
