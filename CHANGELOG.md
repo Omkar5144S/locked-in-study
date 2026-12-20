@@ -1,5 +1,29 @@
 # Changelog
 
+## v3.1.3 — Milestone E: CI Heap Fix, FSRS, Templates & Retention (2026-12-20)
+
+- **H1 — CI heap fix (`gradle.properties`)**: Increased `org.gradle.jvmargs` to `-Xmx3072m -XX:MaxMetaspaceSize=512m` and `kotlin.daemon.jvmargs` to `-Xmx2560m`, eliminating both the Kotlin compiler IR-lowering `OutOfMemoryError` and the R8 release `OutOfMemoryError`.
+- **H2 — `pillHasByok` lag (`FocusViewModel.kt`, `FocusHomeScreen.kt`, `NativeMainActivity.kt`)**: Cached BYOK key presence as `StateFlow<Boolean>` in `FocusViewModel` to eliminate the 1-frame `LaunchedEffect` delay.
+- **H3 — Migration test helper (`MigrationTestHelper.kt`, `MigrationPathTest.kt`)**: Centralized SharedPreferences migration-flag reset in `@Before`/`@After`.
+- **H4 — `TodaySignals` (`TodaySnapshot.kt`, `FocusViewModel.kt`)**: Consolidated D1/D2/D5/D11/D12 signal fields into `TodaySnapshot.TodaySignals` with backward-compatible computed accessors.
+- **E1 — Session Templates (`SessionTemplateEntity`, `SessionTemplateDao`, `SessionTemplateRepository.kt`, Room v6 → v7, `FocusHomeScreen.kt`)**: Reusable focus templates with quick-launch sheet and post-session "Save as template".
+- **E2 — Regret Nudge (`RegretNudgeLogic.kt`, `DailyPyqReceiver.kt`)**: Once-per-skipped-day loss-aversion nudge guarded by history (>=3 days) and active streak.
+- **E3 — Interactive Widget (`TodaysThreeWidgetProvider.kt`, `widget_todays_three.xml`, `AndroidManifest.xml`, `NativeMainActivity.kt`)**: Added `+25m` broadcast log action and `Start` (`EXTRA_START_25M`) action.
+- **E4 — Streak-Freeze UI (`StreakFreezeLogic.kt`, `TodayCommandCenter.kt`)**: Visible 12sp shield progress (`1 shield`, `3/7 to shield`, `Max shields`).
+- **E5 — Dynamic Greeting (`DynamicGreetingLogic.kt`, `TodayCommandCenter.kt`)**: Priority-ordered 1-line context-aware greeting at top of Today.
+- **E6 — 3-Question Warmup (`WarmupLogic.kt`, `TodayCommandCenter.kt`)**: Daily warmup card picking up to 3 recent wrong attempts excluding `pyq_wrong` due items.
+- **E7 — Whiteboard → Fill-in-the-Blanks (`MakeBlanksLogic.kt`, `ByokClient.kt`, `NotebookScreen.kt`)**: Lasso chip generates 3 MCQ blanks via BYOK and saves to the `blanks` deck (`sourceType="NOTE_BLANKS"`).
+- **E8 — AI-Graded Written Answer (`GradeAnswerLogic.kt`, `ByokClient.kt`, `PyqBankScreen.kt`)**: "Grade my answer" dialog with BYOK grading + offline keyword-overlap fallback.
+- **E9 — Post-Session Debrief (`DebriefLogic.kt`, `FocusHomeScreen.kt`)**: Dismissable 2-line post-session summary (`47 min · 12 Qs · 3 wrong · weak: ...`).
+- **E10 — Voice-to-Note (`VoiceCaptureLogic.kt`)**: 5s voice capture decision logic with error-class inference, permission rationale, and transcription-failure fallback.
+- **E11 — Adaptive Hint Ladder v2 (`HintEscalationLogic.kt`, `PyqBankScreen.kt`)**: Tracks escalation history in `hint_escalation_history`, skips unneeded L1/L2 on revisit with explanatory note.
+- **E12 — FSRS Migration (`FsrsScheduler.kt`, `ReviewScheduler.kt`)**: Replaced SM-2 scheduling with FSRS-4.5 (17 default weights), additive `stability`/`difficulty` fields, and SM-2 migration mapping.
+- **E14 — Mistake Note Truncation (`PyqBankStore.kt`)**: Raised PYQ mistake note cap from 65 → 200 chars via `MAX_MISTAKE_NOTE_CHARS`.
+- **E15 — Scoped SP → Room Migration (`StorageMigratorV3.kt`, Room v7 → v8)**: Added `bookmarks` and `lecture_checkpoints` tables with idempotent migrator while keeping `lecture_checkpoints_json` in SP for `AccountSyncManager`.
+- **E16 — Baseline Profile (`docs/baseline-profile.md`)**: Documented Option B (blocked locally in Termux, no emulator).
+- **E17 — R8 Full Mode (`gradle.properties`)**: Enabled `android.enableR8.fullMode=true` alongside existing minify/shrinkResources.
+- **Version bump**: `3.1.3` / `versionCode 280`.
+
 ## v3.1.2 — Milestone D: Exam Mode, Today intelligence & AI actions (2026-12-20)
 
 - **D1 — Exam Mode auto-degrade (`ExamModeLogic.kt`, `TodayCommandCenter.kt`, `FocusViewModel.kt`, `LockedInNavBar.kt`, `NativeMainActivity.kt`)**: When an exam date is set and days-to-exam < 14, the Rooms/social destination is hidden and unreachable (auto-reverts at 14+ days or no exam), Today shows an exam countdown headline, and a "Mock test today?" card appears when no mock ran in the last 24h. Computed on render, no persisted mode flag.
