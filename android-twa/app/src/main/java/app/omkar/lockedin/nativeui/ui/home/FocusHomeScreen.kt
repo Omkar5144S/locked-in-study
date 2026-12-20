@@ -311,6 +311,7 @@ fun FocusHomeScreen(
     var showParkingReview by remember { mutableStateOf(false) }
     var parkingSummaryDismissed by remember(parkingSessionId, uiState.sessionJustCompleted) { mutableStateOf(false) }
     var adaptiveBreakDismissed by remember(parkingSessionId, uiState.sessionJustCompleted) { mutableStateOf(false) }
+    var debriefDismissed by remember(parkingSessionId, uiState.sessionJustCompleted) { mutableStateOf(false) }
 
     // ---- Milestone C14: 1-tap floating action pill ----
     var pillExpanded by remember { mutableStateOf(false) }
@@ -1243,6 +1244,38 @@ fun FocusHomeScreen(
                 }) { Text(stringResource(R.string.focus_c_take_break), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus) }
                 TextButton(onClick = { adaptiveBreakDismissed = true }) {
                     Text(stringResource(R.string.focus_c_skip), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
+            }
+        }
+        // Milestone E9: Post-session 2-line debrief card (fires once per session end).
+        if (uiState.sessionJustCompleted && !uiState.isPowerBreak && !debriefDismissed) {
+            val debriefText = app.omkar.lockedin.nativeui.data.DebriefLogic.buildSummary(
+                minutes = completedSessionMinutes,
+                questionsSolved = uiState.sessionQuestionsSolved,
+                wrongCount = uiState.sessionMistakeNotes.size,
+                weakChapter = today.weakChapterStats.firstOrNull()?.chapter
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(SlateSurface)
+                    .border(1.dp, SlateElevated, RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = debriefText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { debriefDismissed = true }) {
+                    Text("Dismiss", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
             }
         }
