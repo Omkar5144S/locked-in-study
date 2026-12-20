@@ -1090,15 +1090,31 @@ fun NativeSettingsSheet(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = onCheckUpdates,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(Dimens.radiusSm),
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-                    ) {
-                        Text(stringResource(R.string.settings_check_updates), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val hasUpdate = !availableApkUrl.isNullOrBlank()
+                    val isUpToDate = !hasUpdate && updateStatus.contains("up to date", ignoreCase = true)
+                    if (hasUpdate) {
+                        Button(
+                            onClick = onCheckUpdates,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(Dimens.radiusSm),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                        ) {
+                            Text(stringResource(R.string.settings_check_updates), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onCheckUpdates,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(Dimens.radiusSm)
+                        ) {
+                            Text(
+                                if (isUpToDate) "Up to date ✓" else stringResource(R.string.settings_check_updates),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    if (!availableApkUrl.isNullOrBlank()) {
+                    if (hasUpdate) {
                         Button(
                             onClick = onInstallAvailableUpdate,
                             modifier = Modifier.weight(1f),
