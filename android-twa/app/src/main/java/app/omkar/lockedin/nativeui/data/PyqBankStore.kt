@@ -726,6 +726,13 @@ object PyqBankStore {
         }.getOrDefault(emptyMap())
     }
 
+    const val MAX_MISTAKE_NOTE_CHARS = 200
+
+    fun formatMistakeNote(question: PyqQuestion): String {
+        val ansText = question.opts.getOrNull(question.ans).orEmpty()
+        return "${question.chapter}: ${question.q.take(MAX_MISTAKE_NOTE_CHARS)} -> Ans: $ansText"
+    }
+
     fun recordAttempt(context: Context, question: PyqQuestion, selectedOption: Int): Boolean {
         val isCorrect = selectedOption == question.ans
         val p = prefs(context)
@@ -743,8 +750,7 @@ object PyqBankStore {
         p.edit().putString(KEY_STATS_JSON, obj.toString()).apply()
 
         if (!isCorrect) {
-            val ansText = question.opts.getOrNull(question.ans).orEmpty()
-            val note = "${question.chapter}: ${question.q.take(65)} -> Ans: $ansText"
+            val note = formatMistakeNote(question)
             StudyHistoryStore.logNotebookMistake(
                 ctx = context,
                 subject = question.subject,
