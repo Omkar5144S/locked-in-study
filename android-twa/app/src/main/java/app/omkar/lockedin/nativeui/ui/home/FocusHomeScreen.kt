@@ -159,6 +159,11 @@ import app.omkar.lockedin.nativeui.data.LastSessionResumeLogic
 import app.omkar.lockedin.nativeui.data.ParkingLotLogic
 import app.omkar.lockedin.nativeui.data.AdaptiveBreakLogic
 import app.omkar.lockedin.nativeui.data.FloatingPillLogic
+import app.omkar.lockedin.nativeui.data.VoiceCaptureHelper
+import app.omkar.lockedin.nativeui.data.VoiceCaptureLogic
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import app.omkar.lockedin.nativeui.data.StudentContextRepository
 import app.omkar.lockedin.core.design.VividTokens
 import app.omkar.lockedin.nativeui.data.ReportCardFormat
@@ -333,7 +338,53 @@ fun FocusHomeScreen(
     var templateNameDraft by remember { mutableStateOf("") }
     var pillDumpDraft by remember { mutableStateOf("") }
     var showPillDumpDialog by remember { mutableStateOf(false) }
+    // Milestone H3 (E10 UI): 5s voice capture into mistake log.
+    var isVoiceRecording by remember { mutableStateOf(false) }
+    var activeVoiceCapture by remember { mutableStateOf<VoiceCaptureHelper.ActiveCapture?>(null) }
+    var showVoicePermissionDialog by remember { mutableStateOf(false) }
     val pillScope = rememberCoroutineScope()
+    fun beginVoiceCapture() {
+        if (isVoiceRecording) {
+            activeVoiceCapture?.stopNow()
+            activeVoiceCapture = null
+            isVoiceRecording = false
+            return
+        }
+        isVoiceRecording = true
+        val subj = uiState.subjectTag.ifBlank { "General" }
+        val capture = VoiceCaptureHelper.startTimedCapture(context) { transcript, audioPath ->
+            isVoiceRecording = false
+            activeVoiceCapture = null
+            pillScope.launch {
+                val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    VoiceCaptureHelper.persistOutcome(
+                        context = context,
+                        subject = subj,
+                        hasPermission = true,
+                        transcript = transcript,
+                        audioPath = audioPath
+                    )
+                }
+                Toast.makeText(context, outcome.message, Toast.LENGTH_SHORT).show()
+            }
+        }
+        activeVoiceCapture = capture
+        pillScope.launch {
+            kotlinx.coroutines.delay(VoiceCaptureLogic.MAX_DURATION_MS)
+            if (isVoiceRecording && activeVoiceCapture === capture) {
+                capture.stopNow()
+            }
+        }
+    }
+    val voicePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            beginVoiceCapture()
+        } else {
+            showVoicePermissionDialog = true
+        }
+    }
     val pillContainer = remember(context) {
         (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()
     }
@@ -1777,6 +1828,33 @@ fun FocusHomeScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.End
             ) {
+                // Milestone H3 (E10): 5s voice note button inside FloatingPill menu.
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isVoiceRecording) MaterialTheme.colorScheme.error.copy(alpha = 0.25f) else SlateElevated)
+                        .border(
+                            1.dp,
+                            if (isVoiceRecording) MaterialTheme.colorScheme.error else IndigoPrimary.copy(alpha = 0.4f),
+                            RoundedCornerShape(50)
+                        )
+                        .clickable {
+                            pillExpanded = false
+                            if (VoiceCaptureHelper.hasRecordAudioPermission(context)) {
+                                beginVoiceCapture()
+                            } else {
+                                voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = if (isVoiceRecording) "Stop Voice" else "Voice Note (5s)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isVoiceRecording) MaterialTheme.colorScheme.error else TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 FloatingPillLogic.actionsFor(pillHasByok, FloatingPillLogic.PillScreen.FOCUS).reversed().forEach { action ->
                     Box(
                         modifier = Modifier
@@ -2411,6 +2489,38 @@ fun FocusHomeScreen(
                     showPillDumpDialog = false
                     pillDumpDraft = ""
                 }) { Text(stringResource(R.string.focus_c_cancel), color = TextSecondary) }
+            }
+        )
+    }
+
+    if (showVoicePermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showVoicePermissionDialog = false },
+            containerColor = SlateSurface,
+            title = {
+                Text(
+                    text = "Microphone Access Needed",
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Text(
+                    text = VoiceCaptureLogic.PERMISSION_RATIONALE,
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showVoicePermissionDialog = false
+                    runCatching { context.startActivity(VoiceCaptureHelper.createAppSettingsIntent(context)) }
+                }) { Text("Open Settings", color = EmeraldFocus, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVoicePermissionDialog = false }) {
+                    Text(stringResource(R.string.focus_c_cancel), color = TextSecondary)
+                }
             }
         )
     }
