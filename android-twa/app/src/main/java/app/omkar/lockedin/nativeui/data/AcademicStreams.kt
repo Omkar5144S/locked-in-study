@@ -3,7 +3,7 @@ package app.omkar.lockedin.nativeui.data
 import android.content.SharedPreferences
 
 enum class AcademicStreamId(val id: String, val displayName: String, val shortLabel: String) {
-    SCIENCE_JEE_NEET("science_jee_neet", "Science (JEE / NEET)", "Science"),
+    SCIENCE_JEE_NEET("science_jee_neet", "Science (JEE)", "Science"),
     COMMERCE("commerce", "Commerce", "Commerce"),
     ARTS_HUMANITIES("arts_humanities", "Arts / Humanities", "Arts"),
     CODING_CS_IP("coding_cs_ip", "Coding / CS / IP", "Coding / CS"),

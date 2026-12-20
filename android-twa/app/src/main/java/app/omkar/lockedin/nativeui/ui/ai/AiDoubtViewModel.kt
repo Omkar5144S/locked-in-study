@@ -87,7 +87,7 @@ object PromptContextFormatter {
 
 data class AiDoubtUiState(
     val streamId: String = "",
-    val streamName: String = "Science (JEE / NEET)",
+    val streamName: String = "Science (JEE)",
     val subjects: List<String> = emptyList(),
     val selectedSubject: String = "Physics",
     val selectedMode: TutorMode = TutorMode.STEP_BY_STEP,
