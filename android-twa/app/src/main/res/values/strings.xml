@@ -194,7 +194,7 @@
   <string name="byok_dialog_title">AI Assistant</string>
   <string name="byok_done">Done</string>
   <string name="settings_backup_title">Backup &amp; Data</string>
-  <string name="settings_backup_subtitle">Export or restore coins, pets, themes &amp; profile as JSON</string>
+  <string name="settings_backup_subtitle">Backup full data: study, decks, profile, appearance</string>
   <string name="settings_backup_copied">Backup JSON copied to clipboard</string>
   <string name="settings_export_json">Export JSON</string>
   <string name="settings_import_json">Import JSON</string>

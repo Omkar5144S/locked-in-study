@@ -865,6 +865,34 @@ object EconomyAndPetStore {
             put("studentInitials", studyPrefs.getString("student_initials", "OM") ?: "OM")
             put("studentTarget", studyPrefs.getString("student_target", "Class 11 • JEE 2028") ?: "Class 11 • JEE 2028")
             put("dailyGoalHours", studyPrefs.getInt("daily_goal_hours", 4))
+            // Full study data snapshot (H-F7)
+            runCatching {
+                val dailyMap = StudyHistoryStore.getDailyMinutesMap(context)
+                val dailyObj = JSONObject()
+                dailyMap.forEach { (k, v) -> dailyObj.put(k, v) }
+                put("dailyMinutes", dailyObj)
+            }
+            runCatching {
+                val histPrefs = context.applicationContext.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                val sessionsRaw = histPrefs.getString(StudyHistoryStore.KEY_SESSIONS_JSON, null)
+                if (!sessionsRaw.isNullOrBlank()) {
+                    put("sessions", JSONObject(sessionsRaw))
+                }
+            }
+            runCatching {
+                put("decks", app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.exportAllDecksJson(context))
+            }
+            runCatching {
+                val appPrefs = context.applicationContext.getSharedPreferences("lockedin_native_focus", Context.MODE_PRIVATE)
+                val studyMeta = JSONObject().apply {
+                    put("examDateKey", appPrefs.getString("exam_date_key", "") ?: "")
+                    put("studentExamTarget", appPrefs.getString("student_exam_target", "") ?: "")
+                }
+                put("studyMeta", studyMeta)
+            }
+            put("includesSections", JSONArray(listOf(
+                "sessions", "dailyMinutes", "decks", "profile", "appearance", "studyMeta"
+            )))
         }.toString(2)
     }
 
