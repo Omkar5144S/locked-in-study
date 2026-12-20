@@ -409,3 +409,16 @@ interface DefinitionBankDao {
     @Query("SELECT * FROM definition_bank WHERE LOWER(term) = LOWER(:term) AND LOWER(subject) = LOWER(:subject) LIMIT 1")
     suspend fun findByTermAndSubject(term: String, subject: String): DefinitionEntity?
 }
+
+/** Milestone G11: Basic Lecture Recorder DAO. */
+@Dao
+interface LectureRecordingDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(recording: LectureRecordingEntity)
+
+    @Query("SELECT * FROM lecture_recordings ORDER BY createdAt DESC")
+    suspend fun listAll(): List<LectureRecordingEntity>
+
+    @Query("DELETE FROM lecture_recordings WHERE id = :id")
+    suspend fun deleteById(id: String)
+}

@@ -93,4 +93,9 @@ class AppContainer @JvmOverloads constructor(
     val definitionBankRepository: app.omkar.lockedin.nativeui.data.DefinitionBankRepository by lazy {
         app.omkar.lockedin.nativeui.data.DefinitionBankRepository(database.definitionBankDao())
     }
+
+    /** Milestone G11: Basic Lecture Recorder repository. */
+    val lectureRecordingRepository: app.omkar.lockedin.nativeui.data.LectureRecordingRepository by lazy {
+        app.omkar.lockedin.nativeui.data.LectureRecordingRepository(database.lectureRecordingDao())
+    }
 }

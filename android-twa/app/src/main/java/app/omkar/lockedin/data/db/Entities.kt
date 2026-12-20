@@ -264,3 +264,15 @@ data class DefinitionEntity(
     val sourceId: String?,
     val createdAt: Long
 )
+
+/** Milestone G11: Basic Lecture Recorder metadata + optional transcript. */
+@Entity(tableName = "lecture_recordings")
+data class LectureRecordingEntity(
+    @PrimaryKey val id: String,
+    val subject: String?,
+    val chapter: String?,
+    val audioPath: String,
+    val durationMs: Long,
+    val transcript: String?,
+    val createdAt: Long
+)
