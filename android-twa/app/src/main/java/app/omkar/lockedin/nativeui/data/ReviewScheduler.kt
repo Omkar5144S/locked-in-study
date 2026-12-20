@@ -24,7 +24,10 @@ data class FlashcardItem(
     val dueAtMs: Long = 0L,
     val lastReviewedAtMs: Long = 0L,
     val sourceId: String? = null,
-    val sourceType: String? = null
+    val sourceType: String? = null,
+    // Milestone E12: FSRS-4.5 memory state (0f = unmigrated legacy SM-2 card).
+    val stability: Float = 0f,
+    val difficulty: Float = 0f
 )
 
 data class RevisionDeck(
@@ -36,8 +39,8 @@ data class RevisionDeck(
 )
 
 /**
- * Deterministic SM-2 spaced-repetition scheduler with fixed initial learning steps
- * (Again · 10m, Hard · 12h, Good · 1d, Easy · 4d) and ease floor `max(1.3, ease)`.
+ * Spaced-repetition scheduler backed by FSRS-4.5 ([FsrsScheduler]) since Milestone E12.
+ * SM-2 fields (`easeFactor`, `intervalMinutes`) stay populated for fallback/diagnostics.
  */
 object ReviewScheduler {
     const val MIN_EASE = 1.3
@@ -50,47 +53,7 @@ object ReviewScheduler {
         card: FlashcardItem,
         grade: ReviewGrade,
         nowMs: Long = System.currentTimeMillis()
-    ): FlashcardItem {
-        val currentEase = max(MIN_EASE, card.easeFactor)
-        val (nextReps, nextIntervalMin, nextEase) = if (card.reps <= 0) {
-            when (grade) {
-                ReviewGrade.AGAIN -> Triple(0, STEP_AGAIN_MINUTES, max(MIN_EASE, currentEase - 0.20))
-                ReviewGrade.HARD -> Triple(1, STEP_HARD_MINUTES, max(MIN_EASE, currentEase - 0.15))
-                ReviewGrade.GOOD -> Triple(1, STEP_GOOD_MINUTES, currentEase)
-                ReviewGrade.EASY -> Triple(2, STEP_EASY_MINUTES, max(MIN_EASE, currentEase + 0.15))
-            }
-        } else {
-            when (grade) {
-                ReviewGrade.AGAIN -> Triple(0, STEP_AGAIN_MINUTES, max(MIN_EASE, currentEase - 0.20))
-                ReviewGrade.HARD -> {
-                    val mins = max(STEP_HARD_MINUTES, (card.intervalMinutes * 1.2).roundToLong())
-                    Triple(card.reps + 1, mins, max(MIN_EASE, currentEase - 0.15))
-                }
-                ReviewGrade.GOOD -> {
-                    val mins = if (card.reps == 1) {
-                        6L * 24L * 60L
-                    } else {
-                        max(STEP_GOOD_MINUTES, (card.intervalMinutes * currentEase).roundToLong())
-                    }
-                    Triple(card.reps + 1, mins, currentEase)
-                }
-                ReviewGrade.EASY -> {
-                    val mins = max(
-                        STEP_EASY_MINUTES,
-                        (card.intervalMinutes * currentEase * 1.3).roundToLong()
-                    )
-                    Triple(card.reps + 1, mins, max(MIN_EASE, currentEase + 0.15))
-                }
-            }
-        }
-        return card.copy(
-            reps = nextReps,
-            intervalMinutes = nextIntervalMin,
-            easeFactor = nextEase,
-            dueAtMs = nowMs + nextIntervalMin * 60_000L,
-            lastReviewedAtMs = nowMs
-        )
-    }
+    ): FlashcardItem = FsrsScheduler.schedule(card, grade, nowMs)
 
     fun previewIntervalLabel(card: FlashcardItem, grade: ReviewGrade): String {
         val simulated = grade(card, grade, nowMs = 0L)
