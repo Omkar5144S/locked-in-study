@@ -18,6 +18,24 @@ sealed class ByokFailure(message: String) : Exception(message) {
 
 data class HttpResult(val code: Int, val body: String)
 
+/** I-4 / I-5: Centralized AI task types for model routing and max_tokens capping. */
+enum class AiTaskType {
+    HINT_L1,
+    HINT_L2,
+    QUICK_FORMULA,
+    CLASSIFICATION,
+    SUMMARY_TWEAK,
+    STEP_BY_STEP,
+    ROADMAP_CHUNK,
+    GRADE_ANSWER,
+    WEAK_TOPIC_ROADMAP,
+    MOCK_CALIBRATION,
+    VOICE_REPLY,
+    GENERAL
+}
+
+private data class CacheEntry(val text: String, val savedAtMs: Long)
+
 /** Injectable HTTP transport so ByokClient is testable with a mock. */
 interface HttpTransport {
     fun post(url: String, headers: Map<String, String>, body: String, timeoutMs: Int): HttpResult
@@ -59,10 +77,13 @@ class ByokClient(
     private val circuitOpenMs: Long = CIRCUIT_OPEN_MS,
     private val nowMs: () -> Long = { System.currentTimeMillis() }
 ) {
-    private val cache = object : LinkedHashMap<String, String>(cacheMax, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+    private val cache = object : LinkedHashMap<String, CacheEntry>(cacheMax, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CacheEntry>?): Boolean =
             size > cacheMax
     }
+    @Volatile
+    var lastCacheHit: Boolean = false
+        private set
     private var consecutiveFailures = 0
     private var circuitOpenedAtMs: Long? = null
 
@@ -82,7 +103,8 @@ class ByokClient(
         return call(
             provider,
             app.omkar.lockedin.nativeui.data.ExplainChapterLogic.prompt(chapter, subject),
-            app.omkar.lockedin.nativeui.data.ExplainChapterLogic.systemContext(studentContext)
+            app.omkar.lockedin.nativeui.data.ExplainChapterLogic.systemContext(studentContext),
+            taskType = AiTaskType.STEP_BY_STEP
         )
     }
 
@@ -98,7 +120,8 @@ class ByokClient(
         return call(
             provider,
             app.omkar.lockedin.nativeui.data.CheckStepLogic.prompt(extractedText),
-            app.omkar.lockedin.nativeui.data.CheckStepLogic.systemContext(studentContext)
+            app.omkar.lockedin.nativeui.data.CheckStepLogic.systemContext(studentContext),
+            taskType = AiTaskType.QUICK_FORMULA
         )
     }
 
@@ -129,7 +152,8 @@ class ByokClient(
         return call(
             provider,
             app.omkar.lockedin.nativeui.data.GradeAnswerLogic.prompt(question, solution, userAnswer),
-            app.omkar.lockedin.nativeui.data.CheckStepLogic.systemContext(studentContext)
+            app.omkar.lockedin.nativeui.data.CheckStepLogic.systemContext(studentContext),
+            taskType = AiTaskType.GRADE_ANSWER
         )
     }
 
@@ -203,7 +227,8 @@ class ByokClient(
         return call(
             provider,
             app.omkar.lockedin.nativeui.data.WeakTopicPathLogic.prompt(chapter, subject, studentContextJson),
-            ""
+            "",
+            taskType = AiTaskType.WEAK_TOPIC_ROADMAP
         ).map { text ->
             app.omkar.lockedin.nativeui.data.WeakTopicPathLogic.parseAiResponse(text, chapter, subject)
                 ?: app.omkar.lockedin.nativeui.data.WeakTopicPathLogic.fallbackPlan(chapter, subject, prerequisites)
@@ -235,30 +260,49 @@ class ByokClient(
         return call(
             provider,
             app.omkar.lockedin.nativeui.data.ExplanationGraderLogic.prompt(concept, userExplanation, studentContextJson),
-            ""
+            "",
+            taskType = AiTaskType.GRADE_ANSWER
         ).map { text ->
             app.omkar.lockedin.nativeui.data.ExplanationGraderLogic.parseAiResponse(text)
         }
     }
 
-    fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
+    fun call(
+        provider: ByokProvider,
+        prompt: String,
+        systemContext: String = "",
+        taskType: AiTaskType = AiTaskType.GENERAL,
+        maxTokensOverride: Int? = null
+    ): Result<String> {
         if (app.omkar.lockedin.nativeui.data.OfflineStateManager.isOffline.value) {
             return Result.failure(IllegalStateException("AI unavailable — offline"))
         }
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)
 
-        val cacheKey = "${provider.id}:${hash(prompt + "\u0000" + systemContext)}"
-        synchronized(cache) { cache[cacheKey] }?.let { return Result.success(it) }
+        val now = nowMs()
+        val cacheKey = "${provider.id}:${taskType.name}:${hash(prompt)}:${hash(systemContext)}"
+        synchronized(cache) {
+            val entry = cache[cacheKey]
+            if (entry != null && now - entry.savedAtMs < CACHE_TTL_MS) {
+                lastCacheHit = true
+                return Result.success(entry.text)
+            } else if (entry != null) {
+                cache.remove(cacheKey)
+            }
+        }
+        lastCacheHit = false
+        val maxTokens = maxTokensOverride ?: maxTokensFor(taskType)
+        val model = modelFor(provider, taskType)
 
         val response = try {
             when (provider) {
                 ByokProvider.GEMINI -> {
-                    val url = GEMINI_URL + key
+                    val url = geminiUrlFor(model) + key
                     val res = transport.post(
                         url = url,
                         headers = emptyMap(),
-                        body = buildGeminiRequest(prompt, systemContext),
+                        body = buildGeminiRequest(prompt, systemContext, maxOutputTokens = maxTokens),
                         timeoutMs = TIMEOUT_MS
                     )
                     handle(res) { parseGeminiResponse(it) }
@@ -267,7 +311,7 @@ class ByokClient(
                     val res = transport.post(
                         url = OPENAI_URL,
                         headers = mapOf("Authorization" to "Bearer $key"),
-                        body = buildOpenAiRequest(prompt, systemContext),
+                        body = buildOpenAiRequest(prompt, systemContext, model = model, maxTokens = maxTokens),
                         timeoutMs = TIMEOUT_MS
                     )
                     handle(res) { parseOpenAiResponse(it) }
@@ -284,7 +328,7 @@ class ByokClient(
         return response.fold(
             onSuccess = { text ->
                 recordSuccess()
-                synchronized(cache) { cache[cacheKey] = text }
+                synchronized(cache) { cache[cacheKey] = CacheEntry(text, now) }
                 Result.success(text)
             },
             onFailure = {
@@ -292,6 +336,31 @@ class ByokClient(
                 Result.failure(it)
             }
         )
+    }
+
+    /**
+     * I-8: Chunked progressive call fallback with cancellation support.
+     * Emits progressive text slices via [onChunk] and aborts immediately when [isCancelled] is true.
+     */
+    fun callChunkedWithCancel(
+        provider: ByokProvider,
+        taskType: AiTaskType,
+        promptParts: List<String>,
+        systemContext: String = "",
+        isCancelled: () -> Boolean,
+        onChunk: (String) -> Unit
+    ): Result<String> {
+        val sb = StringBuilder()
+        for (part in promptParts) {
+            if (isCancelled()) return Result.failure(ByokFailure.EmptyResponse())
+            val res = call(provider, part, systemContext, taskType = taskType)
+            val chunk = res.getOrElse { return Result.failure(it) }
+            if (isCancelled()) return Result.failure(ByokFailure.EmptyResponse())
+            if (sb.isNotEmpty()) sb.append("\n\n")
+            sb.append(chunk)
+            onChunk(sb.toString())
+        }
+        return Result.success(sb.toString())
     }
 
     private fun handle(res: HttpResult, parse: (String) -> String): Result<String> = when {
@@ -341,12 +410,53 @@ class ByokClient(
         const val TIMEOUT_MS = 8_000
         const val CIRCUIT_FAILURE_THRESHOLD = 3
         const val CIRCUIT_OPEN_MS = 10 * 60 * 1000L
-        const val CACHE_MAX = 30
+        const val CACHE_MAX = 100
+        const val CACHE_TTL_MS = 24 * 60 * 60 * 1000L
+        const val GEMINI_FLASH_MODEL = "gemini-2.5-flash"
+        const val GEMINI_PRO_MODEL = "gemini-2.5-pro"
+        const val OPENAI_FAST_MODEL = "gpt-4o-mini"
+        const val OPENAI_SMART_MODEL = "gpt-4o"
         const val GEMINI_URL =
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="
         const val OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 
-        fun buildGeminiRequest(prompt: String, systemContext: String): String {
+        fun geminiUrlFor(model: String): String =
+            "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key="
+
+        /** I-4: Route cheap tasks to flash/mini and complex reasoning tasks to pro/smart models. */
+        fun modelFor(provider: ByokProvider, taskType: AiTaskType): String {
+            val smart = when (taskType) {
+                AiTaskType.STEP_BY_STEP,
+                AiTaskType.ROADMAP_CHUNK,
+                AiTaskType.GRADE_ANSWER,
+                AiTaskType.WEAK_TOPIC_ROADMAP,
+                AiTaskType.MOCK_CALIBRATION -> true
+                else -> false
+            }
+            return when (provider) {
+                ByokProvider.GEMINI -> if (smart) GEMINI_PRO_MODEL else GEMINI_FLASH_MODEL
+                ByokProvider.OPENAI -> if (smart) OPENAI_SMART_MODEL else OPENAI_FAST_MODEL
+            }
+        }
+
+        /** I-5: Centralized max_tokens caps per AI task type. */
+        fun maxTokensFor(taskType: AiTaskType): Int = when (taskType) {
+            AiTaskType.HINT_L1, AiTaskType.HINT_L2 -> 80
+            AiTaskType.QUICK_FORMULA -> 60
+            AiTaskType.CLASSIFICATION, AiTaskType.SUMMARY_TWEAK -> 100
+            AiTaskType.GRADE_ANSWER, AiTaskType.MOCK_CALIBRATION -> 180
+            AiTaskType.VOICE_REPLY -> 250
+            AiTaskType.ROADMAP_CHUNK -> 300
+            AiTaskType.STEP_BY_STEP -> 350
+            AiTaskType.WEAK_TOPIC_ROADMAP -> 600
+            AiTaskType.GENERAL -> 400
+        }
+
+        fun buildGeminiRequest(
+            prompt: String,
+            systemContext: String,
+            maxOutputTokens: Int? = null
+        ): String {
             val contents = JSONArray()
             if (systemContext.isNotBlank()) {
                 contents.put(
@@ -363,19 +473,31 @@ class ByokClient(
                     "parts", JSONArray().put(JSONObject().put("text", prompt))
                 )
             )
-            return JSONObject().put("contents", contents).toString()
+            val root = JSONObject().put("contents", contents)
+            if (maxOutputTokens != null && maxOutputTokens > 0) {
+                root.put("generationConfig", JSONObject().put("maxOutputTokens", maxOutputTokens))
+            }
+            return root.toString()
         }
 
-        fun buildOpenAiRequest(prompt: String, systemContext: String): String {
+        fun buildOpenAiRequest(
+            prompt: String,
+            systemContext: String,
+            model: String = OPENAI_FAST_MODEL,
+            maxTokens: Int? = null
+        ): String {
             val messages = JSONArray()
             if (systemContext.isNotBlank()) {
                 messages.put(JSONObject().put("role", "system").put("content", systemContext))
             }
             messages.put(JSONObject().put("role", "user").put("content", prompt))
-            return JSONObject()
-                .put("model", "gpt-4o-mini")
+            val root = JSONObject()
+                .put("model", model)
                 .put("messages", messages)
-                .toString()
+            if (maxTokens != null && maxTokens > 0) {
+                root.put("max_tokens", maxTokens)
+            }
+            return root.toString()
         }
 
         fun parseGeminiResponse(body: String): String {

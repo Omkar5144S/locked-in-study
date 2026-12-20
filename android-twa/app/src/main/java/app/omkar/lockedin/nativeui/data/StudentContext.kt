@@ -104,9 +104,36 @@ object StudentContextLogic {
         return root.toString()
     }
 
+    /** I-6: Compact student context (≤ ~200 tokens): top 3 weak chapters, streak, daysToExam, 1 session. */
+    fun buildCompactJson(input: Input): String {
+        val weak = JSONArray()
+        input.weakChapters
+            .sortedWith(compareBy<WeakChapter> { it.accuracyPercent }.thenByDescending { it.attempted })
+            .take(3)
+            .forEach { w ->
+                weak.put(
+                    JSONObject()
+                        .put("s", w.subject.take(4))
+                        .put("c", w.chapter.take(28))
+                        .put("a", w.accuracyPercent.coerceIn(0, 100))
+                )
+            }
+        val root = JSONObject()
+            .put("weak", weak)
+            .put("streak", input.streak.current.coerceAtLeast(0))
+        if (input.daysToExam != null) root.put("daysToExam", input.daysToExam)
+        input.recentSessions.maxByOrNull { it.dateKey }?.let { s ->
+            root.put("last", "${s.subject.take(4)} ${s.minutes}m")
+        }
+        return root.toString()
+    }
+
     /** Prefix used when injecting into AI system context. */
     fun asSystemContext(json: String): String =
         "STUDENT CONTEXT (JSON):\n$json"
+
+    fun asCompactSystemContext(input: Input): String =
+        "CTX:\n${buildCompactJson(input)}"
 
     fun shouldRefresh(cachedAtMs: Long?, nowMs: Long, throttleMs: Long = THROTTLE_MS): Boolean =
         cachedAtMs == null || nowMs - cachedAtMs >= throttleMs || nowMs < cachedAtMs
