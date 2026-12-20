@@ -622,9 +622,9 @@ private fun DailyQuestionBanner(
                         .background(AmberDim.copy(alpha = 0.45f))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
-                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(14.dp)) // decorative
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(14.dp)) // decorative
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.pyq_streak_days, dailyStreak), style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
+                    Text("Daily PYQ · ${dailyStreak}d", style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
                 }
                 IconButton(onClick = onToggleReminder, modifier = Modifier.size(30.dp)) {
                     Icon(
