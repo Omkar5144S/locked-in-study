@@ -252,10 +252,14 @@ fun AnalyticsScreen(
 @Composable
 private fun TotalsGrid(totals: AnalyticsEngine.FocusTotals, columns: Int = 2) {
     val cells = listOf(
-        "Today" to formatMinutes(totals.todayMinutes),
-        "Last 7 days" to formatMinutes(totals.lastSevenDaysMinutes),
-        "All-time" to formatMinutes(totals.allTimeMinutes),
-        "Daily average" to formatMinutes(totals.averagePerActiveDayMinutes)
+        Triple("Today", formatMinutes(totals.todayMinutes), null),
+        Triple("Last 7 days", formatMinutes(totals.lastSevenDaysMinutes), null),
+        Triple("All-time", formatMinutes(totals.allTimeMinutes), null),
+        Triple(
+            "Avg on active days",
+            formatMinutes(totals.averagePerActiveDayMinutes),
+            "${totals.activeDays} active ${if (totals.activeDays == 1) "day" else "days"} / 7"
+        )
     )
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
         cells.chunked(columns.coerceAtLeast(2)).forEach { row ->
@@ -263,10 +267,11 @@ private fun TotalsGrid(totals: AnalyticsEngine.FocusTotals, columns: Int = 2) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
             ) {
-                row.forEach { (label, value) ->
+                row.forEach { (label, value, subtext) ->
                     StatTile(
                         label = label,
                         value = value,
+                        subtext = subtext,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -279,6 +284,7 @@ private fun TotalsGrid(totals: AnalyticsEngine.FocusTotals, columns: Int = 2) {
 private fun StatTile(
     label: String,
     value: String,
+    subtext: String? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -301,6 +307,15 @@ private fun StatTile(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
+            if (!subtext.isNullOrBlank()) {
+                Text(
+                    text = subtext,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
