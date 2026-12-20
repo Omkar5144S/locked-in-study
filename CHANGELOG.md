@@ -1,5 +1,27 @@
 # Changelog
 
+## v3.1.9 — Milestone K: Cleanup + Stability Sweeps (2026-12-20)
+
+### Streak Unification & Live Wiring (K1–K5)
+- **K1**: Unified all remaining streak callers (`AnalyticsEngine`, `StudyHistoryStore`, `RetentionLogic`, `UsageInsightsCalculator`, `PodModels`, `PyqBankStore.getDailyStreak`) to delegate to `StreakStateProvider`. Added `StreakUnificationTest` verifying 3 seeded states across every caller.
+- **K2**: Wired `FormulaExpansionLogic` to live `ByokClient` (`AiTaskType.QUICK_FORMULA`, 60-token cap) in `FormulaBankScreen` with deduplication, 1-tap Accept / Accept all, Room persistence, and offline/no-key fallback.
+- **K3**: Passed real `elapsedSeconds` computed from `timePerQuestionMs` in `MockTestEngine` into `MockCalibrationLogic` on `MockTestScreen` with a 2-line projected score + pacing card.
+- **K4**: Wired `WarmupLogic` into `TodayCommandCenter` as a `"N-question warmup — 2 min"` card pulling wrong attempts from the last 30 days and launching PYQ practice.
+- **K5**: Wired read-only `CalendarSyncLogic` into `SettingsHub` with `READ_CALENDAR` runtime permission request and 7-day study-event prep slot detection.
+
+### Performance, Accessibility & Asset Cleanup (K6–K18)
+- **K6**: Moved synchronous SharedPreferences reads in `SettingsHub` and `PlaceholderScreens` to `LaunchedEffect(Dispatchers.IO)` / `produceState`.
+- **K7**: Audited `contentDescription = null` sites (145 total; 134 already marked decorative, added missing decorative markers on remaining icon-with-text controls).
+- **K8**: Extracted all 14 XML `HardcodedText` warnings in the 4 widget layouts into `values/strings.xml` and `values-hi/strings.xml`.
+- **K9**: Documented intentional empty catch blocks across `CrashlyticsReporter`, `NotesPowerUi`, `WebRtcRoomClient`, and `NativeMainActivity`.
+- **K10**: Removed 27 unused string keys from both `values/strings.xml` and `values-hi/strings.xml` (leaving manifest/launcher/TWA resources intact).
+- **K11**: Verified `ScreenColors.kt` is the consolidated R4 token file and documented `RadialFocusHud.kt` as an intentional per-feature HUD palette.
+- **K12**: Converted all 21 `AutoboxingStateCreation` lint sites to `mutableIntStateOf`, `mutableLongStateOf`, or `mutableFloatStateOf`.
+- **K13**: Marked intentional dark widget backgrounds with `tools:ignore="Overdraw"` on all 4 home-screen widget layouts.
+- **K15**: Verified `ColdStartCache`, Coil cache/crossfade policies, and Room indices remain intact.
+- **K16–K17**: Removed 4 redundant densities (`mdpi`, `hdpi`, `xhdpi`, `xxxhdpi`) of `splash.png` and `ic_notification_icon.png`, retaining `xxhdpi` (~111 KB saved).
+- **K18**: Audited top 6 screens against H-D2 card system (`radiusMd = 16.dp`); noted `UsageScreen` `radiusLg` (20.dp) cards for a future visual pass.
+
 ## v3.1.8 — Milestone J: Bug Fixes, Polish, WCAG AA, Mascot & Sensei Rebrand (2026-12-20)
 
 ### P0 Crash, Security & Policy Fixes (J1–J8)
