@@ -1153,8 +1153,8 @@ private fun PracticePyqView(
                     val enabled = prefs.getBoolean(app.omkar.lockedin.nativeui.data.PrereqReminderLogic.PREF_ENABLED, true)
                     val edges = app.omkar.lockedin.nativeui.data.ConceptGraphLogic.loadEdges(context)
                     if (edges.isEmpty()) return@withContext null
-                    val app = context.applicationContext as? Application
-                    val chapterStats = app?.getContainer()?.database?.chapterStatsDao()?.getAll().orEmpty()
+                    val lockedInApp = context.applicationContext as? Application
+                    val chapterStats = lockedInApp?.getContainer()?.database?.chapterStatsDao()?.getAll().orEmpty()
                     val accuracyMap = chapterStats.associate { stat ->
                         val key = stat.chapter.lowercase(Locale.US).replace(' ', '_')
                         val acc = if (stat.totalCount > 0) stat.correctCount.toFloat() / stat.totalCount.toFloat() else 0f
@@ -1940,6 +1940,7 @@ private fun ChallengePyqView(
     questions: List<PyqQuestion>,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val shuffled = remember(questions) { questions.shuffled().take(15) }
     var idx by remember { mutableIntStateOf(0) }
     var secondsLeft by remember(idx) {
@@ -2040,8 +2041,8 @@ private fun ChallengePyqView(
                     val enabled = prefs.getBoolean(app.omkar.lockedin.nativeui.data.PrereqReminderLogic.PREF_ENABLED, true)
                     val edges = app.omkar.lockedin.nativeui.data.ConceptGraphLogic.loadEdges(context)
                     if (edges.isEmpty()) return@withContext null
-                    val app = context.applicationContext as? Application
-                    val chapterStats = app?.getContainer()?.database?.chapterStatsDao()?.getAll().orEmpty()
+                    val lockedInApp = context.applicationContext as? Application
+                    val chapterStats = lockedInApp?.getContainer()?.database?.chapterStatsDao()?.getAll().orEmpty()
                     val accuracyMap = chapterStats.associate { stat ->
                         val key = stat.chapter.lowercase(Locale.US).replace(' ', '_')
                         val acc = if (stat.totalCount > 0) stat.correctCount.toFloat() / stat.totalCount.toFloat() else 0f
@@ -2132,8 +2133,8 @@ internal fun AttemptTimelineDialog(
     }
     LaunchedEffect(questionId) {
         summary = withContext(Dispatchers.IO) {
-            val app = context.applicationContext as? Application
-            val attempts = app?.getContainer()?.database?.pyqAttemptEntityDao()?.getByQuestionId(questionId).orEmpty()
+            val lockedInApp = context.applicationContext as? Application
+            val attempts = lockedInApp?.getContainer()?.database?.pyqAttemptEntityDao()?.getByQuestionId(questionId).orEmpty()
             app.omkar.lockedin.nativeui.data.AttemptTimelineLogic.build(questionId, attempts)
         }
     }

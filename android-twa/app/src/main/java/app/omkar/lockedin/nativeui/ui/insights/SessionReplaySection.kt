@@ -100,7 +100,7 @@ fun SessionReplaySection(modifier: Modifier = Modifier) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(palette.surfaceVariant.copy(alpha = 0.4f))
+                            .background(palette.surface2.copy(alpha = 0.4f))
                             .clickable { selectedSession = s }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween

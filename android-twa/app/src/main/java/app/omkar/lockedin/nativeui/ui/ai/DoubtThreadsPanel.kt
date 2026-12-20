@@ -174,7 +174,7 @@ fun DoubtThreadsPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(palette.surfaceVariant.copy(alpha = 0.45f))
+                            .background(palette.surface2.copy(alpha = 0.45f))
                             .clickable { scope.launch { openThread(thread.id) } }
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -212,7 +212,7 @@ fun DoubtThreadsPanel(
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(
                                         if (msg.role == "user") palette.primary.copy(alpha = 0.14f)
-                                        else palette.surfaceVariant.copy(alpha = 0.55f)
+                                        else palette.surface2.copy(alpha = 0.55f)
                                     )
                                     .padding(8.dp)
                             ) {

@@ -346,8 +346,8 @@ private fun SyllabusGapDialog(onDismiss: () -> Unit) {
                         statusText = null
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
-                                val app = context.applicationContext as LockedInApplication
-                                val chapters = app.getContainer().database.syllabusChapterDao().getAll().map { it.name }
+                                val lockedInApp = context.applicationContext as LockedInApplication
+                                val chapters = lockedInApp.getContainer().database.syllabusChapterDao().getAll().map { it.name }
                                 val client = app.omkar.lockedin.nativeui.ai.ByokClient(
                                     app.omkar.lockedin.nativeui.ai.AiKeyStore(context)
                                 )

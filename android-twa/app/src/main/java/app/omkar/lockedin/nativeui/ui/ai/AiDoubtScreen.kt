@@ -348,7 +348,7 @@ fun AiDoubtScreen(
     item {
         DoubtThreadsPanel(
             defaultSubject = uiState.selectedSubject.ifBlank { "General" },
-            defaultChapter = uiState.chapter.ifBlank { "General" }
+            defaultChapter = "General"
         )
     }
 

@@ -102,7 +102,7 @@ fun ConceptGraphSection(modifier: Modifier = Modifier) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(if (isSelected) palette.primary.copy(alpha = 0.1f) else palette.surfaceVariant.copy(alpha = 0.4f))
+                            .background(if (isSelected) palette.primary.copy(alpha = 0.1f) else palette.surface2.copy(alpha = 0.4f))
                             .clickable { selectedChapter = if (isSelected) null else chapterId }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)

@@ -113,7 +113,7 @@ fun DefinitionBankSection(modifier: Modifier = Modifier) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(palette.surfaceVariant.copy(alpha = 0.4f))
+                            .background(palette.surface2.copy(alpha = 0.4f))
                             .padding(10.dp)
                     ) {
                         Text("${e.term} · ${e.subject}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = palette.textPrimary)
