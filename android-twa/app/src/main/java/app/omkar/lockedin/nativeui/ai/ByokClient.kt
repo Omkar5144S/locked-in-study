@@ -102,6 +102,22 @@ class ByokClient(
         )
     }
 
+    /** Milestone E7: convert lassoed whiteboard text into 3 fill-in-the-blank MCQs. */
+    fun callMakeBlanks(
+        extractedText: String,
+        studentContext: String = ""
+    ): Result<String> {
+        if (!app.omkar.lockedin.nativeui.data.CheckStepLogic.isUsableOcr(extractedText)) {
+            return Result.failure(ByokFailure.EmptyResponse())
+        }
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.MakeBlanksLogic.prompt(extractedText),
+            app.omkar.lockedin.nativeui.data.CheckStepLogic.systemContext(studentContext)
+        )
+    }
+
     /** Milestone D8: focus/avoid suggestion from the AI, parsed into a typed result. */
     fun callSessionStarter(studentContext: String = ""): Result<app.omkar.lockedin.nativeui.data.StarterSuggestion> {
         val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())

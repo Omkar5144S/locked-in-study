@@ -3625,6 +3625,83 @@ internal fun ProNotebookStudio(
                                 color = AmberStreak,
                                 fontWeight = FontWeight.Bold)
                         }
+                        // Milestone E7: Whiteboard Lasso -> Fill-in-the-Blanks chip.
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(palette.primary.copy(alpha = 0.16f))
+                                .border(1.dp, palette.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusSm))
+                                .clickable {
+                                    val strokes = activePage.strokes.filter { it.id in lassoSelectedIds }
+                                    if (strokes.isNotEmpty()) {
+                                        viewModel.recognizeSelectionText(
+                                            strokes = strokes,
+                                            languageTag = "en-US",
+                                            onResult = { recognized ->
+                                                val clean = recognized.trim()
+                                                checkStepTitle = "Fill-in-the-Blanks"
+                                                if (!CheckStepLogic.isUsableOcr(clean)) {
+                                                    checkStepBody = app.omkar.lockedin.nativeui.data.MakeBlanksLogic.FALLBACK_OCR
+                                                    checkStepLoading = false
+                                                } else {
+                                                    checkStepBody = null
+                                                    checkStepLoading = true
+                                                    coroutineScope.launch {
+                                                        val container = (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()
+                                                        val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                            container?.byokClient?.callMakeBlanks(clean)
+                                                        }
+                                                        checkStepLoading = false
+                                                        val raw = res?.getOrNull()
+                                                        if (raw.isNullOrBlank()) {
+                                                            checkStepBody = res?.exceptionOrNull()?.message
+                                                                ?: app.omkar.lockedin.nativeui.data.MakeBlanksLogic.FALLBACK_OCR
+                                                        } else {
+                                                            val parsed = app.omkar.lockedin.nativeui.data.MakeBlanksLogic.parseResponse(raw)
+                                                            checkStepBody = raw
+                                                            if (parsed.isNotEmpty()) {
+                                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                    val existing = app.omkar.lockedin.nativeui.data.RevisionDeckStore.loadDeck(
+                                                                        context,
+                                                                        app.omkar.lockedin.nativeui.data.MakeBlanksLogic.DECK_ID
+                                                                    ) ?: app.omkar.lockedin.nativeui.data.RevisionDeck(
+                                                                        deckId = app.omkar.lockedin.nativeui.data.MakeBlanksLogic.DECK_ID,
+                                                                        title = "Fill-in-the-Blanks",
+                                                                        subject = "Mixed"
+                                                                    )
+                                                                    val added = parsed.map { q ->
+                                                                        app.omkar.lockedin.nativeui.data.FlashcardItem(
+                                                                            deckId = existing.deckId,
+                                                                            subject = "Mixed",
+                                                                            front = q.stem,
+                                                                            back = "Answer: ${q.answer}\n${q.options.joinToString(" | ")}",
+                                                                            sourceTag = "Blanks",
+                                                                            sourceType = app.omkar.lockedin.nativeui.data.MakeBlanksLogic.SOURCE_TYPE
+                                                                        )
+                                                                    }
+                                                                    app.omkar.lockedin.nativeui.data.RevisionDeckStore.saveDeck(
+                                                                        context,
+                                                                        existing.copy(cards = existing.cards + added)
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+                                    lassoSelectedIds = emptySet()
+                                }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "Make Blanks",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.primaryBright,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Text(
                             text = "Done",
                             style = MaterialTheme.typography.labelSmall,
