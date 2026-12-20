@@ -244,6 +244,90 @@ fun TodayCommandCenter(
             }
         }
         val promptCard = recallState.card
+        // Milestone H4: Burnout Meter (F4) — daily check-in + 3-day high-burnout trend card.
+        val burnoutPrefs = remember(ctx) {
+            ctx.getSharedPreferences(app.omkar.lockedin.nativeui.data.StudyHistoryStore.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        }
+        val todayKeyBurnout = remember { app.omkar.lockedin.nativeui.data.StudyHistoryStore.todayKey() }
+        val burnoutKey = remember(todayKeyBurnout) { app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.prefKeyFor(todayKeyBurnout) }
+        val burnoutDismissKey = remember(todayKeyBurnout) { "${burnoutKey}_dismissed" }
+        var burnoutSaved by remember { mutableStateOf(burnoutPrefs.getInt(burnoutKey, -1)) }
+        var burnoutDismissed by remember { mutableStateOf(burnoutPrefs.getBoolean(burnoutDismissKey, false)) }
+        val recentBurnoutScores = remember(burnoutSaved) {
+            val cal = java.util.Calendar.getInstance()
+            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            (2 downTo 0).mapNotNull { daysAgo ->
+                val c = (cal.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, -daysAgo) }
+                val score = burnoutPrefs.getInt(app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.prefKeyFor(fmt.format(c.time)), -1)
+                if (score >= 0) score else null
+            }
+        }
+        val burnoutReport = remember(recentBurnoutScores) {
+            app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.computeReport(recentBurnoutScores)
+        }
+        if (burnoutSaved < 0 && !burnoutDismissed) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(SlateElevated.copy(alpha = 0.85f))
+                    .border(1.dp, SlateBorder.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.PROMPT_TITLE,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(onClick = {
+                        burnoutDismissed = true
+                        burnoutPrefs.edit().putBoolean(burnoutDismissKey, true).apply()
+                    }) { Text("Dismiss", style = MaterialTheme.typography.labelSmall) }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(2, 4, 6, 8, 10).forEach { score ->
+                        OutlinedButton(
+                            onClick = {
+                                val clamped = app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.clampScore(score)
+                                burnoutSaved = clamped
+                                burnoutPrefs.edit().putInt(burnoutKey, clamped).apply()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("$score", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        } else if (burnoutReport.showWarning) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(vivid.error.copy(alpha = 0.12f))
+                    .border(1.dp, vivid.error.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.WARNING_COPY,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = vivid.error,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
         if (recallState.visible && promptCard != null) {
             Column(
                 modifier = Modifier
