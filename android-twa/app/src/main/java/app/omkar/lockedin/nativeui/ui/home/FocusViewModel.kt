@@ -623,12 +623,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     readinessHint = syllabusValues?.getOrNull(4) as? String
                 ).copy(
                     weakChapterStats = weakChapterStats,
-                    showMockReminder = showMockReminder,
-                    revisitSuggestions = revisitSuggestions,
-                    patternSuggestion = patternSuggestion,
-                    backlogBusterChapters = backlogBusterChapters,
-                    weeklyGoalStudiedMinutes = weeklyGoal.first,
-                    weeklyGoalTargetMinutes = weeklyGoal.second
+                    signals = TodaySnapshot.TodaySignals(
+                        examModeActive = daysToExam != null && daysToExam <= 30,
+                        showMockReminder = showMockReminder,
+                        chapterRevisits = revisitSuggestions,
+                        patternSuggestion = patternSuggestion,
+                        backlogBuster = backlogBusterChapters,
+                        weeklyGoalStudiedMinutes = weeklyGoal.first,
+                        weeklyGoalTargetMinutes = weeklyGoal.second
+                    )
                 )
             }.getOrDefault(TodaySnapshot())
             withContext(Dispatchers.Main) {

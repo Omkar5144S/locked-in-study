@@ -22,19 +22,29 @@ data class TodaySnapshot(
     // Milestone D1: Exam Mode / mock reminder signals.
     val daysToExam: Int? = null,
     val examLabel: String = "",
-    val showMockReminder: Boolean = false,
-    // Milestone D2: chapters untouched for 7+ days.
-    val revisitSuggestions: List<RevisitSuggestion> = emptyList(),
-    // Milestone D5: weekly mistake-pattern drill card.
-    val patternSuggestion: PatternSuggestion? = null,
     // Milestone D8: subject recency for the local session-starter fallback.
     val subjectRecencyDays: Map<String, Int> = emptyMap(),
-    // Milestone D11: Sunday Backlog Buster chapters (weakest 3).
-    val backlogBusterChapters: List<WeakChapterStat> = emptyList(),
-    // Milestone D12: weekly focus goal progress.
-    val weeklyGoalStudiedMinutes: Int = 0,
-    val weeklyGoalTargetMinutes: Int = 0
+    // Milestone E H4: consolidated D1/D2/D5/D11/D12 signals sub-object.
+    val signals: TodaySignals = TodaySignals()
 ) {
+    // Backward-compatible accessors for existing UI callers.
+    val showMockReminder: Boolean get() = signals.showMockReminder
+    val revisitSuggestions: List<RevisitSuggestion> get() = signals.chapterRevisits
+    val patternSuggestion: PatternSuggestion? get() = signals.patternSuggestion
+    val backlogBusterChapters: List<WeakChapterStat> get() = signals.backlogBuster
+    val weeklyGoalStudiedMinutes: Int get() = signals.weeklyGoalStudiedMinutes
+    val weeklyGoalTargetMinutes: Int get() = signals.weeklyGoalTargetMinutes
+
+    data class TodaySignals(
+        val examModeActive: Boolean = false,
+        val showMockReminder: Boolean = false,
+        val chapterRevisits: List<RevisitSuggestion> = emptyList(),
+        val patternSuggestion: PatternSuggestion? = null,
+        val backlogBuster: List<WeakChapterStat> = emptyList(),
+        val weeklyGoalStudiedMinutes: Int = 0,
+        val weeklyGoalTargetMinutes: Int = 0
+    )
+
     data class WeakChapterStat(
         val chapter: String,
         val subject: String,
