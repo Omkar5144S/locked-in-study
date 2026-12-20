@@ -225,6 +225,22 @@ class ByokClient(
         }
     }
 
+    /** Milestone G10: Explanation Grader (BYOK AI). */
+    fun callGradeExplanation(
+        concept: String,
+        userExplanation: String,
+        studentContextJson: String = ""
+    ): Result<app.omkar.lockedin.nativeui.data.ExplanationGraderLogic.ExplanationGrade?> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.ExplanationGraderLogic.prompt(concept, userExplanation, studentContextJson),
+            ""
+        ).map { text ->
+            app.omkar.lockedin.nativeui.data.ExplanationGraderLogic.parseAiResponse(text)
+        }
+    }
+
     fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)
