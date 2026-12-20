@@ -397,50 +397,63 @@ fun TodayCommandCenter(
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.today_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary,
-                fontWeight = FontWeight.Bold
+        val dynamicGreeting = remember(today.streakDays, today.daysToExam, today.minutesToday) {
+            app.omkar.lockedin.nativeui.data.DynamicGreetingLogic.computeGreeting(
+                hourOfDay = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+                streakDays = today.streakDays,
+                daysToExam = today.daysToExam,
+                minutesToday = today.minutesToday
             )
-            Spacer(Modifier.width(8.dp))
-            val dynamicGreeting = remember(today.streakDays, today.daysToExam, today.minutesToday) {
-                app.omkar.lockedin.nativeui.data.DynamicGreetingLogic.computeGreeting(
-                    hourOfDay = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
-                    streakDays = today.streakDays,
-                    daysToExam = today.daysToExam,
-                    minutesToday = today.minutesToday
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = dynamicGreeting.uppercase(),
+                    style = app.omkar.lockedin.nativeui.ui.theme.AuroraTypographyTokens.OverlineStyle,
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = stringResource(R.string.today_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
                 )
             }
-            Text(
-                text = dynamicGreeting,
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(vivid.warmingStreak.copy(alpha = 0.16f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = "${today.streakDays}d",
                     style = MaterialTheme.typography.labelMedium,
-                    color = vivid.warmingStreak
+                    color = vivid.warmingStreak,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
 
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = today.examHeadline,
-            style = MaterialTheme.typography.bodyMedium,
-            color = EmeraldFocus
-        )
+        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = today.examHeadline,
+                style = MaterialTheme.typography.labelSmall,
+                color = EmeraldFocus,
+                fontWeight = FontWeight.Medium
+            )
+        }
         // Milestone D1: Exam Mode auto-degrade countdown + daily mock reminder.
         if (ExamModeLogic.isExamModeActive(today.daysToExam)) {
             Text(
