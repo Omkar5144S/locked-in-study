@@ -152,7 +152,8 @@ fun MockTestScreen(
                     accuracyPct = pct,
                     perChapter = perChapter,
                     perSubject = perSubject,
-                    wrongQuestionIds = result.wrongQuestionIds
+                    wrongQuestionIds = result.wrongQuestionIds,
+                    elapsedSeconds = MockTestEngine.elapsedSecondsFromResult(result).toInt()
                 )
                 phase = MockPhase.RESULT
             }

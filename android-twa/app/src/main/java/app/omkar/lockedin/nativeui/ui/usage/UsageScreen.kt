@@ -279,9 +279,9 @@ fun UsageScreen(
                     SubjectBalanceCard(report = uiState.subjectBalance)
                 },
                 second = {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusLg))
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-                        .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusLg)).padding(Dimens.space4),
+                        .border(1.dp, AmberStreak.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusMd)).padding(Dimens.space4),
                         verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                         Text(stringResource(R.string.usage_study_rhythm), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
                         Text(stringResource(R.string.usage_today_7days, uiState.focusTodayMinutes / 60, uiState.focusTodayMinutes % 60, uiState.focusWeekMinutes / 60, uiState.focusWeekMinutes % 60), style = MaterialTheme.typography.bodyMedium.tabular(), color = AmberStreak)
@@ -526,9 +526,9 @@ private fun ScreenTimeSummaryCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Dimens.radiusLg))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .padding(Dimens.space4)
     ) {
         Text(
@@ -978,9 +978,9 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Dimens.radiusLg))
+            .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(SlateSurface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {

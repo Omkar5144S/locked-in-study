@@ -246,6 +246,16 @@ object MockTestEngine {
         }.sortedBy { it.subject }
     }
 
+    fun elapsedSecondsFromResult(result: MockResultEntity): Long {
+        val raw = result.timePerQuestionJson.trim()
+        if (!raw.startsWith("{") || !raw.endsWith("}")) return 0L
+        var totalMs = 0L
+        Regex(""":\s*(\d+)""").findAll(raw).forEach { match ->
+            totalMs += match.groupValues[1].toLongOrNull() ?: 0L
+        }
+        return (totalMs / 1000L).coerceAtLeast(0L)
+    }
+
     private fun serializeTimes(timePerQuestionMs: Map<String, Long>): String {
         val sb = StringBuilder("{")
         var first = true
