@@ -1040,6 +1040,7 @@ private fun PracticePyqView(
     // Milestone C13: explicit, per-question hint ladder state.
     var hintVisible by remember(q.id) { mutableStateOf(false) }
     var hintLevel by remember(q.id) { mutableStateOf(HintLadderLogic.Level.L1) }
+    var hintSkipNote by remember(q.id) { mutableStateOf<String?>(null) }
     var hintText by remember(q.id) { mutableStateOf<String?>(null) }
     var hintLoading by remember(q.id) { mutableStateOf(false) }
     // Milestone E8: AI-graded written answer state.
@@ -1137,15 +1138,25 @@ private fun PracticePyqView(
                         if (hintVisible && hintLevel == HintLadderLogic.Level.L3) {
                             hintVisible = false
                         } else {
+                            val escalationHistory = app.omkar.lockedin.nativeui.data.HintEscalationLogic.load(context)
                             val target = if (!hintVisible) {
-                                HintLadderLogic.Level.L1
+                                val startLevel = app.omkar.lockedin.nativeui.data.HintEscalationLogic.initialLevel(escalationHistory, q.id)
+                                hintSkipNote = app.omkar.lockedin.nativeui.data.HintEscalationLogic.skipNote(startLevel)
+                                startLevel
                             } else {
+                                hintSkipNote = null
+                                val escalatedHistory = app.omkar.lockedin.nativeui.data.HintEscalationLogic.recordEscalation(escalationHistory, q.id, hintLevel)
+                                app.omkar.lockedin.nativeui.data.HintEscalationLogic.save(context, escalatedHistory)
                                 HintLadderLogic.escalate(
                                     HintLadderLogic.LadderState(q.id, hintLevel, revealed = true)
                                 ).level
                             }
                             hintLevel = target
                             hintVisible = true
+                            val shownHistory = app.omkar.lockedin.nativeui.data.HintEscalationLogic.recordShown(
+                                app.omkar.lockedin.nativeui.data.HintEscalationLogic.load(context), q.id, target
+                            )
+                            app.omkar.lockedin.nativeui.data.HintEscalationLogic.save(context, shownHistory)
                             val cached = HintLadderLogic.parseCached(hintCache, q.id, target)
                             if (cached != null) {
                                 hintText = cached
@@ -1203,6 +1214,9 @@ private fun PracticePyqView(
                                 color = IndigoBright,
                                 fontWeight = FontWeight.Bold
                             )
+                            hintSkipNote?.let { note ->
+                                Text(note, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                            }
                             Text(currentHint, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                         }
                     }
