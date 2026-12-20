@@ -80,6 +80,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -386,7 +387,9 @@ fun NativeSettingsSheet(
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (dailyReminderEnabled) 1f else 0.4f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -397,13 +400,16 @@ fun NativeSettingsSheet(
                     )
                     OutlinedButton(
                         onClick = { showReminderTimePicker = true },
+                        enabled = dailyReminderEnabled,
                         shape = RoundedCornerShape(Dimens.radiusXs)
                     ) {
                         Text(formattedReminderTime)
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (dailyReminderEnabled) 1f else 0.4f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -414,6 +420,7 @@ fun NativeSettingsSheet(
                     )
                     Switch(
                         checked = weeklyReportNotifEnabled,
+                        enabled = dailyReminderEnabled,
                         onCheckedChange = { enabled ->
                             weeklyReportNotifEnabled = enabled
                             StudyHistoryStore.setWeeklyReportNotificationEnabled(context, enabled)
