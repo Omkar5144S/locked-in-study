@@ -35,7 +35,8 @@ data class BestTimeStats(
     val peakStartHour: Int,
     val peakEndHour: Int,
     val peakLabel: String,
-    val hasData: Boolean
+    val hasData: Boolean,
+    val sessionCount: Int = 0
 )
 
 data class SubjectSegment(
@@ -315,7 +316,8 @@ object UsageInsightsCalculator {
             peakStartHour = bestStart,
             peakEndHour = bestEnd,
             peakLabel = label,
-            hasData = true
+            hasData = true,
+            sessionCount = totalSessions
         )
     }
 

@@ -64,10 +64,15 @@ fun BestTimeChart(
                     .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
+                val enoughSessions = stats.hasData && stats.sessionCount >= 5
                 Text(
-                    text = stats.peakLabel,
+                    text = if (enoughSessions) {
+                        stats.peakLabel
+                    } else {
+                        "Not enough data — ${stats.sessionCount} sessions so far (need 5)"
+                    },
                     style = MaterialTheme.typography.bodyMedium.tabular(),
-                    color = if (stats.hasData) IndigoBright else palette.textSecondary,
+                    color = if (enoughSessions) IndigoBright else palette.textSecondary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
