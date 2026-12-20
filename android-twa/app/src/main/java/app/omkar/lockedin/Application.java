@@ -28,6 +28,7 @@ public class Application extends android.app.Application {
       CrashLogger.install(this);
       CrashlyticsReporter.init(this);
       StorageMigrator.start(this);
+      app.omkar.lockedin.nativeui.data.ColdStartCache.prewarmAsync(this);
   }
 
   public AppContainer getContainer() {

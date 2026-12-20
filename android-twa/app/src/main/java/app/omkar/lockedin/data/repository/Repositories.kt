@@ -62,11 +62,13 @@ class PyqAttemptRepository(
     suspend fun insert(entity: PyqAttemptEntity) {
         dao.insert(entity)
         invalidateChapterAccuracyCache()
+        app.omkar.lockedin.nativeui.data.ColdStartCache.invalidate()
     }
 
     suspend fun insertAll(entities: List<PyqAttemptEntity>) {
         dao.insertAll(entities)
         invalidateChapterAccuracyCache()
+        app.omkar.lockedin.nativeui.data.ColdStartCache.invalidate()
     }
     suspend fun getByQuestionId(questionId: String): List<PyqAttemptEntity> = dao.getByQuestionId(questionId)
     suspend fun getAll(): List<PyqAttemptEntity> = dao.getAll()
@@ -110,6 +112,7 @@ class PyqAttemptRepository(
             chapterStatsDao.increment(subject, chapter, correct, timestampMs)
         }
         invalidateChapterAccuracyCache()
+        app.omkar.lockedin.nativeui.data.ColdStartCache.invalidate()
     }
 
     suspend fun getChapterStats(): List<ChapterStatsEntity> = chapterStatsDao.getAll()
@@ -122,6 +125,7 @@ class PyqAttemptRepository(
         val latestWrong = dao.getByQuestionId(questionId).firstOrNull { !it.correct } ?: return 0
         dao.insert(latestWrong.copy(errorClass = errorClass))
         invalidateChapterAccuracyCache()
+        app.omkar.lockedin.nativeui.data.ColdStartCache.invalidate()
         return 1
     }
 
