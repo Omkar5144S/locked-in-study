@@ -67,9 +67,9 @@ enum class PetEvolutionTier(
     val title: String,
     val badgeLabel: String
 ) {
-    SPARK("spark", 1, "Spark", "Tier I"),
+    SPARK("spark", 1, "Common", "Tier I"),
     FLAME("flame", 5, "Adept", "Tier II"),
-    NOVA("nova", 15, "Ascended", "Tier III"),
+    NOVA("nova", 15, "Epic", "Tier III"),
     CELESTIAL("celestial", 30, "Celestial", "MAX • Lv.30+");
 
     companion object {
