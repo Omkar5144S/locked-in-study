@@ -54,6 +54,31 @@ class DoubtThreadRepository(
         return ThreadWithMessages(thread, dao.getMessages(threadId))
     }
 
+    /** Milestone G8: Persistent AI Study Partner thread that is never deleted. */
+    suspend fun ensureStudyPartnerThread(): DoubtThreadEntity {
+        dao.getThread(STUDY_PARTNER_ID)?.let { return it }
+        val ts = nowMs()
+        val partner = DoubtThreadEntity(
+            id = STUDY_PARTNER_ID,
+            subject = "Coach",
+            chapter = "All",
+            title = "Study Partner",
+            createdAt = ts,
+            lastMessageAt = ts
+        )
+        dao.upsertThread(partner)
+        return partner
+    }
+
+    fun buildStudyPartnerSystemPrompt(studentContextJson: String): String =
+        "You are a study coach. Context: ${studentContextJson.take(2500)}. " +
+            "Answer the user's question using only this context. " +
+            "If asking 'what to study', suggest based on weak chapters + streak + daysToExam."
+
+    companion object {
+        const val STUDY_PARTNER_ID = "study_partner"
+    }
+
     fun buildFollowUpPrompt(history: List<DoubtMessageEntity>, nextQuestion: String): String {
         val context = history.takeLast(6).joinToString("\n") { "${it.role}: ${it.content}" }
         return if (context.isBlank()) nextQuestion else "$context\nuser: $nextQuestion"

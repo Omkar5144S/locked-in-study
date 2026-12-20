@@ -146,7 +146,29 @@ fun DoubtThreadsPanel(
                     color = palette.textSecondary
                 )
             } else {
-                threads.take(15).forEach { thread ->
+                // Milestone G8: pinned Study Partner thread (only when BYOK key configured).
+                val hasKey = remember(context) { AiKeyStore(context).activeProvider() != null }
+                if (hasKey) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
+                            .background(palette.primary.copy(alpha = 0.16f))
+                            .clickable {
+                                scope.launch {
+                                    val partner = withContext(Dispatchers.IO) { repo?.ensureStudyPartnerThread() }
+                                    refreshThreads()
+                                    partner?.let { openThread(it.id) }
+                                }
+                            }
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("Study Partner (Persistent Coach)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = palette.primary)
+                        Text("Knows your weak chapters, streak & exam countdown", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    }
+                }
+                threads.filterNot { it.id == app.omkar.lockedin.nativeui.data.DoubtThreadRepository.STUDY_PARTNER_ID }.take(15).forEach { thread ->
                     val revisit = repo?.formatRevisitCallout(thread.lastMessageAt)
                     Column(
                         modifier = Modifier
