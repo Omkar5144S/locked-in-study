@@ -324,6 +324,11 @@ fun FocusHomeScreen(
     var showWhatNowSheet by remember { mutableStateOf(false) }
     var whatNowLoading by remember { mutableStateOf(false) }
     var whatNowSuggestion by remember { mutableStateOf<StarterSuggestion?>(null) }
+    // Milestone E1: Session templates state.
+    var showTemplatesSheet by remember { mutableStateOf(false) }
+    var savedTemplates by remember { mutableStateOf<List<app.omkar.lockedin.data.db.SessionTemplateEntity>>(emptyList()) }
+    var showSaveTemplateDialog by remember { mutableStateOf(false) }
+    var templateNameDraft by remember { mutableStateOf("") }
     var pillDumpDraft by remember { mutableStateOf("") }
     var showPillDumpDialog by remember { mutableStateOf(false) }
     val pillScope = rememberCoroutineScope()
@@ -1090,8 +1095,31 @@ fun FocusHomeScreen(
         if (!uiState.isRunning && !uiState.isPaused) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(SlateSurface)
+                        .border(1.dp, SlateElevated, RoundedCornerShape(50))
+                        .clickable {
+                            showTemplatesSheet = true
+                            pillScope.launch {
+                                val dao = app.omkar.lockedin.data.db.AppDatabase.build(context).sessionTemplateDao()
+                                savedTemplates = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { dao.getAll() }.getOrDefault(emptyList())
+                                }
+                            }
+                        }
+                        .padding(horizontal = Dimens.space3, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "Templates",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -1215,6 +1243,21 @@ fun FocusHomeScreen(
                 }) { Text(stringResource(R.string.focus_c_take_break), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus) }
                 TextButton(onClick = { adaptiveBreakDismissed = true }) {
                     Text(stringResource(R.string.focus_c_skip), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
+            }
+        }
+        // Milestone E1: Save completed session as a reusable template.
+        if (uiState.sessionJustCompleted && !uiState.isPowerBreak) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = {
+                    val mins = (uiState.totalDurationMs / 60_000L).toInt().coerceAtLeast(5)
+                    templateNameDraft = app.omkar.lockedin.nativeui.data.SessionTemplateRepository.defaultName(uiState.subjectTag, mins)
+                    showSaveTemplateDialog = true
+                }) {
+                    Text("Save as template", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                 }
             }
         }
@@ -1816,6 +1859,102 @@ fun FocusHomeScreen(
     }
 
     }
+    }
+
+    // Milestone E1: Session Templates bottom sheet.
+    if (showTemplatesSheet) {
+        GlassModalBottomSheet(onDismissRequest = { showTemplatesSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.space5, vertical = Dimens.space3),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+            ) {
+                Text(
+                    text = "Session Templates",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                if (savedTemplates.isEmpty()) {
+                    Text(
+                        text = "No templates yet. Finish a session and tap \"Save as template\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                } else {
+                    savedTemplates.forEach { tpl ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(SlateSurface)
+                                .clickable {
+                                    onSubjectChange(tpl.subject)
+                                    val delta = tpl.workMin - (uiState.totalDurationMs / 60_000L).toInt()
+                                    if (delta != 0) onAdjustDurationMinutes(delta)
+                                    showTemplatesSheet = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tpl.name, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                                Text("${tpl.subject} · ${tpl.workMin}m / ${tpl.breakMin}m × ${tpl.cycles}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                            }
+                            TextButton(onClick = {
+                                pillScope.launch {
+                                    val repo = app.omkar.lockedin.nativeui.data.SessionTemplateRepository(
+                                        app.omkar.lockedin.data.db.AppDatabase.build(context).sessionTemplateDao()
+                                    )
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        repo.delete(tpl.id)
+                                    }
+                                    savedTemplates = savedTemplates.filterNot { it.id == tpl.id }
+                                }
+                            }) {
+                                Text("Delete", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(Dimens.space3))
+            }
+        }
+    }
+
+    if (showSaveTemplateDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveTemplateDialog = false },
+            title = { Text("Save Session Template") },
+            text = {
+                OutlinedTextField(
+                    value = templateNameDraft,
+                    onValueChange = { templateNameDraft = it },
+                    label = { Text("Template name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = templateNameDraft.trim()
+                    val mins = (uiState.totalDurationMs / 60_000L).toInt().coerceAtLeast(5)
+                    showSaveTemplateDialog = false
+                    pillScope.launch {
+                        val repo = app.omkar.lockedin.nativeui.data.SessionTemplateRepository(
+                            app.omkar.lockedin.data.db.AppDatabase.build(context).sessionTemplateDao()
+                        )
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            repo.save(subject = uiState.subjectTag, workMin = mins, breakMin = 5, cycles = 1, name = name)
+                        }
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveTemplateDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     // Milestone D8: "What now?" starter sheet.

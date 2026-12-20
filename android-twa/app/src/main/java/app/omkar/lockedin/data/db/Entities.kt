@@ -159,3 +159,15 @@ data class FormulaBankEntryEntity(
     val sourceId: String,
     val createdAt: Long
 )
+
+/** Milestone E1: reusable focus session templates. */
+@Entity(tableName = "session_templates")
+data class SessionTemplateEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val subject: String,
+    val workMin: Int,
+    val breakMin: Int,
+    val cycles: Int,
+    val createdAt: Long
+)

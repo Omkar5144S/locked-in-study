@@ -270,3 +270,25 @@ interface FormulaBankDao {
     @Query("DELETE FROM formula_bank")
     suspend fun clear()
 }
+
+/** Milestone E1: reusable focus session templates CRUD. */
+@Dao
+interface SessionTemplateDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SessionTemplateEntity)
+
+    @Query("SELECT * FROM session_templates ORDER BY createdAt DESC")
+    suspend fun getAll(): List<SessionTemplateEntity>
+
+    @Query("SELECT * FROM session_templates WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): SessionTemplateEntity?
+
+    @Query("DELETE FROM session_templates WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("SELECT COUNT(*) FROM session_templates")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM session_templates")
+    suspend fun clear()
+}

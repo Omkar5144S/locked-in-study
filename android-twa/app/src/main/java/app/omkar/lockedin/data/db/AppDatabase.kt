@@ -22,9 +22,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MockTestEntity::class,
         MockResultEntity::class,
         StudentContextEntity::class,
-        FormulaBankEntryEntity::class
+        FormulaBankEntryEntity::class,
+        SessionTemplateEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -42,6 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mockResultDao(): MockResultDao
     abstract fun studentContextDao(): StudentContextDao
     abstract fun formulaBankDao(): FormulaBankDao
+    abstract fun sessionTemplateDao(): SessionTemplateDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -132,6 +134,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Milestone E1: session templates table (additive only). */
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `session_templates` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`subject` TEXT NOT NULL, " +
+                        "`workMin` INTEGER NOT NULL, " +
+                        "`breakMin` INTEGER NOT NULL, " +
+                        "`cycles` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -153,7 +172,14 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun open(context: Context, name: String): AppDatabase {
             val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7
+                )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.
             db.openHelper.writableDatabase
