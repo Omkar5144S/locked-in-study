@@ -25,9 +25,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FormulaBankEntryEntity::class,
         SessionTemplateEntity::class,
         BookmarkEntity::class,
-        LectureCheckpointEntity::class
+        LectureCheckpointEntity::class,
+        PeerPodEntity::class,
+        PodMembershipEntity::class,
+        PodCheckInEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -48,6 +51,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sessionTemplateDao(): SessionTemplateDao
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun lectureCheckpointDao(): LectureCheckpointDao
+    abstract fun peerPodDao(): PeerPodDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -176,6 +180,43 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Milestone F1: Peer Study Pods 2.0 tables (additive only). */
+        val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `peer_pods` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`code` TEXT NOT NULL, " +
+                        "`createdByUserId` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`active` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pod_memberships` (" +
+                        "`podId` TEXT NOT NULL, " +
+                        "`userId` TEXT NOT NULL, " +
+                        "`displayName` TEXT NOT NULL, " +
+                        "`joinedAt` INTEGER NOT NULL, " +
+                        "`streakDays` INTEGER NOT NULL, " +
+                        "`minutesThisWeek` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`podId`, `userId`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pod_checkins` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`podId` TEXT NOT NULL, " +
+                        "`userId` TEXT NOT NULL, " +
+                        "`dateKey` TEXT NOT NULL, " +
+                        "`minutes` INTEGER NOT NULL, " +
+                        "`questionsCount` INTEGER NOT NULL, " +
+                        "`timestampMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -204,7 +245,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
-                    MIGRATION_7_8
+                    MIGRATION_7_8,
+                    MIGRATION_8_9
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.

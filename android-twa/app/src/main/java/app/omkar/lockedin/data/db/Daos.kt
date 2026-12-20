@@ -318,3 +318,40 @@ interface LectureCheckpointDao {
     @Query("SELECT COUNT(*) FROM lecture_checkpoints")
     suspend fun count(): Int
 }
+
+/** Milestone F1: Peer Study Pods 2.0 DAOs. */
+@Dao
+interface PeerPodDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPod(pod: PeerPodEntity)
+
+    @Query("SELECT * FROM peer_pods WHERE active = 1 ORDER BY createdAt DESC")
+    suspend fun listActivePods(): List<PeerPodEntity>
+
+    @Query("SELECT * FROM peer_pods WHERE code = :code AND active = 1 LIMIT 1")
+    suspend fun findByCode(code: String): PeerPodEntity?
+
+    @Query("SELECT * FROM peer_pods WHERE id = :id LIMIT 1")
+    suspend fun findById(id: String): PeerPodEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMembership(membership: PodMembershipEntity)
+
+    @Query("SELECT * FROM pod_memberships WHERE podId = :podId ORDER BY streakDays DESC, displayName ASC")
+    suspend fun listMembers(podId: String): List<PodMembershipEntity>
+
+    @Query("SELECT * FROM pod_memberships WHERE userId = :userId")
+    suspend fun listMembershipsForUser(userId: String): List<PodMembershipEntity>
+
+    @Query("DELETE FROM pod_memberships WHERE podId = :podId AND userId = :userId")
+    suspend fun removeMembership(podId: String, userId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCheckIn(checkIn: PodCheckInEntity)
+
+    @Query("SELECT * FROM pod_checkins WHERE podId = :podId AND timestampMs >= :sinceMs ORDER BY timestampMs DESC")
+    suspend fun getRecentCheckIns(podId: String, sinceMs: Long): List<PodCheckInEntity>
+
+    @Query("SELECT * FROM pod_checkins WHERE podId = :podId AND userId = :userId AND dateKey = :dateKey LIMIT 1")
+    suspend fun findCheckIn(podId: String, userId: String, dateKey: String): PodCheckInEntity?
+}

@@ -73,4 +73,9 @@ class AppContainer @JvmOverloads constructor(
     val byokClient: app.omkar.lockedin.nativeui.ai.ByokClient by lazy {
         app.omkar.lockedin.nativeui.ai.ByokClient(aiKeyStore)
     }
+
+    /** Milestone F1: Peer Study Pods 2.0 (local-first async check-in groups). */
+    val podRepository: app.omkar.lockedin.nativeui.data.PodRepository by lazy {
+        app.omkar.lockedin.nativeui.data.PodRepository(database.peerPodDao())
+    }
 }

@@ -188,3 +188,35 @@ data class LectureCheckpointEntity(
     val note: String,
     val timestampMs: Long
 )
+
+/** Milestone F1: Peer Study Pods 2.0 (small async check-in groups of 3-5). */
+@Entity(tableName = "peer_pods")
+data class PeerPodEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val code: String,
+    val createdByUserId: String,
+    val createdAt: Long,
+    val active: Boolean = true
+)
+
+@Entity(tableName = "pod_memberships", primaryKeys = ["podId", "userId"])
+data class PodMembershipEntity(
+    val podId: String,
+    val userId: String,
+    val displayName: String,
+    val joinedAt: Long,
+    val streakDays: Int = 0,
+    val minutesThisWeek: Int = 0
+)
+
+@Entity(tableName = "pod_checkins")
+data class PodCheckInEntity(
+    @PrimaryKey val id: String,
+    val podId: String,
+    val userId: String,
+    val dateKey: String,
+    val minutes: Int,
+    val questionsCount: Int,
+    val timestampMs: Long
+)
