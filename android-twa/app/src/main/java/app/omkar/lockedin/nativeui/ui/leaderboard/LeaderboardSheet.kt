@@ -177,7 +177,7 @@ fun LeaderboardSheet(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "#${snapshot.selfRank} • ${self.displayName}",
+                            text = "Rank ${snapshot.selfRank} of ${snapshot.entries.size.coerceAtLeast(snapshot.selfRank)} • ${self.displayName}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary
