@@ -1,0 +1,329 @@
+{
+  "count": 36,
+  "items": [
+    {
+      "id": "physics_fbd/inclined_plane",
+      "category": "physics_fbd",
+      "slug": "inclined_plane",
+      "title": "Inclined Plane FBD",
+      "subject": "Physics",
+      "assetPath": "diagrams/physics_fbd/inclined_plane.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "physics_fbd/block_horizontal",
+      "category": "physics_fbd",
+      "slug": "block_horizontal",
+      "title": "Block on Table",
+      "subject": "Physics",
+      "assetPath": "diagrams/physics_fbd/block_horizontal.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "physics_fbd/pulley_atwood",
+      "category": "physics_fbd",
+      "slug": "pulley_atwood",
+      "title": "Atwood Machine",
+      "subject": "Physics",
+      "assetPath": "diagrams/physics_fbd/pulley_atwood.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "physics_fbd/pendulum",
+      "category": "physics_fbd",
+      "slug": "pendulum",
+      "title": "Simple Pendulum",
+      "subject": "Physics",
+      "assetPath": "diagrams/physics_fbd/pendulum.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "physics_fbd/projectile_arc",
+      "category": "physics_fbd",
+      "slug": "projectile_arc",
+      "title": "Projectile Trajectory",
+      "subject": "Physics",
+      "assetPath": "diagrams/physics_fbd/projectile_arc.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "physics_fbd/spring_mass",
+      "category": "physics_fbd",
+      "slug": "spring_mass",
+      "title": "Spring-Mass SHM",
+      "subject": "Physics",
+      "assetPath": "diagrams/physics_fbd/spring_mass.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "circuits/series_resistors",
+      "category": "circuits",
+      "slug": "series_resistors",
+      "title": "Series Resistors",
+      "subject": "Physics",
+      "assetPath": "diagrams/circuits/series_resistors.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "circuits/parallel_resistors",
+      "category": "circuits",
+      "slug": "parallel_resistors",
+      "title": "Parallel Resistors",
+      "subject": "Physics",
+      "assetPath": "diagrams/circuits/parallel_resistors.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "circuits/rc_circuit",
+      "category": "circuits",
+      "slug": "rc_circuit",
+      "title": "RC Circuit",
+      "subject": "Physics",
+      "assetPath": "diagrams/circuits/rc_circuit.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "circuits/wheatstone_bridge",
+      "category": "circuits",
+      "slug": "wheatstone_bridge",
+      "title": "Wheatstone Bridge",
+      "subject": "Physics",
+      "assetPath": "diagrams/circuits/wheatstone_bridge.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "circuits/diode_symbol",
+      "category": "circuits",
+      "slug": "diode_symbol",
+      "title": "PN Junction Diode",
+      "subject": "Physics",
+      "assetPath": "diagrams/circuits/diode_symbol.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "circuits/convex_lens",
+      "category": "circuits",
+      "slug": "convex_lens",
+      "title": "Convex Lens Ray",
+      "subject": "Physics",
+      "assetPath": "diagrams/circuits/convex_lens.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "axes_math/cartesian_2d",
+      "category": "axes_math",
+      "slug": "cartesian_2d",
+      "title": "Cartesian Axes",
+      "subject": "Maths",
+      "assetPath": "diagrams/axes_math/cartesian_2d.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "axes_math/parabola_std",
+      "category": "axes_math",
+      "slug": "parabola_std",
+      "title": "Parabola y = x^2",
+      "subject": "Maths",
+      "assetPath": "diagrams/axes_math/parabola_std.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "axes_math/ellipse_std",
+      "category": "axes_math",
+      "slug": "ellipse_std",
+      "title": "Ellipse Standard",
+      "subject": "Maths",
+      "assetPath": "diagrams/axes_math/ellipse_std.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "axes_math/unit_circle",
+      "category": "axes_math",
+      "slug": "unit_circle",
+      "title": "Unit Circle Trig",
+      "subject": "Maths",
+      "assetPath": "diagrams/axes_math/unit_circle.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "axes_math/sine_wave",
+      "category": "axes_math",
+      "slug": "sine_wave",
+      "title": "Sine Wave sin(x)",
+      "subject": "Maths",
+      "assetPath": "diagrams/axes_math/sine_wave.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "axes_math/tangent_curve",
+      "category": "axes_math",
+      "slug": "tangent_curve",
+      "title": "Tangent Line",
+      "subject": "Maths",
+      "assetPath": "diagrams/axes_math/tangent_curve.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "chem_bonds/benzene_ring",
+      "category": "chem_bonds",
+      "slug": "benzene_ring",
+      "title": "Benzene Ring",
+      "subject": "Chemistry",
+      "assetPath": "diagrams/chem_bonds/benzene_ring.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "chem_bonds/water_bent",
+      "category": "chem_bonds",
+      "slug": "water_bent",
+      "title": "H2O Bent 104.5",
+      "subject": "Chemistry",
+      "assetPath": "diagrams/chem_bonds/water_bent.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "chem_bonds/tetrahedral_ch4",
+      "category": "chem_bonds",
+      "slug": "tetrahedral_ch4",
+      "title": "Methane Tetrahedral",
+      "subject": "Chemistry",
+      "assetPath": "diagrams/chem_bonds/tetrahedral_ch4.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "chem_bonds/co2_linear",
+      "category": "chem_bonds",
+      "slug": "co2_linear",
+      "title": "CO2 Linear 180",
+      "subject": "Chemistry",
+      "assetPath": "diagrams/chem_bonds/co2_linear.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "chem_bonds/sn2_transition",
+      "category": "chem_bonds",
+      "slug": "sn2_transition",
+      "title": "SN2 Transition State",
+      "subject": "Chemistry",
+      "assetPath": "diagrams/chem_bonds/sn2_transition.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "chem_bonds/periodic_blocks",
+      "category": "chem_bonds",
+      "slug": "periodic_blocks",
+      "title": "s/p/d/f Blocks",
+      "subject": "Chemistry",
+      "assetPath": "diagrams/chem_bonds/periodic_blocks.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "chem_bonds/reaction_energy",
+      "category": "chem_bonds",
+      "slug": "reaction_energy",
+      "title": "Activation Energy",
+      "subject": "Chemistry",
+      "assetPath": "diagrams/chem_bonds/reaction_energy.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "chem_bonds/orbital_p",
+      "category": "chem_bonds",
+      "slug": "orbital_p",
+      "title": "p-Orbital Dumbbell",
+      "subject": "Chemistry",
+      "assetPath": "diagrams/chem_bonds/orbital_p.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_cycles/krebs_cycle",
+      "category": "bio_cycles",
+      "slug": "krebs_cycle",
+      "title": "Krebs Cycle",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_cycles/krebs_cycle.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_cycles/photosynthesis",
+      "category": "bio_cycles",
+      "slug": "photosynthesis",
+      "title": "Light & Dark Phase",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_cycles/photosynthesis.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_cycles/neuron_basic",
+      "category": "bio_cycles",
+      "slug": "neuron_basic",
+      "title": "Neuron Structure",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_cycles/neuron_basic.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_cycles/ecosystem_pyramid",
+      "category": "bio_cycles",
+      "slug": "ecosystem_pyramid",
+      "title": "Energy Pyramid",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_cycles/ecosystem_pyramid.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_cycles/digestive_tract",
+      "category": "bio_cycles",
+      "slug": "digestive_tract",
+      "title": "Alimentary Canal Flow",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_cycles/digestive_tract.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_cycles/dna_helix",
+      "category": "bio_cycles",
+      "slug": "dna_helix",
+      "title": "DNA Double Helix",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_cycles/dna_helix.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "optics_waves/snell_refraction",
+      "category": "optics_waves",
+      "slug": "snell_refraction",
+      "title": "Snell's Law",
+      "subject": "Physics",
+      "assetPath": "diagrams/optics_waves/snell_refraction.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "optics_waves/prism_dispersion",
+      "category": "optics_waves",
+      "slug": "prism_dispersion",
+      "title": "Prism Dispersion",
+      "subject": "Physics",
+      "assetPath": "diagrams/optics_waves/prism_dispersion.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "optics_waves/standing_wave",
+      "category": "optics_waves",
+      "slug": "standing_wave",
+      "title": "Standing Wave Node",
+      "subject": "Physics",
+      "assetPath": "diagrams/optics_waves/standing_wave.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "optics_waves/electrostatic_dipole",
+      "category": "optics_waves",
+      "slug": "electrostatic_dipole",
+      "title": "Electric Dipole Field",
+      "subject": "Physics",
+      "assetPath": "diagrams/optics_waves/electrostatic_dipole.svg",
+      "license": "CC0-original-starter"
+    }
+  ]
+}
