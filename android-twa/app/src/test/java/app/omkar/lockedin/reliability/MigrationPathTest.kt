@@ -15,12 +15,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * Verifies migration path from v3.0.0 SP-only state into Room and documents
  * Phase 1's >100-row per-blob skip behavior (deferred to Sprint 3).
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class MigrationPathTest {
 
     private lateinit var ctx: Context
