@@ -105,6 +105,28 @@ fun TodayCommandCenter(
     val cardShape = RoundedCornerShape(Dimens.radiusMd)
     var recallState by remember { mutableStateOf(RecallBeforeTodayLogic.PromptState()) }
     var recallDismissed by remember { mutableStateOf(false) }
+    var warmupIds by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                val repo = (ctx.applicationContext as? app.omkar.lockedin.Application)
+                    ?.getContainer()?.pyqAttemptRepository ?: return@runCatching emptyList()
+                val samples = repo.getAll().map {
+                    app.omkar.lockedin.nativeui.data.WarmupLogic.AttemptSample(
+                        questionId = it.questionId,
+                        correct = it.correct,
+                        timestampMs = it.timestampMs
+                    )
+                }
+                app.omkar.lockedin.nativeui.data.WarmupLogic.pickWarmupQuestionIds(
+                    attempts = samples,
+                    duePyqWrongIds = emptySet()
+                )
+            }.getOrDefault(emptyList())
+        }
+        warmupIds = loaded
+    }
 
     LaunchedEffect(today.dueCards, recallDismissed) {
         if (recallDismissed || today.dueCards <= 0) {
@@ -140,7 +162,7 @@ fun TodayCommandCenter(
         if (dayMode == app.omkar.lockedin.nativeui.data.ExamDayLogic.DayState.EXAM_DAY) {
             var breathingRunning by remember { mutableStateOf(false) }
             var breathingSecondsLeft by remember {
-                mutableStateOf(app.omkar.lockedin.nativeui.data.ExamDayLogic.BREATHING_MINUTES * 60)
+                mutableIntStateOf(app.omkar.lockedin.nativeui.data.ExamDayLogic.BREATHING_MINUTES * 60)
             }
             LaunchedEffect(breathingRunning) {
                 while (breathingRunning && breathingSecondsLeft > 0) {
@@ -211,7 +233,7 @@ fun TodayCommandCenter(
             val feedbackKey = remember(today.examLabel) {
                 app.omkar.lockedin.nativeui.data.ExamDayLogic.feedbackPrefKey(today.examLabel)
             }
-            var savedRating by remember { mutableStateOf(prefs.getInt(feedbackKey, 0)) }
+            var savedRating by remember { mutableIntStateOf(prefs.getInt(feedbackKey, 0)) }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -252,7 +274,7 @@ fun TodayCommandCenter(
         val todayKeyBurnout = remember { app.omkar.lockedin.nativeui.data.StudyHistoryStore.todayKey() }
         val burnoutKey = remember(todayKeyBurnout) { app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.prefKeyFor(todayKeyBurnout) }
         val burnoutDismissKey = remember(todayKeyBurnout) { "${burnoutKey}_dismissed" }
-        var burnoutSaved by remember { mutableStateOf(burnoutPrefs.getInt(burnoutKey, -1)) }
+        var burnoutSaved by remember { mutableIntStateOf(burnoutPrefs.getInt(burnoutKey, -1)) }
         var burnoutDismissed by remember { mutableStateOf(burnoutPrefs.getBoolean(burnoutDismissKey, false)) }
         val recentBurnoutScores = remember(burnoutSaved) {
             val cal = java.util.Calendar.getInstance()
@@ -396,6 +418,54 @@ fun TodayCommandCenter(
                         recallState = RecallBeforeTodayLogic.reveal(recallState)
                     }) { Text("Reveal") }
                 }
+            }
+        }
+        if (warmupIds.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                    .background(SlateElevated)
+                    .border(1.dp, SlateBorder.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
+                    .clickable {
+                        onOpenMission(
+                            DailyMissionEngine.Mission(
+                                id = "warmup_pyq_3",
+                                type = DailyMissionEngine.MissionType.PYQ_PRACTICE,
+                                title = "${warmupIds.size}-question warmup — 2 min",
+                                titleHi = "${warmupIds.size}-प्रश्न वार्मअप — 2 मिनट",
+                                reason = "Wrong attempts from the last 30 days",
+                                reasonHi = "पिछले 30 दिनों के गलत प्रयास",
+                                estimateMinutes = 2,
+                                score = 95,
+                                target = warmupIds.joinToString(",")
+                            )
+                        )
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isHindi) "${warmupIds.size}-प्रश्न वार्मअप — 2 मिनट" else "${warmupIds.size}-question warmup — 2 min",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (isHindi) "पिछले 30 दिनों के गलत प्रश्नों से" else "From wrong attempts in the last 30 days",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
+                    )
+                }
+                Text(
+                    text = if (isHindi) "शुरू करें →" else "Start →",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = vivid.deepFocus,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
         val dynamicGreeting = remember(today.streakDays, today.daysToExam, today.minutesToday) {

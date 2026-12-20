@@ -39,7 +39,8 @@ data class MockGradeResult(
     val accuracyPct: Int,
     val perChapter: List<MockChapterBreakdown>,
     val perSubject: List<MockSubjectBreakdown>,
-    val wrongQuestionIds: List<String>
+    val wrongQuestionIds: List<String>,
+    val elapsedSeconds: Int = 0
 )
 
 /**
@@ -159,6 +160,7 @@ object MockTestEngine {
             timePerQuestionJson = timeJson
         )
 
+        val totalElapsedSeconds = (timePerQuestionMs.values.sum() / 1000L).toInt().coerceAtLeast(0)
         return MockGradeResult(
             resultEntity = entity,
             totalScore = totalScore,
@@ -166,7 +168,8 @@ object MockTestEngine {
             accuracyPct = accuracyPct,
             perChapter = perChapter,
             perSubject = perSubject,
-            wrongQuestionIds = wrongIds
+            wrongQuestionIds = wrongIds,
+            elapsedSeconds = totalElapsedSeconds
         )
     }
 

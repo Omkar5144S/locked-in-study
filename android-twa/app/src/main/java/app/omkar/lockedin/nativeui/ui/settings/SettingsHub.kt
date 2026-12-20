@@ -41,6 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -106,28 +108,48 @@ fun SettingsHub(
 ) {
     val palette = LocalLockedInPalette.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
     var showSyllabusDialog by remember { mutableStateOf(false) }
     var showAiAssistant by remember { mutableStateOf(false) }
     var showStudyPods by remember { mutableStateOf(false) }
     var showSyllabusGapDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
-    var goalMinutes by remember {
-        mutableStateOf(
+    var calendarSummary by remember { mutableStateOf("Tap to check upcoming classes/exams (read-only)") }
+    val calendarPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            scope.launch {
+                val suggestion = withContext(Dispatchers.IO) {
+                    val events = app.omkar.lockedin.nativeui.data.CalendarSyncLogic.readUpcomingEvents(context, daysAhead = 7)
+                    app.omkar.lockedin.nativeui.data.CalendarSyncLogic.suggestSlotBefore(events)
+                }
+                calendarSummary = suggestion?.headline ?: "No upcoming study events in the next 7 days"
+            }
+        } else {
+            calendarSummary = "Calendar permission denied"
+        }
+    }
+    var goalMinutes by remember { mutableIntStateOf(FocusGoalLogic.DEFAULT_MINUTES) }
+    LaunchedEffect(context) {
+        goalMinutes = withContext(Dispatchers.IO) {
             context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
                 .getInt(FocusGoalLogic.PREFS_KEY_MINUTES, FocusGoalLogic.DEFAULT_MINUTES)
-        )
+        }
     }
     var goalHoursText by remember { mutableStateOf((goalMinutes / 60).toString()) }
     val aiKeyConnected = remember(context) {
         app.omkar.lockedin.nativeui.ai.AiKeyStore(context).activeProvider() != null
     }
-    var syllabusImported by remember {
-        mutableStateOf(context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean("syllabus_imported_jee_main", false))
+    var syllabusImported by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        syllabusImported = withContext(Dispatchers.IO) {
+            context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean("syllabus_imported_jee_main", false)
+        }
     }
     var syllabusMessage by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
     GlassModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -182,6 +204,30 @@ fun SettingsHub(
                 "Small async check-in groups (3-5 members)",
                 Icons.Rounded.Person,
                 { showStudyPods = true },
+                palette
+            )
+            // Milestone K5: Calendar Sync (read-only study event detector).
+            SettingsCard(
+                "Calendar Sync",
+                calendarSummary,
+                Icons.Rounded.Notifications,
+                {
+                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                        context,
+                        android.Manifest.permission.READ_CALENDAR
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        scope.launch {
+                            val suggestion = withContext(Dispatchers.IO) {
+                                val events = app.omkar.lockedin.nativeui.data.CalendarSyncLogic.readUpcomingEvents(context, daysAhead = 7)
+                                app.omkar.lockedin.nativeui.data.CalendarSyncLogic.suggestSlotBefore(events)
+                            }
+                            calendarSummary = suggestion?.headline ?: "No upcoming study events in the next 7 days"
+                        }
+                    } else {
+                        calendarPermissionLauncher.launch(android.Manifest.permission.READ_CALENDAR)
+                    }
+                },
                 palette
             )
             SettingsCard(stringResource(R.string.card_appearance), AppearanceSummary(), Icons.Rounded.Palette, onOpenAppearance, palette)
@@ -474,19 +520,25 @@ private fun AccountSummary(): String {
 @Composable
 private fun StudySummary(): String {
     val context = LocalContext.current
-    val prefs = remember(context) {
-        context.getSharedPreferences("academic_streams_prefs", Context.MODE_PRIVATE)
+    val streamCount by produceState(initialValue = 1, key1 = context) {
+        value = withContext(Dispatchers.IO) {
+            val prefs = context.getSharedPreferences("academic_streams_prefs", Context.MODE_PRIVATE)
+            AcademicStreams.getAllStreams(prefs).size
+        }
     }
-    return stringResource(R.string.summary_study, AcademicStreams.getAllStreams(prefs).size)
+    return stringResource(R.string.summary_study, streamCount)
 }
 
 @Composable
 private fun FocusSummary(): String {
     val context = LocalContext.current
-    val prefs = remember(context) {
-        context.getSharedPreferences("focus_prefs", Context.MODE_PRIVATE)
+    val mins by produceState(initialValue = 25, key1 = context) {
+        value = withContext(Dispatchers.IO) {
+            val prefs = context.getSharedPreferences("focus_prefs", Context.MODE_PRIVATE)
+            prefs.getInt("default_pomodoro_mins", 25)
+        }
     }
-    return stringResource(R.string.summary_focus, prefs.getInt("default_pomodoro_mins", 25))
+    return stringResource(R.string.summary_focus, mins)
 }
 
 @Composable

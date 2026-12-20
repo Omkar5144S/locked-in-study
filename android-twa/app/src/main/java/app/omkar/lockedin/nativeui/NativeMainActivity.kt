@@ -422,7 +422,7 @@ class NativeMainActivity : ComponentActivity() {
                             ?: "Class 11 • JEE 2028"
                     )
                 }
-                var profileTotalMinutes by remember { mutableStateOf(0) }
+                var profileTotalMinutes by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
                 var updateStatus by remember { mutableStateOf("") }
                 var updateProgress by remember { mutableStateOf<Int?>(null) }
@@ -431,7 +431,7 @@ class NativeMainActivity : ComponentActivity() {
                 var activeRevisionDeck by remember { mutableStateOf<RevisionDeck?>(null) }
                 var activeStudyVideo by remember { mutableStateOf<StudyVideo?>(null) }
                 var activeStudyNextVideos by remember { mutableStateOf<List<StudyVideo>>(emptyList()) }
-                var activeStudyVideoSeconds by remember { mutableStateOf(0f) }
+                var activeStudyVideoSeconds by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
                 var showCbtSimulator by remember { mutableStateOf(false) }
                 var showMockTest by remember { mutableStateOf(false) }
                 var mockResultTestId by remember { mutableStateOf<String?>(null) }
@@ -1683,9 +1683,21 @@ class NativeMainActivity : ComponentActivity() {
                     }
 
                     if (showFormulaBank) {
+                        val scope = rememberCoroutineScope()
                         app.omkar.lockedin.nativeui.ui.insights.FormulaBankScreen(
                             entries = formulaBankEntries,
-                            onBack = { showFormulaBank = false }
+                            onBack = { showFormulaBank = false },
+                            onAddFormula = { entity ->
+                                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                    val repo = (this@NativeMainActivity.application as? app.omkar.lockedin.Application)
+                                        ?.getContainer()?.formulaBankRepository ?: return@launch
+                                    repo.addIfMissing(entity)
+                                    val updated = repo.getAll()
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                        formulaBankEntries = updated
+                                    }
+                                }
+                            }
                         )
                     }
 
@@ -1977,6 +1989,7 @@ class NativeMainActivity : ComponentActivity() {
                     }
                 }
             } catch (_: Exception) {
+                // Intentional: best-effort Activity finish cleanup.
             }
         }
     }

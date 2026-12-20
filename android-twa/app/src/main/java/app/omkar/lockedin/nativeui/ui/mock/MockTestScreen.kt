@@ -485,7 +485,7 @@ private fun MockStartContent(
             shape = RoundedCornerShape(Dimens.radiusMd),
             colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
         ) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+            Icon(Icons.Rounded.PlayArrow, contentDescription = null) // decorative
             Spacer(Modifier.width(8.dp))
             Text("Start Mock Test", fontWeight = FontWeight.SemiBold)
         }
@@ -729,19 +729,24 @@ private fun MockResultContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
-            val calibration = remember(result.accuracyPct) {
+            val calibration = remember(result.accuracyPct, result.elapsedSeconds) {
                 app.omkar.lockedin.nativeui.data.MockCalibrationLogic.calibrate(
                     accuracyPct = result.accuracyPct,
-                    elapsedSeconds = 0,
+                    elapsedSeconds = result.elapsedSeconds,
                     allowedSeconds = 3600
                 )
             }
             Text(
-                text = calibration.headline,
+                text = "Projected: ${calibration.projectedPct}% · speed: ${if (calibration.speedPenaltyPct >= 0) "+${calibration.speedPenaltyPct}" else "${calibration.speedPenaltyPct}"}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.StepByStepCyan,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(
+                text = calibration.detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary
             )
         }
 

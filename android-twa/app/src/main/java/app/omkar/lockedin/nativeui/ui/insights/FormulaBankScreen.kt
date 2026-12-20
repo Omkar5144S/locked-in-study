@@ -24,8 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,9 +49,12 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 fun FormulaBankScreen(
     entries: List<FormulaBankEntryEntity>,
     onBack: () -> Unit,
+    onAddFormula: (FormulaBankEntryEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(entries, query) { FormulaBankLogic.search(entries, query) }
     val grouped = remember(filtered) { FormulaBankLogic.groupBySubject(filtered) }
@@ -133,30 +142,144 @@ fun FormulaBankScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textSecondary
                             )
-                            val expansionPrompt = remember(entry.id) {
-                                app.omkar.lockedin.nativeui.data.FormulaExpansionLogic.prompt(
-                                    formulaText = entry.formulaText,
-                                    chapter = entry.chapter,
-                                    subject = entry.subject
-                                )
+                            var isExpanding by remember(entry.id) { mutableStateOf(false) }
+                            var expandError by remember(entry.id) { mutableStateOf<String?>(null) }
+                            var suggestions by remember(entry.id) {
+                                mutableStateOf<List<app.omkar.lockedin.nativeui.data.FormulaExpansionLogic.FormulaSuggestion>>(emptyList())
                             }
-                            var showExpansionHint by remember(entry.id) { mutableStateOf(false) }
                             TextButton(
-                                onClick = { showExpansionHint = !showExpansionHint },
+                                onClick = {
+                                    if (isExpanding) return@TextButton
+                                    val keyStore = app.omkar.lockedin.nativeui.ai.AiKeyStore(context)
+                                    val provider = keyStore.activeProvider()
+                                    if (provider == null || keyStore.getKey(provider).isNullOrBlank()) {
+                                        expandError = "No suggestions available"
+                                        suggestions = emptyList()
+                                        return@TextButton
+                                    }
+                                    isExpanding = true
+                                    expandError = null
+                                    val prompt = app.omkar.lockedin.nativeui.data.FormulaExpansionLogic.prompt(
+                                        formulaText = entry.formulaText,
+                                        chapter = entry.chapter,
+                                        subject = entry.subject
+                                    )
+                                    scope.launch {
+                                        val res = withContext(Dispatchers.IO) {
+                                            app.omkar.lockedin.nativeui.ai.ByokClient(keyStore).call(
+                                                provider = provider,
+                                                prompt = prompt,
+                                                systemContext = "Return one related formula per line, plain text only.",
+                                                taskType = app.omkar.lockedin.nativeui.ai.AiTaskType.QUICK_FORMULA
+                                            )
+                                        }
+                                        isExpanding = false
+                                        res.onSuccess { raw ->
+                                            val parsed = app.omkar.lockedin.nativeui.data.FormulaExpansionLogic.parseSuggestions(
+                                                raw = raw,
+                                                chapter = entry.chapter,
+                                                subject = entry.subject
+                                            )
+                                            val existing = entries.map { it.formulaText }
+                                            val deduped = app.omkar.lockedin.nativeui.data.FormulaExpansionLogic.dedupe(existing, parsed)
+                                            if (deduped.isEmpty()) {
+                                                expandError = "No suggestions available"
+                                            }
+                                            suggestions = deduped
+                                        }.onFailure {
+                                            expandError = "No suggestions available"
+                                            suggestions = emptyList()
+                                        }
+                                    }
+                                },
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
                                 Text(
-                                    text = if (showExpansionHint) "Hide related formulas prompt" else "Add related formulas",
+                                    text = if (isExpanding) "Finding related formulas…" else "Add related formulas",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.StepByStepCyan
                                 )
                             }
-                            if (showExpansionHint) {
+                            if (expandError != null) {
                                 Text(
-                                    text = expansionPrompt,
+                                    text = expandError!!,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary
                                 )
+                            }
+                            if (suggestions.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${suggestions.size} suggestions",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            val now = System.currentTimeMillis()
+                                            suggestions.forEach { s ->
+                                                onAddFormula(
+                                                    FormulaBankEntryEntity(
+                                                        id = UUID.randomUUID().toString(),
+                                                        subject = s.subject,
+                                                        chapter = s.chapter,
+                                                        formulaText = s.formulaText,
+                                                        sourceId = entry.id,
+                                                        createdAt = now
+                                                    )
+                                                )
+                                            }
+                                            suggestions = emptyList()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                    ) {
+                                        Text(
+                                            text = "Accept all",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.primary
+                                        )
+                                    }
+                                }
+                                suggestions.forEach { suggestion ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = suggestion.formulaText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                onAddFormula(
+                                                    FormulaBankEntryEntity(
+                                                        id = UUID.randomUUID().toString(),
+                                                        subject = suggestion.subject,
+                                                        chapter = suggestion.chapter,
+                                                        formulaText = suggestion.formulaText,
+                                                        sourceId = entry.id,
+                                                        createdAt = System.currentTimeMillis()
+                                                    )
+                                                )
+                                                suggestions = suggestions.filterNot { it.formulaText == suggestion.formulaText }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                        ) {
+                                            Text(
+                                                text = "Accept",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.StepByStepCyan
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
