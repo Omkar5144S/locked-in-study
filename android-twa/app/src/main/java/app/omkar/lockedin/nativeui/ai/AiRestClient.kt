@@ -1,7 +1,12 @@
 package app.omkar.lockedin.nativeui.ai
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -36,11 +41,17 @@ enum class TutorMode(
     )
 }
 
+data class ChatTurn(
+    val role: String,
+    val content: String
+)
+
 data class AiRestResponse(
     val ok: Boolean,
     val text: String = "",
     val httpCode: Int = 0,
-    val errorMessage: String = ""
+    val errorMessage: String = "",
+    val finishReason: String? = null
 )
 
 object AiRestClient {
@@ -114,10 +125,14 @@ object AiRestClient {
         streamName: String,
         subject: String,
         mode: TutorMode,
-        question: String
+        question: String,
+        history: List<ChatTurn> = emptyList(),
+        studentContextSummary: String? = null
     ): AiRestResponse = withContext(Dispatchers.IO) {
+        AiErrorFormatter.validatePrompt(question)?.let { msg ->
+            return@withContext AiRestResponse(ok = false, errorMessage = msg)
+        }
         val cleanKey = config.apiKey.trim()
-        val cleanModel = config.model.trim().ifBlank { config.provider.defaultModel }
         if (cleanKey.isBlank()) {
             return@withContext AiRestResponse(
                 ok = false,
@@ -125,13 +140,23 @@ object AiRestClient {
             )
         }
 
-        val systemPrompt = buildSystemPrompt(streamName, subject, mode)
+        val task = SenseiPrompts.taskForTutorMode(mode)
+        val tuning = SenseiPrompts.resolveTuning(config, task)
+        val systemPrompt = SenseiPrompts.buildSystemPrompt(streamName, subject, task, studentContextSummary)
         val userPrompt = question.trim()
 
         when (config.provider) {
-            AiProvider.GEMINI -> callGemini(cleanKey, cleanModel, systemPrompt, userPrompt)
+            AiProvider.GEMINI -> callGemini(
+                apiKey = cleanKey,
+                model = tuning.effectiveModel,
+                systemPrompt = systemPrompt,
+                userPrompt = userPrompt,
+                maxOutputTokens = tuning.maxOutputTokens,
+                thinkingBudget = tuning.thinkingBudget,
+                history = history
+            )
             AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
-                callOpenAiCompatible(config.provider, cleanKey, cleanModel, config.baseUrl, systemPrompt, userPrompt)
+                callOpenAiCompatible(config.provider, cleanKey, tuning.effectiveModel, config.baseUrl, systemPrompt, userPrompt)
         }
     }
 
@@ -255,14 +280,18 @@ object AiRestClient {
         systemPrompt: String,
         userPrompt: String,
         responseMimeType: String? = null,
-        maxOutputTokens: Int = 2048
+        maxOutputTokens: Int = 2048,
+        thinkingBudget: Int = 0,
+        history: List<ChatTurn> = emptyList()
     ): AiRestResponse = callGeminiParts(
         apiKey = apiKey,
         model = model,
         systemPrompt = systemPrompt,
         userParts = JSONArray().put(JSONObject().put("text", userPrompt)),
         responseMimeType = responseMimeType,
-        maxOutputTokens = maxOutputTokens
+        maxOutputTokens = maxOutputTokens,
+        thinkingBudget = thinkingBudget,
+        history = history
     )
 
     private fun callGeminiParts(
@@ -271,7 +300,9 @@ object AiRestClient {
         systemPrompt: String,
         userParts: JSONArray,
         responseMimeType: String? = null,
-        maxOutputTokens: Int = 2048
+        maxOutputTokens: Int = 2048,
+        thinkingBudget: Int = 0,
+        history: List<ChatTurn> = emptyList()
     ): AiRestResponse {
         val encodedModel = URLEncoder.encode(model, "UTF-8")
         val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
@@ -283,6 +314,24 @@ object AiRestClient {
         if (!responseMimeType.isNullOrBlank()) {
             genConfig.put("responseMimeType", responseMimeType)
         }
+        if (thinkingBudget > 0 && model.contains("2.5", ignoreCase = true)) {
+            genConfig.put("thinkingConfig", JSONObject().put("thinkingBudget", thinkingBudget))
+        }
+
+        val contents = JSONArray()
+        for (turn in history.takeLast(8)) {
+            val role = if (turn.role.equals("assistant", ignoreCase = true) || turn.role.equals("model", ignoreCase = true)) "model" else "user"
+            contents.put(
+                JSONObject()
+                    .put("role", role)
+                    .put("parts", JSONArray().put(JSONObject().put("text", turn.content)))
+            )
+        }
+        contents.put(
+            JSONObject()
+                .put("role", "user")
+                .put("parts", userParts)
+        )
 
         val payload = JSONObject().apply {
             put(
@@ -292,41 +341,37 @@ object AiRestClient {
                     JSONArray().put(JSONObject().put("text", systemPrompt))
                 )
             )
-            put(
-                "contents",
-                JSONArray().put(
-                    JSONObject()
-                        .put("role", "user")
-                        .put("parts", userParts)
-                )
-            )
+            put("contents", contents)
             put("generationConfig", genConfig)
         }.toString()
 
         val (code, body) = executeHttp("POST", url, emptyMap(), payload)
         if (code !in 200..299) {
-            return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, body))
+            return AiRestResponse(ok = false, httpCode = code, errorMessage = AiErrorFormatter.formatHttpError(code, body))
         }
         return try {
             val json = JSONObject(body)
             val candidates = json.optJSONArray("candidates")
             val first = candidates?.optJSONObject(0)
+            val finishReason = first?.optString("finishReason", "")?.takeIf { it.isNotBlank() }
             val parts = first?.optJSONObject("content")?.optJSONArray("parts")
             val sb = StringBuilder()
             if (parts != null) {
                 for (i in 0 until parts.length()) {
-                    val t = parts.optJSONObject(i)?.optString("text", "") ?: ""
+                    val part = parts.optJSONObject(i) ?: continue
+                    if (part.optBoolean("thought", false)) continue
+                    val t = part.optString("text", "")
                     if (t.isNotBlank()) {
                         if (sb.isNotEmpty()) sb.append("\n")
                         sb.append(t)
                     }
                 }
             }
-            val answer = sb.toString().trim()
+            val answer = AiErrorFormatter.applyTruncationNotice(sb.toString().trim(), finishReason)
             if (answer.isBlank()) {
                 AiRestResponse(ok = false, httpCode = code, errorMessage = "Empty response from Gemini.")
             } else {
-                AiRestResponse(ok = true, text = answer, httpCode = code)
+                AiRestResponse(ok = true, text = answer, httpCode = code, finishReason = finishReason)
             }
         } catch (e: Exception) {
             AiRestResponse(ok = false, httpCode = code, errorMessage = "Parse error: ${e.message}")
@@ -468,8 +513,184 @@ object AiRestClient {
     }
 
     /**
-     * Streams an explanation using real Gemini SSE (`streamGenerateContent?alt=sse`).
-     * Providers without SSE streaming here use a single non-streaming request (never fake streaming).
+     * M3: True SSE streaming via Flow<String> for both Gemini (`streamGenerateContent?alt=sse`)
+     * and OpenAI-compatible providers (`stream: true`). Cancelling collection aborts the HTTP
+     * connection immediately. Falls back to non-streaming automatically if SSE fails.
+     */
+    fun streamFlow(
+        config: ByokConfig,
+        systemPrompt: String,
+        userPrompt: String,
+        maxOutputTokens: Int = 900,
+        thinkingBudget: Int = 0,
+        history: List<ChatTurn> = emptyList()
+    ): Flow<String> = callbackFlow {
+        val cleanKey = config.apiKey.trim()
+        if (cleanKey.isBlank()) {
+            close(IllegalStateException("No API key configured."))
+            return@callbackFlow
+        }
+        val model = config.model.trim().ifBlank { config.provider.defaultModel }
+        val activeConn = AtomicReference<HttpURLConnection?>(null)
+        awaitClose {
+            runCatching { activeConn.getAndSet(null)?.disconnect() }
+        }
+        val err = runCatching {
+            val emitted = when (config.provider) {
+                AiProvider.GEMINI -> streamGeminiSseRaw(
+                    cleanKey, model, systemPrompt, userPrompt, maxOutputTokens, thinkingBudget, history, activeConn
+                ) { delta -> trySend(delta) }
+                AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM -> streamOpenAiSseRaw(
+                    config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, maxOutputTokens, history, activeConn
+                ) { delta -> trySend(delta) }
+            }
+            if (!emitted) {
+                // Fallback to non-streaming when SSE yields no chunks.
+                val fallback = when (config.provider) {
+                    AiProvider.GEMINI -> callGemini(cleanKey, model, systemPrompt, userPrompt, null, maxOutputTokens, thinkingBudget, history)
+                    else -> callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt)
+                }
+                if (fallback.ok && fallback.text.isNotBlank()) {
+                    trySend(fallback.text)
+                } else {
+                    error(fallback.errorMessage.ifBlank { AiErrorFormatter.NETWORK_FAIL })
+                }
+            }
+        }.exceptionOrNull()
+        if (err != null) close(err) else close()
+    }.flowOn(Dispatchers.IO)
+
+    private fun streamGeminiSseRaw(
+        apiKey: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String,
+        maxOutputTokens: Int,
+        thinkingBudget: Int,
+        history: List<ChatTurn>,
+        activeConn: AtomicReference<HttpURLConnection?>,
+        onDelta: (String) -> Unit
+    ): Boolean {
+        val encodedModel = URLEncoder.encode(model, "UTF-8")
+        val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:streamGenerateContent?alt=sse&key=$encodedKey"
+        val genConfig = JSONObject()
+            .put("temperature", 0.3)
+            .put("maxOutputTokens", maxOutputTokens)
+        if (thinkingBudget > 0 && model.contains("2.5", ignoreCase = true)) {
+            genConfig.put("thinkingConfig", JSONObject().put("thinkingBudget", thinkingBudget))
+        }
+        val contents = JSONArray()
+        for (turn in history.takeLast(8)) {
+            val role = if (turn.role.equals("assistant", ignoreCase = true) || turn.role.equals("model", ignoreCase = true)) "model" else "user"
+            contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", turn.content))))
+        }
+        contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", userPrompt))))
+        val payload = JSONObject().apply {
+            put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+            put("contents", contents)
+            put("generationConfig", genConfig)
+        }.toString()
+
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            doOutput = true
+            setRequestProperty("Accept", "text/event-stream")
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            val bytes = payload.toByteArray(StandardCharsets.UTF_8)
+            setFixedLengthStreamingMode(bytes.size)
+            outputStream.use { it.write(bytes) }
+        }
+        activeConn.set(conn)
+        return try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val errBody = readStream(conn.errorStream)
+                error(AiErrorFormatter.formatHttpError(code, errBody))
+            }
+            var any = false
+            BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val delta = GeminiSseParser.parseSseLine(line ?: continue) ?: continue
+                    any = true
+                    onDelta(delta)
+                }
+            }
+            any
+        } finally {
+            activeConn.compareAndSet(conn, null)
+            conn.disconnect()
+        }
+    }
+
+    private fun streamOpenAiSseRaw(
+        provider: AiProvider,
+        apiKey: String,
+        model: String,
+        baseUrl: String,
+        systemPrompt: String,
+        userPrompt: String,
+        maxOutputTokens: Int,
+        history: List<ChatTurn>,
+        activeConn: AtomicReference<HttpURLConnection?>,
+        onDelta: (String) -> Unit
+    ): Boolean {
+        val endpoint = chatCompletionsUrl(provider, baseUrl)
+        if (endpoint.isBlank()) error("Enter a valid Base URL first.")
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt))
+        for (turn in history.takeLast(8)) {
+            val role = if (turn.role.equals("model", ignoreCase = true) || turn.role.equals("assistant", ignoreCase = true)) "assistant" else "user"
+            messages.put(JSONObject().put("role", role).put("content", turn.content))
+        }
+        messages.put(JSONObject().put("role", "user").put("content", userPrompt))
+        val payload = JSONObject().apply {
+            put("model", model)
+            put("stream", true)
+            put("max_tokens", maxOutputTokens)
+            put("temperature", 0.3)
+            put("messages", messages)
+        }.toString()
+
+        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            doOutput = true
+            setRequestProperty("Accept", "text/event-stream")
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            buildOpenAiHeaders(provider, apiKey).forEach { (k, v) -> setRequestProperty(k, v) }
+            val bytes = payload.toByteArray(StandardCharsets.UTF_8)
+            setFixedLengthStreamingMode(bytes.size)
+            outputStream.use { it.write(bytes) }
+        }
+        activeConn.set(conn)
+        return try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val errBody = readStream(conn.errorStream)
+                error(AiErrorFormatter.formatHttpError(code, errBody))
+            }
+            var any = false
+            BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val delta = OpenAiSseParser.parseSseLine(line ?: continue) ?: continue
+                    any = true
+                    onDelta(delta)
+                }
+            }
+            any
+        } finally {
+            activeConn.compareAndSet(conn, null)
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Streams an explanation using real Gemini or OpenAI SSE.
      */
     suspend fun streamExplanation(
         config: ByokConfig,
@@ -485,8 +706,21 @@ object AiRestClient {
         val model = config.model.trim().ifBlank { config.provider.defaultModel }
         when (config.provider) {
             AiProvider.GEMINI -> streamGeminiSse(cleanKey, model, systemPrompt, userPrompt, maxOutputTokens, onDelta)
-            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
-                callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt)
+            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM -> {
+                val acc = StringBuilder()
+                val err = runCatching {
+                    streamOpenAiSseRaw(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, maxOutputTokens, emptyList(), AtomicReference()) { d ->
+                        acc.append(d)
+                    }
+                }.exceptionOrNull()
+                if (err == null && acc.isNotEmpty()) {
+                    val full = acc.toString()
+                    withContext(Dispatchers.Main) { onDelta(full) }
+                    AiRestResponse(ok = true, text = full.trim(), httpCode = 200)
+                } else {
+                    callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt)
+                }
+            }
         }
     }
 
@@ -608,5 +842,24 @@ object GeminiSseParser {
             onDelta(delta)
         }
         return acc.toString()
+    }
+}
+
+/**
+ * Pure-JVM SSE parser for OpenAI-compatible `chat/completions` (`stream: true`) responses.
+ */
+object OpenAiSseParser {
+    fun parseSseLine(line: String): String? {
+        val trimmed = line.trim()
+        if (!trimmed.startsWith("data:")) return null
+        val jsonPart = trimmed.removePrefix("data:").trim()
+        if (jsonPart.isBlank() || jsonPart == "[DONE]") return null
+        return runCatching {
+            val obj = JSONObject(jsonPart)
+            val choices = obj.optJSONArray("choices") ?: return null
+            val first = choices.optJSONObject(0) ?: return null
+            val delta = first.optJSONObject("delta") ?: return null
+            delta.optString("content", "").takeIf { it.isNotEmpty() }
+        }.getOrNull()
     }
 }

@@ -4,11 +4,14 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.omkar.lockedin.nativeui.ai.AiErrorFormatter
 import app.omkar.lockedin.nativeui.ai.AiOfflinePolicy
 import app.omkar.lockedin.nativeui.ai.AiProvider
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokConfig
 import app.omkar.lockedin.nativeui.ai.ByokVault
+import app.omkar.lockedin.nativeui.ai.ChatTurn
+import app.omkar.lockedin.nativeui.ai.SenseiPrompts
 import app.omkar.lockedin.nativeui.ai.TutorMode
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
@@ -369,7 +372,11 @@ HAVING SUM(minutes) >= 120;
 
     fun submitDoubt() {
         val cleanQuestion = _uiState.value.questionInput.trim()
-        if (cleanQuestion.isEmpty()) return
+        val emptyErr = AiErrorFormatter.validatePrompt(cleanQuestion)
+        if (emptyErr != null) {
+            _uiState.update { it.copy(errorMessage = emptyErr) }
+            return
+        }
         submitDoubtInternal(cleanQuestion)
     }
 
@@ -410,45 +417,88 @@ HAVING SUM(minutes) >= 120;
 
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null, byokConfig = config) }
+            val now = System.currentTimeMillis()
+            val streamId = "doubt_$now"
+            val draftEntry = DoubtHistoryEntry(
+                id = streamId,
+                timestampMs = now,
+                streamName = state.streamName,
+                subject = state.selectedSubject,
+                mode = state.selectedMode,
+                question = cleanQuestion,
+                answer = "",
+                providerName = config.provider.shortName,
+                modelName = config.model
+            )
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    activeEntry = draftEntry,
+                    errorMessage = null,
+                    statusMessage = "thinking...",
+                    byokConfig = config
+                )
+            }
             try {
                 val fullPrompt = PromptContextFormatter.formatWithContext(
                     question = cleanQuestion,
                     context = state.videoContext,
                     hasAttachment = state.attachedImageLabel != null
                 )
-                val response = AiRestClient.solveDoubt(
-                    config = config,
+                val task = SenseiPrompts.taskForTutorMode(state.selectedMode)
+                val tuning = SenseiPrompts.resolveTuning(config, task)
+                val studentCtx = runCatching {
+                    (appContext as? app.omkar.lockedin.Application)
+                        ?.container?.database?.studentContextDao()?.get()?.json
+                }.getOrNull()
+                val systemPrompt = SenseiPrompts.buildSystemPrompt(
                     streamName = state.streamName,
                     subject = state.selectedSubject,
-                    mode = state.selectedMode,
-                    question = fullPrompt
+                    task = task,
+                    studentContextSummary = studentCtx?.take(400)
                 )
-                if (response.ok) {
+                // M7: pass last 3 prior Q/A pairs (6 messages) from the same subject as conversation memory.
+                val priorTurns = state.history
+                    .filter { it.subject.equals(state.selectedSubject, ignoreCase = true) }
+                    .take(3)
+                    .reversed()
+                    .flatMap { listOf(ChatTurn("user", it.question), ChatTurn("model", it.answer)) }
+
+                val streamConfig = config.copy(model = tuning.effectiveModel)
+                val acc = StringBuilder()
+                var firstTokenSeen = false
+                AiRestClient.streamFlow(
+                    config = streamConfig,
+                    systemPrompt = systemPrompt,
+                    userPrompt = fullPrompt,
+                    maxOutputTokens = tuning.maxOutputTokens,
+                    thinkingBudget = tuning.thinkingBudget,
+                    history = priorTurns
+                ).collect { delta ->
+                    if (!firstTokenSeen) firstTokenSeen = true
+                    acc.append(delta)
+                    _uiState.update { current ->
+                        current.copy(
+                            activeEntry = draftEntry.copy(answer = acc.toString(), modelName = tuning.effectiveModel),
+                            statusMessage = "Streaming via ${config.provider.shortName}..."
+                        )
+                    }
+                }
+                val finalAnswer = acc.toString().trim()
+                if (finalAnswer.isNotEmpty()) {
                     EconomyAndPetStore.awardDoubtSolved(appContext)
-                    val now = System.currentTimeMillis()
-                    val entry = DoubtHistoryEntry(
-                        id = "doubt_$now",
-                        timestampMs = now,
-                        streamName = state.streamName,
-                        subject = state.selectedSubject,
-                        mode = state.selectedMode,
-                        question = cleanQuestion,
-                        answer = response.text,
-                        providerName = config.provider.shortName,
-                        modelName = config.model
-                    )
-                    putCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion, entry)
-                    val updatedHistory = (listOf(entry) + _uiState.value.history).take(MAX_HISTORY)
+                    val finalEntry = draftEntry.copy(answer = finalAnswer, modelName = tuning.effectiveModel)
+                    putCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion, finalEntry)
+                    val updatedHistory = (listOf(finalEntry) + _uiState.value.history).take(MAX_HISTORY)
                     saveHistory(updatedHistory)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             questionInput = "",
-                            activeEntry = entry,
+                            activeEntry = finalEntry,
                             history = updatedHistory,
                             errorMessage = null,
-                            statusMessage = "Solved via ${config.provider.shortName}."
+                            statusMessage = "Solved via ${config.provider.shortName} (${tuning.effectiveModel})."
                         )
                     }
                 } else {
@@ -456,7 +506,7 @@ HAVING SUM(minutes) >= 120;
                         it.copy(
                             isLoading = false,
                             statusMessage = null,
-                            errorMessage = AiOfflinePolicy.messageFor(response, fallback = "Request failed.")
+                            errorMessage = AiErrorFormatter.NETWORK_FAIL
                         )
                     }
                 }
@@ -466,6 +516,14 @@ HAVING SUM(minutes) >= 120;
                         isLoading = false,
                         errorMessage = null,
                         statusMessage = "Request cancelled."
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = null,
+                        errorMessage = e.message?.takeIf { m -> m.isNotBlank() } ?: AiErrorFormatter.NETWORK_FAIL
                     )
                 }
             } finally {

@@ -936,7 +936,15 @@ fun AiDoubtScreen(
                             .background(SlateBorder)
                     )
 
-                    FormattedMarkdownAnswer(markdown = active.answer)
+                    if (active.answer.isBlank() && uiState.isLoading) {
+                        Text(
+                            text = "thinking...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        SenseiMarkdownText(markdown = active.answer)
+                    }
 
                     if (doubtPracticeFor == active.id && doubtPractice.isNotEmpty()) {
                         doubtPractice.forEach { practiceQuestion ->
