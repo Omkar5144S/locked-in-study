@@ -1,3 +1,18 @@
+## [3.2.3] — 2026-12-20 (versionCode 290) — Milestone O
+
+### Added
+- **Firestore Sync (O1–O8)**: Added `firebase-auth-ktx` & `firebase-firestore-ktx`, Google Sign-in `firebase_uid` gate, `FirestoreSyncManager` with per-user subcollections (`users/{uid}/<collection>/{docId}`), offline persistence, 5s debounced writes, LWW conflict resolution (`streak_state` max merge), 500-op `WriteBatch` chunking, Drive→Firestore one-time migration (`firestore_sync_v1_done`), and 10 new unit tests (`FirestoreSyncTest`).
+- **NEET Workable (O9–O17)**: Added `assets/syllabus/neet.json` (135 NCERT chapters: 45 Physics / 45 Chemistry / 45 Biology), Biology subject wiring across Focus/PYQ/Mock/Notes/Calendar/StudyCoach, restored `Science (JEE)` & `Science (NEET)` streams with `NEET 2026`/`NEET 2027` targets, dynamic Sensei `exam_label` prompt + bilingual `Auto / English / हिंदी` mode, `ExamFormatConfig` (NEET 200Q/200m, JEE Main 75Q/180m), 44 Biology schematic SVGs with `ATTRIBUTION.md` (80 total diagrams), and 120 AI-flagged starter NEET MCQs (`assets/pyq/neet-starter.json`).
+- **New Features (O18–O22)**: `AiMockGenerator` (JSON array validation + `AI_GENERATED` mock source), `PhotoQuestionFlow` (single-Q OCR → `PyqAutoClassifier` → `custom_pyq_json`), `ConceptOfTheDay` (deterministic rotation, date-scoped cache, offline fallback), `StudyPlanEngine` (full-syllabus monthly plan + mission reason injection + Settings UI), standalone `Sensei language` toggle, and 10 new unit tests (`MilestoneOFeaturesTest`).
+- **Premium Texture Primitives (O27–O34)**: Added `PremiumUiComponents.kt` (`ShimmerBox`, `AnimatedCounter`, `SuccessTick`, `SheetSlideEntry`, `DialogScaleEntry`, `EdgeGradientScrim`, `premiumPressScale`, `PremiumGradientButton`).
+
+### Fixed
+- **O24**: Fixed `NotebookPageRepositoryTest.saveAndSearchFiltersPages` trailing lambda binding bug (`nowMs = { now }`).
+- **O25**: `NotebookScreen` lasso `Insert Diagram` now renders the selected SVG overlay via Coil `SvgDecoder` and persists it per note ID.
+- **O7**: Retired active Drive auto-sync path in `SyncRepository` (now delegates to `FirestoreSyncManager`); manual Drive export retained as `Backup to Drive (manual)`.
+
+---
+
 # Changelog
 
 ## v3.2.2 — Milestone N: Critical Bug Fixes (2026-12-20)
