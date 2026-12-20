@@ -210,3 +210,45 @@ fun ConceptMapDialog(
         }
     )
 }
+
+/** Milestone G4: Insert Diagram Template picker dialog. */
+@Composable
+fun DiagramTemplateDialog(
+    onTemplateSelected: (app.omkar.lockedin.nativeui.data.DiagramTemplateLibrary.Template) -> Unit = {},
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val templates = remember(context) {
+        app.omkar.lockedin.nativeui.data.DiagramTemplateLibrary.load(context)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Insert diagram template") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (templates.isEmpty()) {
+                    Text("No templates available.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    templates.forEach { tpl ->
+                        Card(
+                            onClick = {
+                                onTemplateSelected(tpl)
+                                Toast.makeText(context, "Template '${tpl.name}' ready", Toast.LENGTH_SHORT).show()
+                                onDismiss()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(tpl.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                Text(tpl.description, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}

@@ -540,6 +540,7 @@ internal fun ProNotebookStudio(
     var landscapeToolsMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var showStructureNoteDialog by remember { mutableStateOf(false) }
     var showConceptMapDialog by remember { mutableStateOf(false) }
+    var showTemplateDialog by remember { mutableStateOf(false) }
     var shapesMenuExpanded by remember { mutableStateOf(false) }
     var penStyleMenuExpanded by remember { mutableStateOf(false) }
     var eraserModeMenuExpanded by remember { mutableStateOf(false) }
@@ -937,6 +938,11 @@ internal fun ProNotebookStudio(
     if (showConceptMapDialog) {
         ConceptMapDialog(
             onDismiss = { showConceptMapDialog = false }
+        )
+    }
+    if (showTemplateDialog) {
+        DiagramTemplateDialog(
+            onDismiss = { showTemplateDialog = false }
         )
     }
     if (showExportDialog) {
@@ -5555,6 +5561,11 @@ internal fun ProNotebookStudio(
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text("Generate concept map") },
                                             onClick = { landscapeToolsMenuExpanded = false; showConceptMapDialog = true }
+                                        )
+                                        // Milestone G4: Diagram Template Library
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Insert template") },
+                                            onClick = { landscapeToolsMenuExpanded = false; showTemplateDialog = true }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text(stringResource(R.string.nb_paper_grid, wbState.gridMode.label)) },
