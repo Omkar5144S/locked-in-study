@@ -1,5 +1,31 @@
 # Changelog
 
+## v3.2.0 — Milestone L: Cloud Sync, Speed & Proactive Sensei (2026-12-20)
+
+### Pillar 1 — Cloud Sync (Drive-based, L1–L3)
+- **L1**: Added `SyncRepository.kt` with debounced (5s) Google Drive `appDataFolder` sync (`lockedin_sync.json`), full data/pref scope filtering (excludes migrations, device-local prefs, AI keys, dismissals), conflict detection with last-write-wins + `max(local, cloud)` streak merge, and `sync_pending_queue` offline queue flushed on reconnect.
+- **L2**: Added `CloudSyncDialog.kt` and Settings → **Cloud Sync** card showing status, auto-sync toggle, manual `"Sync now"`, last sync time, signed-in email, conflict resolution dialog (`Use cloud` / `Use local` / `Merge`), and destructive `"Force re-download from cloud"` confirmation.
+- **L3**: Added `SyncSerializerRoundTripTest`, `ConflictResolutionTest`, and `OfflineQueueTest`.
+
+### Pillar 2 — Speed (L4–L8)
+- **L4**: Added `.github/workflows/baseline-profile.yml` (API 34 emulator, weekly + manual, 30 min timeout fallback) and `android-twa/app/src/main/baselineProfiles/` placeholder & README.
+- **L5**: Migrated startup initialization to `androidx.startup:startup-runtime:1.2.0` with explicit ordering: `CrashLoggerInitializer` → `CrashlyticsInitializer` / `StorageMigratorInitializer` → `ColdStartCacheInitializer`, plus debug-only `LeakCanaryInitializer`. Removed direct calls from `Application.onCreate()`.
+- **L6**: Added `android-twa/benchmark/` macrobenchmark module (`StartupBenchmark` with `StartupTimingMetric` and `FrameTimingMetric`).
+- **L7**: Added `ColdStartCache.prefetchPostFirstFrame(context)` helper to warm Today/Insights caches after first frame.
+- **L8**: Added `ColdStartTimingTest` verifying `Application` init timing, initializer dependency ordering, and `ColdStartCache` round-trip post-migration.
+
+### Pillar 3 — Proactive Sensei (L9–L14)
+- **L9**: Added `ProactiveSenseiLogic.kt` (deterministic fallback + AI JSON parser, `AiTaskType.WEEKLY_PLAN` 200-token cap in `ByokClient`) and dismissable Weekly Plan card on `TodayCommandCenter`.
+- **L10**: Added `PatternDetectorLogic.kt` (streak lost, mock score drop, unchanged weak chapter 7d+, neglected subject 3d+) with max 1 highest-priority pattern/day card on `TodayCommandCenter`.
+- **L11**: Added `ExamNudgeLogic.kt` for 30d/14d/7d/1d exam countdown milestone nudges fired once per milestone via `DailyPyqReceiver` with `"Start mock"` / `"Formula Bank"` actions.
+- **L12–L13**: Added Daily Digest `BigTextStyle` notification in `DailyPyqReceiver` (top weak chapter, due cards, streak status, exam countdown) and rich streak quick action (`"Start 25m"`).
+- **L14**: Renamed Settings → `"AI Assistant"` card to `"Sensei"` with `SenseiSettingsDialog.kt` (Weekly plan, Patterns, Exam nudges, Daily digest, Rich notifications, Frequency, Reset Sensei state, and existing AI key config link).
+
+### Milestone K Recommendations Fold-In (L15–L17)
+- **L15**: Added `MockTestEngine.elapsedSecondsFromResult(result)` and wired it into past mock result loading in `MockTestScreen`.
+- **L16**: Aligned `UsageScreen` card corners from `Dimens.radiusLg` (20.dp) to `Dimens.radiusMd` (16.dp).
+- **L17**: Added `.github/workflows/compose-metrics.yml` (PR-only, non-blocking) reporting top 10 unstable Compose classes and uploading `compose-metrics` artifact.
+
 ## v3.1.9 — Milestone K: Cleanup + Stability Sweeps (2026-12-20)
 
 ### Streak Unification & Live Wiring (K1–K5)

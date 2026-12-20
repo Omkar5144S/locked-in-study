@@ -324,8 +324,10 @@ object SyncOfflineQueue {
             buildList(arr.length()) {
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
-                    val tag = obj.optString("tag").ifBlank { continue }
-                    add(PendingSyncWrite(tag = tag, createdAtMs = obj.optLong("createdAtMs", 0L)))
+                    val tag = obj.optString("tag")
+                    if (tag.isNotBlank()) {
+                        add(PendingSyncWrite(tag = tag, createdAtMs = obj.optLong("createdAtMs", 0L)))
+                    }
                 }
             }
         }.getOrDefault(emptyList())
