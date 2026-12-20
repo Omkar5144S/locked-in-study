@@ -1,5 +1,33 @@
 # Changelog
 
+## v3.2.1 — Milestone M: Full Room Sync, Sensei Quality, Offline KaTeX & STEM Assets (2026-12-20)
+
+### Pillar 1 — Sync Room Completion (M1–M2)
+- **M1**: Added `SyncRoomBridge.kt` to export and restore ALL Room database entities (`sessions`, `mistakes`, `pyq_attempts`, `chapter_stats`, `chapter_aliases`, `syllabus_subjects`, `syllabus_chapters`, `syllabus_topics`, `cards`, `formula_bank`, `mock_tests`, `mock_results`, `student_context`, `session_templates`, `bookmarks`, `lecture_checkpoints`, `doubt_threads`, `doubt_messages`, `notebook_pages`, `definition_bank`, `lecture_recordings`) plus Base64-encoded GZIP decks from `filesDir/revision-decks/`, and `focus_goals` prefs. Added `clear()`/`upsertAll()`/`listAllMessages()` DAO helpers in `Daos.kt`. Added `SyncRoomRoundTripTest` and `ConflictResolutionRoomTest`.
+- **M2**: Wired `SyncRepository.notifyLocalWrite` into `StudyHistoryStore.notifyCloudSync`, `RevisionDeckStore.saveDeck` (covering `addAutoCard`/`addAutoCardsBatch`), `PyqAttemptRepository` (`insert`/`insertAll`/`recordAttempt`), and `FormulaBankRepository.addIfMissing` via `AppContainer`. Scheduled `ColdStartCache.prefetchPostFirstFrame` from `Application.onCreate()`.
+
+### Pillar 2 — Sensei Quality (M3–M8)
+- **M3**: Added `OpenAiSseParser` and `AiRestClient.streamFlow(...) : Flow<String>` supporting true SSE streaming for Gemini (`streamGenerateContent?alt=sse`) and OpenAI-compatible providers (`stream: true`), HTTP abort on cancel, and non-streaming fallback. Wired token-by-token streaming + `"thinking..."` state into `AiDoubtViewModel` / `AiDoubtScreen`.
+- **M4**: Added Compose-native `SenseiMarkdownText.kt` (headings, bold, italic, inline code, fenced code blocks, bullet/numbered lists, clickable links) and wired it into `AiDoubtScreen`.
+- **M5–M6**: Added `SenseiPrompts.kt` with Sensei persona, out-of-syllabus refusal rule, task-specific format rules & few-shot examples, and Gemini 2.5 Pro + `thinkingBudget: 2000` tuning for deep tasks vs Flash no-thinking for quick hints. Raised `maxOutputTokens` (`Step-by-Step`: 900, `Explanation`: 800, `GradeAnswer`: 200).
+- **M7**: Wired last 3 prior Q/A pairs (6 messages) + `StudentContext` into `AiDoubtViewModel` multi-turn requests.
+- **M8**: Added `AiErrorFormatter.kt` for empty prompt, network failure, `429` retry-after countdown, JSON fallback plain text, and `[truncated]` finishReason notice.
+
+### Pillar 3 — STEM Rendering (M9–M12)
+- **M9**: Bundled offline KaTeX 0.16.11 (`katex.min.js`, `katex.min.css`, 20 woff2 fonts; 599KB total) into `assets/katex/`. Added `LatexRenderer.kt` with HTML LRU cache and wired display `$$...$$` / prettified inline `$...$` math into `SenseiMarkdownText`.
+- **M10**: Added `io.coil-kt:coil-svg:2.7.0`, generated 36 starter vector STEM SVGs + `index.json` (181KB total) in `assets/diagrams/`, and added `DiagramBrowserScreen.kt`.
+- **M11**: Added `MoleculeCatalog.kt` (30 common JEE/NEET molecules with PubChem CIDs + formulas) and inline mention chips inside `SenseiMarkdownText`.
+- **M12**: Added `SymbolSheetCard.kt` quick-reference card for Physics, Chemistry, Maths & constants.
+
+### Pillar 4 — PYQ OCR Auto-Classify (M13–M14)
+- **M13–M14**: Added `PyqAutoClassifier.kt` (heuristic subject/chapter/difficulty classification with confidence score + strict pre-save question validator) and `PyqAutoClassifierTest.kt`.
+
+### Pillar 5 — PYQ Bank Self-Test & NTA Sourcing Audit (M15–M16)
+- **M15–M16**: Verified `data/pyq-bank.json` passes all checks (391 questions: Physics 130, Chemistry 130, Maths 131; 0 duplicates, 0 bad options/answers/chapters). Documented NTA archive URLs requiring PDF extraction tools for bulk 2019–2026 import.
+
+### Pillar 6 — Benchmark (M17)
+- Verified no local emulator/device attached; documented cold-start targets (Vivo Y33s `<1.5s`, iQOO 15 `<1.0s`).
+
 ## v3.2.0 — Milestone L: Cloud Sync, Speed & Proactive Sensei (2026-12-20)
 
 ### Pillar 1 — Cloud Sync (Drive-based, L1–L3)
