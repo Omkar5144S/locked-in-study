@@ -210,6 +210,21 @@ class ByokClient(
         }
     }
 
+    /** Milestone G9: Custom Question Generator (BYOK AI). */
+    fun callGenerateQuestions(
+        spec: app.omkar.lockedin.nativeui.data.CustomQuestionGeneratorLogic.Spec,
+        studentContextJson: String = ""
+    ): Result<List<app.omkar.lockedin.nativeui.data.CustomQuestionGeneratorLogic.GeneratedQuestion>> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.CustomQuestionGeneratorLogic.prompt(spec, studentContextJson),
+            ""
+        ).map { text ->
+            app.omkar.lockedin.nativeui.data.CustomQuestionGeneratorLogic.parseAiResponse(text, spec)
+        }
+    }
+
     fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)
