@@ -559,7 +559,7 @@ fun NotesPresentationDialog(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(Dimens.space3)
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(LockedInColors.TranslucentSlate9004)
             ) {

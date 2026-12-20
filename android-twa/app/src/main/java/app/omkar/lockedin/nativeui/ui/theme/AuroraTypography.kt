@@ -49,12 +49,12 @@ object AuroraTypographyTokens {
         fontFeatureSettings = "tnum"
     )
 
-    /** Overline style: 11sp Inter Medium uppercase tracking 1.2sp (H-D3). */
+    /** Overline style: 12sp Inter Medium uppercase tracking 1.2sp (H-D3 / WCAG floor). */
     val OverlineStyle: TextStyle = TextStyle(
         fontFamily = Inter,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
         letterSpacing = 1.2.sp
     )
 }
@@ -161,7 +161,7 @@ val AuroraTypography: Typography = Typography(
     labelSmall = TextStyle(
         fontFamily = AuroraTypographyTokens.Inter,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.3.sp
     )

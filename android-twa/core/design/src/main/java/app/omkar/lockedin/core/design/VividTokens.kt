@@ -54,18 +54,21 @@ object VividTokens {
         elevationBorder = InkBorder8,
         borderWidthDp = 1f,
         deepFocus = Color(0xFF0F766E),
-        warmingStreak = Color(0xFFB45309),
+        warmingStreak = Color(0xFF92400E),
         recovery = Color(0xFF047857),
-        error = Color(0xFFDC2626),
+        error = Color(0xFFB91C1C),
         textPrimary = Color(0xFF0F172A),
         textSecondary = Color(0xFF334155)
     )
 
     fun forLight(isLight: Boolean): VividPaletteSpec = if (isLight) Light else Dark
 
-    /** Returns true when every accent on the palette base surface passes WCAG AA (4.5:1). */
+    /** Returns true when every accent on both background and elevation passes WCAG AA (4.5:1). */
     fun passesWcagAA(spec: VividPaletteSpec): Boolean =
-        accentPairs(spec).all { (_, fg) -> WcagContrast.meetsWcagAA(fg, spec.background) }
+        accentPairs(spec).all { (_, fg) ->
+            WcagContrast.meetsWcagAA(fg, spec.background) &&
+                WcagContrast.meetsWcagAA(fg, spec.elevation)
+        }
 
     /** Accent-on-base pairs for audit / tests. */
     fun accentPairs(spec: VividPaletteSpec): List<Pair<String, Color>> = listOf(

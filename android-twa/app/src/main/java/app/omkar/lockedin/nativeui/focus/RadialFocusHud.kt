@@ -454,7 +454,7 @@ fun DockedFocusOrb(
                         text = "PAUSED",
                         style = TextStyle(
                             color = HudGold,
-                            fontSize = 7.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp
@@ -763,7 +763,7 @@ fun CenterFocusRingOverlay(
                                 text = if (snapshot.strictModeEnabled) "Strict ON" else "Strict",
                                 style = TextStyle(
                                     color = if (snapshot.strictModeEnabled) HudCrimson else HudTextSecondary,
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             )
@@ -772,7 +772,7 @@ fun CenterFocusRingOverlay(
                 }
                 Text(
                     text = "Drag to edge to dock",
-                    style = TextStyle(color = HudTextSecondary, fontSize = 9.sp)
+                    style = TextStyle(color = HudTextSecondary, fontSize = 11.sp)
                 )
             }
         }
@@ -1186,7 +1186,7 @@ fun ExpandedRadialFocusHud(
                         },
                         style = TextStyle(
                             color = if (snapshot.isPaused) HudGold else HudCyan.copy(alpha = 0.90f),
-                            fontSize = 8.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp
@@ -1287,7 +1287,7 @@ fun ExpandedRadialFocusHud(
                     text = "DRAG TO SELECT // TAP OUTSIDE TO DOCK",
                     style = TextStyle(
                         color = HudTextPrimary.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.2.sp

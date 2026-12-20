@@ -40,11 +40,11 @@ fun landscapeTimerTextStyle(formattedTime: String): TextStyle {
     )
 }
 
-/** Compact 10 sp nav label style for 360dp compact screens. */
+/** Compact 11 sp nav label style for 360dp compact screens. */
 val NavLabelCompactStyle = TextStyle(
     fontFamily = AuroraTypographyTokens.Inter,
     fontWeight = FontWeight.Medium,
-    fontSize = 10.sp,
+    fontSize = 11.sp,
     lineHeight = 14.sp,
     letterSpacing = 0.2.sp
 )

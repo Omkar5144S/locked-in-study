@@ -96,7 +96,7 @@ fun LessonCanvas(
         accent = MaterialTheme.colorScheme.error,
         text = MaterialTheme.colorScheme.onSurface
     )
-    val textStyle = TextStyle(color = colors.text, fontSize = 11.sp)
+    val textStyle = TextStyle(color = colors.text, fontSize = 12.sp)
     val textMeasurer = rememberTextMeasurer()
 
     Column(
