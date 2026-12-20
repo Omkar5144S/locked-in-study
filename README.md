@@ -1,57 +1,49 @@
 # LOCKED-IN Study
 
-**Free, offline-first Android study OS for JEE & NEET aspirants.** The product is the signed Android APK (GitHub Releases); `src/index.html` is the public landing page only — the web app was retired in `v1.6.9.1`.
+**Study OS for competitive exam aspirants**
 
-LOCKED-IN helps students stay focused with native Focus, Rooms, Notes, AI, Usage and Calendar tabs, working 100% offline by default with optional Google Drive appDataFolder backup.
+A native, offline-first Jetpack Compose Android study companion built for JEE and competitive exam prep.
 
-![LOCKED-IN Preview](public/assets/og-preview.png)
+## Screenshots
+
+> Screenshots will be added under `docs/screenshots/` following `screen-NN-name.png`.
+
+## Quick Start
+
+1. Download the latest APK from [GitHub Releases](https://github.com/Omkar5144S/locked-in-study/releases).
+2. Install on Android 8.0+ (API 26+).
+3. Optionally configure your own AI API key (BYOK) in **Settings → AI Key**.
 
 ## Features
 
-- **Focus tab**: Pomodoro/focus timer with lockdown, co-instrumented pet companion, streak and coin economy.
-- **Study Rooms**: persistent halls with peer presence, whiteboard, chat and timer sync (offline-first, daily cloud budget guard).
-- **Notes**: infinite notebook canvas with smart ink, folders/decks/pages, PDF export.
-- **AI Tutor**: Gemini BYOK doubt solver with revision-deck save and TTS.
-- **Usage & Calendar**: app limits, device-calendar export, study-time totals.
-- **Profile & Store**: themes, pets, revision decks, sign-in (Google / email) and Drive backup.
+- **Focus Timer** — Pomodoro, Deep Work, CBT 180m, question lap counter, phone-down 1.5x bonus, Strict Focus Guard.
+- **Today Command Center** — Unified streak state, exam countdown, daily missions, expandable daily quests, burnout check-in.
+- **Study Toolkit** — PYQ Bank (practice & challenge mode), Mistake Log, Revision Decks (spaced repetition), Formula & Definition Banks.
+- **Notes & Rough Work** — Offline `.json.gz` notebooks with stylus drawing, templates, PDF export, and custom paper hex.
+- **Insights** — Overview, Calendar (24h timeline), App Usage (`Best Time of Day` gated at 5+ sessions), Constellation Map.
+- **Rooms & Leaderboard** — Study pods, async check-ins, focus leaderboards, ambient soundscapes.
+- **Backup & Transfer** — Full JSON backup/export including study history, decks, profile, and appearance.
 
-## Tech Stack
+## BYOK Setup
 
-- **Client**: Native Jetpack Compose (`android-twa/`), served as a release APK.
-- **Backend**: Firebase Auth + Cloud Firestore via REST (no Firebase SDK in the APK).
-- **Landing page**: Vanilla HTML/CSS + ES Modules, built with Vite 6 (`src/`), deployed to GitHub Pages.
-- **AI (optional)**: User-supplied Gemini API key.
+LOCKED-IN Study is `$0` backend and offline-first. To enable AI Doubt Solver and syllabus gap checks:
 
-## Local Setup
+1. Open **Settings → AI Key**.
+2. Choose a provider (Gemini, OpenRouter, DeepSeek, or OpenAI-compatible).
+3. Select a model preset (`flash = fast/cheap · pro = smart/slow`).
+4. Paste your API key, tap **Save Key**, then **Test Key**.
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/Omkar5144S/locked-in-study.git
-cd locked-in-study
+Keys are stored locally on-device.
 
-# 2. Install dependencies & build the landing page
-npm install
-npm run build          # outputs to dist/
+## Requirements
 
-# 3. Preview the landing page
-npm run preview
-```
+- Android 8.0+ (API 26+)
+- No account required for offline study, timer, notes, or PYQ practice.
 
-## Release & Install
+## Known Issues
 
-- **Android APK**: Download the signed APK from [GitHub Releases](https://github.com/Omkar5144S/locked-in-study/releases/latest), then install (enable "Install unknown apps" if prompted). Grant Usage Access and Display over other apps for the Focus Guard.
-- Every push of a `v*` tag (e.g. `git tag v1.6.9.1 && git push origin v1.6.9.1`) triggers **Release Android APK** (`.github/workflows/android-release.yml`), which builds the signed APK and publishes `locked-in-<versionName>.apk` + `.sha256` to GitHub Releases.
-- Release builds require all 4 signing secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) in **Settings → Secrets and variables → Actions** and will fail if any secret is missing.
-- **Keystore safety:** keep an offline backup of your `.jks` keystore and passwords. Never commit keystores or passwords to git. If you lose the keystore, future APK updates will not install over existing installations without uninstalling first.
+Track active issues and device-verification items on [GitHub Issues](https://github.com/Omkar5144S/locked-in-study/issues).
 
-## Android GitHub Releases & Digital Asset Links
+## License & Contact
 
-The native app is a TWA-shell successor; full-screen native mode and asset links are configured per the workflow steps. Do **not** add `assetlinks.json` to `public/.well-known/` — Android checks Asset Links only at the origin root (`https://omkar5144s.github.io/.well-known/assetlinks.json`), served from the separate `Omkar5144S/Omkar5144S.github.io` Pages site.
-
-## Contributing
-
-Contributions of code, translations, study puzzles, and bug reports are warmly welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
-
-## License
-
-Licensed under the [MIT License](LICENSE).
+Maintained by Omkar (`@Omkar5144S`). See repository releases for APK builds and changelogs.
