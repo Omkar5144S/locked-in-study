@@ -5,7 +5,8 @@ package app.omkar.lockedin.core.model
  * All features remain 100% free and entitled at launch; no paywall UI exists.
  */
 enum class ProFeature(val key: String, val displayName: String) {
-    UNLIMITED_COPILOT_ARTIFACTS("unlimited_copilot_artifacts", "Unlimited AI Copilot Artifacts"),
+    // internal name kept for compat; user-facing = Sensei
+    UNLIMITED_COPILOT_ARTIFACTS("unlimited_copilot_artifacts", "Unlimited AI Sensei Artifacts"),
     ADVANCED_CONSTELLATION_INSIGHTS("advanced_constellation_insights", "Constellation Mastery Insights"),
     MULTI_DEVICE_SYNC_PRIORITY("multi_device_sync_priority", "Cloud Sync Priority"),
     CUSTOM_AURORA_THEMES("custom_aurora_themes", "Aurora / Prism Theme Family"),

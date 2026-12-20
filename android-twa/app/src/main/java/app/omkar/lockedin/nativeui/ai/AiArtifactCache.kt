@@ -129,7 +129,8 @@ class AiArtifactCache(
                         AiArtifactFeature.ROADMAP.key -> "Roadmap"
                         AiArtifactFeature.WHITEBOARD.key -> "Whiteboard"
                         AiArtifactFeature.MIND_MAP.key -> "Mind-Map"
-                        AiArtifactFeature.COPILOT.key -> "Copilot"
+                        // internal enum key kept for cache compat; user-facing = Sensei
+                        AiArtifactFeature.COPILOT.key -> "Sensei"
                         else -> "Study Cache"
                     }
                     CachedArtifactEntry(

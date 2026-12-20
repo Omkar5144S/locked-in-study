@@ -1,5 +1,27 @@
 # Changelog
 
+## v3.1.8 — Milestone J: Bug Fixes, Polish, WCAG AA, Mascot & Sensei Rebrand (2026-12-20)
+
+### P0 Crash, Security & Policy Fixes (J1–J8)
+- **J1**: Verified `AlarmManager.canScheduleExactAlarms()` API 31+ guard with `setAndAllowWhileIdle()` fallback in `DailyPyqReceiver` and `ReviewReminderReceiver`.
+- **J2**: Removed unsafe `!!` assertions in `WebRtcRoomClient`, `AccountMigrationManager`, `RoomsViewModel`, `NotebookViewModel`, and `CbtSessionStore`.
+- **J3**: Fixed Hindi format-specifier mismatch for `settings_updates_title` (`values-hi/strings.xml` + `SettingsHub.kt`).
+- **J4**: Added bounded `LIMIT` DAO queries (`getRecent` / `getDueLimited`) in `Daos.kt` while preserving `getAll()` for migrations/exports.
+- **J5**: Guarded API 30 `HapticFeedbackConstants.CONFIRM` (`Haptics.kt`, `ArlunaCanvasPet.kt`, `NativeMainActivity.kt`) and API 33 `MotionEvent.FLAG_CANCELED` (`NotebookScreen.kt`).
+- **J6**: Fixed duplicate permission branch in `NotesPowerUi.kt` so granted `RECORD_AUDIO` starts recording directly.
+- **J7**: Replaced empty `clickable(onClick = {})` on `RadialFocusHud` card with `pointerInput { detectTapGestures {} }` tap consumer.
+- **J8**: Removed `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` from `AndroidManifest.xml` and switched `FocusBridgeActivity` / `OnboardingActivity` to `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`.
+
+### Tests, Wiring & Performance (J9–J25)
+- **J9–J13**: Fixed `ByokClientTest` (`cacheMax = 30`), `HindiLocalizationTest` (`focus_templates_chip`), `Release200DesignTest` (`64.sp` timer), and added `testImplementation 'org.json:json:20240303'` for pure-JVM org.json tests.
+- **J15–J16**: Wired `VoiceTutorHelper` mic input into `AiDoubtScreen`, `MockCalibrationLogic` into `MockTestScreen`, `FormulaExpansionLogic` prompt action into `FormulaBankScreen`, `WeakTopicPathLogic.todayMission()` into `DailyMissionEngine`, and Cancel controls for `roadmapJob` / `mindMapJob` in `AiCompanionDrawer`.
+- **J19–J21**: Switched whiteboard `.commit()` writes to `.apply()`, added two-pass `inSampleSize` downsampling on remaining unbounded `BitmapFactory.decodeFile` sites (`DocumentImportSheet`, `CalendarScreen`, `StudyMistakeLogPane`), and added stable `LazyColumn` keys in `PyqBankScreen` and `RoomsScreen`.
+
+### Accessibility & Branding (J26–J38)
+- **J26–J28**: Darkened `VividTokens.Light` `warmingStreak` (`#92400E`) and `error` (`#B91C1C`) and updated `passesWcagAA()` to check `elevation`; raised sub-11sp text floor across `RadialFocusHud`, `LessonCanvas`, `AuroraTypography`, and `Type.kt`; expanded `NotesPowerUi` icon touch targets to `48.dp`.
+- **J34**: Upgraded `RoamingCompanionMascot` Canvas shading, ear pods, specular visor highlight, radial ground shadow, breathing loop, eye blink, celebration bounce, and idle dimming.
+- **J35**: Renamed all user-facing "Copilot" strings, labels, tooltips, and banners to **Sensei** (`CopilotOverlay`, `Entitlements`, `AiArtifactCache`, `R5AscendantRegressionTest`).
+
 ## v3.1.7 — Milestone I: Stabilize, AI Efficiency, Split-Study Fixes & Premium AI (2026-12-20)
 
 ### Split-Study Fixes (I-1–I-3)

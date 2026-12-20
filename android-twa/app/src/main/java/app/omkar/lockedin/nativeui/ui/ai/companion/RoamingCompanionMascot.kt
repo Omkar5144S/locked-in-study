@@ -141,7 +141,14 @@ fun RoamingCompanionMascot(
     }
     val angles = CompanionMascotLogic.armAngles(armPose, phase)
     val bobY = if (motionScale == 0f) 0f else sin(phase * 2f) * 4f
-    val hopBounce = if (motionScale == 0f) 0f else abs(sin(phase)) * 6f
+    val hopBounce = if (motionScale == 0f) 0f else abs(sin(phase)) * (if (mood == CompanionMood.CELEBRATING) 10f else 6f)
+    val breathingScale = if (motionScale == 0f) 1f else 1f + sin(phase * 1.5f) * 0.032f
+    val isBlinking = motionScale > 0f && mood != CompanionMood.CELEBRATING && sin(phase * 1.5f) > 0.96f
+    val mascotAlpha by animateFloatAsState(
+        targetValue = if (mood == CompanionMood.IDLE && zone == CompanionZone.DOCK) 0.72f else 1f,
+        animationSpec = if (motionScale == 0f) snap() else tween(durationMillis = 360),
+        label = "mascot_alpha"
+    )
 
     Column(
         modifier = modifier,
@@ -186,6 +193,9 @@ fun RoamingCompanionMascot(
                 .graphicsLayer {
                     translationX = hopShiftX
                     translationY = -bobY - hopBounce
+                    scaleX = breathingScale
+                    scaleY = breathingScale
+                    alpha = mascotAlpha
                 }
                 .clickable {
                     cueSeed++
@@ -196,11 +206,16 @@ fun RoamingCompanionMascot(
             val h = size.height
             val cx = w * 0.5f
 
-            // Ground shadow
+            // Ground shadow (scales softly with hop height)
+            val shadowScale = (1f - (hopBounce / 26f)).coerceIn(0.68f, 1f)
             drawOval(
-                color = Color.Black.copy(alpha = 0.36f),
-                topLeft = Offset(cx - w * 0.24f, h * 0.89f),
-                size = Size(w * 0.48f, h * 0.08f)
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Black.copy(alpha = 0.42f * shadowScale), Color.Transparent),
+                    center = Offset(cx, h * 0.93f),
+                    radius = w * 0.30f * shadowScale
+                ),
+                topLeft = Offset(cx - w * 0.26f * shadowScale, h * 0.885f),
+                size = Size(w * 0.52f * shadowScale, h * 0.09f)
             )
 
             // Legs
@@ -288,16 +303,47 @@ fun RoamingCompanionMascot(
                     size = Size(w * 0.48f, h * 0.32f),
                     cornerRadius = CornerRadius(w * 0.18f, w * 0.18f)
                 )
+                // Side ear pods for depth
+                drawRoundRect(
+                    color = LockedInColors.Blue700,
+                    topLeft = Offset(cx - w * 0.29f, h * 0.22f),
+                    size = Size(w * 0.07f, h * 0.13f),
+                    cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
+                )
+                drawRoundRect(
+                    color = LockedInColors.Blue700,
+                    topLeft = Offset(cx + w * 0.22f, h * 0.22f),
+                    size = Size(w * 0.07f, h * 0.13f),
+                    cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
+                )
                 // Visor
                 drawRoundRect(
-                    color = LockedInColors.Slate9002,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(LockedInColors.Slate9002, Color(0xFF0A1120))
+                    ),
                     topLeft = Offset(cx - w * 0.18f, h * 0.19f),
                     size = Size(w * 0.36f, h * 0.18f),
                     cornerRadius = CornerRadius(w * 0.09f, w * 0.09f)
                 )
-                // Eyes
-                drawCircle(color = LockedInColors.Sky400, radius = w * 0.032f, center = Offset(cx - w * 0.08f, h * 0.26f))
-                drawCircle(color = LockedInColors.Sky400, radius = w * 0.032f, center = Offset(cx + w * 0.08f, h * 0.26f))
+                // Specular visor highlight arc
+                drawLine(
+                    color = Color.White.copy(alpha = 0.28f),
+                    start = Offset(cx - w * 0.13f, h * 0.22f),
+                    end = Offset(cx + w * 0.05f, h * 0.21f),
+                    strokeWidth = 2.2f,
+                    cap = StrokeCap.Round
+                )
+                // Eyes (with blink + mood glow)
+                val eyeColor = if (mood == CompanionMood.CELEBRATING) LockedInColors.Amber400 else LockedInColors.Sky400
+                if (isBlinking) {
+                    drawLine(eyeColor, Offset(cx - w * 0.11f, h * 0.26f), Offset(cx - w * 0.05f, h * 0.26f), strokeWidth = 2.6f, cap = StrokeCap.Round)
+                    drawLine(eyeColor, Offset(cx + w * 0.05f, h * 0.26f), Offset(cx + w * 0.11f, h * 0.26f), strokeWidth = 2.6f, cap = StrokeCap.Round)
+                } else {
+                    drawCircle(color = eyeColor.copy(alpha = 0.28f), radius = w * 0.056f, center = Offset(cx - w * 0.08f, h * 0.26f))
+                    drawCircle(color = eyeColor.copy(alpha = 0.28f), radius = w * 0.056f, center = Offset(cx + w * 0.08f, h * 0.26f))
+                    drawCircle(color = eyeColor, radius = w * 0.032f, center = Offset(cx - w * 0.08f, h * 0.26f))
+                    drawCircle(color = eyeColor, radius = w * 0.032f, center = Offset(cx + w * 0.08f, h * 0.26f))
+                }
                 // Smile / Thinking mouth
                 val mouthPath = Path().apply {
                     moveTo(cx - w * 0.055f, h * 0.32f)

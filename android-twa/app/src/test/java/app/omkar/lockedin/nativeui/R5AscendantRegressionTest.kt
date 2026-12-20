@@ -52,7 +52,7 @@ class R5AscendantRegressionTest {
             val list = cache.listCachedSummaries(limit = 10, nowMs = 3000L)
             assertEquals(2, list.size)
             assertEquals("Whiteboard", list[0].featureLabel)
-            assertEquals("Copilot", list[1].featureLabel)
+            assertEquals("Sensei", list[1].featureLabel)
         } finally {
             dir.deleteRecursively()
         }

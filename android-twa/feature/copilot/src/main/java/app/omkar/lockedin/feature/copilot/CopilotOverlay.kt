@@ -69,13 +69,13 @@ fun CopilotTriggerChip(
     modifier: Modifier = Modifier
 ) {
     val label = when (availability) {
-        CopilotAvailability.ONLINE_BYOK -> "Copilot"
+        CopilotAvailability.ONLINE_BYOK -> "Sensei"
         CopilotAvailability.OFFLINE_CACHED_ONLY -> "Cached AI"
-        CopilotAvailability.NO_KEY_CACHED_ONLY -> "Copilot"
+        CopilotAvailability.NO_KEY_CACHED_ONLY -> "Sensei"
     }
     Surface(
         onClick = onClick,
-        modifier = modifier.semantics { contentDescription = "Open AI Copilot overlay" },
+        modifier = modifier.semantics { contentDescription = "Open AI Sensei overlay" },
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 2.dp
@@ -204,7 +204,7 @@ private fun CopilotPanelBody(
                 )
                 Column {
                     Text(
-                        text = "ASCENDANT COPILOT",
+                        text = "ASCENDANT SENSEI",
                         style = V3TypographyTokens.SectionEyebrow,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -220,7 +220,7 @@ private fun CopilotPanelBody(
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close Copilot",
+                    contentDescription = "Close Sensei",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -309,7 +309,7 @@ private fun CopilotPanelBody(
                 placeholder = {
                     Text(
                         text = if (state.availability == CopilotAvailability.ONLINE_BYOK) {
-                            "Ask Copilot about ${state.context.destinationLabel}..."
+                            "Ask Sensei about ${state.context.destinationLabel}..."
                         } else {
                             "Live AI requires online + BYOK key"
                         },
@@ -351,7 +351,7 @@ private fun CopilotPanelBody(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = "COPILOT RESPONSE (CACHED)",
+                                text = "SENSEI RESPONSE (CACHED)",
                                 style = V3TypographyTokens.SectionEyebrow,
                                 color = MaterialTheme.colorScheme.primary
                             )
