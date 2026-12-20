@@ -828,7 +828,7 @@
   <string name="today_search">Search notes, PYQs, actions…</string>
   <string name="today_reviews_due">Clear %1$d reviews</string>
   <string name="today_weak_chapter">Weak chapter</string>
-  <string name="today_pyq">PYQ practice</string>
+  <string name="today_pyq">Start PYQ practice</string>
   <string name="today_minutes">~%1$d min</string>
   <string name="today_recent_note">Pick up: %1$s</string>
   <string name="today_empty">Start a 5-minute focus to begin</string>
