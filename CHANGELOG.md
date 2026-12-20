@@ -1,5 +1,63 @@
 # Changelog
 
+## v3.1.6 — Milestone H: Polish, Consistency & GitHub Release Readiness (2026-12-20)
+
+> Note: Milestone G already shipped and tagged `v3.1.5` (versionCode `282`). Milestone H bumps forward to `v3.1.6` (versionCode `283`) to preserve release history.
+
+### Fixes (H-F1–H-F30)
+- **H-F1 — Unified Streak**: Added `StreakStateProvider` (`current`, `longest`, `shields`, `cleanDays`, `studiedToday`) with unit tests (`StreakStateProviderTest`). Wired `StudyHistoryStore`, `AnalyticsEngine`, `AnalyticsScreen` (`extend` vs `restart`), `CalendarViewModel`, and `FocusViewModel`.
+- **H-F2 — Daily Avg Label**: Renamed `"Daily average"` to `"Avg on active days"` with active-day subtext.
+- **H-F3 — Reminder Subtitle**: Verified bound to `PyqBankStore.getDailyReminderHour/Minute`.
+- **H-F4 — Dependent Reminder Rows**: Disabled reminder time & Sunday weekly report rows (`alpha 0.4`, non-interactive) when master toggle is off.
+- **H-F5 — App Updates Title**: Dropped version string from `"App Updates"` title.
+- **H-F6 — Check Updates CTA**: Renders outlined `"Up to date ✓"` when no update is available; solid cyan only when update exists.
+- **H-F7 — Backup JSON Export**: Expanded `EconomyAndPetStore.exportBackupJson` to include `dailyMinutes`, `sessions`, `decks`, and `studyMeta`; updated subtitle copy.
+- **H-F8 — Leaderboard Rank**: Personal rank card now shows `"Rank X of Y"`.
+- **H-F9 — Tab Truncation**: Shortened Notebook Settings tabs to `"Paper / Pen / Export"` and Insights tabs to `"Overview / Calendar / Usage / Map"`.
+- **H-F10 — Profile Focus Sublabel**: Replaced duplicate mins logged with `"across N days"`.
+- **H-F11 — Copilot Pill & Fox Separation**: Raised fox pet dock floor to `100.dp` and moved landscape copilot pill to `40.dp`.
+- **H-F12 — Custom Paper Hex**: Added valid hex swatch fill, red error border on invalid hex, and `"e.g. #1a1a2e"` placeholder.
+- **H-F13 — Constellation Mastery**: Added `"touched · mastered"` counts and grey `"—"` when a chapter has 0 attempts.
+- **H-F14 — Hide 0 Mistakes**: Hides mistake count on chapter rows when 0.
+- **H-F15 — Untagged Weekly Suggestion**: Shows `"No subject tags this week — tag sessions to see balance."` when no subject tags exist.
+- **H-F16 — Shields Copy**: Renamed `"%1$d recovery left"` to `"%1$d shields"`.
+- **H-F17 — Leaderboard Bonus Copy**: Renamed `"m • m 1.5x"` to `"m focus · bonus"`.
+- **H-F18 — Hands Scroll Copy**: Rewrote to `"Fingers scroll / pan · stylus draws"`.
+- **H-F19 — Science Stream Label**: Updated `"Science (JEE / NEET)"` to `"Science (JEE)"`.
+- **H-F20 — Unlabeled Subject Hint**: Added `"Tag subject for better stats"` hint when session tag is blank or `"General"`.
+- **H-F21 — Notebook Empty Copy**: Changed folder badge to `"notebook(s)"` and empty label to `"empty"` (preserving `NotesDateFormatterTest`).
+- **H-F22 — 5-Minute Focus Estimate**: Aligned `DailyMissionEngine` `estimateMinutes` to `5` when `minutesToday == 0`.
+- **H-F23 — Daily PYQ Streak Icon/Label**: Replaced flame with check icon and `"Daily PYQ · Nd"`.
+- **H-F24 — Tab Edge Fade**: Added trailing edge fade gradient on scrollable Insights tab row.
+- **H-F25 — Question Lap Label**: Clarified to `"Q: +1 lap (2:00) · N laps · T to next"`.
+- **H-F26 — Hide Avg --/Q**: Hidden when no question timing data exists.
+- **H-F27 — PYQ Practice CTA**: Renamed orphan label to `"Start PYQ practice"`.
+- **H-F28 — Strict Focus Copy**: Updated disabled description to `"Not enabled · tap switch to set up"`.
+- **H-F29 — Pet Tier Title**: Renamed `"Spark"` / `"Ascended"` to `"Common"` / `"Epic"`.
+- **H-F30 — AI Model Chips**: Added cyan border on selected chip and `"flash = fast/cheap · pro = smart/slow"` hint.
+
+### UX Improvements (H-U1–H-U7)
+- **H-U1 — Top Bar Overflow**: Moved Leaderboard, Soundscapes, and Settings into a right-hand overflow menu for clean 320dp fit.
+- **H-U2 — Accent Discipline**: Applied cyan action accent (`VividTokens.Dark.deepFocus`) to primary Settings CTAs (`Save Key`, `Export JSON`).
+- **H-U3 — Empty State Pattern**: Updated `LockedInEmptyState` to 48dp icon at 40% alpha, optional H2 headline, body at 60% alpha, and indigo outlined CTA.
+- **H-U4 — Today Progressive Disclosure**: Collapsed `"Daily Quests"` + `"Next milestone"` into expandable header (default collapsed).
+- **H-U5 — Button Hierarchy**: Verified one solid primary CTA per Settings card (Export, AI Key, App Updates).
+- **H-U6 — Best Time of Day Gate**: UI banner requires ≥5 sessions (`"Not enough data — N sessions so far (need 5)"`); preserves existing calculator tests.
+- **H-U7 — 24h Timeline Empty State**: Shows `"No sessions today. Start one to see your timeline."` with optional Start button.
+
+### Design System (H-D1–H-D5)
+- **H-D1 — MotionTokens**: Added `core/design/MotionTokens.kt` (`fastOut=200ms`, `mediumOut=300ms`, `cardTap=1.02×100ms`, `breath=3000ms`, `FastOutSlowInEasing`).
+- **H-D2 — Card Radius**: Standardized `LockedInRaised` default corner radius to `16.dp`.
+- **H-D3 — Typography Bump**: Bumped `TimerStyle` to `64.sp` JetBrains Mono `tnum`, `headlineMedium` Bold, `headlineSmall` 20sp SemiBold, and added `OverlineStyle`.
+- **H-D4 — Today Hero**: Greeting moved to overline above `"Today"` H1, streak pill right-aligned, exam countdown as outlined chip.
+- **H-D5 — Timer Glow**: Verified C15 glow states already map to `VividTokens.Dark` (`warmingStreak`, `deepFocus`, `recovery`).
+
+### GitHub Ready (H-R1–H-R4)
+- **H-R1**: Refreshed `README.md`.
+- **H-R2**: Added `v3.1.6` changelog entry.
+- **H-R3**: Added `.github/RELEASE_TEMPLATE.md`.
+- **H-R4**: Added `docs/screenshots/README.md` naming guide.
+
 ## v3.1.5 — Milestone G: F-Wiring Pass (H1–H13) & Complete Study Toolkit (G1–G14) (2026-12-20)
 
 ### H1–H13: Milestone F UI & Runtime Wiring
