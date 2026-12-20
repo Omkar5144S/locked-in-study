@@ -489,6 +489,36 @@ fun TodayCommandCenter(
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
+        // E6: 3-question warmup card when past-wrong questions exist.
+        if (today.weakChapterStats.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .clip(cardShape)
+                    .background(palette.surfaceVariant.copy(alpha = 0.55f))
+                    .border(1.dp, SlateBorder, cardShape)
+                    .clickable {
+                        val firstWeak = today.weakChapterStats.first()
+                        onDrillPattern(firstWeak.subject, firstWeak.chapter)
+                    }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "3-question warmup — 2 min",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "Start",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = EmeraldFocus
+                )
+            }
+        }
+
         // E4: visible streak-freeze shield progress (no icon, no progress bar, 12sp).
         val freezeState = StreakFreezeLogic.load(ctx)
         StreakFreezeLogic.shieldProgressLine(freezeState.available, freezeState.cleanDays)?.let { shield ->
