@@ -6834,6 +6834,9 @@ internal fun ProNotebookStudio(
                             if (prefPaperBg == 0L) "" else String.format("#%06X", (prefPaperBg and 0xFFFFFFL).toInt())
                         )
                     }
+                    val hexClean = customPaperHex.trim().removePrefix("#")
+                    val isHexValid = hexClean.isEmpty() || (hexClean.length == 6 && hexClean.toLongOrNull(16) != null)
+                    val parsedHexRgb = if (hexClean.length == 6) hexClean.toLongOrNull(16) else null
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
@@ -6843,8 +6846,15 @@ internal fun ProNotebookStudio(
                             modifier = Modifier
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .background(resolvePaperColor(prefPaperBg, palette.surface))
-                                .border(1.dp, palette.border, CircleShape)
+                                .background(
+                                    if (parsedHexRgb != null) Color(0xFF000000L or parsedHexRgb)
+                                    else resolvePaperColor(prefPaperBg, palette.surface)
+                                )
+                                .border(
+                                    width = if (!isHexValid) 2.dp else 1.dp,
+                                    color = if (!isHexValid) Color(0xFFEF4444) else palette.border,
+                                    shape = CircleShape
+                                )
                         )
                         OutlinedTextField(
                             value = customPaperHex,
@@ -6858,6 +6868,8 @@ internal fun ProNotebookStudio(
                                 }
                             },
                             label = { Text(stringResource(R.string.nb_custom_paper_hex), style = LockedInTypography.labelSmall) },
+                            placeholder = { Text("e.g. #1a1a2e", style = LockedInTypography.labelSmall) },
+                            isError = !isHexValid,
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
