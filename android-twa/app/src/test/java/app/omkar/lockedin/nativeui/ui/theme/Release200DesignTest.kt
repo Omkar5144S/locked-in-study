@@ -51,7 +51,7 @@ class Release200DesignTest {
 
     @Test
     fun displayTimerAndLandscapeTimerUseTabularNumerals() {
-        assertEquals(56.sp, DisplayTimerStyle.fontSize)
+        assertEquals(64.sp, DisplayTimerStyle.fontSize)
         assertEquals("tnum", DisplayTimerStyle.fontFeatureSettings)
         assertEquals("tnum", landscapeTimerTextStyle("25:00").fontFeatureSettings)
         assertEquals("tnum", landscapeTimerTextStyle("01:25:00").fontFeatureSettings)

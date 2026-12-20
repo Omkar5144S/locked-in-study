@@ -16,6 +16,9 @@ class SessionTemplateRepositoryTest {
             rows[entity.id] = entity
         }
 
+        override suspend fun getRecent(limit: Int): List<SessionTemplateEntity> =
+            rows.values.sortedByDescending { it.createdAt }.take(limit)
+
         override suspend fun getAll(): List<SessionTemplateEntity> =
             rows.values.sortedByDescending { it.createdAt }
 

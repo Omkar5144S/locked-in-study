@@ -114,7 +114,7 @@ class ByokClientTest {
     @Test
     fun cacheReturnsSameResponseWithoutSecondNetworkCall() {
         val transport = FakeTransport { _, _, _ -> openAiOk("cached hint") }
-        val client = ByokClient(store(ByokProvider.OPENAI to "k"), transport)
+        val client = ByokClient(store(ByokProvider.OPENAI to "k"), transport, cacheMax = 30)
         assertEquals("cached hint", client.callOpenAi("same prompt", "ctx").getOrNull())
         assertEquals("cached hint", client.callOpenAi("same prompt", "ctx").getOrNull())
         assertEquals(1, transport.calls.size)
@@ -127,7 +127,7 @@ class ByokClientTest {
     fun lruCacheEvictsOldestBeyond30() {
         var n = 0
         val transport = FakeTransport { _, _, _ -> openAiOk("resp-${n++}") }
-        val client = ByokClient(store(ByokProvider.OPENAI to "k"), transport)
+        val client = ByokClient(store(ByokProvider.OPENAI to "k"), transport, cacheMax = 30)
         repeat(30) { i -> client.callOpenAi("p$i") }
         assertEquals(30, transport.calls.size)
         client.callOpenAi("p30") // evicts oldest p0
@@ -164,7 +164,7 @@ class ByokClientTest {
         val transport = FakeTransport { _, _, _ ->
             if (fail) HttpResult(500, "err") else openAiOk("ok")
         }
-        val client = ByokClient(store(ByokProvider.OPENAI to "k"), transport)
+        val client = ByokClient(store(ByokProvider.OPENAI to "k"), transport, cacheMax = 30)
         repeat(2) { assertTrue(client.callOpenAi("a$it").isFailure) }
         fail = false
         assertEquals("ok", client.callOpenAi("a-ok").getOrNull())

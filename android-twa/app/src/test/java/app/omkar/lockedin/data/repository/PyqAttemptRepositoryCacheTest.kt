@@ -20,6 +20,8 @@ class PyqAttemptRepositoryCacheTest {
         override suspend fun insertAll(entities: List<PyqAttemptEntity>) { rows.addAll(entities) }
         override suspend fun getByQuestionId(questionId: String): List<PyqAttemptEntity> =
             rows.filter { it.questionId == questionId }
+        override suspend fun getRecent(limit: Int): List<PyqAttemptEntity> =
+            rows.sortedByDescending { it.timestampMs }.take(limit)
         override suspend fun getAll(): List<PyqAttemptEntity> = rows.toList()
         override suspend fun count(): Int = rows.size
         override suspend fun clear() { rows.clear() }

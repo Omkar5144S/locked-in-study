@@ -1167,7 +1167,7 @@ fun FocusHomeScreen(
                         .padding(horizontal = Dimens.space3, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "Templates",
+                        text = stringResource(R.string.focus_templates_chip),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         fontWeight = FontWeight.Bold
@@ -1327,7 +1327,7 @@ fun FocusHomeScreen(
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { debriefDismissed = true }) {
-                    Text("Dismiss", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text(stringResource(R.string.focus_dismiss), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
             }
         }
@@ -1342,7 +1342,7 @@ fun FocusHomeScreen(
                     templateNameDraft = app.omkar.lockedin.nativeui.data.SessionTemplateRepository.defaultName(uiState.subjectTag, mins)
                     showSaveTemplateDialog = true
                 }) {
-                    Text("Save as template", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                    Text(stringResource(R.string.focus_save_as_template), style = MaterialTheme.typography.labelSmall, color = IndigoBright)
                 }
             }
         }
@@ -1983,14 +1983,14 @@ fun FocusHomeScreen(
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)
             ) {
                 Text(
-                    text = "Session Templates",
+                    text = stringResource(R.string.focus_session_templates_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
                 )
                 if (savedTemplates.isEmpty()) {
                     Text(
-                        text = "No templates yet. Finish a session and tap \"Save as template\".",
+                        text = stringResource(R.string.focus_no_templates_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -2026,7 +2026,7 @@ fun FocusHomeScreen(
                                     savedTemplates = savedTemplates.filterNot { it.id == tpl.id }
                                 }
                             }) {
-                                Text("Delete", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                Text(stringResource(R.string.focus_delete), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                             }
                         }
                     }
@@ -2039,12 +2039,12 @@ fun FocusHomeScreen(
     if (showSaveTemplateDialog) {
         AlertDialog(
             onDismissRequest = { showSaveTemplateDialog = false },
-            title = { Text("Save Session Template") },
+            title = { Text(stringResource(R.string.focus_save_template_title)) },
             text = {
                 OutlinedTextField(
                     value = templateNameDraft,
                     onValueChange = { templateNameDraft = it },
-                    label = { Text("Template name") },
+                    label = { Text(stringResource(R.string.focus_template_name_label)) },
                     singleLine = true
                 )
             },
@@ -2061,10 +2061,10 @@ fun FocusHomeScreen(
                             repo.save(subject = uiState.subjectTag, workMin = mins, breakMin = 5, cycles = 1, name = name)
                         }
                     }
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.focus_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSaveTemplateDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showSaveTemplateDialog = false }) { Text(stringResource(R.string.focus_c_cancel)) }
             }
         )
     }
@@ -2343,7 +2343,7 @@ fun FocusHomeScreen(
                     )
                     if (uiState.subjectTag.isBlank() || uiState.subjectTag.equals("General", ignoreCase = true)) {
                         Text(
-                            text = "Tag subject for better stats",
+                            text = stringResource(R.string.focus_tag_subject_hint),
                             color = AmberStreak,
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -2506,7 +2506,7 @@ fun FocusHomeScreen(
             containerColor = SlateSurface,
             title = {
                 Text(
-                    text = "Microphone Access Needed",
+                    text = stringResource(R.string.focus_mic_needed_title),
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleMedium
                 )
@@ -2522,7 +2522,7 @@ fun FocusHomeScreen(
                 TextButton(onClick = {
                     showVoicePermissionDialog = false
                     runCatching { context.startActivity(VoiceCaptureHelper.createAppSettingsIntent(context)) }
-                }) { Text("Open Settings", color = EmeraldFocus, fontWeight = FontWeight.SemiBold) }
+                }) { Text(stringResource(R.string.focus_open_settings), color = EmeraldFocus, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showVoicePermissionDialog = false }) {
