@@ -1279,29 +1279,27 @@ fun MistakeLogCard(
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(if (avgSeconds != null) IndigoDim.copy(alpha = 0.45f) else SlateElevated)
-                        .border(
-                            1.dp,
-                            if (avgSeconds != null) IndigoPrimary.copy(alpha = 0.45f) else SlateBorder,
-                            RoundedCornerShape(Dimens.radiusSm)
+                if (avgSeconds != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
+                            .background(IndigoDim.copy(alpha = 0.45f))
+                            .border(
+                                1.dp,
+                                IndigoPrimary.copy(alpha = 0.45f),
+                                RoundedCornerShape(Dimens.radiusSm)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "Avg ${formatAvgSecondsPerQuestion(avgSeconds)}/Q",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = IndigoBright,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
                         )
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = if (avgSeconds != null) {
-                            "Avg ${formatAvgSecondsPerQuestion(avgSeconds)}/Q"
-                        } else {
-                            "Avg --/Q"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (avgSeconds != null) IndigoBright else TextMuted,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    }
                 }
             }
         }
