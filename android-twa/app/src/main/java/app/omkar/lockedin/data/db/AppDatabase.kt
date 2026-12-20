@@ -23,9 +23,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MockResultEntity::class,
         StudentContextEntity::class,
         FormulaBankEntryEntity::class,
-        SessionTemplateEntity::class
+        SessionTemplateEntity::class,
+        BookmarkEntity::class,
+        LectureCheckpointEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -44,6 +46,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun studentContextDao(): StudentContextDao
     abstract fun formulaBankDao(): FormulaBankDao
     abstract fun sessionTemplateDao(): SessionTemplateDao
+    abstract fun bookmarkDao(): BookmarkDao
+    abstract fun lectureCheckpointDao(): LectureCheckpointDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -151,6 +155,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Milestone E15: bookmarks + lecture checkpoints tables (additive only). */
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `bookmarks` (" +
+                        "`questionId` TEXT NOT NULL, " +
+                        "`createdAtMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`questionId`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lecture_checkpoints` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`dateKey` TEXT NOT NULL, " +
+                        "`subject` TEXT NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`timestampMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -178,7 +203,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_3_4,
                     MIGRATION_4_5,
                     MIGRATION_5_6,
-                    MIGRATION_6_7
+                    MIGRATION_6_7,
+                    MIGRATION_7_8
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.

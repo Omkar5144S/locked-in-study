@@ -292,3 +292,29 @@ interface SessionTemplateDao {
     @Query("DELETE FROM session_templates")
     suspend fun clear()
 }
+
+/** Milestone E15: PYQ bookmarks table. */
+@Dao
+interface BookmarkDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<BookmarkEntity>)
+
+    @Query("SELECT * FROM bookmarks ORDER BY createdAtMs DESC, questionId ASC")
+    suspend fun getAll(): List<BookmarkEntity>
+
+    @Query("SELECT COUNT(*) FROM bookmarks")
+    suspend fun count(): Int
+}
+
+/** Milestone E15: lecture checkpoints table. */
+@Dao
+interface LectureCheckpointDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<LectureCheckpointEntity>)
+
+    @Query("SELECT * FROM lecture_checkpoints ORDER BY timestampMs DESC")
+    suspend fun getAll(): List<LectureCheckpointEntity>
+
+    @Query("SELECT COUNT(*) FROM lecture_checkpoints")
+    suspend fun count(): Int
+}

@@ -171,3 +171,20 @@ data class SessionTemplateEntity(
     val cycles: Int,
     val createdAt: Long
 )
+
+/** Milestone E15: PYQ bookmark IDs migrated from `bookmarks_json`. */
+@Entity(tableName = "bookmarks")
+data class BookmarkEntity(
+    @PrimaryKey val questionId: String,
+    val createdAtMs: Long = 0L
+)
+
+/** Milestone E15: lecture checkpoints migrated from `lecture_checkpoints_json`. */
+@Entity(tableName = "lecture_checkpoints")
+data class LectureCheckpointEntity(
+    @PrimaryKey val id: String,
+    val dateKey: String,
+    val subject: String,
+    val note: String,
+    val timestampMs: Long
+)
