@@ -160,6 +160,7 @@ fun InsightsScreen(
                         ConceptGraphSection()
                         RoughWorkHistorySection()
                         SessionReplaySection()
+                        DefinitionBankSection()
                         PredictionBreakdownSection(onStartMock = onStartMock)
                         StudyJournalSection()
                         MockHistorySection(

@@ -88,4 +88,9 @@ class AppContainer @JvmOverloads constructor(
     val notebookPageRepository: app.omkar.lockedin.nativeui.data.NotebookPageRepository by lazy {
         app.omkar.lockedin.nativeui.data.NotebookPageRepository(database.notebookPageDao())
     }
+
+    /** Milestone G3: Definition Bank repository. */
+    val definitionBankRepository: app.omkar.lockedin.nativeui.data.DefinitionBankRepository by lazy {
+        app.omkar.lockedin.nativeui.data.DefinitionBankRepository(database.definitionBankDao())
+    }
 }

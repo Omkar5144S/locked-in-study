@@ -390,3 +390,22 @@ interface NotebookPageDao {
     @Query("DELETE FROM notebook_pages WHERE id = :id")
     suspend fun deleteById(id: String)
 }
+
+/** Milestone G3: Definition Bank DAO. */
+@Dao
+interface DefinitionBankDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: DefinitionEntity)
+
+    @Query("SELECT * FROM definition_bank ORDER BY createdAt DESC")
+    suspend fun listAll(): List<DefinitionEntity>
+
+    @Query("SELECT * FROM definition_bank WHERE subject = :subject ORDER BY term ASC")
+    suspend fun getBySubject(subject: String): List<DefinitionEntity>
+
+    @Query("SELECT * FROM definition_bank WHERE term LIKE '%' || :query || '%' OR definition LIKE '%' || :query || '%' ORDER BY term ASC")
+    suspend fun search(query: String): List<DefinitionEntity>
+
+    @Query("SELECT * FROM definition_bank WHERE LOWER(term) = LOWER(:term) AND LOWER(subject) = LOWER(:subject) LIMIT 1")
+    suspend fun findByTermAndSubject(term: String, subject: String): DefinitionEntity?
+}

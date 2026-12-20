@@ -251,3 +251,16 @@ data class NotebookPageEntity(
     val savedAtMs: Long,
     val sourceNoteId: String?
 )
+
+/** Milestone G3: Definition Bank glossary entries. */
+@Entity(tableName = "definition_bank")
+data class DefinitionEntity(
+    @PrimaryKey val id: String,
+    val term: String,
+    val definition: String,
+    val subject: String,
+    val chapter: String?,
+    val sourceType: String,
+    val sourceId: String?,
+    val createdAt: Long
+)
