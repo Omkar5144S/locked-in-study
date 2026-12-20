@@ -134,6 +134,115 @@ fun TodayCommandCenter(
             .border(1.dp, SlateBorder.copy(alpha = 0.55f), cardShape)
             .padding(if (isLandscape) 12.dp else 14.dp)
     ) {
+        // Milestone H2: Exam Day Companion (F2)
+        val dayMode = app.omkar.lockedin.nativeui.data.ExamDayLogic.modeFor(today.daysToExam)
+        if (dayMode == app.omkar.lockedin.nativeui.data.ExamDayLogic.DayState.EXAM_DAY) {
+            var breathingRunning by remember { mutableStateOf(false) }
+            var breathingSecondsLeft by remember {
+                mutableStateOf(app.omkar.lockedin.nativeui.data.ExamDayLogic.BREATHING_MINUTES * 60)
+            }
+            LaunchedEffect(breathingRunning) {
+                while (breathingRunning && breathingSecondsLeft > 0) {
+                    kotlinx.coroutines.delay(1000L)
+                    breathingSecondsLeft -= 1
+                }
+                if (breathingSecondsLeft <= 0) breathingRunning = false
+            }
+            Text(
+                text = app.omkar.lockedin.nativeui.data.ExamDayLogic.HEADLINE_EXAM_DAY,
+                style = MaterialTheme.typography.headlineSmall,
+                color = EmeraldFocus,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = app.omkar.lockedin.nativeui.data.ExamDayLogic.RULE_NO_NEW_CONTENT,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextPrimary
+            )
+            Spacer(Modifier.height(10.dp))
+            val mins = breathingSecondsLeft / 60
+            val secs = breathingSecondsLeft % 60
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(EmeraldFocus.copy(alpha = 0.12f))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = "Breathing Timer",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "%d:%02d remaining · 4s in, 4s out".format(mins, secs),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+                Button(onClick = {
+                    if (breathingSecondsLeft <= 0) {
+                        breathingSecondsLeft = app.omkar.lockedin.nativeui.data.ExamDayLogic.BREATHING_MINUTES * 60
+                    }
+                    breathingRunning = !breathingRunning
+                }) {
+                    Text(if (breathingRunning) "Pause" else "Start")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onOpenInsights,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Open Formula Bank quick-list")
+            }
+            return@Column
+        }
+        if (dayMode == app.omkar.lockedin.nativeui.data.ExamDayLogic.DayState.POST_EXAM_WEEK) {
+            val prefs = remember(ctx) {
+                ctx.getSharedPreferences(app.omkar.lockedin.nativeui.data.StudyHistoryStore.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            }
+            val feedbackKey = remember(today.examLabel) {
+                app.omkar.lockedin.nativeui.data.ExamDayLogic.feedbackPrefKey(today.examLabel)
+            }
+            var savedRating by remember { mutableStateOf(prefs.getInt(feedbackKey, 0)) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(IndigoBright.copy(alpha = 0.12f))
+                    .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = app.omkar.lockedin.nativeui.data.ExamDayLogic.HEADLINE_POST_EXAM,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = IndigoBright,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (savedRating > 0) "Feedback saved ($savedRating/5). Take a breather." else app.omkar.lockedin.nativeui.data.ExamDayLogic.PROMPT_FEEDBACK,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextPrimary
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (1..5).forEach { rating ->
+                        OutlinedButton(onClick = {
+                            val clamped = app.omkar.lockedin.nativeui.data.ExamDayLogic.clampRating(rating)
+                            savedRating = clamped
+                            prefs.edit().putInt(feedbackKey, clamped).apply()
+                        }) { Text("$rating") }
+                    }
+                }
+            }
+        }
         val promptCard = recallState.card
         if (recallState.visible && promptCard != null) {
             Column(
