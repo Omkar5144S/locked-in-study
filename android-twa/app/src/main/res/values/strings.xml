@@ -59,8 +59,8 @@
   <string name="nav_calendar">Calendar</string>
   <string name="insights_tab_overview">Overview</string>
   <string name="insights_tab_calendar">Calendar</string>
-  <string name="insights_tab_app_usage">App Usage</string>
-  <string name="insights_tab_constellation">Constellation</string>
+  <string name="insights_tab_app_usage">Usage</string>
+  <string name="insights_tab_constellation">Map</string>
   <string name="focus_start_focus">Start Focus</string>
   <string name="cd_streak">Streak</string>
   <string name="cd_streak_coins">Streak %1$d, Coins %2$d</string>

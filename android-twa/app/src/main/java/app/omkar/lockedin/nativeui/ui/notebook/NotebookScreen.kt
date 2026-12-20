@@ -6621,7 +6621,7 @@ internal fun ProNotebookStudio(
         var prefPaperBg by remember(uiState.notebookPreferences) { mutableLongStateOf(uiState.notebookPreferences.defaultPaperBackgroundArgb) }
         var prefPalmGuard by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.defaultPalmGuard) }
         var prefThickness by remember(uiState.notebookPreferences) { mutableFloatStateOf(uiState.notebookPreferences.defaultStrokeThickness.coerceIn(1f, 24f)) }
-        var settingsSection by rememberSaveable { mutableStateOf("Paper & Templates") }
+        var settingsSection by rememberSaveable { mutableStateOf("Paper") }
 
         AlertDialog(
             onDismissRequest = { setNotebookSettingsVisible(false) },
@@ -6633,7 +6633,7 @@ internal fun ProNotebookStudio(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
-                        listOf("Paper & Templates", "Pen & Smart Tools", "Export & Backup").forEach { section ->
+                        listOf("Paper", "Pen", "Export").forEach { section ->
                             TextButton(
                                 modifier = Modifier.weight(1f),
                                 onClick = { settingsSection = section },
@@ -6643,7 +6643,7 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
-                    if (settingsSection == "Pen & Smart Tools") {
+                    if (settingsSection == "Pen") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -6765,7 +6765,7 @@ internal fun ProNotebookStudio(
                     Text(stringResource(R.string.nb_default_stroke_thickness, prefThickness.roundToInt()), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     Slider(value = prefThickness, onValueChange = { prefThickness = it.coerceIn(1f, 24f) }, valueRange = 1f..24f)
                     }
-                    if (settingsSection == "Paper & Templates") {
+                    if (settingsSection == "Paper") {
                     Text(stringResource(R.string.nb_curated_templates), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -6863,7 +6863,7 @@ internal fun ProNotebookStudio(
                         )
                     }
                     }
-                    if (settingsSection == "Export & Backup") {
+                    if (settingsSection == "Export") {
                         Text(stringResource(R.string.nb_export_actions_note), style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                             OutlinedButton(modifier = Modifier.weight(1f), onClick = { pdfPicker.launch(arrayOf("application/pdf")) }) { Text(stringResource(R.string.nb_import_pdf)) }
