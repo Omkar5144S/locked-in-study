@@ -15,6 +15,7 @@ import app.omkar.lockedin.nativeui.NativeMainActivity
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import java.util.Calendar
+import androidx.core.content.edit
 
 class ReviewReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -53,7 +54,7 @@ object ReviewReminderScheduler {
         prefs(context).getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
     }
 
     fun schedule(context: Context) {
@@ -134,7 +135,7 @@ object ReviewReminderScheduler {
             .setAutoCancel(true)
             .build()
         nm.notify(NOTIFICATION_ID, notification)
-        prefs(context).edit().putString(KEY_LAST_NOTIFIED, today).apply()
+        prefs(context).edit { putString(KEY_LAST_NOTIFIED, today) }
     }
 
     private fun prefs(context: Context) =

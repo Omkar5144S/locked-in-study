@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.data
+import androidx.core.content.edit
 
 /** Milestone C6: smart last-session resume chip (pure logic, SP dismissal). */
 object LastSessionResumeLogic {
@@ -72,11 +73,7 @@ object LastSessionResumeLogic {
     }
 
     fun saveLast(context: android.content.Context, session: LastSession) {
-        context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE).edit()
-            .putString(KEY_LAST_SUBJECT, session.subject)
-            .putInt(KEY_LAST_MINUTES, session.minutes)
-            .putString(KEY_LAST_MODE, session.mode)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE).edit { putString(KEY_LAST_SUBJECT, session.subject); putInt(KEY_LAST_MINUTES, session.minutes); putString(KEY_LAST_MODE, session.mode) }
     }
 
     fun readLast(context: android.content.Context): LastSession? {

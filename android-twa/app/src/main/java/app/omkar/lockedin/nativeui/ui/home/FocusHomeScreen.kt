@@ -195,6 +195,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
+import androidx.core.net.toUri
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -2591,7 +2592,7 @@ private fun StudyAppsWhitelistCard(
                             context.startActivity(
                                 Intent(
                                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:${context.packageName}")
+                                    "package:${context.packageName}".toUri()
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }
@@ -2756,7 +2757,7 @@ private fun StudyAppsPermissionsSetupSheet(
                             context.startActivity(
                                 Intent(
                                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:${context.packageName}")
+                                    "package:${context.packageName}".toUri()
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }

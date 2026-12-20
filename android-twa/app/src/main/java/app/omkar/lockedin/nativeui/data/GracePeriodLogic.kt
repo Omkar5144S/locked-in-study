@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Milestone C7: 10s background grace period / auto-pause logic.
@@ -76,10 +77,6 @@ object GracePeriodLogic {
     }
 
     fun saveState(context: Context, state: State) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putLong(KEY_LAST_BACKGROUND_MS, state.lastBackgroundMs)
-            .putLong(KEY_PAUSED_AT_MS, state.pausedAtMs)
-            .putBoolean(KEY_PAUSED_BY_GRACE, state.pausedByGrace)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { putLong(KEY_LAST_BACKGROUND_MS, state.lastBackgroundMs); putLong(KEY_PAUSED_AT_MS, state.pausedAtMs); putBoolean(KEY_PAUSED_BY_GRACE, state.pausedByGrace) }
     }
 }

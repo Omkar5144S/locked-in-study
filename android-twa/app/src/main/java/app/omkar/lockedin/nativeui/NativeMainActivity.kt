@@ -173,6 +173,7 @@ import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.resolveAmbientFocusState
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.usage.UsageViewModel
+import androidx.core.content.edit
 
 class NativeMainActivity : ComponentActivity() {
 
@@ -1785,11 +1786,7 @@ class NativeMainActivity : ComponentActivity() {
                             totalFocusMinutes = profileTotalMinutes,
                             streakDays = uiState.streakDays,
                             onSave = { name, target, initials, streamId, customStreamName, customSubjectsRaw ->
-                                prefs.edit()
-                                    .putString(FocusViewModel.KEY_STUDENT_NAME, name)
-                                    .putString(FocusViewModel.KEY_STUDENT_TARGET, target)
-                                    .putString(FocusViewModel.KEY_STUDENT_INITIALS, initials)
-                                    .apply()
+                                prefs.edit { putString(FocusViewModel.KEY_STUDENT_NAME, name); putString(FocusViewModel.KEY_STUDENT_TARGET, target); putString(FocusViewModel.KEY_STUDENT_INITIALS, initials) }
                                 AcademicStreams.saveSelectedStream(
                                     prefs = prefs,
                                     streamId = streamId,

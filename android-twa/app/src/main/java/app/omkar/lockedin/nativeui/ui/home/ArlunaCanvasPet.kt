@@ -97,6 +97,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.core.content.edit
 
 private data class EmberParticle(
     var x: Float,
@@ -480,7 +481,7 @@ fun ArlunaCanvasPet(
     }
     fun setCollapsed(collapsed: Boolean) {
         isCollapsed = collapsed
-        companionPrefs.edit().putBoolean("mascot_collapsed", collapsed).apply()
+        companionPrefs.edit { putBoolean("mascot_collapsed", collapsed) }
     }
 
     if (isCollapsed) {

@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /** Local notification toggles and quiet hours — no remote config, no upload. */
 object NotificationPreferences {
@@ -16,7 +17,7 @@ object NotificationPreferences {
         prefs(ctx).getBoolean(KEY_TODAY_THREE, true)
 
     fun setTodayThreeEnabled(ctx: Context, enabled: Boolean) {
-        prefs(ctx).edit().putBoolean(KEY_TODAY_THREE, enabled).apply()
+        prefs(ctx).edit { putBoolean(KEY_TODAY_THREE, enabled) }
     }
 
     fun setQuietHours(ctx: Context, startHour: Int, endHour: Int, enabled: Boolean) {

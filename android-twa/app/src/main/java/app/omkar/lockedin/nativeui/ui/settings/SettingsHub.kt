@@ -89,6 +89,7 @@ import app.omkar.lockedin.nativeui.ui.theme.LockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
+import androidx.core.content.edit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,10 +200,7 @@ fun SettingsHub(
                     val hours = goalHoursText.toIntOrNull() ?: (FocusGoalLogic.DEFAULT_MINUTES / 60)
                     goalMinutes = FocusGoalLogic.sanitizeTarget(hours * 60)
                     context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
-                        .edit()
-                        .putInt(FocusGoalLogic.PREFS_KEY_MINUTES, goalMinutes)
-                        .putString(FocusGoalLogic.PREFS_KEY_MODE, FocusGoalLogic.MODE_ADAPTIVE)
-                        .apply()
+                        .edit { putInt(FocusGoalLogic.PREFS_KEY_MINUTES, goalMinutes); putString(FocusGoalLogic.PREFS_KEY_MODE, FocusGoalLogic.MODE_ADAPTIVE) }
                     showGoalDialog = false
                 }) { Text("Save") }
             },
@@ -251,8 +249,7 @@ fun SettingsHub(
                                     db.chapterAliasDao().upsertAll(aliasRows)
                                 }
                                 ChapterNormalizer.replaceAliases(aliasRows)
-                                context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE).edit()
-                                    .putBoolean("syllabus_imported_jee_main", true).putString("exam_label", "JEE Main").apply()
+                                context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE).edit { putBoolean("syllabus_imported_jee_main", true); putString("exam_label", "JEE Main") }
                                 // C5 trigger: syllabus import -> refresh cached student context.
                                 runCatching { app.getContainer().studentContextRepository.refresh(force = true) }
                             }

@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Milestone C15: streak freeze auto-earn / auto-consume.
@@ -111,12 +112,7 @@ object StreakFreezeLogic {
 
     fun save(context: Context, state: State) {
         val s = state.normalized()
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_FREEZES_AVAILABLE, s.available)
-            .putInt(KEY_CLEAN_DAYS, s.cleanDays)
-            .putString(KEY_LAST_EVALUATED_DATE, s.lastEvaluatedDate)
-            .putStringSet(KEY_FROZEN_DATES, s.frozenDates)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { putInt(KEY_FREEZES_AVAILABLE, s.available); putInt(KEY_CLEAN_DAYS, s.cleanDays); putString(KEY_LAST_EVALUATED_DATE, s.lastEvaluatedDate); putStringSet(KEY_FROZEN_DATES, s.frozenDates) }
     }
 
     /** Fire-and-forget helper for a clean study day. */

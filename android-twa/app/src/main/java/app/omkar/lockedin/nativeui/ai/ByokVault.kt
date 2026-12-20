@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import androidx.core.content.edit
 
 enum class AiProvider(
     val id: String,
@@ -140,17 +141,10 @@ object ByokVault {
         val cleanKey = apiKey.trim()
         val cleanModel = model.trim().ifBlank { provider.defaultModel }
         val cleanBaseUrl = baseUrl.trim().trimEnd('/')
-        prefs(context).edit()
-            .putString(KEY_ACTIVE_PROVIDER, provider.id)
-            .putString("$KEY_API_PREFIX${provider.id}", cleanKey)
-            .putString("$KEY_MODEL_PREFIX${provider.id}", cleanModel)
-            .putString("$KEY_BASE_URL_PREFIX${provider.id}", cleanBaseUrl)
-            .apply()
+        prefs(context).edit { putString(KEY_ACTIVE_PROVIDER, provider.id); putString("$KEY_API_PREFIX${provider.id}", cleanKey); putString("$KEY_MODEL_PREFIX${provider.id}", cleanModel); putString("$KEY_BASE_URL_PREFIX${provider.id}", cleanBaseUrl) }
     }
 
     fun clearKey(context: Context, provider: AiProvider) {
-        prefs(context).edit()
-            .remove("$KEY_API_PREFIX${provider.id}")
-            .apply()
+        prefs(context).edit { remove("$KEY_API_PREFIX${provider.id}") }
     }
 }

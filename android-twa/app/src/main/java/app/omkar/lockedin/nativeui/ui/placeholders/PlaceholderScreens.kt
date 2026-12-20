@@ -124,6 +124,8 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
 import kotlinx.coroutines.launch
+import androidx.core.content.edit
+import androidx.core.net.toUri
 
 private val POMODORO_PRESETS = listOf(15, 25, 45, 50, 60)
 private val BREAK_PRESETS = listOf(5, 10, 15)
@@ -282,7 +284,7 @@ fun NativeSettingsSheet(
                             selected = stream.id == selectedStreamId,
                             onClick = {
                                 selectedStreamId = stream.id
-                                prefs.edit().putString(AcademicStreams.KEY_ACADEMIC_STREAM, stream.id).apply()
+                                prefs.edit { putString(AcademicStreams.KEY_ACADEMIC_STREAM, stream.id) }
                                 onProfileSaved()
                             }
                         )
@@ -304,7 +306,7 @@ fun NativeSettingsSheet(
                             onClick = {
                                 if (dailyGoalHours > 1) {
                                     dailyGoalHours--
-                                    prefs.edit().putInt("daily_goal_hours", dailyGoalHours).apply()
+                                    prefs.edit { putInt("daily_goal_hours", dailyGoalHours) }
                                     onProfileSaved()
                                 }
                             },
@@ -314,7 +316,7 @@ fun NativeSettingsSheet(
                             onClick = {
                                 if (dailyGoalHours < 16) {
                                     dailyGoalHours++
-                                    prefs.edit().putInt("daily_goal_hours", dailyGoalHours).apply()
+                                    prefs.edit { putInt("daily_goal_hours", dailyGoalHours) }
                                     onProfileSaved()
                                 }
                             },
@@ -630,7 +632,7 @@ fun NativeSettingsSheet(
                             selected = defaultPomodoroMins == mins,
                             onClick = {
                                 defaultPomodoroMins = mins
-                                prefs.edit().putInt("default_pomodoro_mins", mins).apply()
+                                prefs.edit { putInt("default_pomodoro_mins", mins) }
                             }
                         )
                     }
@@ -647,7 +649,7 @@ fun NativeSettingsSheet(
                             selected = defaultBreakMins == mins,
                             onClick = {
                                 defaultBreakMins = mins
-                                prefs.edit().putInt("default_break_mins", mins).apply()
+                                prefs.edit { putInt("default_break_mins", mins) }
                             }
                         )
                     }
@@ -693,7 +695,7 @@ fun NativeSettingsSheet(
                                     context.startActivity(
                                         Intent(
                                             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                            Uri.parse("package:${context.packageName}")
+                                            "package:${context.packageName}".toUri()
                                         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     )
                                 }
@@ -1156,7 +1158,7 @@ fun NativeSettingsSheet(
                             checked = latencyDebugEnabled,
                             onCheckedChange = { next ->
                                 latencyDebugEnabled = next
-                                latencyPrefs.edit().putBoolean("enabled", next).apply()
+                                latencyPrefs.edit { putBoolean("enabled", next) }
                             }
                         )
                     }

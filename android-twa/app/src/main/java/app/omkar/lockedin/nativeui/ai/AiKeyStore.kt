@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import androidx.core.content.edit
 
 /** Milestone C4 BYOK providers. Pref keys are fixed: ai_key_gemini / ai_key_openai. */
 enum class ByokProvider(val prefKey: String, val id: String, val displayName: String) {
@@ -111,7 +112,7 @@ class AiKeyStore internal constructor(private val backend: AiKeyBackend) {
 
         override fun putString(key: String, value: String) {
             val p = prefs() ?: error("encrypted prefs unavailable")
-            p.edit().putString(key, value).apply()
+            p.edit { putString(key, value) }
         }
 
         override fun remove(key: String) {

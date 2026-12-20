@@ -17,6 +17,7 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import androidx.core.content.edit
 
 data class PyqQuestion(
     val id: String,
@@ -783,10 +784,7 @@ object PyqBankStore {
 
         val currentStreak = p.getInt(KEY_DAILY_STREAK, 0)
         val nextStreak = if (last == yesterdayKey()) currentStreak + 1 else 1
-        p.edit()
-            .putString(KEY_LAST_DAILY_KEY, today)
-            .putInt(KEY_DAILY_STREAK, nextStreak)
-            .apply()
+        p.edit { putString(KEY_LAST_DAILY_KEY, today); putInt(KEY_DAILY_STREAK, nextStreak) }
         return nextStreak
     }
 
@@ -794,7 +792,7 @@ object PyqBankStore {
         prefs(context).getBoolean(KEY_REMINDER_ENABLED, false)
 
     fun setDailyReminderEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_REMINDER_ENABLED, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_REMINDER_ENABLED, enabled) }
     }
 
     fun getDailyReminderHour(context: Context): Int =

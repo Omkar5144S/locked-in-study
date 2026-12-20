@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.core.content.edit
 
 data class StudyVideo(
     val id: String,
@@ -155,10 +156,7 @@ object YouTubeStudyLogic {
     private const val KEY_LAST_VIDEO_TITLE = "last_video_title"
 
     fun saveLastWatched(prefs: SharedPreferences, video: StudyVideo) {
-        prefs.edit()
-            .putString(KEY_LAST_VIDEO_ID, video.id)
-            .putString(KEY_LAST_VIDEO_TITLE, video.title)
-            .apply()
+        prefs.edit { putString(KEY_LAST_VIDEO_ID, video.id); putString(KEY_LAST_VIDEO_TITLE, video.title) }
     }
 
     fun lastWatchedId(prefs: SharedPreferences): String? =
@@ -237,7 +235,7 @@ class YouTubeStudyCatalogStore(private val context: Context) {
             connection.setRequestProperty("Accept", "application/json")
             val remote = connection.inputStream.bufferedReader().use { it.readText() }
             val catalog = YouTubeStudyLogic.parse(remote)
-            if (catalog.version > current && catalog.version == remoteVersion) prefs.edit().putString(KEY_JSON, remote).apply()
+            if (catalog.version > current && catalog.version == remoteVersion) prefs.edit { putString(KEY_JSON, remote) }
             prefs.edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis()).apply()
             catalog.takeIf { it.version > current && it.version == remoteVersion }
         } catch (_: Exception) {

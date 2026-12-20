@@ -21,6 +21,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import androidx.core.content.edit
 
 object AccountMigrationManager {
     private const val PREFS_AUTH = "lockedin_auth_onboarding_v1"
@@ -37,10 +38,7 @@ object AccountMigrationManager {
     }
 
     fun dismissFirstLaunchCard(context: Context, asGuest: Boolean = true) {
-        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_ONBOARDING_DISMISSED, true)
-            .putBoolean(KEY_IS_GUEST, asGuest)
-            .apply()
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit { putBoolean(KEY_ONBOARDING_DISMISSED, true); putBoolean(KEY_IS_GUEST, asGuest) }
     }
 
     fun getSignedInEmail(context: Context): String =
@@ -62,9 +60,7 @@ object AccountMigrationManager {
     }
 
     fun clearDriveAccessToken(context: Context) {
-        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
-            .remove(KEY_DRIVE_ACCESS_TOKEN)
-            .apply()
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit { remove(KEY_DRIVE_ACCESS_TOKEN) }
     }
 
     fun shouldShowSignOut(signedInEmail: String): Boolean = signedInEmail.isNotBlank()
@@ -74,11 +70,7 @@ object AccountMigrationManager {
         // Milestone C4: BYOK keys are per-account secrets; wipe on sign-out.
         runCatching { app.omkar.lockedin.nativeui.ai.AiKeyStore(context).clearAll() }
         PresenceAuth.invalidateToken(context)
-        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
-            .remove(KEY_SIGNED_IN_EMAIL)
-            .remove(KEY_DRIVE_ACCESS_TOKEN)
-            .putBoolean(KEY_IS_GUEST, true)
-            .apply()
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit { remove(KEY_SIGNED_IN_EMAIL); remove(KEY_DRIVE_ACCESS_TOKEN); putBoolean(KEY_IS_GUEST, true) }
     }
 
     /**
@@ -285,11 +277,7 @@ object AccountMigrationManager {
             return@withContext Result.failure(IllegalStateException(mapFirebaseAuthError(msg)))
         }
         PresenceAuth.storeSession(context, resp)
-        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
-            .putString(KEY_SIGNED_IN_EMAIL, cleanEmail)
-            .putBoolean(KEY_IS_GUEST, false)
-            .putBoolean(KEY_ONBOARDING_DISMISSED, true)
-            .apply()
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit { putString(KEY_SIGNED_IN_EMAIL, cleanEmail); putBoolean(KEY_IS_GUEST, false); putBoolean(KEY_ONBOARDING_DISMISSED, true) }
         // Link or sign-in succeeded: merge local guest progress into the account, never the
         // other way round, then keep the account document up to date.
         AccountSyncManager.onSignedIn(context)

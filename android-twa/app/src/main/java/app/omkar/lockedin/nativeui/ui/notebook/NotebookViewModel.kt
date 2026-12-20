@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.core.content.edit
 
 /**
  * Notebook-owned UI state (R2 Step 0). Physical owner is [NotebookViewModel];
@@ -1551,7 +1552,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         personalWriteJob = viewModelScope.launch(Dispatchers.IO) {
             delay(350L)
             val latest = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
-            wbPrefs.edit().putString(KEY_PERSONAL_STROKES, latest).apply()
+            wbPrefs.edit { putString(KEY_PERSONAL_STROKES, latest) }
         }
     }
 }

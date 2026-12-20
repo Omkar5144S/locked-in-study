@@ -13,6 +13,7 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import androidx.core.content.edit
 
 /**
  * Coordinates one-level referrals with Firestore REST under `users/{userId}`
@@ -62,7 +63,7 @@ object ReferralRepository {
         if (isReferralClaimed(context)) {
             return Result.failure(IllegalArgumentException(context.getString(R.string.referral_err_already_claimed)))
         }
-        prefs(context).edit().putString(KEY_PENDING_CODE, normalized).apply()
+        prefs(context).edit { putString(KEY_PENDING_CODE, normalized) }
         return Result.success(normalized)
     }
 
@@ -85,7 +86,7 @@ object ReferralRepository {
      */
     suspend fun onFocusSessionCompleted(context: Context): Int = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
-        prefs(appCtx).edit().putBoolean(KEY_HAS_SESSION, true).apply()
+        prefs(appCtx).edit { putBoolean(KEY_HAS_SESSION, true) }
 
         val pendingCode = getPendingReferralCode(appCtx)
         if (pendingCode.isBlank() || isReferralClaimed(appCtx)) {
@@ -115,10 +116,7 @@ object ReferralRepository {
         if (!created) return@withContext 0
 
         markReferredOnMyUserDoc(appCtx, uid, referrerUid, token)
-        prefs(appCtx).edit()
-            .putBoolean(KEY_CLAIMED, true)
-            .remove(KEY_PENDING_CODE)
-            .apply()
+        prefs(appCtx).edit { putBoolean(KEY_CLAIMED, true); remove(KEY_PENDING_CODE) }
 
         EconomyAndPetStore.awardReferralCoins(appCtx, ReferralLogic.REFERRAL_REWARD_COINS)
     }

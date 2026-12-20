@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import androidx.core.content.edit
 
 enum class WorkspaceResponsiveTier {
     COMPACT,
@@ -167,7 +168,7 @@ class WorkspaceController(
             return WorkspaceController(
                 initialMicroGoal = saved,
                 persistMicroGoal = { goal ->
-                    prefs.edit().putString(KEY_MICRO_GOAL, goal).apply()
+                    prefs.edit { putString(KEY_MICRO_GOAL, goal) }
                 }
             )
         }

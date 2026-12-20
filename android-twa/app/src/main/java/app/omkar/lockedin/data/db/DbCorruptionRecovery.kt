@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteException
 import java.io.File
+import androidx.core.content.edit
 
 /**
  * Milestone D10: graceful recovery from a corrupted SQLite file (power loss,
@@ -68,10 +69,7 @@ object DbCorruptionRecovery {
 
     fun markRecovered(context: Context, nowMs: Long = System.currentTimeMillis()) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putLong(FLAG_PREFIX + nowMs, nowMs)
-            .putBoolean(NOTICE_KEY, true)
-            .apply()
+            .edit { putLong(FLAG_PREFIX + nowMs, nowMs); putBoolean(NOTICE_KEY, true) }
     }
 
     fun recoveredFlags(context: Context): List<Long> =
@@ -85,7 +83,7 @@ object DbCorruptionRecovery {
     fun consumeNotice(context: Context): Boolean {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!sp.getBoolean(NOTICE_KEY, false)) return false
-        sp.edit().putBoolean(NOTICE_KEY, false).apply()
+        sp.edit { putBoolean(NOTICE_KEY, false) }
         return true
     }
 }

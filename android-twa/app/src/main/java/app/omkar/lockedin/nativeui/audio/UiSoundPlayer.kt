@@ -10,6 +10,7 @@ import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
+import androidx.core.content.edit
 
 enum class UiSoundEvent {
     TAB_CHANGE,
@@ -95,16 +96,12 @@ object UiSoundPlayer {
 
     fun setSoundEnabled(context: Context, enabled: Boolean) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_SOUND_EFFECTS_ENABLED, enabled)
-            .apply()
+            .edit { putBoolean(KEY_SOUND_EFFECTS_ENABLED, enabled) }
     }
 
     fun setHapticsEnabled(context: Context, enabled: Boolean) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_HAPTICS_ENABLED, enabled)
-            .apply()
+            .edit { putBoolean(KEY_HAPTICS_ENABLED, enabled) }
     }
 
     fun play(context: Context, event: UiSoundEvent) {

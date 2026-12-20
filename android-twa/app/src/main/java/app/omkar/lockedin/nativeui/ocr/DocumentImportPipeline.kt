@@ -26,6 +26,9 @@ import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 
 sealed class PdfInspectResult {
     data class Ok(val plan: PdfPagePlan) : PdfInspectResult()
@@ -167,7 +170,7 @@ object DocumentImportPipeline {
                             val scale = (maxDimensionPx.toFloat() / longest.toFloat()).coerceAtMost(2.5f)
                             val targetW = (page.width * scale).roundToInt().coerceAtLeast(1)
                             val targetH = (page.height * scale).roundToInt().coerceAtLeast(1)
-                            val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                            val bmp = createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
                             try {
                                 bmp.eraseColor(Color.WHITE)
                                 page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -350,7 +353,7 @@ object DocumentImportPipeline {
         if (file.exists() && file.isFile) {
             BitmapFactory.decodeFile(file.absolutePath, bounds)
         } else {
-            val uri = Uri.parse(uriOrPath)
+            val uri = uriOrPath.toUri()
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, bounds)
             }
@@ -364,7 +367,7 @@ object DocumentImportPipeline {
         val decoded = if (file.exists() && file.isFile) {
             BitmapFactory.decodeFile(file.absolutePath, opts)
         } else {
-            val uri = Uri.parse(uriOrPath)
+            val uri = uriOrPath.toUri()
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, opts)
             }
@@ -375,7 +378,7 @@ object DocumentImportPipeline {
         val ratio = maxDimensionPx.toFloat() / longest.toFloat()
         val targetW = (decoded.width * ratio).roundToInt().coerceAtLeast(1)
         val targetH = (decoded.height * ratio).roundToInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(decoded, targetW, targetH, true).also {
+        return decoded.scale(targetW, targetH, true).also {
             if (it !== decoded) decoded.recycle()
         }
     }
@@ -386,7 +389,7 @@ object DocumentImportPipeline {
             val exif = if (file.exists() && file.isFile) {
                 ExifInterface(file.absolutePath)
             } else {
-                context.contentResolver.openInputStream(Uri.parse(uriOrPath))?.use { ExifInterface(it) }
+                context.contentResolver.openInputStream(uriOrPath.toUri())?.use { ExifInterface(it) }
             } ?: return@runCatching 0
             when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
                 ExifInterface.ORIENTATION_ROTATE_90 -> 90

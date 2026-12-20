@@ -301,6 +301,7 @@ import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
+import androidx.core.graphics.createBitmap
 
 
 internal fun isStylusToolType(toolType: Int): Boolean =
@@ -365,7 +366,7 @@ internal fun generateDeckCover(context: Context, deck: NoteDeck): ImageBitmap? {
     if (strokes.isEmpty()) return null
     val wPx = 240
     val hPx = 150
-    val bmp = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bmp)
     val bg = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb else 0xFF0E1420L
     canvas.drawColor(Color(bg).toArgb())

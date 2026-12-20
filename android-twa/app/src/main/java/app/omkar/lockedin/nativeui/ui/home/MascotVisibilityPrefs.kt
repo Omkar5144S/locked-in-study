@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.core.content.edit
 
 /** Persisted visibility of the global mascot overlay. */
 object MascotVisibilityPrefs {
@@ -22,9 +23,7 @@ object MascotVisibilityPrefs {
 
     fun setVisible(context: Context, visible: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_VISIBLE, visible)
-            .apply()
+            .edit { putBoolean(KEY_VISIBLE, visible) }
         _visibleFlow.value = visible
     }
 }

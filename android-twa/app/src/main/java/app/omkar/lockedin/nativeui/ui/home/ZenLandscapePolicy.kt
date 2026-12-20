@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ui.home
 
 import android.content.Context
 import android.content.pm.ActivityInfo
+import androidx.core.content.edit
 
 /**
  * Persistence & orientation helpers for the Zen Landscape toggle (workaround for devices
@@ -23,9 +24,7 @@ object ZenLandscapePolicy {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ZEN_LANDSCAPE_ENABLED, enabled)
-            .apply()
+            .edit { putBoolean(KEY_ZEN_LANDSCAPE_ENABLED, enabled) }
     }
 
     /**

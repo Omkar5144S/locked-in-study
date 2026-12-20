@@ -127,6 +127,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
+import androidx.core.net.toUri
 
 @Composable
 fun YouTubeStudyScreen(
@@ -1299,8 +1300,8 @@ fun StudyPlayer(
 private const val PLAYER_ORIGIN = "https://omkar5144s.github.io"
 
 private fun openOnYouTube(context: Context, videoId: String) {
-    val appIntent = Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$videoId"))
-    val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId"))
+    val appIntent = Intent(Intent.ACTION_VIEW, "vnd.youtube:$videoId".toUri())
+    val webIntent = Intent(Intent.ACTION_VIEW, "https://www.youtube.com/watch?v=$videoId".toUri())
     val opened = runCatching {
         context.startActivity(appIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess

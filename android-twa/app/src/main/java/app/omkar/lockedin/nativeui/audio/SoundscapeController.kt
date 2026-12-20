@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.core.content.edit
 
 /**
  * Singleton controller bridging FocusSoundscapeService (Media3 MediaSessionService)
@@ -130,9 +131,7 @@ object SoundscapeController {
         val clamped = volume.coerceIn(0f, 1f)
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putFloat(KEY_VOLUME, clamped)
-            .apply()
+            .edit { putFloat(KEY_VOLUME, clamped) }
         _state.update { it.copy(volume = clamped) }
         mediaController?.volume = effectivePrimaryVolume()
         updateSecondaryVolume()
@@ -143,9 +142,7 @@ object SoundscapeController {
         val clamped = volume.coerceIn(0f, 1f)
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putFloat(KEY_PRIMARY_VOLUME, clamped)
-            .apply()
+            .edit { putFloat(KEY_PRIMARY_VOLUME, clamped) }
         _state.update { it.copy(primaryVolume = clamped) }
         mediaController?.volume = effectivePrimaryVolume()
     }
@@ -154,9 +151,7 @@ object SoundscapeController {
         init(context)
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_SECONDARY_ENABLED, enabled)
-            .apply()
+            .edit { putBoolean(KEY_SECONDARY_ENABLED, enabled) }
         _state.update { it.copy(secondaryEnabled = enabled) }
         syncSecondaryLayer(context, shouldPlay = _state.value.isPlaying)
     }
@@ -165,9 +160,7 @@ object SoundscapeController {
         init(context)
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_SECONDARY_TRACK, track.id)
-            .apply()
+            .edit { putString(KEY_SECONDARY_TRACK, track.id) }
         _state.update { it.copy(secondaryTrack = track, secondaryEnabled = true) }
         syncSecondaryLayer(context, shouldPlay = _state.value.isPlaying)
     }
@@ -177,9 +170,7 @@ object SoundscapeController {
         val clamped = SoundscapeMixLogic.clampVolume(volume)
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putFloat(KEY_SECONDARY_VOLUME, clamped)
-            .apply()
+            .edit { putFloat(KEY_SECONDARY_VOLUME, clamped) }
         _state.update { it.copy(secondaryVolume = clamped) }
         updateSecondaryVolume()
     }
@@ -189,11 +180,7 @@ object SoundscapeController {
         val updated = SoundscapeMixLogic.applyBalance(_state.value, balance)
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putFloat(KEY_PRIMARY_VOLUME, updated.primaryVolume)
-            .putFloat(KEY_SECONDARY_VOLUME, updated.secondaryVolume)
-            .putBoolean(KEY_SECONDARY_ENABLED, true)
-            .apply()
+            .edit { putFloat(KEY_PRIMARY_VOLUME, updated.primaryVolume); putFloat(KEY_SECONDARY_VOLUME, updated.secondaryVolume); putBoolean(KEY_SECONDARY_ENABLED, true) }
         _state.value = updated
         mediaController?.volume = effectivePrimaryVolume()
         updateSecondaryVolume()
@@ -276,9 +263,7 @@ object SoundscapeController {
         init(context)
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_AUTO_STOP_TIMER, enabled)
-            .apply()
+            .edit { putBoolean(KEY_AUTO_STOP_TIMER, enabled) }
         _state.update { it.copy(autoStopWithTimer = enabled) }
     }
 
@@ -301,9 +286,7 @@ object SoundscapeController {
     private fun persistActiveTrack(context: Context, track: SoundscapeTrack) {
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_ACTIVE_TRACK, track.id)
-            .apply()
+            .edit { putString(KEY_ACTIVE_TRACK, track.id) }
     }
 
     private fun withController(context: Context, action: (MediaController) -> Unit) {

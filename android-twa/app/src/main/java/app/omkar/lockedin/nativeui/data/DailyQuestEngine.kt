@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 enum class DailyQuestId(
     val id: String,
@@ -150,7 +151,7 @@ object DailyQuestStore {
         val cur = readProgress(context, todayKey)
         if (minutes <= 0) return cur
         val next = cur.focusMinutes + minutes
-        prefs(context).edit().putInt(KEY_FOCUS, next).apply()
+        prefs(context).edit { putInt(KEY_FOCUS, next) }
         return cur.copy(focusMinutes = next)
     }
 
@@ -159,7 +160,7 @@ object DailyQuestStore {
         val cur = readProgress(context, todayKey)
         if (cards <= 0) return cur
         val next = cur.reviewCards + cards
-        prefs(context).edit().putInt(KEY_REVIEW, next).apply()
+        prefs(context).edit { putInt(KEY_REVIEW, next) }
         return cur.copy(reviewCards = next)
     }
 
@@ -168,7 +169,7 @@ object DailyQuestStore {
         val cur = readProgress(context, todayKey)
         if (count <= 0) return cur
         val next = cur.pyqSolved + count
-        prefs(context).edit().putInt(KEY_PYQ, next).apply()
+        prefs(context).edit { putInt(KEY_PYQ, next) }
         return cur.copy(pyqSolved = next)
     }
 
@@ -179,7 +180,7 @@ object DailyQuestStore {
         val item = DailyQuestEngine.evaluateQuests(cur).firstOrNull { it.quest == questId } ?: return false
         if (!item.completed) return false
         val nextClaimed = (cur.claimedIds + questId).map { it.id }.toSet()
-        prefs(context).edit().putStringSet(KEY_CLAIMED, nextClaimed).apply()
+        prefs(context).edit { putStringSet(KEY_CLAIMED, nextClaimed) }
         return true
     }
 
@@ -194,7 +195,7 @@ object DailyQuestStore {
         val current = getClaimedMilestones(context)
         if (milestoneDays in current) return false
         val next = (current + milestoneDays).map { it.toString() }.toSet()
-        prefs(context).edit().putStringSet(KEY_MILESTONES, next).apply()
+        prefs(context).edit { putStringSet(KEY_MILESTONES, next) }
         return true
     }
 }

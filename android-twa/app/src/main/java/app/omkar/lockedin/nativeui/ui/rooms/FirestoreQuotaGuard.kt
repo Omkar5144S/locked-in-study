@@ -4,6 +4,7 @@ import android.content.Context
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.core.content.edit
 
 /** Local safety brake for Firestore REST traffic. Counters are device-local, not project-wide quotas. */
 class FirestoreQuotaGuard(context: Context) {
@@ -24,7 +25,7 @@ class FirestoreQuotaGuard(context: Context) {
     @Synchronized
     fun tripRemoteCooldown(durationMs: Long = 120_000L, nowMs: Long = System.currentTimeMillis()) {
         val until = nowMs + durationMs.coerceIn(15_000L, 600_000L)
-        prefs.edit().putLong(KEY_COOLDOWN_UNTIL_MS, until).apply()
+        prefs.edit { putLong(KEY_COOLDOWN_UNTIL_MS, until) }
     }
 
     @Synchronized
@@ -37,13 +38,13 @@ class FirestoreQuotaGuard(context: Context) {
         if (isCooldownActive(nowMs)) return false
         val today = dayFormatter.format(Instant.ofEpochMilli(nowMs))
         if (prefs.getString(KEY_DAY, null) != today) {
-            prefs.edit().putString(KEY_DAY, today).putInt(KEY_READS, 0).putInt(KEY_WRITES, 0).apply()
+            prefs.edit { putString(KEY_DAY, today); putInt(KEY_READS, 0); putInt(KEY_WRITES, 0) }
         }
         val key = if (isRead) KEY_READS else KEY_WRITES
         val cap = if (isRead) READ_CAP else WRITE_CAP
         val used = prefs.getInt(key, 0)
         if (used >= cap) return false
-        prefs.edit().putInt(key, used + 1).apply()
+        prefs.edit { putInt(key, used + 1) }
         return true
     }
 

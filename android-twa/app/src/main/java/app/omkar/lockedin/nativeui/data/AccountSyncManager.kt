@@ -26,6 +26,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
+import androidx.core.content.edit
 
 enum class AccountSyncState { GUEST, IDLE, SYNCING, SYNCED, OFFLINE, ERROR }
 
@@ -269,10 +270,7 @@ object AccountSyncManager {
                 }
 
                 val nowMs = System.currentTimeMillis()
-                syncPrefs(context).edit()
-                    .putString(KEY_LAST_UID, uid)
-                    .putLong(KEY_LAST_SYNC_AT, nowMs)
-                    .apply()
+                syncPrefs(context).edit { putString(KEY_LAST_UID, uid); putLong(KEY_LAST_SYNC_AT, nowMs) }
 
                 val message = when {
                     pushed && applied -> "Synced · merged ${outcome.studyEntriesAdded} record(s)"
@@ -323,10 +321,7 @@ object AccountSyncManager {
             message = message
         )
         if (state == AccountSyncState.SYNCING) return
-        syncPrefs(context).edit()
-            .putString(KEY_LAST_STATE, state.name)
-            .putString(KEY_LAST_MESSAGE, message)
-            .apply()
+        syncPrefs(context).edit { putString(KEY_LAST_STATE, state.name); putString(KEY_LAST_MESSAGE, message) }
     }
 
     // ---------- local snapshot ----------
@@ -378,10 +373,7 @@ object AccountSyncManager {
             syncPrefs.getLong(KEY_ECONOMY_STAMP, nowMs)
         } else {
             nowMs.also {
-                syncPrefs.edit()
-                    .putString(KEY_ECONOMY_SEEN, economyJson)
-                    .putLong(KEY_ECONOMY_STAMP, it)
-                    .apply()
+                syncPrefs.edit { putString(KEY_ECONOMY_SEEN, economyJson); putLong(KEY_ECONOMY_STAMP, it) }
             }
         }
 
@@ -769,7 +761,7 @@ object AccountSyncManager {
         val existing = p.getString(KEY_DEVICE_ID, "").orEmpty()
         if (existing.isNotBlank()) return existing
         val generated = UUID.randomUUID().toString().replace("-", "").substring(0, 16)
-        p.edit().putString(KEY_DEVICE_ID, generated).apply()
+        p.edit { putString(KEY_DEVICE_ID, generated) }
         return generated
     }
 

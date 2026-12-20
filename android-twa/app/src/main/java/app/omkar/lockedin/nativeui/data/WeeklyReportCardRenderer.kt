@@ -16,6 +16,8 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.toColorInt
 
 enum class ReportCardFormat(val width: Int, val height: Int, val label: String) {
     STORY(1080, 1920, "Story (9:16)"),
@@ -147,7 +149,7 @@ object WeeklyReportCardRenderer {
         extras: RecapExtras = RecapExtras()
     ): Bitmap {
         val layout = ReportCardLayoutCalculator.compute(report, format, optionalName, extras)
-        val bitmap = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val w = layout.width.toFloat()
         val h = layout.height.toFloat()
@@ -157,7 +159,7 @@ object WeeklyReportCardRenderer {
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, w, h,
-                intArrayOf(Color.parseColor("#070B14"), Color.parseColor("#0F172A"), Color.parseColor("#0B1120")),
+                intArrayOf("#070B14".toColorInt(), "#0F172A".toColorInt(), "#0B1120".toColorInt()),
                 floatArrayOf(0f, 0.55f, 1f),
                 Shader.TileMode.CLAMP
             )
@@ -173,14 +175,14 @@ object WeeklyReportCardRenderer {
         // 2. Main card surface
         val cardRect = RectF(layout.cardLeft, layout.cardTop, layout.cardRight, layout.cardBottom)
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#111827")
+            color = "#111827".toColorInt()
         }
         canvas.drawRoundRect(cardRect, 44f, 44f, cardPaint)
 
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 3f
-            color = Color.parseColor("#1E293B")
+            color = "#1E293B".toColorInt()
         }
         canvas.drawRoundRect(cardRect, 44f, 44f, borderPaint)
 
@@ -190,7 +192,7 @@ object WeeklyReportCardRenderer {
 
         // 3. Header: LOCKED-IN + optional student name
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#10B981")
+            color = "#10B981".toColorInt()
             textSize = if (isStory) 34f else 30f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             letterSpacing = 0.12f
@@ -198,7 +200,7 @@ object WeeklyReportCardRenderer {
         canvas.drawText("LOCKED-IN STUDY", innerLeft, layout.headerY, brandPaint)
 
         val subHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#94A3B8")
+            color = "#94A3B8".toColorInt()
             textSize = if (isStory) 28f else 24f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
@@ -211,14 +213,14 @@ object WeeklyReportCardRenderer {
 
         // 4. Hero metric: Total hours this week
         val heroPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F8FAFC")
+            color = "#F8FAFC".toColorInt()
             textSize = if (isStory) 136f else 108f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         canvas.drawText(layout.heroHoursText, innerLeft, layout.heroY, heroPaint)
 
         val deltaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (report.deltaMinutes >= 0) Color.parseColor("#34D399") else Color.parseColor("#FBBF24")
+            color = if (report.deltaMinutes >= 0) "#34D399".toColorInt() else "#FBBF24".toColorInt()
             textSize = if (isStory) 32f else 28f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -231,19 +233,19 @@ object WeeklyReportCardRenderer {
         val pillWidth = (innerWidth - pillGap) / 2f
 
         val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1E293B")
+            color = "#1E293B".toColorInt()
         }
         val pillLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#94A3B8")
+            color = "#94A3B8".toColorInt()
             textSize = if (isStory) 26f else 22f
         }
         val streakValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F59E0B")
+            color = "#F59E0B".toColorInt()
             textSize = if (isStory) 48f else 38f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val bestValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F8FAFC")
+            color = "#F8FAFC".toColorInt()
             textSize = if (isStory) 38f else 32f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -272,7 +274,7 @@ object WeeklyReportCardRenderer {
         // 6. Top subjects breakdown
         val subjects = report.subjectSplit.take(layout.maxSubjectsShown)
         val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#CBD5E1")
+            color = "#CBD5E1".toColorInt()
             textSize = if (isStory) 28f else 24f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -280,22 +282,22 @@ object WeeklyReportCardRenderer {
             canvas.drawText("TOP SUBJECTS", innerLeft, layout.subjectBarsTop - 28f, sectionTitlePaint)
             val maxMins = subjects.maxOf { it.minutes }.coerceAtLeast(1)
             val barColors = intArrayOf(
-                Color.parseColor("#10B981"),
-                Color.parseColor("#6366F1"),
-                Color.parseColor("#38BDF8")
+                "#10B981".toColorInt(),
+                "#6366F1".toColorInt(),
+                "#38BDF8".toColorInt()
             )
             val rowTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#F8FAFC")
+                color = "#F8FAFC".toColorInt()
                 textSize = if (isStory) 30f else 25f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val rowMinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#94A3B8")
+                color = "#94A3B8".toColorInt()
                 textSize = if (isStory) 28f else 24f
                 textAlign = Paint.Align.RIGHT
             }
             val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#1E293B")
+                color = "#1E293B".toColorInt()
             }
 
             subjects.forEachIndexed { idx, item ->
@@ -333,7 +335,7 @@ object WeeklyReportCardRenderer {
         if (hasInsights && layout.insightsBandTop + 88f < layout.footerTop - 28f) {
             val bandTop = layout.insightsBandTop
             val bandBottom = (layout.footerTop - 36f).coerceAtMost(bandTop + (if (isStory) 168f else 112f))
-            val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#111C30") }
+            val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#111C30".toColorInt() }
             canvas.drawRoundRect(RectF(innerLeft, bandTop, innerRight, bandBottom), 18f, 18f, bandPaint)
 
             val miniGraphSize = (bandBottom - bandTop - 24f).coerceIn(56f, 120f)
@@ -341,12 +343,12 @@ object WeeklyReportCardRenderer {
             var textY = bandTop + (if (isStory) 42f else 34f)
 
             val insightHeadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#34D399")
+                color = "#34D399".toColorInt()
                 textSize = if (isStory) 24f else 20f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val insightBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#E2E8F0")
+                color = "#E2E8F0".toColorInt()
                 textSize = if (isStory) 26f else 21f
             }
             if (extras.masteryDeltaText.isNotBlank()) {
@@ -374,7 +376,7 @@ object WeeklyReportCardRenderer {
 
         // 7. Footer: App badge + deterministic QR-style mark + link + invite code
         val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1E293B")
+            color = "#1E293B".toColorInt()
             strokeWidth = 2f
         }
         canvas.drawLine(innerLeft, layout.footerTop - 24f, innerRight, layout.footerTop - 24f, dividerPaint)
@@ -384,12 +386,12 @@ object WeeklyReportCardRenderer {
         drawMiniBadgeMatrix(canvas, qrLeft, qrTop, layout.qrSize)
 
         val footerTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F8FAFC")
+            color = "#F8FAFC".toColorInt()
             textSize = if (isStory) 34f else 28f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val footerLinkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#60A5FA")
+            color = "#60A5FA".toColorInt()
             textSize = if (isStory) 24f else 21f
         }
         canvas.drawText("LOCKED-IN Study", innerLeft, qrTop + 46f, footerTitlePaint)
@@ -431,24 +433,24 @@ object WeeklyReportCardRenderer {
             canvas.drawLine(pts[i].first, pts[i].second, next.first, next.second, linePaint)
             canvas.drawLine(cx, cy, pts[i].first, pts[i].second, linePaint)
         }
-        val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#34D399") }
+        val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#34D399".toColorInt() }
         canvas.drawCircle(cx, cy, 6f, centerPaint)
         pts.forEachIndexed { idx, (px, py) ->
             val strength = nodes[idx].coerceIn(0f, 1f)
             val nodePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (strength >= 0.7f) Color.parseColor("#10B981")
-                else if (strength >= 0.4f) Color.parseColor("#38BDF8")
-                else Color.parseColor("#F59E0B")
+                color = if (strength >= 0.7f) "#10B981".toColorInt()
+                else if (strength >= 0.4f) "#38BDF8".toColorInt()
+                else "#F59E0B".toColorInt()
             }
             canvas.drawCircle(px, py, 4.5f + strength * 3.5f, nodePaint)
         }
     }
 
     private fun drawMiniBadgeMatrix(canvas: Canvas, left: Float, top: Float, size: Float) {
-        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F8FAFC") }
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#F8FAFC".toColorInt() }
         canvas.drawRoundRect(RectF(left, top, left + size, top + size), 16f, 16f, bg)
 
-        val dark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0F172A") }
+        val dark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#0F172A".toColorInt() }
         val pad = size * 0.12f
         val grid = 7
         val cell = (size - 2 * pad) / grid

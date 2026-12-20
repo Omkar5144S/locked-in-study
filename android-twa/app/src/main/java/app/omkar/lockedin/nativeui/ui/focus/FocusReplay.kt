@@ -60,6 +60,8 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.toColorInt
 
 enum class FocusReplaySegmentKind {
     FOCUS,
@@ -362,13 +364,13 @@ object FocusReplayRepository {
         val width = 1080
         val rowCount = summary.segments.size.coerceAtLeast(1)
         val height = (440 + rowCount * 68).coerceIn(640, 1350)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        canvas.drawColor(android.graphics.Color.parseColor("#0B0E14"))
+        canvas.drawColor("#0B0E14".toColorInt())
 
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#141923")
+            color = "#141923".toColorInt()
         }
         canvas.drawRoundRect(RectF(48f, 48f, width - 48f, height - 48f), 36f, 36f, cardPaint)
 
@@ -385,11 +387,11 @@ object FocusReplayRepository {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#94A3B8")
+            color = "#94A3B8".toColorInt()
             textSize = 28f
         }
         val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#94A3B8")
+            color = "#94A3B8".toColorInt()
             textSize = 26f
             typeface = Typeface.MONOSPACE
         }
@@ -401,7 +403,7 @@ object FocusReplayRepository {
             color = EmeraldFocus.toArgb()
         }
         val distractBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#F59E0B")
+            color = "#F59E0B".toColorInt()
         }
 
         canvas.drawText("Focus Replay", 96f, 128f, titlePaint)

@@ -3,6 +3,7 @@ package app.omkar.lockedin.nativeui.ui.rooms
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.core.content.edit
 
 /**
  * Local offline-first persistence for Study Pods 2.0:
@@ -26,7 +27,7 @@ object PodStore {
         prefs(context).getBoolean(KEY_LOW_BANDWIDTH, false)
 
     fun setLowBandwidthMode(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_LOW_BANDWIDTH, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_LOW_BANDWIDTH, enabled) }
     }
 
     fun getBlockedUids(context: Context): Set<String> =
@@ -36,19 +37,19 @@ object PodStore {
         val clean = uid.trim()
         if (clean.isEmpty()) return
         val next = getBlockedUids(context) + clean
-        prefs(context).edit().putStringSet(KEY_BLOCKED_UIDS, next).apply()
+        prefs(context).edit { putStringSet(KEY_BLOCKED_UIDS, next) }
     }
 
     fun unblockUid(context: Context, uid: String) {
         val next = getBlockedUids(context) - uid.trim()
-        prefs(context).edit().putStringSet(KEY_BLOCKED_UIDS, next).apply()
+        prefs(context).edit { putStringSet(KEY_BLOCKED_UIDS, next) }
     }
 
     fun recordReportedId(context: Context, targetId: String) {
         val clean = targetId.trim()
         if (clean.isEmpty()) return
         val current = prefs(context).getStringSet(KEY_REPORTED_IDS, emptySet())?.toSet() ?: emptySet()
-        prefs(context).edit().putStringSet(KEY_REPORTED_IDS, current + clean).apply()
+        prefs(context).edit { putStringSet(KEY_REPORTED_IDS, current + clean) }
     }
 
     @Synchronized

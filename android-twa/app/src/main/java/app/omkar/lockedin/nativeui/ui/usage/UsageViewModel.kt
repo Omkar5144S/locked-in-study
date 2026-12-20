@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
+import androidx.core.content.edit
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 
 data class AppUsageItem(
     val packageName: String,
@@ -176,7 +179,7 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
     fun setAppCategory(packageName: String, category: AppProductivityCategory) {
         val ctx = getApplication<Application>()
         val categories = HashMap(_uiState.value.appCategories).apply { put(packageName, category) }
-        ctx.getSharedPreferences("lockedin_usage_categories", Context.MODE_PRIVATE).edit().putString(packageName, category.name).apply()
+        ctx.getSharedPreferences("lockedin_usage_categories", Context.MODE_PRIVATE).edit { putString(packageName, category.name) }
         _uiState.update { state -> state.copy(appCategories = categories, apps = state.apps.map { item ->
             if (item.packageName == packageName) item.copy(category = category, isProductive = category == AppProductivityCategory.PRODUCTIVE) else item
         }.sortedWith(compareByDescending<AppUsageItem> { it.usageMs }.thenBy { it.appName.lowercase(Locale.US) })) }
@@ -488,12 +491,12 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
             val bmp = drawable.bitmap
             return if (bmp.width > size || bmp.height > size) {
-                Bitmap.createScaledBitmap(bmp, size, size, true).asImageBitmap()
+                bmp.scale(size, size, true).asImageBitmap()
             } else {
                 bmp.asImageBitmap()
             }
         }
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, canvas.width, canvas.height)
         drawable.draw(canvas)

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Calendar
+import androidx.core.content.edit
 
 enum class AmbientFocusState {
     IDLE,
@@ -58,9 +59,7 @@ object AdaptiveThemePrefs {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ADAPTIVE_AMBIENT, enabled)
-            .apply()
+            .edit { putBoolean(KEY_ADAPTIVE_AMBIENT, enabled) }
         _enabledFlow.value = enabled
     }
 }

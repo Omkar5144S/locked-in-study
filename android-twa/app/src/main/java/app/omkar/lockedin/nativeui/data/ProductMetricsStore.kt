@@ -5,6 +5,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 object ProductMetricsStore {
     const val PREFS_NAME = "lockedin_product_metrics_v1"
@@ -43,6 +44,6 @@ object ProductMetricsStore {
     }
 
     fun reset(ctx: Context) {
-        prefs(ctx).edit().clear().apply()
+        prefs(ctx).edit { clear() }
     }
 }

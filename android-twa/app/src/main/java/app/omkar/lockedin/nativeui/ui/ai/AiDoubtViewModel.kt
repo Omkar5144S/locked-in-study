@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import androidx.core.content.edit
 
 data class DoubtHistoryEntry(
     val id: String,
@@ -330,7 +331,7 @@ HAVING SUM(minutes) >= 120;
     }
 
     fun clearHistory() {
-        historyPrefs.edit().remove(KEY_ENTRIES).apply()
+        historyPrefs.edit { remove(KEY_ENTRIES) }
         _uiState.update { it.copy(history = emptyList(), activeEntry = null) }
     }
 

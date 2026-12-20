@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ocr
 
 import android.content.Context
 import java.util.UUID
+import androidx.core.content.edit
 
 /**
  * Persists raw OCR text locally when the user is offline or has no BYOK key,
@@ -48,6 +49,6 @@ object PendingExtractionStore {
     }
 
     fun clear(context: Context) {
-        prefs(context).edit().remove(KEY_ITEMS).apply()
+        prefs(context).edit { remove(KEY_ITEMS) }
     }
 }

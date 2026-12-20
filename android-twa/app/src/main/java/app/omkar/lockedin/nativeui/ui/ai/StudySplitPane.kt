@@ -101,6 +101,7 @@ import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.hypot
+import androidx.core.net.toUri
 
 /** Player presentation mode. Split Study is landscape-only (see [TheaterLayoutLogic.effectiveMode]). */
 enum class TheaterMode { CINEMA, SPLIT }
@@ -1017,7 +1018,7 @@ private fun ResumeTab(
                 Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                     TextButton(onClick = {
                         runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.url)))
+                            context.startActivity(Intent(Intent.ACTION_VIEW, entry.url.toUri()))
                             YouTubeResumeStorage.markPlayed(context, entry.url)
                             refresh()
                         }

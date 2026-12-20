@@ -294,6 +294,7 @@ import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
+import androidx.core.graphics.createBitmap
 
 /**
  * Clean state-driven header gear trigger that smoothly morphs into **Notebook Settings**
@@ -2373,7 +2374,7 @@ private suspend fun exportWhiteboardPngToGallery(
     val width = 1600
     val height = 1000
     val bgColor = 0xFF12141F.toInt()
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
     try {
         val canvas = android.graphics.Canvas(bitmap)
         canvas.drawColor(bgColor)

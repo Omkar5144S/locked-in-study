@@ -43,6 +43,10 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import androidx.core.graphics.toColorInt
+import androidx.core.net.toUri
 
 enum class NotebookCanvasFormat(val id: String, val label: String, val aspectRatio: Float?) {
     A4_PORTRAIT("a4_portrait", "A4 Portrait", 595f / 842f),
@@ -244,7 +248,7 @@ object NotesStorage {
                     val finalBmp = if (scale < 0.99f) {
                         val w = (decoded.width * scale).toInt().coerceAtLeast(1)
                         val h = (decoded.height * scale).toInt().coerceAtLeast(1)
-                        Bitmap.createScaledBitmap(decoded, w, h, true).also {
+                        decoded.scale(w, h, true).also {
                             if (it !== decoded) decoded.recycle()
                         }
                     } else {
@@ -292,7 +296,7 @@ object NotesStorage {
             if (file.exists() && file.isFile) {
                 BitmapFactory.decodeFile(file.absolutePath, bounds)
             } else {
-                val uri = Uri.parse(pathOrUri)
+                val uri = pathOrUri.toUri()
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     BitmapFactory.decodeStream(input, null, bounds)
                 }
@@ -308,7 +312,7 @@ object NotesStorage {
             val bmp = if (file.exists() && file.isFile) {
                 BitmapFactory.decodeFile(file.absolutePath, opts)
             } else {
-                val uri = Uri.parse(pathOrUri)
+                val uri = pathOrUri.toUri()
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     BitmapFactory.decodeStream(input, null, opts)
                 }
@@ -607,7 +611,7 @@ object NotesStorage {
                     val originalIndex = first + offset
                     val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageNumber).create()
                     val pdfPage = pdf.startPage(pageInfo)
-                    val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+                    val bmp = createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
                     try {
                         renderPageToBitmap(
                             context = context,
@@ -645,11 +649,11 @@ object NotesStorage {
     ) {
         val w = pageWidthPt.toFloat()
         val h = pageHeightPt.toFloat()
-        val bgColor = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb.toInt() else Color.parseColor("#101722")
+        val bgColor = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb.toInt() else "#101722".toColorInt()
         canvas.drawColor(bgColor)
         val luminance = (0.299f * Color.red(bgColor) + 0.587f * Color.green(bgColor) + 0.114f * Color.blue(bgColor)) / 255f
         val isLightPaper = luminance > 0.55f
-        val ink = if (isLightPaper) Color.parseColor("#1E293B") else Color.parseColor("#F1F5F9")
+        val ink = if (isLightPaper) "#1E293B".toColorInt() else "#F1F5F9".toColorInt()
         val muted = if (isLightPaper) Color.argb(190, 71, 85, 105) else Color.argb(190, 148, 163, 184)
         val accent: Int = deck.coverAccentArgb.toInt()
 
@@ -720,7 +724,7 @@ object NotesStorage {
         val canvas = Canvas(bmp)
         val w = bmp.width.toFloat()
         val h = bmp.height.toFloat()
-        val bgColor = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb.toInt() else Color.parseColor("#101722")
+        val bgColor = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb.toInt() else "#101722".toColorInt()
         canvas.drawColor(bgColor)
         val luminance = (0.299f * Color.red(bgColor) + 0.587f * Color.green(bgColor) + 0.114f * Color.blue(bgColor)) / 255f
         val isLightPaper = luminance > 0.55f
@@ -1104,7 +1108,7 @@ object NotesStorage {
         val hydrated = hydrateDeckPage(deck, pageIndex)
         val idx = pageIndex.coerceIn(0, hydrated.pages.lastIndex)
         val page = hydrated.pages.getOrNull(idx) ?: return@runCatching null
-        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         renderPageToBitmap(
             context = context,
             bmp = bmp,
@@ -1124,7 +1128,7 @@ object NotesStorage {
             if (file.exists() && file.isFile) {
                 BitmapFactory.decodeFile(file.absolutePath, bounds)
             } else {
-                context.contentResolver.openInputStream(Uri.parse(pathOrUri))?.use {
+                context.contentResolver.openInputStream(pathOrUri.toUri())?.use {
                     BitmapFactory.decodeStream(it, null, bounds)
                 }
             }
@@ -1137,7 +1141,7 @@ object NotesStorage {
             if (file.exists() && file.isFile) {
                 BitmapFactory.decodeFile(file.absolutePath, opts)
             } else {
-                context.contentResolver.openInputStream(Uri.parse(pathOrUri))?.use {
+                context.contentResolver.openInputStream(pathOrUri.toUri())?.use {
                     BitmapFactory.decodeStream(it, null, opts)
                 }
             }
@@ -1197,7 +1201,7 @@ object NotesStorage {
                         val scale = maxDimensionPx.toFloat() / max(page.width, page.height).coerceAtLeast(1)
                         val targetW = (page.width * scale).toInt().coerceAtLeast(1)
                         val targetH = (page.height * scale).toInt().coerceAtLeast(1)
-                        val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                        val bmp = createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
                         try {
                             bmp.eraseColor(Color.WHITE)
                             page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -1670,7 +1674,7 @@ object DigitalInkAndShapeHelper {
     ) {
         val bmpW = 720
         val bmpH = 420
-        val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.WHITE)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1831,7 +1835,7 @@ object DigitalInkAndShapeHelper {
             if (file.exists() && file.isFile) {
                 BitmapFactory.decodeFile(file.absolutePath, bounds)
             } else {
-                context.contentResolver.openInputStream(Uri.parse(pathOrUri))?.use {
+                context.contentResolver.openInputStream(pathOrUri.toUri())?.use {
                     BitmapFactory.decodeStream(it, null, bounds)
                 }
             }
@@ -1844,7 +1848,7 @@ object DigitalInkAndShapeHelper {
             if (file.exists() && file.isFile) {
                 BitmapFactory.decodeFile(file.absolutePath, opts)
             } else {
-                context.contentResolver.openInputStream(Uri.parse(pathOrUri))?.use {
+                context.contentResolver.openInputStream(pathOrUri.toUri())?.use {
                     BitmapFactory.decodeStream(it, null, opts)
                 }
             }

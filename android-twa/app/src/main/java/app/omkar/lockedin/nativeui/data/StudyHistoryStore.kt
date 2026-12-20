@@ -14,6 +14,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.core.content.edit
+import androidx.core.graphics.scale
 
 enum class MistakeErrorClass(val label: String) {
     CONCEPT("Concept"),
@@ -227,7 +229,7 @@ object StudyHistoryStore {
             current.add(k)
             true
         }
-        prefs(ctx).edit().putStringSet(KEY_RESOLVED_MISTAKES, current).apply()
+        prefs(ctx).edit { putStringSet(KEY_RESOLVED_MISTAKES, current) }
         notifyCloudSync(ctx)
         return nowResolved
     }
@@ -324,7 +326,7 @@ object StudyHistoryStore {
                 val scale = maxEdge.toFloat() / longest.toFloat()
                 val targetW = (decoded.width * scale).toInt().coerceAtLeast(1)
                 val targetH = (decoded.height * scale).toInt().coerceAtLeast(1)
-                Bitmap.createScaledBitmap(decoded, targetW, targetH, true).also {
+                decoded.scale(targetW, targetH, true).also {
                     if (it != decoded) decoded.recycle()
                 }
             } else {
@@ -1050,7 +1052,7 @@ object StudyHistoryStore {
         )
 
     fun dismissRecoveryOffer(ctx: Context, missedDate: String = yesterdayKey()) {
-        prefs(ctx).edit().putString(KEY_DISMISSED_RECOVERY_DATE, missedDate).apply()
+        prefs(ctx).edit { putString(KEY_DISMISSED_RECOVERY_DATE, missedDate) }
     }
 
     fun useMonthlyStreakRecovery(ctx: Context, today: String = todayKey()): Boolean {
@@ -1062,11 +1064,7 @@ object StudyHistoryStore {
             lastRecoveryMonth = getLastRecoveryMonth(ctx)
         )
         if (!result.applied) return false
-        prefs(ctx).edit()
-            .putStringSet(KEY_RECOVERED_DATES, result.recoveredDates)
-            .putString(KEY_LAST_RECOVERY_MONTH, result.lastRecoveryMonth)
-            .putInt(KEY_STREAK_DAYS, result.newStreak)
-            .apply()
+        prefs(ctx).edit { putStringSet(KEY_RECOVERED_DATES, result.recoveredDates); putString(KEY_LAST_RECOVERY_MONTH, result.lastRecoveryMonth); putInt(KEY_STREAK_DAYS, result.newStreak) }
         return true
     }
 
@@ -1090,7 +1088,7 @@ object StudyHistoryStore {
     }
 
     fun recordAppOpened(ctx: Context, today: String = todayKey()) {
-        prefs(ctx).edit().putString(KEY_LAST_APP_OPENED_DATE, today).apply()
+        prefs(ctx).edit { putString(KEY_LAST_APP_OPENED_DATE, today) }
     }
 
     fun getLastAppOpenedDate(ctx: Context): String? =
@@ -1100,14 +1098,14 @@ object StudyHistoryStore {
         prefs(ctx).getString(KEY_LAST_DAILY_NOTIFIED_DATE, null)
 
     fun recordDailyNotificationSent(ctx: Context, today: String = todayKey()) {
-        prefs(ctx).edit().putString(KEY_LAST_DAILY_NOTIFIED_DATE, today).apply()
+        prefs(ctx).edit { putString(KEY_LAST_DAILY_NOTIFIED_DATE, today) }
     }
 
     fun isWeeklyReportNotificationEnabled(ctx: Context): Boolean =
         prefs(ctx).getBoolean(KEY_WEEKLY_REPORT_NOTIF_ENABLED, true)
 
     fun setWeeklyReportNotificationEnabled(ctx: Context, enabled: Boolean) {
-        prefs(ctx).edit().putBoolean(KEY_WEEKLY_REPORT_NOTIF_ENABLED, enabled).apply()
+        prefs(ctx).edit { putBoolean(KEY_WEEKLY_REPORT_NOTIF_ENABLED, enabled) }
     }
 
     fun getPlannedChaptersToday(ctx: Context, today: String = todayKey()): Int {

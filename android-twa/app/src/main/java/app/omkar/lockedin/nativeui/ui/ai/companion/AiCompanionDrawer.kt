@@ -98,6 +98,7 @@ import kotlin.math.roundToInt
 import androidx.compose.material3.TextButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import androidx.core.content.edit
 
 private enum class CompanionSubTab(val label: String) {
     ROADMAP("Roadmap"),
@@ -115,7 +116,7 @@ private object CompanionRoadmapStore {
         prefs.getStringSet("done_$videoId", emptySet())?.toSet() ?: emptySet()
 
     fun saveCompleted(prefs: SharedPreferences, videoId: String, ids: Set<String>) {
-        prefs.edit().putStringSet("done_$videoId", ids).apply()
+        prefs.edit { putStringSet("done_$videoId", ids) }
     }
 
     fun loadDynamicRoadmapJson(prefs: SharedPreferences, videoId: String): String? =
@@ -123,7 +124,7 @@ private object CompanionRoadmapStore {
 
     fun saveDynamicRoadmapJson(prefs: SharedPreferences, videoId: String, rawJson: String) {
         if (rawJson.isNotBlank()) {
-            prefs.edit().putString("dynamic_roadmap_$videoId", rawJson).apply()
+            prefs.edit { putString("dynamic_roadmap_$videoId", rawJson) }
         }
     }
 
@@ -132,7 +133,7 @@ private object CompanionRoadmapStore {
 
     fun saveDynamicWhiteboardJson(prefs: SharedPreferences, videoId: String, rawJson: String) {
         if (rawJson.isNotBlank()) {
-            prefs.edit().putString("dynamic_whiteboard_$videoId", rawJson).apply()
+            prefs.edit { putString("dynamic_whiteboard_$videoId", rawJson) }
         }
     }
 }

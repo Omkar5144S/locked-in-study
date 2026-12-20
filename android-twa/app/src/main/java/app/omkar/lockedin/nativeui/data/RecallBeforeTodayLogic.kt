@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Pure JVM state + policy helper for Recall-before-reveal on Today (Milestone B4).
@@ -22,9 +23,7 @@ object RecallBeforeTodayLogic {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(PREF_KEY, enabled)
-            .apply()
+            .edit { putBoolean(PREF_KEY, enabled) }
     }
 
     fun shouldShowPrompt(

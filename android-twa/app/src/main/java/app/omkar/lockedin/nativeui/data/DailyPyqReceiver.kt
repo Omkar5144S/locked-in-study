@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
+import androidx.core.content.edit
 
 class DailyPyqReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -99,9 +100,7 @@ object DailyPyqScheduler {
     fun setNotificationTime(context: Context, hour: Int) {
         val safeHour = hour.coerceIn(0, 23)
         context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(AdaptiveNotificationLogic.PREF_KEY_ADAPTIVE_HOUR, safeHour)
-            .apply()
+            .edit { putInt(AdaptiveNotificationLogic.PREF_KEY_ADAPTIVE_HOUR, safeHour) }
         if (PyqBankStore.isDailyReminderEnabled(context)) {
             scheduleDaily(context, safeHour, 0)
         }
@@ -222,7 +221,7 @@ object DailyPyqScheduler {
                 alreadySentToday = regretPrefs.getBoolean(regretKey, false)
             )
         ) {
-            regretPrefs.edit().putBoolean(regretKey, true).apply()
+            regretPrefs.edit { putBoolean(regretKey, true) }
             RegretNudgeLogic.regretNudgeCopy(daysOff)
         } else {
             null

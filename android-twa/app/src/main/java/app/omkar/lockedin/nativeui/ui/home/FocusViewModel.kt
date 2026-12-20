@@ -67,6 +67,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.core.content.edit
 
 enum class FocusMode(val label: String, val defaultMinutes: Int) {
     Pomodoro("Pomodoro 25m", 25),
@@ -485,14 +486,14 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     /** D5: hide this week's pattern card (weekly cache flag). */
     fun dismissPatternSpotter() {
         val weekKey = PatternSpotterLogic.cacheKey(System.currentTimeMillis())
-        prefs.edit().putBoolean(weekKey, true).apply()
+        prefs.edit { putBoolean(weekKey, true) }
         refreshToday()
     }
 
     /** D11: hide the Sunday Backlog Buster for this ISO week. */
     fun dismissBacklogBuster() {
         val key = BacklogBusterLogic.dismissKey(System.currentTimeMillis())
-        prefs.edit().putBoolean(key, true).apply()
+        prefs.edit { putBoolean(key, true) }
         refreshToday()
     }
 
@@ -646,7 +647,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val savedDate = prefs.getString(KEY_TODAY_DATE, "") ?: ""
         var todayMins = if (savedDate == today) prefs.getInt(KEY_TODAY_MINUTES, 0) else 0
         if (savedDate != today) {
-            prefs.edit().putString(KEY_TODAY_DATE, today).putInt(KEY_TODAY_MINUTES, 0).apply()
+            prefs.edit { putString(KEY_TODAY_DATE, today); putInt(KEY_TODAY_MINUTES, 0) }
         }
 
         val customMins = prefs.getInt(KEY_CUSTOM_MINUTES, 35).coerceIn(5, 180)
@@ -915,7 +916,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     fun adjustCustomMinutes(delta: Int) {
         if (_uiState.value.isRunning) return
         val updated = (_uiState.value.customMinutes + delta).coerceIn(5, 180)
-        prefs.edit().putInt(KEY_CUSTOM_MINUTES, updated).apply()
+        prefs.edit { putInt(KEY_CUSTOM_MINUTES, updated) }
         val durationMs = updated * 60 * 1000L
         _uiState.update {
             if (it.mode == FocusMode.Custom) {
@@ -955,7 +956,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateSubjectTag(tag: String) {
         val sanitized = tag.take(48)
-        prefs.edit().putString(KEY_SUBJECT_TAG, sanitized).apply()
+        prefs.edit { putString(KEY_SUBJECT_TAG, sanitized) }
         _uiState.update { it.copy(subjectTag = sanitized) }
     }
 
@@ -978,7 +979,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setFloatingHudEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_FLOATING_HUD_ENABLED, enabled).apply()
+        prefs.edit { putBoolean(KEY_FLOATING_HUD_ENABLED, enabled) }
         FocusSessionBridge.setFloatingHudEnabled(enabled)
         _uiState.update { it.copy(floatingHudEnabled = enabled) }
         FocusOverlayService.sync(getApplication())
@@ -995,7 +996,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         if (enabled && !a11yEnabled) {
             return false // Caller should prompt/open Accessibility Setup Sheet
         }
-        prefs.edit().putBoolean(KEY_STRICT_MODE, enabled).apply()
+        prefs.edit { putBoolean(KEY_STRICT_MODE, enabled) }
         FocusConfigStore.setStrictFocusMode(ctx, enabled)
         FocusConfigStore.setBlockShorts(ctx, enabled)
         // Do not force YouTube channel-only lockout when Study Apps Allowed mode is active
@@ -1159,7 +1160,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val safeMinutes = minutes.coerceIn(5, 180)
         val totalMs = safeMinutes * 60_000L
         val subjectTag = subject.trim().ifBlank { "General" }
-        prefs.edit().putString(KEY_SUBJECT_TAG, subjectTag).apply()
+        prefs.edit { putString(KEY_SUBJECT_TAG, subjectTag) }
         _uiState.update {
             it.copy(
                 mode = FocusMode.Custom,
@@ -1287,11 +1288,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val app = getApplication<Application>()
         val now = System.currentTimeMillis()
         val sp = app.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
-        sp.edit()
-            .putLong(GracePeriodLogic.KEY_LAST_BACKGROUND_MS, now)
-            .putLong(GracePeriodLogic.KEY_PAUSED_AT_MS, 0L)
-            .putBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, false)
-            .apply()
+        sp.edit { putLong(GracePeriodLogic.KEY_LAST_BACKGROUND_MS, now); putLong(GracePeriodLogic.KEY_PAUSED_AT_MS, 0L); putBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, false) }
         graceJob?.cancel()
         graceJob = viewModelScope.launch {
             delay(GracePeriodLogic.GRACE_THRESHOLD_MS)
@@ -1317,11 +1314,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val lastBg = sp.getLong(GracePeriodLogic.KEY_LAST_BACKGROUND_MS, 0L)
         if (lastBg <= 0L) return
         val pausedByGrace = sp.getBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, false)
-        sp.edit()
-            .putLong(GracePeriodLogic.KEY_LAST_BACKGROUND_MS, 0L)
-            .putLong(GracePeriodLogic.KEY_PAUSED_AT_MS, 0L)
-            .putBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, false)
-            .apply()
+        sp.edit { putLong(GracePeriodLogic.KEY_LAST_BACKGROUND_MS, 0L); putLong(GracePeriodLogic.KEY_PAUSED_AT_MS, 0L); putBoolean(GracePeriodLogic.KEY_PAUSED_BY_GRACE, false) }
         val gap = System.currentTimeMillis() - lastBg
         val state = _uiState.value
         val crossedGrace = gap >= GracePeriodLogic.GRACE_THRESHOLD_MS
