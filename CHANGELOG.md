@@ -1,5 +1,27 @@
 # Changelog
 
+## v3.1.4 — Milestone F: Pods, Concept Graph, BYOK Tools & Final SP Cleanup (2026-12-20)
+
+- **H1 — `MainThreadIoOffloadTest` date fix**: Replaced hardcoded `"2026-12-19"` with `StudyHistoryStore.todayKey()` so UTC midnight rollover no longer breaks CI.
+- **H2 — E13 lint cleanup**: Applied mechanical `UseKtx` replacements (`toColorInt`, `toUri`, `createBitmap`, `scale`, `SharedPreferences.edit { ... }`) across 45 Kotlin files, dropping warnings from **507 → 323** (0 errors).
+- **H3 — E10 Voice UI wiring (`VoiceCaptureHelper.kt`, `FocusHomeScreen.kt`, `VoiceCaptureWiringTest.kt`)**: Wired `"Voice Note (5s)"` button into the FloatingPill menu with `RECORD_AUDIO` permission launcher, rationale dialog + Settings link, `SpeechRecognizer` + `MediaRecorder` fallback, and mistake log persistence.
+- **F1 — Peer Study Pods 2.0 (`AppDatabase` v8 → v9, `PodRepository.kt`, `StudyPodsScreen.kt`)**: Local-first async check-in groups (3–5 members) with shareable 6-char code, check-in dedup, and 7-day feed.
+- **F2 — Exam Day Companion (`ExamDayLogic.kt`)**: Special Today state for `daysToExam == 0` ("no new content", 5-min breathing preset) and post-exam feedback week (`-7..-1`).
+- **F3 — Concept Graph (`jee_main_prerequisites.json`, `ConceptGraphLogic.kt`)**: Per-subject chapter prerequisite DAG with mastery lookup and gap messages, cached in memory.
+- **F4 — Burnout Meter (`BurnoutMeterLogic.kt`)**: Daily 0–10 drained check with 3-day trend warning (>7 avg) and high-vs-low burnout accuracy correlation.
+- **F5 — Attempt Timeline (`AttemptTimelineLogic.kt`)**: Per-question chronological attempt timeline with speed bands (fast/normal/slow) and headline summary for >2 attempts.
+- **F6 — Practice Challenge Mode (`ChallengeModeLogic.kt`)**: Timed 30s/Q exploration mode with zero Room writes, zero wrong-deck seeding, and zero streak impact.
+- **F7 — Syllabus Gap Finder (`SyllabusGapLogic.kt`, `ByokClient.callSyllabusGap`)**: Compares PDF syllabus text to tracked chapters via BYOK AI with offline keyword-overlap fallback.
+- **F8 — Note Structuring (`NoteStructuringLogic.kt`, `ByokClient.callStructureNote`)**: Converts raw notes into structured markdown outlines via BYOK AI.
+- **F9 — Doubt Threads (`AppDatabase` v9 → v10, `DoubtThreadRepository.kt`)**: Persistent AI doubt threads with message history, follow-up prompt context, and revisit callouts.
+- **F10 — Concept Map Builder (`ConceptMapLogic.kt`, `ByokClient.callConceptMap`)**: Generates topic concept maps via BYOK AI with static Concept Graph fallback.
+- **F11 — Prerequisite Reminder (`PrereqReminderLogic.kt`)**: Non-blocking prerequisite gap check (<30% accuracy and 0 attempts in last 7 days) before hard questions.
+- **F12 — Widget Room migration (`TodaysThreeWidgetProvider.kt`)**: Switched widget chapter accuracy read to `chapterAccuracyWithRepoFallback(context, qs)` inside the existing `goAsync()` coroutine scope.
+- **F13 — Cold-start cache (`ColdStartCache.kt`)**: Thread-safe in-memory cache holder for chapter accuracies and due card counts with TTL + invalidation.
+- **F14 — Local Crash-Free Dashboard (`CrashFreeLogic.kt`)**: Computes 7d/30d crash counts and `"Crash-free for X days"` from local `CrashLogger` timestamps.
+- **F15 — Legacy SP cleanup (`StorageMigratorV3.kt`, `AccountSyncManager.kt`)**: Migrated `AccountSyncManager` lecture checkpoints read/write to Room (`lecture_checkpoints`) and removed `lecture_checkpoints_json` from SP. Documented remaining SP blobs kept for sync compatibility (`study_sessions_json`, `stats_json`, `power_break_sessions_json`, `custom_pyq_json`, `imported_pyq_json`).
+- **Version bump**: `3.1.4` / `versionCode 281`.
+
 ## v3.1.3 — Milestone E: CI Heap Fix, FSRS, Templates & Retention (2026-12-20)
 
 - **H1 — CI heap fix (`gradle.properties`)**: Increased `org.gradle.jvmargs` to `-Xmx3072m -XX:MaxMetaspaceSize=512m` and `kotlin.daemon.jvmargs` to `-Xmx2560m`, eliminating both the Kotlin compiler IR-lowering `OutOfMemoryError` and the R8 release `OutOfMemoryError`.
