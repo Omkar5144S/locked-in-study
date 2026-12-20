@@ -2341,6 +2341,13 @@ fun FocusHomeScreen(
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
+                    if (uiState.subjectTag.isBlank() || uiState.subjectTag.equals("General", ignoreCase = true)) {
+                        Text(
+                            text = "Tag subject for better stats",
+                            color = AmberStreak,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
                 }
             },
             confirmButton = {
