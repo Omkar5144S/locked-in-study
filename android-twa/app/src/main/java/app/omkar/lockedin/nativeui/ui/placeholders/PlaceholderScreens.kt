@@ -1065,7 +1065,7 @@ fun NativeSettingsSheet(
 
             // 6. App Updates
             SettingsSectionCard(
-                title = stringResource(R.string.settings_updates_title, appVersion),
+                title = stringResource(R.string.settings_updates_title),
                 subtitle = stringResource(R.string.settings_updates_subtitle),
                 icon = Icons.Rounded.SystemUpdate
             ) {

@@ -198,7 +198,7 @@
   <string name="settings_backup_copied">Backup JSON copied to clipboard</string>
   <string name="settings_export_json">Export JSON</string>
   <string name="settings_import_json">Import JSON</string>
-  <string name="settings_updates_title">App Updates (v%1$s)</string>
+  <string name="settings_updates_title">App Updates</string>
   <string name="settings_updates_subtitle">Direct in-app GitHub release updater</string>
   <string name="settings_check_updates">Check Updates</string>
   <string name="settings_install_apk">Install %1$s</string>
