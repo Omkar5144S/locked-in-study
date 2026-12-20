@@ -1,0 +1,55 @@
+name: Baseline Profile Generation
+
+on:
+  schedule:
+    # Weekly Sunday 03:00 UTC
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+jobs:
+  generate-baseline-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run Macrobenchmark / Baseline Profile on API 34 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 6144M
+          script: |
+            cd android-twa
+            ./gradlew :benchmark:connectedCheck --no-daemon --console=plain || echo "Emulator benchmark skipped/failed; keeping committed profile."
+            mkdir -p app/src/main/baselineProfiles
+            if [ -f benchmark/build/outputs/managed_device_android_test_additional_output/*/baseline-prof.txt ]; then
+              cp benchmark/build/outputs/managed_device_android_test_additional_output/*/baseline-prof.txt app/src/main/baselineProfiles/startup-prof.txt
+            fi
+
+      - name: Upload generated profile artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-profile
+          path: android-twa/app/src/main/baselineProfiles/
+          if-no-files-found: warn

@@ -64,5 +64,13 @@ object ColdStartCache {
         }
     }
 
+    /** Milestone L7: post-first-frame prefetch so Today & Insights tab switches are instant. */
+    @JvmStatic
+    fun prefetchPostFirstFrame(context: android.content.Context) {
+        if (getIfFresh() == null) {
+            prewarmAsync(context)
+        }
+    }
+
     const val DEFAULT_MAX_AGE_MS = 5 * 60 * 1000L
 }

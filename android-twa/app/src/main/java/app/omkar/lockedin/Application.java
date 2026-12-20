@@ -25,11 +25,9 @@ public class Application extends android.app.Application {
   @Override
   public void onCreate() {
       super.onCreate();
-      CrashLogger.install(this);
-      CrashlyticsReporter.init(this);
-      StorageMigrator.start(this);
+      // CrashLogger, Crashlytics, StorageMigrator, and ColdStartCache are now initialized
+      // via androidx.startup Initializers with explicit ordering (Milestone L5).
       app.omkar.lockedin.nativeui.data.OfflineStateManager.INSTANCE.start(this);
-      app.omkar.lockedin.nativeui.data.ColdStartCache.prewarmAsync(this);
   }
 
   public AppContainer getContainer() {

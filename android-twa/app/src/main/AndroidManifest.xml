@@ -267,5 +267,24 @@
             </intent-filter>
         </receiver>
 
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="app.omkar.lockedin.startup.CrashLoggerInitializer"
+                android:value="androidx.startup" />
+            <meta-data
+                android:name="app.omkar.lockedin.startup.CrashlyticsInitializer"
+                android:value="androidx.startup" />
+            <meta-data
+                android:name="app.omkar.lockedin.startup.StorageMigratorInitializer"
+                android:value="androidx.startup" />
+            <meta-data
+                android:name="app.omkar.lockedin.startup.ColdStartCacheInitializer"
+                android:value="androidx.startup" />
+        </provider>
+
     </application>
 </manifest>
