@@ -65,7 +65,7 @@ data class StudyCoachInput(
     val daysSinceSubjectStudied: Map<String, Int>,
     val chapterAccuracies: List<PyqChapterAccuracy>,
     val streakDays: Int,
-    val availableSubjects: List<String> = listOf("Physics", "Chemistry", "Maths")
+    val availableSubjects: List<String> = listOf("Physics", "Chemistry", "Maths", "Biology")
 )
 
 /** AI result plus an explicit failure message; offline is surfaced instead of a silent fallback. */
@@ -165,7 +165,7 @@ object StudyCoachEngine {
 
         // Fill remaining days with balanced subject rotation
         var idx = 0
-        val subjects = input.availableSubjects.ifEmpty { listOf("Physics", "Chemistry", "Maths") }
+        val subjects = input.availableSubjects.ifEmpty { listOf("Physics", "Chemistry", "Maths", "Biology") }
         while (candidates.size < 7) {
             val subj = subjects[idx % subjects.size]
             val mins = input.subjectMinutes14d[subj] ?: 0

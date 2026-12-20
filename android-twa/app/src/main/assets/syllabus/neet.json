@@ -1,0 +1,1509 @@
+{
+  "examId": "neet",
+  "displayName": "NEET",
+  "subjects": [
+    {
+      "id": "physics",
+      "name": "Physics",
+      "chapters": [
+        {
+          "id": "physical_world",
+          "name": "Physical World",
+          "aliases": [
+            "Physical World"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Physical World"
+          ]
+        },
+        {
+          "id": "units_measurements",
+          "name": "Units & Measurements",
+          "aliases": [
+            "Units & Measurements"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Units & Measurements"
+          ]
+        },
+        {
+          "id": "motion_in_a_straight_line",
+          "name": "Motion in a Straight Line",
+          "aliases": [
+            "Motion in a Straight Line"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Motion in a Straight Line"
+          ]
+        },
+        {
+          "id": "motion_in_a_plane",
+          "name": "Motion in a Plane",
+          "aliases": [
+            "Motion in a Plane"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Motion in a Plane"
+          ]
+        },
+        {
+          "id": "laws_of_motion",
+          "name": "Laws of Motion",
+          "aliases": [
+            "Laws of Motion"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Laws of Motion"
+          ]
+        },
+        {
+          "id": "work_energy_power",
+          "name": "Work, Energy & Power",
+          "aliases": [
+            "Work, Energy & Power"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Work, Energy & Power"
+          ]
+        },
+        {
+          "id": "system_of_particles_rotational_motion",
+          "name": "System of Particles & Rotational Motion",
+          "aliases": [
+            "System of Particles & Rotational Motion"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "System of Particles & Rotational Motion"
+          ]
+        },
+        {
+          "id": "gravitation",
+          "name": "Gravitation",
+          "aliases": [
+            "Gravitation"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Gravitation"
+          ]
+        },
+        {
+          "id": "mechanical_properties_of_solids",
+          "name": "Mechanical Properties of Solids",
+          "aliases": [
+            "Mechanical Properties of Solids"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mechanical Properties of Solids"
+          ]
+        },
+        {
+          "id": "mechanical_properties_of_fluids",
+          "name": "Mechanical Properties of Fluids",
+          "aliases": [
+            "Mechanical Properties of Fluids"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mechanical Properties of Fluids"
+          ]
+        },
+        {
+          "id": "thermal_properties_of_matter",
+          "name": "Thermal Properties of Matter",
+          "aliases": [
+            "Thermal Properties of Matter"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Thermal Properties of Matter"
+          ]
+        },
+        {
+          "id": "thermodynamics_physics",
+          "name": "Thermodynamics (Physics)",
+          "aliases": [
+            "Thermodynamics (Physics)"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Thermodynamics (Physics)"
+          ]
+        },
+        {
+          "id": "kinetic_theory_of_gases",
+          "name": "Kinetic Theory of Gases",
+          "aliases": [
+            "Kinetic Theory of Gases"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Kinetic Theory of Gases"
+          ]
+        },
+        {
+          "id": "oscillations",
+          "name": "Oscillations",
+          "aliases": [
+            "Oscillations"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Oscillations"
+          ]
+        },
+        {
+          "id": "waves",
+          "name": "Waves",
+          "aliases": [
+            "Waves"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Waves"
+          ]
+        },
+        {
+          "id": "electric_charges_fields",
+          "name": "Electric Charges & Fields",
+          "aliases": [
+            "Electric Charges & Fields"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Electric Charges & Fields"
+          ]
+        },
+        {
+          "id": "electrostatic_potential_capacitance",
+          "name": "Electrostatic Potential & Capacitance",
+          "aliases": [
+            "Electrostatic Potential & Capacitance"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Electrostatic Potential & Capacitance"
+          ]
+        },
+        {
+          "id": "current_electricity",
+          "name": "Current Electricity",
+          "aliases": [
+            "Current Electricity"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Current Electricity"
+          ]
+        },
+        {
+          "id": "moving_charges_magnetism",
+          "name": "Moving Charges & Magnetism",
+          "aliases": [
+            "Moving Charges & Magnetism"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Moving Charges & Magnetism"
+          ]
+        },
+        {
+          "id": "magnetism_matter",
+          "name": "Magnetism & Matter",
+          "aliases": [
+            "Magnetism & Matter"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Magnetism & Matter"
+          ]
+        },
+        {
+          "id": "electromagnetic_induction",
+          "name": "Electromagnetic Induction",
+          "aliases": [
+            "Electromagnetic Induction"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Electromagnetic Induction"
+          ]
+        },
+        {
+          "id": "alternating_current",
+          "name": "Alternating Current",
+          "aliases": [
+            "Alternating Current"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Alternating Current"
+          ]
+        },
+        {
+          "id": "electromagnetic_waves",
+          "name": "Electromagnetic Waves",
+          "aliases": [
+            "Electromagnetic Waves"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Electromagnetic Waves"
+          ]
+        },
+        {
+          "id": "ray_optics_optical_instruments",
+          "name": "Ray Optics & Optical Instruments",
+          "aliases": [
+            "Ray Optics & Optical Instruments"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Ray Optics & Optical Instruments"
+          ]
+        },
+        {
+          "id": "wave_optics",
+          "name": "Wave Optics",
+          "aliases": [
+            "Wave Optics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Wave Optics"
+          ]
+        },
+        {
+          "id": "dual_nature_of_radiation_matter",
+          "name": "Dual Nature of Radiation & Matter",
+          "aliases": [
+            "Dual Nature of Radiation & Matter"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Dual Nature of Radiation & Matter"
+          ]
+        },
+        {
+          "id": "atoms",
+          "name": "Atoms",
+          "aliases": [
+            "Atoms"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Atoms"
+          ]
+        },
+        {
+          "id": "nuclei",
+          "name": "Nuclei",
+          "aliases": [
+            "Nuclei"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Nuclei"
+          ]
+        },
+        {
+          "id": "semiconductor_electronics",
+          "name": "Semiconductor Electronics",
+          "aliases": [
+            "Semiconductor Electronics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Semiconductor Electronics"
+          ]
+        },
+        {
+          "id": "communication_systems",
+          "name": "Communication Systems",
+          "aliases": [
+            "Communication Systems"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Communication Systems"
+          ]
+        },
+        {
+          "id": "vectors_kinematics_review",
+          "name": "Vectors & Kinematics Review",
+          "aliases": [
+            "Vectors & Kinematics Review"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Vectors & Kinematics Review"
+          ]
+        },
+        {
+          "id": "projectile_relative_motion",
+          "name": "Projectile & Relative Motion",
+          "aliases": [
+            "Projectile & Relative Motion"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Projectile & Relative Motion"
+          ]
+        },
+        {
+          "id": "friction_circular_motion",
+          "name": "Friction & Circular Motion",
+          "aliases": [
+            "Friction & Circular Motion"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Friction & Circular Motion"
+          ]
+        },
+        {
+          "id": "centre_of_mass_collisions",
+          "name": "Centre of Mass & Collisions",
+          "aliases": [
+            "Centre of Mass & Collisions"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Centre of Mass & Collisions"
+          ]
+        },
+        {
+          "id": "torque_angular_momentum",
+          "name": "Torque & Angular Momentum",
+          "aliases": [
+            "Torque & Angular Momentum"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Torque & Angular Momentum"
+          ]
+        },
+        {
+          "id": "simple_harmonic_motion",
+          "name": "Simple Harmonic Motion",
+          "aliases": [
+            "Simple Harmonic Motion"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Simple Harmonic Motion"
+          ]
+        },
+        {
+          "id": "doppler_effect_sound_waves",
+          "name": "Doppler Effect & Sound Waves",
+          "aliases": [
+            "Doppler Effect & Sound Waves"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Doppler Effect & Sound Waves"
+          ]
+        },
+        {
+          "id": "heat_transfer_calorimetry",
+          "name": "Heat Transfer & Calorimetry",
+          "aliases": [
+            "Heat Transfer & Calorimetry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Heat Transfer & Calorimetry"
+          ]
+        },
+        {
+          "id": "fluid_dynamics_bernoulli",
+          "name": "Fluid Dynamics & Bernoulli",
+          "aliases": [
+            "Fluid Dynamics & Bernoulli"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Fluid Dynamics & Bernoulli"
+          ]
+        },
+        {
+          "id": "gauss_law_electric_dipole",
+          "name": "Gauss Law & Electric Dipole",
+          "aliases": [
+            "Gauss Law & Electric Dipole"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Gauss Law & Electric Dipole"
+          ]
+        },
+        {
+          "id": "kirchhoff_laws_circuits",
+          "name": "Kirchhoff Laws & Circuits",
+          "aliases": [
+            "Kirchhoff Laws & Circuits"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Kirchhoff Laws & Circuits"
+          ]
+        },
+        {
+          "id": "lorentz_force_biot_savart",
+          "name": "Lorentz Force & Biot-Savart",
+          "aliases": [
+            "Lorentz Force & Biot-Savart"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Lorentz Force & Biot-Savart"
+          ]
+        },
+        {
+          "id": "lcr_circuits_resonance",
+          "name": "LCR Circuits & Resonance",
+          "aliases": [
+            "LCR Circuits & Resonance"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "LCR Circuits & Resonance"
+          ]
+        },
+        {
+          "id": "mirror_lens_formula",
+          "name": "Mirror & Lens Formula",
+          "aliases": [
+            "Mirror & Lens Formula"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mirror & Lens Formula"
+          ]
+        },
+        {
+          "id": "logic_gates_diodes",
+          "name": "Logic Gates & Diodes",
+          "aliases": [
+            "Logic Gates & Diodes"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Logic Gates & Diodes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chemistry",
+      "name": "Chemistry",
+      "chapters": [
+        {
+          "id": "some_basic_concepts_of_chemistry",
+          "name": "Some Basic Concepts of Chemistry",
+          "aliases": [
+            "Some Basic Concepts of Chemistry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Some Basic Concepts of Chemistry"
+          ]
+        },
+        {
+          "id": "structure_of_atom",
+          "name": "Structure of Atom",
+          "aliases": [
+            "Structure of Atom"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Structure of Atom"
+          ]
+        },
+        {
+          "id": "classification_of_elements_periodicity",
+          "name": "Classification of Elements & Periodicity",
+          "aliases": [
+            "Classification of Elements & Periodicity"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Classification of Elements & Periodicity"
+          ]
+        },
+        {
+          "id": "chemical_bonding_molecular_structure",
+          "name": "Chemical Bonding & Molecular Structure",
+          "aliases": [
+            "Chemical Bonding & Molecular Structure"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Chemical Bonding & Molecular Structure"
+          ]
+        },
+        {
+          "id": "states_of_matter",
+          "name": "States of Matter",
+          "aliases": [
+            "States of Matter"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "States of Matter"
+          ]
+        },
+        {
+          "id": "chemical_thermodynamics",
+          "name": "Chemical Thermodynamics",
+          "aliases": [
+            "Chemical Thermodynamics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Chemical Thermodynamics"
+          ]
+        },
+        {
+          "id": "chemical_equilibrium",
+          "name": "Chemical Equilibrium",
+          "aliases": [
+            "Chemical Equilibrium"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Chemical Equilibrium"
+          ]
+        },
+        {
+          "id": "ionic_equilibrium",
+          "name": "Ionic Equilibrium",
+          "aliases": [
+            "Ionic Equilibrium"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Ionic Equilibrium"
+          ]
+        },
+        {
+          "id": "redox_reactions",
+          "name": "Redox Reactions",
+          "aliases": [
+            "Redox Reactions"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Redox Reactions"
+          ]
+        },
+        {
+          "id": "hydrogen",
+          "name": "Hydrogen",
+          "aliases": [
+            "Hydrogen"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Hydrogen"
+          ]
+        },
+        {
+          "id": "s_block_elements",
+          "name": "s-Block Elements",
+          "aliases": [
+            "s-Block Elements"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "s-Block Elements"
+          ]
+        },
+        {
+          "id": "p_block_elements_class_11",
+          "name": "p-Block Elements (Class 11)",
+          "aliases": [
+            "p-Block Elements (Class 11)"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "p-Block Elements (Class 11)"
+          ]
+        },
+        {
+          "id": "organic_chemistry_basic_principles",
+          "name": "Organic Chemistry: Basic Principles",
+          "aliases": [
+            "Organic Chemistry: Basic Principles"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Organic Chemistry: Basic Principles"
+          ]
+        },
+        {
+          "id": "hydrocarbons",
+          "name": "Hydrocarbons",
+          "aliases": [
+            "Hydrocarbons"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Hydrocarbons"
+          ]
+        },
+        {
+          "id": "environmental_chemistry",
+          "name": "Environmental Chemistry",
+          "aliases": [
+            "Environmental Chemistry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Environmental Chemistry"
+          ]
+        },
+        {
+          "id": "the_solid_state",
+          "name": "The Solid State",
+          "aliases": [
+            "The Solid State"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "The Solid State"
+          ]
+        },
+        {
+          "id": "solutions",
+          "name": "Solutions",
+          "aliases": [
+            "Solutions"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Solutions"
+          ]
+        },
+        {
+          "id": "electrochemistry",
+          "name": "Electrochemistry",
+          "aliases": [
+            "Electrochemistry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Electrochemistry"
+          ]
+        },
+        {
+          "id": "chemical_kinetics",
+          "name": "Chemical Kinetics",
+          "aliases": [
+            "Chemical Kinetics"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Chemical Kinetics"
+          ]
+        },
+        {
+          "id": "surface_chemistry",
+          "name": "Surface Chemistry",
+          "aliases": [
+            "Surface Chemistry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Surface Chemistry"
+          ]
+        },
+        {
+          "id": "general_principles_of_isolation_of_elements",
+          "name": "General Principles of Isolation of Elements",
+          "aliases": [
+            "General Principles of Isolation of Elements"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "General Principles of Isolation of Elements"
+          ]
+        },
+        {
+          "id": "p_block_elements_class_12",
+          "name": "p-Block Elements (Class 12)",
+          "aliases": [
+            "p-Block Elements (Class 12)"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "p-Block Elements (Class 12)"
+          ]
+        },
+        {
+          "id": "d_and_f_block_elements",
+          "name": "d- and f-Block Elements",
+          "aliases": [
+            "d- and f-Block Elements"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "d- and f-Block Elements"
+          ]
+        },
+        {
+          "id": "coordination_compounds",
+          "name": "Coordination Compounds",
+          "aliases": [
+            "Coordination Compounds"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Coordination Compounds"
+          ]
+        },
+        {
+          "id": "haloalkanes_haloarenes",
+          "name": "Haloalkanes & Haloarenes",
+          "aliases": [
+            "Haloalkanes & Haloarenes"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Haloalkanes & Haloarenes"
+          ]
+        },
+        {
+          "id": "alcohols_phenols_ethers",
+          "name": "Alcohols, Phenols & Ethers",
+          "aliases": [
+            "Alcohols, Phenols & Ethers"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Alcohols, Phenols & Ethers"
+          ]
+        },
+        {
+          "id": "aldehydes_ketones_carboxylic_acids",
+          "name": "Aldehydes, Ketones & Carboxylic Acids",
+          "aliases": [
+            "Aldehydes, Ketones & Carboxylic Acids"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Aldehydes, Ketones & Carboxylic Acids"
+          ]
+        },
+        {
+          "id": "amines",
+          "name": "Amines",
+          "aliases": [
+            "Amines"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Amines"
+          ]
+        },
+        {
+          "id": "biomolecules_chemistry",
+          "name": "Biomolecules (Chemistry)",
+          "aliases": [
+            "Biomolecules (Chemistry)"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Biomolecules (Chemistry)"
+          ]
+        },
+        {
+          "id": "polymers",
+          "name": "Polymers",
+          "aliases": [
+            "Polymers"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Polymers"
+          ]
+        },
+        {
+          "id": "chemistry_in_everyday_life",
+          "name": "Chemistry in Everyday Life",
+          "aliases": [
+            "Chemistry in Everyday Life"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Chemistry in Everyday Life"
+          ]
+        },
+        {
+          "id": "mole_concept_stoichiometry",
+          "name": "Mole Concept & Stoichiometry",
+          "aliases": [
+            "Mole Concept & Stoichiometry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mole Concept & Stoichiometry"
+          ]
+        },
+        {
+          "id": "quantum_numbers_orbitals",
+          "name": "Quantum Numbers & Orbitals",
+          "aliases": [
+            "Quantum Numbers & Orbitals"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Quantum Numbers & Orbitals"
+          ]
+        },
+        {
+          "id": "vsepr_hybridisation",
+          "name": "VSEPR & Hybridisation",
+          "aliases": [
+            "VSEPR & Hybridisation"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "VSEPR & Hybridisation"
+          ]
+        },
+        {
+          "id": "entropy_gibbs_free_energy",
+          "name": "Entropy & Gibbs Free Energy",
+          "aliases": [
+            "Entropy & Gibbs Free Energy"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Entropy & Gibbs Free Energy"
+          ]
+        },
+        {
+          "id": "buffer_solutions_solubility_product",
+          "name": "Buffer Solutions & Solubility Product",
+          "aliases": [
+            "Buffer Solutions & Solubility Product"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Buffer Solutions & Solubility Product"
+          ]
+        },
+        {
+          "id": "isomerism_stereochemistry",
+          "name": "Isomerism & Stereochemistry",
+          "aliases": [
+            "Isomerism & Stereochemistry"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Isomerism & Stereochemistry"
+          ]
+        },
+        {
+          "id": "reaction_mechanisms_goc",
+          "name": "Reaction Mechanisms & GOC",
+          "aliases": [
+            "Reaction Mechanisms & GOC"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Reaction Mechanisms & GOC"
+          ]
+        },
+        {
+          "id": "alkanes_alkenes_alkynes",
+          "name": "Alkanes, Alkenes & Alkynes",
+          "aliases": [
+            "Alkanes, Alkenes & Alkynes"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Alkanes, Alkenes & Alkynes"
+          ]
+        },
+        {
+          "id": "aromatic_compounds_benzene",
+          "name": "Aromatic Compounds & Benzene",
+          "aliases": [
+            "Aromatic Compounds & Benzene"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Aromatic Compounds & Benzene"
+          ]
+        },
+        {
+          "id": "colligative_properties_raoult_law",
+          "name": "Colligative Properties & Raoult Law",
+          "aliases": [
+            "Colligative Properties & Raoult Law"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Colligative Properties & Raoult Law"
+          ]
+        },
+        {
+          "id": "nernst_equation_faraday_laws",
+          "name": "Nernst Equation & Faraday Laws",
+          "aliases": [
+            "Nernst Equation & Faraday Laws"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Nernst Equation & Faraday Laws"
+          ]
+        },
+        {
+          "id": "order_molecularity",
+          "name": "Order & Molecularity",
+          "aliases": [
+            "Order & Molecularity"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Order & Molecularity"
+          ]
+        },
+        {
+          "id": "crystal_field_theory",
+          "name": "Crystal Field Theory",
+          "aliases": [
+            "Crystal Field Theory"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Crystal Field Theory"
+          ]
+        },
+        {
+          "id": "named_organic_reactions",
+          "name": "Named Organic Reactions",
+          "aliases": [
+            "Named Organic Reactions"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Named Organic Reactions"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "biology",
+      "name": "Biology",
+      "chapters": [
+        {
+          "id": "the_living_world",
+          "name": "The Living World",
+          "aliases": [
+            "The Living World"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "The Living World"
+          ]
+        },
+        {
+          "id": "biological_classification",
+          "name": "Biological Classification",
+          "aliases": [
+            "Biological Classification"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Biological Classification"
+          ]
+        },
+        {
+          "id": "plant_kingdom",
+          "name": "Plant Kingdom",
+          "aliases": [
+            "Plant Kingdom"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Plant Kingdom"
+          ]
+        },
+        {
+          "id": "animal_kingdom",
+          "name": "Animal Kingdom",
+          "aliases": [
+            "Animal Kingdom"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Animal Kingdom"
+          ]
+        },
+        {
+          "id": "morphology_of_flowering_plants",
+          "name": "Morphology of Flowering Plants",
+          "aliases": [
+            "Morphology of Flowering Plants"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Morphology of Flowering Plants"
+          ]
+        },
+        {
+          "id": "anatomy_of_flowering_plants",
+          "name": "Anatomy of Flowering Plants",
+          "aliases": [
+            "Anatomy of Flowering Plants"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Anatomy of Flowering Plants"
+          ]
+        },
+        {
+          "id": "structural_organisation_in_animals",
+          "name": "Structural Organisation in Animals",
+          "aliases": [
+            "Structural Organisation in Animals"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Structural Organisation in Animals"
+          ]
+        },
+        {
+          "id": "cell_the_unit_of_life",
+          "name": "Cell: The Unit of Life",
+          "aliases": [
+            "Cell: The Unit of Life"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Cell: The Unit of Life"
+          ]
+        },
+        {
+          "id": "biomolecules_biology",
+          "name": "Biomolecules (Biology)",
+          "aliases": [
+            "Biomolecules (Biology)"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Biomolecules (Biology)"
+          ]
+        },
+        {
+          "id": "cell_cycle_cell_division",
+          "name": "Cell Cycle & Cell Division",
+          "aliases": [
+            "Cell Cycle & Cell Division"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Cell Cycle & Cell Division"
+          ]
+        },
+        {
+          "id": "transport_in_plants",
+          "name": "Transport in Plants",
+          "aliases": [
+            "Transport in Plants"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Transport in Plants"
+          ]
+        },
+        {
+          "id": "mineral_nutrition",
+          "name": "Mineral Nutrition",
+          "aliases": [
+            "Mineral Nutrition"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mineral Nutrition"
+          ]
+        },
+        {
+          "id": "photosynthesis_in_higher_plants",
+          "name": "Photosynthesis in Higher Plants",
+          "aliases": [
+            "Photosynthesis in Higher Plants"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Photosynthesis in Higher Plants"
+          ]
+        },
+        {
+          "id": "respiration_in_plants",
+          "name": "Respiration in Plants",
+          "aliases": [
+            "Respiration in Plants"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Respiration in Plants"
+          ]
+        },
+        {
+          "id": "plant_growth_development",
+          "name": "Plant Growth & Development",
+          "aliases": [
+            "Plant Growth & Development"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Plant Growth & Development"
+          ]
+        },
+        {
+          "id": "digestion_absorption",
+          "name": "Digestion & Absorption",
+          "aliases": [
+            "Digestion & Absorption"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Digestion & Absorption"
+          ]
+        },
+        {
+          "id": "breathing_exchange_of_gases",
+          "name": "Breathing & Exchange of Gases",
+          "aliases": [
+            "Breathing & Exchange of Gases"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Breathing & Exchange of Gases"
+          ]
+        },
+        {
+          "id": "body_fluids_circulation",
+          "name": "Body Fluids & Circulation",
+          "aliases": [
+            "Body Fluids & Circulation"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Body Fluids & Circulation"
+          ]
+        },
+        {
+          "id": "excretory_products_elimination",
+          "name": "Excretory Products & Elimination",
+          "aliases": [
+            "Excretory Products & Elimination"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Excretory Products & Elimination"
+          ]
+        },
+        {
+          "id": "locomotion_movement",
+          "name": "Locomotion & Movement",
+          "aliases": [
+            "Locomotion & Movement"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Locomotion & Movement"
+          ]
+        },
+        {
+          "id": "neural_control_coordination",
+          "name": "Neural Control & Coordination",
+          "aliases": [
+            "Neural Control & Coordination"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Neural Control & Coordination"
+          ]
+        },
+        {
+          "id": "chemical_coordination_integration",
+          "name": "Chemical Coordination & Integration",
+          "aliases": [
+            "Chemical Coordination & Integration"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Chemical Coordination & Integration"
+          ]
+        },
+        {
+          "id": "reproduction_in_organisms",
+          "name": "Reproduction in Organisms",
+          "aliases": [
+            "Reproduction in Organisms"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Reproduction in Organisms"
+          ]
+        },
+        {
+          "id": "sexual_reproduction_in_flowering_plants",
+          "name": "Sexual Reproduction in Flowering Plants",
+          "aliases": [
+            "Sexual Reproduction in Flowering Plants"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Sexual Reproduction in Flowering Plants"
+          ]
+        },
+        {
+          "id": "human_reproduction",
+          "name": "Human Reproduction",
+          "aliases": [
+            "Human Reproduction"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Human Reproduction"
+          ]
+        },
+        {
+          "id": "reproductive_health",
+          "name": "Reproductive Health",
+          "aliases": [
+            "Reproductive Health"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Reproductive Health"
+          ]
+        },
+        {
+          "id": "principles_of_inheritance_variation",
+          "name": "Principles of Inheritance & Variation",
+          "aliases": [
+            "Principles of Inheritance & Variation"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Principles of Inheritance & Variation"
+          ]
+        },
+        {
+          "id": "molecular_basis_of_inheritance",
+          "name": "Molecular Basis of Inheritance",
+          "aliases": [
+            "Molecular Basis of Inheritance"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Molecular Basis of Inheritance"
+          ]
+        },
+        {
+          "id": "evolution",
+          "name": "Evolution",
+          "aliases": [
+            "Evolution"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Evolution"
+          ]
+        },
+        {
+          "id": "human_health_disease",
+          "name": "Human Health & Disease",
+          "aliases": [
+            "Human Health & Disease"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Human Health & Disease"
+          ]
+        },
+        {
+          "id": "strategies_for_enhancement_in_food_production",
+          "name": "Strategies for Enhancement in Food Production",
+          "aliases": [
+            "Strategies for Enhancement in Food Production"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Strategies for Enhancement in Food Production"
+          ]
+        },
+        {
+          "id": "microbes_in_human_welfare",
+          "name": "Microbes in Human Welfare",
+          "aliases": [
+            "Microbes in Human Welfare"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Microbes in Human Welfare"
+          ]
+        },
+        {
+          "id": "biotechnology_principles_processes",
+          "name": "Biotechnology: Principles & Processes",
+          "aliases": [
+            "Biotechnology: Principles & Processes"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Biotechnology: Principles & Processes"
+          ]
+        },
+        {
+          "id": "biotechnology_its_applications",
+          "name": "Biotechnology & Its Applications",
+          "aliases": [
+            "Biotechnology & Its Applications"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Biotechnology & Its Applications"
+          ]
+        },
+        {
+          "id": "organisms_populations",
+          "name": "Organisms & Populations",
+          "aliases": [
+            "Organisms & Populations"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Organisms & Populations"
+          ]
+        },
+        {
+          "id": "ecosystem",
+          "name": "Ecosystem",
+          "aliases": [
+            "Ecosystem"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Ecosystem"
+          ]
+        },
+        {
+          "id": "biodiversity_conservation",
+          "name": "Biodiversity & Conservation",
+          "aliases": [
+            "Biodiversity & Conservation"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Biodiversity & Conservation"
+          ]
+        },
+        {
+          "id": "environmental_issues",
+          "name": "Environmental Issues",
+          "aliases": [
+            "Environmental Issues"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Environmental Issues"
+          ]
+        },
+        {
+          "id": "dna_replication_transcription",
+          "name": "DNA Replication & Transcription",
+          "aliases": [
+            "DNA Replication & Transcription"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "DNA Replication & Transcription"
+          ]
+        },
+        {
+          "id": "translation_genetic_code",
+          "name": "Translation & Genetic Code",
+          "aliases": [
+            "Translation & Genetic Code"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Translation & Genetic Code"
+          ]
+        },
+        {
+          "id": "mitosis_meiosis_mechanisms",
+          "name": "Mitosis & Meiosis Mechanisms",
+          "aliases": [
+            "Mitosis & Meiosis Mechanisms"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mitosis & Meiosis Mechanisms"
+          ]
+        },
+        {
+          "id": "mendelian_genetics_punnett_squares",
+          "name": "Mendelian Genetics & Punnett Squares",
+          "aliases": [
+            "Mendelian Genetics & Punnett Squares"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Mendelian Genetics & Punnett Squares"
+          ]
+        },
+        {
+          "id": "biogeochemical_cycles",
+          "name": "Biogeochemical Cycles",
+          "aliases": [
+            "Biogeochemical Cycles"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Biogeochemical Cycles"
+          ]
+        },
+        {
+          "id": "immune_system_vaccines",
+          "name": "Immune System & Vaccines",
+          "aliases": [
+            "Immune System & Vaccines"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Immune System & Vaccines"
+          ]
+        },
+        {
+          "id": "human_endocrine_glands",
+          "name": "Human Endocrine Glands",
+          "aliases": [
+            "Human Endocrine Glands"
+          ],
+          "weight": 1.0,
+          "topics": [
+            "Human Endocrine Glands"
+          ]
+        }
+      ]
+    }
+  ]
+}

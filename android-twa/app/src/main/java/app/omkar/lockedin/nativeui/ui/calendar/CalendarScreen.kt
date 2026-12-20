@@ -1226,7 +1226,7 @@ fun MistakeLogCard(
     onToggleRecordVoice: (FlaggedMistakeEntry) -> Unit = {},
     onTogglePlayVoice: (FlaggedMistakeEntry) -> Unit = {}
 ) {
-    val subjects = remember { listOf("All", "Physics", "Chemistry", "Maths") }
+    val subjects = remember { listOf("All", "Physics", "Chemistry", "Maths", "Biology") }
     var showAllMistakes by remember(selectedSubject) { mutableStateOf(false) }
     val resolvedCount = remember(summary.mistakes) { summary.mistakes.count { it.isResolved } }
     val unresolvedCount = remember(summary.mistakes, resolvedCount) { summary.mistakes.size - resolvedCount }
@@ -1615,7 +1615,7 @@ private fun QuickLogSessionDialog(
     onDismiss: () -> Unit
 ) {
     val presets = listOf(15, 25, 45, 60, 90)
-    val subjectPresets = streamSubjects.ifEmpty { listOf("Physics", "Chemistry", "Maths", "Revision") }
+    val subjectPresets = streamSubjects.ifEmpty { listOf("Physics", "Chemistry", "Maths", "Biology", "Revision") }
     var selectedMinutes by remember { mutableIntStateOf(25) }
     var customMinutesText by remember { mutableStateOf("25") }
     var subjectText by remember { mutableStateOf(subjectPresets.firstOrNull() ?: "General") }

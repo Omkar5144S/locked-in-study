@@ -7,11 +7,44 @@ import java.util.UUID
 import kotlin.random.Random
 
 /**
+ * Standard exam format definition (O14).
+ */
+data class ExamFormatConfig(
+    val name: String,
+    val totalQ: Int,
+    val durationMin: Int,
+    val marksCorrect: Int,
+    val marksWrong: Int,
+    val marksUnanswered: Int
+) {
+    companion object {
+        val JEE_MAIN = ExamFormatConfig(
+            name = "JEE Main",
+            totalQ = 75,
+            durationMin = 180,
+            marksCorrect = 4,
+            marksWrong = -1,
+            marksUnanswered = 0
+        )
+        val NEET = ExamFormatConfig(
+            name = "NEET",
+            totalQ = 200,
+            durationMin = 200,
+            marksCorrect = 4,
+            marksWrong = -1,
+            marksUnanswered = 0
+        )
+        fun forExamLabel(label: String): ExamFormatConfig =
+            if (label.contains("NEET", ignoreCase = true)) NEET else JEE_MAIN
+    }
+}
+
+/**
  * Configuration for starting a full Mock Test (Milestone B1).
  */
 data class MockTestConfig(
     val examType: String = "JEE Main",
-    val durationMin: Int = 180,
+    val durationMin: Int = ExamFormatConfig.forExamLabel(examType).durationMin,
     val questionCount: Int = 30,
     val subjectFilter: String? = null,
     val seed: Long = System.currentTimeMillis()

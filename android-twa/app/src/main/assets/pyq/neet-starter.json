@@ -1,0 +1,2047 @@
+{
+  "exam": "NEET",
+  "aiGenerated": true,
+  "count": 120,
+  "questions": [
+    {
+      "id": "neet_starter_001",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Units & Measurements",
+      "difficulty": "Easy",
+      "q": "Dimensions of Planck's constant are:",
+      "opts": [
+        "ML\u00b2T\u207b\u00b9",
+        "ML\u00b2T\u207b\u00b2",
+        "MLT\u207b\u00b9",
+        "MLT\u207b\u00b2"
+      ],
+      "ans": 0,
+      "solution": "E = h\u03bd \u21d2 [h] = [E]/[\u03bd] = ML\u00b2T\u207b\u00b2 / T\u207b\u00b9 = ML\u00b2T\u207b\u00b9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_002",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Motion in a Straight Line",
+      "difficulty": "Easy",
+      "q": "A body dropped from rest falls for 3 s (g = 10 m/s\u00b2). Distance covered is:",
+      "opts": [
+        "15 m",
+        "30 m",
+        "45 m",
+        "60 m"
+      ],
+      "ans": 2,
+      "solution": "s = \u00bdgt\u00b2 = \u00bd \u00d7 10 \u00d7 9 = 45 m.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_003",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Laws of Motion",
+      "difficulty": "Easy",
+      "q": "SI unit of impulse is:",
+      "opts": [
+        "N\u00b7s",
+        "N/s",
+        "kg\u00b7m/s\u00b2",
+        "J\u00b7s"
+      ],
+      "ans": 0,
+      "solution": "Impulse J = F\u00b7\u0394t, so unit is N\u00b7s = kg\u00b7m/s.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_004",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Work, Energy & Power",
+      "difficulty": "Easy",
+      "q": "Kinetic energy of a 2 kg mass moving at 4 m/s is:",
+      "opts": [
+        "4 J",
+        "8 J",
+        "16 J",
+        "32 J"
+      ],
+      "ans": 2,
+      "solution": "KE = \u00bdmv\u00b2 = \u00bd \u00d7 2 \u00d7 16 = 16 J.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_005",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Gravitation",
+      "difficulty": "Easy",
+      "q": "Escape velocity from Earth's surface is approximately:",
+      "opts": [
+        "7.9 km/s",
+        "9.8 km/s",
+        "11.2 km/s",
+        "15.0 km/s"
+      ],
+      "ans": 2,
+      "solution": "v_e = \u221a(2gR) \u2248 11.2 km/s.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_006",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Oscillations",
+      "difficulty": "Easy",
+      "q": "Time period of a simple pendulum depends on:",
+      "opts": [
+        "Mass of bob",
+        "Length of pendulum",
+        "Amplitude (small)",
+        "Material of bob"
+      ],
+      "ans": 1,
+      "solution": "T = 2\u03c0\u221a(L/g).",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_007",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Electrostatics & Fields",
+      "difficulty": "Easy",
+      "q": "SI unit of electric flux is:",
+      "opts": [
+        "N\u00b7m\u00b2/C",
+        "N/C",
+        "C/m\u00b2",
+        "J/C"
+      ],
+      "ans": 0,
+      "solution": "\u03a6 = E\u00b7A \u21d2 (N/C)\u00b7m\u00b2.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_008",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Current Electricity",
+      "difficulty": "Easy",
+      "q": "Equivalent resistance of two 6 \u03a9 resistors in parallel is:",
+      "opts": [
+        "12 \u03a9",
+        "6 \u03a9",
+        "3 \u03a9",
+        "1.5 \u03a9"
+      ],
+      "ans": 2,
+      "solution": "R_eq = (6\u00d76)/(6+6) = 3 \u03a9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_009",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Moving Charges & Magnetism",
+      "difficulty": "Easy",
+      "q": "Force on a stationary charge in a uniform magnetic field is:",
+      "opts": [
+        "qBv",
+        "qB",
+        "Zero",
+        "qE + qBv"
+      ],
+      "ans": 2,
+      "solution": "F = qvB sin\u03b8 = 0 when v = 0.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_010",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Ray Optics & Optical Instruments",
+      "difficulty": "Easy",
+      "q": "Power of a convex lens of focal length 50 cm is:",
+      "opts": [
+        "+0.5 D",
+        "+2 D",
+        "-2 D",
+        "+5 D"
+      ],
+      "ans": 1,
+      "solution": "P = 1/f(m) = 1/0.5 = +2 D.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_011",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Units & Measurements",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Dimensions of Planck's constant are:",
+      "opts": [
+        "ML\u00b2T\u207b\u00b9",
+        "ML\u00b2T\u207b\u00b2",
+        "MLT\u207b\u00b9",
+        "MLT\u207b\u00b2"
+      ],
+      "ans": 0,
+      "solution": "E = h\u03bd \u21d2 [h] = [E]/[\u03bd] = ML\u00b2T\u207b\u00b2 / T\u207b\u00b9 = ML\u00b2T\u207b\u00b9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_012",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Motion in a Straight Line",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] A body dropped from rest falls for 3 s (g = 10 m/s\u00b2). Distance covered is:",
+      "opts": [
+        "15 m",
+        "30 m",
+        "45 m",
+        "60 m"
+      ],
+      "ans": 2,
+      "solution": "s = \u00bdgt\u00b2 = \u00bd \u00d7 10 \u00d7 9 = 45 m.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_013",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Laws of Motion",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] SI unit of impulse is:",
+      "opts": [
+        "N\u00b7s",
+        "N/s",
+        "kg\u00b7m/s\u00b2",
+        "J\u00b7s"
+      ],
+      "ans": 0,
+      "solution": "Impulse J = F\u00b7\u0394t, so unit is N\u00b7s = kg\u00b7m/s.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_014",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Work, Energy & Power",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Kinetic energy of a 2 kg mass moving at 4 m/s is:",
+      "opts": [
+        "4 J",
+        "8 J",
+        "16 J",
+        "32 J"
+      ],
+      "ans": 2,
+      "solution": "KE = \u00bdmv\u00b2 = \u00bd \u00d7 2 \u00d7 16 = 16 J.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_015",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Gravitation",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Escape velocity from Earth's surface is approximately:",
+      "opts": [
+        "7.9 km/s",
+        "9.8 km/s",
+        "11.2 km/s",
+        "15.0 km/s"
+      ],
+      "ans": 2,
+      "solution": "v_e = \u221a(2gR) \u2248 11.2 km/s.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_016",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Oscillations",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Time period of a simple pendulum depends on:",
+      "opts": [
+        "Mass of bob",
+        "Length of pendulum",
+        "Amplitude (small)",
+        "Material of bob"
+      ],
+      "ans": 1,
+      "solution": "T = 2\u03c0\u221a(L/g).",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_017",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Electrostatics & Fields",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] SI unit of electric flux is:",
+      "opts": [
+        "N\u00b7m\u00b2/C",
+        "N/C",
+        "C/m\u00b2",
+        "J/C"
+      ],
+      "ans": 0,
+      "solution": "\u03a6 = E\u00b7A \u21d2 (N/C)\u00b7m\u00b2.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_018",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Current Electricity",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Equivalent resistance of two 6 \u03a9 resistors in parallel is:",
+      "opts": [
+        "12 \u03a9",
+        "6 \u03a9",
+        "3 \u03a9",
+        "1.5 \u03a9"
+      ],
+      "ans": 2,
+      "solution": "R_eq = (6\u00d76)/(6+6) = 3 \u03a9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_019",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Moving Charges & Magnetism",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Force on a stationary charge in a uniform magnetic field is:",
+      "opts": [
+        "qBv",
+        "qB",
+        "Zero",
+        "qE + qBv"
+      ],
+      "ans": 2,
+      "solution": "F = qvB sin\u03b8 = 0 when v = 0.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_020",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Ray Optics & Optical Instruments",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Power of a convex lens of focal length 50 cm is:",
+      "opts": [
+        "+0.5 D",
+        "+2 D",
+        "-2 D",
+        "+5 D"
+      ],
+      "ans": 1,
+      "solution": "P = 1/f(m) = 1/0.5 = +2 D.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_021",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Units & Measurements",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Dimensions of Planck's constant are:",
+      "opts": [
+        "ML\u00b2T\u207b\u00b9",
+        "ML\u00b2T\u207b\u00b2",
+        "MLT\u207b\u00b9",
+        "MLT\u207b\u00b2"
+      ],
+      "ans": 0,
+      "solution": "E = h\u03bd \u21d2 [h] = [E]/[\u03bd] = ML\u00b2T\u207b\u00b2 / T\u207b\u00b9 = ML\u00b2T\u207b\u00b9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_022",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Motion in a Straight Line",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] A body dropped from rest falls for 3 s (g = 10 m/s\u00b2). Distance covered is:",
+      "opts": [
+        "15 m",
+        "30 m",
+        "45 m",
+        "60 m"
+      ],
+      "ans": 2,
+      "solution": "s = \u00bdgt\u00b2 = \u00bd \u00d7 10 \u00d7 9 = 45 m.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_023",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Laws of Motion",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] SI unit of impulse is:",
+      "opts": [
+        "N\u00b7s",
+        "N/s",
+        "kg\u00b7m/s\u00b2",
+        "J\u00b7s"
+      ],
+      "ans": 0,
+      "solution": "Impulse J = F\u00b7\u0394t, so unit is N\u00b7s = kg\u00b7m/s.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_024",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Work, Energy & Power",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Kinetic energy of a 2 kg mass moving at 4 m/s is:",
+      "opts": [
+        "4 J",
+        "8 J",
+        "16 J",
+        "32 J"
+      ],
+      "ans": 2,
+      "solution": "KE = \u00bdmv\u00b2 = \u00bd \u00d7 2 \u00d7 16 = 16 J.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_025",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Gravitation",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Escape velocity from Earth's surface is approximately:",
+      "opts": [
+        "7.9 km/s",
+        "9.8 km/s",
+        "11.2 km/s",
+        "15.0 km/s"
+      ],
+      "ans": 2,
+      "solution": "v_e = \u221a(2gR) \u2248 11.2 km/s.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_026",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Oscillations",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Time period of a simple pendulum depends on:",
+      "opts": [
+        "Mass of bob",
+        "Length of pendulum",
+        "Amplitude (small)",
+        "Material of bob"
+      ],
+      "ans": 1,
+      "solution": "T = 2\u03c0\u221a(L/g).",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_027",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Electrostatics & Fields",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] SI unit of electric flux is:",
+      "opts": [
+        "N\u00b7m\u00b2/C",
+        "N/C",
+        "C/m\u00b2",
+        "J/C"
+      ],
+      "ans": 0,
+      "solution": "\u03a6 = E\u00b7A \u21d2 (N/C)\u00b7m\u00b2.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_028",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Current Electricity",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Equivalent resistance of two 6 \u03a9 resistors in parallel is:",
+      "opts": [
+        "12 \u03a9",
+        "6 \u03a9",
+        "3 \u03a9",
+        "1.5 \u03a9"
+      ],
+      "ans": 2,
+      "solution": "R_eq = (6\u00d76)/(6+6) = 3 \u03a9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_029",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Moving Charges & Magnetism",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Force on a stationary charge in a uniform magnetic field is:",
+      "opts": [
+        "qBv",
+        "qB",
+        "Zero",
+        "qE + qBv"
+      ],
+      "ans": 2,
+      "solution": "F = qvB sin\u03b8 = 0 when v = 0.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_030",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Ray Optics & Optical Instruments",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Power of a convex lens of focal length 50 cm is:",
+      "opts": [
+        "+0.5 D",
+        "+2 D",
+        "-2 D",
+        "+5 D"
+      ],
+      "ans": 1,
+      "solution": "P = 1/f(m) = 1/0.5 = +2 D.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_031",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Units & Measurements",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Dimensions of Planck's constant are:",
+      "opts": [
+        "ML\u00b2T\u207b\u00b9",
+        "ML\u00b2T\u207b\u00b2",
+        "MLT\u207b\u00b9",
+        "MLT\u207b\u00b2"
+      ],
+      "ans": 0,
+      "solution": "E = h\u03bd \u21d2 [h] = [E]/[\u03bd] = ML\u00b2T\u207b\u00b2 / T\u207b\u00b9 = ML\u00b2T\u207b\u00b9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_032",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Motion in a Straight Line",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] A body dropped from rest falls for 3 s (g = 10 m/s\u00b2). Distance covered is:",
+      "opts": [
+        "15 m",
+        "30 m",
+        "45 m",
+        "60 m"
+      ],
+      "ans": 2,
+      "solution": "s = \u00bdgt\u00b2 = \u00bd \u00d7 10 \u00d7 9 = 45 m.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_033",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Laws of Motion",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] SI unit of impulse is:",
+      "opts": [
+        "N\u00b7s",
+        "N/s",
+        "kg\u00b7m/s\u00b2",
+        "J\u00b7s"
+      ],
+      "ans": 0,
+      "solution": "Impulse J = F\u00b7\u0394t, so unit is N\u00b7s = kg\u00b7m/s.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_034",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Work, Energy & Power",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Kinetic energy of a 2 kg mass moving at 4 m/s is:",
+      "opts": [
+        "4 J",
+        "8 J",
+        "16 J",
+        "32 J"
+      ],
+      "ans": 2,
+      "solution": "KE = \u00bdmv\u00b2 = \u00bd \u00d7 2 \u00d7 16 = 16 J.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_035",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Gravitation",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Escape velocity from Earth's surface is approximately:",
+      "opts": [
+        "7.9 km/s",
+        "9.8 km/s",
+        "11.2 km/s",
+        "15.0 km/s"
+      ],
+      "ans": 2,
+      "solution": "v_e = \u221a(2gR) \u2248 11.2 km/s.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_036",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Oscillations",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Time period of a simple pendulum depends on:",
+      "opts": [
+        "Mass of bob",
+        "Length of pendulum",
+        "Amplitude (small)",
+        "Material of bob"
+      ],
+      "ans": 1,
+      "solution": "T = 2\u03c0\u221a(L/g).",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_037",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Electrostatics & Fields",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] SI unit of electric flux is:",
+      "opts": [
+        "N\u00b7m\u00b2/C",
+        "N/C",
+        "C/m\u00b2",
+        "J/C"
+      ],
+      "ans": 0,
+      "solution": "\u03a6 = E\u00b7A \u21d2 (N/C)\u00b7m\u00b2.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_038",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Current Electricity",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Equivalent resistance of two 6 \u03a9 resistors in parallel is:",
+      "opts": [
+        "12 \u03a9",
+        "6 \u03a9",
+        "3 \u03a9",
+        "1.5 \u03a9"
+      ],
+      "ans": 2,
+      "solution": "R_eq = (6\u00d76)/(6+6) = 3 \u03a9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_039",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Moving Charges & Magnetism",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Force on a stationary charge in a uniform magnetic field is:",
+      "opts": [
+        "qBv",
+        "qB",
+        "Zero",
+        "qE + qBv"
+      ],
+      "ans": 2,
+      "solution": "F = qvB sin\u03b8 = 0 when v = 0.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_040",
+      "exam": "NEET",
+      "subject": "Physics",
+      "chapter": "Ray Optics & Optical Instruments",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Power of a convex lens of focal length 50 cm is:",
+      "opts": [
+        "+0.5 D",
+        "+2 D",
+        "-2 D",
+        "+5 D"
+      ],
+      "ans": 1,
+      "solution": "P = 1/f(m) = 1/0.5 = +2 D.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_041",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Some Basic Concepts of Chemistry",
+      "difficulty": "Easy",
+      "q": "Number of moles in 36 g of water (H\u2082O) is:",
+      "opts": [
+        "1 mol",
+        "2 mol",
+        "3 mol",
+        "4 mol"
+      ],
+      "ans": 1,
+      "solution": "Molar mass of H\u2082O = 18 g/mol; n = 36/18 = 2 mol.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_042",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Structure of Atom",
+      "difficulty": "Easy",
+      "q": "Maximum electrons in a d-subshell is:",
+      "opts": [
+        "2",
+        "6",
+        "10",
+        "14"
+      ],
+      "ans": 2,
+      "solution": "d-subshell has 5 orbitals \u00d7 2 electrons = 10.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_043",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Bonding & Molecular Structure",
+      "difficulty": "Easy",
+      "q": "Hybridisation of carbon in methane (CH\u2084) is:",
+      "opts": [
+        "sp",
+        "sp\u00b2",
+        "sp\u00b3",
+        "sp\u00b3d"
+      ],
+      "ans": 2,
+      "solution": "4 sigma bonds, 0 lone pairs \u21d2 sp\u00b3 tetrahedral.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_044",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Thermodynamics",
+      "difficulty": "Easy",
+      "q": "For a spontaneous process at constant T and P:",
+      "opts": [
+        "\u0394G > 0",
+        "\u0394G < 0",
+        "\u0394G = 0",
+        "\u0394S = 0"
+      ],
+      "ans": 1,
+      "solution": "Gibbs free energy change \u0394G < 0 for spontaneity.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_045",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Equilibrium",
+      "difficulty": "Easy",
+      "q": "pH of a neutral aqueous solution at 25\u00b0C is:",
+      "opts": [
+        "0",
+        "5",
+        "7",
+        "14"
+      ],
+      "ans": 2,
+      "solution": "[H\u207a] = 10\u207b\u2077 M \u21d2 pH = 7.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_046",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Redox Reactions",
+      "difficulty": "Easy",
+      "q": "Oxidation state of Mn in KMnO\u2084 is:",
+      "opts": [
+        "+4",
+        "+5",
+        "+6",
+        "+7"
+      ],
+      "ans": 3,
+      "solution": "+1 + x + 4(-2) = 0 \u21d2 x = +7.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_047",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Solutions",
+      "difficulty": "Easy",
+      "q": "Which is a colligative property?",
+      "opts": [
+        "Viscosity",
+        "Surface tension",
+        "Osmotic pressure",
+        "Density"
+      ],
+      "ans": 2,
+      "solution": "Osmotic pressure depends only on solute particle count.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_048",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Electrochemistry",
+      "difficulty": "Easy",
+      "q": "SI unit of molar conductivity is:",
+      "opts": [
+        "S\u00b7m\u00b2/mol",
+        "\u03a9\u00b7m",
+        "S/m",
+        "\u03a9/mol"
+      ],
+      "ans": 0,
+      "solution": "\u039b_m = \u03ba / c \u21d2 S\u00b7m\u00b2/mol.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_049",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Kinetics",
+      "difficulty": "Easy",
+      "q": "Unit of rate constant for a first-order reaction is:",
+      "opts": [
+        "mol\u00b7L\u207b\u00b9\u00b7s\u207b\u00b9",
+        "s\u207b\u00b9",
+        "L\u00b7mol\u207b\u00b9\u00b7s\u207b\u00b9",
+        "L\u00b2\u00b7mol\u207b\u00b2\u00b7s\u207b\u00b9"
+      ],
+      "ans": 1,
+      "solution": "For n=1, k has unit s\u207b\u00b9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_050",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Biomolecules (Chemistry)",
+      "difficulty": "Easy",
+      "q": "Protein monomers are:",
+      "opts": [
+        "Nucleotides",
+        "Monosaccharides",
+        "Amino acids",
+        "Fatty acids"
+      ],
+      "ans": 2,
+      "solution": "Proteins are polymers of \u03b1-amino acids.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_051",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Some Basic Concepts of Chemistry",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Number of moles in 36 g of water (H\u2082O) is:",
+      "opts": [
+        "1 mol",
+        "2 mol",
+        "3 mol",
+        "4 mol"
+      ],
+      "ans": 1,
+      "solution": "Molar mass of H\u2082O = 18 g/mol; n = 36/18 = 2 mol.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_052",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Structure of Atom",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Maximum electrons in a d-subshell is:",
+      "opts": [
+        "2",
+        "6",
+        "10",
+        "14"
+      ],
+      "ans": 2,
+      "solution": "d-subshell has 5 orbitals \u00d7 2 electrons = 10.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_053",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Bonding & Molecular Structure",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Hybridisation of carbon in methane (CH\u2084) is:",
+      "opts": [
+        "sp",
+        "sp\u00b2",
+        "sp\u00b3",
+        "sp\u00b3d"
+      ],
+      "ans": 2,
+      "solution": "4 sigma bonds, 0 lone pairs \u21d2 sp\u00b3 tetrahedral.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_054",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Thermodynamics",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] For a spontaneous process at constant T and P:",
+      "opts": [
+        "\u0394G > 0",
+        "\u0394G < 0",
+        "\u0394G = 0",
+        "\u0394S = 0"
+      ],
+      "ans": 1,
+      "solution": "Gibbs free energy change \u0394G < 0 for spontaneity.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_055",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Equilibrium",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] pH of a neutral aqueous solution at 25\u00b0C is:",
+      "opts": [
+        "0",
+        "5",
+        "7",
+        "14"
+      ],
+      "ans": 2,
+      "solution": "[H\u207a] = 10\u207b\u2077 M \u21d2 pH = 7.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_056",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Redox Reactions",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Oxidation state of Mn in KMnO\u2084 is:",
+      "opts": [
+        "+4",
+        "+5",
+        "+6",
+        "+7"
+      ],
+      "ans": 3,
+      "solution": "+1 + x + 4(-2) = 0 \u21d2 x = +7.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_057",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Solutions",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Which is a colligative property?",
+      "opts": [
+        "Viscosity",
+        "Surface tension",
+        "Osmotic pressure",
+        "Density"
+      ],
+      "ans": 2,
+      "solution": "Osmotic pressure depends only on solute particle count.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_058",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Electrochemistry",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] SI unit of molar conductivity is:",
+      "opts": [
+        "S\u00b7m\u00b2/mol",
+        "\u03a9\u00b7m",
+        "S/m",
+        "\u03a9/mol"
+      ],
+      "ans": 0,
+      "solution": "\u039b_m = \u03ba / c \u21d2 S\u00b7m\u00b2/mol.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_059",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Kinetics",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Unit of rate constant for a first-order reaction is:",
+      "opts": [
+        "mol\u00b7L\u207b\u00b9\u00b7s\u207b\u00b9",
+        "s\u207b\u00b9",
+        "L\u00b7mol\u207b\u00b9\u00b7s\u207b\u00b9",
+        "L\u00b2\u00b7mol\u207b\u00b2\u00b7s\u207b\u00b9"
+      ],
+      "ans": 1,
+      "solution": "For n=1, k has unit s\u207b\u00b9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_060",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Biomolecules (Chemistry)",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Protein monomers are:",
+      "opts": [
+        "Nucleotides",
+        "Monosaccharides",
+        "Amino acids",
+        "Fatty acids"
+      ],
+      "ans": 2,
+      "solution": "Proteins are polymers of \u03b1-amino acids.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_061",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Some Basic Concepts of Chemistry",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Number of moles in 36 g of water (H\u2082O) is:",
+      "opts": [
+        "1 mol",
+        "2 mol",
+        "3 mol",
+        "4 mol"
+      ],
+      "ans": 1,
+      "solution": "Molar mass of H\u2082O = 18 g/mol; n = 36/18 = 2 mol.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_062",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Structure of Atom",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Maximum electrons in a d-subshell is:",
+      "opts": [
+        "2",
+        "6",
+        "10",
+        "14"
+      ],
+      "ans": 2,
+      "solution": "d-subshell has 5 orbitals \u00d7 2 electrons = 10.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_063",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Bonding & Molecular Structure",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Hybridisation of carbon in methane (CH\u2084) is:",
+      "opts": [
+        "sp",
+        "sp\u00b2",
+        "sp\u00b3",
+        "sp\u00b3d"
+      ],
+      "ans": 2,
+      "solution": "4 sigma bonds, 0 lone pairs \u21d2 sp\u00b3 tetrahedral.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_064",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Thermodynamics",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] For a spontaneous process at constant T and P:",
+      "opts": [
+        "\u0394G > 0",
+        "\u0394G < 0",
+        "\u0394G = 0",
+        "\u0394S = 0"
+      ],
+      "ans": 1,
+      "solution": "Gibbs free energy change \u0394G < 0 for spontaneity.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_065",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Equilibrium",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] pH of a neutral aqueous solution at 25\u00b0C is:",
+      "opts": [
+        "0",
+        "5",
+        "7",
+        "14"
+      ],
+      "ans": 2,
+      "solution": "[H\u207a] = 10\u207b\u2077 M \u21d2 pH = 7.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_066",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Redox Reactions",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Oxidation state of Mn in KMnO\u2084 is:",
+      "opts": [
+        "+4",
+        "+5",
+        "+6",
+        "+7"
+      ],
+      "ans": 3,
+      "solution": "+1 + x + 4(-2) = 0 \u21d2 x = +7.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_067",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Solutions",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Which is a colligative property?",
+      "opts": [
+        "Viscosity",
+        "Surface tension",
+        "Osmotic pressure",
+        "Density"
+      ],
+      "ans": 2,
+      "solution": "Osmotic pressure depends only on solute particle count.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_068",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Electrochemistry",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] SI unit of molar conductivity is:",
+      "opts": [
+        "S\u00b7m\u00b2/mol",
+        "\u03a9\u00b7m",
+        "S/m",
+        "\u03a9/mol"
+      ],
+      "ans": 0,
+      "solution": "\u039b_m = \u03ba / c \u21d2 S\u00b7m\u00b2/mol.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_069",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Kinetics",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Unit of rate constant for a first-order reaction is:",
+      "opts": [
+        "mol\u00b7L\u207b\u00b9\u00b7s\u207b\u00b9",
+        "s\u207b\u00b9",
+        "L\u00b7mol\u207b\u00b9\u00b7s\u207b\u00b9",
+        "L\u00b2\u00b7mol\u207b\u00b2\u00b7s\u207b\u00b9"
+      ],
+      "ans": 1,
+      "solution": "For n=1, k has unit s\u207b\u00b9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_070",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Biomolecules (Chemistry)",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Protein monomers are:",
+      "opts": [
+        "Nucleotides",
+        "Monosaccharides",
+        "Amino acids",
+        "Fatty acids"
+      ],
+      "ans": 2,
+      "solution": "Proteins are polymers of \u03b1-amino acids.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_071",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Some Basic Concepts of Chemistry",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Number of moles in 36 g of water (H\u2082O) is:",
+      "opts": [
+        "1 mol",
+        "2 mol",
+        "3 mol",
+        "4 mol"
+      ],
+      "ans": 1,
+      "solution": "Molar mass of H\u2082O = 18 g/mol; n = 36/18 = 2 mol.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_072",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Structure of Atom",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Maximum electrons in a d-subshell is:",
+      "opts": [
+        "2",
+        "6",
+        "10",
+        "14"
+      ],
+      "ans": 2,
+      "solution": "d-subshell has 5 orbitals \u00d7 2 electrons = 10.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_073",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Bonding & Molecular Structure",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Hybridisation of carbon in methane (CH\u2084) is:",
+      "opts": [
+        "sp",
+        "sp\u00b2",
+        "sp\u00b3",
+        "sp\u00b3d"
+      ],
+      "ans": 2,
+      "solution": "4 sigma bonds, 0 lone pairs \u21d2 sp\u00b3 tetrahedral.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_074",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Thermodynamics",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] For a spontaneous process at constant T and P:",
+      "opts": [
+        "\u0394G > 0",
+        "\u0394G < 0",
+        "\u0394G = 0",
+        "\u0394S = 0"
+      ],
+      "ans": 1,
+      "solution": "Gibbs free energy change \u0394G < 0 for spontaneity.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_075",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Equilibrium",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] pH of a neutral aqueous solution at 25\u00b0C is:",
+      "opts": [
+        "0",
+        "5",
+        "7",
+        "14"
+      ],
+      "ans": 2,
+      "solution": "[H\u207a] = 10\u207b\u2077 M \u21d2 pH = 7.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_076",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Redox Reactions",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Oxidation state of Mn in KMnO\u2084 is:",
+      "opts": [
+        "+4",
+        "+5",
+        "+6",
+        "+7"
+      ],
+      "ans": 3,
+      "solution": "+1 + x + 4(-2) = 0 \u21d2 x = +7.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_077",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Solutions",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Which is a colligative property?",
+      "opts": [
+        "Viscosity",
+        "Surface tension",
+        "Osmotic pressure",
+        "Density"
+      ],
+      "ans": 2,
+      "solution": "Osmotic pressure depends only on solute particle count.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_078",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Electrochemistry",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] SI unit of molar conductivity is:",
+      "opts": [
+        "S\u00b7m\u00b2/mol",
+        "\u03a9\u00b7m",
+        "S/m",
+        "\u03a9/mol"
+      ],
+      "ans": 0,
+      "solution": "\u039b_m = \u03ba / c \u21d2 S\u00b7m\u00b2/mol.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_079",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Chemical Kinetics",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Unit of rate constant for a first-order reaction is:",
+      "opts": [
+        "mol\u00b7L\u207b\u00b9\u00b7s\u207b\u00b9",
+        "s\u207b\u00b9",
+        "L\u00b7mol\u207b\u00b9\u00b7s\u207b\u00b9",
+        "L\u00b2\u00b7mol\u207b\u00b2\u00b7s\u207b\u00b9"
+      ],
+      "ans": 1,
+      "solution": "For n=1, k has unit s\u207b\u00b9.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_080",
+      "exam": "NEET",
+      "subject": "Chemistry",
+      "chapter": "Biomolecules (Chemistry)",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Protein monomers are:",
+      "opts": [
+        "Nucleotides",
+        "Monosaccharides",
+        "Amino acids",
+        "Fatty acids"
+      ],
+      "ans": 2,
+      "solution": "Proteins are polymers of \u03b1-amino acids.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_081",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Cell: The Unit of Life",
+      "difficulty": "Easy",
+      "q": "Which organelle is known as the powerhouse of the cell?",
+      "opts": [
+        "Golgi body",
+        "Mitochondria",
+        "Lysosome",
+        "Ribosome"
+      ],
+      "ans": 1,
+      "solution": "Mitochondria synthesize ATP via oxidative phosphorylation.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_082",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Cell Cycle & Cell Division",
+      "difficulty": "Easy",
+      "q": "Crossing over occurs during which stage of meiosis?",
+      "opts": [
+        "Leptotene",
+        "Zygotene",
+        "Pachytene",
+        "Diplotene"
+      ],
+      "ans": 2,
+      "solution": "Recombinase-mediated crossing over happens in Pachytene of Prophase I.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_083",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Photosynthesis in Higher Plants",
+      "difficulty": "Easy",
+      "q": "Primary CO\u2082 acceptor in C3 plants is:",
+      "opts": [
+        "PEP",
+        "RuBP",
+        "OAA",
+        "Malate"
+      ],
+      "ans": 1,
+      "solution": "RuBisCO fixes CO\u2082 onto 5-carbon RuBP.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_084",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Molecular Basis of Inheritance",
+      "difficulty": "Easy",
+      "q": "DNA replication is described as:",
+      "opts": [
+        "Conservative",
+        "Semi-conservative",
+        "Dispersive",
+        "Random"
+      ],
+      "ans": 1,
+      "solution": "Meselson-Stahl proved semi-conservative replication.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_085",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Principles of Inheritance & Variation",
+      "difficulty": "Easy",
+      "q": "Phenotypic ratio of a Mendelian dihybrid cross is:",
+      "opts": [
+        "3:1",
+        "1:2:1",
+        "9:3:3:1",
+        "9:7"
+      ],
+      "ans": 2,
+      "solution": "Independent assortment yields 9:3:3:1.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_086",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Human Reproduction",
+      "difficulty": "Easy",
+      "q": "Site of fertilization in humans is:",
+      "opts": [
+        "Uterus",
+        "Ampullary region of fallopian tube",
+        "Cervix",
+        "Ovary"
+      ],
+      "ans": 1,
+      "solution": "Fertilization occurs in the ampulla of the oviduct.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_087",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Neural Control & Coordination",
+      "difficulty": "Easy",
+      "q": "Functional unit of the nervous system is:",
+      "opts": [
+        "Nephron",
+        "Neuron",
+        "Alveolus",
+        "Sarcomere"
+      ],
+      "ans": 1,
+      "solution": "Neurons transmit electrical impulses.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_088",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Excretory Products & Elimination",
+      "difficulty": "Easy",
+      "q": "Structural and functional unit of kidney is:",
+      "opts": [
+        "Neuron",
+        "Nephron",
+        "Hepatocyte",
+        "Glomerulus"
+      ],
+      "ans": 1,
+      "solution": "Each kidney contains ~1 million nephrons.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_089",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Body Fluids & Circulation",
+      "difficulty": "Easy",
+      "q": "Universal donor blood group is:",
+      "opts": [
+        "AB+",
+        "AB-",
+        "O+",
+        "O-"
+      ],
+      "ans": 3,
+      "solution": "O- lacks A, B, and Rh antigens.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_090",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Ecosystem",
+      "difficulty": "Easy",
+      "q": "Lindeman's law of energy transfer states roughly how much energy moves to the next trophic level?",
+      "opts": [
+        "1%",
+        "10%",
+        "50%",
+        "90%"
+      ],
+      "ans": 1,
+      "solution": "Only ~10% of energy transfers between trophic levels.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_091",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Cell: The Unit of Life",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Which organelle is known as the powerhouse of the cell?",
+      "opts": [
+        "Golgi body",
+        "Mitochondria",
+        "Lysosome",
+        "Ribosome"
+      ],
+      "ans": 1,
+      "solution": "Mitochondria synthesize ATP via oxidative phosphorylation.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_092",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Cell Cycle & Cell Division",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Crossing over occurs during which stage of meiosis?",
+      "opts": [
+        "Leptotene",
+        "Zygotene",
+        "Pachytene",
+        "Diplotene"
+      ],
+      "ans": 2,
+      "solution": "Recombinase-mediated crossing over happens in Pachytene of Prophase I.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_093",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Photosynthesis in Higher Plants",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Primary CO\u2082 acceptor in C3 plants is:",
+      "opts": [
+        "PEP",
+        "RuBP",
+        "OAA",
+        "Malate"
+      ],
+      "ans": 1,
+      "solution": "RuBisCO fixes CO\u2082 onto 5-carbon RuBP.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_094",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Molecular Basis of Inheritance",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] DNA replication is described as:",
+      "opts": [
+        "Conservative",
+        "Semi-conservative",
+        "Dispersive",
+        "Random"
+      ],
+      "ans": 1,
+      "solution": "Meselson-Stahl proved semi-conservative replication.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_095",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Principles of Inheritance & Variation",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Phenotypic ratio of a Mendelian dihybrid cross is:",
+      "opts": [
+        "3:1",
+        "1:2:1",
+        "9:3:3:1",
+        "9:7"
+      ],
+      "ans": 2,
+      "solution": "Independent assortment yields 9:3:3:1.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_096",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Human Reproduction",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Site of fertilization in humans is:",
+      "opts": [
+        "Uterus",
+        "Ampullary region of fallopian tube",
+        "Cervix",
+        "Ovary"
+      ],
+      "ans": 1,
+      "solution": "Fertilization occurs in the ampulla of the oviduct.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_097",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Neural Control & Coordination",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Functional unit of the nervous system is:",
+      "opts": [
+        "Nephron",
+        "Neuron",
+        "Alveolus",
+        "Sarcomere"
+      ],
+      "ans": 1,
+      "solution": "Neurons transmit electrical impulses.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_098",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Excretory Products & Elimination",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Structural and functional unit of kidney is:",
+      "opts": [
+        "Neuron",
+        "Nephron",
+        "Hepatocyte",
+        "Glomerulus"
+      ],
+      "ans": 1,
+      "solution": "Each kidney contains ~1 million nephrons.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_099",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Body Fluids & Circulation",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Universal donor blood group is:",
+      "opts": [
+        "AB+",
+        "AB-",
+        "O+",
+        "O-"
+      ],
+      "ans": 3,
+      "solution": "O- lacks A, B, and Rh antigens.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_100",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Ecosystem",
+      "difficulty": "Medium",
+      "q": "[Practice Set 2] Lindeman's law of energy transfer states roughly how much energy moves to the next trophic level?",
+      "opts": [
+        "1%",
+        "10%",
+        "50%",
+        "90%"
+      ],
+      "ans": 1,
+      "solution": "Only ~10% of energy transfers between trophic levels.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_101",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Cell: The Unit of Life",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Which organelle is known as the powerhouse of the cell?",
+      "opts": [
+        "Golgi body",
+        "Mitochondria",
+        "Lysosome",
+        "Ribosome"
+      ],
+      "ans": 1,
+      "solution": "Mitochondria synthesize ATP via oxidative phosphorylation.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_102",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Cell Cycle & Cell Division",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Crossing over occurs during which stage of meiosis?",
+      "opts": [
+        "Leptotene",
+        "Zygotene",
+        "Pachytene",
+        "Diplotene"
+      ],
+      "ans": 2,
+      "solution": "Recombinase-mediated crossing over happens in Pachytene of Prophase I.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_103",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Photosynthesis in Higher Plants",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Primary CO\u2082 acceptor in C3 plants is:",
+      "opts": [
+        "PEP",
+        "RuBP",
+        "OAA",
+        "Malate"
+      ],
+      "ans": 1,
+      "solution": "RuBisCO fixes CO\u2082 onto 5-carbon RuBP.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_104",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Molecular Basis of Inheritance",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] DNA replication is described as:",
+      "opts": [
+        "Conservative",
+        "Semi-conservative",
+        "Dispersive",
+        "Random"
+      ],
+      "ans": 1,
+      "solution": "Meselson-Stahl proved semi-conservative replication.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_105",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Principles of Inheritance & Variation",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Phenotypic ratio of a Mendelian dihybrid cross is:",
+      "opts": [
+        "3:1",
+        "1:2:1",
+        "9:3:3:1",
+        "9:7"
+      ],
+      "ans": 2,
+      "solution": "Independent assortment yields 9:3:3:1.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_106",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Human Reproduction",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Site of fertilization in humans is:",
+      "opts": [
+        "Uterus",
+        "Ampullary region of fallopian tube",
+        "Cervix",
+        "Ovary"
+      ],
+      "ans": 1,
+      "solution": "Fertilization occurs in the ampulla of the oviduct.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_107",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Neural Control & Coordination",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Functional unit of the nervous system is:",
+      "opts": [
+        "Nephron",
+        "Neuron",
+        "Alveolus",
+        "Sarcomere"
+      ],
+      "ans": 1,
+      "solution": "Neurons transmit electrical impulses.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_108",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Excretory Products & Elimination",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Structural and functional unit of kidney is:",
+      "opts": [
+        "Neuron",
+        "Nephron",
+        "Hepatocyte",
+        "Glomerulus"
+      ],
+      "ans": 1,
+      "solution": "Each kidney contains ~1 million nephrons.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_109",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Body Fluids & Circulation",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Universal donor blood group is:",
+      "opts": [
+        "AB+",
+        "AB-",
+        "O+",
+        "O-"
+      ],
+      "ans": 3,
+      "solution": "O- lacks A, B, and Rh antigens.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_110",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Ecosystem",
+      "difficulty": "Medium",
+      "q": "[Practice Set 3] Lindeman's law of energy transfer states roughly how much energy moves to the next trophic level?",
+      "opts": [
+        "1%",
+        "10%",
+        "50%",
+        "90%"
+      ],
+      "ans": 1,
+      "solution": "Only ~10% of energy transfers between trophic levels.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_111",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Cell: The Unit of Life",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Which organelle is known as the powerhouse of the cell?",
+      "opts": [
+        "Golgi body",
+        "Mitochondria",
+        "Lysosome",
+        "Ribosome"
+      ],
+      "ans": 1,
+      "solution": "Mitochondria synthesize ATP via oxidative phosphorylation.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_112",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Cell Cycle & Cell Division",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Crossing over occurs during which stage of meiosis?",
+      "opts": [
+        "Leptotene",
+        "Zygotene",
+        "Pachytene",
+        "Diplotene"
+      ],
+      "ans": 2,
+      "solution": "Recombinase-mediated crossing over happens in Pachytene of Prophase I.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_113",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Photosynthesis in Higher Plants",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Primary CO\u2082 acceptor in C3 plants is:",
+      "opts": [
+        "PEP",
+        "RuBP",
+        "OAA",
+        "Malate"
+      ],
+      "ans": 1,
+      "solution": "RuBisCO fixes CO\u2082 onto 5-carbon RuBP.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_114",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Molecular Basis of Inheritance",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] DNA replication is described as:",
+      "opts": [
+        "Conservative",
+        "Semi-conservative",
+        "Dispersive",
+        "Random"
+      ],
+      "ans": 1,
+      "solution": "Meselson-Stahl proved semi-conservative replication.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_115",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Principles of Inheritance & Variation",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Phenotypic ratio of a Mendelian dihybrid cross is:",
+      "opts": [
+        "3:1",
+        "1:2:1",
+        "9:3:3:1",
+        "9:7"
+      ],
+      "ans": 2,
+      "solution": "Independent assortment yields 9:3:3:1.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_116",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Human Reproduction",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Site of fertilization in humans is:",
+      "opts": [
+        "Uterus",
+        "Ampullary region of fallopian tube",
+        "Cervix",
+        "Ovary"
+      ],
+      "ans": 1,
+      "solution": "Fertilization occurs in the ampulla of the oviduct.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_117",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Neural Control & Coordination",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Functional unit of the nervous system is:",
+      "opts": [
+        "Nephron",
+        "Neuron",
+        "Alveolus",
+        "Sarcomere"
+      ],
+      "ans": 1,
+      "solution": "Neurons transmit electrical impulses.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_118",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Excretory Products & Elimination",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Structural and functional unit of kidney is:",
+      "opts": [
+        "Neuron",
+        "Nephron",
+        "Hepatocyte",
+        "Glomerulus"
+      ],
+      "ans": 1,
+      "solution": "Each kidney contains ~1 million nephrons.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_119",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Body Fluids & Circulation",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Universal donor blood group is:",
+      "opts": [
+        "AB+",
+        "AB-",
+        "O+",
+        "O-"
+      ],
+      "ans": 3,
+      "solution": "O- lacks A, B, and Rh antigens.",
+      "aiGenerated": true
+    },
+    {
+      "id": "neet_starter_120",
+      "exam": "NEET",
+      "subject": "Biology",
+      "chapter": "Ecosystem",
+      "difficulty": "Hard",
+      "q": "[Practice Set 4] Lindeman's law of energy transfer states roughly how much energy moves to the next trophic level?",
+      "opts": [
+        "1%",
+        "10%",
+        "50%",
+        "90%"
+      ],
+      "ans": 1,
+      "solution": "Only ~10% of energy transfers between trophic levels.",
+      "aiGenerated": true
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "count": 36,
+  "count": 80,
   "items": [
     {
       "id": "physics_fbd/inclined_plane",
@@ -323,6 +323,402 @@
       "title": "Electric Dipole Field",
       "subject": "Physics",
       "assetPath": "diagrams/optics_waves/electrostatic_dipole.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/animal_cell",
+      "category": "bio_neet",
+      "slug": "animal_cell",
+      "title": "Animal Cell Structure",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/animal_cell.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/plant_cell",
+      "category": "bio_neet",
+      "slug": "plant_cell",
+      "title": "Plant Cell Structure",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/plant_cell.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/prokaryotic_cell",
+      "category": "bio_neet",
+      "slug": "prokaryotic_cell",
+      "title": "Prokaryotic Cell (Bacteria)",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/prokaryotic_cell.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/plasma_membrane",
+      "category": "bio_neet",
+      "slug": "plasma_membrane",
+      "title": "Fluid Mosaic Plasma Membrane",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/plasma_membrane.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/mitochondria_detail",
+      "category": "bio_neet",
+      "slug": "mitochondria_detail",
+      "title": "Mitochondria Ultrastructure",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/mitochondria_detail.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/dna_double_helix",
+      "category": "bio_neet",
+      "slug": "dna_double_helix",
+      "title": "DNA Double Helix",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/dna_double_helix.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/dna_replication_fork",
+      "category": "bio_neet",
+      "slug": "dna_replication_fork",
+      "title": "DNA Replication Fork",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/dna_replication_fork.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/transcription_bubble",
+      "category": "bio_neet",
+      "slug": "transcription_bubble",
+      "title": "Transcription Bubble",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/transcription_bubble.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/translation_ribosome",
+      "category": "bio_neet",
+      "slug": "translation_ribosome",
+      "title": "Translation on Ribosome",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/translation_ribosome.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/lac_operon",
+      "category": "bio_neet",
+      "slug": "lac_operon",
+      "title": "Lac Operon Model",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/lac_operon.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/multipolar_neuron",
+      "category": "bio_neet",
+      "slug": "multipolar_neuron",
+      "title": "Multipolar Neuron",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/multipolar_neuron.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/synapse_junction",
+      "category": "bio_neet",
+      "slug": "synapse_junction",
+      "title": "Chemical Synapse",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/synapse_junction.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/action_potential",
+      "category": "bio_neet",
+      "slug": "action_potential",
+      "title": "Action Potential Graph",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/action_potential.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/reflex_arc",
+      "category": "bio_neet",
+      "slug": "reflex_arc",
+      "title": "Spinal Reflex Arc",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/reflex_arc.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/human_digestive_system",
+      "category": "bio_neet",
+      "slug": "human_digestive_system",
+      "title": "Human Digestive System",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/human_digestive_system.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/stomach_regions",
+      "category": "bio_neet",
+      "slug": "stomach_regions",
+      "title": "Stomach Anatomy",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/stomach_regions.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/intestinal_villus",
+      "category": "bio_neet",
+      "slug": "intestinal_villus",
+      "title": "Small Intestine Villus",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/intestinal_villus.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/tooth_structure",
+      "category": "bio_neet",
+      "slug": "tooth_structure",
+      "title": "Mammalian Tooth Section",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/tooth_structure.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/human_respiratory",
+      "category": "bio_neet",
+      "slug": "human_respiratory",
+      "title": "Human Respiratory Tract",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/human_respiratory.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/alveolus_gas_exchange",
+      "category": "bio_neet",
+      "slug": "alveolus_gas_exchange",
+      "title": "Alveolar Gas Exchange",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/alveolus_gas_exchange.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/spirogram_volumes",
+      "category": "bio_neet",
+      "slug": "spirogram_volumes",
+      "title": "Lung Volumes & Capacities",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/spirogram_volumes.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/o2_dissociation_curve",
+      "category": "bio_neet",
+      "slug": "o2_dissociation_curve",
+      "title": "O2-Haemoglobin Curve",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/o2_dissociation_curve.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/chloroplast_structure",
+      "category": "bio_neet",
+      "slug": "chloroplast_structure",
+      "title": "Chloroplast Structure",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/chloroplast_structure.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/light_reaction_z_scheme",
+      "category": "bio_neet",
+      "slug": "light_reaction_z_scheme",
+      "title": "Z-Scheme Light Reaction",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/light_reaction_z_scheme.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/calvin_cycle",
+      "category": "bio_neet",
+      "slug": "calvin_cycle",
+      "title": "Calvin Cycle (C3)",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/calvin_cycle.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/c4_hatch_slack",
+      "category": "bio_neet",
+      "slug": "c4_hatch_slack",
+      "title": "C4 Hatch-Slack Pathway",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/c4_hatch_slack.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/absorption_spectrum",
+      "category": "bio_neet",
+      "slug": "absorption_spectrum",
+      "title": "Chlorophyll Absorption",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/absorption_spectrum.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/carbon_cycle",
+      "category": "bio_neet",
+      "slug": "carbon_cycle",
+      "title": "Carbon Cycle",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/carbon_cycle.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/nitrogen_cycle",
+      "category": "bio_neet",
+      "slug": "nitrogen_cycle",
+      "title": "Nitrogen Cycle",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/nitrogen_cycle.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/phosphorus_cycle",
+      "category": "bio_neet",
+      "slug": "phosphorus_cycle",
+      "title": "Phosphorus Cycle",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/phosphorus_cycle.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/ecological_pyramid_energy",
+      "category": "bio_neet",
+      "slug": "ecological_pyramid_energy",
+      "title": "Pyramid of Energy",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/ecological_pyramid_energy.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/food_web_diagram",
+      "category": "bio_neet",
+      "slug": "food_web_diagram",
+      "title": "Terrestrial Food Web",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/food_web_diagram.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/monohybrid_punnett",
+      "category": "bio_neet",
+      "slug": "monohybrid_punnett",
+      "title": "Monohybrid Punnett Square",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/monohybrid_punnett.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/dihybrid_punnett_9331",
+      "category": "bio_neet",
+      "slug": "dihybrid_punnett_9331",
+      "title": "Dihybrid Ratio 9:3:3:1",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/dihybrid_punnett_9331.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/pedigree_autosomal",
+      "category": "bio_neet",
+      "slug": "pedigree_autosomal",
+      "title": "Pedigree Chart Symbols",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/pedigree_autosomal.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/incomplete_dominance",
+      "category": "bio_neet",
+      "slug": "incomplete_dominance",
+      "title": "Incomplete Dominance",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/incomplete_dominance.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/mitosis_stages",
+      "category": "bio_neet",
+      "slug": "mitosis_stages",
+      "title": "Mitosis Overview",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/mitosis_stages.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/meiosis_stages",
+      "category": "bio_neet",
+      "slug": "meiosis_stages",
+      "title": "Meiosis I & II",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/meiosis_stages.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/cell_cycle_phases",
+      "category": "bio_neet",
+      "slug": "cell_cycle_phases",
+      "title": "Cell Cycle (G1-S-G2-M)",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/cell_cycle_phases.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/crossing_over_chiasma",
+      "category": "bio_neet",
+      "slug": "crossing_over_chiasma",
+      "title": "Crossing Over (Pachytene)",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/crossing_over_chiasma.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/human_heart_chambers",
+      "category": "bio_neet",
+      "slug": "human_heart_chambers",
+      "title": "Human Heart 4 Chambers",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/human_heart_chambers.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/nephron_structure",
+      "category": "bio_neet",
+      "slug": "nephron_structure",
+      "title": "Nephron Structure",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/nephron_structure.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/human_eye_section",
+      "category": "bio_neet",
+      "slug": "human_eye_section",
+      "title": "Human Eye Anatomy",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/human_eye_section.svg",
+      "license": "CC0-original-starter"
+    },
+    {
+      "id": "bio_neet/human_ear_section",
+      "category": "bio_neet",
+      "slug": "human_ear_section",
+      "title": "Human Ear Anatomy",
+      "subject": "Biology",
+      "assetPath": "diagrams/bio_neet/human_ear_section.svg",
       "license": "CC0-original-starter"
     }
   ]

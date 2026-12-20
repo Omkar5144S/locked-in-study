@@ -30,10 +30,36 @@ data class SenseiTuning(
 
 object SenseiPrompts {
 
+    const val KEY_SENSEI_LANGUAGE = "sensei_language"
+    const val LANG_AUTO = "auto"
+    const val LANG_EN = "en"
+    const val LANG_HI = "hi"
+
     const val CORE_PERSONA =
-        "You are Sensei, JEE/NEET tutor. Structured for exam prep. " +
+        "You are Sensei, exam tutor. Structured for exam prep. " +
             "Be crisp, rigorous, and encouraging without filler. " +
             "If out of syllabus, say so + suggest related topics."
+
+    fun buildPersona(examLabel: String): String {
+        val label = examLabel.trim().ifBlank { "JEE Main" }
+        return "You are Sensei, $label tutor. Target exam: $label. " +
+            "Be crisp, rigorous, and encouraging without filler. " +
+            "If out of syllabus for $label, say so + suggest related topics."
+    }
+
+    fun resolveLanguageInstruction(examLabel: String, languagePref: String = LANG_AUTO): String {
+        val mode = languagePref.trim().lowercase()
+        val effective = when (mode) {
+            LANG_HI -> LANG_HI
+            LANG_EN -> LANG_EN
+            else -> if (examLabel.contains("NEET", ignoreCase = true)) LANG_HI else LANG_EN
+        }
+        return if (effective == LANG_HI) {
+            "Respond in clear bilingual Hindi (Devanagari script for explanation, keep scientific terms, formulas, and English exam keywords intact)."
+        } else {
+            "Respond in clear English."
+        }
+    }
 
     fun resolveTuning(config: ByokConfig, task: SenseiTask): SenseiTuning {
         val configuredModel = config.model.trim().ifBlank { config.provider.defaultModel }
@@ -68,7 +94,9 @@ object SenseiPrompts {
         streamName: String,
         subject: String,
         task: SenseiTask,
-        studentContextSummary: String? = null
+        studentContextSummary: String? = null,
+        examLabel: String = streamName.ifBlank { "JEE Main" },
+        languagePref: String = LANG_AUTO
     ): String {
         val formatRules = when (task) {
             SenseiTask.STEP_BY_STEP -> """
@@ -133,6 +161,8 @@ object SenseiPrompts {
             ""
         }
 
-        return "$CORE_PERSONA\nStream: $streamName | Subject: $subject\n\n$formatRules$ctxBlock"
+        val persona = buildPersona(examLabel)
+        val langRule = resolveLanguageInstruction(examLabel, languagePref)
+        return "$persona\nStream: $streamName | Subject: $subject | Language: $langRule\n\n$formatRules$ctxBlock"
     }
 }

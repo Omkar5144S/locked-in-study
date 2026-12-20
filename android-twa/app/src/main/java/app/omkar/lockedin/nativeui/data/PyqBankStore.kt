@@ -346,7 +346,7 @@ object PyqBankLogic {
     ): List<PyqQuestion> {
         if (questions.size <= count) return questions.shuffled(java.util.Random(seed))
         val rng = java.util.Random(seed)
-        val subjects = listOf("Physics", "Chemistry", "Maths")
+        val subjects = listOf("Physics", "Chemistry", "Maths", "Biology")
         val perSubject = count / subjects.size
         val picked = ArrayList<PyqQuestion>(count)
         val usedIds = HashSet<String>()

@@ -1024,7 +1024,7 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            listOf("Physics", "Chemistry", "Maths", "Power Break").forEach { label ->
+            listOf("Physics", "Chemistry", "Maths", "Biology", "Power Break").forEach { label ->
                 val token = StudyHistoryStore.subjectVisualToken(label)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

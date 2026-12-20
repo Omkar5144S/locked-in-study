@@ -3,7 +3,8 @@ package app.omkar.lockedin.nativeui.data
 import android.content.SharedPreferences
 
 enum class AcademicStreamId(val id: String, val displayName: String, val shortLabel: String) {
-    SCIENCE_JEE_NEET("science_jee_neet", "Science (JEE)", "Science"),
+    SCIENCE_JEE_NEET("science_jee_neet", "Science (JEE)", "JEE"),
+    SCIENCE_NEET("science_neet", "Science (NEET)", "NEET"),
     COMMERCE("commerce", "Commerce", "Commerce"),
     ARTS_HUMANITIES("arts_humanities", "Arts / Humanities", "Arts"),
     CODING_CS_IP("coding_cs_ip", "Coding / CS / IP", "Coding / CS"),
@@ -38,8 +39,28 @@ object AcademicStreams {
         targetPresets = listOf(
             "Class 11 • JEE 2028",
             "Class 12 • JEE 2026",
+            "JEE 2027",
+            "NEET 2026",
             "NEET 2027",
             "Boards • Science"
+        )
+    )
+
+    val SCIENCE_NEET_STREAM = AcademicStream(
+        id = AcademicStreamId.SCIENCE_NEET.id,
+        displayName = AcademicStreamId.SCIENCE_NEET.displayName,
+        shortLabel = AcademicStreamId.SCIENCE_NEET.shortLabel,
+        subjects = listOf(
+            "Physics",
+            "Chemistry",
+            "Biology"
+        ),
+        targetPresets = listOf(
+            "NEET 2026",
+            "NEET 2027",
+            "Class 11 • NEET",
+            "Class 12 • NEET",
+            "Boards • PCB"
         )
     )
 
@@ -129,6 +150,7 @@ object AcademicStreams {
 
     fun getAllStreams(prefs: SharedPreferences): List<AcademicStream> = listOf(
         SCIENCE_STREAM,
+        SCIENCE_NEET_STREAM,
         COMMERCE_STREAM,
         ARTS_STREAM,
         CODING_STREAM,
@@ -137,6 +159,7 @@ object AcademicStreams {
 
     fun getStreamById(prefs: SharedPreferences, streamId: String?): AcademicStream {
         return when (streamId) {
+            AcademicStreamId.SCIENCE_NEET.id -> SCIENCE_NEET_STREAM
             AcademicStreamId.COMMERCE.id -> COMMERCE_STREAM
             AcademicStreamId.ARTS_HUMANITIES.id -> ARTS_STREAM
             AcademicStreamId.CODING_CS_IP.id -> CODING_STREAM
@@ -162,9 +185,19 @@ object AcademicStreams {
         customSubjectsRaw: String = ""
     ) {
         val editor = prefs.edit().putString(KEY_ACADEMIC_STREAM, streamId)
-        if (streamId == AcademicStreamId.CUSTOM.id) {
-            editor.putString(KEY_CUSTOM_STREAM_NAME, customStreamName.trim().take(36))
-            editor.putString(KEY_CUSTOM_SUBJECTS, customSubjectsRaw.trim().take(240))
+        when (streamId) {
+            AcademicStreamId.SCIENCE_NEET.id -> {
+                editor.putString("exam_label", "NEET")
+                editor.putBoolean("syllabus_imported_neet", true)
+            }
+            AcademicStreamId.SCIENCE_JEE_NEET.id -> {
+                editor.putString("exam_label", "JEE Main")
+                editor.putBoolean("syllabus_imported_jee_main", true)
+            }
+            AcademicStreamId.CUSTOM.id -> {
+                editor.putString(KEY_CUSTOM_STREAM_NAME, customStreamName.trim().take(36))
+                editor.putString(KEY_CUSTOM_SUBJECTS, customSubjectsRaw.trim().take(240))
+            }
         }
         editor.apply()
     }

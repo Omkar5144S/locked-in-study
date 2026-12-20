@@ -151,7 +151,7 @@ object NotesStorage {
         val (favourites, rest) = decks.partition { it.isFavourite }
         return favourites.sortedWith(comparator) + rest.sortedWith(comparator)
     }
-    val DEFAULT_FOLDERS = listOf("Physics", "Chemistry", "Maths", "Informatics Practices")
+    val DEFAULT_FOLDERS = listOf("Physics", "Chemistry", "Maths", "Biology", "Informatics Practices")
     private const val DIR_NAME = "notebooks"
     private const val MEDIA_DIR_NAME = "media"
     private const val FOLDERS_META = "_folders.json.gz"

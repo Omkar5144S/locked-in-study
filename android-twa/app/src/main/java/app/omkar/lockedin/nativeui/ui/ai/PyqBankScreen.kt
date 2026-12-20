@@ -934,10 +934,10 @@ private fun BrowsePyqView(
         when (step) {
             BrowseStep.SUBJECTS -> {
                 val subjects = remember(questions) {
-                    listOf("Physics", "Chemistry", "Maths").filter { subj ->
+                    listOf("Physics", "Chemistry", "Maths", "Biology").filter { subj ->
                         questions.any { it.subject.equals(subj, ignoreCase = true) }
                     } + questions.map { it.subject }.distinct().filterNot {
-                        it in listOf("Physics", "Chemistry", "Maths")
+                        it in listOf("Physics", "Chemistry", "Maths", "Biology")
                     }
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {

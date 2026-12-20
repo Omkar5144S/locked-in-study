@@ -404,7 +404,7 @@ private fun MockStartContent(
     }
     val durationOptions = listOf(60, 120, 180)
     val countOptions = listOf(30, 60, 90, 0) // 0 = all
-    val subjectOptions = listOf("All", "Physics", "Chemistry", "Maths")
+    val subjectOptions = listOf("All", "Physics", "Chemistry", "Maths", "Biology")
 
     Column(
         modifier = Modifier
